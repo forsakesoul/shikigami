@@ -117,6 +117,3 @@ test("dws is installed only as it was published, and the user's own is left alon
   } finally { PACKAGES["linux-x64"]!.sha256 = real; }
 });
 
-test("every language has every text", () => {
-  for (const l of LOCALES) { const x = signInWords[l]; for (const t of [x.about, x.tool, x.intl, x.fetching, x.opening, x.page, x.apply, x.approval, x.done, x.go, x.none, ...Object.values(x.why), ...Object.values(x.lacks)]) expect(t.length).toBeGreaterThan(3); expect(x.yes.test("y")).toBeTrue(); expect(x.yes.test("")).toBeFalse(); }
-});

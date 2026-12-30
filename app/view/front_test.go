@@ -2,7 +2,6 @@ package view
 
 import (
 	"context"
-	"image/png"
 	"os"
 	"path/filepath"
 	"slices"
@@ -40,11 +39,11 @@ func TestFront(t *testing.T) {
 	if of("fi1").State != "open" {
 		t.Fatal("it was sent")
 	}
-	b.click(w.Send + " Karl")
+	b.click(w.Send + " Owen")
 	if x := of("fi1"); x.State != "sent" || x.Said != "🤖 Which version do you have?" {
 		t.Errorf("sent %+v", x)
 	}
-	b.click(w.Back + " Karl")
+	b.click(w.Back + " Owen")
 	b.has(w.TakenBack)
 	b.click(w.Done + " Mara")
 	if of("fi2").ID != "" {
@@ -107,14 +106,7 @@ func TestFrontShots(t *testing.T) {
 		for name, x := range map[string]*desk.Front{"none": {}, "some": demo.Fronted(b.d.Now())} {
 			b.alter(func(s *desk.Snapshot) { s.Front = x })
 			b.settle()
-			f, err := os.Create(filepath.Join(dir, "front-"+name+"-"+lang+".png"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := png.Encode(f, b.tt.Image()); err != nil {
-				t.Fatal(err)
-			}
-			f.Close()
+			shoot(t, filepath.Join(dir, "front-"+name+"-"+lang+".png"), b.tt.Image())
 		}
 	}
 }

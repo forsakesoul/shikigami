@@ -12,9 +12,11 @@ import { invoke } from "../invoke.ts";
 import { outgoing, unmark, unmarked } from "../mark.ts";
 import type { Word } from "../daily.ts";
 import { messageTime, readState } from "../wake.ts";
+import { ownTerminal } from "./lark/own-terminal.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { NotSent, Several, type DeskApi } from "./lark/oncall-api.ts";
 import { intent, type Target } from "./lark/oncall-policy.ts";
+import { shutOf } from "./shut.ts";
 import { note, say, trial, trusted } from "./lark/oncall-session.ts";
 import { followup } from "./lark/followup.ts";
 import { friends, behindPrivately, privately } from "./lark/friends.ts";
@@ -26,6 +28,7 @@ import { pronounPrompt } from "./lark/pronoun.ts";
 import { sideStyle, sideStyleCommand } from "./side-style.ts";
 import { sideDelegate } from "./side-deputy.ts";
 import { study, STUDY_MS } from "./study.ts";
+import { heardIn, type Heard } from "./waiting.ts";
 import type { StyleSource } from "./lark/style.ts";
 import { Desk, home, receiverRunning } from "./lark/oncall.ts";
 import type { Hit } from "./lark/oncall-menu.ts";
@@ -40,6 +43,8 @@ import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, accountsOf, isObject, json, t
 const SYSTEM = /^(?:gh_.*|filehelper|weixin|fmessage|medianote|floatbottle|newsapp|notifymessage|qqmail|tmessage)$/;
 const OWN = "filehelper";
 const PAGE = 50;
+/** So many chats are read in one look for those who wait. */
+const ASKED = 30;
 /** last_msg_type of links and cards: all that an official account sends. */
 const LINK = 49;
 const TRIES = 3;
@@ -158,10 +163,33 @@ export class WechatApi implements DeskApi {
   switched = false;
   private last = new Map<string, string>();
   /** Recent chats with a person or a group, newest first. */
-  private async sessions(scope: Target["scope"]): Promise<Session[]> {
+  private async sessions(scope: Target["scope"], ask?: (s: Session) => boolean): Promise<Session[]> {
     const rows = await this.rows("sessions", "-n", "100", "--filter", scope === "group" ? "group" : "private");
-    return rows.flatMap((x) => this.target(scope, x.username, x.display_name).map((t) => ({ ...t, at: Number(x.last_timestamp) || 0, type: x.last_msg_type })));
+    const all = rows.flatMap((x) => this.target(scope, x.username, x.display_name).map((t) => ({ ...t, at: Number(x.last_timestamp) || 0, type: x.last_msg_type, unread: Number(x.unread_count) || 0, text: typeof x.summary === "string" ? x.summary : "" })));
+    // This list does not say who wrote last. What is unread is from the other one. Links are all that an official account sends.
+    if (scope === "person") this.heard(all.filter((s) => s.at > 0 && (s.type !== LINK || this.known.get(s.chat) === true) && !(s.unread === 0 && ask?.(s))).map((s): Heard => ({ chat: s.chat, scope, name: s.name, mine: false, who: "", text: s.text, type: "text", at: s.at * (s.at < 1e11 ? 1000 : 1), ...(s.unread > 0 ? {} : { unsure: true }) })));
+    return all.map(({ unread: _u, text: _t, ...s }) => s);
   }
+  heard: (rows: Heard[]) => void = () => {};
+  /** Chats that were read for the list below, as of their last message. */
+  private asked = new Map<string, number>();
+  /** Reads who wrote, for the list of those who wait. The list of chats is enough for what is unread. Where the user has read
+   * the last message, only the chat itself says whose it is: it is read once for each new last message. */
+  async glance(from: number): Promise<void> {
+    const due: Session[] = [];
+    await this.sessions("person", (s) => {
+      const is = s.at * (s.at < 1e11 ? 1000 : 1) >= from && s.type !== LINK && this.asked.get(s.chat) !== s.at && due.length < ASKED;
+      if (is) due.push(s);
+      return is;
+    });
+    for (const s of due) {
+      const { messages } = await this.read({ ...s, since: 0 });
+      this.heard(heardIn(s, messages, this.owner).map((x) => (x.mine ? x : { ...x, seen: true })));
+      this.asked.set(s.chat, s.at);
+    }
+  }
+  /** How many are in a group. */
+  async size(chat: string): Promise<number> { return (await this.rows("members", this.raw(chat))).length; }
   /** When the direct chats were last used. */
   async times(): Promise<{ chat: string; at: number }[]> { return (await this.sessions("person")).map((s) => ({ chat: s.chat, at: s.at * (s.at < 1e11 ? 1000 : 1) })); }
   /** The chats and groups that were used since then. */
@@ -257,7 +285,8 @@ export class WechatApi implements DeskApi {
     return null;
   }
   async say(chat: string, text: string): Promise<void> {
-    this.check(chat);
+    // Rehearsal cannot submit a message. Keep dispatch outside this catch.
+    try { this.check(chat); } catch (e) { throw new NotSent(e instanceof Error ? e.message : "WeChat preflight failed"); }
     await this.deliver(chat, text, randomUUID());
   }
   /** The File Transfer chat. Only to write there: WeChat does not tell what a session wrote with wechat-use from what the user
@@ -284,7 +313,21 @@ export class WechatApi implements DeskApi {
     // "submitted_unconfirmed" exits non-zero although the message usually went out.
     if (result.code === 0 || (isObject(out) && (out.submitted === true || out.sent === true))) return;
     const code = codeOf(result.stdout + "\n" + result.stderr);
-    if (code === "wechat_in_foreground") throw new NotSent("Not sent: the WeChat window is in front. Switch to another window and send again (" + code + ")");
+    // A timeout or signal may leave partial output. Never use arbitrary
+    // stderr or echoed message text as proof that the sender refused.
+    if (result.code !== null && isObject(out) && out.ok !== true && out.status !== "status_unknown"
+        && (out.request_id === undefined || out.request_id === id)) {
+      const reason = isObject(out.error) ? out.error.code : out.reason;
+      const state = out.submission_state;
+      if (state === undefined || state === "not_submitted") {
+        if (reason === "wechat_in_foreground") throw new NotSent("Not sent: the WeChat window is in front. Switch to another window and send again (wechat_in_foreground)");
+        const rejected = out.status === "send_failed" && out.sent === false && out.submitted === undefined
+          && typeof reason === "string" && ["invalid_send_request", "invalid_expected_account", "send_account_mismatch",
+            "send_resource_budget_refused", "native_mentions_unsupported", "mention_membership_refused"].includes(reason);
+        if (rejected || reason === "invalid_arguments" || reason === "invalid_args" || (state === "not_submitted" && out.submitted === false))
+          throw new NotSent("Not sent. WeChat refused the request before submission. Request " + id);
+      }
+    }
     throw Error("Unconfirmed send" + (code ? " (" + code + ")" : "") + ". It may have gone out: read the chat before sending again. Request " + id);
   }
   /** Under "cover all": direct chats with something new, where the user has written before. */
@@ -348,7 +391,8 @@ export class WechatDesk extends Desk {
     return study(this, main, () => {
       if (!this.api.owner) this.ready();
       const api = this.api;
-      return { past: (c, n) => api.past(c, n), get owner() { return api.owner; }, ours: (text) => this.ours().includes(print(text)) };
+      return { past: (c, n) => api.past(c, n), get owner() { return api.owner; }, ours: (text) => this.ours().includes(print(text)),
+        group: (c) => api.past(c, 1000), size: (c) => api.size(c), title: async (c) => (await api.recent("group")).find((t) => t.chat === c)?.name ?? "" };
     }, () => this.api.times());
   }
   /** For the daily report: the chats that the user named or handed over, whole, where on-call answered in that time. */
@@ -377,6 +421,7 @@ export class WechatDesk extends Desk {
   override wake() { const s = withoutClosed(readState(process.env, WECHAT_CHAT)); return s.watches.every((w) => this.holds(w.chat)) ? s : { ...s, watches: s.watches.filter((w) => this.holds(w.chat)) }; }
   protected override wakes() { return WECHAT_CHAT; }
   override leaveChat(chat: string): boolean { return stopWaiting(this.app, chat); }
+  protected override endWatches(chat: string): void { this.leaveChat(chat); }
   override async candidates(scope: Target["scope"], _token?: string, every = false) {
     const skip = new Set(every ? [] : this.status().coverage.separate.map((x) => x.chat));
     return { items: (await this.api.recent(scope)).filter((t) => !skip.has(t.chat)) };
@@ -389,9 +434,11 @@ export class WechatDesk extends Desk {
     this.api.owner = owner;
     this.api.switched = false;
     if (p?.owner === owner) return;
+    // What the user switched off stays off, also when they sign in to this account again.
+    const shut = shutOf(p);
     for (const r of this.rooms()) if (r.run) this.set("cancel:" + r.run, true);
-    this.db.exec("delete from local where k glob 'room:*' or k glob 'alert:*' or k glob 'open:*' or k glob 'hold:*' or k in ('paused','held-chats','selected')");
-    this.set("plan", { owner, epoch: randomUUID(), allSince: 0, targets: {}, excluded: [] });
+    this.db.exec("delete from local where k glob 'room:*' or k glob 'alert:*' or k glob 'open:*' or k in ('paused','selected')");
+    this.set("plan", { owner, epoch: randomUUID(), allSince: 0, targets: {}, excluded: shut.map((t) => t.chat), exceptions: Object.fromEntries(shut.map((t) => [t.chat, t])) });
   }
   /** The status, which is worth showing without WeChat too: `error` then says why. */
   checked() {
@@ -426,12 +473,12 @@ export class WechatDesk extends Desk {
     this.replan((p) => ({ allSince: at, targets: Object.fromEntries(Object.entries(p.targets).filter(([, t]) => t.scope === "group").map(([k, t]) => [k, { ...t, since: at }])) }), "start",
       () => { if (!before.allSince) this.set("selected", before.targets); this.set("paused", null); });
   }
-  override async command(line: string) {
+  override async command(line: string, by: "user" | "session" = "user") {
     this.ready();
     const text = line.replace(/(整个|全部|所有|全|all\s+)?\s*(?:微信|wechat)$/i, "$1IM");
     const request = intent(text);
     if (request.action === "start" && request.scope === "all") { this.coverAll(); return this.status(); }
-    return super.command(text);
+    return super.command(text, by);
   }
   /** One round. Alerts go to the user like those of Lark: through the main desk. */
   async round(main: Desk): Promise<void> {
@@ -446,7 +493,7 @@ export class WechatDesk extends Desk {
       this.set("locale", localeOf(main.get("locale")));
       const p = this.plan();
       const busy = this.db.query("select 1 from local where k glob 'cancel:*' limit 1").get();
-      if (busy || (this.get<string[]>("held-chats") ?? []).length > 0 || p.allSince > 0 || Object.keys(p.targets).length > 0 || this.rooms().some((r) => r.run)) await this.tick();
+      if (busy || p.allSince > 0 || Object.keys(p.targets).length > 0 || this.rooms().some((r) => r.run)) await this.tick();
       this.set("lastPoll", Date.now());
       this.set("error", null);
       this.set("failing", null);
@@ -467,7 +514,7 @@ export class WechatDesk extends Desk {
     for (const { k, v } of this.db.query("select k,v from local where k glob 'alert:*' and v!='null' order by rowid").all() as { k: string; v: string }[]) {
       const a = JSON.parse(v) as { name: string; why?: string; wants?: { asked: string } }, owner = main.me();
       const settled = await this.settled(k.slice(6), a);
-      if (!settled) { main.set("alert:wechat:" + k.slice(6), { ...a, name: this.called(localeOf(main.get("locale"))) + " " + a.name, owner }); this.toldUser(k.slice(6), a.why); }
+      if (!settled) main.set("alert:wechat:" + k.slice(6), { ...a, name: this.called(localeOf(main.get("locale"))) + " " + a.name, owner });
       this.db.run("delete from local where k=? and v=?", [k, v]);
     }
     this.db.run("delete from events where at<?", [Date.now() - 7 * 86400000]);
@@ -520,7 +567,7 @@ export function chosen(desks: readonly WechatDesk[], given: readonly string[]): 
     return { desk: hits[0]!, args };
   }
   // The place of the chat in the commands that take one. A text may look like anything.
-  const chat = ["say", "note"].includes(args[0] ?? "") ? args[1] : args[0] === "followup" && args[1] === "add" ? args[2] : undefined, plain = chat !== undefined && WECHAT_CHAT_RE.test(chat);
+  const chat = ["say", "note", "limit"].includes(args[0] ?? "") ? args[1] : args[0] === "followup" && args[1] === "add" ? args[2] : undefined, plain = chat !== undefined && WECHAT_CHAT_RE.test(chat);
   if (plain) {
     const desk = desks.find((d) => d.holds(chat));
     if (!desk) throw Error(w.unknown(splitChat(chat).account));
@@ -539,6 +586,14 @@ export async function wechatOncall(given: string[], session?: (explicit?: string
   if (op === "away") { desk.ready(); return away(new Desk(), rest, receiverRunning, session, Date.now(), desk); }
   if (op === "free") { desk.ready(); return free(new Desk(), rest, Date.now(), desk); }
   if (op === "followup") { desk.main ??= new Desk(); if (receiverRunning()) desk.ready(); return followup(desk, rest, receiverRunning, session); }
+  if (op === "limit") {
+    const [chat, value] = rest;
+    if (!chat || rest.length > 2 || !WECHAT_CHAT_RE.test(chat) || !chat.endsWith("@chatroom") || !desk.holds(chat))
+      throw Error("limit <group@chatroom> [1-60|default]");
+    const { groupLimit, changeLimit } = await import("./lark/wechat-limit.ts");
+    if (value !== undefined) changeLimit(desk, chat, value, session);
+    return console.log(JSON.stringify({ chat, perHour: groupLimit(desk, chat) }));
+  }
   if (op === "trusted") return trusted(desk, rest);
   if (op === "delegate") { desk.main ??= new Desk(); desk.ready(); return sideDelegate(desk, desk.main, rest, () => { if (!session) throw Error("Only for a session"); return session(); }); }
   if (op === "memory") { desk.ready(); return memory(desk, rest, new Desk(), session); }
@@ -551,5 +606,5 @@ export async function wechatOncall(given: string[], session?: (explicit?: string
   }
   if ((!op || op === "status") && desks.length > 1 && given.length === args.length) return console.log(JSON.stringify({ ...desk.checked(), account: desk.api.pin, alias: desk.label, others: desks.filter((d) => d !== desk).map((d) => ({ account: d.acct, alias: d.label, ...d.checked() })) }));
   if (!op || op === "status") return console.log(JSON.stringify(desk.checked()));
-  console.log(JSON.stringify(await desk.command(args.join(" "))));
+  console.log(JSON.stringify(await desk.command(args.join(" "), ownTerminal(session) ? "user" : "session")));
 }

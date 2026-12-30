@@ -14,10 +14,11 @@ import { sessionAddress } from "./address.ts";
 import { History, projectOf, roots, type Agent, type Past, type Roots } from "./history.ts";
 import { enter, forgetPut, listening, type Put } from "./put-state.ts";
 import { readState } from "../wake.ts";
+import { orcaCli, orcaPane, showInOrca } from "./orca.ts";
 import { hostOf, openTab, processes, script as resume, type Proc } from "./windows.ts";
 
 /** A session that runs, and what it runs in. */
-export interface Running { id: string; agent: Agent; pid: number; ppid: number; cwd: string; busy: boolean; /** It stands at a question or a permission prompt. */ waits: boolean; /** Its turn is over, and a command of it goes on. */ background: boolean; tty: string; block?: string; tmux?: { socket: string; pane: string }; host: string; /** Put away: its tab waits for a message, or for Return. */ put?: Put }
+export interface Running { id: string; agent: Agent; pid: number; ppid: number; cwd: string; busy: boolean; /** It stands at a question or a permission prompt. */ waits: boolean; /** Its turn is over, and a command of it goes on. */ background: boolean; tty: string; block?: string; tmux?: { socket: string; pane: string }; /** The pane of Orca. */ orca?: string; host: string; /** Put away: its tab waits for a message, or for Return. */ put?: Put }
 export type Where = { how: "shown" } | { how: "resumed"; plain?: true } | { how: "elsewhere"; app: string; tty: string };
 /** `gone`: no such session. `moved`: its directory is gone. `args`: started with an option not known here.
  * `unsure`: cannot tell whether it runs. `blocked`: Rex does not let itself be controlled. */
@@ -30,6 +31,8 @@ export interface Deps {
   start: (pid: number) => Promise<Start | null>;
   kill: (pid: number) => void; sleep: (ms: number) => Promise<void>;
   has: (program: "rex" | "tmux") => boolean; mac: boolean;
+  /** Orca's command line, where it is installed. */
+  orca?: () => string | undefined;
   /** On Windows, which has neither ps nor lsof. */
   windows?: { processes: () => Proc[] | null; alive: (pid: number) => boolean; tab: (file: string, text: string) => string | null };
 }
@@ -38,6 +41,7 @@ const rexPath = (env: NodeJS.ProcessEnv) => Bun.which("rex", { PATH: env.PATH ??
 export const systemDeps = (env: NodeJS.ProcessEnv = process.env): Deps => ({
   env, roots: roots(env), now: Date.now, start: (pid) => startOf(pid), kill: (pid) => process.kill(pid, "SIGTERM"), sleep: Bun.sleep, mac: process.platform === "darwin",
   run: (command, ...args) => exec(command === "rex" ? rexPath(env) ?? "rex" : command!, ...args),
+  orca: orcaCli,
   look: (...command) => { try { const p = Bun.spawnSync(command, { stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 10_000, maxBuffer: 64 << 20 }); return p.signalCode ? null : p.stdout.toString(); } catch { return null; } },
   has: (program) => (program === "rex" ? rexPath(env) : Bun.which(program, { PATH: env.PATH ?? "" })) !== null,
   ...(process.platform === "win32" ? { windows: { processes, tab: openTab, alive: (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } } } } : {}),
@@ -95,7 +99,7 @@ export function running(deps: Deps): Running[] {
   const ps = deps.look("/bin/ps", "eww", "-o", "pid=,ppid=,tty=,command=", "-p", [...new Set(found.map((f) => f.pid))].join(","));
   if (ps === null) throw new Trouble("unsure");
   const by = new Map(ps.split("\n").map((l) => /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/.exec(l)).filter((m) => m !== null).map((m) => [Number(m[1]), m]));
-  return found.flatMap((f) => {
+  return found.flatMap((f): Running[] => {
     const m = by.get(f.pid);
     const put = puts.get(f.pid);
     // The note of one that crashed; its number may belong to another program by now.
@@ -104,9 +108,12 @@ export function running(deps: Deps): Running[] {
     // The environment comes after the arguments, and those can hold anything.
     const env = (name: string) => [...m[4]!.matchAll(new RegExp("(?:^|\\s)" + name + "=(\\S*)", "g"))].at(-1)?.[1];
     const tmux = env("TMUX"), pane = env("TMUX_PANE"), block = env("REX_BLOCK"), term = env("TERM_PROGRAM");
+    // What Orca passes on also reaches a terminal of another app that was opened from there.
+    const orca = term === "Orca" && !tmux && block === undefined && f.app === undefined && !m[3]!.startsWith("?") ? orcaPane(env("ORCA_PANE_KEY")) : undefined;
     return [{ id: f.id, agent: f.agent, pid: f.pid, cwd: f.cwd, busy: f.busy, waits: f.waits === true, background: f.background === true, ppid: Number(m[2]), tty: m[3]!.startsWith("?") ? "" : m[3]!,
       // Rex's mark is passed on to a tmux server started in it.
       ...(tmux && pane ? { tmux: { socket: tmux.split(",")[0]!, pane } } : block !== undefined && /^block:[0-9a-f-]{36}$/.test(block) && f.app === undefined && !m[3]!.startsWith("?") ? { block } : {}),
+      ...(orca ? { orca } : {}),
       host: f.app ?? (tmux && pane ? "tmux" : m[3]!.startsWith("?") ? (f.agent === "codex" ? "Codex" : "") : (term && (APPS[term] ?? term)) || "") }];
   });
 }
@@ -251,6 +258,8 @@ export class Sessions {
       const env = client ? this.deps.look("/bin/ps", "eww", "-o", "command=", "-p", client) ?? "" : "", block = /(?:^|\s)REX_BLOCK=(block:[0-9a-f-]{36})(?:\s|$)/.exec(env)?.[1];
       if (block) return this.show(block);
     }
+    const cli = this.deps.mac && l.orca ? this.deps.orca?.() : undefined;
+    if (cli && (await showInOrca(l.orca!, cli, this.deps.run))) { await this.deps.run("/usr/bin/open", "-a", "Orca"); return { how: "shown" }; }
     const names: Record<string, string> = { "VS Code": "Visual Studio Code" };
     if (this.deps.mac && l.host !== "" && l.host !== "tmux") await this.deps.run("/usr/bin/open", "-a", names[l.host] ?? l.host);
     return { how: "elsewhere", app: l.host, tty: l.tty };

@@ -2,7 +2,7 @@
 import type { Desk } from "./oncall.ts";
 import type { Plan, Target } from "./oncall-policy.ts";
 import { binding } from "./routing.ts";
-import { decide, letGo, postpone, recall, type Ask } from "./oncall-ask.ts";
+import { decide, dropDrafts, letGo, postpone, recall, type Ask } from "./oncall-ask.ts";
 import { morning, soon } from "./oncall-later.ts";
 import { canWiden, dropWish, endDelegates, setDelegates, setGrave } from "./oncall-delegate.ts";
 import { end } from "./oncall-mandate.ts";
@@ -23,10 +23,10 @@ export const LINES = 14;
 
 export type Act =
   | { do: "all" | "unall" | "pause" | "resume" | "close" | "more" | "trial" | "live" }
-  /** A pause is remembered and offered for resuming; off means not covered any more, also under "all". */
-  | { do: "start" | "hold" | "off"; target: Target }
-  /** A group that a session follows. */
-  | { do: "mute" | "unmute"; chat: string; name: string }
+  /** Switched off means shut (../shut.ts): no answers, and no session gets in, also under "all". */
+  | { do: "start" | "hold"; target: Target }
+  /** Not shut any more, and not covered either: sessions may go there again. */
+  | { do: "admit"; chat: string }
   /** Stop following it for good. The user stays in the group and the session stays open. */
   | { do: "leave"; chat: string; name: string; owner: string; direct?: boolean }
   /** The user's answer to a session's request. */
@@ -107,10 +107,6 @@ export const pausable = (d: Desk, main: Desk): boolean => d === main || d.status
 /** The next panel; undefined closes it. Throws when nothing was changed. */
 export async function perform(desk: Desk, act: Act, panel: Panel | undefined, now = Date.now()): Promise<Panel | undefined> {
   const p = desk.plan();
-  const held = (chat: string, on: boolean) => {
-    const others = pausedChats(desk).filter((c) => c !== chat);
-    desk.set("held-chats", on ? [...others, chat] : others);
-  };
   const place: Place = panel?.kind === "know" || panel?.kind === "duty" || panel?.kind === "merge" ? { by: panel.by, from: panel.from } : { by: "person", from: 0 };
   const list = (at: Place = place): Panel => ({ kind: "know", ...at, items: noted(desk), at: now });
   const edit = (id: string): Panel => {
@@ -215,7 +211,7 @@ export async function perform(desk: Desk, act: Act, panel: Panel | undefined, no
       if (act.do !== "start" || !(known(p, act.target) || desk.restsUntil(act.target.chat) !== undefined)) {
         if (panel?.kind !== "ask" || panel.then !== act || panel.epoch !== (p?.epoch ?? "") || fresh(panel, now) === undefined) throw Error("Expired");
       }
-      if (act.do === "start") { desk.goOn(p, { ...act.target, since: now }); held(act.target.chat, false); return undefined; }
+      if (act.do === "start") { desk.goOn(p, { ...act.target, since: now }); return undefined; }
       if (act.do === "live") { desk.setTrial(false); return undefined; }
       desk.coverAll(now);
       return undefined;
@@ -225,20 +221,13 @@ export async function perform(desk: Desk, act: Act, panel: Panel | undefined, no
       return undefined;
     }
     case "hold":
-    case "off": {
-      const wish = desk.get<string>("note:" + act.target.chat);
-      desk.hold(act.target, act.do === "hold");
-      desk.applySelection(p, "stop", act.target);
-      if (wish && act.do === "hold") desk.set("note:" + act.target.chat, wish); // a pause ends; handing back does not
-      held(act.target.chat, act.do === "hold");
+      desk.shut(act.target);
+      if (desk.app === "lark") dropDrafts(desk, act.target.chat);
       return undefined;
-    }
     case "leave":
       if (panel?.kind !== "ask" || panel.then !== act || fresh(panel, now) === undefined || !desk.leaveChat(act.chat, act.owner)) throw Error("Expired");
-      if (p.excluded.includes(act.chat)) desk.mute(act.chat, act.name, false);
       return undefined;
-    case "mute": desk.mute(act.chat, act.name, true); return undefined;
-    case "unmute": desk.mute(act.chat, act.name, false); return undefined;
+    case "admit": desk.admit(act.chat); return undefined;
     case "pause": {
       const groups = desk.status().coverage.separate.filter((x) => x.party && x.priority !== "manual").map((x) => ({ chat: x.chat, name: x.name || x.chat }));
       desk.replan((q) => ({
@@ -262,11 +251,8 @@ export async function perform(desk: Desk, act: Act, panel: Panel | undefined, no
   }
 }
 
-/** Chats paused one by one; the other excluded ones are off. */
-export const pausedChats = (desk: Desk): string[] => desk.get<string[]>("held-chats") ?? [];
-
 /** Covered before, by the user's own choice: going on needs no question. */
-const known = (p: Plan, t: Target): boolean => p.exceptions?.[t.chat] !== undefined || p.targets[t.chat] !== undefined;
+const known = (p: Plan, t: Target): boolean => (p.exceptions?.[t.chat] !== undefined && !p.exceptions[t.chat]!.never) || p.targets[t.chat] !== undefined;
 
 async function page(desk: Desk, scope: "person" | "group", token?: string, trust = false, tag = false): Promise<{ items: Target[]; token?: string }> {
   const p = desk.plan(), found = await desk.candidates(scope, token, trust || tag), wake = desk.wake(), gone = leftIn(desk.db), last = (t: Target) => Number(gone.has(t.peer ?? ""));

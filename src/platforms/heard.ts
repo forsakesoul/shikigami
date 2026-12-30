@@ -18,9 +18,9 @@ const MINUTE = 60_000, DAY = 86_400_000;
 /** One remark waits so long for a second; without news somebody is put away after so long. Two messages within APART are one remark. */
 const WAIT = 30 * DAY, QUIET = 90 * DAY, APART = 10 * MINUTE;
 const WORDS = 20, MOST = 300, AT_ONCE = 6, TEXT = 60, SIDE = 30, NAME = 40;
-export const KINDS = ["said", "did", "promised", "wanted"] as const;
+export const KINDS = ["said", "did", "todo"] as const;
 export type Kind = (typeof KINDS)[number];
-/** Something that was passed on. by: the key of who did. due: the day it is promised for. */
+/** Something that was passed on. by: the key of who did. due: the day it is for. */
 export interface Word { id: string; by: string; at: number; app: AppName; chat: string; where: string; message: string; kind: Kind; text: string; due?: string; /** Kept, or no longer wanted: since when. */ over?: number; /** The user was reminded. */ told?: true }
 export interface Via { key: string; name: string }
 export interface Heard {
@@ -56,11 +56,11 @@ export function mayPass(desk: Desk, l: Pick<Line, "app" | "by" | "mine" | "aside
 }
 // ---- the question
 
-const RULES = 'heard, at most ' + AT_ONCE + ': somebody who does not write here and whose words or acts a line passes on, or whom the writer goes to for something. Not a product, company, team, bot or public figure, not somebody only named in passing, and not the writer\'s own words. One entry per person and matter. name: copied from the line, without a title. ' +
+const RULES = 'heard, at most ' + AT_ONCE + ': somebody who does not write here and whose words or acts a line passes on, or whom the writer goes to for something. Not a product, company, team, bot or public figure, not somebody only named in passing, and not the writer\'s own words. One entry per person and matter. name: what the writer calls them, copied from the line, such as 王工 or Tomas. ' +
   'known: "yes" if they plainly are one of the people named here, "unsure" if they could be, or could be two, otherwise "no". side: the company or team they belong to, copied from the lines, or null. does: what they look after there, at most 30 characters, or null. ' +
-  'kind: "said", "did", "promised" (they are to deliver something) or "wanted" (somebody wants something of them). text: the matter itself in at most 60 characters, without the name, with numbers and dates exactly as in the line, and never a reason that is private, such as health: only that they are not there. due: the words for the day it is promised for, copied, or null. ' +
-  "over: the id under Heard before whose promise the line shows to be kept or dropped, or null. same: the id under Heard before if it is the same person, on the same side or in the same matter, or null; a like name alone is not enough. proof: n of the lines. An empty list is a good answer. ";
-export const HEARD_FORM = '"heard":[{"name":string,"known":"yes"|"no"|"unsure","side":string|null,"does":string|null,"kind":"said"|"did"|"promised"|"wanted","text":string,"due":string|null,"over":string|null,"same":string|null,"proof":[number]}]';
+  'kind: "said", "did" or "todo" (they are to do or deliver something, because they agreed or were asked). text: the matter itself in at most 60 characters, without the name, with numbers and dates exactly as in the line, and never a reason that is private, such as health: only that they are not there. due: with todo, the words for the day it is to be done by, copied, or null. ' +
+  "over: the id under todo of Heard before that the line shows to be done or dropped, or null. same: the id under Heard before if it is the same person, on the same side or in the same matter, or null; a like name alone is not enough. proof: n of the lines. An empty list is a good answer. ";
+export const HEARD_FORM = '"heard":[{"name":string,"known":"yes"|"no"|"unsure","side":string|null,"does":string|null,"kind":"said"|"did"|"todo","text":string,"due":string|null,"over":string|null,"same":string|null,"proof":[number]}]';
 export const HEARD_SCHEMA = { type: "array", items: {
   type: "object", additionalProperties: false, required: ["name", "known", "side", "does", "kind", "text", "due", "over", "same", "proof"], properties: {
     name: { type: "string" }, known: { type: "string", enum: ["yes", "no", "unsure"] }, side: { type: ["string", "null"] }, does: { type: ["string", "null"] }, kind: { type: "string", enum: KINDS }, text: { type: "string" }, due: { type: ["string", "null"] }, over: { type: ["string", "null"] }, same: { type: ["string", "null"] }, proof: { type: "array", items: { type: "integer" } },
@@ -69,12 +69,12 @@ export const HEARD_SCHEMA = { type: "array", items: {
 export function heardPart(desk: Desk, lines: readonly Line[], speak: string, now = Date.now()): string {
   const talk = lines.map((l) => l.text).join("\n"), here = new Set(lines.flatMap((l) => (l.by ? [circleOf(desk, l.by)] : [])));
   const list = all(desk.db).filter((h) => here.has(h.circle) && h.is === undefined && now - h.last <= QUIET && says(talk, h.name)).sort((a, b) => b.last - a.last).slice(0, 10);
-  return RULES + "text and does in " + speak + ".\nHeard before: " + JSON.stringify(list.map((h) => ({ id: h.id, name: h.name, ...(h.side ? { side: h.side } : {}), by: h.via.map((v) => v.name), matters: h.words.slice(-3).map((w) => w.text), promised: h.words.filter((w) => w.kind === "promised" && !w.over).slice(-5).map((w) => ({ id: w.id, text: w.text, ...(w.due ? { due: w.due } : {}) })) }))) + "\n";
+  return RULES + "text and does in " + speak + ".\nHeard before: " + JSON.stringify(list.map((h) => ({ id: h.id, name: h.name, ...(h.side ? { side: h.side } : {}), by: h.via.map((v) => v.name), matters: h.words.slice(-3).map((w) => w.text), todo: h.words.filter((w) => w.kind === "todo" && !w.over).slice(-5).map((w) => ({ id: w.id, text: w.text, ...(w.due ? { due: w.due } : {}) })) }))) + "\n";
 }
 
 // ---- taking it in
 
-const NOBODY = /^(?:客户|客戶|甲方|乙方|老板|老闆|领导|上级|对方|对面|他们?|她们?|它们?|咱们?|我们?|你们?|您|大家|有人|别人|某人|同事|朋友|家人|经理|总监|人事|行政|财务|法务|产品|设计|开发|测试|运营|运维|前端|后端|客服|供应商|合作方|用户|老师|医生|司机|房东|.*(?:公司|集团|团队|部门|小组|平台|银行|那边|他们|客户|老板|系统|机器人)|お?客(?:様|さん)?|先方|上司|社長|部長|課長|担当(?:者)?|彼女?|みんな|皆(?:さん)?|the .*|.* team|clients?|customers?|boss|manager|support|sales|legal|finance|he|she|they|we|you|someone|somebody|everyone|people|el .*|la .*|los .*|las .*|clientes?|jef[ea]|ellos|ellas|él|ella|alguien|todos)$/iu;
+const NOBODY = /^(?:客户|客戶|甲方|乙方|老板|老闆|领导|上级|对方|对面|他们?|她们?|它们?|咱们?|我们?|你们?|您|大家|有人|别人|某人|同事|朋友|家人|经理|总监|人事|行政|财务|法务|产品|设计|开发|测试|运营|运维|前端|后端|客服|供应商|合作方|用户|老师|医生|司机|房东|.*(?:公司|集团|团队|部门|小组|平台|银行|那边|他们|客户|老板|系统|机器人)|お?客(?:様|さん)?|先方|上司|社長|部長|課長|担当(?:者)?|彼女?|みんな|皆(?:さん)?|the .*|(?:my|our|your|his|her|their|mis?|tus?|sus?|nuestr[oa]s?) .*|.* team|clients?|customers?|boss|manager|support|sales|legal|finance|he|she|they|we|you|someone|somebody|everyone|people|el .*|la .*|los .*|las .*|clientes?|jef[ea]|ellos|ellas|él|ella|alguien|todos)$/iu;
 const MACHINE = /^(?:claude|chat ?gpt|gpt.*|gemini|codex|copilot|cursor|siri|alexa|deepseek|豆包|元宝|kimi|文心.*|通义.*|小爱.*|式神|shikigami|jenkins|github|gitlab|.*(?:bot|机器人|ボット))$/iu;
 /** Politeness and titles are not part of a name. */
 const plain = (s: string) => s.normalize("NFC").replace(/[\p{Cc}\p{Cf}<>`*_#@"“”「」]+/gu, " ").replace(/\s+/g, " ").trim().replace(/(?:さん|様|さま|くん|ちゃん|先生|女士)$/u, "").trim();
@@ -125,7 +125,7 @@ function one(desk: Desk, x: Record<string, unknown>, l: Line, name: string, kind
   const clash = (h: Heard) => theirs !== "" && h.side !== undefined && flat(h.side) !== flat(theirs);
   const old = like.find((h) => !clash(h) && h.words.some((w) => w.by === by)) ?? like.find((h) => theirs !== "" && h.side !== undefined && !clash(h)) ?? like.find((h) => h.id === x.same && !clash(h));
   if (old?.is !== undefined || old?.words.some((w) => w.message === l.id && w.app === l.app && (w.kind === kind || w.text === text))) return;
-  const due = str(x.due).trim(), day = kind === "promised" && due !== "" && l.text.includes(due) ? timeOf([due], l.at) : undefined;
+  const due = str(x.due).trim(), day = kind === "todo" && due !== "" && l.text.includes(due) ? timeOf([due], l.at) : undefined;
   const word: Word = { id: randomUUID().slice(0, 8), by, at: l.at, app: l.app, chat: l.chat, where: l.where.slice(0, NAME), message: l.id, kind, text, ...(typeof day === "object" ? { due: "day" in day ? day.day : dayOf(day.at) } : {}) };
   const base: Heard = old ?? { id: randomUUID().slice(0, 8), name, circle, via: [], first: l.at, last: l.at, words: [], wait: true };
   const next: Heard = {
@@ -187,10 +187,10 @@ export function heardHere(desk: Store, app: AppName, t: { chat: string; peer?: s
     (ask.length === 0 ? "" : "Known to the owner only through others: " + JSON.stringify(ask) + ". About them say no more than whom to ask. ");
 }
 const lineWords: Record<Locale, { via: (n: string) => string; from: (n: string, d: string) => string; due: (d: string) => string; done: string }> = {
-  zh: { via: (n) => "通过" + n + "联系", from: (n, d) => "据" + n + " " + d + "说：", due: (d) => "（答应 " + d + "）", done: "（已办完）" },
-  en: { via: (n) => "reached through " + n, from: (n, d) => "according to " + n + ", " + d + ": ", due: (d) => " (promised for " + d + ")", done: " (done)" },
-  ja: { via: (n) => n + "さん経由", from: (n, d) => n + "さんによると（" + d + "）：", due: (d) => "（" + d + " の約束）", done: "（済み）" },
-  es: { via: (n) => "a través de " + n, from: (n, d) => "según " + n + ", " + d + ": ", due: (d) => " (prometido para el " + d + ")", done: " (hecho)" },
+  zh: { via: (n) => "通过" + n + "联系", from: (n, d) => "据" + n + " " + d + "说：", due: (d) => "（" + d + " 到期）", done: "（已办完）" },
+  en: { via: (n) => "reached through " + n, from: (n, d) => "according to " + n + ", " + d + ": ", due: (d) => " (due " + d + ")", done: " (done)" },
+  ja: { via: (n) => n + "さん経由", from: (n, d) => n + "さんによると（" + d + "）：", due: (d) => "（" + d + " まで）", done: "（済み）" },
+  es: { via: (n) => "a través de " + n, from: (n, d) => "según " + n + ", " + d + ": ", due: (d) => " (para el " + d + ")", done: " (hecho)" },
 };
 /** One line about somebody, with whom each thing is from. */
 export function heardText(h: Heard, lang: Locale, most = 2): string {
@@ -233,10 +233,10 @@ export async function heardCommand(desk: Desk, args: string[], lang: Locale, fin
   return JSON.stringify({ heard: list.slice(0, 40).map((h) => ({ id: h.id, name: h.name, ...(h.side ? { side: h.side } : {}), ...(h.does ? { does: h.does } : {}), via: h.via.map((v) => v.name), said: h.words.slice(-8).reverse().map((w) => ({ by: viaName(h, w.by), day: dayOf(w.at), where: w.where, kind: w.kind, text: w.text, ...(w.due ? { due: w.due } : {}), ...(w.over ? { done: true } : {}) })) })), ...(quietApps(desk).length ? { "not noted from": quietApps(desk) } : {}) });
 }
 
-// ---- promises
+// ---- what is due
 
 export interface Due { heard: Heard; word: Word; via: Via }
-/** Promised for a day that has come, and nothing was heard since. Each one once. */
+/** The day has come, and nothing was heard since. Each one once. */
 export function dueNow(desk: Desk, now = Date.now()): Due[] {
   const today = dayOf(now);
   return heard(desk.db, now).flatMap((h) => h.words.filter((w) => w.due !== undefined && w.due <= today && !w.over && !w.told).map((word) => ({ heard: h, word, via: { key: word.by, name: viaName(h, word.by) } })));

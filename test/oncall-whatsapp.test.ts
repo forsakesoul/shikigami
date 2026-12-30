@@ -15,6 +15,7 @@ import { unlink } from "../src/platforms/whatsapp/connect.ts";
 import { isLinked, linkedOnce, storeDir } from "../src/platforms/whatsapp/wacli.ts";
 import { Pairing } from "../src/platforms/oncall-whatsapp-pair.ts";
 import type { CliResult } from "../src/platforms/types.ts";
+import { lookForWaiting, waitingView, wantWaiting } from "../src/platforms/waiting.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -229,4 +230,19 @@ test("session.db alone is no link: only what wacli says counts, and disconnectin
   expect([await isLinked("wacli", env, run), linkedOnce(env)]).toEqual([true, true]);
   expect(await unlink(env, "wacli", run)).toBe("gone");
   expect([existsSync(store), linkedOnce(env)]).toEqual([false, false]);
+});
+
+const waiting = () => waitingView([desk], Date.now(), () => [], new Set()).map((x) => [x.name, x.text]);
+const glance = async () => { main.api.glance = async () => {}; setSystemTime(Date.now() + 6 * 60_000); wantWaiting(main, Date.now()); await lookForWaiting(main); };
+
+test("who waits is read from this computer, and only chats with something new are opened", async () => {
+  desk.ready();
+  add("Is login back?"); add("hi", KAI); add("hello", ME, KAI);
+  await glance();
+  expect(calls.map((c) => c.slice(0, 2).join(" "))).toEqual(["chats list", "messages list", "messages list"]);
+  expect(waiting()).toEqual([["Lin", "Is login back?"]]);
+  add("yes", ME);
+  await glance();
+  expect(waiting()).toEqual([]);
+  expect(calls.length).toBeLessThanOrEqual(6);
 });

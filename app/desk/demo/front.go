@@ -21,13 +21,13 @@ func Fronted(now time.Time) *desk.Front {
 		Level: "me", Files: []desk.FrontFile{{Path: "/Users/nora/otter/answers.md"}}, Repo: "example/otter", SignedIn: true,
 		Sessions: []desk.FrontSession{{ID: "claude-0a1b2c3d", Name: "Otter repairs"}},
 		Cases: []desk.FrontCase{
-			{ID: "fc1", From: "Karl", At: ago(12), State: "draft", Looked: true, Title: "Closes on large files", Text: "The window closes as soon as a large file is opened.\n\n- Version: 2.1", Web: "https://github.com/example/otter/issues/new"},
+			{ID: "fc1", From: "Owen", At: ago(12), State: "draft", Looked: true, Title: "Closes on large files", Text: "The window closes as soon as a large file is opened.\n\n- Version: 2.1", Web: "https://github.com/example/otter/issues/new"},
 			{ID: "fc2", From: "Mara", At: ago(30), State: "draft", Looked: true, Title: "No sound", Text: "Somebody else has this too.\n\nNo sound after waking up.", Number: 7, Same: "#7 Silent after sleep (open)", Web: "https://github.com/example/otter/issues/7"},
 			{ID: "fc3", From: "Noor", At: ago(600), State: "open", Title: "Wrong time zone", Number: 5, Asked: true, URL: "https://github.com/example/otter/issues/5"},
 		},
 		Groups: []desk.FrontGroup{{ID: "fg1", Name: "Otter users", On: true, All: true}, {ID: "fg2", Name: "Otter testers"}},
 		Items: []desk.FrontItem{
-			{ID: "fi1", Group: "Otter users", From: "Karl", At: ago(12), State: "open", Draft: "Which version do you have?", Marked: "🤖 Which version do you have?", Basis: []string{"When it closes by itself", "docs/files.md"}, Lines: line("m1", "It closes when I open a file", 12)},
+			{ID: "fi1", Group: "Otter users", From: "Owen", At: ago(12), State: "open", Draft: "Which version do you have?", Marked: "🤖 Which version do you have?", Basis: []string{"When it closes by itself", "docs/files.md"}, Lines: line("m1", "It closes when I open a file", 12)},
 			{ID: "fi2", Group: "Otter users", From: "Mara", At: ago(6), State: "open", Why: "owner", Lines: line("m2", "Can I get my money back?", 6)},
 			{ID: "fi3", Group: "Otter users", From: "Lin", At: ago(1), State: "open", Drafting: true, Lines: line("m3", "Does it run on Linux?", 1)},
 			{ID: "fi4", Group: "Otter users", From: "Noor", At: ago(50), State: "sent", Said: "Yes, I am a bot. An AI drafts the answers.", SaidAt: ago(45), Back: true, Auto: true, Lines: line("m4", "Are you a bot?", 50)},

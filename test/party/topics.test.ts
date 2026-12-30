@@ -5,7 +5,7 @@ import { partyNoteText } from "../../src/platforms/lark/party/cli.ts";
 import { joinParty, pollParty, type JoinInput } from "../../src/platforms/lark/party/party.ts";
 import { autoCleanupTempDirs, tempDir } from "../tmp";
 autoCleanupTempDirs();
-const ME = "ou_me", KARL = "ou_karl", CHAT = "oc_group00001", T0 = 1_800_000_000_000;
+const ME = "ou_me", OWEN = "ou_owen", CHAT = "oc_group00001", T0 = 1_800_000_000_000;
 const two = (n: number) => String(n).padStart(2, "0"), local = (t: number) => { const d = new Date(t); return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()) + " " + two(d.getHours()) + ":" + two(d.getMinutes()); };
 
 function group(over: Partial<JoinInput> = {}) {
@@ -31,16 +31,16 @@ function group(over: Partial<JoinInput> = {}) {
 
 test("replies in a topic that concerns the user wake once, with the topic named; old ones and other people's topics do not", async () => {
   const g = group();
-  const mine = g.post(ME, "周五上线行吗"), other = g.post(KARL, "午饭吃啥"), asked = g.post(KARL, "@me 截图放话题里", { mentions: [{ id: ME, name: "me" }] });
-  g.reply(mine, KARL, "这条在加入之前");
+  const mine = g.post(ME, "周五上线行吗"), other = g.post(OWEN, "午饭吃啥"), asked = g.post(OWEN, "@me 截图放话题里", { mentions: [{ id: ME, name: "me" }] });
+  g.reply(mine, OWEN, "这条在加入之前");
   await g.poll();
   expect(g.woken).toHaveLength(1); // the @-mention itself
   g.post(ME, "好");
-  g.reply(other, KARL, "面");
+  g.reply(other, OWEN, "面");
   await g.poll();
   expect(g.woken).toHaveLength(1);
-  g.reply(mine, KARL, "可以，周五下午");
-  g.reply(asked, KARL, "[Image: img_1]");
+  g.reply(mine, OWEN, "可以，周五下午");
+  g.reply(asked, OWEN, "[Image: img_1]");
   await g.poll();
   expect(g.woken).toHaveLength(2);
   expect(g.woken[1]).toContain("（话题「周五上线行吗」里）可以，周五下午");
@@ -51,13 +51,13 @@ test("replies in a topic that concerns the user wake once, with the topic named;
 });
 
 test("an answer in the topic under a message is an answer to it: no reminder", async () => {
-  const g = group(), asked = g.post(KARL, "@me 看下", { mentions: [{ id: ME, name: "me" }] });
+  const g = group(), asked = g.post(OWEN, "@me 看下", { mentions: [{ id: ME, name: "me" }] });
   await g.poll();
   g.reply(asked, ME, "在看");
   await g.poll();
   await g.poll();
   expect(g.woken).toHaveLength(1);
-  g.post(KARL, "@me 这个呢", { mentions: [{ id: ME, name: "me" }] });
+  g.post(OWEN, "@me 这个呢", { mentions: [{ id: ME, name: "me" }] });
   for (let i = 0; i < 4; i++) await g.poll();
   expect(g.woken).toHaveLength(3); // the wake and one reminder
   expect(g.woken[2]).toContain("还没人应声");
@@ -65,16 +65,16 @@ test("an answer in the topic under a message is an answer to it: no reminder", a
 
 test("a topic concerns the user once they wrote in it or are named in it; what they answered already does not wake", async () => {
   const g = group();
-  const root = g.post(KARL, "接口报错");
+  const root = g.post(OWEN, "接口报错");
   await g.poll();
-  g.reply(root, KARL, "@me 看下", { mentions: [{ id: ME, name: "me" }] });
+  g.reply(root, OWEN, "@me 看下", { mentions: [{ id: ME, name: "me" }] });
   await g.poll();
   expect(g.woken).toHaveLength(1);
-  g.reply(root, KARL, "补一句");
+  g.reply(root, OWEN, "补一句");
   g.reply(root, ME, "看到了");
   await g.poll();
   expect(g.woken).toHaveLength(1);
-  g.reply(root, KARL, "好了吗");
+  g.reply(root, OWEN, "好了吗");
   await g.poll();
   expect(g.woken).toHaveLength(2);
   expect(g.woken[1]).toContain("好了吗");
@@ -82,14 +82,14 @@ test("a topic concerns the user once they wrote in it or are named in it; what t
 
 test("--all takes every topic; a topic under an older message is still read; a failed wake is tried again", async () => {
   const g = group({ all: true, mentionOnly: undefined });
-  const root = g.post(KARL, "旧消息");
-  g.reply(root, KARL, "一");
+  const root = g.post(OWEN, "旧消息");
+  g.reply(root, OWEN, "一");
   await g.poll();
   const seen = g.woken.length;
   for (let i = 0; i < 5; i++) g.post(ME, "x" + i);
   g.scroll(3);
   g.codes.push(1);
-  g.reply(root, KARL, "二");
+  g.reply(root, OWEN, "二");
   await g.poll();
   await g.poll();
   expect(g.woken).toHaveLength(seen + 2);

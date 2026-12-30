@@ -88,7 +88,7 @@ func (w *webbing) hearsayRow(x desk.Hearsay) {
 		ui.Text(x.Text).Style(normal).Selectable()
 		ui.Text(func() string { return dotted(t.By(x.By), w.ago(x.At)(), x.Where, t.Kinds[x.Kind]) }).Style(small)
 		if day, err := time.Parse(time.DateOnly, x.Due); err == nil {
-			ui.Text(dotted(t.Promised(w.T.Dates.Day(day)), map[bool]string{true: t.Kept}[x.Done])).Style(small)
+			ui.Text(dotted(t.Due(w.T.Dates.Day(day)), map[bool]string{true: t.Kept}[x.Done])).Style(small)
 		}
 	})
 }

@@ -13,7 +13,7 @@ import { localeOf, type Locale } from "../../i18n.ts";
 import { draftState } from "./oncall-policy.ts";
 import { unknownPlace, WHATS, applyAbout, cardLine, cardOf, everybody, fetched, isEmpty, ME, orgText, ownCity, partsIn, setTrait, traitsIn, type Card, type Trait, type What } from "./card.ts";
 import { heardPronouns, onlyOne, pronounOf, pronounPrompt, pronouns, PRONOUNS, setPronoun } from "./pronoun.ts";
-import { appNamed, appOf, APPS, circleOf, keyOf, link, type AppName, meeting, nameKey, ownAccounts, personOf, persons, setApart, unlink } from "./people.ts";
+import { appNamed, appOf, APPS, circleOf, FORGOT, keyOf, link, type AppName, meeting, nameKey, ownAccounts, personOf, persons, setApart, unlink } from "./people.ts";
 import { AREAS, LONGEST, PARTS, areaName, areasIn, areaOf, clean, corrected, covers, fit, inArea, key, named, phrase, projectKey, rejects, samePlace, sameText, single, surely, undoes, type Duty, type Part } from "./duty.ts";
 import { awayAt, leaves, namedAway, untilText, type Leave } from "./away.ts";
 import { absent, comesUp, dayFound, goneWord, leftIn, type Absent, type Gone } from "./left.ts";
@@ -200,7 +200,8 @@ export function stop(desk: Desk): void {
 }
 export function forget(desk: Desk): void {
   stop(desk);
-  desk.db.run("delete from local where k glob 'talk-wechat~*' or k glob 'fact:*' or k glob 'learned:*' or k glob 'trait:*' or k glob 'person:*' or k glob 'apart:*' or k glob 'pron:*' or k glob 'met:*' or k glob 'heard:*' or k in ('circles','unlinked','left','heirless','heard-no','talk'," + APPS.map((a) => "'talk-" + a + "',").join("") + "'know','projects','tidy','book','cards','past','friends')");
+  desk.db.run("delete from local where k glob 'talk-wechat~*' or k glob 'fact:*' or k glob 'learned:*' or k glob 'trait:*' or k glob 'person:*' or k glob 'apart:*' or k glob 'pron:*' or k glob 'met:*' or k glob 'heard:*' or k in ('circles','unlinked','left','heirless','heard-no','talk'," + APPS.map((a) => "'talk-" + a + "',").join("") + "'know','projects','tidy','book','cards','past','friends') or k glob 'groups-*'");
+  desk.set(FORGOT, Date.now());
   forgetFaces(desk);
 }
 /** The user's word on a fact. */
@@ -1061,7 +1062,7 @@ export async function know(desk: Desk, args: string[], now = Date.now()): Promis
     return console.log("The last year is read too, the newest first, at most " + A_DAY + " readings a day. know shows how far it is");
   }
   if (args.some((a) => a.startsWith("--"))) throw Error(usage);
-  // Every word has to fit: "Shop backend" is the backend of Shop, "Karl" all that Karl does.
+  // Every word has to fit: "Shop backend" is the backend of Shop, "Owen" all that Owen does.
   const words = args.flatMap((a) => a.toLowerCase().split(/\s+/)).filter(Boolean), { also } = projects(desk);
   const fits = (f: Fact) => {
     const all = [f.name, f.text, f.project ?? "", ...(f.project ? also[f.project] ?? [] : []), f.area ? areaName(f.area, lang) : "", f.module ?? ""].join(" ").toLowerCase();

@@ -38,17 +38,19 @@ var circles = []desk.Circle{"", desk.Work, desk.Life, desk.Fans}
 // webbing is what the page of people keeps while it shows.
 type webbing struct {
 	*Model
-	circle  *ui.Signal[int]
-	query   *ui.Signal[string]
-	chosen  *ui.Signal[string]          // the ID of the person whose card shows
-	picked  *ui.Signal[map[string]bool] // by ID, to change together
-	edit    *ui.Signal[string]          // the part that is being written: key|what
-	unseen  *ui.Signal[int]             // who found no room in the graph
-	worker  *ui.Signal[string]          // the session whose chats show; none: those of the person
-	rows    *ui.Signal[int]             // 1: the sessions as a list
-	toLeft  bool                        // the list opens at who left the company
-	// other has who was found by another name, with what was looked for.
-	other *ui.Signal[map[string]string]
+	circle *ui.Signal[int]
+	query  *ui.Signal[string]
+	chosen *ui.Signal[string]          // the ID of the person whose card shows
+	picked *ui.Signal[map[string]bool] // by ID, to change together
+	edit   *ui.Signal[string]          // the part that is being written: key|what
+	unseen *ui.Signal[int]             // who found no room in the graph
+	worker *ui.Signal[string]          // the session whose chats show; none: those of the person
+	rows   *ui.Signal[int]             // 1: the sessions as a list
+	toLeft bool                        // the list opens at who left the company
+	// sought is whom the apps find for the query, and guest the one of them whose
+	// card was opened though they are not on the page.
+	sought *ui.Signal[sought]
+	guest  *ui.Signal[desk.Known]
 }
 
 // told is the last change, as the page of people says it.
@@ -60,8 +62,12 @@ type told struct {
 }
 
 func (m *Model) net() {
-	w := &webbing{m, ui.NewSignal(0), ui.NewSignal(""), ui.NewSignal(m.openCard), ui.NewSignalFunc(map[string]bool{}, nil), ui.NewSignal(""), ui.NewSignal(0), ui.NewSignal(ui.Untrack(m.busiest)), ui.NewSignal(0), false, ui.NewSignalFunc(map[string]string(nil), nil)}
-	w.findOthers()
+	w := &webbing{m, ui.NewSignal(0), ui.NewSignal(""), ui.NewSignal(m.openCard), ui.NewSignalFunc(map[string]bool{}, nil), ui.NewSignal(""), ui.NewSignal(0), ui.NewSignal(ui.Untrack(m.busiest)), ui.NewSignal(0), false, nil, ui.NewSignalFunc(desk.Known{}, nil)}
+	apps := w.directories()
+	if onPhone {
+		apps = nil
+	}
+	w.sought = w.lookFor(w.query.Get, func(string) bool { return false }, apps, func(desk.Found) {})
 	m.openCard = ""
 	m.told.Set(told{})
 	ui.DynamicOn(func() bool { return m.peopleTab.Get() == 4 }, func(rules bool) {
@@ -85,6 +91,7 @@ func (m *Model) net() {
 				ui.Show(func() bool { return !onPhone && w.noLark() && w.peopleTab.Get() != 3 }, func() {
 					ui.Column().Style(s.Padding(2, 20, 12, 20), s.NoShrink(true)).Children(func() { w.needsLark(w.T.Apps.Who, w.T.Apps.WhoSub) })
 				})
+				ui.Show(func() bool { return len(apps) > 0 && w.peopleTab.Get() != 3 }, func() { w.others(apps) })
 				w.asks()
 				w.nicks()
 				ui.DynamicOn(m.peopleTab.Get, func(tab int) {
@@ -96,7 +103,7 @@ func (m *Model) net() {
 						if ui.Untrack(func() bool { return len(m.web().People) == 0 }) {
 							nothing(icons.Users, m.T.Net.None, m.T.Net.NoneSub, nil)
 						} else {
-							nothing(icons.Users, m.T.NoMatch, "", nil)
+							ui.Show(func() bool { return len(w.beyond()) == 0 }, func() { nothing(icons.Users, m.T.NoMatch, "", nil) }, func() { ui.Spacer() })
 						}
 					}
 					switch tab {
@@ -220,7 +227,10 @@ func (m *Model) web() desk.Net {
 }
 
 func (w *webbing) person(id string) desk.Known {
-	return find(w.web().People, func(k desk.Known) bool { return k.ID == id })
+	if k := find(w.web().People, func(k desk.Known) bool { return k.ID == id }); k.ID != "" || id == "" {
+		return k
+	}
+	return w.owner(id)
 }
 
 func (w *webbing) in() desk.Circle { return circles[w.circle.Get()] }
@@ -230,53 +240,62 @@ func (w *webbing) shown() []desk.Known {
 	return slices.DeleteFunc(w.here(), func(k desk.Known) bool { return !w.found(k) })
 }
 
-// findOthers looks for people by names that the page does not have, such as
-// the English name that a colleague has in Lark.
-func (w *webbing) findOthers() {
-	stop := func() {}
-	ui.Watch(w.query.Get, func(q, _ string) {
-		stop()
-		var ctx context.Context
-		ctx, stop = context.WithCancel(context.Background())
-		q = strings.ToLower(strings.TrimSpace(q))
-		if q == "" {
-			return
-		}
-		for _, app := range []desk.App{desk.Lark, desk.WeChat} {
-			go func() {
-				if !typed(ctx, q) {
-					return
-				}
-				p, _ := w.svc.Find(ctx, app, desk.Person, q)
-				w.post(func() {
-					if ctx.Err() != nil || len(p.Items) == 0 {
-						return
-					}
-					w.other.Update(func(old map[string]string) map[string]string {
-						all := map[string]string{}
-						for who, by := range old {
-							if by == q {
-								all[who] = by
-							}
-						}
-						for _, c := range p.Items {
-							if c.Who != "" && c.Match != "" {
-								all[c.Who] = q
-							}
-						}
-						return all
+// beyond are those the apps found who are not on the page yet.
+func (w *webbing) beyond() []desk.Found {
+	out := slices.DeleteFunc(slices.Clone(w.sought.Get().found), func(p desk.Found) bool { return w.Model.owner(p.Key).ID != "" })
+	return out[:min(len(out), 6)]
+}
+
+// others are their rows. A click opens the card, and with the first thing noted
+// there they are on the page. Without anybody it says where it looked.
+func (w *webbing) others(apps []desk.App) {
+	ui.Show(func() bool {
+		x := w.sought.Get()
+		return x.query != "" && x.left == 0 && len(w.shown())+len(w.beyond()) == 0
+	}, func() {
+		ui.Text(func() string { return w.nowhere(w.sought.Get(), apps) }).Style(small, s.Padding(2, 20, 12, 20))
+	})
+	ui.Show(func() bool { return len(w.beyond()) > 0 }, func() {
+		ui.Column().Style(s.Padding(2, 20, 12, 20), s.NoShrink(true)).Children(func() {
+			section(w.T.Seek.Beyond, func() {
+				ui.For(w.beyond, func(p desk.Found) string { return p.Key }, func(p desk.Found) {
+					between(func() bool { l := w.beyond(); return len(l) == 0 || l[0].Key == p.Key })
+					ui.ButtonBase().Label(p.Name).OnClick(func() { w.guest.Set(guestOf(p)); w.choose(p.Key) }).Style(row, s.Width(s.Fill), s.Justify(s.Start), s.Hover(s.Background(s.Palette.SurfaceHover))).Children(func() {
+						w.portrait(p.Key, p.Name, false, 28)
+						ui.Text(p.Name).Style(strong, oneLine)
+						ui.Text(dotted(p.Match, p.Team, w.appName(p.App))).Style(small, oneLine)
 					})
 				})
-			}()
-		}
+			})
+		})
 	})
+}
+
+// guestOf is the card of somebody of whom only the app knows.
+func guestOf(p desk.Found) desk.Known {
+	circle := desk.Work
+	if slices.Contains([]desk.App{desk.WeChat, desk.Telegram, desk.WhatsApp}, p.App) {
+		circle = desk.Life
+	}
+	x := desk.Side{Circle: circle, App: string(p.App), Key: p.Key, Name: p.Name}
+	if p.Team != "" {
+		x.Parts = []desk.Part{{What: "team", Text: p.Team, Sure: true, By: "book"}}
+	}
+	return desk.Known{ID: p.Key, Name: p.Name, Sides: []desk.Side{x}, Accounts: []desk.Handle{{Key: p.Key, App: string(p.App), Name: p.Name}}}
+}
+
+// owner is also the one whose card is open without being on the page.
+func (w *webbing) owner(key string) desk.Known {
+	if k := w.Model.owner(key); k.ID != "" || key == "" || w.guest.Get().ID != key {
+		return k
+	}
+	return w.guest.Get()
 }
 
 // found tells whether somebody matches what is looked for.
 func (w *webbing) found(k desk.Known) bool {
 	q := w.query.Get()
-	by := strings.ToLower(strings.TrimSpace(q))
-	if by != "" && slices.ContainsFunc(k.Sides, func(x desk.Side) bool { return w.other.Get()[x.Key] == by }) {
+	if x := w.sought.Get(); x.query != "" && x.query == strings.TrimSpace(q) && slices.ContainsFunc(k.Sides, func(y desk.Side) bool { return x.has(y.Key) }) {
 		return true
 	}
 	return matches(k.Name, q) || slices.ContainsFunc(k.Sides, func(x desk.Side) bool {
@@ -311,6 +330,8 @@ func (m *Model) note(a desk.Action) {
 				title = t.Undone
 			case a.Do == desk.NoteMark:
 				title = t.MarkSet
+			case a.Do == desk.NoteDrop:
+				title = t.Dropped
 			case len(got.Unclear) > 0 && len(got.Noted) == 0:
 				title = t.Unclear(strings.Join(got.Unclear, " / "))
 			case len(got.Noted) > 0:

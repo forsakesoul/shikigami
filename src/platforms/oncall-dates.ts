@@ -142,9 +142,9 @@ export const hearsay = (main: Desk): Along => ({
   take: (found, at, all) => takeHeard(main, found, (n) => { const m = at(n); return m && m.source !== "lark" ? lineOf(m) : undefined; }, all.map(lineOf)),
 });
 const askWords: Record<Locale, (via: string, name: string, what: string) => string> = {
-  zh: (v, n, t) => "问" + v + "：" + n + "答应的「" + t + "」好了没有", en: (v, n, t) => "Ask " + v + " whether " + n + " has done: " + t, ja: (v, n, t) => v + "さんに確認：" + n + "さんの「" + t + "」", es: (v, n, t) => "Preguntar a " + v + " si " + n + " ya hizo: " + t,
+  zh: (v, n, t) => "问" + v + "：" + n + "那边「" + t + "」好了没有", en: (v, n, t) => "Ask " + v + " whether " + n + " has done: " + t, ja: (v, n, t) => v + "さんに確認：" + n + "さんの「" + t + "」", es: (v, n, t) => "Preguntar a " + v + " si " + n + " ya hizo: " + t,
 };
-/** What somebody promised through somebody else, and the day has come: one to-do, to ask whoever passed it on. Nobody is asked by itself. */
+/** What somebody is to do whom the user knows only through others, and the day has come: one to-do, to ask whoever passed it on. Nobody is asked by itself. */
 export function remindHeard(main: Desk, env: NodeJS.ProcessEnv = process.env, now = Date.now()): void {
   if (!active(lookTodos(env, now))) return;
   const due = dueNow(main, now), open = lookTodos(env, now).todos.filter((t) => t.source === "heard" && t.state === "open");

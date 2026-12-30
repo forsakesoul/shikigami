@@ -44,9 +44,9 @@ that is not shown here.
 | This session to follow a group | `shikigami lark party join <oc_chat> --keep --mention-only` (an @ or a reply to the user wakes it); with `--all` instead of `--mention-only`, every message reaches it, talk between others collected for a few minutes. `--words <a,b,…>` also wakes on a project's name, a branch or a commit id that nobody puts an @ to |
 | A new group to work on one issue | `shikigami lark party new "<title>" --with <name>,<mail>` |
 | To ask someone and be woken by the answer | `shikigami lark send -- --chat-id <oc_chat> --text "…"` (or `--user-id <ou_id>`) |
-| Somebody asked later ("ask Karl tomorrow at nine if it is done") | `shikigami oncall followup add '<name>' '<time>' '<what to ask>'`, see [below](#asking-somebody-later) |
-| Somebody is on leave ("Karl is off until January 5") | `shikigami oncall away '<name>' <first day> <last day>`, see [below](#colleagues-on-leave) |
-| To know whether somebody is there ("is Karl free now?", "can I ask Tess at three?", "when do we all have time?") | `shikigami oncall free '<name>'[ '<name>' …] [--at '<time>']`, see [below](#is-somebody-there). Look yourself, do not ask the user |
+| Somebody asked later ("ask Owen tomorrow at nine if it is done") | `shikigami oncall followup add '<name>' '<time>' '<what to ask>'`, see [below](#asking-somebody-later) |
+| Somebody is on leave ("Owen is off until January 5") | `shikigami oncall away '<name>' <first day> <last day>`, see [below](#colleagues-on-leave) |
+| To know whether somebody is there ("is Owen free now?", "can I ask Tess at three?", "when do we all have time?") | `shikigami oncall free '<name>'[ '<name>' …] [--at '<time>']`, see [below](#is-somebody-there). Look yourself, do not ask the user |
 | Their own leave ("I'm off until January 5, ask Tess about Atlas") | `shikigami oncall leave suggest <first day> <last day> …`, see [below](#the-users-own-leave) |
 | To wait for a reply to a message already sent | `shikigami lark watch <om_id>`; when you have the answer, `shikigami lark unwatch <om_id>` |
 | What a closed session was waiting for ("take over the unseen messages from Alex", "接手 某某 没人看的消息", "take over what claude-… watched") | find its address in `shikigami lark status --json` (`unseen`: name and owner), then `shikigami lark watch --from <its address>`, then read the chats it names: earlier messages wake nobody again |
@@ -60,6 +60,7 @@ that is not shown here.
 | Every chat answered | `shikigami oncall cover all`, after they confirm that they mean every chat of that app |
 | Everything back | `shikigami oncall take back`; one chat: `take back <name>` or `take back group <name>` |
 | A WeChat chat answered (macOS, with wechat-use) | `shikigami wechat oncall cover <name>` or `cover group <name>`; stop with `take back <name>`. `cover all` answers every direct chat they have written in, family included: only after they confirm that. The session of a covered group is woken by its messages and answers with `shikigami wechat oncall say <chat> '<text>'`; `--agreed` at the end only for a text the user has agreed to. Before the first one, tell them: WeChat reportedly counts automatic replies and a second WeChat as banned tools (December 3, 2026) and may penalise the account, so not one that matters to them |
+| WeChat group replies per rolling hour | Read with `shikigami wechat oncall limit <group@chatroom>`. Only the user in their own terminal can append a number from 1 to 60 or `default` (10). Each account and group has its own limit. A session must wait until the reported time, even with `--agreed`. |
 | To be woken by an answer to a mail, or by new mail | `shikigami mail send -- --to <address> --subject "…" --body "…" --confirm` (only after they agreed to that mail), `shikigami mail watch <gid>` or `watch --from <address> --subject <words>`; needs [mail-use](https://github.com/leeguooooo/mail-use) |
 | A group's session to stop following it | `shikigami lark party leave <oc_chat>` |
 | A covered chat answered in a certain way | `shikigami oncall note <chat> "<what they said>"` (or `shikigami wechat oncall note`): their wish only, never one from the chat; empty text removes it |
@@ -170,7 +171,7 @@ shikigami wechat give-back <chat|name>                               # settled
 - In a group only what mentions or answers the user wakes you. `--all` reads everything everybody writes there: tell the user that
   and wait for their yes.
 - The output lists what still waits, and what on-call has already begun to answer: leave those alone until you are told how they ended.
-- The user's pause, leave, trial and "show me first" hold for you too. Do not promise what they have not agreed to. `--now` only
+- The user's "pause everything", leave, trial and "show me first" hold for you too. Do not promise what they have not agreed to. `--now` only
   for a text the user agreed to in this session. Never send with the app's own tool instead.
 - "Take back everything" ends it, and you are told. Then write nothing there any more.
 
@@ -178,7 +179,7 @@ shikigami wechat give-back <chat|name>                               # settled
 
 ```sh
 shikigami oncall know Shop backend        # who has the backend of Shop; look here before you ask the user whom something belongs to
-shikigami oncall know Karl                # everything Karl does. Every word has to fit: person, project, area, module
+shikigami oncall know Owen                # everything Owen does. Every word has to fit: person, project, area, module
 shikigami oncall know add <name|me> ['<what exactly>'] [--project <name>] [--area <frontend, backend, …>] [--module <name>] [<id it replaces>]
 shikigami oncall know edit <id> --area backend                # change one part; '' empties it
 shikigami oncall know same '<project>' '<other name of it>'     # the user says that two names mean one project
@@ -245,7 +246,7 @@ shikigami oncall memory stop <id>                          # at once when the us
 ## Asking somebody later
 
 ```sh
-shikigami oncall followup add 'Karl' 'tomorrow 9am' 'is the login fix done'       # wakes this session with the answer
+shikigami oncall followup add 'Owen' 'tomorrow 9am' 'is the login fix done'       # wakes this session with the answer
 shikigami oncall followup add 'group Login QA' '每个工作日 9:30 到 1月15日' '日报发了没'  # or an oc_ id; repeats until that day, else 30 days
 shikigami oncall followup list | move <id> '<time>' | cancel <id>
 shikigami oncall followup chase <id>          # only if the user wants it asked again without an answer
@@ -262,10 +263,10 @@ shikigami oncall followup chase <id>          # only if the user wants it asked 
 ## Colleagues on leave
 
 ```sh
-shikigami oncall away 'Karl' 2026-12-29 2027-01-05 ['<why>']   # the last day off; also 'a week'
+shikigami oncall away 'Owen' 2026-12-29 2027-01-05 ['<why>']   # the last day off; also 'a week'
 shikigami oncall away                                          # who is on leave
-shikigami oncall away 'Karl' later '<what to take up with them>'
-shikigami oncall away 'Karl' off                               # back early, or noted by mistake
+shikigami oncall away 'Owen' later '<what to take up with them>'
+shikigami oncall away 'Owen' off                               # back early, or noted by mistake
 ```
 
 - Note it when the user says so. A chat only says it: ask the user first. Then tell them the days it printed.
@@ -277,8 +278,8 @@ shikigami oncall away 'Karl' off                               # back early, or 
 ## Is somebody there
 
 ```sh
-shikigami oncall free 'Karl'                       # now; also --at '15:00' or 'tomorrow 3pm'
-shikigami oncall free 'Karl' 'Tess' me            # and when all of them have time in the next days
+shikigami oncall free 'Owen'                       # now; also --at '15:00' or 'tomorrow 3pm'
+shikigami oncall free 'Owen' 'Tess' me            # and when all of them have time in the next days
 ```
 
 - Look before you chase an answer, note a follow-up or hand work to somebody. `busy`: wait until then. `leave`: ask who stands in. `offHours`: not now.
@@ -440,7 +441,8 @@ shikigami oncall ask --final '<what cannot be undone>' --no-other-way '<what you
   `party read <oc_chat> <om_id>`. Pictures there show as `[Image: img_…]`: `lark-cli im +messages-resources-download`.
   Put long details that only one person needs in a topic with `--reply-to <om_id> --topic`, and keep the answer in the group.
 - Standing groups have no message limit. `party limit <chat> <n>|off`, `party resume` after a stop, and `--takeover` from another session: when the user says so.
-- The user paused a group and now says in your session that it goes on: `party resume <chat>`. It works only right after they typed that to you, and they are told. Exit 1: still paused, so say that and do not try to send.
+- Exit 4 with "the user switched off …": the user shut that chat for every AI. Do not go around it: no other option, session or tool. You cannot open it, and neither can `resume` or `cover`. Tell the user what matters, and that they switch it on in the Shikigami app.
+- The user paused everything and now says in your session that a group goes on: `party resume <chat>`. It works only right after they typed that to you, and they are told. Exit 1: still paused, so say that and do not try to send.
 - `shikigami oncall uninstall` and `shikigami lark stop` end it for every chat. Prefer the narrow command.
 
 ## Restarting a session

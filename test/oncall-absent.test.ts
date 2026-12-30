@@ -72,7 +72,7 @@ test("nobody waits: a closed session stays closed, and the user hears nothing", 
   expect([s.sent, s.dms, s.opened, s.owner()]).toEqual([[], [], [], OLD]);
   expect(s.reads()).toBeLessThan(4); // only when something was written
   s.desk.db.close();
-});
+}, 30_000); // days, minute by minute: slow on a small runner
 
 test("somebody waits: the same session is opened again and is told what came, once it runs", async () => {
   const s = setup();
@@ -148,7 +148,7 @@ test("a group, no session at all, and “I will answer” ends it", async () => 
   await s.minutes(26 * 60);
   expect(s.sent).toHaveLength(n);
   s.desk.db.close();
-});
+}, 30_000); // days, minute by minute: slow on a small runner
 
 test("“look again” finds a session of the project that was opened meanwhile", async () => {
   const s = setup();

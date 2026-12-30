@@ -33,12 +33,12 @@ const names = () => heard(desk.db, NOW).map((h) => h.name);
 /** Passed on on two days: that makes somebody. */
 const twice = (name = "老秦", more: object = {}, on: Partial<Line> = {}) => {
   hear(line(name + "说接口下周能好", { at: NOW - 3 * DAY, ...on }), find(name, "接口下周能好", more));
-  hear(line("我让" + name + "补份文档", { at: NOW - DAY, ...on }), find(name, "补份文档", { kind: "wanted", ...more }));
+  hear(line("我让" + name + "补份文档", { at: NOW - DAY, ...on }), find(name, "补份文档", { kind: "todo", ...more }));
 };
 
 test("passed on on two days makes somebody, in every language and app, and by mail", () => {
   twice(); // 1
-  expect(heard(desk.db, NOW)).toMatchObject([{ name: "老秦", circle: "work", via: [{ key: GU, name: "顾言" }], words: [{ kind: "said", text: "接口下周能好" }, { kind: "wanted" }] }]);
+  expect(heard(desk.db, NOW)).toMatchObject([{ name: "老秦", circle: "work", via: [{ key: GU, name: "顾言" }], words: [{ kind: "said", text: "接口下周能好" }, { kind: "todo" }] }]);
   const both = (name: string, a: string, b: string, on: Partial<Line>) => { hear(line(a, { at: NOW - 2 * DAY, ...on }), find(name, "x")); hear(line(b, on), find(name, "y")); };
   both("Tomas", "Tomas told me the export is fixed", "I asked Tomas for the logs", { by: MARA, byName: "Mara" }); // 6, 9
   both("佐野", "佐野さんが明日送ると言ってました", "佐野さんは確認中だそうです", { by: "dingtalk:kaede", byName: "楓", app: "dingtalk" }); // 7
@@ -100,15 +100,15 @@ test("nothing is noted of somebody the user knows, or whom they said it is", () 
   expect(heard(desk.db, NOW)[0]!.words).toHaveLength(2);
 });
 
-test("a promise is kept, dropped or due; then there is one to-do, to ask whoever passed it on", () => {
+test("what they are to do gets done, dropped or due; then there is one to-do, to ask whoever passed it on", () => {
   todosOn(env, "auto", [], "zh", NOW);
   twice();
-  hear(line("老秦答应周五给文档", { at: NOW - 5 * DAY }), find("老秦", "给文档", { kind: "promised", due: "周五" })); // 3
+  hear(line("老秦答应周五给文档", { at: NOW - 5 * DAY }), find("老秦", "给文档", { kind: "todo", due: "周五" })); // 3
   expect(dueNow(desk, NOW - 6 * DAY)).toEqual([]);
   expect(dueNow(desk, NOW)).toMatchObject([{ word: { due: "2026-12-25", text: "给文档" }, via: { name: "顾言" } }]);
   remindHeard(desk, env, NOW); remindHeard(desk, env, NOW + MIN);
-  expect(lookTodos(env, NOW).todos).toMatchObject([{ title: "问顾言：老秦答应的「给文档」好了没有", state: "open", source: "heard" }]);
-  const w = heard(desk.db, NOW)[0]!.words.find((x) => x.kind === "promised")!;
+  expect(lookTodos(env, NOW).todos).toMatchObject([{ title: "问顾言：老秦那边「给文档」好了没有", state: "open", source: "heard" }]);
+  const w = heard(desk.db, NOW)[0]!.words.find((x) => x.kind === "todo")!;
   hear(line("老秦的文档收到了", { at: NOW }), find("老秦", "文档收到了", { kind: "did", over: w.id })); // 4
   remindHeard(desk, env, NOW + 2 * MIN);
   expect(lookTodos(env, NOW).todos).toMatchObject([{ state: "done" }]);
@@ -184,7 +184,7 @@ test("read along with the question about dates, never with one of its own", asyn
   await round();
   expect(asked).toEqual([]); // nothing with a date
   said.push(say("老秦答应周五给文档", now - MIN));
-  found = [find("老秦", "给文档", { kind: "promised", due: "周五" })];
+  found = [find("老秦", "给文档", { kind: "todo", due: "周五" })];
   await round();
   expect([asked.length, schemas[0].required]).toEqual([1, ["items", "heard"]]);
   expect(asked[0]).toContain('"heard":[{"name"');
@@ -201,13 +201,13 @@ test("read along with the question about dates, never with one of its own", asyn
 test("in Lark with the reading of who does what, with the same rules", () => {
   const LIN = "ou_lin", run: NonNullable<Learning["run"]> = { id: "r", until: 0, job: { chat: "oc_g", name: "账务组", since: 0 }, upTo: 0, people: { me: { who: "me", name: "我" }, p1: { who: LIN, name: "林知夏" } },
     lines: [["老秦说接口下周能好", 3], ["老秦答应周五给文档", 1]].map(([text, d], i) => ({ at: NOW - Number(d) * DAY, mine: false, typed: false, text: String(text), id: "om_" + i, by: LIN })) };
-  const out = { heard: [find("老秦", "接口下周能好"), find("老秦", "给文档", { kind: "promised", due: "周五", proof: [2] })] };
+  const out = { heard: [find("老秦", "接口下周能好"), find("老秦", "给文档", { kind: "todo", due: "周五", proof: [2] })] };
   apply(desk, { ...run, past: true }, out); // long ago
   expect(names()).toEqual([]);
   apply(desk, run, out);
   expect(heard(desk.db, NOW)).toMatchObject([{ name: "老秦", via: [{ key: LIN, name: "林知夏" }], words: [{ app: "lark", chat: "oc_g", where: "账务组" }, { due: "2027-01-01" }] }]);
   const part = heardPart(desk, [line("老秦呢", { by: LIN, app: "lark" })], "Chinese", NOW);
-  expect(part).toContain('"promised":[{"id":');
+  expect(part).toContain('"todo":[{"id":');
   expect(learnPrompt("zh", "g", run.people, [], [], () => undefined, [], [], {}, part)).toContain('"heard":[{"name"');
   expect(learnPrompt("zh", "g", run.people, [], [], () => undefined)).not.toContain("heard");
 });
@@ -217,7 +217,7 @@ test("the page of people: shown with whom each word is from, changed, and taken 
   twice("Tomas", {}, { by: MARA, byName: "Mara" });
   const p = new People(desk, () => [{ key: GU, app: "slack", name: "顾言" }, { key: MARA, app: "slack", name: "Mara" }], () => NOW), view = () => peopleView(desk, [], NOW, "zh", new Set());
   const [a, b] = [view().heard.find((h) => h.name === "老秦")!, view().heard.find((h) => h.name === "Tomas")!];
-  expect(a).toMatchObject({ circle: "work", via: [{ key: GU }], words: [{ by: "顾言", kind: "wanted" }, { by: "顾言", kind: "said" }] });
+  expect(a).toMatchObject({ circle: "work", via: [{ key: GU }], words: [{ by: "顾言", kind: "todo" }, { by: "顾言", kind: "said" }] });
   p.heard(a.id, "via", "", MARA);
   expect(view().heard.find((h) => h.id === a.id)).toMatchObject({ via: [{ name: "Mara" }] });
   const is = p.heard(a.id, "is", "", GU);

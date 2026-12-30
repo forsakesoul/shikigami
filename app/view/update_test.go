@@ -2,7 +2,6 @@ package view
 
 import (
 	"encoding/json"
-	"image/png"
 	"os"
 	"slices"
 	"testing"
@@ -227,8 +226,8 @@ func TestUpdateShots(t *testing.T) {
 	for _, tag := range words.Tags {
 		for _, dark := range []bool{false, true} {
 			for name, u := range map[string]Updates{
-				"ready": {Auto: true, Found: "0.27.0", Ready: true, Due: true, Brew: true}, "found": {Found: "0.27.0"}, "fresh": {Auto: true, Fresh: words.For(tag).Update.Versions()[0], Lines: "0 1 2 3"},
-				"going": {Auto: true, Busy: true, Percent: 62}, "failed": {Auto: true, Failed: true, Asked: true, Why: "net"}, "undone": {Auto: true, Undone: "0.27.0"},
+				"ready": {Auto: true, Found: "0.28.0", Ready: true, Due: true, Brew: true}, "found": {Found: "0.28.0"}, "fresh": {Auto: true, Fresh: words.For(tag).Update.Versions()[0], Lines: "0 1 2 3"},
+				"going": {Auto: true, Busy: true, Percent: 62}, "failed": {Auto: true, Failed: true, Asked: true, Why: "net"}, "undone": {Auto: true, Undone: "0.28.0"},
 			} {
 				b := open(t, demo.Normal, pageHome)
 				b.d.Speak(tag)
@@ -245,12 +244,7 @@ func TestUpdateShots(t *testing.T) {
 					b.tt.SetDark(dark)
 					b.settle()
 					b.tt.Advance(time.Second)
-					f, err := os.Create(dir + "/" + name + "-" + what + "-" + tag + map[bool]string{true: "-dark"}[dark] + ".png")
-					if err != nil {
-						t.Fatal(err)
-					}
-					_ = png.Encode(f, b.tt.Image())
-					_ = f.Close()
+					shoot(t, dir+"/"+name+"-"+what+"-"+tag+map[bool]string{true: "-dark"}[dark]+".png", b.tt.Image())
 				}
 				draw("home", 1080, 720, b.m.Main)
 				draw("panel", 320, 520, b.m.Panel(func() {}, func() {}))

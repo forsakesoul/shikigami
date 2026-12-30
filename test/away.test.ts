@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { chmodSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { away, awayAt, dayOf, leaveRound, leaves, leaveSaid, setLeave, spanOf, wroteLately } from "../src/platforms/lark/away.ts";
+import { away, awayAt, awayLines, dayOf, leaveRound, leaves, leaveSaid, setLeave, spanOf, wroteLately } from "../src/platforms/lark/away.ts";
 import { setTrait } from "../src/platforms/lark/card.ts";
 import type { LarkMessage } from "../src/platforms/lark/chat.ts";
 import { unfit } from "../src/platforms/lark/cli.ts";
@@ -17,6 +17,7 @@ import { partyCommand } from "../src/platforms/lark/party/cli.ts";
 import { joinParty } from "../src/platforms/lark/party/party.ts";
 import { People, peopleView } from "../src/platforms/lark/people-view.ts";
 import { selfNote } from "../src/platforms/lark/self-note.ts";
+import { spokenOf } from "../src/platforms/index.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -187,9 +188,21 @@ test("sessions and drafts know of it, and are told once", () => {
   expect(background(desk, new Set([GU]), NOW + 30 * DAY, "林知夏在吗")).not.toContain("on leave");
 });
 
+test("a woken session hears of those the message names in any app, once, and nothing while everybody is there", async () => {
+  const say = (app: "lark" | "slack", text: string, told: string[] = [], writers: string[] = []) => awayLines(env(), app, text, writers, told, "zh", NOW);
+  expect(say("lark", "这个问下林知夏？")).toEqual({ lines: [], tells: [] });
+  rest();
+  const first = say("lark", "这个问下林知夏？");
+  expect(first.lines).toEqual(["林知夏 · 休假到 1月5日"]);
+  expect([say("lark", "这个问下林知夏？", first.tells).lines, say("lark", "接口好了吗").lines, say("lark", "我是林知夏", [], [LIN]).lines]).toEqual([[], [], []]);
+  setLeave(desk, "slack:U0ZHOU0001", "周岚", { from: "2026-12-28", to: "2027-01-05" }, "看病", NOW);
+  const slack = (await spokenOf("slack", env()))!("周岚在吗", [], "zh");
+  expect(slack.lines).toEqual(["周岚 · 休假到 1月5日"]); // never the reason
+});
+
 test("the tab shows it, changes its last day and ends it", async () => {
   rest();
-  const show = (panel?: Panel) => screen(desk.status(), "zh", { icon: () => "🟢", pane: () => undefined, names: new Map(), panel, paused: null, held: [], target: () => undefined }).text;
+  const show = (panel?: Panel) => screen(desk.status(), "zh", { icon: () => "🟢", pane: () => undefined, names: new Map(), panel, paused: null, target: () => undefined }).text;
   expect(show()).toContain("林知夏  12月29日 – 1月5日");
   let panel = await perform(desk, { do: "away", what: "days", who: LIN, name: "林知夏" }, undefined, NOW);
   expect(panel).toMatchObject({ kind: "away", options: ["2027-01-03", "2027-01-04", "2027-01-06", "2027-01-07", "2027-01-08", "2027-01-12"] });

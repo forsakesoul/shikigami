@@ -1,7 +1,6 @@
 package view
 
 import (
-	"image/png"
 	"os"
 	"testing"
 
@@ -139,11 +138,6 @@ func TestHandoverShots(t *testing.T) {
 		b.tt = ui.NewTester(b.m.Main, 1080, 900)
 		b.tt.SetDark(dark)
 		b.settle()
-		f, err := os.Create(dir + map[bool]string{false: "/handover.png", true: "/handover-dark.png"}[dark])
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = png.Encode(f, b.tt.Image())
-		_ = f.Close()
+		shoot(t, dir+map[bool]string{false: "/handover.png", true: "/handover-dark.png"}[dark], b.tt.Image())
 	}
 }

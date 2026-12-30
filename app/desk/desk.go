@@ -37,7 +37,7 @@ type State string
 
 const (
 	Covered State = "covered" // new messages are answered
-	Held    State = "held"    // paused; offered for resuming
+	Held    State = "held"    // switched off by the user: no AI gets in
 	Yours   State = "yours"   // the user wrote there; it goes on by itself at Until
 	Stuck   State = "stuck"   // stopped by itself; Reason says why
 	Off     State = "off"     // not covered, also under "everything"
@@ -90,14 +90,14 @@ type Chat struct {
 	// Followed: a session of its own takes part, rather than the service.
 	Followed bool
 	Session  Session
+	// SessionName is the title of that session, else its project.
+	SessionName string
 	// Review: every message waits for the user's yes.
 	Review  bool
 	Trusted bool
 	Last    time.Time
 	// Until is when a chat that is Yours goes on by itself.
 	Until time.Time
-	// Waiting counts the messages in a Held chat that nobody answered.
-	Waiting int
 	// Who is the key of the other person, as in Net.
 	Who string
 	// Mark is on or off where the chat has its own setting for Marks.
@@ -422,7 +422,10 @@ type Snapshot struct {
 	// Handover is nil when there is nobody to hand over to.
 	Handover *Handover
 	// Decide is what the sessions of others ask the user.
-	Decide   []Dilemma
+	Decide []Dilemma
+	// Waiting is who waits for an answer, the longest first. It is nil when
+	// shikigami is too old to say.
+	Waiting  []Wait
 	TrustAll bool
 	Trusts   []Trusted
 	Learning Learning
@@ -498,9 +501,10 @@ const (
 	StartTry   Verb = "trial"
 	GoLive     Verb = "live"
 
-	Cover    Verb = "cover"
-	Hold     Verb = "hold"
-	TurnOff  Verb = "off"
+	Cover Verb = "cover"
+	Hold  Verb = "hold"
+	// Admit lets sessions into a Held chat again, without covering it.
+	Admit    Verb = "admit"
 	Leave    Verb = "leave"
 	ReviewOn Verb = "review"
 	Direct   Verb = "direct"
@@ -539,6 +543,13 @@ const (
 	PickFor Verb = "de-pick"
 	SayFor  Verb = "de-say"
 	DropFor Verb = "de-drop"
+	// NoAnswer takes a chat out of those that wait, until they write again.
+	NoAnswer Verb = "wt-drop"
+	// WriteFor has the AI draft an answer there, SendIt sends what the user made
+	// of it after ten seconds, and UndoIt takes it back until then.
+	WriteFor Verb = "wt-write"
+	SendIt   Verb = "wt-send"
+	UndoIt   Verb = "wt-undo"
 
 	AddTag   Verb = "tag"
 	SetRule  Verb = "rule"
@@ -622,6 +633,7 @@ type Folk struct {
 type Found struct {
 	Key, Name, Team, Match string
 	App                    App
+	Never                  bool // there is no chat with them yet
 }
 
 // Service is the on-call service. Its methods may take long and are called off
