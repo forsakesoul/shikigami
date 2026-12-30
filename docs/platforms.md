@@ -12,7 +12,7 @@ Shikigami reaches a chat or task service through an adapter in `src/platforms/<i
 | Message wake | `shikigami lark …` | `shikigami dingtalk …` | `shikigami wechat …` | `shikigami slack …` | `shikigami telegram …` | `shikigami whatsapp …` | `shikigami mail …` | `shikigami x …` / `shikigami xdm …` |
 | Thread replies | yes | yes | no | yes | no | no | yes | no |
 | Agent party | yes | no | no | no | no | no | no | no |
-| [On call](oncall.md) | yes | [beta](oncall.md#dingtalk) | [chosen chats](oncall.md#wechat), macOS | [direct chats and mentions, beta](oncall.md#slack) | no | no | no | no |
+| [On call](oncall.md) | yes | [beta](oncall.md#dingtalk) | [chosen chats](oncall.md#wechat), macOS | [direct chats and mentions, beta](oncall.md#slack) | no | [beta](oncall.md#whatsapp) | no | no |
 | Images to task attachments | yes | no | no | no | no | no | no | no |
 | Checked on a real account | yes | no | send, and a chat-wide wake | no | no | no | reading only  | public reads only |
 
@@ -134,9 +134,11 @@ This adapter follows the GramJS and Telegram API documentation. The maintainers 
 
 **WhatsApp does not allow unofficial programs, and your account may be restricted or banned** ([what WhatsApp says](https://faq.whatsapp.com/1217634902127718)). You are told so before connecting, and nothing connects until you agree.
 
-1. In a terminal of your own, run `shikigami whatsapp connect`, read the risk and agree.
+1. Press **Connect** at WhatsApp in the Mac app, under **Settings > Chat apps**, or run `shikigami whatsapp connect` in a terminal of your own. Read the risk and agree.
 2. Without wacli, Shikigami downloads one fixed version (0.31.0) from its GitHub release and uses it only if the checksum matches. `brew install openclaw/tap/wacli` beforehand works too. It needs macOS 15 or later, or Linux on x64 or arm64. Windows is not supported yet.
-3. On your phone, open Settings > Linked devices > Link a device, and scan the code.
+3. On your phone, open Settings > Linked devices > Link a device, and scan the code. It changes every so often; the window always shows the current one.
+
+[On-call](oncall.md#whatsapp) then can answer direct chats and the groups you choose. It starts on standby and on trial.
 
 - A person's chat is `15550100001@s.whatsapp.net`, a group's is `…@g.us`; `shikigami whatsapp chats [name]` lists them. A message id is `<chat>/<id>`.
 - `send -- --chat <chat> --text …`; `reply -- --reply-to <chat>/<id> --text …` quotes that message. A reply counts when it quotes your message. In a one-to-one chat every later message from the other side counts.

@@ -11,6 +11,8 @@ import { notices } from "../src/platforms/lark/notify.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { WhatsappApi, WhatsappDesk } from "../src/platforms/oncall-whatsapp.ts";
 import { PER_HOUR } from "../src/platforms/whatsapp/pace.ts";
+import { unlink } from "../src/platforms/whatsapp/connect.ts";
+import { isLinked, linkedOnce, storeDir } from "../src/platforms/whatsapp/wacli.ts";
 import { Pairing } from "../src/platforms/whatsapp/pair.ts";
 import type { CliResult } from "../src/platforms/types.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -168,9 +170,9 @@ test("signed out is said, another account starts over, and disconnecting leaves 
 
 test("the window leads through it: the risk, the yes, a code that changes, and linked", async () => {
   const child = Object.assign(new EventEmitter(), { stderr: new PassThrough(), killed: 0, kill() { this.killed++; return true; } });
-  let linked = false, started = 0, lacks: "macos" | undefined = "macos";
+  let linked = false, started = 0, cleared = 0, lacks: "macos" | undefined = "macos";
   const event = async (name: string, data: object = {}) => { child.stderr.write(JSON.stringify({ event: name, data, ts: 1 }) + "\n"); await Bun.sleep(5); };
-  const p = new Pairing({ lacks: () => lacks, program: async () => ({ bin: "wacli" }), linked: async () => linked, start: () => { started++; return child as unknown as ChildProcess; } });
+  const p = new Pairing({ lacks: () => lacks, program: async () => ({ bin: "wacli" }), linked: async () => linked, clear: () => { cleared++; }, start: () => { started++; return child as unknown as ChildProcess; } });
   const old = await p.step("start", "en");
   expect(old.text).toContain("macOS 15");
   expect(old.next).toBeUndefined();
@@ -185,7 +187,9 @@ test("the window leads through it: the risk, the yes, a code that changes, and l
   child.emit("close", 1);
   await Bun.sleep(5);
   expect(await p.step("scan", "en")).toMatchObject({ next: "again" });
+  expect(cleared).toBe(1);
   await p.step("again", "en");
+  await Bun.sleep(5);
   await event("qr_code", { code: "made-up-3" });
   linked = true;
   await event("connected");
@@ -195,4 +199,34 @@ test("the window leads through it: the risk, the yes, a code that changes, and l
   const ends = child.killed;
   await p.step("stop", "en");
   expect(child.killed).toBe(ends);
+});
+
+test("a scan that is given up leaves nothing behind, and the next one waits until it is over", async () => {
+  const children: (EventEmitter & { stderr: PassThrough; kill(): boolean })[] = [];
+  let cleared = 0, yes: boolean | undefined = false;
+  const p = new Pairing({ lacks: () => undefined, program: async () => ({ bin: "wacli" }), linked: async () => yes, clear: () => { cleared++; }, start: () => { const c = Object.assign(new EventEmitter(), { stderr: new PassThrough(), kill: () => true }); children.push(c); return c as unknown as ChildProcess; } });
+  await p.step("agree", "en"); await Bun.sleep(5);
+  await p.step("stop", "en");
+  await p.step("agree", "en"); await Bun.sleep(5);
+  expect([children.length, cleared]).toEqual([1, 0]);
+  children[0]!.emit("close", 0); await Bun.sleep(5);
+  expect([children.length, cleared]).toEqual([2, 1]);
+  // Closed just when it was scanned, or without a clear answer: that is kept.
+  for (const kept of [true, undefined]) { yes = kept; children.at(-1)!.emit("close", 0); await Bun.sleep(5); }
+  expect(cleared).toBe(1);
+});
+
+test("session.db alone is no link: only what wacli says counts, and disconnecting then says that nobody was connected", async () => {
+  const env = { ...process.env, SHIKIGAMI_HOME: tempDir("wa-home-") }, store = storeDir(env), ran: string[] = [];
+  let there: string | null = null;
+  const run = async (args: readonly string[]) => { ran.push(args.join(" ")); return args[1] === "status" ? ok({ authenticated: there !== null, linked_jid: there ?? undefined }) : ok({}); };
+  const make = () => { mkdirSync(store, { recursive: true }); writeFileSync(join(store, "session.db"), ""); };
+  make();
+  expect([linkedOnce(env), await isLinked("wacli", env, run), linkedOnce(env)]).toEqual([false, false, false]);
+  expect(await unlink(env, "wacli", run)).toBe("none");
+  expect([existsSync(store), ran.includes("auth logout")]).toEqual([false, false]);
+  make(); there = ME;
+  expect([await isLinked("wacli", env, run), linkedOnce(env)]).toEqual([true, true]);
+  expect(await unlink(env, "wacli", run)).toBe("gone");
+  expect([existsSync(store), linkedOnce(env)]).toEqual([false, false]);
 });

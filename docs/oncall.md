@@ -545,6 +545,18 @@ Replies go out through your personal WeChat account. WeChat does not offer this 
 - **If Slack rations reading** to 15 messages a minute, answers can take some minutes. It reads back to where it stopped before it answers. If that is too far, it tells you to look at the chat yourself.
 - Messages of covered chats go to the AI that writes the replies, as in every chat app. Ask your workspace's admin if you are not sure that this is allowed.
 
+## WhatsApp
+
+**Beta: this has not run with a real account yet.** WhatsApp does not allow unofficial programs, so your account may be restricted. [Connect WhatsApp](platforms.md#whatsapp) in the app under **Settings > Chat apps**, or with `shikigami whatsapp connect`. The on-call tab then has a part for it with its own coverage, and trouble there does not touch the other apps.
+
+- **It starts on trial**: drafts are shown and nothing is sent until you choose **Answer for real** in that part, or run `shikigami whatsapp oncall trial off`.
+- **Direct chats**: `shikigami whatsapp oncall cover <name>` and `take back <name>`. `cover all` answers only people you have talked with.
+- **Groups** are chosen one by one, under **Chats** or with `shikigami whatsapp oncall cover group <group>`. `cover all` leaves them out.
+- **A pace**, to spare your account: 3 to 8 seconds between messages, 20 an hour and 100 a day at most, and the same text to at most 3 chats a day. It counts together with what sessions send. A reply over that is not sent, also not later. You get a notice with its text, and that chat waits for you.
+- **Before each reply** it reads the chat again. A send without a clear answer is never repeated. With another account it starts over on standby and on trial.
+- **The rest as in the other apps**: `shikigami whatsapp oncall followup` asks somebody later (numbers begin with h), `away` notes a leave, `style` learns how you write to people you chose.
+- **Not there**: pictures and voice messages are not read, and requests cannot be answered in your chat with yourself. The daily report leaves out what is open in WhatsApp, as it may be private life.
+
 ## On-call in the Claude Code status bar
 
 [claude-statusbar](https://github.com/leeguooooo/claude-code-usage-bar), in a version that supports Shikigami, shows on-call in every Claude Code session: how many people and groups are covered, and a link that pauses everything or resumes it. Cmd-click the name to open the on-call tab.

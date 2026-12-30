@@ -573,6 +573,18 @@ Mac 上配置好 wechat-use（`wechat-use init`）并打开微信后，值班标
 - **如果 Slack 限制读取**，每分钟只给 15 条，回复可能晚几分钟。值班会先补读到上次停下的地方再回；隔得太远补不完，就提醒你自己去看。
 - 接管的聊天会交给写回复的 AI，和别的聊天软件一样。拿不准公司允不允许，先问工作区管理员。
 
+## WhatsApp
+
+**试用：还没有用真实账号跑过。** WhatsApp 不允许非官方客户端，账号有可能被限制。在 App 的「设置 > 聊天软件」点「连接」，或者用 `shikigami whatsapp connect` [连接 WhatsApp](platforms.zh-CN.md#whatsapp)。连上后值班标签里会多出「WhatsApp」一块，接管范围单独算，它出错不影响别的聊天软件。
+
+- **一开始只试写**：草稿给你看，不发出去。在 WhatsApp 那一块点「正式代答」，或运行 `shikigami whatsapp oncall trial off`，才会真的回复。
+- **私聊**：命令是 `shikigami whatsapp oncall 接管小林`、`交还小林`。`cover all` 只回你聊过的人。
+- **群逐个选**：在「对话」里选，或运行 `shikigami whatsapp oncall cover group <群>`。`cover all` 不包括群。
+- **限速，免得账号被限制**：两条之间隔 3 到 8 秒，每小时最多 20 条，每天最多 100 条，同一段话一天最多发给 3 个会话，和会话发的合在一起算。超出的回复不发，之后也不补发。式神会提醒你，提醒里带着原文，那个聊天等你处理。
+- **每次回复前**都会再读一遍聊天。没收到明确应答的发送不会再发一次。换了账号就回到待命，重新从试写开始。
+- **其他和别的聊天软件一样**：`shikigami whatsapp oncall followup` 定时跟进（编号前面是 h），`away` 记同事休假，`style` 学你跟指定的人怎么说话。
+- **还没有的**：不读图片和语音，也不能在你和自己的聊天里答复请示。日报不列 WhatsApp 里没完的事，那可能是私事。
+
 ## Claude Code 状态栏里的值班
 
 装有支持式神的 [claude-statusbar](https://github.com/leeguooooo/claude-code-usage-bar) 时，每个 Claude Code 会话的状态栏都会显示值班状态：接管了几个人、几个群，后面有「暂停」或「恢复」。按住 Cmd 点「式神」会打开值班标签。

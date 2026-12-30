@@ -9,7 +9,6 @@ import { APPS_PAGE, connectSlack, disconnectSlack, hasAppToken, manifestLink, sa
 import { slackTexts } from "./slack/setup.ts";
 import { unlink, whatsappTexts } from "./whatsapp/connect.ts";
 import { pairing } from "./whatsapp/pair.ts";
-import { linkedOnce, wacliPath, wacliRunner } from "./whatsapp/wacli.ts";
 
 export function joining(main: Desk, env: NodeJS.ProcessEnv = process.env, fetchImpl: typeof fetch = fetch): Record<string, Joining> {
   const pair = pairing(env), whatsapp = () => main.others.find((d): d is WhatsappDesk => d instanceof WhatsappDesk);
@@ -40,8 +39,7 @@ export function joining(main: Desk, env: NodeJS.ProcessEnv = process.env, fetchI
       async disconnect(l: Locale) {
         pair.stop();
         try { whatsapp()?.disconnected(); } catch { /* the service stops without an account */ }
-        const bin = linkedOnce(env) ? wacliPath(env) : null;
-        return { done: true, text: bin === null ? whatsappTexts[l].none : (await unlink(wacliRunner(bin, env), env)) ? whatsappTexts[l].gone : whatsappTexts[l].kept };
+        return { done: true, text: whatsappTexts[l][await unlink(env)] };
       },
     },
   };

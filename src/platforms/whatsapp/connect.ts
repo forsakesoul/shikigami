@@ -9,7 +9,7 @@ import type { CliRun } from "../types.ts";
 import { history, WHATSAPP_CHAT_RE } from "./chat.ts";
 import { cannot, install, usable, type Lacks } from "./install.ts";
 import { endListener, leaving } from "./listen.ts";
-import { childEnv, isObject, linked, linkedOnce, parseWacli, storeDir, wacliPath, wacliRunner } from "./wacli.ts";
+import { childEnv, isLinked, isObject, linkedOnce, parseWacli, storeDir, wacliPath, wacliRunner } from "./wacli.ts";
 
 interface Words {
   risk: string; agree: string; yes: RegExp; no: string; terminal: string; fetching: string; opening: string; again: string; about: string; lacks: Record<Lacks, string>;
@@ -72,15 +72,15 @@ export async function program(env: NodeJS.ProcessEnv, wait: () => void = () => {
   return get(env);
 }
 
-/** Ends the link at WhatsApp, and deletes what was kept here either way. true: WhatsApp confirmed. */
-export async function unlink(run: CliRun, env: NodeJS.ProcessEnv): Promise<boolean> {
+/** Ends the link at WhatsApp, and deletes what was kept here either way. kept: WhatsApp did not confirm; none: nobody was linked. */
+export async function unlink(env: NodeJS.ProcessEnv, bin = wacliPath(env), run: CliRun | undefined = bin === null ? undefined : wacliRunner(bin, env)): Promise<"gone" | "kept" | "none"> {
   mkdirSync(dirname(leaving(env)), { recursive: true, mode: 0o700 });
   writeFileSync(leaving(env), "", { mode: 0o600 });
   try {
     endListener(env);
-    const r = parseWacli(await run(["auth", "logout"]));
+    const there = await isLinked(bin, env, run), out = there !== false && run !== undefined && parseWacli(await run(["auth", "logout"])).ok;
     rmSync(storeDir(env), { recursive: true, force: true });
-    return r.ok;
+    return there === false ? "none" : out ? "gone" : "kept";
   } finally { rmSync(leaving(env), { force: true }); }
 }
 
@@ -88,8 +88,7 @@ export async function whatsappSetup(args: string[], lang: Locale, env: NodeJS.Pr
   const w = whatsappTexts[lang], [op, what, ...more] = args;
   if (op === "connect" && what === undefined) {
     if (process.stdin.isTTY !== true || process.stderr.isTTY !== true) throw Error(w.terminal);
-    const now = linkedOnce(env) ? wacliPath(env) : null, there = now === null ? null : await linked(wacliRunner(now, env));
-    if (there?.ok && there.value !== null) return console.log(w.already);
+    if (await isLinked(wacliPath(env), env)) return console.log(w.already);
     // Before anything is agreed to or downloaded.
     const no = usable(env) === null ? cannot() : undefined;
     if (no) throw Error(w.lacks[no]);
@@ -103,8 +102,10 @@ export async function whatsappSetup(args: string[], lang: Locale, env: NodeJS.Pr
     console.error(w.scan);
     // wacli draws the code itself, on standard error.
     const code = await new Promise<number | null>((done) => { const c = spawn(p.bin, ["--store", storeDir(env), "auth"], { env: childEnv(p.bin, env), stdio: ["ignore", "ignore", "inherit"] }); c.on("error", () => done(127)); c.on("close", done); });
-    const r = await linked(wacliRunner(p.bin, env));
-    if (!r.ok || r.value === null) throw Error(w.failed + (code === 0 ? "" : " (" + code + ")"));
+    const yes = await isLinked(p.bin, env);
+    // Given up or failed: nothing is left behind. Without a clear answer it stays, somebody may have scanned.
+    if (yes === false) rmSync(storeDir(env), { recursive: true, force: true });
+    if (!yes) throw Error(w.failed + (code === 0 ? "" : " (" + code + ")"));
     (await import("../oncall-whatsapp.ts")).whatsappDesk(env).ready();
     return console.log(w.done);
   }
@@ -112,8 +113,7 @@ export async function whatsappSetup(args: string[], lang: Locale, env: NodeJS.Pr
   if (op === "disconnect" && what === undefined) {
     // First of all nobody is answered any more.
     try { (await import("../oncall-whatsapp.ts")).whatsappDesk(env).disconnected(); } catch { /* the service stops without an account */ }
-    if (bin === null) { rmSync(storeDir(env), { recursive: true, force: true }); return console.log(w.none); }
-    return console.log((await unlink(wacliRunner(bin, env), env)) ? w.gone : w.kept);
+    return console.log(w[await unlink(env)]);
   }
   if (op === "chats" && more.length === 0) {
     if (bin === null) throw Error(w.none);

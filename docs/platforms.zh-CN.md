@@ -13,7 +13,7 @@
 | 话题内回复 | 支持 | 支持 | 不支持 | 支持 | 不支持 | 不支持 | 支持 | 不支持 |
 | 群协作（party） | 支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 |
 | 图片转任务附件 | 支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 | 不支持 |
-| [值班](oncall.zh-CN.md) | 支持 | [试用](oncall.zh-CN.md#钉钉) | [选定的聊天](oncall.zh-CN.md#微信)，macOS | [私聊和 @ 你的，试用](oncall.zh-CN.md#slack) | 不支持 | 不支持 | 不支持 | 不支持 |
+| [值班](oncall.zh-CN.md) | 支持 | [试用](oncall.zh-CN.md#钉钉) | [选定的聊天](oncall.zh-CN.md#微信)，macOS | [私聊和 @ 你的，试用](oncall.zh-CN.md#slack) | 不支持 | [试用](oncall.zh-CN.md#whatsapp) | 不支持 | 不支持 |
 | 真实账号验证 | 已验证 | 未验证 | 发送和整群唤醒已验证 | 未验证 | 未验证 | 未验证 | 只验证了读取  | 仅公开消息读取 |
 
 ## 回复唤醒
@@ -134,9 +134,11 @@ Telegram 只做回复唤醒，用你本人的账号，通过 [GramJS](https://gi
 
 **WhatsApp 不允许非官方客户端，你的账号有可能被限制或封禁**，见 [WhatsApp 的说明](https://faq.whatsapp.com/1217634902127718)。连接前会先讲明这一点，你同意才连。
 
-1. 在你自己的终端里运行 `shikigami whatsapp connect`，看完风险说明，同意。
+1. 在 Mac App 的「设置 > 聊天软件」里点 WhatsApp 的「连接」，或者在你自己的终端里运行 `shikigami whatsapp connect`。看完风险说明，同意。
 2. 没有 wacli 时，式神从它的 GitHub Release 下载固定版本（0.31.0），校验值对得上才用。也可以先 `brew install openclaw/tap/wacli`。macOS 要 15 或更新，Linux 要 x64 或 arm64。Windows 暂不支持。
-3. 在手机上打开 设置 > 已关联的设备 > 关联设备，扫码。
+3. 在手机上打开 设置 > 已关联的设备 > 关联设备，扫码。码隔一会儿会换，窗口里总是最新的。
+
+连上后[值班](oncall.zh-CN.md#whatsapp)可以代答私聊和你选的群，一开始是待命和试写。
 
 - 会话号：个人是 `15550100001@s.whatsapp.net`，群是 `…@g.us`，用 `shikigami whatsapp chats [名字]` 查。消息号写成 `<会话>/<编号>`。
 - `send -- --chat <会话> --text …`；`reply -- --reply-to <会话>/<编号> --text …` 会引用那条消息。对方引用你的消息算回复；私聊里对方之后发的消息都算。
