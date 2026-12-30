@@ -965,7 +965,7 @@ export class AppSession {
       trouble: watches.length === 0 ? "" : poller === null ? "stopped" : poller.lastError ? "unread" : "",
       items: watches.sort((a, b) => (b.answered ?? b.created) - (a.answered ?? a.created)).map((w) => ({
         id: w.id, new: w.match !== undefined, subject: w.match ? w.match.subject ?? "" : w.about?.subject ?? "", who: w.match ? w.match.from ?? "" : w.about?.who ?? "",
-        owner: w.owner, from: this.sessionName(w.owner), canOpen: this.deps.hasRex() && (tabs[w.owner]?.block !== undefined || this.live.some((l) => l.keys.includes(w.owner.toLowerCase()))),
+        owner: w.owner, from: this.sessionName(w.owner), canOpen: this.canOpen(w.owner, tabs),
         until: iso(w.expires), last: iso(w.answered), answers: w.replies.length, once: w.once === true,
       })),
     };
@@ -1137,6 +1137,8 @@ export class AppSession {
     throw new Refused("gone");
   }
 
+  /** It runs, in whatever terminal, or has a tab in Rex. */
+  private canOpen(owner: string, tabs: Tabs): boolean { return this.live.some((l) => l.keys.includes(owner.toLowerCase())) || (this.deps.hasRex() && tabs[owner]?.block !== undefined); }
   /** Shows a chat or a session. A new or closed session is only opened for a program that may act. */
   private async open(w: Wish): Promise<Asked | { app: string; tty: string } | undefined> {
     const owner = (o: string) => this.live.find((s) => s.keys.includes(o.toLowerCase()) || s.id === o);
@@ -1158,30 +1160,31 @@ export class AppSession {
       return show({ kind: "chat", chat: w.id });
     }
     const d = this.desks.find((x) => x.app === w.app && x.holds(w.id)), member = d && this.member(d, w.id), ask = sessionAsks(this.desk).find((a) => a.id === w.id);
-    const address = member?.owner ?? ask?.owner ?? w.id, tab = tabs[address];
-    // Only what a new tab would answer is worth installing it for. A session in another terminal stays there.
+    const own = d && !member && this.target(d, w.id) !== undefined, kept = own ? d.get<{ block: string; id?: string } | null>("session:" + w.id) : null;
+    const address = member?.owner ?? ask?.owner ?? w.id, tab = tabs[address], runs = owner(kept?.id ? addressOf(kept.id) : address);
+    // Only what a new tab would answer is worth installing it for. What runs is shown where it is.
     if (!this.deps.hasRex()) {
-      const own = d && !member && this.target(d, w.id) !== undefined;
+      if (runs && this.withPeople) { await this.allowed(); return this.resume(runs.id); }
       if (!this.withPeople || !own && !(tab?.gone && reopenable(tab))) throw new Refused("gone", "Rex is not installed");
       if (this.offersRex()) throw new Refused("rex", "Rex is not installed");
       await this.allowed();
       return own ? this.chatInTerminal(d!, w.id) : this.resume(address);
     }
-    if (d && !member && this.target(d, w.id)) {
+    if (own) {
       await this.allowed();
-      const kept = d.get<{ block: string; id?: string } | null>("session:" + w.id);
-      if (kept?.block === "" && kept.id && this.live.some((l) => l.id === addressOf(kept.id!))) return this.resume(addressOf(kept.id)); // opened before there was Rex
+      if (kept?.block === "" && runs) return this.resume(runs.id); // opened before there was Rex
       return show({ kind: "session", chat: w.id, name: this.nameOf(d, w.id) }, (chat, name) => sessionFor(d, chat, name, this.deps.run));
     }
     if (w.do === "reopen" && member && /^codex-[0-9a-f]{8}$/i.test(address)) {
       await this.allowed();
       return this.resume(address);
     }
+    if (runs && (!tab?.block || tab.gone)) { await this.allowed(); return this.resume(runs.id); }
     if (tab?.gone && reopenable(tab)) {
       await this.allowed();
       return show({ kind: "reopen", owner: address, name: tab.name ?? address });
     }
-    const pid = owner(address)?.pid, block = (pid === undefined ? null : rexBlockOf(pid)) ?? tab?.block;
+    const block = (runs?.pid === undefined ? null : rexBlockOf(runs.pid)) ?? tab?.block;
     if (!block) throw new Refused("gone");
     return show({ kind: "pane", block });
   }
@@ -1490,7 +1493,7 @@ export class AppSession {
       // While one app sends for real, this must not claim that nothing goes out.
       trial: busy.length > 0 ? busy.every((d) => d.trial()) : (lark.plan() ? lark : this.desks[0] ?? lark).trial(),
       apps: this.apps(), ...(this.withPeople && this.first() ? { first: this.first() } : {}),
-      asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), ...(this.withPeople && yesAtOnce(a) ? { once: true } : {}), ...(this.withPeople && a.final ? { final: a.final } : {}), canOpen: this.deps.hasRex() && (tabs[a.owner]?.block !== undefined || this.live.some((l) => l.keys.includes(a.owner.toLowerCase()))),
+      asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), ...(this.withPeople && yesAtOnce(a) ? { once: true } : {}), ...(this.withPeople && a.final ? { final: a.final } : {}), canOpen: this.canOpen(a.owner, tabs),
         ...(a.message_for ? { to: this.shown({ name: a.message_for.title ?? this.nameOf(lark, a.message_for.chat) }).name, ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.request(a, this.message(a)) } : { text: a.calm ? a.text : this.request(a, a.reply ? firstLine(a.text) : a.text) }) })),
       ...(this.withPeople && this.deps.outcomes ? { runs: this.deps.outcomes(agreedRuns(lark, this.deps.now())) } : {}),
       chats: this.desks.filter(this.shows).flatMap((d) => this.chats(d, tabs)), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), ...(this.withPeople && this.deps.todos ? { todos: this.deps.todos.view() } : {}), ...(this.withPeople && this.deps.memory ? { memory: {} } : {}), douyin: this.deps.accounts?.view(), ...(this.withPeople && this.deps.wecom ? { wecom: this.deps.wecom.view() } : {}), ...(this.withPeople && this.deps.front ? { front: this.fronted() } : {}),
