@@ -10,6 +10,7 @@ import { selfCommand } from "./idle.ts";
 import { program } from "./brew.ts";
 import { startable, watchProgram } from "./brew-watch.ts";
 import { keepCurrent } from "./auto-update.ts";
+import { keepCounted } from "./stats.ts";
 import { installing } from "./update-state.ts";
 import { installedBinary } from "./upgrade.ts";
 import {
@@ -706,6 +707,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
         if (once || stopping) break;
         if (Date.now() - lastActive > IDLE_EXIT_MS) { stamp("nothing to watch for 30 min; exiting (shikigami " + P.id + " send/watch starts it again)"); break; }
         keepCurrent(env);
+        keepCounted(env);
         ensureKeeper(env);
         // An update replaced the program: the new one takes over between two rounds. If it cannot, this one goes on.
         // Not while the update is still at work: systemd ends everything that a service started along with it.

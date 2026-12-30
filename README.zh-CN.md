@@ -20,6 +20,8 @@
   <a href="#和你无缝切换">和你无缝切换</a> · <a href="#24-小时值班">24 小时值班</a> · <a href="#系统架构">系统架构</a> · <a href="#快速开始">快速开始</a> · <a href="docs/configuration.zh-CN.md">配置</a> · <a href="docs/operations.zh-CN.md">运维</a> · <a href="CONTRIBUTING.zh-CN.md">参与开发</a>
 </p>
 
+式神是一个开源的 AI 秘书，跑在你自己的电脑上。你不在的时候，它用你自己的账号回飞书和微信，用 Claude Code 或 Codex 接着办手上的事，要你定的才来问你。钉钉、Slack、Telegram 和 WhatsApp 也能连，还在试用。它和同名的桌面宠物、Steam 软件无关。
+
 半夜，同事在飞书里说「登录又报 500 了」。如果还缺请求 ID，式神就问一句「把报错那次的 request ID 发我下」。同事接着说「找到了，刚才连错环境了」，那就不用回了。
 
 **第一次先试一个会话。** [配置完成](#快速开始)后，在 App 里选一个测试聊天。用飞书的，也可以给自己发 `Shikigami`，从菜单里选。请对方发个问题，等式神答完，你在原来的聊天里回一句就能接手。扩大到群聊或全部聊天前，先看[控制与安全](#控制与安全)。
@@ -175,6 +177,17 @@ bun src/cli.ts help
 
 > [!IMPORTANT]
 > 飞书消息以你的身份发出。手动发送命令会真实发送，即使任务服务正在影子模式运行。自动流程中的外部发送和生产操作需要单独批准。急停返回的 `unverified` 非空时，仍有进程需要核对。
+
+### 匿名统计
+
+每台电脑每天最多报一次：式神和 App 的版本、系统和芯片、界面语言、连了哪几种聊天软件、值班开没开、哪一周装的、是不是本周和本月第一次。不报编号、账号、名字和聊天内容，服务器只存合计。你在 Mac App 或自己的终端里看过说明，再过 24 小时才报第一次。没看过就不报。
+
+```sh
+shikigami stats show   # 下一次要发的原文
+shikigami stats off    # 关掉，以后什么都不发
+```
+
+要彻底禁止，设 `DO_NOT_TRACK=1` 或 `SHIKIGAMI_NO_STATS=1`，或者建一个空文件 `~/.config/shikigami/no-stats`。给整台电脑禁止，就建 `/etc/shikigami/no-stats`，Windows 上是 `%ProgramData%\Shikigami\no-stats`。细节见[隐私政策](https://shikigami.leeguoo.com/privacy/)，[服务端](stats/README.md)也在这个仓库里。
 
 ## 参与项目
 

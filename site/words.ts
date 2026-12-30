@@ -4,8 +4,8 @@ export const doc = (name: string) => `${GH}/blob/main/docs/${name}`;
 
 export const zh = {
   lang: "zh-CN", name: "中文", root: "./", path: "",
-  title: "式神 Shikigami：你的 AI 秘书，用你自己的账号回消息、办事",
-  description: "式神是跑在你自己电脑上的 AI 秘书。它用你自己的账号回飞书、微信和别的聊天，接着办手上的事，要你定的才来问你。背后是 Claude Code 或 Codex 会话，随时能接手。MIT 开源。",
+  title: "式神 Shikigami：用你自己的账号自动回复飞书、微信的 AI 秘书",
+  description: "式神是跑在你自己电脑上的开源 AI 秘书。你开会、休假时，它用你自己的账号自动回复飞书、微信，接着办手上的事，要你定的才来问你。由 Claude Code 或 Codex 写回复，随时能接手。",
   brand: "式神", docs: "文档", docsUrl: `${GH}/blob/main/README.zh-CN.md`, skip: "跳到正文",
   you: "你在", on: "式神在值",
   h1: "随时有事<br>帮你顶一下", lead: "式神是你的 AI 秘书。它用你自己的账号回飞书和微信，接着办手上的事，要你定的才来问你。Slack、钉钉、Telegram 和 WhatsApp 也能连，还在试用。",
@@ -119,12 +119,12 @@ export const zh = {
 
   askH: "常见问题",
   faq: [
-    ["式神是什么？", "式神（Shikigami）是你的 AI 秘书，一个跑在你自己电脑上的开源程序。它用你自己的飞书、微信等账号回消息。要查问题、改代码时，由 Claude Code 或 Codex 会话去做，要你定的事会先问你。你在聊天里一说话，它就让开五分钟，想一直自己聊就点「暂停」。"],
+    ["式神是什么？", "式神（Shikigami）是你的 AI 秘书，一个跑在你自己电脑上的开源程序。它用你自己的飞书、微信等账号回消息。要查问题、改代码时，由 Claude Code 或 Codex 会话去做，要你定的事会先问你。你在聊天里一说话，它就让开五分钟，想一直自己聊就点「暂停」。它和桌面宠物 Shikigami、Steam 上的同名软件没有关系。"],
     ["和飞书机器人有什么不同？", "它用你已登录的账号回，不用拉机器人进群。连接时会建一个只归你用的飞书应用，在浏览器里点两次同意就行。同事还是在原来的聊天里找你。"],
     ["没有飞书能用吗？", "能。微信、钉钉、Slack、Telegram、WhatsApp 连上任意一个就行，代答、答复请示、日报、暂停和恢复都能用。以后再接飞书，原来的设置都在。「谁负责什么」只会从飞书聊天里自动整理，没有飞书时跟会话说一句，它也记得住。这种用法刚做好，还没人在没装飞书的真机上用过。"],
     ["钉钉、Slack、Telegram、WhatsApp 试过吗？", "代答都没用真实账号跑过，所以标着试用。连上后先只写草稿，不会发出去。你要是试了，欢迎到 GitHub 说一声结果，别写人名和聊天内容。"],
     ["有手机版吗？", "有 iPhone 版，能开关代答、答复请示、看日报，还在 TestFlight 内测，没有上架。手机连的是你的 Mac，Mac 要开着。"],
-    ["会收集使用数据吗？", "只有一份匿名统计，用来知道有多少台电脑在用。每台每天最多报一次：版本、系统和芯片、界面语言、连了哪几种聊天软件、值班开没开、哪一周装的、是不是本周和本月第一次。没有编号、账号、名字和聊天内容。国家由服务器从网络地址认出来，地址不存。报之前会先给你看说明，随时能在设置里关掉，也可以用 DO_NOT_TRACK=1 彻底禁止。详细的写在<a href=\"https://shikigami.leeguoo.com/privacy/\">隐私政策</a>里。"],
+    ["会收集使用数据吗？", "只有一份匿名统计，用来知道有多少台电脑在用。每台每天最多报一次：式神和 App 的版本、系统和芯片、界面语言、连了哪几种聊天软件、值班开没开、哪一周装的、是不是本周和本月第一次。没有编号、账号、名字和聊天内容。国家由服务器从网络地址认出来，地址不存。你看过说明，再过 24 小时才报第一次。随时能在设置里关掉，也可以用 DO_NOT_TRACK=1 彻底禁止。这个网站也数访问，同样不知道是谁。详细的写在<a href=\"https://shikigami.leeguoo.com/privacy/\">隐私政策</a>里。"],
     ["它会不会乱说话？", "先由你选代答哪些聊天。不需要回的它可以不回，处理不了、或者无法确认送达时会暂停，等你来看。不放心就先开「试写」，只写草稿不发送。"],
     ["对方知道是 AI 回的吗？", "由你定。平时默认不标，休假期间会标明是 AI 代答，也可以让每条前面带上「[AI 代发]」。对方认真问是不是 AI 时，它不否认，留给你自己答。"],
     ["它怎么认识我的同事？", "打开学习以后，它从你的飞书聊天里认人，记下谁负责什么、怎么称呼。微信只读你点名的人。学到的只存在这台 Mac 上，随时能改，也能全部忘掉。"],
@@ -143,8 +143,8 @@ export const zh = {
 
 export const en: typeof zh = {
   lang: "en", name: "English", root: "../", path: "en/",
-  title: "Shikigami: an AI secretary that answers and works as you",
-  description: "Shikigami is an open source AI secretary on your own computer. It answers Lark (Feishu), WeChat and other chats from your own accounts, carries on with your work in Claude Code or Codex, and asks only when you have to decide.",
+  title: "Shikigami: AI secretary that auto-replies on Lark and WeChat as you",
+  description: "Shikigami is an open source AI secretary on your own computer. While you are away it answers Lark (Feishu) and WeChat from your own accounts, carries on with your work in Claude Code or Codex, and asks only when you have to decide.",
   brand: "Shikigami", docs: "Docs", docsUrl: `${GH}#readme`, skip: "Skip to content",
   you: "You are here", on: "Shikigami is on call",
   h1: "Step away<br>It covers for you", lead: "Shikigami is your AI secretary. It answers Lark and WeChat from your own accounts, carries on with your work, and asks only when you have to decide. Slack, DingTalk, Telegram and WhatsApp connect too, as a trial.",
@@ -258,12 +258,12 @@ export const en: typeof zh = {
 
   askH: "Questions",
   faq: [
-    ["What is Shikigami?", "Shikigami is your AI secretary: an open source program that runs on your own computer. It answers Lark (Feishu), WeChat and other chats from your own account. When something has to be looked up or fixed, a Claude Code or Codex session does it, and what you have to decide is put to you first. Write in a chat and it keeps quiet there for five minutes, or press Pause to keep the chat to yourself."],
+    ["What is Shikigami?", "Shikigami is your AI secretary: an open source program that runs on your own computer. It answers Lark (Feishu), WeChat and other chats from your own account. When something has to be looked up or fixed, a Claude Code or Codex session does it, and what you have to decide is put to you first. Write in a chat and it keeps quiet there for five minutes, or press Pause to keep the chat to yourself. It has nothing to do with the desktop pet Shikigami or the programs of that name on Steam."],
     ["How is it different from a Lark bot?", "It answers from the account you are signed in to. There is no bot to add to a group. Connecting creates a Lark app that only you use: you agree twice in the browser. People write to you where they always did."],
     ["Does it work without Lark?", "Yes. WeChat, DingTalk, Slack, Telegram or WhatsApp alone is enough for answering, your decisions, the daily report, pausing and resuming, and you can add Lark later without losing anything. Who does what is learned by itself only from Lark chats; without Lark, tell a session and it remembers. This is new, and nobody has used it on a real Mac without Lark yet."],
     ["Have DingTalk, Slack, Telegram and WhatsApp been tried?", "On-call has not run with a real account in any of the four yet, which is why they are marked as trials. After connecting it only writes drafts. If you try one, please tell us on GitHub how it went, without names or messages."],
     ["Is there a phone app?", "There is one for the iPhone. It turns answering on and off, takes your decisions and shows the daily report. It is in TestFlight and not in the App Store yet. The phone talks to your Mac, so the Mac has to be on."],
-    ["Does it collect usage data?", "Only an anonymous count, to know how many computers use it. Each reports at most once a day: version, system and chip, language, which kinds of chat apps are connected, whether on-call is on, the week it was installed, and whether this is the first time this week and this month. No ID, account, name or message is in it. The server tells the country from the network address and does not keep the address. You are shown this before anything is sent, can turn it off in Settings at any time, or rule it out with DO_NOT_TRACK=1. The <a href=\"https://shikigami.leeguoo.com/en/privacy/\">privacy policy</a> has the details."],
+    ["Does it collect usage data?", "Only an anonymous count, to know how many computers use Shikigami. Each one reports once a day at most: the versions of Shikigami and the app, system and chip, language, which kinds of chat app are connected, whether on-call is on, the week it was installed in, and whether this is the first time this week and this month. No id, no account, no names, nothing from your chats. The server tells the country from the network address and does not store the address. The first report goes out 24 hours after you saw what it says. You can turn it off in Settings at any time, or block it for good with DO_NOT_TRACK=1. This website counts visits too, without knowing whose. The <a href=\"https://shikigami.leeguoo.com/en/privacy/\">privacy policy</a> has the details."],
     ["Can it say something wrong?", "You choose which chats it covers. It may leave a message unanswered, and it pauses when it cannot handle one or cannot tell whether a reply arrived. To be careful, start with Trial: it writes drafts and sends nothing."],
     ["Do people know that an AI wrote it?", "That is up to you. By default there is no mark, except while you are on leave, and you can have “[sent by AI]” put in front of every message. When somebody seriously asks whether it is an AI, it does not deny it and leaves the answer to you."],
     ["How does it know my colleagues?", "Once you turn learning on, it reads your Lark chats for who does what and what you call them. In WeChat it reads only the people you name. What it learns stays on that Mac. You can correct it or have all of it forgotten."],

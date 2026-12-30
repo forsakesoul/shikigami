@@ -4,7 +4,7 @@ import { zh, en } from "./words.ts";
 import { es } from "./words-es.ts";
 import { ja } from "./words-ja.ts";
 import { ko } from "./words-ko.ts";
-import { privacyEn, privacyPage, privacyZh } from "./privacy.ts";
+import { privacyEn, privacyEs, privacyJa, privacyKo, privacyPage, privacyZh } from "./privacy.ts";
 
 const here = import.meta.dir, dist = here + "/dist", BASE = "https://shikigami.leeguoo.com/";
 const read = (name: string) => Bun.file(`${here}/${name}`).text();
@@ -83,13 +83,15 @@ for (const w of all) {
   });
   await Bun.write(`${dist}/${w.path}index.html`, link(html));
 }
-await Bun.write(dist + "/privacy/index.html", privacyPage(privacyZh, zh.lang, "../", "../en/privacy/", pick("en")));
-await Bun.write(dist + "/en/privacy/index.html", privacyPage(privacyEn, en.lang, "../", "../../privacy/", pick("zh")));
+const policies = [[zh, privacyZh], [en, privacyEn], [ja, privacyJa], [es, privacyEs], [ko, privacyKo]] as const;
+for (const [w, policy] of policies) {
+  const others = policies.filter(([o]) => o !== w).map(([o]) => `<a href="/${o.path}privacy/" lang="${o.lang}" onclick="${pick(code(o))}">${o.name}</a>`).join("");
+  await Bun.write(`${dist}/${w.path}privacy/index.html`, privacyPage(policy, w.lang, "../", others));
+}
 await Bun.write(dist + "/sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 ${all.map((w) => `<url><loc>${BASE}${w.path}</loc>${alternates("xhtml:link")}</url>`).join("\n")}
-<url><loc>${BASE}privacy/</loc></url>
-<url><loc>${BASE}en/privacy/</loc></url>
+${policies.map(([w]) => `<url><loc>${BASE}${w.path}privacy/</loc></url>`).join("\n")}
 </urlset>
 `);
 // Shows Bing and others that a notice of a change comes from this site (publish.sh). It is public by design.
