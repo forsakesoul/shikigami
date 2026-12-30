@@ -93,7 +93,7 @@ func (w *webbing) graph() {
 			var b strings.Builder
 			fmt.Fprint(&b, int(z.Width)/4*4, " ", int(z.Height)/4*4, " ", w.in(), w.web().Counted, desk.Side{Parts: w.web().Me}.Of("boss").To, w.leavers(), ";")
 			for _, k := range w.drawable() {
-				fmt.Fprint(&b, k.ID, k.Name, ringOf(k), teamOf(k), k.Lead, k.In(desk.Work), k.In(desk.Life), k.In(desk.Fans), k.Rooms, w.role(k, w.in()), ";")
+				fmt.Fprint(&b, k.ID, k.Name, ringOf(k), teamOf(k), k.Lead, k.In(desk.Work), k.In(desk.Life), k.In(desk.Fans), k.Rooms, w.role(k, w.in()), kindOf(k), ";")
 				for _, x := range k.Sides {
 					p := x.Of("boss")
 					fmt.Fprint(&b, x.Key, p.To, p.Sure, ";")
@@ -128,7 +128,7 @@ func (w *webbing) drawn(width, height float32) {
 			return ""
 		}
 		return w.ringName(ring, n)
-	})
+	}, func(k desk.Known) string { return w.T.Net.Relates[kindOf(k)] })
 	up := tied(n.People, n.Me)
 	at := map[string]int{}
 	for i, x := range c.spots {

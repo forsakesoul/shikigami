@@ -16,10 +16,18 @@ import (
 // ringLeft is the last group of the list: who left the company.
 const ringLeft = 4
 
+// ringKind groups private life by what people are to the user, once that is
+// known of anybody. Whoever is talked to more still comes first.
+const ringKind = 5
+
+// kinds are those relations in the order of the list; the last has none.
+var kinds = []string{"family", "friend", "classmate", "colleague", "former", "client", "service", "online", ""}
+
 // tier is a group of the list: a circle, and how the user knows them.
 type tier struct {
 	circle desk.Circle
 	ring   int
+	kind   string
 }
 
 func (w *webbing) ranks() (out []tier) {
@@ -28,13 +36,23 @@ func (w *webbing) ranks() (out []tier) {
 		list = []desk.Circle{c}
 	}
 	for _, c := range list {
-		for _, d := range []int{1, 2, 3, 0} {
-			if len(w.within(tier{c, d})) > 0 {
-				out = append(out, tier{c, d})
+		var tiers []tier
+		if c == desk.Life && slices.ContainsFunc(w.web().People, func(k desk.Known) bool { return kindOf(k) != "" }) {
+			for _, k := range kinds {
+				tiers = append(tiers, tier{c, ringKind, k})
+			}
+		} else {
+			for _, d := range []int{1, 2, 3, 0} {
+				tiers = append(tiers, tier{circle: c, ring: d})
+			}
+		}
+		for _, r := range tiers {
+			if len(w.within(r)) > 0 {
+				out = append(out, r)
 			}
 		}
 	}
-	if last := (tier{desk.Work, ringLeft}); slices.Contains(list, desk.Work) && len(w.within(last)) > 0 {
+	if last := (tier{circle: desk.Work, ring: ringLeft}); slices.Contains(list, desk.Work) && len(w.within(last)) > 0 {
 		out = append(out, last)
 	}
 	return out
@@ -57,7 +75,7 @@ func (w *webbing) within(r tier) (ids []string) {
 		if k.Left != "" && r.circle == desk.Work {
 			ring = ringLeft
 		}
-		if k.In(r.circle) && ring == r.ring {
+		if k.In(r.circle) && (ring == r.ring || r.ring == ringKind && kindOf(k) == r.kind) {
 			ids = append(ids, k.ID)
 		}
 	}
@@ -82,7 +100,12 @@ func (w *webbing) list() {
 				group.Children(func() {
 					ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Padding(6, 10, 4, 10)).Children(func() {
 						pill(w.circleName(r.circle), circleInk[r.circle])
-						ui.Text(func() string { return w.ringName(r.ring, w.web()) }).Style(s.FontSize(13), s.FontWeight(s.Semibold))
+						ui.Text(func() string {
+							if r.ring == ringKind {
+								return cmp.Or(w.T.Net.Relates[r.kind], w.T.Net.NoKind)
+							}
+							return w.ringName(r.ring, w.web())
+						}).Style(s.FontSize(13), s.FontWeight(s.Semibold))
 					})
 					ui.For(func() []string { return w.within(r) }, func(id string) string { return id }, func(id string) { w.entry(id, r) })
 				})
