@@ -108,6 +108,7 @@ test("a group: the same, for every message of the round", async () => {
     expect(m.woken).toHaveLength(1);
     expect(m.woken[0]).toContain("om_req00001"); expect(m.woken[0]).toContain("om_req00002");
     expect(party(readState(m.env)).cursors[CHAT]).toBe(2);
+    if (dies === "before") expect(readState(m.env).given?.[CHAT]).toEqual({ owner: OWNER, at: LATER, id: "p:om_req00002@" + CHAT });
   }
 });
 

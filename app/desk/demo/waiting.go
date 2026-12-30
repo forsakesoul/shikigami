@@ -40,8 +40,8 @@ func waitings(scene Scene, now time.Time, lang string) []desk.Wait {
 	var out []desk.Wait
 	if scene != NoLark && scene != Fresh {
 		out = append(out,
-			desk.Wait{ID: "o2", App: desk.Lark, Scope: desk.Person, Name: n["o2"], Peer: "o2", Text: w[0], Type: "text", At: ago(95), From: ago(130)},
-			desk.Wait{ID: "c3", App: desk.Lark, Scope: desk.Group, Name: n["c3"], Who: n["c4"], Text: w[1], Type: "text", At: ago(52), From: ago(52)},
+			desk.Wait{ID: "o2", App: desk.Lark, Scope: desk.Person, Name: n["o2"], Peer: "o2", Text: w[0], Type: "text", At: ago(95), From: ago(130), Given: &desk.Given{Name: n["s1"], At: ago(95), State: "working", Session: "s1"}},
+			desk.Wait{ID: "c3", App: desk.Lark, Scope: desk.Group, Name: n["c3"], Who: n["c4"], Text: w[1], Type: "text", At: ago(52), From: ago(52), Given: &desk.Given{Name: n["s3"], At: ago(51), State: "closed"}},
 			desk.Wait{ID: "o3", App: desk.Lark, Scope: desk.Person, Name: n["o3"], Peer: "o3", Type: "image", At: ago(20), From: ago(20)})
 	}
 	if scene != Fresh {

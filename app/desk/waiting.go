@@ -20,8 +20,21 @@ type Wait struct {
 	Idle string
 	// Shut: the user keeps the AI out of this chat, so it writes nothing there.
 	Shut bool
+	// Given is the session that got what they wrote, if one did.
+	Given *Given
 	// Answer is what the user is about to answer there, if they began to.
 	Answer *Answer
+}
+
+// Given is a session that got a message, as far as that can be seen.
+type Given struct {
+	Name string // empty when it has none that says anything
+	At   time.Time
+	// State is working, idle, closed, unsure (nobody knows whether the message
+	// arrived there) or empty when it cannot be told.
+	State string
+	// Session is its address, when its tab can be shown.
+	Session string
 }
 
 // Answer is a draft that the user asked for.

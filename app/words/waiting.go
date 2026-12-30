@@ -8,10 +8,23 @@ type Waits struct {
 	Many, Idle                    func(n int) string
 	Why                           map[string]string
 	Old                           func(ago string) string
+	// Given says when which session got the message, Now goes on with what that
+	// one does.
+	Given func(when, session string) string
+	Now   map[string]string
 	// The answer that the AI drafts.
 	Write, Writing, Own, Send, Again, Undo, Soon, Going string
 	NoDraft                                             func(why string) string
 	Trouble                                             map[string]string
+}
+
+func givenTo(plain, format string) func(string, string) string {
+	return func(when, session string) string {
+		if session == "" {
+			return when + plain
+		}
+		return when + fmt.Sprintf(format, session)
+	}
 }
 
 func noDraft(plain, format string) func(string) string {
@@ -28,6 +41,8 @@ var waitsZh = Waits{
 	Many: oneOrMany("1 个聊天等你回", "%d 个聊天等你回"), Idle: oneOrMany("1 个不用回", "%d 个不用回"),
 	Why:   map[string]string{"thanks": "对方只是道谢或答应", "seen": "你看过，一天没回", "dropped": "你点了不用回"},
 	Old:   named("连不上 Mac，这是%s的列表"),
+	Given: givenTo(" 交给了一个会话", " 交给了「%s」"),
+	Now:   map[string]string{"working": "，正在干活", "idle": "，现在没在干活", "closed": "，会话已经关了", "unsure": "，不确定有没有收到"},
 	Write: "帮我写", Writing: "正在写…", Own: "写回复", Send: "发送", Again: "重新写", Undo: "撤销", Soon: "10 秒后发出，App 关掉就不发", Going: "正在发出…",
 	NoDraft: noDraft("这条要你自己写", "这条要你自己写：%s"),
 	Trouble: map[string]string{
@@ -41,6 +56,8 @@ var waitsEn = Waits{
 	Many: oneOrMany("1 chat waits for your reply", "%d chats wait for your reply"), Idle: oneOrMany("1 needs no reply", "%d need no reply"),
 	Why:   map[string]string{"thanks": "only thanks or a yes", "seen": "you read it a day ago", "dropped": "you said no reply"},
 	Old:   named("The Mac cannot be reached. This list is from %s"),
+	Given: givenTo(": given to a session", ": given to “%s”"),
+	Now:   map[string]string{"working": ", working now", "idle": ", not working now", "closed": ", closed by now", "unsure": ", may not have arrived"},
 	Write: "Draft a reply", Writing: "Writing…", Own: "Write a reply", Send: "Send", Again: "Write another", Undo: "Undo", Soon: "Goes out in 10 seconds, not if the app is closed", Going: "Sending…",
 	NoDraft: noDraft("This one needs your own words", "This one needs your own words: %s"),
 	Trouble: map[string]string{
@@ -54,6 +71,8 @@ var waitsJa = Waits{
 	Many: oneOrMany("1 件のチャットが返信待ち", "%d 件のチャットが返信待ち"), Idle: oneOrMany("返信不要 1 件", "返信不要 %d 件"),
 	Why:   map[string]string{"thanks": "お礼か了解だけ", "seen": "読んでから 1 日たちました", "dropped": "返信不要にしました"},
 	Old:   named("Mac につながりません。%sの一覧です"),
+	Given: givenTo(" セッションに渡しました", " 「%s」に渡しました"),
+	Now:   map[string]string{"working": "。作業中です", "idle": "。今は作業していません", "closed": "。もう閉じています", "unsure": "。届いたかは不明です"},
 	Write: "下書きを頼む", Writing: "書いています…", Own: "返信を書く", Send: "送信", Again: "書き直す", Undo: "取り消す", Soon: "10 秒後に送信します。アプリを閉じると送りません", Going: "送信中…",
 	NoDraft: noDraft("これはご自身で書いてください", "これはご自身で書いてください：%s"),
 	Trouble: map[string]string{
@@ -67,6 +86,8 @@ var waitsEs = Waits{
 	Many: oneOrMany("1 chat espera tu respuesta", "%d chats esperan tu respuesta"), Idle: oneOrMany("1 no necesita respuesta", "%d no necesitan respuesta"),
 	Why:   map[string]string{"thanks": "solo gracias o un sí", "seen": "lo leíste hace un día", "dropped": "dijiste que no"},
 	Old:   named("No se llega al Mac. Esta lista es de %s"),
+	Given: givenTo(": pasado a una sesión", ": pasado a «%s»"),
+	Now:   map[string]string{"working": ", trabaja ahora", "idle": ", ahora no trabaja", "closed": ", ya está cerrada", "unsure": ", quizá no llegó"},
 	Write: "Redactar", Writing: "Escribiendo…", Own: "Escribe una respuesta", Send: "Enviar", Again: "Escribir otra", Undo: "Deshacer", Soon: "Sale en 10 segundos; no, si cierras la app", Going: "Enviando…",
 	NoDraft: noDraft("Esta la tienes que escribir tú", "Esta la tienes que escribir tú: %s"),
 	Trouble: map[string]string{

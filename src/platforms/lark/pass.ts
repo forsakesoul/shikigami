@@ -4,10 +4,11 @@
 // then on nobody else may answer it (handoff.ts, refused). A receiver that did not get it leaves everything as it was.
 import type { Locale } from "../../i18n.ts";
 import { cutLine, sentAt } from "../../local-time.ts";
-import { clip, follow, LEAST_BYTES, WAKE_BYTES, within, originOf, noteSender, readState, updateState, type Delivered, type Roster, type Sender, type WakeState } from "../../wake.ts";
+import { clip, follow, LEAST_BYTES, WAKE_BYTES, within, originOf, noteGiven, noteSender, readState, updateState, type Delivered, type Roster, type Sender, type WakeState } from "../../wake.ts";
 import { larkTime, MESSAGE_ID_RE, parseLarkJson, THREAD_ID_RE, type LarkMessage, type LarkRun } from "./chat.ts";
 import { control } from "./routing.ts";
 import { beside, inChinese } from "../../reply-style.ts";
+import { unclear } from "../../unsettled.ts";
 
 /** A note over 4096 bytes would arrive as a short preview. */
 const NOTE_BYTES = 3600, SAID_BYTES = 1200, WORDS_BYTES = 700, LINE_BYTES = 240, AROUND_MS = 60 * 60_000;
@@ -189,6 +190,8 @@ export async function pass(id: string, to: string, note: string | undefined, dep
   }
   updateState(env, (s) => {
     if (!inThread) follow(s, chat, owner, Date.now());
+    if (code === "timeout") unclear(s, [key], owner, Date.now());
+    noteGiven(s, chat, owner, key, Date.now());
     const x = s.sorted?.[id];
     if (x !== undefined) { x.passed = owner; x.passedAt = Date.now(); }
   });
