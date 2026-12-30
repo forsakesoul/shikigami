@@ -144,6 +144,7 @@ func (m *Model) lookSection() {
 			ui.Text(t.Appearance).Style(strong, s.Grow(1))
 			ui.Segmented(m.Appearance, t.Appearances[:]...).Label(t.Appearance)
 		})
+		m.countSetting()
 	})
 }
 

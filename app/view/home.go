@@ -26,6 +26,7 @@ func (m *Model) home() {
 		m.hero()
 		m.behind()
 		m.noNotices()
+		m.counting()
 		m.meet()
 		m.decideFor()
 		m.forYou()

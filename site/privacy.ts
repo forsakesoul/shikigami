@@ -1,11 +1,23 @@
-// The policy of privacy, which the apps and the App Store link to. It has to say what the code does: app/pair, app/keep.
+// The policy of privacy, which the apps and the App Store link to. It has to say what the code does: app/pair, app/keep, src/stats.ts and stats/ for the anonymous count.
 const GH = "https://github.com/leeguooooo/shikigami";
-type Policy = { title: string; description: string; home: string; other: string; date: string; lead: string; parts: [string, string[]][] };
+type Policy = { title: string; description: string; home: string; date: string; lead: string; parts: [string, string[]][] };
 
 export const privacyZh: Policy = {
-  title: "隐私政策 · 式神", description: "式神的 iPhone 和 Mac App 会碰到哪些数据、存在哪里、经过谁。", home: "回首页", other: "English", date: "2026 年 12 月 30 日起生效",
-  lead: "式神没有自己的服务器，也不用注册账号。开发者收不到你的消息、联系人或使用记录。App 里没有广告，也没有统计和跟踪。",
+  title: "隐私政策 · 式神", description: "式神的 iPhone 和 Mac App 会碰到哪些数据、存在哪里、经过谁。", home: "回首页", date: "2026 年 12 月 30 日起生效",
+  lead: "式神不用注册账号，你的消息和联系人不经过我们的服务器，开发者也看不到。App 里没有广告，也不跟踪你。式神只收一份匿名统计，用来知道有多少台电脑在用。你看过说明以后才开始，随时能关。这个网站也数访问，同样不知道是谁。",
   parts: [
+    ["匿名统计", [
+      "每台电脑每天最多报一次，由式神的命令发出，App 和命令合起来只算一台。iPhone App 不报。",
+      "报的内容只有这些：式神和 Mac App 的版本，系统和芯片，界面语言，连了哪几种聊天软件，值班开没开，哪一周装的，是不是本周和本月第一次。",
+      "不报的：编号、账号、名字、聊天内容、文件路径、电脑名、出错信息。国家由服务器从网络地址认出来，地址不存。为了防止有人刷数，地址会在服务器内存里留大约一分钟，用来限制次数。",
+      "什么时候开始：在 App 里点了「知道了」，或者在你自己的终端里看到说明，再过 24 小时才报第一次。没看到说明就不报。以后要是多报一项，会重新给你看说明，看到之前不报新的那项。",
+      "看报什么：App 的「设置 &gt; 通用 &gt; 匿名统计」，或者运行 <code>shikigami stats show</code>，显示的就是下一次要发的原文。",
+      "怎么关：同一处的开关，或者 <code>shikigami stats off</code>。关掉以后什么都不发，也不会告诉我们有人关了。电脑上只留下「已关掉」这一条，升级后照样是关的。",
+      "怎么彻底禁止：设环境变量 <code>DO_NOT_TRACK=1</code> 或 <code>SHIKIGAMI_NO_STATS=1</code>，或者建一个空文件 <code>~/.config/shikigami/no-stats</code>。管理员可以给整台电脑禁止：macOS 和 Linux 建 <code>/etc/shikigami/no-stats</code>，Windows 建 <code>%ProgramData%\\Shikigami\\no-stats</code>。文件在，升级和重装都不会重新打开。",
+      "服务器上存的只有每天的合计，比如「今天用某个版本的有几台」「某一周装的电脑这周还有几台在用」，会一直留着。不存单独的某一份，也不记访问日志。人很少的时候，一个合计可能只来自一两台电脑，但里面没有东西能说明是谁的。",
+      "服务器用的是 Cloudflare。它的数据库自带最多 30 天的恢复点，这个关不掉，里面同样只有合计。",
+      "代码是公开的：<a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">服务器和字段名单</a>。",
+    ]],
     ["iPhone App", [
       "它显示你自己那台 Mac 上的内容：对话的名字和状态、会话发来的请示。除了日报，这些内容不存在手机上，断开就没有了。",
       "手机上只存连接 Mac 用的密钥、那台 Mac 的名字、你选的语言，还有最近看过的 14 份日报。密钥放在 iOS 的钥匙串里，不会同步到别的设备。日报是加密的，解除配对时删掉。",
@@ -27,6 +39,12 @@ export const privacyZh: Policy = {
       "你接管的私聊，还有频道里 @ 你的话题串，会存在这台 Mac 上，拟回复时交给上面说的 Codex 或 Claude Code。式神不拿这些消息训练模型。",
       "运行 <code>shikigami slack disconnect</code> 会删掉 token 并请 Slack 作废。应用本身在 <a href=\"https://api.slack.com/apps\">Slack 的应用页面</a>删除。",
     ]],
+    ["这个网站", [
+      "网站自己数访问，不用别人的统计脚本，计数不用 cookie，也不在浏览器里存东西。第一次离开首页时发一条：页面和语言，手机还是电脑，从哪类地方来（比如 GitHub、搜索），看到哪一屏，按了哪些按钮，停留时长分四档。",
+      "没有编号，网络地址和完整来源网址不存。收到后只加进当天的合计，这一条本身不留。",
+      "浏览器开了「不跟踪」或 GPC 就不发。",
+      "你在网站上换语言时，浏览器会记住这个选择（一个 cookie），只用来下次打开同一种语言。",
+    ]],
     ["删除数据", [
       "手机：在「设置」里点「断开配对」，密钥就删掉了。只删 App 不一定会清掉钥匙串，所以请先断开。在 Mac 的「设置 &gt; 手机」里也可以移除这台手机。",
       "Mac：数据在 <code>~/.shikigami</code> 和 <code>~/.ocs</code>，删掉这两个文件夹就没有了。",
@@ -41,9 +59,21 @@ export const privacyZh: Policy = {
 };
 
 export const privacyEn: Policy = {
-  title: "Privacy policy · Shikigami", description: "What the Shikigami apps for iPhone and Mac handle, where it is kept, and whom it passes through.", home: "Home", other: "中文", date: "In effect since December 30, 2026",
-  lead: "Shikigami has no server of its own and needs no account. Its developer receives none of your messages, contacts or usage. The apps have no ads, no analytics and no tracking.",
+  title: "Privacy policy · Shikigami", description: "What the Shikigami apps for iPhone and Mac handle, where it is kept, and whom it passes through.", home: "Home", date: "In effect since December 30, 2026",
+  lead: "Shikigami needs no account. Your messages and contacts do not pass through a server of ours, and its developer cannot see them. The apps have no ads and do not track you. All that Shikigami collects is an anonymous count, to know how many computers use it. It starts only after you saw what it says, and you can turn it off at any time. This website counts visits too, without knowing whose.",
   parts: [
+    ["The anonymous count", [
+      "Each computer reports once a day at most. Shikigami's command sends it, and the app and the command count as one computer. The iPhone app reports nothing.",
+      "This is all it says: the versions of Shikigami and the Mac app, system and chip, language, which kinds of chat app are connected, whether on-call is on, the week it was installed in, and whether this is the first time this week and this month.",
+      "It does not say: any id, account, name, anything from your chats, file paths, the computer's name, or error messages. The server tells the country from the network address and does not store the address. To keep anybody from inflating the numbers, the address stays in the server's memory for about a minute, to limit how often it may report.",
+      "When it starts: 24 hours after you pressed “Got it” in the app or saw the explanation in your own terminal. Until then nothing is sent. If a later version is to report anything more, you see the explanation again first, and the new item is not sent before that.",
+      "See what is sent: Settings &gt; General &gt; Anonymous count in the app, or <code>shikigami stats show</code>. It is the very text that goes out next.",
+      "Turn it off: the switch in the same place, or <code>shikigami stats off</code>. After that nothing is sent, not even that somebody turned it off. All that stays on the computer is that it is off, and updates keep it so.",
+      "Block it for good: set <code>DO_NOT_TRACK=1</code> or <code>SHIKIGAMI_NO_STATS=1</code> in the environment, or make an empty file <code>~/.config/shikigami/no-stats</code>. An administrator can block it for a whole computer with <code>/etc/shikigami/no-stats</code> on macOS and Linux, or <code>%ProgramData%\\Shikigami\\no-stats</code> on Windows. While the file is there, neither an update nor a new installation turns it on again.",
+      "The server stores only sums for each day, such as how many computers use a version, or how many of those installed in one week are still in use. They are kept without a time limit. No single report is stored, and there is no log of requests. While few people use Shikigami, a sum may come from one or two computers, but nothing in it says whose.",
+      "The server runs on Cloudflare. Its database keeps restore points for up to 30 days, which cannot be turned off. They too hold only the sums.",
+      "The code is public: <a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">the server and the list of what may be sent</a>.",
+    ]],
     ["The iPhone app", [
       "It shows what is on your own Mac: the names and states of chats, and requests from your sessions. Except for the daily reports, none of that is stored on the phone, and it is gone once you disconnect.",
       "The phone keeps only the key that connects it to your Mac, the name of that Mac, the language you chose, and the 14 daily reports you looked at last. The key is in the iOS keychain and is not synced to other devices. The reports are encrypted, and deleted when you unpair.",
@@ -65,6 +95,12 @@ export const privacyEn: Policy = {
       "Direct chats that you hand over, and threads in channels that mention you, are kept on this Mac and go to the Codex or Claude Code named above when a reply is drafted. Shikigami trains no model with them.",
       "<code>shikigami slack disconnect</code> deletes the tokens and asks Slack to end them. The app itself is deleted on <a href=\"https://api.slack.com/apps\">Slack's page for apps</a>.",
     ]],
+    ["This website", [
+      "The website counts visits itself, without anybody else's script and without cookies, and stores nothing in your browser for it. When you first leave the home page it sends one line: page and language, phone or computer, the kind of place you came from (such as GitHub or a search), how far down you got, which buttons you pressed, and one of four lengths of time.",
+      "There is no number for you, and neither your network address nor the full address you came from is stored. The line is added to the sums of that day and not kept.",
+      "With Do Not Track or Global Privacy Control on, nothing is sent.",
+      "When you change the language of the website, your browser remembers it in a cookie. It only opens the same language next time.",
+    ]],
     ["Deleting data", [
       "Phone: “Unpair” in Settings deletes the key. Deleting only the app may leave it in the keychain, so unpair first. You can also remove the phone on the Mac, in Settings &gt; Phone.",
       "Mac: the data is in <code>~/.shikigami</code> and <code>~/.ocs</code>. Delete these two folders and it is gone.",
@@ -78,7 +114,120 @@ export const privacyEn: Policy = {
   ],
 };
 
-export const privacyPage = (p: Policy, lang: string, home: string, other: string, pick: string): string => `<!doctype html>
+export const privacyJa: Policy = {
+  title: "プライバシーポリシー · 式神", description: "式神の iPhone・Mac アプリが扱うデータ、保存場所、経由するもの。", home: "ホーム", date: "2026 年 12 月 30 日から有効",
+  lead: "式神にアカウント登録は要りません。メッセージや連絡先が当方のサーバーを通ることはなく、開発者にも見えません。アプリに広告はなく、あなたを追跡しません。集めるのは、何台で使われているかを知るための匿名の集計だけです。説明を見てから始まり、いつでもオフにできます。このサイトも訪問を数えますが、誰の訪問かは分かりません。",
+  parts: [
+    ["匿名の集計", [
+      "1 台につき 1 日 1 回まで、式神のコマンドが送ります。アプリとコマンドは合わせて 1 台と数えます。iPhone アプリは何も送りません。",
+      "送るのは次の内容だけです：式神と Mac アプリのバージョン、OS とチップ、表示言語、接続しているチャットアプリの種類、当番がオンかどうか、インストールした週、今週と今月で最初かどうか。",
+      "送らないもの：番号、アカウント、名前、チャットの内容、ファイルの場所、パソコンの名前、エラーの内容。国はサーバーがネットワークアドレスから判断し、アドレスは保存しません。数の水増しを防ぐため、回数の制限用にアドレスがサーバーのメモリに約 1 分だけ残ります。",
+      "始まる時期：アプリで「わかりました」を押すか、自分のターミナルで説明を見てから 24 時間後に、初めて送ります。説明を見るまでは何も送りません。今後送る項目が増えるときは、もう一度説明を表示し、見るまで新しい項目は送りません。",
+      "送る内容の確認：アプリの「設定 &gt; 一般 &gt; 匿名の集計」、または <code>shikigami stats show</code>。次に送る文面がそのまま表示されます。",
+      "オフにする：同じ場所のスイッチ、または <code>shikigami stats off</code>。オフにすると何も送りません。オフにしたこと自体も送りません。パソコンには「オフ」という記録だけが残り、更新してもオフのままです。",
+      "完全に禁止する：環境変数 <code>DO_NOT_TRACK=1</code> か <code>SHIKIGAMI_NO_STATS=1</code> を設定するか、空のファイル <code>~/.config/shikigami/no-stats</code> を作ります。管理者はパソコン全体で禁止できます。macOS と Linux は <code>/etc/shikigami/no-stats</code>、Windows は <code>%ProgramData%\\Shikigami\\no-stats</code> です。ファイルがある間は、更新や再インストールをしても有効になりません。",
+      "サーバーに保存するのは 1 日ごとの合計だけです。たとえば、あるバージョンを使っている台数や、ある週にインストールしたうち今も使われている台数です。期限なしで残します。1 件ごとの記録やアクセスログは残しません。利用者が少ないうちは、合計が 1、2 台だけのこともありますが、誰のものかを示す情報は含みません。",
+      "サーバーは Cloudflare で動いています。データベースには最長 30 日の復元ポイントがあり、これは無効にできません。中身は同じく合計だけです。",
+      "コードは公開しています：<a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">サーバーと送信項目の一覧</a>。",
+    ]],
+    ["iPhone アプリ", [
+      "自分の Mac にある内容を表示します。会話の名前と状態、セッションからの依頼です。日報を除いて iPhone には保存せず、接続が切れると消えます。",
+      "iPhone に残るのは、Mac につなぐための鍵、その Mac の名前、選んだ言語、最近見た日報 14 件だけです。鍵は iOS のキーチェーンにあり、ほかのデバイスには同期しません。日報は暗号化し、ペアリングを解除すると削除します。",
+      "カメラはペアリングのコードを読み取るときだけ使います。映像は保存も送信もしません。クリップボードは「リンクを貼り付け」を押したときだけ読みます。",
+      "デモに出てくるのは架空のデータで、どこにも接続しません。",
+    ]],
+    ["iPhone と Mac の間", [
+      "2 台の間は端から端まで暗号化し、できるときは直接つなぎます。できないときは Tailscale の中継サーバーを通ります。中継サーバーに見えるのは双方のネットワークアドレスと通信量で、内容は見えません。<a href=\"https://tailscale.com/privacy-policy\">Tailscale のプライバシーポリシー</a>をご覧ください。",
+      "iPhone は、Mac か自分の Lark で許可したときだけつながります。",
+    ]],
+    ["Mac の式神", [
+      "メッセージ、下書き、設定は自分の Mac に保存します。メッセージの読み書きには自分の Lark、WeChat、メールのアカウントを使い、各サービスはそれぞれの規約に従って扱います。",
+      "返信の下書きや予定の読み取りには AI を使います。関係するメッセージは、自分でインストールしてログインした Codex または Claude Code に渡り、OpenAI または Anthropic があなたとの契約に従って扱います。これらの機能は自分でオンにするものです。",
+      "Mac アプリは GitHub で更新を確認します。",
+    ]],
+    ["Slack", [
+      "Slack には、自分のワークスペースに自分専用で作ったアプリで接続します。ダイレクトメッセージを読み、メンバーの一覧を見て、あなたの名前で送信できます。参加中のチャンネルを読めるのは、チャンネルの対応を選んだときだけです。",
+      "トークンは自分の Mac に保存し、自分のユーザーだけが読めます。式神は Slack に直接つながり、間に当方のサーバーはありません。",
+      "任せたダイレクトメッセージと、チャンネルであなた宛てのスレッドはこの Mac に保存し、返信の下書きのときに上記の Codex または Claude Code に渡します。式神がこれらでモデルを学習させることはありません。",
+      "<code>shikigami slack disconnect</code> でトークンを削除し、Slack に無効化を依頼します。アプリ自体は <a href=\"https://api.slack.com/apps\">Slack のアプリのページ</a>で削除します。",
+    ]],
+    ["このサイト", [
+      "このサイトは訪問を自分で数えます。他社の計測スクリプトや Cookie は使わず、そのためにブラウザへ何かを保存することもありません。トップページを最初に離れるときに 1 件だけ送ります。内容は、ページと言語、スマホかパソコンか、どんな所から来たか（GitHub や検索など）、どこまで見たか、押したボタン、4 段階の滞在時間です。",
+      "訪問者の番号はなく、ネットワークアドレスと参照元の完全な URL は保存しません。受け取ったらその日の合計に足すだけで、1 件ごとの記録は残しません。",
+      "Do Not Track か Global Privacy Control がオンなら送りません。",
+      "サイトの言語を切り替えると、その選択をブラウザの Cookie に残します。次に同じ言語で開くためだけに使います。",
+    ]],
+    ["データの削除", [
+      "iPhone：「設定」でペアリングを解除すると鍵を削除します。アプリを消すだけではキーチェーンに残ることがあるので、先に解除してください。Mac の設定からこの iPhone を外すこともできます。",
+      "Mac：データは <code>~/.shikigami</code> と <code>~/.ocs</code> にあります。この 2 つのフォルダを削除すれば残りません。",
+      "許可の取り消し：iOS の「設定」でカメラとローカルネットワークをオフにできます。",
+    ]],
+    ["その他", [
+      "iOS で「App デベロッパと共有」をオンにしていると、Apple がクラッシュレポートを開発者に渡します。メッセージは含みません。",
+      "式神は仕事のための道具で、子ども向けではありません。方針を変えるときはこのページを更新します。以前の版は GitHub で見られます。",
+      `お問い合わせは <a href="${GH}/issues">GitHub</a> へ。公開の場所なので、チャットの内容は書かないでください。`,
+    ]],
+  ],
+};
+
+export const privacyEs: Policy = {
+  title: "Política de privacidad · Shikigami", description: "Qué datos manejan las apps de Shikigami para iPhone y Mac, dónde se guardan y por dónde pasan.", home: "Inicio", date: "En vigor desde el 30 de diciembre de 2026",
+  lead: "Shikigami no necesita ninguna cuenta. Tus mensajes y contactos no pasan por ningún servidor nuestro, y su desarrollador no puede verlos. Las apps no tienen anuncios y no te rastrean. Solo recogemos un recuento anónimo, para saber en cuántos ordenadores se usa. Empieza después de que veas la explicación, y puedes desactivarlo cuando quieras. Esta web también cuenta visitas, sin saber de quién.",
+  parts: [
+    ["El recuento anónimo", [
+      "Cada ordenador informa como mucho una vez al día. Lo envía el comando de Shikigami, y la app y el comando cuentan como un solo ordenador. La app para iPhone no envía nada.",
+      "Solo dice esto: las versiones de Shikigami y de la app para Mac, el sistema y el chip, el idioma, qué tipos de app de chat están conectados, si la guardia está activa, la semana en que se instaló y si es la primera vez en esta semana y en este mes.",
+      "No dice: identificadores, cuentas, nombres, nada de tus chats, rutas de archivos, el nombre del ordenador ni mensajes de error. El servidor deduce el país de la dirección de red y no guarda la dirección. Para que nadie infle las cifras, la dirección queda alrededor de un minuto en la memoria del servidor, solo para limitar la frecuencia.",
+      "Cuándo empieza: 24 horas después de que pulses «Entendido» en la app o veas la explicación en tu propia terminal. Hasta entonces no se envía nada. Si una versión posterior va a enviar algo más, verás antes la explicación otra vez, y el dato nuevo no se envía hasta entonces.",
+      "Ver qué se envía: Ajustes &gt; General &gt; Recuento anónimo en la app, o <code>shikigami stats show</code>. Es el texto exacto del próximo envío.",
+      "Desactivarlo: el interruptor del mismo sitio, o <code>shikigami stats off</code>. Después no se envía nada, ni siquiera que alguien lo desactivó. En el ordenador solo queda anotado que está desactivado, y las actualizaciones lo respetan.",
+      "Bloquearlo del todo: define <code>DO_NOT_TRACK=1</code> o <code>SHIKIGAMI_NO_STATS=1</code> en el entorno, o crea un archivo vacío <code>~/.config/shikigami/no-stats</code>. Un administrador puede bloquearlo para todo el ordenador con <code>/etc/shikigami/no-stats</code> en macOS y Linux, o <code>%ProgramData%\\Shikigami\\no-stats</code> en Windows. Mientras el archivo exista, ni una actualización ni una reinstalación lo activan de nuevo.",
+      "El servidor guarda solo sumas por día, como cuántos ordenadores usan una versión o cuántos de los instalados en una semana siguen en uso. Se conservan sin límite de tiempo. No se guarda ningún informe suelto ni hay registro de peticiones. Mientras haya pocos usuarios, una suma puede venir de uno o dos ordenadores, pero nada en ella dice de quién.",
+      "El servidor funciona en Cloudflare. Su base de datos conserva puntos de restauración de hasta 30 días, que no se pueden desactivar. También contienen solo las sumas.",
+      "El código es público: <a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">el servidor y la lista de lo que se puede enviar</a>.",
+    ]],
+    ["La app para iPhone", [
+      "Muestra lo que hay en tu propio Mac: los nombres y estados de los chats y las peticiones de tus sesiones. Salvo los informes diarios, nada de eso se guarda en el teléfono, y desaparece al desconectar.",
+      "El teléfono guarda solo la clave que lo conecta con tu Mac, el nombre de ese Mac, el idioma elegido y los 14 últimos informes diarios que viste. La clave está en el llavero de iOS y no se sincroniza con otros dispositivos. Los informes están cifrados y se borran al desvincular.",
+      "La cámara se usa solo para escanear el código de vinculación. La imagen no se guarda ni se envía. El portapapeles se lee solo cuando tocas el botón de pegar el enlace.",
+      "En la demostración todos los datos son inventados, y no se conecta a nada.",
+    ]],
+    ["Entre el teléfono y el Mac", [
+      "La conexión va cifrada de un dispositivo al otro, y es directa cuando las redes lo permiten. Si no, pasa por servidores de Tailscale, que ven las direcciones de red de ambos lados y cuánto se envía, pero no el contenido. Consulta la <a href=\"https://tailscale.com/privacy-policy\">política de privacidad de Tailscale</a>.",
+      "Un teléfono se conecta solo si lo aceptas, en el Mac o en tu propio Lark.",
+    ]],
+    ["Shikigami en el Mac", [
+      "Los mensajes, borradores y ajustes se guardan en tu propio Mac. Los mensajes se leen y se envían con tus propias cuentas de Lark, WeChat y correo, que esos servicios tratan según sus condiciones.",
+      "Redactar respuestas y encontrar fechas usa IA: los mensajes necesarios van al Codex o Claude Code que instalaste y con el que iniciaste sesión, y OpenAI o Anthropic los tratan según tu acuerdo con ellos. Estas funciones las activas tú.",
+      "La app para Mac busca actualizaciones en GitHub.",
+    ]],
+    ["Slack", [
+      "Slack se conecta con una app que creas en tu propio espacio de trabajo, solo para ti. Puede leer tus chats directos, ver la lista de miembros y escribir en tu nombre. Solo puede leer los canales en los que estás si eliges que se atiendan canales.",
+      "Los tokens se guardan en tu propio Mac, donde solo tu usuario puede leerlos. Shikigami habla con Slack directamente, sin ningún servidor nuestro en medio.",
+      "Los chats directos que entregas y los hilos de canales que te mencionan se guardan en este Mac y van al Codex o Claude Code citado arriba cuando se redacta una respuesta. Shikigami no entrena ningún modelo con ellos.",
+      "<code>shikigami slack disconnect</code> borra los tokens y pide a Slack que los anule. La app en sí se borra en la <a href=\"https://api.slack.com/apps\">página de apps de Slack</a>.",
+    ]],
+    ["Esta web", [
+      "La web cuenta las visitas por sí misma, sin scripts de terceros ni cookies, y no guarda nada en tu navegador para ello. Cuando sales por primera vez de la página de inicio envía una sola línea: página e idioma, móvil u ordenador, de qué tipo de sitio vienes (como GitHub o un buscador), hasta dónde llegaste, qué botones pulsaste y una de cuatro duraciones.",
+      "No llevas ningún número, y no se guardan ni tu dirección de red ni la dirección completa de la que vienes. La línea se suma al total del día y no se conserva.",
+      "Con Do Not Track o Global Privacy Control no se envía nada.",
+      "Si cambias el idioma de la web, tu navegador lo recuerda en una cookie. Solo sirve para abrir el mismo idioma la próxima vez.",
+    ]],
+    ["Borrar los datos", [
+      "Teléfono: desvincular en Ajustes borra la clave. Si solo borras la app, puede quedar en el llavero, así que desvincula antes. También puedes quitar el teléfono en los ajustes del Mac.",
+      "Mac: los datos están en <code>~/.shikigami</code> y <code>~/.ocs</code>. Borra esas dos carpetas y no queda nada.",
+      "Para retirar un permiso, desactiva la cámara o la red local para Shikigami en los Ajustes de iOS.",
+    ]],
+    ["Otros", [
+      "Si activaste en iOS compartir datos con los desarrolladores de apps, Apple entrega los informes de fallos al desarrollador. No contienen tus mensajes.",
+      "Shikigami es una herramienta de trabajo y no está pensada para niños. Los cambios de esta política aparecen en esta página, y las versiones anteriores se pueden ver en GitHub.",
+      `Preguntas: <a href="${GH}/issues">GitHub</a>. Es público, así que no pegues el contenido de tus chats.`,
+    ]],
+  ],
+};
+
+/** In every language of the app. tongues: the links to the others. */
+export const privacyPage = (p: Policy, lang: string, home: string, tongues: string): string => `<!doctype html>
 <html lang="${lang}">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -89,12 +238,12 @@ export const privacyPage = (p: Policy, lang: string, home: string, other: string
 @media (prefers-color-scheme:dark){:root{--bg:#050d2e;--text:#fff6e3}}
 body{margin:0;background:var(--bg);color:var(--text);font:17px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei","Segoe UI",sans-serif}
 main{max-width:42rem;margin:0 auto;padding:2rem 1.25rem 4rem}
-nav{display:flex;gap:1.5rem;font-size:15px}
+nav{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;font-size:15px}
 h1{font-size:2rem;line-height:1.25;margin:2rem 0 .25rem}h2{font-size:1.25rem;margin:2.25rem 0 .5rem}
 a{color:inherit;text-underline-offset:.25em}ul{padding-left:1.2em;margin:0}li{margin:.5rem 0}small{opacity:.75}code{font-size:.9em}
 </style>
 <main>
-<nav><a href="${home}">${p.home}</a><a href="${other}" onclick="${pick}">${p.other}</a></nav>
+<nav><a href="${home}">${p.home}</a>${tongues}</nav>
 <h1>${p.title.split(" · ")[0]}</h1>
 <small>${p.date}</small>
 <p>${p.lead}</p>

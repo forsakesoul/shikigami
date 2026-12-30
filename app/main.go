@@ -102,6 +102,8 @@ func main() {
 		a.link.Pairing = a.pairing()
 		a.notices()
 		a.m.Phones = a.host
+		a.m.Counter = link.Stats
+		go a.count()
 	}
 	a.m.Demo = *made
 	a.m.NoIsland = runtime.GOOS != "darwin"
@@ -155,6 +157,15 @@ func main() {
 	mygo.App.WhenReady(a.ready)
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
+	}
+}
+
+// count keeps how the anonymous count stands: shikigami may be installed or
+// updated later, and its command can turn the count off too.
+func (a *app) count() {
+	for {
+		a.m.ReadStats()
+		time.Sleep(10 * time.Minute)
 	}
 }
 

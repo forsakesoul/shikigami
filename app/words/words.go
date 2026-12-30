@@ -59,6 +59,7 @@ type Text struct {
 	Net      Net
 	AI       AI
 	Voice    Voice
+	Stats    Stats
 
 	// Pages.
 	Home, Chats, People, Settings string

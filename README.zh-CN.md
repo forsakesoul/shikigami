@@ -175,6 +175,17 @@ bun src/cli.ts help
 > [!IMPORTANT]
 > 飞书消息以你的身份发出。手动发送命令会真实发送，即使任务服务正在影子模式运行。自动流程中的外部发送和生产操作需要单独批准。急停返回的 `unverified` 非空时，仍有进程需要核对。
 
+### 匿名统计
+
+每台电脑每天最多报一次：式神和 App 的版本、系统和芯片、界面语言、连了哪几种聊天软件、值班开没开、哪一周装的、是不是本周和本月第一次。不报编号、账号、名字和聊天内容，服务器只存合计。你在 Mac App 或自己的终端里看过说明，再过 24 小时才报第一次。没看过就不报。
+
+```sh
+shikigami stats show   # 下一次要发的原文
+shikigami stats off    # 关掉，以后什么都不发
+```
+
+要彻底禁止，设 `DO_NOT_TRACK=1` 或 `SHIKIGAMI_NO_STATS=1`，或者建一个空文件 `~/.config/shikigami/no-stats`。给整台电脑禁止，就建 `/etc/shikigami/no-stats`，Windows 上是 `%ProgramData%\Shikigami\no-stats`。细节见[隐私政策](https://shikigami.leeguoo.com/privacy/)，[服务端](stats/README.md)也在这个仓库里。
+
 ## 参与项目
 
 欢迎提交 [Issue](https://github.com/leeguooooo/shikigami/issues) 或 Pull Request。请先阅读[贡献指南](CONTRIBUTING.zh-CN.md)。报告问题前，请移除会话内容、账号标识和凭据。

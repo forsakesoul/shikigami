@@ -202,24 +202,29 @@ export function explain(args: readonly string[], env: Env = process.env, { perso
 }
 
 /** For the app and for "stats": how it stands. ask: the explanation is still to be shown. */
-export interface View { state: "ask" | "waits" | "on" | "off" | "banned"; by?: Ban; why?: string; at?: number; next?: string }
+export interface View { state: "ask" | "waits" | "on" | "off" | "banned"; by?: Ban; path?: string; why?: string; at?: number; next?: string }
 export function view(env: Env = process.env, now = Date.now(), admin = adminBan(env)): View {
   const lang = detectLang(env as NodeJS.ProcessEnv), by = banned(env, admin), s = readState(env);
-  const why = (b: Ban) => words[lang].by[b] + (b === "admin" ? " " + admin : b === "file" ? " " + ownBan(env) : "");
-  if (by) return { state: "banned", by, why: why(by) };
-  if (s?.on === false) return s.by ? { state: "banned", by: s.by, why: why(s.by) } : { state: "off" };
+  const no = (b: Ban): View => { const path = b === "admin" ? admin : b === "file" ? ownBan(env) : undefined; return { state: "banned", by: b, ...(path ? { path } : {}), why: words[lang].by[b] + (path ? " " + path : "") }; };
+  if (by) return no(by);
+  if (s?.on === false) return s.by ? no(s.by) : { state: "off" };
   // Before the explanation: what it would say, so that somebody can look before choosing.
   const as: State & { on: true } = s ?? { on: true, asked: ASKED, seen: now }, at = nextAt(as, now), r = report(env, as, at);
   return { state: !s || s.asked < ASKED ? "ask" : now < s.seen + DAY ? "waits" : "on", at, ...(r ? { next: letter(r) } : {}) };
 }
 
 /** "shikigami stats". With --json for the app, which says "ok" and "off" for its two buttons. */
-export function cmdStats(args: readonly string[], env: Env = process.env, { now = Date.now(), execPath = process.execPath, admin = adminBan(env), out = (s: string) => { console.log(s); } } = {}): number {
+export function cmdStats(args: readonly string[], env: Env = process.env, { now = Date.now(), execPath = process.execPath, admin = adminBan(env), person = inPerson(env), out = (s: string) => { console.log(s); } } = {}): number {
   const json = args.includes("--json"), [what = "", ...more] = args.filter((a) => a !== "--json"), w = words[detectLang(env as NodeJS.ProcessEnv)];
   if (more.length || !["", "show", "on", "ok", "off"].includes(what)) { console.error(w.usage); return 2; }
   if (what === "off") refuse(env);
   else heed(env);
-  if ((what === "on" || what === "ok") && !banned(env, admin)) agree(env, now);
+  if ((what === "on" || what === "ok") && !banned(env, admin)) {
+    // Nobody says yes to what the user has not read: a session has to leave that to them.
+    if (!json && !readState(env) && !person) { out(w.ask); return 1; }
+    if (!json) out(w.title + "\n" + w.text + "\n" + w.how + "\n");
+    agree(env, now);
+  }
   const v = view(env, now, admin), counted = counts(env, execPath);
   if (json) { out(JSON.stringify({ ...v, counted })); return 0; }
   const time = (at: number) => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });

@@ -396,6 +396,9 @@ Shikigami updates itself, with the running services and this skill. What a comma
 
 They want no automatic updates, or want them back: `shikigami upgrade --auto off`, `--auto on`. It is the same switch as in the Mac app.
 
+Shikigami sends an anonymous count once a day at most, after the user saw what it says. They ask what is sent: `shikigami stats show`. They want it
+off: `shikigami stats off`, at once. Turn it on only when they ask for it.
+
 <!-- Managed by shikigami: "shikigami skill install" replaces this file. Remove this line to keep your own version. -->
 
 ## Shared investigations

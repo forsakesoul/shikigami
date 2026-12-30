@@ -139,6 +139,11 @@ type Model struct {
 	AppVersion string
 	Updater    Updater
 	Updates    *ui.Signal[Updates]
+	// Counter passes the user's word on the anonymous count to shikigami and says
+	// how it stands; nil where this app has no say. letter: the report shows.
+	Counter func(word string) (desk.Stats, error)
+	Stats   *ui.Signal[desk.Stats]
+	letter  *ui.Signal[bool]
 	// remote is set on a phone, and invited is the link that it was opened with.
 	remote  Remote
 	invited *ui.Signal[string]
@@ -161,7 +166,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {}, AllowNotices: func() {},
 		Appearance: ui.NewSignal(0), say: func(ui.Toast) {},
 		phones: ui.NewSignalFunc(pair.Status{}, nil), linking: ui.NewSignal(false), opening: ui.NewSignal(false), invited: ui.NewSignal(""),
-		Updates: ui.NewSignal(Updates{}),
+		Updates: ui.NewSignal(Updates{}), Stats: ui.NewSignal(desk.Stats{}), letter: ui.NewSignal(false),
 	}
 }
 

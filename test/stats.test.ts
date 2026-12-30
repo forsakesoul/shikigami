@@ -4,6 +4,7 @@ import { beforeEach, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { CHATS, checked } from "../stats/fields.ts";
+import { privacyEn, privacyEs, privacyJa, privacyZh } from "../site/privacy.ts";
 import { CHAT_APPS, LOCALES } from "../src/i18n.ts";
 import { ADDRESS, agree, allowed, ASKED, banned, cmdStats, counts, due, explain, inPerson, keepCounted, letter, ownBan, readState, refuse, sendDaily, SINCE, statePath, view, words } from "../src/stats.ts";
 import type { Env } from "../src/update-state.ts";
@@ -19,7 +20,7 @@ beforeEach(() => {
 const at = { get deps() { return { execPath, admin, current, send: async (url: string, init: RequestInit) => { sent.push({ url, init }); return answer(); } }; } };
 const send = (now: number) => sendDaily(env, now, at.deps);
 const seen = (more = {}) => { const said: string[] = []; explain(["status"], env, { person: true, app: false, now: T0, execPath, admin, say: (s) => said.push(s), ...more }); return said; };
-const run = (...args: string[]) => { const out: string[] = []; const code = cmdStats(args, env, { now: T0, execPath, admin, out: (s) => out.push(s) }); return { code, out: out.join("\n") }; };
+const run = (...args: string[]) => { const out: string[] = []; const code = cmdStats(args, env, { now: T0, execPath, admin, person: false, out: (s) => out.push(s) }); return { code, out: out.join("\n") }; };
 const make = (path: string) => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, ""); };
 const body = (i = 0) => String(sent[i]!.init.body);
 
@@ -163,6 +164,23 @@ test("the app: seen without an answer is no yes, 'ok' starts the day, 'off' ends
   expect(JSON.parse(run("ok", "--json").out)).toMatchObject({ state: "waits", at: T0 + DAY });
   expect(JSON.parse(run("off", "--json").out)).toEqual({ state: "off", counted: true });
   expect(run("what").code).toBe(2);
+});
+
+test("a session cannot say yes for a user who has not read it; a person who says yes gets to read it", () => {
+  expect([run("on").code, readState(env)]).toEqual([1, undefined]);
+  const out: string[] = [];
+  expect(cmdStats(["on"], env, { now: T0, execPath, admin, person: true, out: (s) => out.push(s) })).toBe(0);
+  expect(out.join()).toContain(words.en.text);
+  expect(view(env, T0, admin).state).toBe("waits");
+});
+
+test("the privacy page says in every language how to see it, turn it off and block it", () => {
+  for (const p of [privacyZh, privacyEn, privacyJa, privacyEs]) {
+    const all = p.parts[0]![1].join("\n");
+    for (const s of ["shikigami stats show", "shikigami stats off", "DO_NOT_TRACK", "SHIKIGAMI_NO_STATS", "~/.config/shikigami/no-stats", "/etc/shikigami/no-stats", "%ProgramData%\\Shikigami\\no-stats", "24", "30"]) expect(all).toContain(s);
+    expect(p.parts.length).toBe(privacyZh.parts.length);
+    expect(p.parts.map((x) => x[1].length)).toEqual(privacyZh.parts.map((x) => x[1].length));
+  }
 });
 
 test("a field that is added later waits until its own explanation was seen", () => {
