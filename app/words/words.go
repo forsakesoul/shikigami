@@ -38,34 +38,35 @@ type Text struct {
 	MailCame                                                           func(n int, ago string) string
 	MailLeft                                                           func(d time.Duration) string
 
-	Round    Round
-	Board    Board
-	Dates    Dates
-	Todos    Todos
-	Tools    Tools
-	Notify   Notify
-	Calm     Calm
-	WxNews   WeChatNews
-	Away     Away
-	Leaves   Leave
-	Handover Handover
-	Decide   Decide
-	Prons    Pron
-	Island   Island
-	Daily    Daily
-	Year     Year
-	Update   Update
-	Menu     Menu
-	Apps     Apps
-	First    First
-	Extras   Extras
-	Douyin   Site
-	WeCom    WeCom
-	Front    Front
-	Net      Net
-	AI       AI
-	Voice    Voice
-	Stats    Stats
+	Round     Round
+	Board     Board
+	Dates     Dates
+	Todos     Todos
+	Tools     Tools
+	Notify    Notify
+	Calm      Calm
+	WxNews    WeChatNews
+	Away      Away
+	Leaves    Leave
+	Calendars Calendars
+	Handover  Handover
+	Decide    Decide
+	Prons     Pron
+	Island    Island
+	Daily     Daily
+	Year      Year
+	Update    Update
+	Menu      Menu
+	Apps      Apps
+	First     First
+	Extras    Extras
+	Douyin    Site
+	WeCom     WeCom
+	Front     Front
+	Net       Net
+	AI        AI
+	Voice     Voice
+	Stats     Stats
 
 	// Pages.
 	Home, Chats, People, Settings string

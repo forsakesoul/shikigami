@@ -283,7 +283,7 @@ shikigami oncall free 'Karl' 'Tess' me            # and when all of them have ti
 - It reads what is open to the user anyway. `unseen` says why it cannot. `blank` is an empty calendar: many do not use it, so never say that they are free.
 - `forUser` is for the user only. To colleagues say `forColleagues`, to people outside and in public groups `forOthers`; where it is empty, say nothing about it. Never pass on what they are doing, where or with whom.
 - It changes no calendar and invites nobody. Neither do you, unless the user asked for it.
-- `shikigami dingtalk oncall free …` for people in DingTalk (not tried with a real account). WeChat, Slack, Telegram and WhatsApp have no calendar that can be asked.
+- `shikigami dingtalk oncall free …` for people in DingTalk (not tried with a real account). Slack: only a status like "In a meeting" with an end, or "On vacation". WeChat, Telegram and WhatsApp have no calendar that can be asked.
 
 ## The user's own leave
 
