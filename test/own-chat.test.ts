@@ -317,3 +317,22 @@ test("only a clear answer is one", () => {
   expect(answerIn("#12 先改标题")).toEqual({ state: "words", n: 12, said: "先改标题" });
   for (const x of ["1", "#1", "好", "yes 1 2", "同意 1、2", "不", "yesterday", "同意书", "ok let me see", "#tag note"]) expect([x, answerIn(x)]).toEqual([x, undefined]);
 });
+
+test("the summary goes to the user's own chat once, the same text as on the Mac, and not while they are there", async () => {
+  const { digest, note, setFree } = await import("../src/platforms/lark/oncall-mandate.ts"), { noticeOf } = await import("../src/platforms/lark/notify.ts");
+  use("slack");
+  setFree(main, true);
+  note(main, OWNER, "Paused the export job", "Resume it");
+  setSystemTime(Date.now() + 9 * 3_600_000 + 60_000);
+  await digest(main);
+  await pass(1_000); await pass();
+  expect(rows).toHaveLength(1);
+  expect(last()).toBe("Sessions did 1 thing by themselves and noted how to undo it. Nothing for you to do. Details: shikigami oncall mandate done");
+  expect(noticeOf(main, "digest")!.text).toBe(last());
+  here = true;
+  main.set("digest-own", { text: "x", at: Date.now() });
+  await pass();
+  here = false;
+  await pass();
+  expect(rows).toHaveLength(1);
+});

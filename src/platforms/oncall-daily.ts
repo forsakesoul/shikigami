@@ -13,7 +13,8 @@ import { friends } from "./lark/friends.ts";
 import { finish, finished, items, lines, nameBeside, unfinish, waits, type Line } from "./lark/board.ts";
 import { larkReader, type Reader } from "./lark/know.ts";
 import { gist, tell } from "./lark/notify.ts";
-import { all, openAsks, type Ask } from "./lark/oncall-ask.ts";
+import { all, openAsks, titles, type Ask } from "./lark/oncall-ask.ts";
+import { didBetween, type Names } from "./lark/oncall-mandate.ts";
 import type { DailyPage } from "./lark/oncall-app.ts";
 import type { Desk } from "./lark/oncall.ts";
 import { circleOf, HOME, keyOf, metIn, personOf, persons, workNames } from "./lark/people.ts";
@@ -270,7 +271,7 @@ export function usedOf(history: Pick<History, "list">): Used[] {
   });
 }
 /** The app's part of it, on the Mac and on a paired phone. */
-export function dailyPage(desk: () => Desk, open: () => Ledger = () => new Ledger(dailyPath(process.env)), now: () => number = Date.now, used: () => Used[] = () => { const h = new History(); try { return usedOf(h); } finally { h.close(); } }): DailyPage {
+export function dailyPage(desk: () => Desk, open: () => Ledger = () => new Ledger(dailyPath(process.env)), now: () => number = Date.now, used: () => Used[] = () => { const h = new History(); try { return usedOf(h); } finally { h.close(); } }, named: <T>(use: (names: Names) => T) => T = titles): DailyPage {
   let ledger: Ledger | undefined;
   const at = () => (ledger ??= open());
   return {
@@ -280,13 +281,15 @@ export function dailyPage(desk: () => Desk, open: () => Ledger = () => new Ledge
       const day = isDay(asked) && asked <= today ? asked : known.at(-1) ?? today, r = l.report(day), c = l.counts(day), people = persons(desk().db);
       const same = (who: string) => personOf(people, who)?.id ?? who;
       const live = day === today ? { decided: decisions(all(desk()), startOf(today), now(), () => "").map((x) => ({ ...x, words: x.words ?? "", at: time(x.at) })) } : {};
+      const did = didBetween(desk(), startOf(day), startOf(after(day)) - 1), worked = new Map(did.length > 0 ? l.work(day).map((w) => [w.id, w.name]) : []);
+      const steps = did.length === 0 ? [] : named((names) => { const who = new Map([...new Set(did.map((d) => d.by))].map((by) => [by, worked.get(by) || names(by) || ""])); return did.map((d) => ({ text: d.what, undo: d.undo, at: time(d.at), session: d.by, name: who.get(d.by)! })); });
       const got = {
-        day, today, first: l.mark("first") ?? today, days, year: reviewAt(day, today, Object.keys(days)),
+        steps, day, today, first: l.mark("first") ?? today, days, year: reviewAt(day, today, Object.keys(days)),
         people: peopleOf(r, c, same).length, sent: c.sent, hours: c.hours, ready: r !== undefined, partial: r?.partial === true,
         ...(r ? shown(r, standings(l, now())) : { headline: "", trouble: "", matters: [], decided: [], open: [] }), ...live,
       };
       // Nothing can be opened from a phone, so it is not told where things are.
-      return far ? { ...got, matters: got.matters.map((m) => ({ ...m, who: "", chat: "", session: "" })), decided: got.decided.map((x) => ({ ...x, session: "" })), open: got.open.map((x) => ({ ...x, session: "", chat: "" })) } : got;
+      return far ? { ...got, steps: got.steps.map((x) => ({ ...x, session: "" })), matters: got.matters.map((m) => ({ ...m, who: "", chat: "", session: "" })), decided: got.decided.map((x) => ({ ...x, session: "" })), open: got.open.map((x) => ({ ...x, session: "", chat: "" })) } : got;
     },
     mark(id, over) {
       // It is the same item as on the board, where the sessions see it. One that cannot be put back there stays over.

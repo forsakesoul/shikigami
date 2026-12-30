@@ -113,6 +113,9 @@ func (a *app) follow(id string) {
 			if to.Page == "" {
 				return // the chat or the session is in front now
 			}
+			if to.Day != "" {
+				a.m.Day(to.Day)
+			}
 			a.m.Go(to.Page)
 			a.open()
 			if to.Ask != "" {

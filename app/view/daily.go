@@ -1,6 +1,7 @@
 package view
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"reflect"
@@ -34,6 +35,13 @@ type dayView struct {
 }
 
 func sameDay(a, b dayView) bool { return reflect.DeepEqual(a, b) }
+
+// Day has the daily report show that day when its page opens, or now.
+func (m *Model) Day(day string) {
+	was := m.day.Peek()
+	m.day.Set(dayView{Daily: desk.Daily{Day: day, Today: was.Today, First: was.First, Days: was.Days}})
+	m.readDay(day)
+}
 
 // readDay gets the report of a day, empty for the last one.
 func (m *Model) readDay(day string) {
@@ -142,7 +150,7 @@ func (m *Model) report(x dayView) {
 		m.lookBack(x)
 	}
 	m.top(x)
-	if len(x.Matters)+len(x.Decided)+len(x.Open) == 0 {
+	if len(x.Matters)+len(x.Decided)+len(x.Open)+len(x.Steps) == 0 {
 		title, sub := t.Quiet, ""
 		switch {
 		case x.Gone:
@@ -200,8 +208,60 @@ func (m *Model) report(x dayView) {
 			}
 		})
 	}
+	m.alone(x)
 	m.byWhom(t.Life, of(func(k desk.Handled) bool { return k.Life }), x)
 	m.source(x)
+}
+
+// alone is what sessions did without asking: a line for each session, and what
+// it did with how to undo it once that is unfolded.
+func (m *Model) alone(x dayView) {
+	t := m.T.Daily
+	if len(x.Steps) == 0 {
+		return
+	}
+	var names []string
+	of := map[string][]desk.Alone{}
+	for _, k := range x.Steps {
+		name := cmp.Or(k.Name, t.Unnamed)
+		if of[name] == nil {
+			names = append(names, name)
+		}
+		of[name] = append(of[name], k)
+	}
+	section(t.Steps, func() {
+		for i, name := range names {
+			if i > 0 {
+				line()
+			}
+			id, list := "steps "+x.Day+" "+name, of[name]
+			open := func() bool { return m.dayOpen.Get()[id] }
+			ui.ButtonBase().Label(name).Expanded(open).OnClick(func() { m.unfold(id) }).Style(row, s.Hover(s.Background(quiet))).Children(func() {
+				glyph(icons.SquareTerminal, toneAccent, 32)
+				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+					ui.Text(name).Style(strong, oneLine)
+					ui.Text(t.StepsN(len(list))).Style(small, oneLine)
+				})
+				ui.DynamicOn(open, func(on bool) {
+					icon := icons.ChevronRight
+					if on {
+						icon = icons.ChevronDown
+					}
+					ui.Icon(icon).Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(s.Palette.TextMuted))
+				})
+			})
+			ui.Show(open, func() {
+				ui.Column().Style(s.Gap(10), s.Padding(2, 16, 14, 60)).Children(func() {
+					for _, k := range list {
+						ui.Column().Style(s.Gap(2)).Children(func() {
+							ui.Text(dotted(words.Clock(k.At.Local()), k.Text)).Style(normal).Selectable()
+							ui.Text(m.T.Away.Undo + ": " + k.Undo).Style(small).Selectable()
+						})
+					}
+				})
+			})
+		}
+	})
 }
 
 // top is the day at a glance, beside the calendar or under the week.
@@ -472,22 +532,24 @@ func (m *Model) whose(k desk.Handled) {
 	m.addressee(k.Who, k.Chat, k.Name, 32)
 }
 
+func (m *Model) unfold(id string) {
+	m.dayOpen.Update(func(was map[string]bool) map[string]bool {
+		next := map[string]bool{id: !was[id]}
+		for key, v := range was {
+			if key != id {
+				next[key] = v
+			}
+		}
+		return next
+	})
+}
+
 // matter is one line, and where it is from when it is unfolded.
 // Tail comes before the arrow.
 func (m *Model) matter(k desk.Handled, day string, tail func()) {
 	id := day + k.ID
 	open := func() bool { return m.dayOpen.Get()[id] }
-	ui.ButtonBase().Label(k.Title).Expanded(open).OnClick(func() {
-		m.dayOpen.Update(func(was map[string]bool) map[string]bool {
-			next := map[string]bool{id: !was[id]}
-			for key, v := range was {
-				if key != id {
-					next[key] = v
-				}
-			}
-			return next
-		})
-	}).Style(s.Gap(9), s.Padding(6, 8), s.Margin(0, -8), s.Radius(8), s.Align(s.Start), s.Justify(s.Start), s.Hover(s.Background(quiet))).Children(func() {
+	ui.ButtonBase().Label(k.Title).Expanded(open).OnClick(func() { m.unfold(id) }).Style(s.Gap(9), s.Padding(6, 8), s.Margin(0, -8), s.Radius(8), s.Align(s.Start), s.Justify(s.Start), s.Hover(s.Background(quiet))).Children(func() {
 		if k.State == "done" || k.Name != "" && tail == nil {
 			icon, ink := icons.Check, green
 			if k.State != "done" {
