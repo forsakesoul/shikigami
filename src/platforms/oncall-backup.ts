@@ -15,13 +15,16 @@ import type { Plan } from "./lark/oncall-policy.ts";
 import type { Backups } from "./lark/oncall-app.ts";
 import { Desk } from "./lark/oncall.ts";
 import { followed } from "./lark/shift.ts";
+import { dayKey } from "./lark/away.ts";
+import { REVIEW, reviewed } from "./lark/know.ts";
+import { leaveEnded, type OwnLeave } from "./lark/own-leave.ts";
 
 /** What goes back with a copy: the user's choices, and what is known of people and projects with how far the learning got. A name with a colon stands for all that begin with it. */
 export const GOES_BACK = ["locale", "trial", "zone", "notify", "trusted", "delegates", "selected", "project", "send-limit:", "note:", "memo:", "widen:", "heard-off", "heard-no", "tagrules",
   "person:", "met:", "apart:", "pron:", "trait:", "fact:", "away:", "heard:", "circles", "unlinked", "heirless", "nickasks", "projects", "left", "forgot", "friends",
   "know", "past", "learned:", "tidy", "book", "cards", "reread", "talk", "talk-", "groups-", "sweep", "groupstudy"] as const;
 /** Those with rules of their own below. */
-export const OWN_RULE = ["plan", "paused", "shut:", "follow:", "mandate:"] as const;
+export const OWN_RULE = ["plan", "paused", "shut:", "follow:", "mandate:", "leave:me", REVIEW] as const;
 const goes = (k: string): boolean => GOES_BACK.some((g) => (/[:-]$/.test(g) ? k.startsWith(g) : k === g));
 
 export type NoWay = "gone" | "newer" | "copy";
@@ -37,7 +40,7 @@ function rowsOf(path: string): Row[] {
 }
 
 /** One app goes back, and is paused with it. False: the copy is of another account. */
-function putBack(desk: Desk, rows: readonly Row[] | undefined, now: number): boolean {
+function putBack(desk: Desk, rows: readonly Row[] | undefined, now: number, at: number): boolean {
   const was = new Map(rows?.map((r) => [r.k, r.v])), read = <T>(k: string): T | null => { const v = was.get(k); return v === undefined ? null : (JSON.parse(v) as T); };
   return desk.db.transaction(() => {
     const cur = desk.plan() as Plan | undefined, old = read<Plan>("plan"), same = rows !== undefined && !(cur && old && old.owner !== cur.owner);
@@ -56,6 +59,12 @@ function putBack(desk: Desk, rows: readonly Row[] | undefined, now: number): boo
     if (!same) return false;
     for (const { k } of desk.db.query("select k from local").all() as { k: string }[]) if (goes(k)) desk.db.run("delete from local where k=?", [k]);
     const put = desk.db.query("insert or replace into local values(?,?)");
+    // Groups whose answers the user wants to see first: those of then and of now.
+    const shown = [...new Set([...reviewed(desk), ...(read<string[]>(REVIEW) ?? [])])];
+    if (shown.length > 0) put.run(REVIEW, JSON.stringify(shown));
+    // The user's own leave: what they said last counts. One from the copy is for when nothing was said since, and it is not over.
+    const off = read<OwnLeave>("leave:me");
+    if (off && !desk.get("leave:me") && leaveEnded(desk) < at && off.to >= dayKey(now)) put.run("leave:me", was.get("leave:me")!);
     for (const [k, v] of was) {
       if (goes(k)) put.run(k, v);
       // A chat that the user switched off since stays off, as one that was off then is again.
@@ -85,7 +94,7 @@ export function goBack(main: Desk, id: string, env: NodeJS.ProcessEnv = process.
   const open = new Set(all.map((d) => nameOf(env, d.db.filename)));
   if (before?.missed.some((f) => open.has(f))) throw new NotBack("copy");
   // First of all nobody is answered any more, wherever that is.
-  const other = all.filter((d) => !putBack(d, from.get(d), now) && from.has(d));
+  const other = all.filter((d) => !putBack(d, from.get(d), now, c.at) && from.has(d));
   if (isFree(main, now)) setFree(main, false, now);
   const mended: string[] = [];
   // An app whose own database is broken could not be opened at all. It begins anew with what the copy has.
@@ -93,7 +102,7 @@ export function goBack(main: Desk, id: string, env: NodeJS.ProcessEnv = process.
     const rows = rowsOf(copyOf(env, id, f)), path = placeIn(env, f);
     putAside(path);
     const d = new Desk(undefined, dirname(path));
-    try { putBack(d, rows, now); mended.push(f); } finally { d.db.close(); }
+    try { putBack(d, rows, now, c.at); mended.push(f); } finally { d.db.close(); }
   }
   for (const f of c.files.filter((x) => CHOICES.includes(x) || (RECORDS.includes(x) && !sound(placeIn(env, x))))) {
     const to = placeIn(env, f), base = f.endsWith(".sqlite"), part = to + "." + process.pid + ".back" + (base ? ".sqlite" : ".json");

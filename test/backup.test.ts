@@ -110,6 +110,31 @@ test("a chat that was switched off since stays off, and another account keeps wh
   expect(Object.keys(side.get<any>("paused").targets)).toEqual(["C_Noa"]); // but it is paused as well
 });
 
+test("a group whose answers are shown first stays so, whether that was said then or since", () => {
+  main.set("review", ["C_then"]);
+  const c = makeCopy("day", env, NOW)!;
+  main.set("review", ["C_since"]);
+  goBack(main, c.id, env, NOW);
+  expect(main.get<string[]>("review")!.sort()).toEqual(["C_since", "C_then"]);
+});
+
+test("the user's own leave: what was said last counts", () => {
+  const leave = (to: string) => ({ from: "2026-05-18", to, by: "U1", at: 1, rules: [] }), id = () => makeCopy("day", env, NOW)!.id;
+  main.set("leave:me", leave("2026-05-29"));
+  const on = id();
+  main.set("leave:me", leave("2026-06-05"));
+  goBack(main, on, env, NOW + 1);
+  expect(main.get<any>("leave:me").to).toBe("2026-06-05");
+  main.set("leave:me", null);
+  goBack(main, on, env, NOW + 20 * DAY); // over by then
+  expect(main.get("leave:me")).toBeNull();
+  goBack(main, on, env, NOW + 2);
+  expect(main.get<any>("leave:me").to).toBe("2026-05-29");
+  main.set("leave:me", null); main.set("leave-back", { from: "2026-05-18", to: "2026-05-29", since: 1, ended: NOW + 3, by: "U1" });
+  goBack(main, on, env, NOW + 4); // ended early since
+  expect(main.get("leave:me")).toBeNull();
+});
+
 test("records that can be read stay; one that is gone or broken comes from the copy", () => {
   const todos = join(env.OCS_HOME!, "todos", "todos.json"), daily = join(home, "oncall", "daily.sqlite");
   writeFileSync(todos, '{"todos":["old"]}');
@@ -175,12 +200,15 @@ test("on the command line: the list, only for the user, and with a desk that is 
 });
 
 /** What stays as it is: what this computer is doing, looked up again when needed, or waits for an answer now. */
-const STAYS = new Set(`absentAt again-tried alert: ask: asked-at asked-login asks backup-failed backup-last begun begun-trial block cancel: commandError deaf delegate-wish: digest-message digest-own digest-tried direct: dispatch drill error
+const STAYS = new Set(`absent: absentAt again-tried alert: answer-count answer: answers-read: ask: asked-back: asks-me: at-door: board-over: board-used board: handover notice: notify-asks phone:want sending-group: sends: standing: talk: waits-looked waits-tried waits-wanted waits: wechat-news ask: asked-at asked-login asks backup-failed backup-last begun begun-trial block cancel: commandError deaf delegate-wish: digest-message digest-own digest-tried direct: dispatch drill error
   faces failing first-use flying: followHalt followSeq free: freeWith fuse generation handed heartbeat inside: lastPoll lastSelf leave-back link-script link-secret looked mac menu mine: name: notify-allowed notify-app notify-start open: opened ours
   own-at own-fails own-heard own-n own-notes: own-read own-tried pid poller-kick pool-tried prepared reads: rexFailed room: said: search seen: self sent session: shift- shut-known started stops-at stops-done stuck supervisor told: untried voice: went within:`.split(/\s+/));
 test("every name is known either to go back or to stay", () => {
   const src = join(import.meta.dir, "..", "src", "platforms"), found = new Set<string>();
-  for (const f of readdirSync(src, { recursive: true }) as string[]) if (f.endsWith(".ts")) for (const m of readFileSync(join(src, f), "utf8").matchAll(/\b(?:desk|main|this|d|side|lark)\.set\("([A-Za-z-]+:?)"/g)) found.add(m[1]!);
+  for (const f of readdirSync(src, { recursive: true }) as string[]) if (f.endsWith(".ts")) {
+    const text = readFileSync(join(src, f), "utf8"), named = (n: string) => new RegExp("\\b" + n + "\\s*=\\s*(?:\\([^)]*\\)[^=;\\n]*=>\\s*)?\"([A-Za-z-]+:?[a-z]*)\"").exec(text)?.[1];
+    for (const m of text.matchAll(/\b(?:desk|main|this|d|side|lark)\.set\((?:"([A-Za-z-]+:?)"|([A-Za-z_]+)\b)/g)) { const k = m[1] ?? named(m[2]!); if (k) found.add(k); }
+  }
   const known = new Set<string>([...GOES_BACK, ...OWN_RULE, ...STAYS]);
   expect(found.size).toBeGreaterThan(80);
   expect([...found].filter((k) => !known.has(k)).sort()).toEqual([]);

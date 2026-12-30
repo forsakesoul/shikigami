@@ -253,7 +253,7 @@ While on-call runs, Shikigami makes a copy on this Mac every day, and one before
 
 - **Goes back to that day**: covered chats, trusted people, settings, people, who does what, what was learned, follow-ups.
 - **Stays as it is**: the daily report, memory, dates and to-dos. They come from the copy only if they are gone or broken.
-- **Everything is paused afterwards**, and the free hand is off. Have a look, then go on. A chat you switched off since stays off.
+- **Everything is paused afterwards**, and the free hand is off. Have a look, then go on. A chat you switched off since stays off, and a group whose replies you asked to see first stays that way.
 - **Nothing is asked twice**: a follow-up that is still there keeps its state. One that comes back from the copy is shown to you before it is sent.
 - **You can undo it**: what is there now is copied first, and without that copy nothing is changed. It is listed as "Before going back"; the last 3 are kept.
 - **An app with another account signed in now** is not changed, only paused.
