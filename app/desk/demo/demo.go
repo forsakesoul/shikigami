@@ -450,6 +450,8 @@ func (d *Service) apply(a desk.Action) error {
 		if len(s.Mail.Items) == n {
 			return errGone
 		}
+	case desk.ConfirmFolder:
+		s.Folder = ""
 	case desk.WeChatSeen:
 		s.WeChatNews = false
 	case desk.Tick:

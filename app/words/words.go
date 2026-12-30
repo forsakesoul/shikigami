@@ -49,6 +49,7 @@ type Text struct {
 	Notify    Notify
 	Calm      Calm
 	WxNews    WeChatNews
+	Folder    Folder
 	Away      Away
 	Leaves    Leave
 	Seek      Seek

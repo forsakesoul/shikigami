@@ -87,7 +87,7 @@ var en = Text{
 	Seek:      seekEn,
 	Calendars: calendarsEn,
 	Away:      awayEn, Handover: handoverEn, Decide: decideEn, Waits: waitsEn, Prons: pronEn,
-	Calm: calmEn, WxNews: weChatEn, Island: islandEn,
+	Calm: calmEn, WxNews: weChatEn, Folder: folderEn, Island: islandEn,
 	Daily:  dailyEn,
 	Year:   yearEn,
 	Update: updateEn, Menu: menuEn,

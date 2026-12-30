@@ -54,7 +54,7 @@ that is not shown here.
 | A whole WeChat, DingTalk, Slack, Telegram or WhatsApp chat taken over by a session ("take over the chat with Kim") | `shikigami wechat take <chat or name>`; see [below](#handing-a-direct-chat-over) |
 | One message given to the session it is for | `shikigami lark pass <om_id> --to <address> --note '<why>'`; the chat stays with you |
 | A message you sent taken back ("recall that", 「撤回」) | `shikigami lark recall <om_id>`, only after they said so in this session, never on your own. It works for messages that a session sent, not for theirs |
-| A session just for a group, that brings little and hands work to full sessions | `shikigami lark desk open <oc_chat> --project <dir>`; `--dry-run` shows what it would bring |
+| A session just for a group, that brings little and hands work to full sessions | `shikigami lark desk open <oc_chat> --project <dir>`; `--dry-run` shows what it would bring. Use this or `handoff --spawn`: do not make a folder of your own for a chat, and write no script that watches a group. Claude Code asks about a new folder, and the session would wait there while they are away |
 | A group moved to a fresh session, when this one's context got long | `shikigami lark party fresh <oc_chat> --brief <file>`. Write down first what is open, who waits for what, and which sessions work for the group |
 | Someone or a group answered while they are away | `shikigami oncall cover <name>` or `cover group <name>` |
 | Every chat answered | `shikigami oncall cover all`, after they confirm that they mean every chat of that app |

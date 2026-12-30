@@ -79,7 +79,7 @@ var es = Text{
 	Seek:      seekEs,
 	Calendars: calendarsEs,
 	Away:      awayEs, Handover: handoverEs, Decide: decideEs, Waits: waitsEs, Prons: pronEs,
-	Calm: calmEs, WxNews: weChatEs, Island: islandEs,
+	Calm: calmEs, WxNews: weChatEs, Folder: folderEs, Island: islandEs,
 	Daily:  dailyEs,
 	Year:   yearEs,
 	Update: updateEs, Menu: menuEs,

@@ -250,6 +250,7 @@ func (m *Model) stepDone() {
 			item(icons.Info, toneWait, t.Here, t.HereSub)
 		})
 	})
+	m.folderCard()
 	m.wants()
 }
 
