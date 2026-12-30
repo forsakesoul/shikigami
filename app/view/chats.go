@@ -82,7 +82,7 @@ func (m *Model) chats() {
 		lists := func() { ui.Segmented(tab, labels...).Label(t.Chats) }
 		if onPhone { // no room beside the title
 			column(t.Chats, nil)
-			ui.Column().Style(s.Padding(0, 16, 12, 16), s.NoShrink(true)).Children(lists)
+			ui.Row().Style(s.Padding(0, 16, 12, 16), s.NoShrink(true)).Children(lists)
 		} else {
 			column(t.Chats, lists)
 		}

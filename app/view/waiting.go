@@ -112,7 +112,7 @@ func (m *Model) waitRow(w desk.Wait, old bool) {
 		m.likeness(c, 32)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
 			ui.Text(w.Name).Style(strong, oneLine)
-			ui.Text(func() string { return dotted(m.T.Kind(w.App, w.Scope), w.Account, m.ago(w.From)(), t.Why[w.Idle]) }).Style(small, oneLine)
+			ui.Text(func() string { return dotted(m.ago(w.From)(), m.T.Kind(w.App, w.Scope), w.Account, t.Why[w.Idle]) }).Style(small, oneLine)
 			ui.Text(said).Style(normal, s.MaxLines(3)).Selectable()
 		})
 		if !onPhone {
