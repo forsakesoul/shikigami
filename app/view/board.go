@@ -80,9 +80,6 @@ func (m *Model) pending(x desk.Pending) {
 		glyph(icon, look, 32)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 			ui.Text(x.What).Style(strong, oneLine)
-			if x.Progress != "" {
-				ui.Text(x.Progress).Style(small)
-			}
 			ui.Text(func() string {
 				next := ""
 				if x.Next != "" {

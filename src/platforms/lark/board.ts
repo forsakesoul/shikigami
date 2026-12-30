@@ -1,7 +1,6 @@
 // What is open across the user's sessions and chats: who has it, whom it waits for, since when, and what comes next. It
 // lies outside every session, so that nothing is lost when one forgets, and a new one can read it first (docs/oncall.md).
 // Sessions write it; what Shikigami sees itself, such as a message nobody has answered, is in the list by itself.
-import { record, summary, matches, type Report, type Progress } from "./board-progress.ts";
 import { randomBytes } from "node:crypto";
 import { APPS, detectLang, type ChatApp, type Locale } from "../../i18n.ts";
 import { redact } from "../../report.ts";
@@ -12,7 +11,7 @@ import { openAsks } from "./oncall-ask.ts";
 import { Sessions } from "../../sessions/index.ts";
 
 /** `waits`: "me" for the user, else the name of a person or a session; none while it is being worked on. */
-export type Item = { progress?: Progress; id: string; what: string; owner: string; waits?: string; since: number; next?: string; chat?: string; at: number };
+export type Item = { id: string; what: string; owner: string; waits?: string; since: number; next?: string; chat?: string; at: number };
 /** `own`: written by a session. The others are seen, and go away by themselves. `answered`: they wrote there since. */
 export type Line = Item & { own: boolean; answered?: number; /** Of a chat that is watched. */ app?: ChatApp };
 
@@ -24,7 +23,7 @@ const clean = (s: string, n: number) => [...redact(s.replace(/\s+/g, " ").trim()
 export const items = (desk: Desk): Item[] =>
   (desk.db.query("select v from local where k glob 'board:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Item);
 
-export type Change = Report & { what?: string; owner?: string; waits?: string | null; next?: string | null; chat?: string | null };
+export type Change = { what?: string; owner?: string; waits?: string | null; next?: string | null; chat?: string | null };
 /** Adds one, or changes the one with this ID. How long it waits counts from when it began to wait for this one. */
 export function put(desk: Desk, id: string | undefined, c: Change, at = Date.now()): Item {
   return desk.db.transaction(() => {
@@ -42,11 +41,6 @@ export function put(desk: Desk, id: string | undefined, c: Change, at = Date.now
     while (fresh === undefined || (!old && used.has(fresh))) fresh = randomBytes(2).toString("hex");
     if (!old) desk.set(USED, [...used, fresh].slice(-30_000));
     const item: Item = { id: fresh, what, owner: c.owner || old?.owner || "", ...(waits ? { waits } : {}), since: old && old.waits === waits ? old.since : at, ...(next ? { next } : {}), ...(chat ? { chat } : {}), at };
-    const progress = record(old, c, item.owner, chat, at);
-    if (progress) {
-      if (all.some((x) => x.id !== id && x.progress?.message === progress.message)) throw Error("Message already on the board");
-      item.progress = progress;
-    }
     desk.set(KEY + item.id, item);
     return item;
   }).immediate();
@@ -95,7 +89,7 @@ export interface Seen {
 export function lines(desk: Desk, seen: Seen, at = Date.now(), lang: Locale = detectLang()): Line[] {
   const l = localeWords[lang], live = seen.state.watches.filter((w) => w.expires > at);
   const own = items(desk).map((x): Line => {
-    const answered = x.progress || x.chat === undefined || x.waits === undefined || x.waits === "me" ? undefined : Math.max(0, ...live.filter((w) => w.chat === x.chat).map((w) => w.answered ?? 0));
+    const answered = x.chat === undefined || x.waits === undefined || x.waits === "me" ? undefined : Math.max(0, ...live.filter((w) => w.chat === x.chat).map((w) => w.answered ?? 0));
     return { ...x, own: true, ...(answered !== undefined && answered > x.since ? { answered } : {}) };
   });
   const out = [...own], here = new Set(own.map((x) => x.chat).filter(Boolean));
@@ -128,40 +122,20 @@ function span(ms: number, d: string, h: string, m: string): string {
 const USAGE = `shikigami oncall board [--by person] [--json]
 shikigami oncall board add "<what>" [--waits me|<name>] [--next "<step>"] [--session <address>] [--chat <oc_…>]
 shikigami oncall board set <id> ["<what>"] [the same options; an empty value removes one]
-shikigami oncall board done <id>
-shikigami oncall board trace [<item|message|session|owner/repo#number>] [--filter approval|delivery|unreplied] [--json]
-On add/set: --message om_… --chat oc_… [--issue owner/repo#number] [--pr owner/repo#number] [--event stage:result]`;
+shikigami oncall board done <id>`;
 
 /** `shikigami oncall board` */
 export async function board(desk: Desk, args: string[], session?: (explicit?: string) => string): Promise<void> {
   const l = localeWords[detectLang()], opts: Record<string, string> = {}, rest: string[] = [];
   let json = false;
   for (let i = 0; i < args.length; i++) {
-    const m = /^--(by|waits|next|session|chat|message|issue|pr|event|filter|json)$/.exec(args[i]!);
+    const m = /^--(by|waits|next|session|chat|json)$/.exec(args[i]!);
     if (args[i] === "--json") json = true;
     else if (m) { if (args[i + 1] === undefined) throw Error(USAGE); opts[m[1]!] = args[++i]!; }
     else if (args[i]!.startsWith("--")) throw Error(USAGE);
     else rest.push(args[i]!);
   }
   const [op, ...more] = rest, or = (s: string | undefined) => (s === undefined ? undefined : s.trim() === "" ? null : s);
-  const report = { message: opts.message, issue: opts.issue, pr: opts.pr, event: opts.event };
-  if (op === "trace") {
-    if (more.length > 1 || more[0] === "" || Object.keys(opts).some((k) => k !== "filter") ||
-      (opts.filter !== undefined && !["approval", "delivery", "unreplied"].includes(opts.filter))) throw Error(USAGE);
-    const rows = [...items(desk), ...(more.length && !opts.filter ? finished(desk) : [])]
-      .filter((x) => matches(x, more[0], opts.filter));
-    if (json) return console.log(JSON.stringify(rows));
-    if (!rows.length) return console.log(l.none);
-    for (const x of rows) {
-      const p = x.progress;
-      console.log([x.id, x.what, x.owner, x.next, p?.message, p?.issue, p?.pr, "over" in x && "✓"].filter(Boolean).join(" · "));
-      if (!p) continue;
-      console.log(summary(p, detectLang()));
-      for (const e of p.events) console.log("  " + new Date(e.at).toISOString(), e.owner, e.stage, e.result ?? "");
-    }
-    return;
-  }
-  if (opts.filter !== undefined || (op !== "add" && op !== "set" && Object.values(report).some((v) => v !== undefined))) throw Error(USAGE);
   if (op === "done") {
     if (more.length !== 1 || !finish(desk, more[0]!)) throw Error("No such item: " + (more[0] ?? "") + "\n" + USAGE);
     console.log(l.done);
@@ -172,7 +146,7 @@ export async function board(desk: Desk, args: string[], session?: (explicit?: st
     if (more.length > 1 || (op === "add" && more.length === 0) || (op === "set" && id === undefined) || opts.by) throw Error(USAGE);
     let owner: string | undefined = opts.session;
     if (op === "add" && !owner) try { owner = session?.(); } catch { /* by hand */ }
-    const item = put(desk, id, { ...report, ...(owner ? { owner } : {}), what: more[0], waits: or(opts.waits), next: or(opts.next), chat: or(opts.chat) });
+    const item = put(desk, id, { ...(owner ? { owner } : {}), what: more[0], waits: or(opts.waits), next: or(opts.next), chat: or(opts.chat) });
     console.log(json ? JSON.stringify(item) : l.noted + " (" + item.id + ")");
     return;
   }
@@ -186,7 +160,7 @@ export async function board(desk: Desk, args: string[], session?: (explicit?: st
   const all = lines(desk, { state: waits(desk), chat: (c) => names.get(c) || nameBeside(desk, c), blocked }, at);
   if (json) { console.log(JSON.stringify(all.map((x) => ({ ...x, session: title(x.owner), since: new Date(x.since).toISOString(), at: new Date(x.at).toISOString(), ...(x.answered ? { answered: new Date(x.answered).toISOString() } : {}) })))); return; }
   if (all.length === 0) { console.log(l.none); return; }
-  const line = (x: Line) => "  " + (x.id || "·   ") + "  " + [x.what, x.progress && summary(x.progress, detectLang()), x.waits === undefined ? l.busy : l.waits(x.waits === "me" ? l.me : x.waits), l.ago(at - x.since), x.answered && l.answered, [title(x.owner), x.owner].filter(Boolean).join(" "), x.next && l.next + x.next].filter(Boolean).join(" · ");
+  const line = (x: Line) => "  " + (x.id || "·   ") + "  " + [x.what, x.waits === undefined ? l.busy : l.waits(x.waits === "me" ? l.me : x.waits), l.ago(at - x.since), x.answered && l.answered, [title(x.owner), x.owner].filter(Boolean).join(" "), x.next && l.next + x.next].filter(Boolean).join(" · ");
   if (opts.by !== "person") { for (const x of all) console.log(line(x)); return; }
   const by = new Map<string, Line[]>();
   for (const x of all) { const k = x.waits === undefined ? l.busy : x.waits === "me" ? l.me : x.waits; by.set(k, [...(by.get(k) ?? []), x]); }
