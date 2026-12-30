@@ -14,7 +14,17 @@ type Macs struct {
 	Last, OnThen                        func(ago string) string
 	Looking, Back, Else                 func(name string) string
 	Twice                               func(app string) string
-	TwiceSub                            string
+	TwiceSub, TwiceOld                  string
+	Only, Outdated, Unfit               func(name string) string
+	Here, Alone                         string
+	ChangeTo, ChangeSub, Changed, Kept  func(name string) string
+	ChangeYes                           string
+	Groups, Stays, NotThere             func(names string) string
+	AloneTo, AloneSub                   func(name string) string
+	AloneWhat, AloneYes, CoversAll      string
+	Covers, CoversBut                   func(names string) string
+	Moving, HalfLost                    func(name string) string
+	MovingSub, Half, HalfSub            string
 	Elsewhere, ElsewhereSub             string
 	UnreachedSub, Gone, GoneSub         string
 	Versions, VersionsSub               string
@@ -34,8 +44,18 @@ var macsZh = Macs{
 	Off: "连不上", Joining: "正在连接",
 	Last: named("上次连上是%s"), OnThen: named("%s还在值班。现在是不是还在回复，不知道"),
 	Looking: named("现在看的是「%s」，点的都算在那台上"), Back: named("切回「%s」"), Else: named("「%s」正在值班，这台没有回复消息"),
-	Twice:     named("两台都在值班，接的是同一个%s账号"),
-	TwiceSub:  "对方可能收到两条回复。暂停其中一台，或者取消那边的接管。",
+	Twice:    named("两台都在值班，接的是同一个%s账号"),
+	TwiceSub: "对方可能收到两条回复。留一台，另一台会先停下，再由留下的接着回。",
+	TwiceOld: "对方可能收到两条回复。先暂停其中一台。两台都更新式神以后，可以在这里选留哪台。",
+	Only:     named("只留「%s」"), Outdated: named("「%s」要更新式神才能换值班"), Unfit: named("「%s」现在不能值班：没登录，或者还在试写"),
+	Here: "换成这台值班…", Alone: "仍让这台值班…",
+	ChangeTo: named("让「%s」值班？"), ChangeSub: named("「%s」先停下，等正在发的发完，再由另一台从没回的消息接着回，最多往回 10 分钟。中间可能有一两分钟两台都不回。"),
+	Changed: named("现在是「%s」在值班"), Kept: named("没换成，「%s」继续值班"), ChangeYes: "换过来",
+	Groups: named("会话自己跟的群会跟着停：%s。那台重新值班后恢复。"), Stays: named("接手的那台没登录同一个账号，或者还在试写，这些留在原来那台：%s。"), NotThere: named("这些对话在那台上打不开，没有接管：%s"),
+	AloneTo: named("仍让「%s」值班？"), AloneSub: named("连不上「%s」，不知道它是不是还在回复，对方可能收到两条。等它连上，会自动让它停下。"),
+	AloneWhat: "从现在开始接，之前的消息不补。范围和最后一次看到的一样，不会多接。", CoversAll: "会接管全部对话。", Covers: named("会接管：%s。"), CoversBut: named("会接管全部对话，这些除外：%s。"), AloneYes: "让这台值班",
+	Moving: named("正在换到「%s」"), MovingSub: "等正在发的发完就换，这期间两台都不回新消息。", Half: "换值班没做完，两台现在都没有回复",
+	HalfSub: "两台都连得上，会自动接着换。", HalfLost: named("连不上「%s」。连上以后会自动接着换。"),
 	Elsewhere: "这几页要到那台上看", ElsewhereSub: "会话、人脉、待办、日程、记忆、工具、邮件。信任谁、连接聊天软件也要在那台上改。",
 	UnreachedSub: "看看那台是不是开着、联着网，式神 App 有没有在运行。\n连不上的时候，它可能还在回复消息。",
 	Gone:         "那台已经断开了这台", GoneSub: "要再连，先在「设置 > 设备」里断开，再重新配对。",
@@ -56,8 +76,18 @@ var macsEn = Macs{
 	Off: "Not reachable", Joining: "Connecting",
 	Last: named("Last connected %s"), OnThen: named("Was on call %s. Whether it still answers is not known"),
 	Looking: named("You are looking at “%s”. What you click happens there"), Back: named("Back to “%s”"), Else: named("“%s” is on call, this one answers nobody"),
-	Twice:     named("Both Macs are on call for the same %s account"),
-	TwiceSub:  "People may get two answers. Pause one of them, or stop covering the chats there.",
+	Twice:    named("Both Macs are on call for the same %s account"),
+	TwiceSub: "People may get two answers. Keep one: the other stops first, then this one goes on for both.",
+	TwiceOld: "People may get two answers. Pause one of them. Once Shikigami is updated on both, you can choose here which one stays.",
+	Only:     named("Keep only “%s”"), Outdated: named("Update Shikigami on “%s” to move on-call"), Unfit: named("“%s” cannot be on call now: not signed in, or only drafting"),
+	Here: "Put this Mac on call…", Alone: "Put this Mac on call anyway…",
+	ChangeTo: named("Put “%s” on call?"), ChangeSub: named("“%s” stops first and finishes what it is sending. The other one then goes on from the messages that have no answer yet, at most 10 minutes back. For a minute or two neither may answer."),
+	Changed: named("“%s” is on call now"), Kept: named("Not changed. “%s” stays on call"), ChangeYes: "Change over",
+	Groups: named("Groups that sessions follow pause too: %s. They go on when that Mac is on call again."), Stays: named("These stay where they are, because the other Mac is not signed in to the same account or only drafts: %s."), NotThere: named("These chats cannot be opened there and are not covered: %s"),
+	AloneTo: named("Put “%s” on call anyway?"), AloneSub: named("“%s” cannot be reached and may still be answering, so people may get two answers. It is stopped by itself once it can be reached."),
+	AloneWhat: "It starts from now, without earlier messages, and covers what was covered when last seen, no more.", CoversAll: "It covers every chat.", Covers: named("It covers: %s."), CoversBut: named("It covers every chat except: %s."), AloneYes: "Put on call",
+	Moving: named("Moving on-call to “%s”"), MovingSub: "It moves once everything on its way is sent. Until then neither Mac answers new messages.", Half: "The change was cut off, and neither Mac answers now",
+	HalfSub: "Both can be reached, so it goes on by itself.", HalfLost: named("“%s” cannot be reached. The change goes on by itself once it can."),
 	Elsewhere: "Only on that Mac", ElsewhereSub: "Sessions, People, To-dos, Dates, Memory, Tools and Mail. Whom to trust and which chat apps are connected is changed there too.",
 	UnreachedSub: "Check that it is awake and online, and that Shikigami is running there.\nIt may still be answering while it cannot be reached from here.",
 	Gone:         "That Mac disconnected this one", GoneSub: "To connect again, disconnect it in Settings > Devices first, then pair the two anew.",
@@ -78,8 +108,18 @@ var macsJa = Macs{
 	Off: "つながりません", Joining: "接続しています",
 	Last: named("最後の接続は%s"), OnThen: named("%sは当番中でした。今も返信しているかは分かりません"),
 	Looking: named("「%s」を表示中です。操作はその Mac で行われます"), Back: named("「%s」に戻る"), Else: named("「%s」が当番中です。この Mac は返信していません"),
-	Twice:     named("2 台とも同じ %s アカウントで当番中です"),
-	TwiceSub:  "相手に返信が 2 通届くことがあります。どちらかを一時停止するか、対応するチャットを外してください。",
+	Twice:    named("2 台とも同じ %s アカウントで当番中です"),
+	TwiceSub: "相手に返信が 2 通届くことがあります。1 台を残すと、もう 1 台が先に止まり、残した Mac が続きを引き受けます。",
+	TwiceOld: "相手に返信が 2 通届くことがあります。どちらかを一時停止してください。両方の式神を更新すると、残す Mac をここで選べます。",
+	Only:     named("「%s」だけ残す"), Outdated: named("当番を移すには「%s」の式神を更新してください"), Unfit: named("「%s」は今は当番にできません。ログインしていないか、下書きだけの状態です"),
+	Here: "この Mac を当番にする…", Alone: "それでもこの Mac を当番にする…",
+	ChangeTo: named("「%s」を当番にしますか？"), ChangeSub: named("「%s」が先に止まり、送信中の返信を送り終えます。そのあと、もう 1 台が未返信のメッセージから続けます。さかのぼるのは最大 10 分です。1、2 分ほど、どちらも返信しないことがあります。"),
+	Changed: named("「%s」が当番になりました"), Kept: named("切り替えられませんでした。「%s」が当番を続けます"), ChangeYes: "切り替える",
+	Groups: named("セッションが見ているグループも止まります: %s。その Mac が当番に戻ると再開します。"), Stays: named("もう 1 台が同じアカウントにログインしていないか、下書きだけの状態のため、次のアプリは元の Mac に残ります: %s。"), NotThere: named("次のチャットはその Mac で開けないため、対応していません: %s"),
+	AloneTo: named("それでも「%s」を当番にしますか？"), AloneSub: named("「%s」につながらず、返信を続けているかどうか分かりません。相手に 2 通届くことがあります。つながったら自動で止めます。"),
+	AloneWhat: "今からのメッセージだけに対応します。対象は最後に確認できたときと同じで、広がることはありません。", CoversAll: "すべてのチャットに対応します。", Covers: named("対応するチャット: %s。"), CoversBut: named("すべてのチャットに対応します。ただし次を除きます: %s。"), AloneYes: "当番にする",
+	Moving: named("「%s」に当番を移しています"), MovingSub: "送信中の返信を送り終えたら切り替わります。それまで、どちらの Mac も新しいメッセージに返信しません。", Half: "当番の切り替えが途中で止まり、今はどちらも返信していません",
+	HalfSub: "2 台ともつながっているので、自動で続けます。", HalfLost: named("「%s」につながりません。つながると自動で続けます。"),
 	Elsewhere: "その Mac でだけ見られるもの", ElsewhereSub: "セッション、人脈、ToDo、予定、記憶、ツール、メール。信頼する人やチャットアプリの接続も、その Mac で変更します。",
 	UnreachedSub: "電源が入っていてネットにつながっているか、式神のアプリが動いているか確認してください。\nつながらない間も、返信を続けている可能性があります。",
 	Gone:         "相手の Mac が接続を解除しました", GoneSub: "もう一度つなぐには、「設定 > デバイス」で接続を解除してから、ペアリングし直してください。",
@@ -100,8 +140,18 @@ var macsEs = Macs{
 	Off: "Sin conexión", Joining: "Conectando",
 	Last: named("Última conexión: %s"), OnThen: named("Estaba de guardia %s. No se sabe si sigue respondiendo"),
 	Looking: named("Estás viendo «%s». Lo que pulses ocurre allí"), Back: named("Volver a «%s»"), Else: named("«%s» está de guardia; este no responde a nadie"),
-	Twice:     named("Los dos Mac están de guardia con la misma cuenta de %s"),
-	TwiceSub:  "Pueden llegar dos respuestas. Pausa uno de los dos o deja de cubrir allí los chats.",
+	Twice:    named("Los dos Mac están de guardia con la misma cuenta de %s"),
+	TwiceSub: "Pueden llegar dos respuestas. Deja uno: el otro se detiene primero y el que queda sigue por los dos.",
+	TwiceOld: "Pueden llegar dos respuestas. Pausa uno de los dos. Cuando Shikigami esté actualizado en ambos, podrás elegir aquí cuál se queda.",
+	Only:     named("Dejar solo «%s»"), Outdated: named("Actualiza Shikigami en «%s» para pasar la guardia"), Unfit: named("«%s» no puede estar de guardia ahora: no ha iniciado sesión o solo hace borradores"),
+	Here: "Pasar la guardia a este Mac…", Alone: "Poner este Mac de guardia igualmente…",
+	ChangeTo: named("¿Poner «%s» de guardia?"), ChangeSub: named("«%s» se detiene primero y termina lo que está enviando. Luego el otro sigue desde los mensajes sin respuesta, como mucho de los últimos 10 minutos. Durante uno o dos minutos puede que no responda ninguno."),
+	Changed: named("«%s» está ahora de guardia"), Kept: named("Sin cambios. «%s» sigue de guardia"), ChangeYes: "Pasar la guardia",
+	Groups: named("También se pausan los grupos que siguen las sesiones: %s. Continúan cuando ese Mac vuelva a estar de guardia."), Stays: named("Estas apps se quedan donde están, porque el otro Mac no tiene abierta la misma cuenta o solo hace borradores: %s."), NotThere: named("Estos chats no se pueden abrir allí y no se cubren: %s"),
+	AloneTo: named("¿Poner «%s» de guardia igualmente?"), AloneSub: named("No hay conexión con «%s» y puede que siga respondiendo, así que podrían llegar dos respuestas. Se detendrá solo cuando vuelva a haber conexión."),
+	AloneWhat: "Empieza desde ahora, sin los mensajes anteriores, y cubre lo mismo que la última vez que se vio, nada más.", CoversAll: "Cubre todos los chats.", Covers: named("Cubre: %s."), CoversBut: named("Cubre todos los chats excepto: %s."), AloneYes: "Poner de guardia",
+	Moving: named("Pasando la guardia a «%s»"), MovingSub: "Cambia cuando termine lo que se está enviando. Hasta entonces ninguno responde a mensajes nuevos.", Half: "El cambio quedó a medias y ahora no responde ningún Mac",
+	HalfSub: "Hay conexión con los dos, así que sigue solo.", HalfLost: named("No hay conexión con «%s». El cambio seguirá solo cuando la haya."),
 	Elsewhere: "Solo en ese Mac", ElsewhereSub: "Sesiones, Personas, Tareas, Fechas, Memoria, Herramientas y Correo. En quién confiar y qué apps de chat están conectadas también se cambia allí.",
 	UnreachedSub: "Comprueba que está encendido y en línea, y que Shikigami está abierto allí.\nPuede que siga respondiendo aunque no haya conexión desde aquí.",
 	Gone:         "Ese Mac desconectó este", GoneSub: "Para volver a conectar, desconéctalo primero en Ajustes > Dispositivos y vincula los dos de nuevo.",

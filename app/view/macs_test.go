@@ -2,6 +2,7 @@ package view
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"slices"
 	"sync"
@@ -65,7 +66,25 @@ func (x *macs) Rename(id, name string) error {
 	})
 }
 
-func (x *macs) Saw(string, bool) {}
+func (x *macs) Saw(id string, on map[string]json.RawMessage) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	for i := range x.list {
+		if x.list[i].ID == id {
+			x.list[i].On = on
+		}
+	}
+}
+
+func (x *macs) Owe(id string, stop []string) error {
+	return x.edit(func() {
+		for i := range x.list {
+			if x.list[i].ID == id {
+				x.list[i].Stop = stop
+			}
+		}
+	})
+}
 
 func (x *macs) Part(id string) error {
 	return x.edit(func() { x.list = slices.DeleteFunc(x.list, func(o pair.Other) bool { return o.ID == id }) })
@@ -74,15 +93,15 @@ func (x *macs) Part(id string) error {
 // several opens the app of a Mac with others, in these scenes.
 func several(t *testing.T, here demo.Scene, tag string, others ...demo.Scene) (*bench, *macs) {
 	b := &bench{T: t, d: demo.New(here, tag), todo: make(chan func(), 256)}
-	b.d.Delay = 0
+	b.d.Delay, b.d.Mac = 0, "mac-here"
 	b.m = NewModel(b.d, words.For(tag), func(fn func()) { b.todo <- fn })
 	x := &macs{m: b.m, there: map[string]*demo.Service{}, answer: make(chan error)}
 	p := &phones{m: b.m, now: pair.Status{Name: "Laptop", Phones: []pair.Phone{{Key: "p", Name: "Phone"}}}}
 	for i, scene := range others {
 		id := []string{"a", "b"}[i]
-		x.list = append(x.list, pair.Other{ID: id, Name: []string{"Studio", "Office"}[i], Key: "k" + id, Seen: b.m.now.Peek(), Duty: true})
+		x.list = append(x.list, pair.Other{ID: id, Name: []string{"Studio", "Office"}[i], Key: "k" + id, Seen: b.m.now.Peek(), On: map[string]json.RawMessage{"lark me": json.RawMessage(`{"All":false,"Targets":[{"Chat":"lin","Name":"Lin"},{"Chat":"ops","Name":"Release"}]}`)}})
 		x.there[id] = demo.New(scene, tag)
-		x.there[id].Delay = 0
+		x.there[id].Delay, x.there[id].Mac = 0, "mac-"+id
 		p.now.Phones = append(p.now.Phones, pair.Phone{Key: "k" + id, Name: "again " + id, Mac: true})
 	}
 	b.m.Phones, b.m.Macs = p, x

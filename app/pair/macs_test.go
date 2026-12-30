@@ -3,6 +3,7 @@ package pair
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"io"
 	"net"
@@ -278,6 +279,27 @@ func TestAnOldMac(t *testing.T) {
 	})
 }
 
+// What another Mac looked after is there after a restart.
+func TestSaw(t *testing.T) {
+	kept := &memory{}
+	h := NewHost("Laptop", &memory{}, echo)
+	m := NewMacs(kept, h)
+	if err := m.change(func(list []Other) []Other { return append(list, Other{ID: "a", Name: "Studio"}) }); err != nil {
+		t.Fatal(err)
+	}
+	if m.Owe("a", []string{"lark me"}) != nil || m.Owe("a", []string{"wechat me", "lark me"}) != nil || len(m.all(t)[0].Stop) != 2 {
+		t.Fatal("pending stops lost or duplicated")
+	}
+	if !errors.Is(m.Owe("missing", []string{"lark me"}), ErrUnpaired) {
+		t.Fatal("recorded stop for missing device")
+	}
+	scope := `{"all":false,"targets":[{"chat":"c"}]}`
+	m.Saw("a", map[string]json.RawMessage{"lark me": json.RawMessage(scope)})
+	if o := NewMacs(kept, h).all(t)[0]; string(o.On["lark me"]) != scope || o.Seen.IsZero() {
+		t.Errorf("%+v", o)
+	}
+}
+
 // Paired again after one side forgot, there is one entry and one key.
 func TestPairedAgain(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -422,7 +444,7 @@ func TestBackKeepsDeviceIdentity(t *testing.T) {
 		}
 		changed := 0
 		a.Changed = func() { changed++ }
-		a.Saw(old.ID, true)
+		a.Saw(old.ID, map[string]json.RawMessage{"lark me": json.RawMessage("null")})
 		if changed != 1 {
 			t.Fatal("sighting did not update the view")
 		}

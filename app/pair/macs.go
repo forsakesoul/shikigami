@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net"
 	"slices"
 	"strings"
@@ -28,9 +29,13 @@ type Other struct {
 	Key     string `json:"key,omitempty"`
 	Node    string `json:"node"`
 	Address string `json:"address"`
-	// Seen is when it was last heard of, and Duty whether it was on call then.
-	Seen time.Time `json:"seen,omitzero"`
-	Duty bool      `json:"duty,omitempty"`
+	// Seen is when it was last heard of, and On the accounts it was on call for
+	// then, each with the chats it looked after, as desk.Shift has them. Stop are
+	// those it has to stop for once it is there again: the user chose another Mac
+	// meanwhile.
+	Seen time.Time                  `json:"seen,omitzero"`
+	On   map[string]json.RawMessage `json:"on,omitempty"`
+	Stop []string                   `json:"stop,omitempty"`
 }
 
 // Called is its name for the user.
@@ -377,13 +382,40 @@ func (m *Macs) Rename(id, name string) error {
 
 // Saw notes that one was there. It is written down when something else is so
 // than before, or after a while.
-func (m *Macs) Saw(id string, duty bool) {
+func (m *Macs) Saw(id string, on map[string]json.RawMessage) {
 	o, ok := m.find(func(o Other) bool { return o.ID == id })
-	if ok && (o.Duty != duty || time.Since(o.Seen) > 10*time.Minute) {
-		if m.edit(id, func(o *Other) { o.Seen, o.Duty = time.Now(), duty }) == nil {
+	if ok && (!maps.EqualFunc(o.On, on, slices.Equal[json.RawMessage]) || time.Since(o.Seen) > 10*time.Minute) {
+		if m.edit(id, func(o *Other) { o.Seen, o.On = time.Now(), on }) == nil {
 			m.Changed()
 		}
 	}
+}
+
+// Owe notes for which accounts one has to stop when it is there again.
+func (m *Macs) Owe(id string, stop []string) error {
+	found := false
+	err := m.edit(id, func(o *Other) {
+		found = true
+		if len(stop) == 0 {
+			o.Stop = nil
+			return
+		}
+		pending := slices.Clone(o.Stop)
+		for _, k := range stop {
+			if !slices.Contains(pending, k) {
+				pending = append(pending, k)
+			}
+		}
+		o.Stop = pending
+	})
+	if err != nil {
+		return err
+	}
+	if !found {
+		return ErrUnpaired
+	}
+	m.Changed()
+	return nil
 }
 
 // Part unpairs both ways. The other Mac is told if it can be reached. If not,

@@ -10,6 +10,7 @@ import (
 	"io"
 	"math/big"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -454,13 +455,7 @@ func (h *Host) own(key string, line []byte) (answer []byte, ours bool) {
 	if json.Unmarshal(line, &m) != nil || (m.Do != "back" && m.Do != "bye") || h.Back == nil {
 		return nil, false
 	}
-	h.mu.Lock()
-	mac := false
-	for _, p := range h.kept.Phones {
-		mac = mac || p.Key == key && p.Mac
-	}
-	h.mu.Unlock()
-	if !mac {
+	if !h.mac(key) {
 		return nil, false
 	}
 	if m.Do == "bye" {
@@ -479,6 +474,13 @@ func (h *Host) own(key string, line []byte) (answer []byte, ours bool) {
 	}
 	answer, _ = json.Marshal(say)
 	return answer, true
+}
+
+// mac tells whether that key is of a Mac that the user paired.
+func (h *Host) mac(key string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return slices.ContainsFunc(h.kept.Phones, func(p Phone) bool { return p.Key == key && p.Mac })
 }
 
 // allow says whether a phone may reach this Mac at all.
@@ -648,7 +650,10 @@ func (h *Host) relay(c net.Conn, in *bufio.Scanner, key string) {
 		}
 		answer, ours := h.own(key, in.Bytes())
 		var on []byte
-		if !ours {
+		if !ours && h.mac(key) {
+			on = shift(in.Bytes())
+		}
+		if !ours && on == nil {
 			on, answer = sift(in.Bytes())
 		}
 		if ours && answer == nil {

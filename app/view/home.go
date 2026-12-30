@@ -139,6 +139,9 @@ func (m *Model) hero() {
 				}
 				return "broken"
 			}
+			if m.standby() && len(m.root().others.Get()) > 0 {
+				return "standby"
+			}
 			switch {
 			case x.Paused:
 				return "paused"
@@ -151,6 +154,8 @@ func (m *Model) hero() {
 		}, func(k string) {
 			switch k {
 			case "":
+			case "standby":
+				m.takeOver()
 			case "paused":
 				button(t.ResumeAll, icons.Play, primary, m.Toggle).Disabled(m.locked)
 			case "trial", "on":
