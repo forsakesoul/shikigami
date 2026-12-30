@@ -34,8 +34,34 @@ func answered(c desk.Chat) bool {
 	return c.ID != "" && c.State != desk.Off && !stopped(c)
 }
 
-// under is the line below a chat's name.
+// under is the line below a chat's name. The title of its session comes last:
+// it can be long, and what does not fit is cut off.
 func (m *Model) under(c desk.Chat) string {
+	line := m.stands(c)
+	if c.SessionName == "" {
+		return line
+	}
+	if c.State == desk.Covered && c.Session != desk.NoSession {
+		line += " · " + m.T.Sessions[c.Session]
+	}
+	return line + " · " + c.SessionName
+}
+
+// toSession is what a click on that line does, or empty: on a phone it only
+// shows.
+func (m *Model) toSession(c desk.Chat) desk.Verb {
+	switch {
+	case onPhone || c.SessionName == "" || c.Session == desk.NoSession:
+		return ""
+	case c.Session != desk.Closed:
+		return desk.OpenSession
+	case m.locked.Get():
+		return ""
+	}
+	return desk.Reopen
+}
+
+func (m *Model) stands(c desk.Chat) string {
 	t, kind := m.T, m.T.Kind(c.App, c.Scope)
 	if c.Account != "" {
 		kind += " · " + c.Account
@@ -215,17 +241,32 @@ func (m *Model) chatRow(c desk.Chat) {
 				ui.Show(func() bool { return now().Mark == "on" }, func() { pill(t.Net.MarkOn, toneQuiet) })
 				ui.Show(func() bool { return now().Mark == "off" }, func() { pill(t.Net.MarkOff, toneQuiet) })
 			})
-			ui.Text(func() string {
-				if x := now(); x.ID != "" {
-					return m.under(x)
+			line := func() ui.Element {
+				return ui.Text(func() string {
+					if x := now(); x.ID != "" {
+						return m.under(x)
+					}
+					return m.under(c)
+				}).Style(small, oneLine, s.TextColor(func() s.Color {
+					if x := now(); x.State == desk.Stuck || x.Waiting > 0 {
+						return amber
+					}
+					return s.Palette.TextMuted
+				}))
+			}
+			ui.DynamicOn(func() desk.Verb { return m.toSession(now()) }, func(do desk.Verb) {
+				if do == "" {
+					line()
+					return
 				}
-				return m.under(c)
-			}).Style(small, oneLine, s.TextColor(func() s.Color {
-				if x := now(); x.State == desk.Stuck || x.Waiting > 0 {
-					return amber
+				label := t.OpenSession
+				if do == desk.Reopen {
+					label = t.Reopen
 				}
-				return s.Palette.TextMuted
-			}))
+				ui.ButtonBase().Label(label+" "+c.Name).Tooltip(label).OnClick(m.about(c, do)).
+					Style(s.MinWidth(0), s.AlignSelf(s.Start), s.MaxWidth(s.Percent(100)), s.Justify(s.Start)).
+					Children(func() { line().Style(s.Hover(s.Underline(true))) })
+			})
 		})
 		ui.Show(func() bool { return stopped(now()) }, func() {
 			button(t.Resume, nil, plain, m.about(c, desk.Cover)).Disabled(m.locked)

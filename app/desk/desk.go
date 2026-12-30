@@ -90,6 +90,8 @@ type Chat struct {
 	// Followed: a session of its own takes part, rather than the service.
 	Followed bool
 	Session  Session
+	// SessionName is the title of that session, else its project.
+	SessionName string
 	// Review: every message waits for the user's yes.
 	Review  bool
 	Trusted bool

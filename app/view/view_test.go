@@ -162,3 +162,27 @@ func TestStopped(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+// The line below a chat says which session looks after it, and leads there on
+// the Mac.
+func TestChatSession(t *testing.T) {
+	b := open(t, demo.Normal, pageChats)
+	w := b.m.T
+	c := b.m.chatOf("c2")
+	if got := b.m.under(c); !strings.HasSuffix(got, w.Sessions[desk.Working]+" · "+c.SessionName) {
+		t.Error(got)
+	}
+	b.has(b.m.under(c), b.m.under(b.m.chatOf("c8")))
+	b.click(w.OpenSession + " " + c.Name)
+	b.click(w.Reopen + " " + b.m.chatOf("c8").Name)
+	if b.tt.Click(w.OpenSession+" "+b.m.chatOf("c1").Name) == nil {
+		t.Error("on-call itself answers there, and yet it leads to a session")
+	}
+	onPhone = true
+	t.Cleanup(func() { onPhone = false })
+	b = open(t, demo.Normal, pageChats)
+	b.has(b.m.under(c))
+	if b.tt.Click(w.OpenSession+" "+c.Name) == nil {
+		t.Error("a phone cannot show a session")
+	}
+}

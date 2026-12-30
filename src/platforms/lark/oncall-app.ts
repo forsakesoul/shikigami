@@ -12,7 +12,7 @@ import { version } from "../../../package.json";
 import { running, Sessions, systemDeps, Trouble, typed } from "../../sessions/index.ts";
 import { ensureKeeper } from "../../sessions/put-away.ts";
 import { changePuts, readPuts } from "../../sessions/put-state.ts";
-import type { Doing } from "../../sessions/history.ts";
+import { projectOf, type Doing } from "../../sessions/history.ts";
 import { ocsHome } from "../../store.ts";
 import { meets, OUR_APP } from "../../signed-parent.ts";
 import { selfCommand } from "../../idle.ts";
@@ -37,7 +37,8 @@ import { finish, lines, waits, type Seen } from "./board.ts";
 import { clockText, words as followWords } from "./followup.ts";
 import { who } from "../../live.ts";
 import { roster } from "./oncall-absent.ts";
-import { forApp } from "./no-ids.ts";
+import { splitChat } from "../wechat/accounts.ts";
+import { forApp, hasId, unnamed } from "./no-ids.ts";
 import { serviceLabel, touchBar } from "./oncall-bar.ts";
 import { schtasks, taskName } from "./oncall-task.ts";
 import type { Folk, Hit } from "./oncall-menu.ts";
@@ -69,7 +70,7 @@ import { Notices } from "./oncall-notices.ts";
 import { atMac, locked } from "../../presence.ts";
 
 export const PROTOCOL = 1;
-const PUSH_MS = 3_000, FRONT_MS = 6_000, BEHIND_MS = 60_000, RUN_MS = 10_000, ROSTER_MS = 30_000, NAMES_MS = 60_000, FIRST_MS = 6_000, FOUND_MS = 60_000, SIGNING_MS = 10 * 60_000, FACES_MS = 15_000, LINE_MAX = 64 * 1024;
+const PUSH_MS = 3_000, FRONT_MS = 6_000, BEHIND_MS = 60_000, RUN_MS = 10_000, ROSTER_MS = 30_000, NAMES_MS = 60_000, FIRST_MS = 6_000, FOUND_MS = 60_000, SIGNING_MS = 10 * 60_000, FACES_MS = 15_000, UNNAMED_MS = 10 * 60_000, LINE_MAX = 64 * 1024;
 /** Pages of recent chats looked through for a name. */
 const PAGES = 4, SHOWN = 40;
 /** As long as perform() gives a question. */
@@ -971,7 +972,7 @@ export class AppSession {
       ?? d.get<Paused | null>("paused")?.targets[chat] ?? [...this.found].flatMap(([k, f]) => (k.startsWith(d.ref + " ") ? f.items : [])).find((t) => t.chat === chat);
   }
   private member(d: Desk, chat: string) { const x = this.statusOf(d).coverage.separate.find((x) => (x.party || x.by !== undefined) && x.chat === chat); return x && { ...x, owner: x.owner ?? x.by }; }
-  private nameOf(d: Desk, chat: string): string { return this.target(d, chat)?.name || this.member(d, chat)?.name || this.names.get(chat) || chat; }
+  private nameOf(d: Desk, chat: string): string { return this.target(d, chat)?.name || this.member(d, chat)?.name || this.names.get(chat) || (d === this.desk ? chat : unnamed(d.app, (this.target(d, chat) ?? this.member(d, chat))?.scope !== "person", this.lang())); }
 
   /** What a wish means for the desks. */
   private parts(w: Wish): { parts: Part[]; name?: string; detail?: string } {
@@ -1273,7 +1274,7 @@ export class AppSession {
     const put = (chat: string, name: string, scope: string, state: string, more: object = {}) => {
       if (out.has(chat)) return;
       const r = rooms.get(chat), why = state === "stuck" ? { reason: r?.why ?? (r?.status === "unread" ? "unread" : "run") } : {};
-      out.set(chat, { id: chat, name: this.names.get(chat) || name || chat, app: d.app, ...(d.label ? { account: d.label } : {}), scope: scope === "person" ? "person" : "group", state, ...why, ...(this.withPeople && scope === "person" ? { who: this.whoIn(d, chat) } : {}), trusted: d.trustOf(chat).on, ...(marks[chat] === undefined ? {} : { mark: marks[chat] ? "on" : "off" }), last: iso(r?.at), session: this.chatSession(d, chat), ...more });
+      out.set(chat, { id: chat, name: this.names.get(chat) || name || (d === this.desk ? chat : unnamed(d.app, scope !== "person", this.lang())), app: d.app, ...(d.label ? { account: d.label } : {}), scope: scope === "person" ? "person" : "group", state, ...why, ...(this.withPeople && scope === "person" ? { who: this.whoIn(d, chat) } : {}), trusted: d.trustOf(chat).on, ...(marks[chat] === undefined ? {} : { mark: marks[chat] ? "on" : "off" }), last: iso(r?.at), session: this.chatSession(d, chat), ...more });
     };
     for (const x of v.separate) {
       // One that a session wrote in and waits for, or was handed, is just as taken: on-call stays out of it.
@@ -1281,7 +1282,10 @@ export class AppSession {
       const owner = x.owner ?? x.by ?? "", tab = tabs[owner], live = this.live.find((l) => l.keys.includes(owner.toLowerCase()));
       const closed = tab?.gone === true && live === undefined;
       const state = x.priority === "manual" && !stopped.has(x.chat) ? (p.excluded.includes(x.chat) ? "held" : "yours") : closed ? "stuck" : "covered";
-      put(x.chat, x.name, x.scope, state, { ...(state === "yours" ? { until: clockMinute(x.rest) } : {}), followed: true, review: s.review.includes(x.chat), session: live ? (live.busy ? "working" : "idle") : reopenable(tab) ? "closed" : "", ...(state === "stuck" ? { reason: "offline" } : {}) });
+      const title = this.doing(owner)?.title ?? "", dir = tab?.start?.cwd;
+      // A phone gets no title, which may be what the user typed.
+      const by = title !== "" && !hasId(title) ? title : live?.project || (dir ? projectOf(dir).name : "");
+      put(x.chat, x.name, x.scope, state, { ...(state === "yours" ? { until: clockMinute(x.rest) } : {}), followed: true, ...(by ? { sessionName: by } : {}), review: s.review.includes(x.chat), session: live ? (live.busy ? "working" : "idle") : reopenable(tab) ? "closed" : "", ...(state === "stuck" ? { reason: "offline" } : {}) });
     }
     for (const x of [...v.people, ...v.groups]) put(x.chat, x.name, x.scope, rooms.get(x.chat)?.status === "unread" ? "stuck" : "covered");
     for (const x of v.review) put(x.chat, x.name, x.scope, "stuck");
@@ -1401,8 +1405,21 @@ export class AppSession {
   }
   /** Names cost a request to Lark each. */
   async lookAtNames(): Promise<void> {
-    if (!this.desk.plan()) return;
-    for (const x of (await this.desk.details(this.desk.status())).coverage.separate) if (x.name) this.names.set(x.chat, x.name);
+    if (this.desk.plan()) for (const x of (await this.desk.details(this.desk.status())).coverage.separate) if (x.name) this.names.set(x.chat, x.name);
+    for (const d of this.desks) if (d !== this.desk) await this.lookBeside(d).catch(() => {});
+  }
+  private besideAt = new Map<string, number>();
+  /** In the other apps a chat that only a session follows has no name yet. */
+  private async lookBeside(d: Desk): Promise<void> {
+    const now = this.deps.now(), bare = d.status().coverage.separate.filter((x) => !x.name && !this.names.has(x.chat) && now - (this.besideAt.get(x.chat) ?? 0) >= UNNAMED_MS);
+    for (const x of bare) this.besideAt.set(x.chat, now);
+    for (const scope of ["group", "person"] as const) {
+      const of = bare.filter((x) => (x.scope === "person") === (scope === "person"));
+      if (of.length === 0) continue;
+      // WeChat finds one by its id; its list of people would read each chat.
+      const found = d.app === "wechat" ? (await Promise.all(of.map((x) => d.search(scope, splitChat(x.chat).chat)))).flat() : (await d.candidates(scope, undefined, true)).items;
+      for (const t of found) if (t.name && of.some((x) => x.chat === t.chat)) this.names.set(t.chat, t.name);
+    }
   }
 }
 
