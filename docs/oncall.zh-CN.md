@@ -33,6 +33,8 @@ Mac 要保持唤醒、已登录和联网。装有 Rex 时，值班会在 Rex 的
 
 ## 用 Homebrew 安装
 
+一般用[安装脚本](guide.zh-CN.md#安装和更新)更省事。习惯用 Homebrew 管软件的，看这一节。
+
 ```sh
 brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
 ```

@@ -56,13 +56,13 @@
 
 先装好并登录 [Claude Code](https://code.claude.com/docs) 或 [Codex](https://developers.openai.com/codex)。
 
-**Mac**（macOS 13 以上），用 [Homebrew](https://brew.sh) 装：
+**Mac**（macOS 13 以上），在终端里运行：
 
 ```sh
-brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
+curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh
 ```
 
-1. 打开「式神」，点**开始**，连上一个聊天软件。
+1. 装完「式神」会自己打开，点**开始**，连上一个聊天软件。
 2. 选一个测试聊天，请人发条消息，看看它写的草稿。
 3. 满意了，点**直接替我回**。
 
@@ -77,10 +77,10 @@ irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | ie
 **Linux**（试用版）：
 
 ```sh
-brew install leeguooooo/tap/shikigami
+curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh
 ```
 
-[在 Linux 上设置](docs/oncall.zh-CN.md#linux) · [不用 Homebrew](docs/guide.zh-CN.md#安装和更新)
+[在 Linux 上设置](docs/oncall.zh-CN.md#linux) · [用 Homebrew 安装](docs/oncall.zh-CN.md#用-homebrew-安装)
 
 ## 看看界面
 

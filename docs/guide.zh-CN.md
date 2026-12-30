@@ -109,33 +109,29 @@ Rex 免费，是 Superlogical 做的，不是我们的，要 Apple 芯片和 mac
 
 ## 安装和更新
 
-用 [Homebrew](https://brew.sh) 安装。Mac 上会装好命令行和 [Mac App](../app/README.md)。Linux 运行 `brew install leeguooooo/tap/shikigami`。
-
-```sh
-brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
-```
-
-然后打开「式神」，点「开始」，剩下的跟着窗口走。以后[由 Homebrew 自动更新](oncall.zh-CN.md#用-homebrew-安装)，不用管。
-
-**以前用别的办法装过？** 什么都不用做，照常自动更新。想换成 Homebrew，打开式神，在「设置」的「更新」里点「换过去」，设置和接管范围不变。
-
-没有 Homebrew 时，macOS 和 Linux 可以用安装脚本。它会从 [GitHub Releases](https://github.com/leeguooooo/shikigami/releases) 下载与当前架构匹配的二进制，验证 SHA-256，并在命令名可用时创建 `shiki` 别名。
+macOS 和 Linux 用安装脚本。它从 [GitHub Releases](https://github.com/leeguooooo/shikigami/releases) 下载与当前架构匹配的二进制，验证 SHA-256，并在命令名可用时创建 `shiki` 别名。
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh
-shikigami --version
-shikigami help
 ```
 
-安装脚本还会给这台电脑上的 Claude Code、Codex 和 Pi 装一个 [skill](../skills/shikigami/SKILL.md)，`shikigami upgrade` 时一起更新。新开一个会话，直接说要做什么，比如「接管这个飞书群」「现在接管了谁」，不用记命令。`shikigami skill uninstall` 可以删掉它，安装时设 `SHIKIGAMI_INSTALL_SKILL=0` 就不装。
+在 Mac 上还会装好 [Mac App](../app/README.md) 并打开，点「开始」，剩下的跟着窗口走。不想要 App 就设 `SHIKIGAMI_INSTALL_APP=0`。也可以只装 App，命令行程序由它来装。
 
-在 Mac 上还会装好 [Mac App](../app/README.md) 并打开，剩下的在窗口里点几下就行。不想要就设 `SHIKIGAMI_INSTALL_APP=0`。也可以只装 App，命令行程序由它来装。
+安装脚本还会给这台电脑上的 Claude Code、Codex 和 Pi 装一个 [skill](../skills/shikigami/SKILL.md)，`shikigami upgrade` 时一起更新。新开一个会话，直接说要做什么，比如「接管这个飞书群」「现在接管了谁」，不用记命令。`shikigami skill uninstall` 可以删掉它，安装时设 `SHIKIGAMI_INSTALL_SKILL=0` 就不装。
 
 Windows x64 用户在 PowerShell 中安装，完成后重新打开终端。
 
 ```powershell
 irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | iex
 ```
+
+**习惯用 [Homebrew](https://brew.sh) 的**，也可以用它装。Linux 运行 `brew install leeguooooo/tap/shikigami`。Mac 上运行下面这条，会装好命令行和 App：
+
+```sh
+brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
+```
+
+然后打开「式神」，点「开始」。第一次安装可能卡住不动，也不报错，[怎么办、以后怎么更新](oncall.zh-CN.md#用-homebrew-安装)见这里。用别的办法装的，以后也能换到 Homebrew：在「设置」的「更新」里点「换过去」，设置和接管范围不变。
 
 关掉的 Claude Code 或 Codex 会话想接着做，看[找回会话](sessions.zh-CN.md)。
 

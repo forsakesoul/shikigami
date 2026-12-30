@@ -43,7 +43,7 @@
       <p class="bar"><b>{{whileH}}</b><span>{{whileNote}}</span></p>
       <ul>{{#whiles}}</ul>
     </div>
-    <div class="cmd" data-count="copy-top"><code tabindex="0">brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app</code><button type="button" data-copy>{{copy}}</button></div>
+    <div class="cmd" data-count="copy-top"><code tabindex="0">curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh</code><button type="button" data-copy>{{copy}}</button></div>
     <p class="small">{{preview}} <a href="#install">{{installCta}}</a></p>
   </div>
   <button id="fox" type="button" aria-label="{{foxLabel}}"></button>
@@ -238,14 +238,15 @@
     <div>
       <h2>{{getH}}</h2>
       <p class="lead">{{getP}}</p>
+      <h3>{{unix}}</h3>
+      <div class="cmd" data-count="copy-sh"><code tabindex="0">curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh</code><button type="button" data-copy>{{copy}}</button></div>
+      <p class="small">{{unixNote}}</p>
+      <p class="small">{{#latest}}</p>
+      <h3>{{win}}</h3>
+      <div class="cmd" data-count="copy-windows"><code tabindex="0">irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | iex</code><button type="button" data-copy>{{copy}}</button></div>
       <h3>{{brew}}</h3>
       <div class="cmd" data-count="copy-brew"><code tabindex="0">brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app</code><button type="button" data-copy>{{copy}}</button></div>
       <p class="small">{{brewNote}}</p>
-      <p class="small">{{#latest}}</p>
-      <h3>{{unix}}</h3>
-      <div class="cmd" data-count="copy-sh"><code tabindex="0">curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh</code><button type="button" data-copy>{{copy}}</button></div>
-      <h3>{{win}}</h3>
-      <div class="cmd" data-count="copy-windows"><code tabindex="0">irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | iex</code><button type="button" data-copy>{{copy}}</button></div>
     </div>
     <div class="first">
       <h3>{{first}}</h3>

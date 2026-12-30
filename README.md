@@ -56,13 +56,13 @@ Shikigami runs on your own computer and writes with the **Claude Code** or **Cod
 
 You need [Claude Code](https://code.claude.com/docs) or [Codex](https://developers.openai.com/codex), signed in.
 
-**Mac** (macOS 13 or later), with [Homebrew](https://brew.sh):
+**Mac** (macOS 13 or later), in Terminal:
 
 ```sh
-brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
+curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh
 ```
 
-1. Open Shikigami, press **Start** and connect one chat app.
+1. Shikigami opens. Press **Start** and connect one chat app.
 2. Pick a test chat, ask somebody to write to you, and look at the draft.
 3. When you like what you see, choose **Answer for real**.
 
@@ -77,10 +77,10 @@ Reopen the terminal and run `shikigami oncall install`, or `shikigami oncall pre
 **Linux** (trial):
 
 ```sh
-brew install leeguooooo/tap/shikigami
+curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh
 ```
 
-[Setting it up on Linux](docs/oncall.md#linux) · [Without Homebrew](docs/guide.md#installing-and-updating)
+[Setting it up on Linux](docs/oncall.md#linux) · [With Homebrew](docs/oncall.md#homebrew)
 
 ## A look inside
 

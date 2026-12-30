@@ -85,8 +85,8 @@ export const zh = {
   s1: "阿青回复了：改成 30 分钟了", s2: "刷新 token 的逻辑改好了，测试过了。要不要在群里说一声？", me: "你", s3: "我自己跟阿青说，你接着改文档", s4: "好，群里我不发",
 
   getH: "装到你的电脑上", getP: "一个程序，不带模型。写回复和写代码都交给你已经装好的 AI 工具。以后的新版本它自己装。",
-  brew: "用 Homebrew", brewNote: "Mac 上装好命令行和 App，打开式神点「开始」就行。Linux 运行 brew install leeguooooo/tap/shikigami，再运行 shikigami oncall install。",
-  unix: "macOS / Linux，没有 Homebrew 时", win: "Windows x64，在 PowerShell 里运行",
+  brew: "习惯用 Homebrew 的", brewNote: "Mac 上装好命令行和 App。Linux 运行 brew install leeguooooo/tap/shikigami。第一次装可能卡住不动，等几分钟没反应就按 Ctrl-C，改用上面 macOS / Linux 那条。",
+  unix: "macOS / Linux", unixNote: "Mac 上装好命令行和 App，并打开式神，点「开始」就行。Linux 装完再运行 shikigami oncall install。", win: "Windows x64，在 PowerShell 里运行",
   first: "第一次先试一个聊天",
   steps: [
     "在 Mac 上打开式神，点「开始」。推荐的软件可以一起装，包括 Rex，再选聊天软件、AI 和要代答的聊天。",
@@ -252,8 +252,8 @@ export const en: typeof zh = {
   s1: "Nora answered: it's 30 minutes now", s2: "The token refresh is changed and the tests pass. Shall I tell the group?", me: "You", s3: "I'll tell Nora myself. Go on with the docs", s4: "OK, I'll send nothing to the group",
 
   getH: "Put it on your computer", getP: "One program, and it brings no model. Replies and code are written by the AI tools you already have. It installs new versions by itself.",
-  brew: "With Homebrew", brewNote: "On a Mac this brings the command and the app: open Shikigami and press Start. On Linux run brew install leeguooooo/tap/shikigami, then shikigami oncall install.",
-  unix: "macOS / Linux without Homebrew", win: "Windows x64, in PowerShell",
+  brew: "If you prefer Homebrew", brewNote: "On a Mac this brings the command and the app. On Linux run brew install leeguooooo/tap/shikigami. The first installation can stand still. If nothing happens for a few minutes, press Ctrl-C and use the macOS / Linux line above.",
+  unix: "macOS / Linux", unixNote: "On a Mac this brings the command and the app, and opens Shikigami: press Start. On Linux run shikigami oncall install afterwards.", win: "Windows x64, in PowerShell",
   first: "Try one chat first",
   steps: [
     "On a Mac, open Shikigami and press Start. Take the recommended programs along if you like, Rex among them, then choose your chat app, your AI and the chats to answer.",

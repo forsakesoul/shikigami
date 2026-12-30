@@ -30,7 +30,10 @@ printf '#!/bin/sh\n[ "$1" = managername ] && echo Aqua\n' > launchctl
 chmod +x curl launchctl
 came() { cat app-installs 2>/dev/null | wc -l | tr -d ' '; }
 for how in CI=1 SSH_CONNECTION=x SHIKIGAMI_INSTALL_APP=0; do
-  env -u CI -u SSH_CONNECTION "$how" sh "$root/install.sh"
+  env -u CI -u SSH_CONNECTION SHELL=/bin/zsh "$how" sh "$root/install.sh" > said
+  grep -qF "echo 'export PATH=\"$tmp/bin:\$PATH\"' >> ~/.zshrc" said # a terminal would not find it
+  PATH="$tmp/bin:$PATH" SHIKIGAMI_INSTALL_APP=0 sh "$root/install.sh" > said
+  if grep -q 'export PATH' said; then exit 1; fi
   [ "$(came)" = 0 ]
   rm -rf "$tmp/bin"
 done
