@@ -11,7 +11,7 @@ import (
 // What the service would say of a day, and the titles of the user and of the
 // one colleague who shows theirs.
 var days = map[string]struct{ busy, clear, blank, leave, call, review string }{
-	"zh-Hans": {"TA 日历上 14:00–15:30 在忙", "TA 日历上这会儿没有安排", "TA 日历上这几天什么都没写，说不准有没有空", "TA 今天休假（TA 日历上写的）", "和诺拉通话", "新版首页评审"},
+	"zh-Hans": {"日历上 14:00–15:30 在忙", "日历上这会儿没有安排", "日历上这几天什么都没写，说不准有没有空", "今天休假（日历上写的）", "和诺拉通话", "新版首页评审"},
 	"en":      {"Their calendar is taken 14:00–15:30", "Nothing in their calendar right now", "Their calendar is empty for days, so it cannot tell whether they have time", "On leave today (from their calendar)", "Call with Nora", "Homepage review"},
 	"ja":      {"カレンダーでは 14:00–15:30 が埋まっています", "カレンダーでは今の時間に予定はありません", "カレンダーに数日間何も書かれていないため、空いているかは分かりません", "今日は休暇です（本人のカレンダー）", "ノラと通話", "新トップページのレビュー"},
 	"es":      {"Su calendario está ocupado de 14:00 a 15:30", "No tiene nada en el calendario ahora mismo", "Su calendario lleva días vacío, así que no dice si tiene tiempo", "De vacaciones hoy (según su calendario)", "Llamada con Nora", "Revisión de la portada"},

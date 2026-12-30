@@ -54,7 +54,8 @@ type Service struct {
 	questions map[string]asked
 	before    map[string]*desk.Net // by what takes a change back
 	marked    map[string]marked
-	over      map[string]bool // what the user said of a matter in a report
+	over      map[string]bool   // what the user said of a matter in a report
+	called    map[string]string // and what they call one
 	n         int
 	begun     bool // the first use, in the scene of it
 	scans     int
@@ -68,7 +69,7 @@ type asked struct {
 
 // New makes one up in a language of words.Tags.
 func New(scene Scene, lang string) *Service {
-	d := &Service{Delay: 180 * time.Millisecond, Now: time.Now, watchers: map[int]func(){}, questions: map[string]asked{}, before: map[string]*desk.Net{}, marked: map[string]marked{}, over: map[string]bool{}}
+	d := &Service{Delay: 180 * time.Millisecond, Now: time.Now, watchers: map[int]func(){}, questions: map[string]asked{}, before: map[string]*desk.Net{}, marked: map[string]marked{}, over: map[string]bool{}, called: map[string]string{}}
 	d.scene, d.lang = scene, lang
 	return d
 }
@@ -242,7 +243,7 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 		return "", true
 	case desk.HandOver:
 		return find(d.s.Net.Web.Sessions, a.Person), true
-	case desk.CoverAll, desk.GoLive, desk.Leave, desk.Trust, desk.TrustAll, desk.Free, desk.Learn, desk.Forget, desk.AccountOn, desk.AccountRemove:
+	case desk.CoverAll, desk.GoLive, desk.Leave, desk.Trust, desk.TrustAll, desk.Free, desk.Learn, desk.Forget, desk.ForgetThing, desk.AccountOn, desk.AccountRemove:
 		return "", true
 	case desk.Unwatch:
 		for _, x := range d.s.Mail.Items {
@@ -460,6 +461,12 @@ func (d *Service) apply(a desk.Action) error {
 		}
 	case desk.MarkDone, desk.MarkOpen:
 		d.over[a.ID] = a.Do == desk.MarkDone
+	case desk.ForgetThing:
+		d.over["gone:"+a.ID] = true
+	case desk.Untie:
+		d.over["cut:"+a.ID+a.Tag+a.Text] = true
+	case desk.NameThing:
+		d.called[a.ID] = a.Text
 	case desk.DatesOn, desk.DatesOff:
 		s.Dates.On = a.Do == desk.DatesOn
 	case desk.DatePlace:

@@ -5,6 +5,7 @@ package view
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -38,6 +39,7 @@ const (
 	pagePeople   = "people"
 	pageDates    = "dates"
 	pageTodos    = "todos"
+	pageMemory   = "memory"
 	pageHandover = "handover"
 	pageTools    = "tools"
 	pageSettings = "settings"
@@ -86,6 +88,11 @@ type Model struct {
 	wanted *ui.Signal[string]
 	all    *ui.Signal[bool]
 	look   context.CancelFunc
+
+	// memo is what the page of memory shows, and memoAsk what is asked there.
+	memo     *ui.Signal[memoed]
+	memoAsk  *ui.Signal[string]
+	memoLook context.CancelFunc
 
 	// day is the daily report that shows, and dayOpen the matters of it that
 	// are unfolded. Kept, on a phone, are those it looked at last.
@@ -178,7 +185,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {}, AllowNotices: func() {},
 		Appearance: ui.NewSignal(0), say: func(ui.Toast) {},
 		phones: ui.NewSignalFunc(pair.Status{}, nil), linking: ui.NewSignal(false), opening: ui.NewSignal(false), invited: ui.NewSignal(""),
-		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), leaving: ui.NewSignal[*planned](nil), absent: ui.NewSignal[*absent](nil), Stats: ui.NewSignal(desk.Stats{}), letter: ui.NewSignal(false),
+		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), leaving: ui.NewSignal[*planned](nil), memo: ui.NewSignalFunc(memoed{}, func(a, b memoed) bool { return reflect.DeepEqual(a, b) }), memoAsk: ui.NewSignal(""), absent: ui.NewSignal[*absent](nil), Stats: ui.NewSignal(desk.Stats{}), letter: ui.NewSignal(false),
 	}
 }
 
@@ -192,6 +199,10 @@ func (m *Model) Start() {
 				m.remember(0)
 			case pageDaily:
 				m.readDay(m.day.Peek().Day)
+			case pageMemory:
+				if x := m.memo.Peek(); x.Open != "" || x.Found == "" && !x.Answering {
+					m.readMemory()
+				}
 			}
 		})
 	})
@@ -385,6 +396,12 @@ func (m *Model) done(a desk.Action) {
 	}
 	if fn == nil {
 		return
+	}
+	if a.Do == desk.ForgetThing {
+		m.recalled(func(x *memoed) { x.Open = "" })
+	}
+	if m.page.Peek() == pageMemory && (a.Do == desk.ForgetThing || a.Do == desk.NameThing || a.Do == desk.Untie) {
+		m.readMemory()
 	}
 	t := ui.Toast{Title: fn(a.Name)}
 	if a.Do == desk.Hold {

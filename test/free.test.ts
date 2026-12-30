@@ -101,8 +101,8 @@ test("a noted leave and the calendar make one: theirs counts where they differ, 
 
 test("colleagues hear whether and until when, others only that they are not here", () => {
   const s: State = { is: "busy", from: t(30, 14), until: t(30, 15, 30) }, off: State = { is: "leave", from: "2026-12-30", to: "2027-01-05", by: "calendar" };
-  expect(sayState(s, "user", "zh")).toBe("TA 日历上 14:00–15:30 在忙");
-  expect(sayState(s, "colleague", "zh")).toBe("现在在忙，15:30 之后再找 TA");
+  expect(sayState(s, "user", "zh")).toBe("日历上 14:00–15:30 在忙");
+  expect(sayState(s, "colleague", "zh")).toBe("现在在忙，15:30 之后再找");
   for (const l of LOCALES) {
     expect(sayState(s, "outside", l)).not.toMatch(/\d/);
     expect(sayState(off, "outside", l)).toBe(sayState(s, "outside", l)); // not that it is leave

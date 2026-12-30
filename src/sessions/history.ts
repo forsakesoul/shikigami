@@ -326,6 +326,14 @@ export class History {
   }
 
   /** By its ID, the start of it, or its OCS address. */
+  /** How many of these pieces each session has in what was said, for those that have most of them. */
+  share(pieces: readonly string[]): Map<string, number> {
+    const q = pieces.slice(0, 12);
+    if (q.length === 0) return new Map();
+    const rows = this.db.query("select id, " + q.map(() => "max(body like ? escape '\\')").join("+") + " n from said group by id having n>=?").all(...q.map((w) => "%" + w.replace(/[\\%_]/g, "\\$&") + "%"), Math.ceil(q.length * 0.7)) as { id: string; n: number }[];
+    return new Map(rows.map((r) => [r.id, r.n]));
+  }
+  says(id: string, text: string): boolean { return this.db.query("select 1 from said where id=? and instr(body, ?)>0 limit 1").get(id, text) !== null; }
   find(ref: string): Past[] {
     const address = ref.trim().toLowerCase();
     if (/^codex-[0-9a-f]{8}$/.test(address)) {

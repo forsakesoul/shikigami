@@ -75,6 +75,8 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 							m.people()
 						case pageTodos:
 							m.todo()
+						case pageMemory:
+							m.remembered()
 						case pageDates:
 							m.planned()
 						case pageHandover:

@@ -160,10 +160,10 @@ type Words = {
 };
 const words: Record<Locale, Words> = {
   zh: {
-    busy: (a, b) => "TA 日历上 " + a + "–" + b + " 在忙", status: (t) => "TA 的状态写着在忙，到 " + t, whole: "TA 日历上今天整天都占着，看不到是什么事", clear: "TA 日历上这会儿没有安排", next: (t) => "，下一件事 " + t + " 开始", blank: "TA 日历上这几天什么都没写，说不准有没有空",
-    why: { left: "TA 已离职", hidden: "看不到 TA 的日历", scope: "看不到 TA 的日历：还没给式神看日历的权限", signin: "看不到 TA 的日历：那个软件没登录，或者换了账号", failed: "没查到 TA 的日历，过会儿再试", none: "看不到 TA 的日历：这个软件没有能查的日历" },
-    leave: (d, by) => "TA " + d + "休假（" + { noted: "你记的", said: "TA 自己在聊天里说的", calendar: "TA 日历上写的" }[by] + "）", was: (d) => "，和之前记的 " + d + " 不一样，以 TA 的日历为准",
-    mate: (t) => "现在在忙，" + t + " 之后再找 TA", mateWhole: "今天可能不方便", mateClear: (t) => "日历上 " + t + " 之前没有安排", out: "现在不在，晚点回",
+    busy: (a, b) => "日历上 " + a + "–" + b + " 在忙", status: (t) => "状态写着在忙，到 " + t, whole: "日历上今天整天都占着，看不到是什么事", clear: "日历上这会儿没有安排", next: (t) => "，下一件事 " + t + " 开始", blank: "日历上这几天什么都没写，说不准有没有空",
+    why: { left: "已离职", hidden: "看不到对方的日历", scope: "看不到对方的日历：还没给式神看日历的权限", signin: "看不到对方的日历：那个软件没登录，或者换了账号", failed: "没查到对方的日历，过会儿再试", none: "看不到对方的日历：这个软件没有能查的日历" },
+    leave: (d, by) => d + "休假（" + { noted: "你记的", said: "本人在聊天里说的", calendar: "日历上写的" }[by] + "）", was: (d) => "，和之前记的 " + d + " 不一样，以本人的日历为准",
+    mate: (t) => "现在在忙，" + t + " 之后再找", mateWhole: "今天可能不方便", mateClear: (t) => "日历上 " + t + " 之前没有安排", out: "现在不在，晚点回",
   },
   en: {
     busy: (a, b) => "Their calendar is taken " + a + "–" + b, status: (t) => "Their status says busy until " + t, whole: "Their calendar is taken all day; it does not show with what", clear: "Nothing in their calendar right now", next: (t) => ", the next thing starts at " + t, blank: "Their calendar is empty for days, so it cannot tell whether they have time",
