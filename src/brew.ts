@@ -1,9 +1,9 @@
 // Shikigami from Homebrew. Homebrew puts each version into a folder of its own and removes the old one with an upgrade, and a
 // program sees itself there even when it was started by the link in bin. What outlives a version has to name the link.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, symlinkSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import type { Env } from "./update-state.ts";
 
 const TAP = "leeguooooo/tap";
@@ -89,34 +89,76 @@ async function runBrewFor(b: Brewed, args: string[], env: Env, ms: number, grace
 /** Downloads first, for which there is time. The rest is a matter of seconds: what takes longer waits for an answer that does not come (#533). */
 async function fetched(b: Brewed, what: string[], env: Env): Promise<boolean> { return (await runBrewFor(b, ["fetch", ...what], env, DOWNLOAD)) === "ok"; }
 /** All of it stays within the ten minutes that the app gives an update. Homebrew goes on with a download where it was cut off. */
-const DOWNLOAD = 5 * 60_000, SOON = 60_000, TRIES = 3;
+const DOWNLOAD = 5 * 60_000, SOON = 2 * 60_000; // a slow computer may need more than a minute
 export async function installWith(b: Brewed, what: string[], env: Env): Promise<boolean> {
   return (await fetched(b, what.filter((w) => w !== "--adopt"), env)) && (await runBrewFor(b, ["install", ...what], env, SOON)) === "ok";
 }
-/** Upgrades this package. Homebrew takes the link away before the new version is there: where it ends in between, the link to the version
- * that was in use comes back. */
+const ask = (b: Brewed, env: Env, ...args: string[]): string => String(runBrew(b, args, env, false).stdout ?? "").trim();
+/** All that our formula does to install. */
+const INSTALLS = 'def install bin.install "shikigami" bin.install_symlink "shikigami" => "shiki" end';
+/** Puts the version that Homebrew has fetched and checked where Homebrew would, with its receipt, so that Homebrew goes on looking after it.
+ * `brew upgrade` does this in a sandbox that denies most services of macOS, and macOS reports each denial through sandboxd. While all threads
+ * of sandboxd wait for something else, the denied process gets no answer and stands still for good, in any version of Homebrew
+ * (Homebrew/brew#24235, #555). That comes and goes within seconds or stays for weeks, so neither a look before nor another try helps. Here
+ * nothing of the formula runs, which needs no sandbox, and the command is there all the time. False: nothing was changed. */
+function place(b: Brewed, env: Env, was: string): boolean {
+  const name = basename(b.keg), before = dirname(dirname(was)), v = offered(b, env)?.version ?? "", keg = join(b.keg, v), bin = join(keg, "bin", name);
+  // An upgrade that somebody started and that hangs would take the new version away when it is ended.
+  const lock = join(b.prefix, "var", "homebrew", "locks", name + ".formula.lock");
+  const free = !existsSync(lock) || spawnSync(process.platform === "darwin" ? "/usr/bin/lockf" : "flock", process.platform === "darwin" ? ["-k", "-s", "-t", "0", lock, "/usr/bin/true"] : ["-n", lock, "true"], { stdio: "ignore" }).status === 0;
+  if (!/^\d+(\.\d+)+$/.test(v) || !free) return false;
+  let dir = "";
+  try {
+    const formula = join(ask(b, env, "--repository", TAP), "Formula", name + ".rb");
+    if (!readFileSync(formula, "utf8").replace(/\s+/g, " ").includes(INSTALLS)) return false;
+    if (!existsSync(keg)) {
+      const temp = join(b.prefix, "var", "homebrew", "tmp"), now = Math.floor(Date.now() / 1000);
+      const receipt = JSON.parse(readFileSync(join(before, "INSTALL_RECEIPT.json"), "utf8"));
+      mkdirSync(temp, { recursive: true });
+      dir = mkdtempSync(join(temp, name + "-"));
+      for (const d of ["bin", ".brew"]) mkdirSync(join(dir, d));
+      if (spawnSync("tar", ["-xzf", ask(b, env, "--cache", "--formula", FORMULA), "-C", join(dir, "bin"), name], { stdio: "ignore", timeout: 60_000 }).status !== 0 || !says(join(dir, "bin", name), env, v)) return false;
+      symlinkSync(name, join(dir, "bin", "shiki"));
+      copyFileSync(formula, join(dir, ".brew", name + ".rb"));
+      const head = String(spawnSync("git", ["-C", dirname(formula), "rev-parse", "HEAD"], { encoding: "utf8", env: brewEnv(b, env) }).stdout ?? "").trim();
+      writeFileSync(join(dir, "INSTALL_RECEIPT.json"), JSON.stringify({ ...receipt, time: now, source_modified_time: now, source: { ...receipt.source, tap_git_head: head || null, versions: { ...receipt.source?.versions, stable: v } } }, null, 2));
+      renameSync(dir, keg);
+    }
+    if (!says(bin, env, v)) return false;
+    relink(b, bin);
+    if (says(b.bin, env, v)) return true;
+    relink(b, was);
+    return false;
+  } catch { return false; } finally { if (dir) rmSync(dir, { recursive: true, force: true }); }
+}
+const says = (bin: string, env: Env, v?: string): boolean => {
+  const r = spawnSync(bin, ["--version"], { encoding: "utf8", timeout: 30_000, env: { ...env, SHIKIGAMI_NO_UPDATE_CHECK: "1" } });
+  return r.status === 0 && (v === undefined || r.stdout.trim() === "shikigami " + v);
+};
+/** Upgrades this package. A formula that installs in another way than this version knows is left to Homebrew. That takes the link away before
+ * the new version is there: where it ends in between, the link to the version that was in use comes back. */
 export async function upgradeFormula(b: Brewed, env: Env, execPath = process.execPath, ms = SOON): Promise<boolean> {
   const was = real(existsSync(b.bin) ? b.bin : execPath), ours = existsSync(was) && brewed(was)?.keg === b.keg;
   const kegs = () => { try { return readdirSync(b.keg); } catch { return []; } }, had = kegs();
-  let how: Ended = (await fetched(b, ["--formula", FORMULA], env)) ? "late" : "failed";
-  for (let n = 0; n < TRIES && how === "late"; n++) {
-    if (n > 0) await Bun.sleep(Math.min(ms, 5_000));
-    how = await runBrewFor(b, ["upgrade", "--formula", FORMULA], env, n < TRIES - 1 ? ms : 2 * ms); // a slow computer may need more than a minute
-    if (how === "ok") break;
+  if (await fetched(b, ["--formula", FORMULA], env)) {
+    if ((ours && place(b, env, was)) || (await runBrewFor(b, ["upgrade", "--formula", FORMULA], env, ms)) === "ok") return true;
     // A part of the new version, without the receipt that Homebrew writes at the end, would pass for the newest one.
     for (const v of kegs()) if (!had.includes(v) && !existsSync(join(b.keg, v, "INSTALL_RECEIPT.json"))) rmSync(join(b.keg, v), { recursive: true, force: true });
-    if (how === "late" && ours && !existsSync(b.bin)) relink(b, was);
   }
   if (!existsSync(b.bin) && ours) {
     await runBrewFor(b, ["link", "--formula", FORMULA], env, Math.min(ms, 30_000));
     // Homebrew takes the newest version, of which there may be only a part.
-    if (spawnSync(b.bin, ["--version"], { stdio: "ignore", timeout: 30_000, env: { ...env, SHIKIGAMI_NO_UPDATE_CHECK: "1" } }).status !== 0) relink(b, was);
+    if (!says(b.bin, env)) relink(b, was);
   }
-  return how === "ok";
+  return false;
 }
-/** The link as Homebrew makes it, and its note of it: without that the next upgrade would take the link for somebody else's. */
-function relink(b: Brewed, was: string): void {
-  for (const [link, to] of [[b.bin, was], [join(b.prefix, "var", "homebrew", "linked", "shikigami"), dirname(dirname(was))]] as const) try {
+/** The links as Homebrew makes them, and its note of them: without that the next upgrade would take the link for somebody else's. */
+function relink(b: Brewed, bin: string): void {
+  const keg = dirname(dirname(bin)), name = basename(b.keg), short = join(b.prefix, "bin", "shiki"), links = [[b.bin, bin], [join(b.prefix, "opt", name), keg], [join(b.prefix, "var", "homebrew", "linked", name), keg]];
+  let theirs = false; // somebody else's `shiki` stays
+  try { theirs = !lstatSync(short).isSymbolicLink() || !readlinkSync(short).includes("Cellar/" + name + "/"); } catch { /* none */ }
+  if (existsSync(join(keg, "bin", "shiki")) && !theirs) links.push([short, join(keg, "bin", "shiki")]);
+  for (const [link, to] of links as [string, string][]) try {
     const next = link + ".back";
     mkdirSync(dirname(link), { recursive: true });
     rmSync(next, { force: true });
