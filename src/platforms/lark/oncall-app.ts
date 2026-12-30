@@ -36,7 +36,7 @@ import { roster } from "./oncall-absent.ts";
 import { serviceLabel, touchBar } from "./oncall-bar.ts";
 import { schtasks, taskName } from "./oncall-task.ts";
 import type { Hit } from "./oncall-menu.ts";
-import { pausedChats, perform, type Act, type Panel, type Paused } from "./oncall-controls.ts";
+import { pausable, pausedChats, perform, type Act, type Panel, type Paused } from "./oncall-controls.ts";
 import { exec, jump, type Exec } from "./oncall-jump.ts";
 import type { Target } from "./oncall-policy.ts";
 import { copy, type Locale } from "./oncall-view.ts";
@@ -798,7 +798,7 @@ export class AppSession {
     const paused = (d: Desk) => !!d.get<Paused | null>("paused");
     switch (w.do) {
       // Pausing twice would forget what the first pause stopped.
-      case "pause": return each({ do: "pause" }, (d) => !paused(d) && (d === lark || d.status().coverage.mode !== "standby"));
+      case "pause": return each({ do: "pause" }, (d) => !paused(d) && pausable(d, lark));
       case "resume": return each({ do: "resume" }, paused);
       case "trial": return each({ do: "trial" }, (d) => !d.trial());
       // An app still on its first trial goes live only when nothing else is meant.
