@@ -19,6 +19,7 @@ Sessions that stand at a permission prompt or a question of the agent come first
 | The session | What happens |
 | --- | --- |
 | Is open in Rex | Rex switches to its tab. |
+| Is open in a terminal of Orca, on a Mac | Orca shows that very terminal, also when several sessions share a directory. If Orca does not answer or does not confirm it, Orca comes to the front and you are told that the session is there. |
 | Is open in tmux or another terminal | You are told where, and the program comes to the front. It is never opened a second time. |
 | Is closed | It opens again as the same conversation, in the directory it was started in. The new tab goes into the Rex window that has a tab in the same directory, else in the same project, else into a new one with the project's name. |
 | Is closed, and there is no Rex | It opens in a window of a tmux you are attached to, else in Terminal. On Windows in a new tab of Windows Terminal, else in a PowerShell window. |

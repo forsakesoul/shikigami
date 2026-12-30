@@ -7,9 +7,9 @@ import { readState } from "../../src/wake.ts";
 import { autoCleanupTempDirs, tempDir } from "../tmp";
 autoCleanupTempDirs();
 
-const ME = "ou_leo000001", KARL = "ou_karl00001", CHAT = "oc_group00001", OWNER = "claude-aaaa0001";
+const ME = "ou_leo000001", OWEN = "ou_owen00001", CHAT = "oc_group00001", OWNER = "claude-aaaa0001";
 const said = (n: number, content: string, over: object = {}) => ({ message_id: "om_msg" + n, chat_id: CHAT, content, message_position: String(n), msg_type: "text",
-  sender: { id: KARL, name: "karl", sender_type: "user" }, ...over }) as unknown as LarkMessage;
+  sender: { id: OWEN, name: "owen", sender_type: "user" }, ...over }) as unknown as LarkMessage;
 const toMe = { mentions: [{ id: ME, name: "leo" }] };
 
 function group(over: Partial<PartyPollDeps> = {}, all = true) {
@@ -52,7 +52,7 @@ test("the one who asked writes on: that is no answer", async () => {
 test("an answer to our question that asks nothing brings no reminder, one that asks back does", async () => {
   for (const [words, reminded] of [["the button is too small", false], ["which button do you mean?", true]] as const) {
     const g = group();
-    g.chat.push(said(1, "@karl how does it look?", { sender: { id: ME }, mentions: [{ id: KARL, name: "karl" }], create_time: at(g.at()) }));
+    g.chat.push(said(1, "@owen how does it look?", { sender: { id: ME }, mentions: [{ id: OWEN, name: "owen" }], create_time: at(g.at()) }));
     await g.round();
     g.chat.push(said(2, words, { reply_to: "om_msg1" }));
     await g.round(5000);
@@ -97,7 +97,7 @@ test("a wake says when each message was sent, and that an old one may be done", 
   const g = group();
   g.chat.push(said(1, "@leo restart it", { ...toMe, create_time: at(g.at() - 3 * 3_600_000) }), said(2, "@leo and look", { ...toMe, create_time: at(g.at()) }));
   await g.round();
-  expect(g.woken[0]).toContain("karl (" + at(g.at() - 3 * 3_600_000).slice(5) + ") @-mentioned you (om_msg1)");
+  expect(g.woken[0]).toContain("owen (" + at(g.at() - 3 * 3_600_000).slice(5) + ") @-mentioned you (om_msg1)");
   expect(g.woken[0]).toContain("Sent 3 h ago.");
   const fresh = group();
   fresh.chat.push(said(1, "@leo restart it", { ...toMe, create_time: at(fresh.at()) }));

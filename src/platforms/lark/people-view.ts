@@ -136,7 +136,7 @@ class Mixed extends Error {}
 export class People {
   private changes: Change[] = [];
   private marks = new Map<string, MarkChange>();
-  constructor(private desk: Desk, private contacts: () => readonly Contact[], private now: () => number = Date.now) {}
+  constructor(private desk: Desk, private contacts: () => readonly Contact[], private now: () => number = Date.now, /** Whom an app found by name: its name for them. */ private met: (key: string) => string | undefined = () => undefined) {}
 
   /** Runs one change, all of it or nothing, and says how it can be taken back. */
   private change<T>(work: () => T): { undo: string; got: T } {
@@ -174,7 +174,7 @@ export class People {
   called(): string[] { return this.names(); }
   name(k: string): string {
     const all = [...this.contacts(), ...friends(this.desk), ...metIn(this.desk.db).map((m) => ({ key: m.who, name: m.name })), ...traitsIn(this.desk.db).map((t) => ({ key: t.who, name: t.name })), ...facts(this.desk).map((f) => ({ key: f.who, name: f.name })), ...apart(this.desk.db), ...pronouns(this.desk.db), ...persons(this.desk.db).flatMap((p) => p.accounts)];
-    const n = all.find((x) => x.key === k)?.name;
+    const n = all.find((x) => x.key === k)?.name ?? this.met(k);
     if (n === undefined) throw Error("Nobody of that kind is noted");
     return n;
   }

@@ -34,7 +34,7 @@ jobs:
       - run: bun install --frozen-lockfile --ignore-scripts
       # The other systems run all tests elsewhere: ci.yml and mac.yml.
       - if: matrix.target == 'darwin-arm64'
-        run: bun test
+        run: bun run test
       - run: bun build --compile --minify --trim --target=bun-${{ matrix.target }} src/cli.ts --outfile shikigami
       - if: runner.os == 'macOS'
         run: codesign --force -s - shikigami && codesign --verify shikigami

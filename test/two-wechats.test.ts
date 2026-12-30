@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { moreWechats, chosen, WechatApi, WechatDesk, wechatTrouble } from "../src/platforms/oncall-wechat.ts";
 import { firstOf, joinChat, signedIn, splitChat, told } from "../src/platforms/wechat/accounts.ts";
-import { WECHAT_CHAT, WECHAT_CHAT_RE, accountsOf, wechatChatSource } from "../src/platforms/wechat/chat.ts";
+import { WECHAT_CHAT, WECHAT_CHAT_RE, accountsOf, find, wechatChatSource } from "../src/platforms/wechat/chat.ts";
 import { goes, route, send } from "../src/platforms/wechat/cli.ts";
 import { widen, withApps, type SideDesk } from "../src/platforms/oncall-apps.ts";
 import { gate } from "../src/platforms/oncall-gate.ts";
@@ -248,6 +248,11 @@ test("sessions are told how to read and answer in the right account", async () =
   expect(() => chosen(all, ["--account", "nobody", "status"])).toThrow("nobody");
   expect(() => chosen([one], ["say", chat, "x"])).toThrow(B);
   expect(chosen([one], ["cover", "小林"]).desk).toBe(one);
+});
+
+test("a message to watch is found in the account that has it", async () => {
+  const in2: CliRun = async (a) => (a[0] === "accounts" ? answer(a) : a[1] === B ? { code: 0, stdout: JSON.stringify({ chat_id: GROUP, server_id_str: "77", create_time: 1797829600 }), stderr: "" } : { code: 1, stdout: "", stderr: "message_not_found" });
+  expect(await find(in2, "77")).toMatchObject({ ok: true, value: [{ message_id: "77", chat_id: joinChat(B, GROUP) }] });
 });
 
 test("the tab names both, and a button works on its own account", async () => {

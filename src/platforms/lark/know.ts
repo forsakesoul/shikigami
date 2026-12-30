@@ -1056,7 +1056,7 @@ export async function know(desk: Desk, args: string[], now = Date.now()): Promis
     return console.log("The last year is read too, the newest first, at most " + A_DAY + " readings a day. know shows how far it is");
   }
   if (args.some((a) => a.startsWith("--"))) throw Error(usage);
-  // Every word has to fit: "Shop backend" is the backend of Shop, "Karl" all that Karl does.
+  // Every word has to fit: "Shop backend" is the backend of Shop, "Owen" all that Owen does.
   const words = args.flatMap((a) => a.toLowerCase().split(/\s+/)).filter(Boolean), { also } = projects(desk);
   const fits = (f: Fact) => {
     const all = [f.name, f.text, f.project ?? "", ...(f.project ? also[f.project] ?? [] : []), f.area ? areaName(f.area, lang) : "", f.module ?? ""].join(" ").toLowerCase();

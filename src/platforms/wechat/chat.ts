@@ -119,9 +119,23 @@ export async function accountsOf(run: CliRun, env: NodeJS.ProcessEnv = process.e
   return { list, ...(first ? { first } : {}) };
 }
 
+/** One message by its id, for `watch <id>`. Needs wechat-use 1.19.46 or later. */
+export async function find(run: CliRun, id: string): Promise<ChatResult<Message[]>> {
+  const { list, first } = await accountsOf(run);
+  let failed: ChatResult<Message[]> | undefined;
+  for (const a of list.length > 0 ? list : [undefined]) {
+    const r = json(await as(run, a?.id ?? "")(["message", id, "--json", "--no-images"]));
+    if (!r.ok) { if (!r.error.message.includes("message_not_found")) failed ??= r; continue; }
+    if (!isObject(r.value) || typeof r.value.chat_id !== "string") continue;
+    const m = toWechatMessage(r.value, joinChat(a === undefined || a.id === first?.id ? "" : a.id, r.value.chat_id));
+    if (m !== null) return { ok: true, value: [m] };
+  }
+  return failed ?? { ok: true, value: [] };
+}
+
 export function wechatChatSource(run: CliRun): ChatSource {
   return {
-    // History is read per chat; there is no lookup by id. `shikigami wechat send` records the position itself.
+    // No lookup here: wechat-use takes seconds for one, too long for every poller round. `watch` uses `find`, `send` records the position itself.
     lookup: async () => ({ ok: true, value: [] }),
     chatMode: async (_as, chat) => ({ ok: true, value: chat.endsWith("@chatroom") ? "group" : "p2p" }),
     listChat: async (_as, chat, start) => {

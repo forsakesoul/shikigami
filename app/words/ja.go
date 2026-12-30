@@ -149,11 +149,10 @@ var ja = Text{
 
 	CoverChat: "チャットを選ぶ", SearchChats: "人やグループを検索", Searching: "ほかのチャットを探しています", NoMatch: "見つかりません",
 
-	Yours: "本人が対応", OnHold: "一時停止中", PauseIt: "一時停止",
+	Yours: "本人が対応", OnHold: "オフにしました。AI は入れません", KeepOut: "AI を入れない",
 	YoursUntil: func(t time.Time) string {
 		return "あなたが発言したため " + clock(t) + " に自動返信を再開"
 	},
-	OnHoldWaiting: func(n int) string { return fmt.Sprintf("一時停止中、未返信 %d 件", n) },
 	Reasons: map[desk.Reason]string{
 		desk.ReasonQuota: "{AI} の利用枠を使い切ったため、作成していません", desk.ReasonModel: "{AI} の今のモデルが使えないため、作成していません", desk.ReasonKey: "{AI} のキーがないため、作成していません。足りないものは設定で確認できます", desk.ReasonNet: "{AI} がサーバーに接続できないため、作成していません。ネットワークとプロキシを確認してください", desk.ReasonSignIn: "{AI} にログインしていないため、作成していません", desk.ReasonStart: "{AI} を起動できないため、作成していません", desk.ReasonOld: "{AI} が古く、制限付きで実行できません。先に更新してください",
 		desk.ReasonUnread: "画像かファイルです。ご確認ください", desk.ReasonChecks: "下書きが確認を通らず、未送信",
@@ -170,7 +169,7 @@ var ja = Text{
 	},
 	OpenSession: "セッションを開く", Reopen: "セッションを開き直す",
 	OpenChat: map[desk.App]string{desk.Lark: "Lark を開く", desk.WeChat: "WeChat を開く", desk.DingTalk: "DingTalk を開く", desk.Slack: "Slack を開く", desk.Telegram: "Telegram を開く", desk.WhatsApp: "WhatsApp を開く"},
-	Resume:   "再開", TurnOff: "対応を終了", Leave: "担当を終了…", Cover: "対応",
+	Resume:   "再開", Leave: "担当を終了…", Cover: "対応",
 
 	Review:      "先に見せて",
 	TrustPerson: "この人を信頼する",
@@ -295,7 +294,7 @@ var ja = Text{
 	Done: map[desk.Verb]func(string) string{desk.HandOver: named("「%s」を別のセッションに渡しました"),
 		desk.Open: named("「%s」を開きました"), desk.Close: named("「%s」を閉じました。いつでも開き直せます"),
 		desk.Agree: fixed("承認しました。セッションが続けます"), desk.Refuse: fixed("実行しないよう伝えました"), desk.NoticeTest: fixed(notifyJa.Tried), desk.MarkDone: fixed(dailyJa.Finished), desk.MarkOpen: fixed(dailyJa.NotFinished), desk.Reply: fixed(calmJa.Told), desk.Later: fixed("明日の朝 9 時にもう一度確認します"),
-		desk.Cover: named("「%s」の対応を始めました"), desk.Hold: named("「%s」を一時停止しました"), desk.TurnOff: named("「%s」の対応を終了しました"), desk.Leave: named("「%s」の担当を終了しました"),
+		desk.Cover: named("「%s」の対応を始めました"), desk.Hold: named("「%s」をオフにしました。AI は入れません"), desk.Admit: named("AI が「%s」に入れるようになりました"), desk.Leave: named("「%s」の担当を終了しました"),
 		desk.PickFor: fixed("相手に返信しました"), desk.SayFor: fixed("相手に返信しました"), desk.DropFor: fixed("片付けました。返信はしていません"),
 		desk.HandSend: fixed("引き継ぎメモを送りました"), desk.HandMake: fixed("作り直しています"),
 		desk.SetAway: fixed("休暇を設定しました"), desk.EndAbsence: fixed("復帰を記録しました"), desk.EndAway: fixed("休暇を終えました"), desk.Unsettle: fixed("却下に変えました。セッションに伝えます"), desk.SeenAway: fixed("片付けました"),
