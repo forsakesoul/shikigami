@@ -73,6 +73,7 @@ type Text struct {
 	Voice     Voice
 	Stats     Stats
 	Problems  Problems
+	Heard     Heard
 
 	// Pages.
 	Home, Chats, People, Settings string

@@ -123,6 +123,8 @@ func (m *Model) duty(x desk.Todo) {
 		ink, icon = toneWait, icons.CircleAlert
 	case x.Held != "":
 		ink = toneQuiet
+	case x.Source == "heard":
+		icon = icons.Users
 	}
 	reads := func() bool { o := m.todos().Open; return o != nil && o.ID == x.ID }
 	press := func(label string, icon *ui.SVG, k look, do desk.Verb) {

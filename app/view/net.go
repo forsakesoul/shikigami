@@ -38,15 +38,16 @@ var circles = []desk.Circle{"", desk.Work, desk.Life, desk.Fans}
 // webbing is what the page of people keeps while it shows.
 type webbing struct {
 	*Model
-	circle *ui.Signal[int]
-	query  *ui.Signal[string]
-	chosen *ui.Signal[string]          // the ID of the person whose card shows
-	picked *ui.Signal[map[string]bool] // by ID, to change together
-	edit   *ui.Signal[string]          // the part that is being written: key|what
-	unseen *ui.Signal[int]             // who found no room in the graph
-	worker *ui.Signal[string]          // the session whose chats show; none: those of the person
-	rows   *ui.Signal[int]             // 1: the sessions as a list
-	toLeft bool                        // the list opens at who left the company
+	circle  *ui.Signal[int]
+	query   *ui.Signal[string]
+	chosen  *ui.Signal[string]          // the ID of the person whose card shows
+	picked  *ui.Signal[map[string]bool] // by ID, to change together
+	edit    *ui.Signal[string]          // the part that is being written: key|what
+	unseen  *ui.Signal[int]             // who found no room in the graph
+	worker  *ui.Signal[string]          // the session whose chats show; none: those of the person
+	rows    *ui.Signal[int]             // 1: the sessions as a list
+	toLeft  bool                        // the list opens at who left the company
+	toHeard bool                        // or at those only heard about
 	// other has who was found by another name, with what was looked for.
 	other *ui.Signal[map[string]string]
 }
@@ -60,7 +61,7 @@ type told struct {
 }
 
 func (m *Model) net() {
-	w := &webbing{m, ui.NewSignal(0), ui.NewSignal(""), ui.NewSignal(m.openCard), ui.NewSignalFunc(map[string]bool{}, nil), ui.NewSignal(""), ui.NewSignal(0), ui.NewSignal(ui.Untrack(m.busiest)), ui.NewSignal(0), false, ui.NewSignalFunc(map[string]string(nil), nil)}
+	w := &webbing{m, ui.NewSignal(0), ui.NewSignal(""), ui.NewSignal(m.openCard), ui.NewSignalFunc(map[string]bool{}, nil), ui.NewSignal(""), ui.NewSignal(0), ui.NewSignal(ui.Untrack(m.busiest)), ui.NewSignal(0), false, false, ui.NewSignalFunc(map[string]string(nil), nil)}
 	w.findOthers()
 	m.openCard = ""
 	m.told.Set(told{})
@@ -69,6 +70,7 @@ func (m *Model) net() {
 			w.header()
 			sheet(func() {
 				w.sources()
+				w.heardFrom()
 				m.tagRules()
 			})
 			return
@@ -100,7 +102,7 @@ func (m *Model) net() {
 					}
 					switch tab {
 					case 1:
-						ui.Show(func() bool { return len(w.shown()) > 0 }, w.list, none)
+						ui.Show(func() bool { return len(w.shown())+len(w.hearsay()) > 0 }, w.list, none)
 					case 2:
 						ui.Show(func() bool { return len(w.shown()) > 0 }, w.org, none)
 					default:
@@ -117,6 +119,9 @@ func (m *Model) net() {
 			}
 			ui.DynamicOn(func() side {
 				id, wide := w.person(w.chosen.Get()).ID, size.Get().Width
+				if h, ok := strings.CutPrefix(w.chosen.Get(), heardMark); ok && w.heardOne(h).ID != "" {
+					id = heardMark + h
+				}
 				x := side{id, wide < 780}
 				if session := w.worker.Get(); m.peopleTab.Get() == 3 && session != "" {
 					if x.id = "session " + session; x.narrow && !strings.HasPrefix(w.edit.Get(), "matter|") {
@@ -142,6 +147,8 @@ func (m *Model) net() {
 						ui.Column().Style(s.Width(s.Fill), s.Padding(20, 20, 28, 20)).Children(func() {
 							if id, ok := strings.CutPrefix(x.id, "session "); ok {
 								w.workerCard(id, x.narrow)
+							} else if id, ok := strings.CutPrefix(x.id, heardMark); ok {
+								w.heardCard(id)
 							} else if x.id != "" {
 								w.card(x.id)
 							} else {

@@ -99,6 +99,9 @@ func (w *webbing) graph() {
 					fmt.Fprint(&b, x.Key, p.To, p.Sure, ";")
 				}
 			}
+			for _, h := range w.web().Heard {
+				fmt.Fprint(&b, h.ID, h.Name, h.Is, h.Circle, h.Via, ";")
+			}
 			return b.String()
 		}, func(key string) {
 			if key != "" {
@@ -126,6 +129,9 @@ func (w *webbing) drawn(width, height float32) {
 		}
 		return w.ringName(ring, n)
 	})
+	var moons []outer
+	heard := 0
+	ui.Untrack(func() bool { moons, heard = w.moons(&c); return true })
 	up := tied(n.People, n.Me)
 	at := map[string]int{}
 	for i, x := range c.spots {
@@ -218,6 +224,20 @@ func (w *webbing) drawn(width, height float32) {
 				chat(x, false)
 			}
 		}
+		for _, x := range moons {
+			ink := s.Color(gray)
+			if f != "" && f != x.by && w.chosen.Peek() != heardMark+x.id {
+				ink = ink.Alpha(.3)
+			}
+			dx, dy := x.x-x.from.x, x.y-x.from.y
+			long := float32(math.Hypot(float64(dx), float64(dy)))
+			who := c.spots[at[x.by]]
+			a, b := (long-x.r-1)/long, who.r/long
+			if who.up == (dy < 0) && math.Abs(float64(dx)) < math.Abs(float64(dy)) { // under the name
+				b = min(a, (who.r+3+nameHigh)*long/float32(math.Abs(float64(dy)))/long)
+			}
+			draw([]pt{{x.from.x + dx*b, x.from.y + dy*b}, {x.from.x + dx*a, x.from.y + dy*a}}, 1.3, ink, true, false)
+		}
 		done := map[tie]bool{}
 		for _, id := range []string{f, h} {
 			i, ok := at[id]
@@ -278,6 +298,26 @@ func (w *webbing) drawn(width, height float32) {
 		Children(func() { w.portrait("me", w.T.Net.Me, false, meR*2) })
 	for _, x := range c.spots {
 		w.node(x, circle, func() bool { return bright(x.k.ID) }, over)
+	}
+	for _, x := range moons {
+		w.moonNode(x, func() bool {
+			if w.query.Get() != "" {
+				return slices.ContainsFunc(w.hearsay(), func(h desk.Heard) bool { return h.ID == x.id })
+			}
+			return w.chosen.Get() == heardMark+x.id || bright(x.by)
+		})
+	}
+	if heard > 0 {
+		text, low := w.T.Heard.Count(heard), float32(14)
+		if ui.Untrack(w.leavers) > 0 {
+			low += 42
+		}
+		ui.ButtonBase().Label(text).OnClick(func() {
+			w.toHeard = true
+			w.peopleTab.Set(1)
+		}).Style(s.Position(s.Absolute), s.Right(14), s.Bottom(low), s.Height(34), s.Padding(0, 16), s.Radius(17), s.BorderWidth(1), s.BorderStyle(s.Dashed), s.BorderColor(s.Palette.BorderStrong), s.Background(paper)).Children(func() {
+			ui.Text(text).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(gray), s.NoWrap(true))
+		})
 	}
 	w.unseen.Set(c.left)
 }

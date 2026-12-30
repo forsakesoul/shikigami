@@ -72,6 +72,7 @@ import { keyOf } from "./people.ts";
 import { leaveRound, leaves } from "./away.ts";
 import { forget, hereNow, lookUp } from "./free.ts";
 import { background, behindOf, careOf, facts, nearHere, knowStatus, larkReader, learn, projectNames, projectOf, projects, reviewed } from "./know.ts";
+import { heardHere } from "../heard.ts";
 import { notesDir, recalled, settleReleases, strays, type Recalled } from "./memory.ts";
 import { passesChatCheck, slopHits } from "../../chat-check.ts";
 import { draftStyle, draftVoice } from "../../reply-style.ts";
@@ -1495,7 +1496,7 @@ export class Desk {
     }
   }
   /** What a draft may know of the people it is for. */
-  knows(_t: Target, writers: ReadonlySet<string>, about: string, at = now()): string { return background(this, writers, at, about) + hereNow(this, _t, about, writers, at); }
+  knows(t: Target, writers: ReadonlySet<string>, about: string, at = now()): string { return background(this, writers, at, about) + hereNow(this, t, about, writers, at) + heardHere(this, "lark", t, about, at); }
   /** Who has left, as far as this chat may know it: a reply sends nobody to them. */
   left(_t: Pick<Target, "chat" | "peer">): Absent[] { return absent(this.db); }
   /** What must not be written to somebody: what the user calls them only when speaking to others. */

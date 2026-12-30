@@ -98,6 +98,7 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 	x.Counted.State, x.Counted.Often = "done", 8
 	x.Nicks = []desk.Nick{{Text: w["nick"], Who: []string{"p7", "o1"}}}
 	portraits(x)
+	x.Heard = heard(now, lang)
 	ago := func(m int) time.Time { return now.Add(-time.Duration(m) * time.Minute) }
 	x.Web = desk.Web{Sessions: []desk.Worker{
 		{ID: "s1", Name: n["s1"], Project: "ledger", Open: true, Busy: true, CanOpen: true, Code: "ledger-a9", Doing: n["do1"], Last: ago(1)},
@@ -311,6 +312,8 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 		if d.s.Asks = slices.DeleteFunc(slices.Clone(d.s.Asks), func(y desk.Ask) bool { return y.ID == a.ID }); len(d.s.Asks) == n {
 			return got, errGone
 		}
+	case desk.NoteHeard:
+		return got, noteHeard(x, a)
 	case desk.NoteLearn:
 		_, side := at(a.ID)
 		if side == nil || side.Learn == nil {
