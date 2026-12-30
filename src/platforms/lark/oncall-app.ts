@@ -1007,8 +1007,8 @@ export class AppSession {
     const lark = this.desk;
     if (!lark.isSetUp()) throw new Refused("gone", "On-call is not set up");
     // The rest is about people and messages in Lark.
-    if (!lark.plan() && ((["trustall", "distrustall", "learn", "readnow"] as Verb[]).includes(w.do) || (w.do === "delegate" && this.decider(w.id).desk === lark))) throw new Refused("gone", "Lark is not connected");
-    if (all.length === 0 && (["pause", "resume", "trial", "live"] as Verb[]).includes(w.do)) throw new Refused("gone", "No chat app is connected");
+    if (!lark.plan() && ((["trustall", "distrustall"] as Verb[]).includes(w.do) || (w.do === "delegate" && this.decider(w.id).desk === lark))) throw new Refused("gone", "Lark is not connected");
+    if (all.length === 0 && (["pause", "resume", "trial", "live", "learn", "readnow"] as Verb[]).includes(w.do)) throw new Refused("gone", "No chat app is connected");
     const each = (act: Act, which: (d: Desk) => boolean) => ({ parts: all.filter(which).map((desk) => ({ desk, act: { ...act } as Act })) });
     const paused = (d: Desk) => !!d.get<Paused | null>("paused");
     switch (w.do) {

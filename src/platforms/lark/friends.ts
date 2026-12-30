@@ -46,6 +46,13 @@ export function asked(desk: Desk, now: number): void { const n = asks(desk, now)
 const KIN = /(?<![学师])[哥姐弟妹]|妈|爸|父|母|爷|奶奶|外公|外婆|姥|老公|老婆|妻|丈夫|爱人|儿子|女儿|舅|姨|叔|伯|姑|家人|亲戚|表[兄亲]|堂[兄亲]|家族|兄|姉|息子|娘|夫|祖[父母]|\b(?:mother|mom|mum|father|dad|parent|sister|brother|wife|husband|son|daughter|uncle|aunt|cousin|grand\w+|family|madre|mamá|padre|papá|herman[oa]|espos[oa]|marido|hij[oa]|tí[oa]|prim[oa]|abuel[oa]|familia)\b/iu, OTHERS = /同学|朋友|同事|老师|客户|哥们|兄弟|大夫|医生|老板|房东|friend|classmate|colleague|amig[oa]/iu;
 const family = (relation: string): boolean => KIN.test(relation) && !OTHERS.test(relation);
 const isKin = (desk: Desk, key: string): boolean => apart(desk.db).some((n) => n.key === key && n.what === "relation" && family(n.text));
+const CLOSE = /朋友|同学|闺蜜|哥们|对象|恋人|friend|classmate|\bdate\b|友[人達だ]|同級生|恋人|amig[oa]|novi[oa]|compañer[oa] de (?:clase|piso)/iu;
+/** Is this somebody of the user's private life? In an app for private life nobody has to be: family, friends and whomever the user put there are. */
+export function personal(desk: Desk, k: string): boolean {
+  const moved = desk.get<Record<string, string> | null>("circles")?.[k];
+  if (moved !== undefined) return moved !== "work";
+  return friend(desk, k)?.kin === true || apart(desk.db).some((n) => n.key === k && n.what === "relation" && (family(n.text) || CLOSE.test(n.text)));
+}
 const READ = ["relation", "city", "met", "about", "tone", "call"] as const satisfies readonly ApartWhat[];
 
 const dayText = (ms: number): string => { const d = new Date(ms); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-"); };

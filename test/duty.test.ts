@@ -6,7 +6,7 @@ import { perform, type Act, type Panel } from "../src/platforms/lark/oncall-cont
 import { screen } from "../src/platforms/lark/oncall-screen.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import type { Locale } from "../src/platforms/lark/oncall-view.ts";
-import { areaOf, mentions, phrase } from "../src/platforms/lark/duty.ts";
+import { areaOf, mentions, phrase, unphrase } from "../src/platforms/lark/duty.ts";
 import { amend, apply, background, concerned, facts, forget, judge, know, learnPrompt, projectNames, projects, sameProject, type Fact, type Learning } from "../src/platforms/lark/know.ts";
 import { partyNoteText } from "../src/platforms/lark/party/cli.ts";
 import { joinParty, partyBatchNote, pollParty, type PartyMember } from "../src/platforms/lark/party/party.ts";
@@ -36,6 +36,13 @@ const find = (text: string) => facts(desk).find((f) => phrase(f, "zh") === text)
 const asked = async (...args: string[]) => { await know(desk, args); return JSON.parse(out.at(-1)!) as { confirmed: Record<string, string>[]; guesses: Record<string, string>[]; projects?: string[] }; };
 const view = (panel?: Panel, lang: Locale = "zh") => screen(desk.status(), lang, { icon: () => undefined, pane: () => undefined, names: new Map(), panel });
 const press = async (panel: Panel | undefined, match: (a: Act) => boolean) => perform(desk, view(panel).buttons.flatMap((b) => (b.target.kind === "act" ? [b.target.act] : [])).find(match)!, panel);
+
+test("a phrase that the user changed goes back into its parts", () => {
+  const was = { project: "Shop", area: "backend", text: "" };
+  expect(unphrase("商城 · 前端 · 退款（到五月）", was)).toEqual({ project: "商城", area: "前端", module: "退款", text: "到五月" });
+  expect(unphrase("Till", was)).toEqual({ project: "Till", area: "", module: "", text: "" });
+  expect(unphrase("answers for stock (all)", { text: "answers for stock" })).toEqual({ project: "", area: "", module: "", text: "answers for stock (all)" });
+});
 
 test("a reading gives the parts; areas and projects under other names stay one", () => {
   guess("p2", "Shop", "后端开发", "login", "接口设计");

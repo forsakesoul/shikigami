@@ -3,8 +3,8 @@
 import { randomUUID } from "node:crypto";
 import { CARES, cardOf, denyBoss, denyNick, ME, nickAnswered, nickAsks, setTrait, TONES, traitsIn, WHATS, type What } from "./card.ts";
 import { meant, namings, PLAIN } from "./names.ts";
-import { clean, key, phrase, projectKey } from "./duty.ts";
-import { facts, heir, reach, setTag, usable, type Fact } from "./know.ts";
+import { clean, key, phrase, projectKey, unphrase } from "./duty.ts";
+import { amend, facts, heir, judge, reach, setTag, usable, type Fact } from "./know.ts";
 import { dayFound, leftIn, loose, type Gone } from "./left.ts";
 import { befriend, friend, friends } from "./friends.ts";
 import { progress } from "./sweep.ts";
@@ -17,12 +17,12 @@ import { org, rank, type Node, type Org } from "./org.ts";
 import type { Desk } from "./oncall.ts";
 import { setMark, undoMark, type MarkChange } from "../../mark.ts";
 import { setChatMark, shownMarks } from "./mark.ts";
-import { CHAT_APPS, localeOf, type Locale } from "../../i18n.ts";
+import { CHAT_APPS, LOCALES, localeOf, type Locale } from "../../i18n.ts";
 
 /** Somebody the app knows of from elsewhere, such as a covered chat. */
 export interface Contact { key: string; app: AppName; name: string; /** Where their picture is, if that is known. */ face?: string }
 interface Part { what: string; text: string; sure: boolean; by: string; to?: string; /** Other values that were found. */ also?: string[] }
-interface Side { circle: Circle; app: AppName; key: string; name: string; parts: Part[]; duties: { text: string; sure: boolean }[]; tags: { id: string; text: string; sure: boolean }[]; /** Only for WeChat, where it can be read. */ learn?: { on: boolean; last?: string }; /** Whether what an AI sends them is marked, where the user set it for them. */ mark?: "on" | "off" }
+interface Side { circle: Circle; app: AppName; key: string; name: string; parts: Part[]; duties: { id: string; text: string; sure: boolean }[]; tags: { id: string; text: string; sure: boolean }[]; /** Only for WeChat, where it can be read. */ learn?: { on: boolean; last?: string }; /** Whether what an AI sends them is marked, where the user set it for them. */ mark?: "on" | "off" }
 export interface Shown { id: string; name: string; /** For apps before 0.9. */ degree: 1 | 2; /** How much the user talks to them; missing while that is not counted. */ talk?: Spoken; /** Groups with both of them. */ groups?: number; /** Groups beside Lark in which they talk with the user. */ rooms?: { chat: string; name: string }[]; /** Known only from there: the user can have them left out. */ drop?: true; sides: Side[]; accounts: { key: string; app: AppName; name: string; by: string }[]; /** Higher for who leads more. */ lead?: number; /** The day it was found out that they left the company; not the day they left. */ left?: string; /** On leave, the first and the last day. */ away?: { from: string; to: string; now: boolean }; /** What they were responsible for and nobody is now, and who may have it. */ loose?: { ids: string[]; to: string[] } }
 const MOST = 400;
 const direct: Record<Locale, string> = { zh: "私聊", en: "Direct chat", ja: "個人チャット", es: "Chat directo" };
@@ -85,7 +85,7 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
         // Heard on one day only: shown, and not used yet.
         return c[w] ? [{ what: w, text: c[w].text, sure: c[w].sure, by: c[w].by, ...(c[w].to ? { to: c[w].to } : {}), ...more }] : once ? [{ what: w, text: once.text, sure: false, by: "once", ...more }] : [];
       }) : notes.filter((n) => n.key === k).map((n) => ({ what: n.what, text: n.text, sure: n.by !== "read", by: n.by ?? "said" }))), ...(pron ? [{ what: "pron", text: pron.text, sure: pron.by === "said", by: pron.by }] : []), ...fromGroup(k)],
-      duties: use.filter(({ f }) => f.who === k && f.kind === "role").map(({ f, sure }) => ({ text: phrase(f, lang), sure })),
+      duties: use.filter(({ f }) => f.who === k && f.kind === "role").map(({ f, sure }) => ({ id: f.id, text: phrase(f, lang), sure })),
       tags: list.filter((f) => f.who === k && f.kind === "tag" && (f.state === "yes" || f.state === "guess")).map((f) => ({ id: f.id, text: f.text, sure: f.state === "yes" })) };
   };
   const done = new Set<string>(), people: Shown[] = [];
@@ -188,6 +188,7 @@ export class People {
   }
   /** One part, for one or several people: all of them or none. */
   set(keys: readonly string[], what: string, text: string, boss?: string) {
+    if (what === "duty") return this.change(() => { for (const id of keys) this.duty(id, text); });
     const was = what === "boss" ? this.guesses() : undefined;
     return this.change(() => {
       for (const k of keys) {
@@ -196,6 +197,13 @@ export class People {
         if (g !== undefined && g !== boss) this.deny(k, g);
       }
     });
+  }
+  /** What somebody takes care of: as it stands it is right, without text it is wrong, and anything else is what the user makes of it. */
+  private duty(id: string, text: string): void {
+    const f = facts(this.desk).find((x) => x.id === id && x.kind === "role" && (x.state === "yes" || x.state === "guess"));
+    if (!f) throw Error("No such duty: " + id);
+    if (text === "" || LOCALES.some((l) => clean(text) === clean(phrase(f, l)))) judge(this.desk, id, text !== "", this.now());
+    else amend(this.desk, id, unphrase(text, f), this.now());
   }
   /** The answer to a guess about several: these report there, and those do not. */
   settle(yes: readonly string[], no: readonly string[], boss: string) {

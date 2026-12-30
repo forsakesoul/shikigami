@@ -216,9 +216,17 @@ func TestChatSession(t *testing.T) {
 	if b.tt.Click(w.OpenSession+" "+b.m.chatOf("c1").Name) == nil {
 		t.Error("on-call itself answers there, and yet it leads to a session")
 	}
+	// Nobody wrote there yet: a session can be had all the same.
+	b.click(w.NewSession + " " + b.m.chatOf("c6").Name)
+	if b.tt.Click(w.NewSession+" "+c.Name) == nil {
+		t.Error("offers a second session")
+	}
 	onPhone = true
 	t.Cleanup(func() { onPhone = false })
 	b = open(t, demo.Normal, pageChats)
+	if b.tt.Click(w.NewSession+" "+b.m.chatOf("c6").Name) == nil {
+		t.Error("a phone cannot show the new session")
+	}
 	b.has(b.m.under(c))
 	if b.tt.Click(w.OpenSession+" "+c.Name) == nil {
 		t.Error("a phone cannot show a session")

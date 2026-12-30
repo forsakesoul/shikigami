@@ -88,8 +88,8 @@ func (m *Model) net() {
 				ui.Show(func() bool { return w.strangers() && w.peopleTab.Get() != 3 }, func() {
 					ui.Column().Style(s.Padding(2, 20, 12, 20), s.NoShrink(true)).Children(w.meet)
 				})
-				ui.Show(func() bool { return !onPhone && w.noLark() && w.peopleTab.Get() != 3 }, func() {
-					ui.Column().Style(s.Padding(2, 20, 12, 20), s.NoShrink(true)).Children(func() { w.needsLark(w.T.Apps.Who, w.T.Apps.WhoSub) })
+				ui.Show(func() bool { return !onPhone && w.appless() && w.peopleTab.Get() != 3 }, func() {
+					ui.Column().Style(s.Padding(2, 20, 12, 20), s.NoShrink(true)).Children(w.needsApp)
 				})
 				ui.Show(func() bool { return len(apps) > 0 && w.peopleTab.Get() != 3 }, func() { w.others(apps) })
 				w.asks()

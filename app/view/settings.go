@@ -75,7 +75,7 @@ func (m *Model) settings() {
 			setting(t.KeepLearning, func() string {
 				l := at().Learning
 				switch {
-				case m.noLark():
+				case m.appless():
 					return t.Apps.LearnOnly
 				case !l.On:
 					return t.LearnOff
@@ -86,7 +86,7 @@ func (m *Model) settings() {
 				}
 				return t.Learned(m.ago(l.Last)())
 			}, func() {
-				ui.Show(func() bool { return !m.noLark() }, func() {
+				ui.Show(func() bool { return !m.appless() }, func() {
 					m.toggle(t.KeepLearning, func() bool { return at().Learning.On }, m.pair(desk.Learn, desk.StopRead, desk.Lark))
 				})
 			})

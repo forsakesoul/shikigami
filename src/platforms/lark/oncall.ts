@@ -73,7 +73,8 @@ import { keyOf } from "./people.ts";
 import { leaveRound, leaves } from "./away.ts";
 import { forget, hereNow, lookUp } from "./free.ts";
 import { lookAtDoors } from "./room.ts";
-import { background, behindOf, careOf, facts, nearHere, knowStatus, larkReader, learn, projectNames, projectOf, projects, reviewed } from "./know.ts";
+import { everyReader } from "./beside.ts";
+import { background, behindOf, careOf, facts, nearHere, knowStatus, learn, projectNames, projectOf, projects, reviewed } from "./know.ts";
 import { heardHere } from "../heard.ts";
 import { notesDir, recalled, settleReleases, strays, type Recalled } from "./memory.ts";
 import { passesChatCheck, slopHits } from "../../chat-check.ts";
@@ -2182,7 +2183,7 @@ export class Desk {
     void monitor().catch(() => process.exit(1));
     // Beside the answers and never in their way: one chat at a time, and a failure only waits for the next look.
     void (async () => {
-      const reader = larkReader(this);
+      const reader = everyReader(this);
       while (!this.stopping) { try { await learn(this, reader); } catch { await Bun.sleep(60_000); } await Bun.sleep(5000); }
     })();
     // How often the user talks to whom. After a failure it goes on from there.
