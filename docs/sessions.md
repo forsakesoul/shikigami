@@ -27,6 +27,8 @@ Sessions that stand at a permission prompt or a question of the agent come first
 | Is that of a covered chat, and you give the chat's name: `shikigami open Owen` | It goes to the chat's session, or opens one if there is none. Only in your own terminal; a session cannot do this. |
 | Was started in a directory that is gone, such as a deleted worktree | Nothing opens, and you are told which directory it was. |
 
+A **new** session for a task, such as **Try it** on the page of tools, a mail for the AI, or a chat that is handed to a session of its own, opens in Rex. Without Rex, on a Mac, it opens by the same rule as a closed session that was never seen in a terminal: beside your last one, in Terminal, iTerm or Ghostty. There is no setting for it. Codex is opened by ocs, which knows Terminal and iTerm.
+
 A session starts with the options it had before, if Shikigami saw it running. If it did not, the session gets the usual options and you are told so. If one of its options is not known to this version, nothing opens until you add `--plain` for the usual options.
 
 With `--behind` it opens in the background and your screen stays as it is; agents use this.

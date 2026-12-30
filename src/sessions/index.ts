@@ -1,6 +1,7 @@
 // Go back to a session on this Mac: to its tab when it runs, else as the same conversation in a new tab of its
 // project. `shikigami sessions`, `shikigami open` and the Mac app use it (docs/sessions.md). How a tab in Rex is found
 // and a session opened again is shared with on-call.
+import { randomUUID } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { setPriority } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -189,15 +190,19 @@ export class Sessions {
     }) ?? []);
   }
 
+  /** Notes in which terminal they run: closed ones open there again, and new ones where the last of them ran. */
+  private noteTerminals(live: Running[]): void {
+    for (const l of live) if (TERMINALS.includes(l.host) && !l.block && this.within.get(l.id) !== l.pid) { this.within.set(l.id, l.pid); this.history.ran(l.id, l.host); }
+  }
   /** Looks at what Rex calls the tabs now, so that sessions go by the names the user sees. */
-  async tabs(): Promise<void> { let live: Running[]; try { live = running(this.deps); } catch { return; } await this.names(live); }
+  async tabs(): Promise<void> { let live: Running[]; try { live = running(this.deps); } catch { return; } this.noteTerminals(live); await this.names(live); }
 
   /** `most`: only so many come with all that is known of them; `more` counts the others. */
   async list(query = "", all = false, most = Infinity): Promise<{ items: Shown[]; hidden: number; more: number; reading: boolean; /** Some transcripts could not be looked at: what is shown of them may be old. */ old: boolean }> {
     let live: Running[] = [];
     try { live = running(this.deps); } catch { /* shown as closed; opening looks again */ }
     // How one was started, and in which program, can only be seen while it runs.
-    for (const l of live) if (TERMINALS.includes(l.host) && !l.block && this.within.get(l.id) !== l.pid) { this.within.set(l.id, l.pid); this.history.ran(l.id, l.host); }
+    this.noteTerminals(live);
     for (const l of live) if (l.agent === "claude" && l.put === undefined && this.seen.get(l.id) !== l.pid) { this.seen.set(l.id, l.pid); const s = await this.deps.start(l.pid); if (s?.id === l.id) this.history.remember(l.id, s.cwd, s.args); }
     await this.names(live);
     const chats = follows(this.deps.env), by = new Map(live.map((l) => [l.id, l]));
@@ -316,6 +321,23 @@ export class Sessions {
     let where: string | null = null;
     await this.terminal({ id, title }, command, dir, (at) => { where = at; });
     return where;
+  }
+
+  /** The terminal of the Mac that the user's sessions run in. Undefined while Rex runs, which comes first, and on other systems. */
+  async place(): Promise<string | undefined> {
+    if (!this.deps.mac || (this.deps.has("rex") && (await this.deps.run("rex", "ls", "--autostart=false")) !== null)) return undefined;
+    try {
+      const live = running(this.deps);
+      this.history.glance();
+      const last = new Map(this.history.list().map((p) => [p.id, p.last]));
+      this.noteTerminals(live.sort((a, b) => (last.get(a.id) ?? 0) - (last.get(b.id) ?? 0))); // the one used last is noted last
+    } catch { /* what was seen before will do */ }
+    return this.history.terminal() ?? "Terminal";
+  }
+  /** A new session of Claude Code with a task, there. Its address, or null when none opened. */
+  async begin(title: string, task: string, dir: string): Promise<string | null> {
+    const id = randomUUID();
+    return (await this.start(id, title, ["claude", "--session-id", id, "--", task], dir)) === null ? null : sessionAddress("claude", id);
   }
 
   /** Without Rex: the program it ran in before, else a new window of a tmux someone looks at, else the program used last, else the Mac's own terminal. */
