@@ -5,6 +5,7 @@
 import { randomUUID } from "node:crypto";
 import type { Paused } from "./oncall-controls.ts";
 import type { Plan, Target } from "./oncall-policy.ts";
+import { outOfQuota, type Reason } from "./oncall-view.ts";
 import type { Desk } from "./oncall.ts";
 import { textHash } from "./sent-log.ts";
 
@@ -17,6 +18,7 @@ const FLYING_MS = 120_000;
 /** For the ID of the other person in a direct chat. */
 const PEER_MS = 30 * 86_400_000;
 const OPEN = ["discovered", "queued", "drafting", "waiting", "changed", "sending", "unread", "handoff"], ROOMS = 60, IDS = 20;
+const open = (r: { status: string; why?: Reason }): boolean => OPEN.includes(r.status) || outOfQuota(r);
 
 type Chat = Pick<Target, "chat" | "name" | "scope" | "in" | "peer">;
 type Room = Chat & { since: number; said: string[] };
@@ -73,8 +75,8 @@ export function reachNow(desk: Desk): Reach | undefined {
 function cover(desk: Desk, now: number): Cover {
   const chat = plain(desk), floor = now - BACK_MS;
   // One that is not open was seen to at that time: nothing older in it is answered again.
-  const rooms = desk.rooms().filter((r) => !r.target.assignment && (OPEN.includes(r.status) || r.at > floor)).sort((a, b) => b.at - a.at).slice(0, ROOMS)
-    .map((r) => ({ ...chat(r.target), since: OPEN.includes(r.status) ? floor : r.at, said: said(desk, r.target.chat) }));
+  const rooms = desk.rooms().filter((r) => !r.target.assignment && (open(r) || r.at > floor)).sort((a, b) => b.at - a.at).slice(0, ROOMS)
+    .map((r) => ({ ...chat(r.target), since: open(r) ? floor : r.at, said: said(desk, r.target.chat) }));
   return { ...reach(desk), from: floor, rooms, took: took(desk) };
 }
 

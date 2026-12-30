@@ -24,6 +24,7 @@ import {
   language,
   coverage,
   render,
+  outOfQuota,
   reasons,
   routes,
   type Reason,
@@ -163,7 +164,6 @@ const writtenAt = (m: LarkMessage): number => {
 const AGAIN_MS = 15_000, AGAIN_FOR_MS = 30 * 60_000;
 /** With the AI allowance used up, the same message is tried again this often, as long as an answer would not come late. A new one is tried at once. */
 const QUOTA_MS = 10 * 60_000, QUOTA_SAID_MS = 86_400_000;
-const outOfQuota = (r: { status: string; why?: Reason }): boolean => r.status === "review" && r.why === "quota";
 /** Messages before the new ones that a first draft gets to see. */
 const EARLIER = 10, EARLIER_MS = 7 * 86_400_000;
 /** How long the rounds go by the last look at who is logged in. */
