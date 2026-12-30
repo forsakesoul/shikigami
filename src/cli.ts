@@ -17,7 +17,7 @@ import { cmdVoice } from "./voice-cli.ts";
 import { keepTools } from "./tools.ts";
 import { cmdReport, reportMessages, reportNotice } from "./report.ts";
 import { selfCommand } from "./idle.ts";
-import { cmdApp, offerApp } from "./mac-app.ts";
+import { bringApp, cmdApp, offerApp } from "./mac-app.ts";
 import { spawnDetached } from "./detach.ts";
 import { cmdSessions } from "./sessions/index.ts";
 import { cmdPutAway, keep, PUT_AWAY_COMMAND } from "./sessions/put-away.ts";
@@ -116,6 +116,7 @@ async function main() {
       },
       detectLang(),
     );
+    if (!process.exitCode) bringApp([cmd!, ...args]);
     return;
   }
   if (!TASKS.has(cmd)) throw Error(text[detectLang()].unknown(cmd) + "\nshikigami --help");
