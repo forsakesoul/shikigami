@@ -4,7 +4,7 @@ import { beforeEach, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { CHATS, checked } from "../stats/fields.ts";
-import { privacyEn, privacyEs, privacyJa, privacyZh } from "../site/privacy.ts";
+import { privacyEn, privacyEs, privacyJa, privacyKo, privacyZh } from "../site/privacy.ts";
 import { CHAT_APPS, LOCALES } from "../src/i18n.ts";
 import { ADDRESS, agree, allowed, ASKED, banned, cmdStats, counts, due, explain, inPerson, inSession, keepCounted, letter, ownBan, readState, refuse, sendDaily, SINCE, statePath, view, words } from "../src/stats.ts";
 import type { Env } from "../src/update-state.ts";
@@ -190,7 +190,7 @@ test("a person who says yes gets to read it", () => {
 });
 
 test("the privacy page says in every language how to see it, turn it off and block it", () => {
-  for (const p of [privacyZh, privacyEn, privacyJa, privacyEs]) {
+  for (const p of [privacyZh, privacyEn, privacyJa, privacyEs, privacyKo]) {
     const all = p.parts[0]![1].join("\n");
     for (const s of ["shikigami stats show", "shikigami stats off", "DO_NOT_TRACK", "SHIKIGAMI_NO_STATS", "~/.config/shikigami/no-stats", "/etc/shikigami/no-stats", "%ProgramData%\\Shikigami\\no-stats", "24", "30"]) expect(all).toContain(s);
     expect(p.parts.length).toBe(privacyZh.parts.length);
