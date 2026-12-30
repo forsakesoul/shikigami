@@ -75,6 +75,8 @@ export interface Message {
   sender?: { id?: string; name?: string; sender_type?: string };
   /** Id of the message this one quotes or replies to. */
   reply_to?: string | null;
+  /** Quotes nothing, and goes on from this one that a session of ours sent to its writer (Lark groups). */
+  goes_on_from?: string;
   thread_id?: string | null;
   /** Order of the message in its chat: larger is later. */
   message_position?: string | number;
