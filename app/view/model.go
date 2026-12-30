@@ -34,6 +34,7 @@ const (
 	pageMail     = "mail"
 	pageDouyin   = "douyin"
 	pageWeCom    = "wecom"
+	pageFront    = "front"
 	pagePeople   = "people"
 	pageDates    = "dates"
 	pageHandover = "handover"

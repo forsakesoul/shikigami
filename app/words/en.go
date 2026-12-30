@@ -71,6 +71,7 @@ var en = Text{
 	Open: "Open", OpenAgain: "Open again", Follows: named("follows “%s”"),
 	Douyin: douyinEn,
 	WeCom:  wecomEn,
+	Front:  frontEn,
 	Net:    netEn,
 	Round:  roundEn,
 	Board:  boardEn,

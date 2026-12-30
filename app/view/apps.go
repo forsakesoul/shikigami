@@ -56,6 +56,9 @@ func (m *Model) appSection() {
 // listed is the chat apps in the order of the user's language.
 func (m *Model) listed(wecom bool) []desk.Connection {
 	place := func(c desk.Connection) int {
+		if c.App == desk.FrontBot { // below the user's own account
+			c.App = desk.Telegram
+		}
 		if i := slices.Index(m.T.Apps.Order, c.App); i >= 0 {
 			return i
 		}
@@ -65,6 +68,9 @@ func (m *Model) listed(wecom bool) []desk.Connection {
 	all := slices.Clone(x.Apps)
 	if wecom && x.WeCom != nil {
 		all = append(all, desk.Connection{App: desk.WeCom})
+	}
+	if wecom && x.Front != nil {
+		all = append(all, desk.Connection{App: desk.FrontBot})
 	}
 	return slices.SortedStableFunc(slices.Values(all), func(a, b desk.Connection) int { return place(a) - place(b) })
 }
@@ -100,6 +106,10 @@ func (m *Model) appRows(r *risk, wecom bool) {
 			m.wecomRow()
 			return
 		}
+		if c.App == desk.FrontBot {
+			m.frontRow()
+			return
+		}
 		m.appRow(c.App, r)
 		if c.App == desk.WeChat {
 			m.askRisk(r)
@@ -109,6 +119,9 @@ func (m *Model) appRows(r *risk, wecom bool) {
 
 // appName is what the user calls it, with a word for one that is new.
 func (m *Model) appName(app desk.App) string {
+	if app == desk.FrontBot {
+		return m.T.Front.Bot + m.T.Apps.Beta
+	}
 	if _, _, ok := m.direct(app); ok {
 		return m.T.Net.Apps[string(app)] + m.T.Apps.Beta
 	}

@@ -63,6 +63,7 @@ var es = Text{
 	Open: "Abrir", OpenAgain: "Reabrir", Follows: named("sigue «%s»"),
 	Douyin: douyinEs,
 	WeCom:  wecomEs,
+	Front:  frontEs,
 	Net:    netEs,
 	Round:  roundEs,
 	Board:  boardEs,

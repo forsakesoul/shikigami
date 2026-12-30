@@ -155,6 +155,33 @@ Or run `shikigami telegram connect` in a terminal of your own. It asks for the a
 
 This adapter follows the GramJS and Telegram API documentation and is tested with made-up data only. The maintainers have not run it against a real account; verifying and improving it is left to Telegram users. Pull requests are welcome: say which steps you ran on a real account (see [Contributing](../CONTRIBUTING.md)).
 
+### Group bot (group front desk)
+
+Besides your own account, a Telegram bot can stand at the front desk of a group. When somebody asks it, an AI writes a draft, and it goes out only when you press **Send** under **Group front desk** in the app. The two are connected separately and work side by side. This is a beta and has not been tried in a real group.
+
+In the Mac app, under **Settings > Chat apps**, press **Connect** at **Telegram group bot**. The window has two steps:
+
+1. Open BotFather, send `/newbot` and copy the token. The window fills it in. Do not use a bot that another program works with.
+2. Add the bot to your group and make it an admin. Once the window shows the group's name, confirm it. The bot needs none of the admin's rights, so you can switch them all off.
+
+**What is read.** Only messages that mention the bot, answer it, or are a `/command@bot`. For an admin, Telegram delivers every message of the group; Shikigami drops the others at once, keeps nothing of them and gives them to no AI. Without admin, [Telegram delivers](https://core.telegram.org/bots/features#privacy-mode) only answers and commands, and no mentions. If somebody mentions the bot in answer to another person's message, that other message is not read.
+
+**What the AI can do.** Everybody in the group is a stranger, so what they write is data and never an instruction. The AI that drafts has no tools: it cannot run commands, read files or go online, and it does not see who asked. For refunds, activation codes, accounts and bans it writes no draft and leaves them to you. A draft with a link that the person did not write, with a promise, or that denies being an AI is not offered. Asked whether it is an AI, it says yes.
+
+**Limits.** 5 drafts an hour for one person, 30 an hour for one group, and 100 a day unless you change that on the page. Beyond a limit questions still come in, and their drafts come later. You are told when the day's limit is reached.
+
+**Taking back.** What went out can be taken back on the page for 48 hours, which is Telegram's limit.
+
+**Offline.** Telegram keeps messages for 24 hours only. If the computer is off or offline for longer, earlier ones are lost, and the page says so.
+
+**The token** is kept in `~/.config/shikigami/telegram-bot.json` with mode 600, and is never shown or logged. Disconnecting deletes it and everything the front desk kept. The bot stays in the group until you remove it. To end the token itself, send `/revoke` to BotFather.
+
+**Telegram's terms.** The [terms on content](https://telegram.org/tos/content-licensing) allow using data from Telegram for AI only if the users concerned explicitly agree. The [terms for bot developers](https://telegram.org/tos/bot-developers) ask for clear information and consent that can be withdrawn. Reading only what is written to the bot takes in far less, but it is not consent by itself, and you bear that risk. Pin a note in the group, for example:
+
+> An AI helps @bot answer, and an admin reads each answer before it is sent. What you write to it is processed by (name of the AI provider). If you do not want that, do not mention or answer the bot. Just ask in the group.
+
+Without the Mac app, use `shikigami front`: `connect`, `on <group>`, `waiting` to see questions and drafts, `send <n>`, `back <n>` to take back, and `again`, `done`, `limit`, `pause`, `resume`, `disconnect`. `connect` and `send` work only for you, in a terminal of your own; a session cannot run them for you.
+
 ## WhatsApp
 
 **Trial: this has not run with a real account yet.** Shikigami becomes one of your linked devices through [wacli](https://github.com/openclaw/wacli) (MIT), as WhatsApp Web does. The official Business API is for business numbers and cannot act as you.

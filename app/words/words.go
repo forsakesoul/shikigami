@@ -58,6 +58,7 @@ type Text struct {
 	Extras   Extras
 	Douyin   Site
 	WeCom    WeCom
+	Front    Front
 	Net      Net
 	AI       AI
 	Voice    Voice
