@@ -68,33 +68,25 @@ func (f *folk) key(name string) string {
 // sought is what the apps answered to a name.
 type sought struct {
 	query string
-	by    map[string]bool     // the keys found, also by another name
+	found []desk.Found        // also by another name
 	in    map[desk.App]string // as in desk.Folk
 	left  int                 // that have not answered
 }
 
-// directories are the apps to look for people in.
-func (m *Model) directories() []desk.App {
-	return slices.DeleteFunc(m.searched(), func(a desk.App) bool {
-		return !slices.Contains([]desk.App{desk.Lark, desk.WeChat, desk.DingTalk, desk.Slack, desk.Telegram, desk.WhatsApp}, a)
-	})
+func (x sought) has(key string) bool {
+	return slices.ContainsFunc(x.found, func(p desk.Found) bool { return p.Key == key })
 }
 
-// whoField is where a person is chosen by name. Whoever is known shows at once,
-// and as the user types, those that the apps find in their directories. fixed
-// are other choices, in front. who has the name in the field, f its key.
-func (m *Model) whoField(who *ui.Signal[string], f *folk, apps []desk.App, fixed ...string) *ui.TextInputElement {
-	t := m.T.Seek
-	now := ui.NewSignalFunc(sought{}, nil).OwnedWrite()
-	cb := ui.ComboboxBase(who)
-	stop := func() {}
+// lookFor asks the apps for people by a name as it is typed, but not where skip
+// says so. each gets whoever is found.
+func (m *Model) lookFor(query func() string, skip func(q string) bool, apps []desk.App, each func(desk.Found)) *ui.Signal[sought] {
+	now, stop := ui.NewSignalFunc(sought{}, nil).OwnedWrite(), func() {}
 	ui.OnCleanup(func() { stop() })
-	ui.Watch(who.Get, func(q, _ string) {
+	ui.Watch(query, func(q, _ string) {
 		stop()
 		var ctx context.Context
 		ctx, stop = context.WithCancel(context.Background())
-		q = strings.TrimSpace(q)
-		if q == "" || f.keys[q] != "" && !cb.Filtering() || slices.Contains(fixed, q) {
+		if q = strings.TrimSpace(q); q == "" || skip(q) {
 			now.Set(sought{})
 			return
 		}
@@ -112,21 +104,52 @@ func (m *Model) whoField(who *ui.Signal[string], f *folk, apps []desk.App, fixed
 					if err != nil { // a service from before this
 						got = desk.Folk{}
 					}
-					x := sought{q, map[string]bool{}, map[desk.App]string{app: got.In}, now.Peek().left - 1}
-					for k := range now.Peek().by {
-						x.by[k] = true
-					}
-					for k, v := range now.Peek().in {
+					was := now.Peek()
+					x := sought{q, slices.Concat(was.found, got.Items), map[desk.App]string{app: got.In}, was.left - 1}
+					for k, v := range was.in {
 						x.in[k] = v
 					}
 					for _, p := range got.Items {
-						f.add(p.Key, p.Name, p.Team, m.appName(p.App))
-						x.by[p.Key] = true
+						each(p)
 					}
 					now.Set(x)
 				})
 			}()
 		}
+	})
+	return now
+}
+
+// nowhere says that nobody was found, and where it looked.
+func (m *Model) nowhere(x sought, apps []desk.App) string {
+	t := m.T.Seek
+	places := []string{t.Chatted}
+	for _, app := range apps {
+		switch x.in[app] {
+		case "directory":
+			places = append(places, t.Directory(m.appName(app)))
+		case "contacts":
+			places = append(places, t.Contacts(m.appName(app)))
+		}
+	}
+	return t.NotFound(x.query, strings.Join(places, t.And))
+}
+
+// directories are the apps to look for people in.
+func (m *Model) directories() []desk.App {
+	return slices.DeleteFunc(m.searched(), func(a desk.App) bool {
+		return !slices.Contains([]desk.App{desk.Lark, desk.WeChat, desk.DingTalk, desk.Slack, desk.Telegram, desk.WhatsApp}, a)
+	})
+}
+
+// whoField is where a person is chosen by name. Whoever is known shows at once,
+// and as the user types, those that the apps find in their directories. fixed
+// are other choices, in front. who has the name in the field, f its key.
+func (m *Model) whoField(who *ui.Signal[string], f *folk, apps []desk.App, fixed ...string) *ui.TextInputElement {
+	t := m.T.Seek
+	cb := ui.ComboboxBase(who)
+	now := m.lookFor(who.Get, func(q string) bool { return f.keys[q] != "" && !cb.Filtering() || slices.Contains(fixed, q) }, apps, func(p desk.Found) {
+		f.add(p.Key, p.Name, p.Team, m.appName(p.App))
 	})
 	// Not only when there is nobody: an app that cannot be asked is said too.
 	missing := func() []string {
@@ -149,7 +172,7 @@ func (m *Model) whoField(who *ui.Signal[string], f *folk, apps []desk.App, fixed
 		q, x := strings.TrimSpace(cb.Filter()), now.Get()
 		var out []string
 		for _, n := range slices.Concat(fixed, f.names) {
-			if len(out) < someMany && (matches(n, q) || x.by[f.keys[n]]) {
+			if len(out) < someMany && (matches(n, q) || x.has(f.keys[n])) {
 				out = append(out, n)
 			}
 		}
@@ -184,16 +207,7 @@ func (m *Model) whoField(who *ui.Signal[string], f *folk, apps []desk.App, fixed
 						case x.left > 0:
 							return t.Looking
 						}
-						places := []string{t.Chatted}
-						for _, app := range apps {
-							switch x.in[app] {
-							case "directory":
-								places = append(places, t.Directory(m.appName(app)))
-							case "contacts":
-								places = append(places, t.Contacts(m.appName(app)))
-							}
-						}
-						return t.NotFound(x.query, strings.Join(places, t.And))
+						return m.nowhere(x, apps)
 					}).Style(small, s.Padding(6, 10))
 				})
 				ui.Show(func() bool { return now.Get().left > 0 && len(of()) > 0 }, func() {

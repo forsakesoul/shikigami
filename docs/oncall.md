@@ -480,7 +480,7 @@ WeChat, DingTalk, Slack, Telegram and WhatsApp work the same once on-call is con
 
 ## Colleagues on leave
 
-When you add somebody in the Mac app, it searches as you type: first people you talked with, then the directories of Lark, DingTalk and Slack, also people you never wrote with. Two of one name show their department where the app gives it. In WeChat and Telegram it searches your contacts, in WhatsApp only chats. If nobody is found, it says where it looked.
+When you add somebody in the Mac app, it searches as you type: first people you talked with, then the directories of Lark, DingTalk and Slack, also people you never wrote with. Two of one name show their department where the app gives it. In WeChat and Telegram it searches your contacts, in WhatsApp only chats. If nobody is found, it says where it looked. The search on the People page does the same, and opens a card for somebody you never wrote with, so that you can note things about them. On the Chats page, colleagues in Lark without a chat are shown with why they cannot be covered yet.
 
 Tell any session "Karl is on leave until January 5", or write it to yourself in Lark. A week, "from Dec 30 to Jan 5" and "next week" work too. Their chat does not have to be covered. Shikigami answers with the days it noted; reply "undo" if they are wrong. If you do not say until when, it asks. Days count as calendar days, and the last one is the last day off.
 

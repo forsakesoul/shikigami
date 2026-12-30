@@ -624,6 +624,7 @@ type Folk struct {
 type Found struct {
 	Key, Name, Team, Match string
 	App                    App
+	Never                  bool // there is no chat with them yet
 }
 
 // Service is the on-call service. Its methods may take long and are called off

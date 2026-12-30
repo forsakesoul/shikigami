@@ -947,7 +947,7 @@ test("the directory finds who the user never wrote with, by department, and is n
     return { users: [{ open_id: "ou_wen", localized_name: "温以宁", department: "设计部" }, { open_id: "ou_wen2", localized_name: "温以宁", department: "财务部", p2p_chat_id: "oc_w" }, { open_id: "ou_me", localized_name: "温我" }, { open_id: "bad", localized_name: "温" }] };
   };
   const folk = async (query: string, app = "lark") => (await send({ id: 1, do: "folk", app, query })).ok;
-  expect(await folk("温")).toEqual({ in: "directory", items: [{ key: "ou_wen", name: "温以宁", app: "lark", team: "设计部" }, { key: "ou_wen2", name: "温以宁", app: "lark", team: "财务部" }] });
+  expect(await folk("温")).toEqual({ in: "directory", items: [{ key: "ou_wen", name: "温以宁", app: "lark", team: "设计部", never: true }, { key: "ou_wen2", name: "温以宁", app: "lark", team: "财务部" }] });
   await folk("温");
   expect(calls).toHaveLength(1);
   expect(await folk("温", "slack")).toEqual({ items: [], in: "" });
@@ -961,6 +961,10 @@ test("the directory finds who the user never wrote with, by department, and is n
   const set = (id: string) => act("leave-set", { text: JSON.stringify({ from, to, mark: true, rules: [{ scope: "all", people: [id] }] }) });
   expect((await set("ou_wen2")).ask!.detail).toContain("温以宁");
   expect(await set("ou_nobody")).toMatchObject({ error: "gone" });
+  // Something can be noted about them, and then they are on the page of people.
+  expect(await act("pp-set", { id: "ou_wen2", tag: "title", text: "会计" })).toMatchObject({ ok: { undo: expect.any(String) } });
+  expect((s.state() as any).people.people.map((p: { name: string }) => p.name)).toContain("温以宁");
+  expect((await act("pp-set", { id: "ou_nobody", tag: "title", text: "会计" })).error).toBeDefined();
 
   down = true;
   expect(await folk("顾")).toEqual({ items: [], in: "failed" });
