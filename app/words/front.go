@@ -82,7 +82,7 @@ var frontJa = Front{
 	Missed:   "1 日以上受信していませんでした。Telegram は 24 時間しか保管しないため、それより前はグループで確認してください。",
 	Level:    "自動で送るもの", LevelSub: "返金、支払い、アクティベーションコード、アカウント、凍結は、どれを選んでも確認を待ちます", Levels: map[string]string{"me": "先に見せる", "common": "よくある質問は送る", "all": "すべて送る"},
 	Files: "資料", FilesSub: "AI はこの内容をもとに答えます。書かれていることはグループの人に伝わる可能性があるため、公開できない内容は入れないでください。「よくある質問は送る」で自動送信するのは、答えがすべて資料かリポジトリの文書にあるときだけです。", AddFile: "ファイルを追加", Remove: "外す", Gone: "読み取れません。移動したか、大きすぎます", PickFile: "100 KB までの .md か .txt、5 個まで",
-	Repo: "GitHub の公開リポジトリ", RepoSub: "AI が文書と既存の issue を調べます。ログインせず、公開内容だけを読みます。検索語は GitHub に送られます", Save: "保存",
+	Repo: "GitHub の公開リポジトリ", RepoSub: "AI が文書と既存の issue を調べます。ログインせず、公開内容だけを読みます。検索語は GitHub に送られます", Save: "保存する",
 	Basis: func(of string) string { return "出典: " + of }, Auto: "自動送信",
 }
 
