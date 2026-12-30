@@ -230,3 +230,16 @@ for (const app of ["dingtalk", "slack", "telegram", "whatsapp"] as const) {
     expect(side.knows(target)).not.toContain("go\"");
   });
 }
+
+test("what was read about how the user writes is shown to them, to be confirmed or corrected", () => {
+  side = MAKE.slack.make();
+  const day = (n: number) => new Date(BASE - n * DAY).toISOString().slice(0, 10);
+  main.set("fact:s1", { id: "s1", kind: "style", who: "me", name: "me", text: "Keeps it short", state: "guess", seen: 2, first: BASE - 2 * DAY, last: BASE, days: [day(2), day(0)] });
+  const people = new People(main, () => []), mine = () => peopleView(main, [], BASE, "en").mine;
+  expect(mine()).toEqual([{ id: "s1", text: "Keeps it short", sure: false }]);
+  const { undo } = people.set(["s1"], "duty", "Short · no greeting");
+  expect(mine()).toEqual([{ id: "s1", text: "Short · no greeting", sure: true }]);
+  people.undo(undo);
+  people.set(["s1"], "duty", "");
+  expect(mine()).toEqual([]);
+});

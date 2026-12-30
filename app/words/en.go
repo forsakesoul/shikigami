@@ -20,6 +20,7 @@ const stillAsksEn = " Production releases, deleting data, money, and access or s
 var en = Text{
 	AI:       aiEn,
 	Backup:   backupEn,
+	Learn:    learnEn,
 	Voice:    voiceEn,
 	Stats:    statsEn,
 	Problems: problemsEn,
@@ -233,7 +234,7 @@ var en = Text{
 		return "Everywhere"
 	},
 	SuggestedBy: named("Suggested by “%s”, waits for you"), WaitsFor: named("Waiting for %s"),
-	LearnSection: "Who does what", KeepLearning: "Learn from chats", LearnOff: "Not learning. What was noted is kept", LearnSoon: "Starts in a moment",
+	LearnSection: "Who does what", KeepLearning: "Learn from chats", LearnOff: "Not learning. What was noted is kept", LearnSoon: "Counting your chats",
 	ForgetAll: "Forget everything", ForgetSub: "Deletes what was noted about who does what, and stops learning", Forget: "Forget…",
 	Learned: named("Last look %s. Goes on with new messages"),
 	Reading: func(done, total int) string { return fmt.Sprintf("Reading chats %d/%d", done, total) },

@@ -70,6 +70,11 @@ func (m *Model) net() {
 	w.sought = w.lookFor(w.query.Get, func(string) bool { return false }, apps, func(desk.Found) {})
 	m.openCard = ""
 	m.told.Set(told{})
+	ui.Watch(m.peopleTab.Get, func(tab, _ int) {
+		if tab != 1 {
+			m.onlyGuesses.Set(false)
+		}
+	})
 	ui.DynamicOn(func() bool { return m.peopleTab.Get() == 4 }, func(rules bool) {
 		if rules {
 			w.header()
@@ -108,7 +113,7 @@ func (m *Model) net() {
 					}
 					switch tab {
 					case 1:
-						ui.Show(func() bool { return len(w.shown())+len(w.hearsay()) > 0 }, w.list, none)
+						ui.Show(func() bool { return len(w.shown())+len(w.hearsay()) > 0 || w.unsure() }, w.list, none)
 					case 2:
 						ui.Show(func() bool { return len(w.shown()) > 0 }, w.org, none)
 					default:
@@ -127,6 +132,9 @@ func (m *Model) net() {
 				id, wide := w.person(w.chosen.Get()).ID, size.Get().Width
 				if h, ok := strings.CutPrefix(w.chosen.Get(), heardMark); ok && w.heardOne(h).ID != "" {
 					id = heardMark + h
+				}
+				if w.chosen.Get() == "me" {
+					id = "me"
 				}
 				x := side{id, wide < 780}
 				if session := w.worker.Get(); m.peopleTab.Get() == 3 && session != "" {
@@ -155,7 +163,7 @@ func (m *Model) net() {
 								w.workerCard(id, x.narrow)
 							} else if id, ok := strings.CutPrefix(x.id, heardMark); ok {
 								w.heardCard(id)
-							} else if x.id != "" {
+							} else if x.id != "" && x.id != "me" {
 								w.card(x.id)
 							} else {
 								w.mine()
@@ -256,7 +264,7 @@ func (w *webbing) in() desk.Circle { return circles[w.circle.Get()] }
 
 // shown are the people of the circle that match what is looked for.
 func (w *webbing) shown() []desk.Known {
-	return slices.DeleteFunc(w.here(), func(k desk.Known) bool { return !w.found(k) })
+	return slices.DeleteFunc(w.here(), func(k desk.Known) bool { return !w.found(k) || w.unsure() && guessedOf(k) == 0 })
 }
 
 // beyond are those the apps found who are not on the page yet.
@@ -341,6 +349,9 @@ func (m *Model) note(a desk.Action) {
 			switch {
 			case a.Do == desk.NoteLearn && a.Text == "on":
 				title = t.StudyOn
+				if app := appOf(a.ID); m.held(desk.App(app)) {
+					title = m.heldText()
+				}
 			case a.Do == desk.NoteLearn:
 				title = t.StudyOff
 			case a.Do == desk.NoteRewrite:

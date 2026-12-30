@@ -12,6 +12,7 @@ const stillAsksJa = "本番リリース、データ削除、お金、権限や�
 var ja = Text{
 	AI:       aiJa,
 	Backup:   backupJa,
+	Learn:    learnJa,
 	Voice:    voiceJa,
 	Stats:    statsJa,
 	Problems: problemsJa,
@@ -219,7 +220,7 @@ var ja = Text{
 		return "すべて"
 	},
 	SuggestedBy: named("「%s」からの提案、確認待ち"), WaitsFor: named("%s の返事待ち"),
-	LearnSection: "誰が何を担当", KeepLearning: "チャットから学ぶ", LearnOff: "学習は停止中。記録は残っています", LearnSoon: "まもなく始まります",
+	LearnSection: "誰が何を担当", KeepLearning: "チャットから学ぶ", LearnOff: "学習は停止中。記録は残っています", LearnSoon: "チャットを数えています",
 	ForgetAll: "すべて忘れる", ForgetSub: "担当の記録を消し、学習を停止します", Forget: "忘れる…",
 	Learned: named("%sに学習。新着があれば続けて学びます"),
 	Reading: func(done, total int) string {

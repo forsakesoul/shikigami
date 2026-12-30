@@ -71,7 +71,7 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
   for (const p of says) if (p.said) put(p.key, p.name);
   for (const f of friends(desk)) put(f.key, f.name);
   for (const p of all) for (const a of p.accounts) put(a.key, a.name);
-  const talk = spoken(desk, now), swept = progress(desk);
+  const talk = spoken(desk, now), swept = progress(desk, now);
   for (const [k, name] of talk.names) put(k, name);
   const marks = shownMarks()?.people ?? {};
   const roomsOf = (k: string) => Object.entries(met.find((m) => m.who === k)?.groups ?? {}).map(([chat, name]) => ({ chat, name }));
@@ -134,7 +134,7 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
     if (open.length > 0) p.loose = { ids: open.map((f) => f.id), to: heirs(open, out.key) };
   }
   const nicks = nickAsks(desk).filter((a) => !a.no).map((a) => ({ text: a.text, who: a.who.filter((w) => names.has(w)) })).filter((a) => a.who.length > 0);
-  return { nicks: nicks.slice(0, 3), ...(gone.size ? { gone: Object.fromEntries([...gone].map(([k, x]) => [k, dayFound(x)])) } : {}), org: { ...(o.top ? { top: o.top } : {}), asks: o.asks.map((a) => ({ ...a, keys: a.keys.filter((k) => !alone.has(k)) })).filter((a) => a.keys.length > 1), ...(orphans.length ? { orphans: orphans.slice(0, 5) } : {}), likely: Object.fromEntries(o.likely) }, me: guessed(ME, side(ME, "me").parts), people: people.slice(0, MOST), heard: heardOf(desk, now), ...(heardOff(desk) ? { heardOff: true } : {}), ...(swept ? { sweep: swept } : {}), counted: talk.counted, hidden: Math.max(0, people.length - MOST),
+  return { nicks: nicks.slice(0, 3), ...(gone.size ? { gone: Object.fromEntries([...gone].map(([k, x]) => [k, dayFound(x)])) } : {}), org: { ...(o.top ? { top: o.top } : {}), asks: o.asks.map((a) => ({ ...a, keys: a.keys.filter((k) => !alone.has(k)) })).filter((a) => a.keys.length > 1), ...(orphans.length ? { orphans: orphans.slice(0, 5) } : {}), likely: Object.fromEntries(o.likely) }, me: guessed(ME, side(ME, "me").parts), mine: use.filter(({ f }) => f.who === ME && f.kind !== "tag").map(({ f, sure }) => ({ id: f.id, text: phrase(f, lang), sure })), people: people.slice(0, MOST), heard: heardOf(desk, now), ...(heardOff(desk) ? { heardOff: true } : {}), ...(swept ? { sweep: swept } : {}), counted: talk.counted, hidden: Math.max(0, people.length - MOST),
     asks: alike(desk, [...names].map(([k, name]) => ({ key: k, app: appOf(k), name }))).slice(0, 5).map((x) => ({ a: x.a, b: x.b, name: names.get(x.a)!, other: names.get(x.b)! })), ...(far ? { back: new Date(far.back).toISOString(), whole: far.whole } : {}) };
 }
 
@@ -212,10 +212,10 @@ export class People {
   }
   /** What somebody takes care of: as it stands it is right, without text it is wrong, and anything else is what the user makes of it. */
   private duty(id: string, text: string): void {
-    const f = facts(this.desk).find((x) => x.id === id && x.kind === "role" && (x.state === "yes" || x.state === "guess"));
+    const f = facts(this.desk).find((x) => x.id === id && x.kind !== "tag" && (x.state === "yes" || x.state === "guess"));
     if (!f) throw Error("No such duty: " + id);
     if (text === "" || LOCALES.some((l) => clean(text) === clean(phrase(f, l)))) judge(this.desk, id, text !== "", this.now());
-    else amend(this.desk, id, unphrase(text, f), this.now());
+    else amend(this.desk, id, f.kind === "style" ? { text } : unphrase(text, f), this.now());
   }
   /** The answer to a guess about several: these report there, and those do not. */
   settle(yes: readonly string[], no: readonly string[], boss: string) {

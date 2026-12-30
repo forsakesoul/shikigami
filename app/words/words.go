@@ -79,6 +79,7 @@ type Text struct {
 	Voice     Voice
 	Stats     Stats
 	Backup    Backup
+	Learn     Learn
 	Problems  Problems
 	Heard     Heard
 	Permits   Permits
