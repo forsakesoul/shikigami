@@ -673,6 +673,7 @@ It is also there while nothing waits: the fox to the left of the notch, and to t
 - Questions without hurry never make a notification, see below.
 - Three or more that wait make one notification. On a locked screen it only says how many wait.
 - If the app does not run, it is started in the background, without a window. If it cannot show the notification, Lark gets it. A decision or a fault that you leave for five minutes goes to Lark too, as Do Not Disturb may have hidden it.
+- When Lark does not take a fault three times, perhaps because Lark itself is signed out, it goes to your own chat in another app that you use, once. Decisions do not go there: answer them in the app on the Mac or the phone. With Lark alone the notice stays on the Mac.
 - Between 23:00 and 8:00 what can wait makes no sound. A Focus mode of the Mac is respected.
 - **Settings > Notifications** in the app: how each kind comes, whether Lark is used when you are away, the quiet hours, and a button to try it. When macOS does not allow notifications, this page and the Overview say so and open the right page of System Settings.
 - A session can add one sentence for the notification: `oncall ask --short 'Restart the test server, about a minute' '<the whole request>'`. Without it the first sentence is taken.
