@@ -93,6 +93,9 @@ var verbs = map[string]bool{
 	"tk-say": true, "tk-pick": true, "tk-yes": true, "tk-no": true, "tk-undo": true, "tk-again": true, "tk-work": true,
 }
 
+// MayAct tells whether an action can be asked for from another device.
+func MayAct(do, tag string) bool { return verbs[do] || do == "pp-mark" && tag == "chats" }
+
 // shift is a step of moving on-call between Macs of the user, written anew, or
 // nil if the line is something else. It is only for a Mac.
 func shift(line []byte) []byte {
@@ -127,6 +130,13 @@ var reads = map[string]bool{
 	"agenda": true, "draft": true, "taken": true, "memory": true, "front": true, "confirm": true,
 }
 
+// looks are the actions that change nothing: a page asks for what it shows.
+var looks = map[string]bool{"tl-list": true, "tl-look": true, "me-look": true, "rc-look": true, "mw-look": true}
+
+// MayLook tells whether a Mac that may do everything can ask for an action
+// beyond MayAct.
+func MayLook(do string) bool { return looks[do] }
+
 // wide is a line of a Mac that may do everything, written anew, or nil if it is
 // not for the service in that way. The service is told that nobody sits in
 // front of this Mac, and what is for the one in front of it alone is left out:
@@ -142,6 +152,16 @@ func wide(line []byte) []byte {
 		delete(m, "phones")
 		delete(m, "notifies")
 		m["people"], m["far"] = json.RawMessage("true"), json.RawMessage("true")
+	case do == "act":
+		var a struct {
+			Do string `json:"do"`
+			ID string `json:"id"`
+		}
+		if json.Unmarshal(m["act"], &a) != nil || !looks[a.Do] {
+			return nil
+		}
+		act, _ := json.Marshal(a)
+		m = map[string]json.RawMessage{"id": m["id"], "do": m["do"], "act": act}
 	case !reads[do]:
 		return nil
 	}
@@ -216,7 +236,7 @@ func sift(line []byte) (on, answer []byte) {
 	case "act":
 		// The mark of one chat, not that of everybody.
 		mark := m.Act.Do == "pp-mark" && m.Act.Tag == "chats"
-		if !verbs[m.Act.Do] && !mark {
+		if !MayAct(m.Act.Do, m.Act.Tag) {
 			return refuse("readonly")
 		}
 		act := map[string]string{"do": m.Act.Do, "id": m.Act.ID, "app": m.Act.App}

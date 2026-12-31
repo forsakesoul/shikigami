@@ -167,7 +167,7 @@ func (m *Model) finder(query *ui.Signal[string], scope func() int, in func(desk.
 		}
 	})
 	// Only Lark says that there is no chat yet.
-	seen := m.lookFor(query.Get, func(string) bool { return m.afar() }, []desk.App{desk.Lark}, func(desk.Found) {})
+	seen := m.lookFor(query.Get, func(string) bool { return m.narrow() }, []desk.App{desk.Lark}, func(desk.Found) {})
 	never := func() []desk.Found {
 		if scope() == 2 || !more() {
 			return nil

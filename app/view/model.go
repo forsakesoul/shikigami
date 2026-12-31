@@ -243,6 +243,9 @@ type Model struct {
 	// letting is the paired Mac that the user is asked about, whether it may see
 	// and do everything here.
 	letting *ui.Signal[pair.Phone]
+	// whole: this is the model of another Mac that lets this one do everything.
+	// The window is made anew when that changes.
+	whole bool
 	// joined is the Mac just connected from here, until the user is asked whether
 	// it may do everything on this one.
 	joined string
@@ -350,7 +353,7 @@ func (m *Model) Start() {
 // remember looks up the sessions for the page of them, after a while: the
 // next letter may already be on its way.
 func (m *Model) remember(after time.Duration) {
-	if m.afar() {
+	if m.narrow() {
 		return
 	}
 	if m.look != nil {
@@ -523,6 +526,9 @@ func (m *Model) words(err error) string {
 	if errors.As(err, &moved) {
 		return m.T.Moved(moved.Dir)
 	}
+	if m.host != nil && errors.Is(err, desk.ErrReadOnly) {
+		return m.T.Macs.OnThat(ui.Untrack(m.name))
+	}
 	var shut *desk.Shut
 	if errors.As(err, &shut) {
 		return m.T.Board.Where(shut.Window, shut.Tab, shut.Name) + "\n" + m.T.Blocked
@@ -552,6 +558,10 @@ func (m *Model) fail(err error) {
 	var shut *desk.Shut
 	if errors.As(err, &shut) { // it takes a while to look for the tab
 		m.say(ui.Toast{Title: m.T.Board.Where(shut.Window, shut.Tab, shut.Name), Description: m.T.Blocked, Type: "error", Timeout: 20 * time.Second})
+		return
+	}
+	if m.host != nil && errors.Is(err, desk.ErrReadOnly) {
+		m.say(ui.Toast{Title: m.words(err)})
 		return
 	}
 	m.say(ui.Toast{Title: m.words(err), Type: "error"})

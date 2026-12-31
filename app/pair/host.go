@@ -617,7 +617,7 @@ func (h *Host) note(key string, line []byte) {
 		Do, Step string
 		Act      struct{ Do string }
 	}
-	if h.Did == nil || json.Unmarshal(line, &m) != nil || m.Do != "act" && m.Do != "shift" {
+	if h.Did == nil || json.Unmarshal(line, &m) != nil || m.Do != "act" && m.Do != "shift" || looks[m.Act.Do] {
 		return
 	}
 	h.mu.Lock()
