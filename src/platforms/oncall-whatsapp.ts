@@ -29,10 +29,10 @@ const PAGE = 50;
 const CHATS = 500;
 
 const texts: Record<Locale, { login: string; tool: (why: string) => string; missing: string }> = {
-  en: { login: "WhatsApp is not connected, or not any more. Connect it in the app under Settings > Chat apps, or with shikigami whatsapp connect", tool: (w) => "wacli failed: " + w, missing: "WhatsApp is not connected yet: shikigami whatsapp connect" },
-  zh: { login: "WhatsApp 没有连接，或者连接已失效。在 App 的 设置 > 聊天软件 里连接，或者运行 shikigami whatsapp connect", tool: (w) => "wacli 出错：" + w, missing: "还没有连接 WhatsApp：shikigami whatsapp connect" },
-  ja: { login: "WhatsApp が未接続か、接続が切れています。アプリの 設定 > チャットアプリ か、shikigami whatsapp connect で接続してください", tool: (w) => "wacli のエラー: " + w, missing: "WhatsApp が未接続です: shikigami whatsapp connect" },
-  es: { login: "WhatsApp no está conectado, o ya no. Conéctalo en la app, en Ajustes > Apps de chat, o con shikigami whatsapp connect", tool: (w) => "wacli falló: " + w, missing: "WhatsApp aún no está conectado: shikigami whatsapp connect" },
+  en: { login: "WhatsApp is not connected, or not any more. Connect it in the app under Settings > Connections, or with shikigami whatsapp connect", tool: (w) => "wacli failed: " + w, missing: "WhatsApp is not connected yet: shikigami whatsapp connect" },
+  zh: { login: "WhatsApp 没有连接，或者连接已失效。在 App 的 设置 > 连接 里连接，或者运行 shikigami whatsapp connect", tool: (w) => "wacli 出错：" + w, missing: "还没有连接 WhatsApp：shikigami whatsapp connect" },
+  ja: { login: "WhatsApp が未接続か、接続が切れています。アプリの 設定 > 接続 か、shikigami whatsapp connect で接続してください", tool: (w) => "wacli のエラー: " + w, missing: "WhatsApp が未接続です: shikigami whatsapp connect" },
+  es: { login: "WhatsApp no está conectado, o ya no. Conéctalo en la app, en Ajustes > Conexiones, o con shikigami whatsapp connect", tool: (w) => "wacli falló: " + w, missing: "WhatsApp aún no está conectado: shikigami whatsapp connect" },
 };
 export class WhatsappTrouble extends AppTrouble {}
 const trouble = (e: ChatError): WhatsappTrouble => (e.auth ? new WhatsappTrouble((l) => texts[l].login, true) : new WhatsappTrouble((l) => texts[l].tool((e.message || e.type).replace(/\d{5,}/g, "…").slice(0, 120))));

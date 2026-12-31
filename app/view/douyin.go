@@ -25,12 +25,6 @@ func (m *Model) site() desk.Site {
 	return desk.Site{}
 }
 
-// showsSite: an account is there or being added, or the user went to the page.
-func (m *Model) showsSite() bool {
-	x := m.snap.Get().Douyin
-	return x != nil && (len(x.Accounts) > 0 || x.Adding != nil || m.page.Get() == pageDouyin)
-}
-
 // siteRow stands below the chat apps, where an account is added.
 func (m *Model) siteRow() {
 	t := m.T.Douyin
@@ -50,8 +44,14 @@ func (m *Model) siteRow() {
 			})
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
 				ui.Text(t.Name).Style(strong)
-				ui.Text(m.siteCovers).Style(small)
+				ui.Text(func() string {
+					if on, _ := m.linkOf(byDouyin); !on {
+						return m.T.Fit.Douyin
+					}
+					return m.siteCovers()
+				}).Style(small)
 			})
+			m.asideButton(byDouyin, t.Name)
 			button(t.See, nil, plain, func() { m.Go(pageDouyin) }).Label(t.See + " " + t.Name)
 		})
 	})

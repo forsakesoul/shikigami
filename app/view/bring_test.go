@@ -19,8 +19,7 @@ func TestBringIn(t *testing.T) {
 	b := open(t, demo.Empty, pageMemory)
 	w := b.m.T
 	n, r := w.Notes, w.Bring
-	b.click(n.Start + " " + n.Title)
-	b.click(w.Ask[desk.NotesStart].Yes)
+	b.startNotes()
 	b.has(r.Ask, r.Kinds["claude"], r.Files(24))
 	if b.tt.HasText(r.Read) {
 		t.Error("it can be read before anything is ticked")

@@ -50,18 +50,24 @@ func TestHideAppOnCard(t *testing.T) {
 	}
 }
 
-// Where the apps are listed one is hidden, and shown again with a click.
-func TestHideAppWhereItIsRead(t *testing.T) {
+// Where the apps are connected one is left out, and shown again with a click.
+// Where they are read there is only the way there.
+func TestHideAppWhereItIsConnected(t *testing.T) {
 	b := tall(t)
 	w := b.m.T
-	b.click(w.Net.Sources)
+	b.m.Go(pageSettings)
+	b.settle()
 	b.click(w.Hide.App(w.Net.Apps["wechat"]))
-	b.has(w.Hide.Off, w.Hide.Why)
+	b.has(w.Hide.Why)
 	if b.known("wechat:p6").ID != "" {
 		t.Error("still there")
 	}
+	b.m.Go(pagePeople)
+	b.settle()
+	b.click(w.Net.Sources)
+	b.click(w.Fit.Hidden)
 	b.click(w.Hide.Show + " " + w.Net.Apps["wechat"])
-	if b.known("wechat:p6").ID == "" || b.tt.HasExactText(w.Hide.Off) {
+	if b.known("wechat:p6").ID == "" || b.tt.HasText(w.Hide.Why) {
 		t.Error("does not come back")
 	}
 }
