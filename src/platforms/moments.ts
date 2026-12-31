@@ -1,0 +1,36 @@
+// Comments that others left on the user's own posts in WeChat Moments, for the list of who waits (waiting.ts). Only read:
+// wechat-use tells what is stored on this Mac. Nothing here likes, deletes or comments on anybody's post.
+import type { Desk } from "./lark/oncall.ts";
+import { everyMs, onlyThanks, type Waiting } from "./waiting.ts";
+
+/** id: ours, for the list. who: the direct chat with whoever wrote it. said: the post, as far as it is known here. */
+export interface Comment { id: string; post: string; comment: string; who: string; name: string; text: string; at: number; said: string; /** It answers a comment of the user. */ mine?: true }
+/** drop: the user wants no more of it. done: it was answered from here. */
+interface Kept extends Comment { drop?: true; done?: true }
+
+const KEY = "moment:", TRIED = "moments-tried", DAY = 86_400_000, KEEP_MS = 7 * DAY, FIRST_MS = 3 * DAY;
+
+export const commentOf = (desk: Desk, id: string): Readonly<Kept> | undefined => desk.get<Kept | null>(KEY + id) ?? undefined;
+const kept = (desk: Desk): Kept[] => (desk.db.query("select v from local where k glob 'moment:*' and v!='null'").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Kept);
+
+/** One look, as often as at the chats. They come late at times, so the last days are looked through each time. */
+export async function lookForComments(desk: Desk, now: number): Promise<void> {
+  if (!desk.api.comments || now - (desk.get<number>(TRIED) ?? 0) < everyMs(desk.app)) return;
+  desk.set(TRIED, now);
+  if (!desk.api.owner) desk.ready();
+  if (desk.api.owner !== desk.plan().owner) return;
+  for (const c of (await desk.api.comments(now - FIRST_MS, new Set(kept(desk).map((x) => x.id)))) ?? []) if (!commentOf(desk, c.id)) desk.set(KEY + c.id, c);
+}
+/** Those that wait, as rows of the list. */
+export const commentsIn = (desk: Desk, now: number): Waiting[] => kept(desk).filter((c) => !c.done && now - c.at <= KEEP_MS).map((c) => {
+  const idle = c.drop ? "dropped" : onlyThanks("text", c.text) ? "thanks" : undefined;
+  return { id: c.id, app: desk.app, ...(desk.label ? { account: desk.label } : {}), scope: "person", name: c.name, who: "", peer: c.who, text: c.text, type: "text", at: c.at, from: c.at, ...(idle ? { idle } : {}), moment: { post: c.said, mine: c.mine === true, send: desk.api.remark !== undefined } } satisfies Waiting;
+});
+export function markComment(desk: Desk, id: string, how: { drop: boolean } | { done: true }): boolean {
+  const c = commentOf(desk, id);
+  if (!c || c.done || ("drop" in how && how.drop === (c.drop === true))) return false;
+  const { drop: _, ...rest } = c;
+  desk.set(KEY + id, "done" in how ? { ...rest, done: true } : how.drop ? { ...rest, drop: true } : rest);
+  return true;
+}
+export function tidyComments(desk: Desk, now: number): void { desk.db.run("delete from local where k glob 'moment:*' and json_extract(v,'$.at')<?", [now - KEEP_MS]); }

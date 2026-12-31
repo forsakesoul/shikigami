@@ -10,6 +10,7 @@
 - **Connections** in the settings, formerly Chat apps, lists all that can be connected, now with mail, the calendars of this Mac and the notes, and says what each adds. What is connected and not wanted in the sidebar can be taken out there. Hiding the people of a chat app has moved there from People; what you hid stays hidden.
 - **On Windows,** a session can wait for replies on X with chrome-use, or by email with a compatible mail-use executable. There is no official Windows download of mail-use yet (#220).
 - **WhatsApp on Windows x64** can be linked from a terminal with `shikigami whatsapp connect`. The download of wacli is checked before it runs (#220).
+- **Comments in WeChat Moments.** What others write below your own posts is in the list of who waits, with the post it is about. The AI drafts an answer in your tone with that person when you press Draft a reply; you copy it and paste it in WeChat. It cannot be sent from here yet. It takes wechat-use 1.19.56 or newer (#755).
 
 ## 0.42.0
 

@@ -217,3 +217,61 @@ func TestWaitingShots(t *testing.T) {
 		})
 	}
 }
+
+// A comment in Moments: copied, and put away by the user. It is sent only
+// where that can be done, and never again when nobody knows whether it was.
+func TestMomentsComment(t *testing.T) {
+	was, got := putCopy, ""
+	putCopy = func(text string) { got = text }
+	defer func() { putCopy = was }()
+	b := open(t, demo.Normal, pageChats)
+	b.waits()
+	w := b.m.T.Waits
+	row := desk.Wait{ID: "o8", App: desk.WeChat, Scope: desk.Person, Name: "阿澈", Peer: "wechat:o8", Text: "这是哪儿，好漂亮", Type: "text",
+		At: time.Now().Add(-5 * time.Minute), From: time.Now().Add(-5 * time.Minute), Moment: &desk.Remark{Post: "周末去海边走了走", Mine: true}}
+	put := func(a *desk.Answer, send bool) {
+		b.alter(func(s *desk.Snapshot) {
+			x, m := row, *row.Moment
+			m.Send = send
+			x.Answer, x.Moment = a, &m
+			s.Waiting = []desk.Wait{x}
+		})
+		b.settle()
+	}
+	button := func(word string) bool { return b.tt.HasText(word) }
+	put(nil, false)
+	b.has(w.Post("周末去海边走了走"), w.ToMine, "这是哪儿，好漂亮", w.Write, w.Skip)
+	if s := strings.Join(b.tt.Texts(), "\n"); !strings.Contains(s, w.Moments) {
+		t.Errorf("%q", s)
+	}
+	shot := func(name string) {
+		if dir := os.Getenv("SHOTS"); dir != "" {
+			shoot(t, dir+"/moments-"+name+".png", b.tt.Image())
+		}
+	}
+	shot("row")
+	put(&desk.Answer{ID: "m1", State: "draft", Text: "老码头那边，走十分钟就到"}, false)
+	if button(w.Send) || !button(w.Skip) || button(w.Answered) {
+		t.Errorf("%q", b.tt.Texts())
+	}
+	shot("draft")
+	b.click(w.Copy + " " + row.Name)
+	b.has(w.Answered)
+	if got != "老码头那边，走十分钟就到" {
+		t.Errorf("copied %q", got)
+	}
+	if button(w.Skip) {
+		t.Error("both ways to put it away")
+	}
+	put(&desk.Answer{ID: "m2", State: "draft", Text: "老码头那边"}, true)
+	b.has(w.Send, w.Copy, w.Again, w.Skip)
+	put(&desk.Answer{ID: "m3", State: "draft", Text: "老码头那边", Trouble: "unsure"}, true)
+	b.has(w.MaybeOut, w.Copy, w.Answered)
+	if button(w.Send) || button(w.Again) {
+		t.Error("offered a second time")
+	}
+	b.click(w.Answered + " " + row.Name)
+	if l := b.m.snap.Peek().Waiting; !slices.ContainsFunc(l, func(x desk.Wait) bool { return x.ID == row.ID && x.Idle == "dropped" }) {
+		t.Errorf("%+v", l)
+	}
+}

@@ -1,0 +1,116 @@
+// Comments on the user's own posts in WeChat Moments. Made-up people and posts; no real WeChat was read.
+import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
+import { join } from "node:path";
+import { answers, answerView, askAnswer, dropAnswer, goAnswer, pressAnswer, UNDO_MS } from "../src/platforms/answer.ts";
+import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
+import { AppSession } from "../src/platforms/lark/oncall-app.ts";
+import { Desk } from "../src/platforms/lark/oncall.ts";
+import { WechatApi, WechatDesk } from "../src/platforms/oncall-wechat.ts";
+import { dropWaiting, lookForWaiting, tidyWaiting, undropWaiting, waitingView, wantWaiting } from "../src/platforms/waiting.ts";
+import { autoCleanupTempDirs, tempDir } from "./tmp";
+autoCleanupTempDirs();
+
+const ME = "wxid_me0001", LIN = "wxid_lin001", KAI = "wxid_kai001", NOW = new Date(2026, 11, 30, 10).getTime(), DAY = 86_400_000, before = process.env.OCS_HOME;
+let main: Desk, d: WechatDesk, notes: Record<string, unknown>[], feed: object[], history: object[], calls: string[][], prompts: string[], reply: object, fails: string[];
+const note = (n: number, more: object = {}) => ({ id: String(n), from_wxid: LIN, from_nickname: "Lin", action_type: "comment", content: "Where is this?", create_time: NOW / 1000 - 600, post_id: "9001", post_author_wxid: ME, comment_id: String(n), reply_to_comment_id: null, reply_to_wxid: null, ...more });
+const id = (n: number) => "sns:9001:" + n;
+const look = async (after = 0) => { setSystemTime(NOW + after); wantWaiting(main, Date.now()); await lookForWaiting(main); };
+const view = () => waitingView([d], Date.now(), () => [], new Set());
+const written = async () => { expect(askAnswer(d, id(1), Date.now())).toBe(true); await answers(d); await answers(d); };
+beforeEach(() => {
+  setSystemTime(NOW); process.env.OCS_HOME = tempDir("moments-ocs-");
+  notes = [note(1)]; feed = [{ id: "9001", wxid: ME, content_text: "A walk by the sea" }, { id: "9002", wxid: KAI, content_text: "not theirs" }]; history = []; calls = []; prompts = []; fails = [];
+  reply = { reply: "At the old harbour", why: "" };
+  const api = new WechatApi("wechat-use", async (args) => {
+    calls.push([...args]);
+    if (fails.includes(args[0]!)) return { code: 2, stdout: "", stderr: "unrecognized subcommand" };
+    const rows = args[0] === "sns-notifications" ? notes : args[0] === "sns-feed" ? feed : args[0] === "contacts" ? [{ username: LIN, remark: "Lin Lin" }] : args[0] === "history" ? history : [];
+    return { code: 0, stderr: "", stdout: JSON.stringify(rows) };
+  }, (chat) => ({ expected_account: ME, resolved_wxid: chat }), 1);
+  main = new Desk(new OncallApi("ou_me"), join(tempDir("moments-main-"), "oncall"));
+  d = new WechatDesk(api, tempDir("moments-"));
+  d.agent = ((...a: string[]) => {
+    if (a[0] === "spawn") { prompts.push(a.at(-1)!); return { id: a[a.indexOf("--run-id") + 1] }; }
+    return a[0] === "result" ? { id: a[1], state: "ended", code: 0, residual: false, cancel: 0, reply: JSON.stringify(reply) } : {};
+  }) as never;
+  main.others.push(d);
+  d.ready();
+});
+afterEach(() => { main.db.close(); d.db.close(); setSystemTime(); if (before === undefined) delete process.env.OCS_HOME; else process.env.OCS_HOME = before; });
+
+test("comments on the user's own posts wait, with the post; everything else there is left out", async () => {
+  notes = [note(1), note(2, { action_type: "like", content: null, comment_id: null }), note(3, { post_author_wxid: KAI }), note(4, { post_author_wxid: null }), note(5, { from_wxid: ME }),
+    note(6, { reply_to_comment_id: "77", reply_to_wxid: ME, content: "And who took it?" }), note(7, { reply_to_comment_id: "1", reply_to_wxid: KAI }), note(8, { create_time: NOW / 1000 - 5 * 86_400 }), note(9, { comment_id: null }), note(10, { content: "[强]" })];
+  await look();
+  expect(view().map((w) => [w.id, w.name, w.peer, w.text, w.idle, w.moment])).toEqual([
+    [id(1), "Lin Lin", LIN, "Where is this?", undefined, { post: "A walk by the sea", mine: false, send: false }],
+    [id(6), "Lin Lin", LIN, "And who took it?", undefined, { post: "A walk by the sea", mine: true, send: false }],
+    [id(10), "Lin Lin", LIN, "[强]", "thanks", { post: "A walk by the sea", mine: false, send: false }],
+  ]);
+  // Nothing new: the posts are not read again, and nothing comes twice.
+  await look(6 * 60_000);
+  expect([calls.filter((c) => c[0] === "sns-feed").length, view().length]).toEqual([1, 3]);
+  expect(calls.every((c) => !c.includes("--refresh"))).toBe(true);
+});
+
+test("an older wechat-use, or one without the command: no comments, and the chats are read as ever", async () => {
+  notes = [note(1)].map(({ comment_id: _, ...x }) => x);
+  await look();
+  expect(view()).toEqual([]);
+  fails = ["sns-notifications"];
+  await look(6 * 60_000);
+  expect([view(), calls.filter((c) => c[0] === "sessions").length > 0]).toEqual([[], true]);
+});
+
+test("without the post or the name that the user gave, the comment still shows", async () => {
+  fails = ["sns-feed", "contacts"];
+  await look();
+  expect(view()).toMatchObject([{ name: "Lin", moment: { post: "" } }]);
+});
+
+test("put away and back, and forgotten after a week", async () => {
+  await look();
+  expect([dropWaiting(d, id(1)), dropWaiting(d, id(1)), view()[0]!.idle]).toEqual([true, false, "dropped"]);
+  await look(6 * 60_000);
+  expect(view()[0]!.idle).toBe("dropped"); // reading it again does not bring it back
+  expect([undropWaiting(d, id(1)), view()[0]!.idle]).toEqual([true, undefined]);
+  tidyWaiting(d, NOW + 8 * DAY);
+  expect(view()).toEqual([]);
+});
+
+test("the AI gets the comment only when asked, with the post and how the user writes to them, and nothing is sent", async () => {
+  history = [{ server_id: 1, server_id_str: "1", create_time: NOW / 1000 - 9_000, display_text: "haha sure", message_kind: "text", sender_wxid: ME, sender_is_self: true }, { server_id: 2, server_id_str: "2", create_time: NOW / 1000 - 9_100, display_text: "their own secret", message_kind: "text", sender_wxid: LIN, sender_is_self: false }];
+  await look(); await answers(d);
+  expect(prompts).toEqual([]);
+  await written();
+  expect(prompts).toHaveLength(1);
+  for (const x of ["Where is this?", "A walk by the sea", "haha sure"]) expect(prompts[0]).toContain(x);
+  expect(prompts[0]).not.toContain("their own secret");
+  expect(answerView(d, id(1), Date.now())).toMatchObject({ state: "draft", text: "At the old harbour" });
+  expect(answerView(d, LIN, Date.now())).toBeUndefined(); // the chat with them is another matter
+  expect(pressAnswer(d, id(1), "At the old harbour", Date.now())).toBeUndefined();
+  expect(calls.every((c) => ["sns-notifications", "sns-feed", "contacts", "sessions", "history"].includes(c[0]!))).toBe(true);
+  dropWaiting(d, id(1)); dropAnswer(d, id(1), Date.now());
+  expect([answerView(d, id(1), Date.now()), askAnswer(d, id(1), Date.now())]).toEqual([undefined, false]);
+});
+
+test("once it can be sent: only after a press, gone when sent, and never twice when that is not certain", async () => {
+  const out: string[][] = [];
+  let how: "sent" | "failed" | "unsure" | "throws" = "failed";
+  d.api.remark = async (c, text, key) => { out.push([c.post, c.comment, text, key]); if (how === "throws") throw Error("timeout"); return how; };
+  await look(); await written();
+  expect(view()[0]!.moment!.send).toBe(true);
+  const press = async () => { const x = pressAnswer(d, id(1), "The harbour", Date.now()); if (!x) return false; setSystemTime(Date.now() + UNDO_MS); goAnswer(d, id(1), x, Date.now()); await answers(d); return true; };
+  expect(out).toEqual([]);
+  expect([await press(), answerView(d, id(1), Date.now())?.trouble]).toEqual([true, "failed"]);
+  how = "throws";
+  expect([await press(), answerView(d, id(1), Date.now())?.trouble]).toEqual([true, "unsure"]);
+  expect([await press(), askAnswer(d, id(1), Date.now()), out.length]).toEqual([false, false, 2]);
+  notes = [note(2)]; how = "sent";
+  await look(6 * 60_000);
+  expect(askAnswer(d, id(2), Date.now())).toBe(true); await answers(d); await answers(d);
+  const x = pressAnswer(d, id(2), "Here", Date.now())!; goAnswer(d, id(2), x, Date.now()); await answers(d);
+  expect(out.at(-1)!.slice(0, 3)).toEqual(["9001", "2", "Here"]);
+  await look(12 * 60_000);
+  expect(view().map((w) => w.id)).toEqual([id(1)]);
+});

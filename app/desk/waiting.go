@@ -24,6 +24,18 @@ type Wait struct {
 	Given *Given
 	// Answer is what the user is about to answer there, if they began to.
 	Answer *Answer
+	// Moment is set when it is no chat but a comment on a post of the user in
+	// WeChat Moments.
+	Moment *Remark
+}
+
+// Remark is the post that somebody commented on.
+type Remark struct {
+	Post string // empty when it is not known
+	// Mine: it answers a comment of the user.
+	Mine bool
+	// Send: an answer can go out from here. Else the user copies it.
+	Send bool
 }
 
 // Given is a session that got a message, as far as that can be seen.
