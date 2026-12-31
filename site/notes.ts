@@ -96,7 +96,7 @@ export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
     ko: "- 연결된 앱마다 로그인 후 자동으로 메시지를 받을지 정할 수 있습니다.\n- X 답글 확인과 공개 답글, Claude Code와 Codex의 Lark 알림에도 스위치가 생겼습니다.\n- 다시 묻지 않기로 한 것을 목록에서 되돌릴 수 있습니다.",
   },
   "Your day on the phone": {
-    ko: "휴대폰의 날짜별 목록에 Lark 캘린더, 채팅에서 찾은 일정, 휴가 중인 동료도 나옵니다. 연결한 휴대폰에만 보냅니다.",
+    ko: "휴대폰의 날짜별 목록에 Lark 캘린더, 채팅에서 찾은 일정, 휴가 중인 동료도 나옵니다. 연결한 휴대폰과 Mac에만 보냅니다.",
   },
   "Smaller changes in 0.96": {
     ko: "- 이미 시키가미로 옮긴 컴퓨터에서 `ocs upgrade`가 멈추지 않습니다.",
