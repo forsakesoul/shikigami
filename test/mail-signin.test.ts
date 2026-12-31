@@ -1,17 +1,21 @@
 // Connecting a mailbox from the window of the app. mail-use is a stand-in; every address and code is made up.
 import { expect, test } from "bun:test";
-import { MailSignIn, type MailSignInDeps } from "../src/platforms/mail/signin.ts";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { MailSignIn, mailSignInDeps, type MailSignInDeps } from "../src/platforms/mail/signin.ts";
 import { mailWords } from "../src/platforms/mail/signin-words.ts";
 import { pathOf, walk } from "../src/platforms/mail/walk.ts";
 import type { Json } from "../src/platforms/mail/chat.ts";
 import type { CliRun } from "../src/platforms/types.ts";
+import { autoCleanupTempDirs, tempDir } from "./tmp";
+autoCleanupTempDirs();
 
 const w = mailWords.en, SECRET = "abcdefghijklmnop";
 const qq = { success: true, provider: "qq", label: "QQ", kind: "code", like: "[a-z]{16}", url: "https://wx.mail.qq.com", exists: false };
 function made(answers: Record<string, Json | null>, more: Partial<MailSignInDeps> = {}) {
   const calls: { args: string[]; input?: string }[] = [];
   let connected = 0;
-  const s = new MailSignIn({ mail: async (args, input) => { calls.push({ args, input }); return answers[args.slice(0, 2).join(" ")] ?? null; }, bring: async () => true, profile: async () => [], note: async () => false, walk: () => null, open: () => {}, vault: () => false, ...more }, () => { connected++; });
+  const s = new MailSignIn({ mail: async (args, input) => { calls.push({ args, input }); return answers[args.slice(0, 2).join(" ")] ?? null; }, bring: async () => undefined, profile: async () => [], note: async () => false, walk: () => null, open: () => {}, vault: () => false, ...more }, () => { connected++; });
   /** Sends a step and waits for what comes of it, as the window does. */
   const send = async (field: string, key = "") => { let r = await s.step(key, field, "en"); while (r.next === "wait") { await Bun.sleep(1); r = await s.step("", "wait", "en"); } return r; };
   return { s, send, calls, connected: () => connected };
@@ -64,15 +68,42 @@ test("addresses are looked for only when asked, each once, without those that ar
 });
 
 test("without mail-use, or with an old one, it is installed after a yes", async () => {
-  const x = made({}, { bring: async () => false });
-  expect(await x.send("address", "me@qq.com")).toMatchObject({ next: "bring", text: w.bring });
+  let fault: "download" | "failed" = "download";
+  const x = made({}, { bring: async () => fault });
+  expect(await x.send("address", "me@qq.com")).toMatchObject({ next: "bring", text: w.bring, button: w.bringIt });
   expect((await x.send("bring")).wrong).toBe(w.notBrought);
+  fault = "failed";
+  expect((await x.send("bring")).wrong).toBe(w.notInstalled);
+  expect(await made({ "account plan": { success: false, error: "unknown command 'plan'", error_code: "invalid_argument" } }).send("address", "me@qq.com")).toMatchObject({ next: "bring", text: w.renew, button: w.renewIt });
   // It goes on with the address that was entered, and does not ask for it again.
-  const answers: Record<string, Json | null> = {}, y = made(answers, { bring: async () => { answers["account plan"] = { ...qq, provider: "sina", unconfirmed: true }; return true; } });
+  const answers: Record<string, Json | null> = {}, y = made(answers, { bring: async () => { answers["account plan"] = { ...qq, provider: "sina", unconfirmed: true }; return undefined; } });
   await y.send("address", "me@sina.com");
   const code = await y.send("bring");
   expect(code.next).toBe("code");
   expect(code.text).toStartWith(w.unconfirmed);
+});
+
+test("a mail-use that fails says why, and is not said to be missing or too old", async () => {
+  const answers: Record<string, Json | null> = { "account plan": { success: false, error: "EACCES: permission denied, mkdir '/Users/kim/.config/mailbox'", error_code: "operation_failed" } }, x = made(answers);
+  const no = await x.send("address", "me@qq.com");
+  expect(no.next).toBe("address");
+  expect(no.wrong).toBe(w.broke("EACCES: permission denied, mkdir '~/.config/mailbox'") + "\n" + w.noWrite);
+  answers["account plan"] = { success: false, error_code: "no_answer", error: "no answer within 120 s" };
+  expect((await x.send("address", "me@qq.com")).wrong).toBe(w.broke("no answer within 120 s"));
+  // Its answer to the code may repeat the code.
+  answers["account plan"] = qq; answers["account add"] = { success: false, error: "cannot store " + SECRET, error_code: "operation_failed" };
+  await x.send("address", "me@qq.com");
+  expect(await x.send("code", SECRET)).toMatchObject({ next: "code", wrong: w.broke("cannot store [secret]") });
+  answers["apple-mail status"] = { success: false, error: "Mail cannot be read", error_code: "operation_failed" };
+  expect((await x.send("see")).wrong).toBe(w.broke("Mail cannot be read"));
+});
+
+test.skipIf(process.platform === "win32")("the program itself: none, one that breaks, one that says nothing", async () => {
+  const dir = tempDir("mail-use-"), bin = join(dir, "mail-use"), ask = (path: string) => mailSignInDeps({ HOME: dir, PATH: "/usr/bin:/bin", OCS_MAIL_CLI: path }).mail(["account", "plan", "me@qq.com"]);
+  const is = (body: string) => { writeFileSync(bin, "#!/bin/sh\n" + body + "\n", { mode: 0o700 }); return ask(bin); };
+  expect(await is("echo '{\"success\":false,\"error\":\"x\"}'")).toEqual({ success: false, error: "x" });
+  expect(await is("echo 'dyld: library missing' >&2; exit 134")).toEqual({ success: false, error_code: "no_answer", error: "dyld: library missing" });
+  expect(await is("exit 3")).toEqual({ success: false, error_code: "no_answer", error: "exit 3" });
 });
 
 test("Bitwarden only by choice, and what comes after the window closed is let go of", async () => {

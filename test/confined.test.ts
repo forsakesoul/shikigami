@@ -353,6 +353,10 @@ test.skipIf(process.platform === "win32")("a login in the keychain is told from 
   const program = readFileSync(join(root, "bin", "codex"), "utf8"), status = (code: number) => writeFileSync(join(root, "bin", "codex"), program.replace('case "$1 $2" in', 'case "$1 $2" in "login status") exit ' + code + ';;'));
   status(1);
   expect(is()).toMatchObject({ ready: false, why: "signin" });
+  writeFileSync(join(root, "bin", "codex"), program.replace('case "$1 $2" in', 'case "$1 $2" in "login status") echo "Error loading config.toml" >&2; exit 1;;'));
+  expect(is()).toMatchObject({ ready: false, why: "failed", lacks: "Error loading config.toml" });
+  writeFileSync(join(root, "bin", "codex"), program.replace('case "$1 $2" in', 'case "$1 $2" in "login status") echo "Not logged in" >&2; exit 1;;'));
+  expect(is()).toMatchObject({ ready: false, why: "signin" });
   status(0);
   expect(is()).toMatchObject({ ready: false, why: "keychain" });
   const own = join(root, "shiki/oncall/codex"), script = signInScript("codex", true, process.env)!;

@@ -24,20 +24,22 @@ type Notes struct {
 	Old       string
 	OldSub    string
 	Update    string
-	Code      string
-	CopyCode  string
-	Pick      string
-	PickHint  string
-	PickSub   string
-	Use       string
-	New       string
-	EmptyRepo string
-	Close     string
-	Problems  map[string]string
-	Fix       map[string]string
-	Doing     map[string]string
-	Troubles  map[string]string
-	Whys      map[string]string
+	// Broken: it is there and gave no answer.
+	Broken, BrokenSub string
+	Code              string
+	CopyCode          string
+	Pick              string
+	PickHint          string
+	PickSub           string
+	Use               string
+	New               string
+	EmptyRepo         string
+	Close             string
+	Problems          map[string]string
+	Fix               map[string]string
+	Doing             map[string]string
+	Troubles          map[string]string
+	Whys              map[string]string
 }
 
 func counting(one, more string) func(int) string {
@@ -70,6 +72,7 @@ var notesZh = Notes{
 	Old:       "memory-use 有新版",
 	OldSub:    "笔记照常能用。更新以后，这里会显示存在哪、有多少条。",
 	Update:    "更新",
+	Broken:    "memory-use 出错了", BrokenSub: "它装着，但没有回答。笔记还在，没有动过。",
 	Code:      "在网页上输入这个代码",
 	CopyCode:  "复制",
 	Pick:      "放到哪个仓库",
@@ -107,6 +110,7 @@ var notesEn = Notes{
 	Old:       "There is a newer memory-use",
 	OldSub:    "Your notes work as before. After the update, this shows where they are and how many.",
 	Update:    "Update",
+	Broken:    "memory-use failed", BrokenSub: "It is installed and gave no answer. Your notes were not touched.",
 	Code:      "Type this code on the page",
 	CopyCode:  "Copy",
 	Pick:      "Which repository?",
@@ -144,6 +148,7 @@ var notesJa = Notes{
 	Old:       "memory-use に新しい版があります",
 	OldSub:    "メモはこれまでどおり使えます。更新すると、保存場所と件数がここに出ます。",
 	Update:    "更新する",
+	Broken:    "memory-use でエラーが起きました", BrokenSub: "入っていますが、応答がありません。メモはそのままです。",
 	Code:      "ページでこのコードを入力",
 	CopyCode:  "コピー",
 	Pick:      "どのリポジトリに入れますか？",
@@ -181,6 +186,7 @@ var notesEs = Notes{
 	Old:       "Hay una versión nueva de memory-use",
 	OldSub:    "Tus notas funcionan como siempre. Tras actualizar, aquí verás dónde están y cuántas son.",
 	Update:    "Actualizar",
+	Broken:    "memory-use falló", BrokenSub: "Está instalado, pero no respondió. Tus notas siguen igual.",
 	Code:      "Escribe este código en la página",
 	CopyCode:  "Copiar",
 	Pick:      "¿En qué repositorio?",

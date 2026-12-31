@@ -53,7 +53,8 @@ type FoundAI struct {
 	// Ready: signed in, or running with a model.
 	Ready bool
 	// Why it is not ready: signin, key (Lacks names the variable that is not
-	// there) or keychain (its login is out of reach). Empty: just not signed in.
+	// there), keychain (its login is out of reach) or failed (it could not be
+	// found out, Lacks is what the program said). Empty: just not signed in.
 	Why, Lacks string
 	// Models are those of a server on this Mac.
 	Models []string

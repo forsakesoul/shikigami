@@ -16,14 +16,14 @@ autoCleanupTempDirs();
 const SIGNIN = "xoxe.xoxp-made-up-sign-in", RENEW = "xoxe-made-up-renewal", TICKET = "MADEUPTICKET01", RIGHT = "JDt1IK7X", APP = "A0MADEUP01";
 let slack: FakeSlack, env: NodeJS.ProcessEnv, base: string, calls: string[], argv: string[], now: number, connected: number, d: SignInDeps, s: SlackSignIn;
 /** What Slack says to an installation, one after the other; the last one stays. */
-let installs: object[], over: Record<string, object | null>, org: boolean, offline: boolean, hold: Record<string, Promise<void>>;
+let installs: object[], over: Record<string, object | null>, org: boolean, offline: boolean, gripe: string, hold: Record<string, Promise<void>>;
 const fine = { ok: true, app_id: APP, api_access_tokens: { user: USER_TOKEN, app_level: APP_TOKEN } }, no = (error: string) => ({ ok: false, error });
 const run = (dir: string): Run => async (args, token) => {
   argv.push(args.join(" "));
   const out = (stdout: string, code = 0) => ({ code, stdout, stderr: "" }), keys = join(dir, "credentials.json"), what = args[0] === "api" ? args[1]! : args.slice(0, 2).join(" ");
   calls.push(what);
   await hold[what];
-  if (offline) return out("", 1);
+  if (offline) return { code: 1, stdout: "", stderr: gripe };
   if (what === "login --no-prompt") return out("\nRun the following slash command\n\n/slackauthticket " + TICKET + "\n\n");
   if (what === "login --ticket") {
     if (args[2] !== TICKET || args[4] !== RIGHT) return out("", 1);
@@ -45,7 +45,7 @@ const deleted = () => calls.includes("apps.delete");
 beforeEach(() => {
   slack = new FakeSlack(); slack.scopes = "identify,im:history,im:read,im:write,users:read,chat:write";
   env = { HOME: tempDir("slack-in-") }; base = join(env.HOME!, ".config", "shikigami"); mkdirSync(base, { recursive: true });
-  calls = []; argv = []; installs = [fine]; over = {}; hold = {}; org = offline = false; now = Date.now(); connected = 0;
+  calls = []; argv = []; installs = [fine]; over = {}; hold = {}; org = offline = false; gripe = ""; now = Date.now(); connected = 0;
   d = { program: async () => ({ bin: "/made-up/slack" }), runner: (_, dir) => run(dir), fetch: slack.fetch, now: () => now, desktop: () => true };
   s = new SlackSignIn(env, () => { connected++; }, d);
 });
@@ -109,8 +109,12 @@ test("whatever goes wrong is said, and leaves no sign-in and no app behind", asy
   installs = [fine]; slack.scopes = "identify,im:history";
   expect((await tryIt()).text).toContain("im:read");
   expect(deleted()).toBe(true);
-  // Its program gets nowhere. Slack answers: this version is too old. It does not: the network.
+  // Its program gets nowhere. Slack answers: the program says whether it is too old, or what else. It does not: the network.
   offline = true;
+  expect(await toCode()).toMatchObject({ next: "again", text: w.why.broke + " (exit 1)" });
+  gripe = "Error: mkdir: permission denied";
+  expect(await toCode()).toMatchObject({ next: "again", text: w.why.broke + " (Error: mkdir: permission denied)" });
+  gripe = "Slack CLI update required (cli_update_required)";
   expect(await toCode()).toMatchObject({ next: "again", text: w.why.old });
   d.fetch = (async () => { throw Error("offline"); }) as unknown as typeof fetch;
   expect(await toCode()).toMatchObject({ next: "again", text: w.why.offline });
