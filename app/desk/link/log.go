@@ -106,7 +106,7 @@ func (l *Log) noted(m map[string]any, got answer, err error) {
 		failed.Noted, code = true, failed.Code
 	case code != "":
 	case errors.As(err, &fault):
-		if !changes(m) { // the page says so, for as long as it lasts
+		if !desk.Changes(m) { // the page says so, for as long as it lasts
 			return
 		}
 		code = string(fault)
@@ -129,29 +129,13 @@ func named(m map[string]any) string {
 	return what
 }
 
-// changes tells whether what is asked for does something. Without an answer
-// nobody knows then whether it was done.
-func changes(m map[string]any) bool {
-	switch m["do"] {
-	case "act", "confirm", "shift":
-		return true
-	case "join":
-		return m["step"] != "where"
-	case "free":
-		return m["keep"] == true
-	case "agenda":
-		return m["keep"] != nil
-	}
-	return false
-}
-
 // unanswered is what became of a call that was sent and got no answer.
 func unanswered(m map[string]any, err error) error {
 	switch {
 	case errors.Is(err, errClosed):
-		return &desk.Failed{Code: "lost", Maybe: changes(m), Err: err}
+		return &desk.Failed{Code: "lost", Maybe: desk.Changes(m), Err: err}
 	case errors.Is(err, context.DeadlineExceeded):
-		return &desk.Failed{Code: "late", Maybe: changes(m), Err: err}
+		return &desk.Failed{Code: "late", Maybe: desk.Changes(m), Err: err}
 	}
 	return err
 }

@@ -19,6 +19,8 @@ import (
 	"github.com/tailscale/tailcat"
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/key"
+
+	"github.com/leeguooooo/shikigami/app/desk"
 )
 
 // Store keeps a small secret. Load returns nothing when there is none.
@@ -617,7 +619,8 @@ func (h *Host) note(key string, line []byte) {
 		Do, Step string
 		Act      struct{ Do string }
 	}
-	if h.Did == nil || json.Unmarshal(line, &m) != nil || m.Do != "act" && m.Do != "shift" || looks[m.Act.Do] {
+	var all map[string]any
+	if h.Did == nil || json.Unmarshal(line, &m) != nil || json.Unmarshal(line, &all) != nil || !desk.Changes(all) || looks[m.Act.Do] {
 		return
 	}
 	h.mu.Lock()
@@ -630,8 +633,11 @@ func (h *Host) note(key string, line []byte) {
 	if i < 0 {
 		return
 	}
-	what := m.Act.Do
-	if m.Do == "shift" {
+	what := m.Do
+	switch m.Do {
+	case "act":
+		what = m.Act.Do
+	case "shift":
 		what = "shift " + m.Step
 	}
 	h.Did(p, what)
