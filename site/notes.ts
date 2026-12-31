@@ -4,6 +4,12 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "Your other Mac works like the one in front of you": { zh: "看另一台 Mac，和坐在它前面一样", ja: "もう 1 台の Mac も、目の前にあるように使えます", es: "Tu otro Mac, como si lo tuvieras delante", ko: "다른 Mac도 앞에 앉은 것처럼" },
+  "Only what goes with what you connected shows": { zh: "没连接的功能不再显示", ja: "つないだものに関係する機能だけを表示", es: "Solo se ve lo que va con lo que conectaste", ko: "연결한 것과 관련된 기능만 보입니다" },
+  "Say yes to a kind of work, not each time": { zh: "同类的事，今天同意一次就行", ja: "同じ種類の作業は、一度の許可でまとめて", es: "Un sí para un tipo de trabajo, no cada vez", ko: "같은 종류의 일은 한 번만 허락" },
+  "Look people up on the phone": { zh: "手机上也能查人脉", ja: "スマホで人脈を調べる", es: "Consulta a tus conocidos en el teléfono", ko: "휴대폰에서 아는 사람 찾기" },
+  "More on Windows": { zh: "Windows 上多了两样", ja: "Windows で使えるものが増えました", es: "Más en Windows", ko: "Windows에서 더 많이" },
+  "Smaller changes in 0.99": { zh: "0.99 的其他变化", ja: "0.99 のそのほかの変更", es: "Otros cambios de la 0.99", ko: "0.99의 그 밖의 변경" },
   "Lark: no false alarm that you are signed out": { zh: "飞书不再误报登录过期", ja: "Lark の「ログイン切れ」の誤報をなくしました", es: "Lark: sin falsos avisos de sesión caducada", ko: "Lark 로그인이 만료됐다는 잘못된 알림이 없어졌습니다" },
   "WeChat groups: you see which message is answered": { zh: "微信群里看得出在回哪一句", ja: "WeChat グループで、どの発言への返信か分かります", es: "Grupos de WeChat: se ve a qué mensaje se responde", ko: "WeChat 그룹: 어느 말에 답하는지 보입니다" },
   "The app says why something did not work": { zh: "没做成的时候，App 会说原因", ja: "うまくいかなかった理由をアプリが示します", es: "La app dice por qué algo no funcionó", ko: "안 됐을 때 앱이 이유를 알려 줍니다" },
@@ -96,6 +102,24 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "Your other Mac works like the one in front of you": {
+    ko: "지금까지 연결한 Mac에서는 휴대폰과 비슷한 정도만 보였습니다. 보고 싶은 Mac에서 한 번 허용하고 Touch ID나 암호로 확인하면, 다른 Mac에서 모든 페이지가 사진과 함께 보입니다. 세션, 인맥, 할 일, 일정, 기억, 도구, 메일, 설정이 모두 있습니다.\n\n- 신뢰할 사람, 스위치, 규칙, 할 일, 일정처럼 그 Mac 앞에서 할 수 있는 일도 할 수 있습니다.\n- 앱 로그인, 다른 기기 허용, macOS 권한은 그 Mac에서 해야 하며, 앱이 알려 줍니다.\n- 설정의 기기 화면에서 각 Mac이 할 수 있는 일을 보고 언제든 거둘 수 있습니다. 다른 Mac이 바꾼 것은 그 Mac에 기록됩니다.\n\n두 Mac 모두 이 버전이 필요합니다. 한 대에서 두 개를 띄워 확인했고, 실제 두 대 사이에서는 아직 시험하지 않았습니다.",
+  },
+  "Only what goes with what you connected shows": {
+    ko: "메일을 연결하지 않으면 메일 페이지가 없고, 채팅 앱이 없으면 인맥 페이지도 없습니다. 설정의 관련 항목도 나오지 않습니다. 연결하면 바로 나타나고, 끊으면 사라지며, 기록은 남습니다.\n\n설정의 채팅 앱은 연결로 이름이 바뀌었고 메일, 이 Mac의 캘린더, 메모도 여기에 있습니다. 연결했지만 쓰지 않는 페이지는 여기서 사이드바에서 뺄 수 있습니다.",
+  },
+  "Say yes to a kind of work, not each time": {
+    ko: "앱의 요청 아래에 오늘은 이런 일을 모두 허락하는 선택이 생겼습니다. 그 프로젝트의 모든 세션에 오늘이 끝날 때까지, 또는 3일이나 7일 동안 적용됩니다. 범위는 세션이 제안하고, 허락하기 전에 좁힐 수 있습니다.\n\n- Touch ID나 Mac 암호로 확인하므로, 대신 클릭하는 프로그램은 허락할 수 없습니다.\n- 삭제, 지출, 권한, 키는 지금처럼 매번 묻습니다.\n- 쓸 때마다 기록되고, 적용 중인 규칙에서 언제든 거둘 수 있습니다. 휴대폰에서도 됩니다.\n\nMac 앱에만 있습니다. 서명한 앱에서 Touch ID 창은 아직 시험하지 않았습니다.",
+  },
+  "Look people up on the phone": {
+    ko: "휴대폰의 채팅 위쪽에서 이름, 직함, 도시로 아는 사람을 찾고 카드를 열 수 있습니다. 누구인지, 맡은 일, 알게 된 계기, 평소 말투가 나옵니다. 휴대폰에서는 보기만 됩니다.\n\n인상, 전화번호, 메일 주소, 생일, 회사, 사진은 Mac에 남고, 휴대폰에는 아무것도 저장하지 않습니다. 보내는 항목은 개인정보 처리방침에 모두 적혀 있습니다. 실제 휴대폰에서는 아직 시험하지 않았습니다.",
+  },
+  "More on Windows": {
+    ko: "- 세션이 X의 답장을 기다릴 수 있습니다. chrome-use가 필요합니다.\n- Windows x64에서 WhatsApp을 연결할 수 있습니다. 터미널에서 `shikigami whatsapp connect`를 실행하세요. 내려받은 wacli는 확인한 뒤 실행합니다.\n\n메일 답장을 기다리는 기능도 준비됐지만, mail-use의 공식 Windows 버전은 아직 없습니다. 대역으로 시험했고, Windows의 실제 계정으로는 아직입니다.",
+  },
+  "Smaller changes in 0.99": {
+    ko: "- 다른 프로그램이 실패하면 그 프로그램이 말한 이유를 보여 줍니다. 없다, 오래됐다, 로그아웃됐다고만 하지 않습니다.\n- 업데이트된 도구를 다른 항목이 확인되지 않았다는 이유로 실패라고 하지 않습니다. 정말 실패하면 이유가 나옵니다. 알려 준 PointMountain 님, 고맙습니다.\n- WeChat 두 개를 쓸 때 하나가 로그아웃돼도 다른 하나는 계속됩니다. 두 계정을 지원하는 wechat-use가 필요하며, 실제 두 계정으로는 아직 시험하지 않았습니다.\n- 늦은 밤의 질문이나 계획은 그날에 남습니다.",
+  },
   "Lark: no false alarm that you are signed out": {
     ko: "컴퓨터가 두 시간쯤 잠자거나 쉬고 나면, 갱신만 하면 되는데도 Lark 로그인이 만료됐다고 했습니다. 이제 스스로 갱신합니다.\n\n- 네트워크가 없으면 Lark에 연결할 수 없다고 알리고, 연결되면 스스로 다시 시작합니다. 로그인하라고 하지 않습니다.\n- 로그인할 때 채팅을 읽고 답하는 데 필요한 권한만 요청합니다. 전에는 백 개가 넘었습니다. 이미 허용한 권한은 그대로입니다.\n- 앞으로 Lark를 연결하면 캘린더는 일정 화면에서 따로 허용합니다. Lark 작업은 `shikigami lark login --tasks`로 추가합니다.\n\n원인을 찾아 준 PointMountain 님, 고맙습니다. 대역 프로그램으로 시험했고 실제 계정으로는 아직 해 보지 않았습니다.",
   },
