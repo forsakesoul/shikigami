@@ -788,7 +788,7 @@ func (d *Service) apply(a desk.Action) error {
 			return errGone
 		}
 		s.Decide = slices.Delete(slices.Clone(s.Decide), i, i+1)
-	case desk.Say, desk.SayPick, desk.SayYes, desk.SayNo, desk.SayUndo, desk.SayAgain, desk.SayWork:
+	case desk.Say, desk.Hear, desk.SayPick, desk.SayYes, desk.SayNo, desk.SayUndo, desk.SayAgain, desk.SayWork:
 		return d.talk(a)
 	case desk.NeedsOne:
 		c := d.chat(a.ID)

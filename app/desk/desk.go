@@ -831,6 +831,8 @@ type Snapshot struct {
 // Assist is the conversation with the assistant, the same on the Mac and a phone.
 type Assist struct {
 	Entries []Spoken
+	// Aloud: it takes sentences that were spoken, and knows them from typed ones.
+	Aloud bool
 	// Used is what the user had it do in sentences that are gone by now: waiting,
 	// covered or an act of an Outcome.
 	Used []string
@@ -873,6 +875,7 @@ type Outcome struct {
 	Why       string
 	Detail    string
 	State     string // of a question: open, yes, no or late
+	Aloud     bool   // asked only since it was spoken
 	Pick      int    // from 1
 	Undo      string // can, done or moved
 	Trial     bool   // only drafts
@@ -899,7 +902,7 @@ type Outcome struct {
 // greeting, so that a newer service answers with none that it would not know.
 var Cards = []string{
 	"waiting", "covered", "did", "ask", "pick", "nobody", "already", "failed", "unclear", "page", "later",
-	"state", "app", "person", "day", "due", "matter", "help", "which", "missing", "work", "date",
+	"state", "app", "person", "day", "due", "matter", "help", "which", "missing", "work", "date", "tap",
 }
 
 // Row is a line of an answer. Kind and Ref are what it is from: a matter, date,
@@ -1091,6 +1094,7 @@ const (
 	// one twice is done once. The others press a button of what it showed, with
 	// the ID "<sentence>:<part>"; SayPick has the number of the row, from 1, in Text.
 	Say      Verb = "tk-say"
+	Hear     Verb = "tk-hear" // the same, spoken: a yes in it agrees to nothing
 	SayPick  Verb = "tk-pick"
 	SayYes   Verb = "tk-yes"
 	SayNo    Verb = "tk-no"
