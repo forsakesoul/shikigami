@@ -81,6 +81,7 @@ type Text struct {
 	Front     Front
 	Memory    Memory
 	Notes     Notes
+	Bring     Bring
 	Net       Net
 	Tune      Tune
 	AI        AI

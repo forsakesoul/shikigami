@@ -19,10 +19,15 @@ func (d *Service) notes(a desk.Action) error {
 		return errGone
 	}
 	x := *d.s.Notes
-	x.Trouble = nil
+	x.Trouble, x.Ended = nil, nil
+	if d.bring(&x, a) {
+		d.s.Notes = &x
+		return nil
+	}
 	switch a.Do {
 	case desk.NotesStart:
 		x = desk.Notes{State: "local", Dir: "~/.local/share/memory-use/notes", Count: 1}
+		d.bring(&x, desk.Action{Do: desk.BringLook})
 	case desk.NotesUpdate:
 		x = *kept(Normal, d.Now())
 	case desk.NotesSync:
@@ -46,6 +51,11 @@ func cloneNotes(x *desk.Notes) *desk.Notes {
 		return nil
 	}
 	c := *x
-	c.Repos = slices.Clone(x.Repos)
+	c.Repos, c.Batches = slices.Clone(x.Repos), slices.Clone(x.Batches)
+	if x.Import != nil {
+		i := *x.Import
+		i.Sources, i.Groups, i.Entries, i.Conflicts = slices.Clone(i.Sources), slices.Clone(i.Groups), slices.Clone(i.Entries), slices.Clone(i.Conflicts)
+		c.Import = &i
+	}
 	return &c
 }

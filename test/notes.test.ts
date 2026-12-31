@@ -13,6 +13,7 @@ beforeEach(() => {
     fits: true,
     run: async (args) => {
       if (mode === "gone") return null;
+      if (args[0] === "notes") return ok("[]");
       if (args[0] !== "status") ran.push(args.join(" "));
       if (args[0] === "status") return mode === "old" ? ok("", 2, "invalid choice: 'status'") : ok(JSON.stringify({ dir: "/tmp/notes", mode, repo: mode === "synced" ? "kim/my-notes" : null, notes: count, last_sync: null, waiting: 0, problem }));
       if (args[1] === "--local") mode = "local";
@@ -34,7 +35,7 @@ beforeEach(() => {
     moved: () => { ran.push("moved"); },
     now: () => now, wait: async (ms) => { now += ms; if (apple > 0) apple--; onWait(); },
   };
-  n = new Notes(deps);
+  n = new Notes(deps, {}, "/nowhere");
 });
 const view = () => n.view() as any;
 const settled = async () => { for (let i = 0; i < 400; i++) await Promise.resolve(); await Bun.sleep(1); };
