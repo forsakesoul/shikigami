@@ -44,7 +44,7 @@ func (w *webbing) role(k desk.Known, c desk.Circle) string {
 // here are the people of the circle that shows, whatever is looked for.
 func (w *webbing) here() []desk.Known {
 	c := w.in()
-	return slices.DeleteFunc(slices.Clone(w.web().People), func(k desk.Known) bool { return !k.In(c) })
+	return slices.DeleteFunc(slices.Clone(w.web().People), func(k desk.Known) bool { return !k.In(c) || !w.inRoom(k) })
 }
 
 // staying are the people without those who left the company. Who is also a
@@ -64,8 +64,8 @@ func staying(people []desk.Known) (out []desk.Known) {
 
 // drawable are those the graph shows.
 func (w *webbing) drawable() []desk.Known {
-	c := w.in()
-	return slices.DeleteFunc(staying(w.here()), func(k desk.Known) bool { return !k.In(c) || k.Seldom })
+	c, all, query := w.in(), w.narrowed(), w.query.Get() != ""
+	return slices.DeleteFunc(staying(w.here()), func(k desk.Known) bool { return !k.In(c) || k.Seldom && !all || query && !w.found(k) })
 }
 
 // hardly counts those of the circle who are hardly known: they are in the list.
@@ -103,8 +103,9 @@ func (w *webbing) could() (keys []string) {
 
 // toSort opens the list at those.
 func (w *webbing) toSort() {
-	w.circle.Set(0)
-	w.toUnsorted = true
+	w.circle.Set(slices.Index(circles, desk.Unsorted))
+	w.room.Set("")
+	w.query.Set("")
 	w.peopleTab.Set(1)
 }
 
@@ -116,6 +117,9 @@ func (w *webbing) undrawn(none func()) {
 		keys string // of those the user has talked with
 	}
 	ui.DynamicOn(func() rest {
+		if w.narrowed() {
+			return rest{}
+		}
 		if w.in() == desk.Life {
 			return rest{true, w.unsorted(), strings.Join(w.could(), ",")}
 		}
@@ -159,6 +163,7 @@ func (w *webbing) graph() {
 		type frame struct {
 			w, h   int
 			circle desk.Circle
+			room   string
 			state  string
 			often  int
 		}
@@ -168,11 +173,11 @@ func (w *webbing) graph() {
 		at := ui.NewSignal[*laid](nil)
 		ui.Watch(func() frame {
 			z, n := size.Get(), w.web()
-			return frame{int(z.Width) / 4 * 4, int(z.Height) / 4 * 4, w.in(), n.Counted.State, n.Counted.Often}
+			return frame{int(z.Width) / 4 * 4, int(z.Height) / 4 * 4, w.in(), w.room.Get(), n.Counted.State, n.Counted.Often}
 		}, func(x, last frame) {
 			// While the window is drawn larger the old one stays until the new one
-			// is ready. Another circle has other people.
-			if x.w == 0 || x.circle != last.circle {
+			// is ready. Another circle or group has other people.
+			if x.w == 0 || x.circle != last.circle || x.room != last.room {
 				at.Set(nil)
 			}
 			if x.w == 0 {
@@ -281,14 +286,13 @@ func (w *webbing) lay(one *lone, width, height float32, done func(*laid)) {
 // pills is what stands at the bottom: why nobody is counted, how many are not
 // drawn besides those without room, and who is not sorted.
 func (w *webbing) pills(circle desk.Circle) (note string, rest int, sort string) {
-	n := w.web()
 	if circle != desk.Fans {
-		note = w.uncounted(n)
+		note = w.uncounted(w.web())
 	}
 	if loose := w.unsorted(); circle == desk.Life && loose > 0 {
 		sort = w.T.Hide.UnsortedN(loose)
 	}
-	return note, n.Hidden + w.hardly(), sort
+	return note, w.undrawnOf(circle), sort
 }
 
 // places is all that decides where people stand. When they last talked does
@@ -320,6 +324,7 @@ func (w *webbing) places() string {
 // changes.
 type bonds struct {
 	of     *desk.Net
+	among  string // which of them are drawn
 	people []desk.Known
 	up     ties
 	kin    map[string]map[string]bool
@@ -329,11 +334,12 @@ type bonds struct {
 
 func (w *webbing) bound(last *bonds) *bonds {
 	n := w.snap.Get().Net
-	if last != nil && last.of == n {
+	among := strings.Join([]string{string(w.in()), w.room.Get(), w.query.Get(), w.sought.Get().query}, "\x00") + itoa(len(w.sought.Get().found))
+	if last != nil && last.of == n && last.among == among {
 		return last
 	}
 	x := w.web()
-	return &bonds{n, w.drawable(), tied(x.People, x.Me), map[string]map[string]bool{}, map[string][]desk.Room{}, map[string]map[string][]string{}}
+	return &bonds{n, among, w.drawable(), tied(x.People, x.Me), map[string]map[string]bool{}, map[string][]desk.Room{}, map[string]map[string][]string{}}
 }
 
 func (b *bonds) with(id string) ([]desk.Room, map[string][]string) {
@@ -607,10 +613,11 @@ func (w *webbing) drawn(first *laid) {
 		}
 		return out
 	}, func(x seat) string { return x.id }, func(x seat) { w.node(x, func() bool { return bright(x.id) }, over) })
-	// The name of the group stands on the line to the first of them.
+	// The name of the group stands on the line to the first of them. A click
+	// shows all of that group.
 	type tag struct {
-		name string
-		at   box
+		chat, name string
+		at         box
 	}
 	ui.For(func() (out []tag) {
 		c, id := now.Get(), focus()
@@ -635,11 +642,13 @@ func (w *webbing) drawn(first *laid) {
 				continue
 			}
 			taken = append(taken, at)
-			out = append(out, tag{r.Name, at})
+			out = append(out, tag{r.Chat, r.Name, at})
 		}
 		return out
 	}, func(x tag) tag { return x }, func(x tag) {
-		ui.Text(x.name).Style(place(x.at.x0, x.at.y0), s.Width(x.at.x1-x.at.x0), s.TextAlign(s.Center), s.FontSize(11), s.LineHeight(1.5), s.Radius(9), s.Background(paper), s.TextColor(roomInk), oneLine)
+		ui.ButtonBase().Label(x.name).OnClick(func() { w.toRoom(x.chat) }).Style(place(x.at.x0, x.at.y0), s.Width(x.at.x1-x.at.x0), s.Justify(s.Center), s.Radius(9), s.Background(paper), s.Hover(s.Background(quiet))).Children(func() {
+			ui.Text(x.name).Style(s.TextAlign(s.Center), s.FontSize(11), s.LineHeight(1.5), s.TextColor(roomInk), oneLine)
+		})
 	})
 }
 
