@@ -88,7 +88,7 @@ import { leftIn } from "./left.ts";
 import { People, peopleView, type Contact } from "./people-view.ts";
 import { appOf, keyOf } from "./people.ts";
 import { BESIDE, today } from "./free.ts";
-import { agenda, type Private } from "./agenda.ts";
+import { agenda } from "./agenda.ts";
 import { larkSetup } from "./lark-setup.ts";
 import { isMarked, opening, without } from "../../mark.ts";
 import { chatVoices, fitsVoice, setChatVoice, type ChatVoice } from "../../chat-voice.ts";
@@ -146,8 +146,6 @@ class Refused extends Error { constructor(public code: Code, message: string = c
 
 /** When the user was told what WeChat announced on December 3, 2026 about automatic replies. Those who had connected it before are told once. */
 const WECHAT_NEWS = "wechat-news";
-/** Of a day, what a phone does not get. Only the user can take something off this list. */
-const NOT_FOR_PHONE: readonly Private[] = ["calendar", "dates", "leaves"];
 /** Opens something on this Mac and changes nothing about on-call. */
 const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["mv-host", "mv-thing", "mv-now", "mv-no", "pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "unhold", "off", "admit", "leave", "review", "direct", "limit", "level", "ch-voice", "ch-wish", "ch-back", "ch-keep", "ch-plain", "pm-end", "pl-drop", "unexcept", "ch-usual", "ch-learn", "reopen", "agree", "agree-once", "refuse", "later", "reply",
@@ -1308,11 +1306,12 @@ export class AppSession {
     const from = text(m.from, 10), days = m.days === 1 ? 1 : 7, now = this.deps.now();
     if (!/^\d{4}-\d\d-\d\d$/.test(from) || Number.isNaN(Date.parse(from))) throw new Refused("unknown");
     const base = { from, days, dates: this.deps.dates, followed: (d: Desk, rows: Followed[]) => this.followRows(d, rows), desks: this.desks.filter(this.shows), now };
-    // A phone has one day, without colleagues and without whom to look at.
+    // A phone has one day: the user's calendar in Lark, dates by title and with whom, and who is on leave, since the user let it have these on December 31, 2026.
+    // It does not get when colleagues are taken, nor the words and the chat a date was found in. The calendars of the Mac are read by the app there and never come here.
     if (!this.withPeople) {
       if (days !== 1 || m.keep !== undefined) throw new Refused("unknown");
-      const { people: _, plans, ...rest } = await agenda(this.desk, { ...base, with: [], chosen: true, without: NOT_FOR_PHONE }) as { people: object[]; plans: object[] };
-      return { ...rest, colleagues: false, people: [], plans: plans.map((p) => ({ ...p, quote: "" })) };
+      const { people: _, plans, ...rest } = await agenda(this.desk, { ...base, with: [], chosen: true }) as { people: object[]; plans: object[] };
+      return { ...rest, colleagues: false, people: [], plans: plans.map((p) => ({ ...p, quote: "", where: "" })) };
     }
     const list = (x: unknown) => (Array.isArray(x) ? x.filter((y): y is string => typeof y === "string").slice(0, BESIDE) : []);
     if (m.keep !== undefined) { await this.allowed(); this.desk.set("freeWith", list(m.keep)); }
@@ -1469,7 +1468,7 @@ export class AppSession {
   }
   private async date(verb: Verb, id: string, words: string): Promise<Asked | undefined> {
     // A phone takes back what it can see.
-    if (!this.deps.dates || !(this.withPeople || (verb === "dt-undo" && !NOT_FOR_PHONE.includes("dates")))) throw new Refused("unknown");
+    if (!this.deps.dates || !(this.withPeople || verb === "dt-undo")) throw new Refused("unknown");
     return this.settle(await this.deps.dates.act(verb, id, words, this.locale ?? localeOf(this.desk.get("locale")), this.desks.filter((d) => d.plan()).map((d) => d.app)));
   }
   /** What is to be asked at a time, in every chat app. The reasons are in the app's language; the rest it says itself. */

@@ -68,18 +68,6 @@ test("the user's own calendar, without what they declined or what was called off
   expect(JSON.stringify(desk.db.query("select * from local").all())).not.toContain("Weekly");
 });
 
-test("what is kept from a phone is not read, and the day says so", async () => {
-  mine = [row("Weekly", t(5, 10), t(5, 11))];
-  ask("a", { due: t(5, 9) });
-  const page = dates([{ id: "p1", title: "Dentist", time: { at: t(5, 15) } }]);
-  expect((await get({ dates: page, from: "2027-01-05", days: 1 })).plans).toHaveLength(1);
-  const n = calls.length, x = await get({ dates: page, from: "2027-01-06", days: 1, without: ["calendar", "dates", "leaves"] });
-  expect(calls).toHaveLength(n);
-  expect(x).toMatchObject({ lark: false, why: "mac", events: [], plans: [], leaves: [], unread: [] });
-  // One of them alone, once it may.
-  expect(await get({ dates: page, from: "2027-01-05", days: 1, without: ["calendar", "leaves"] })).toMatchObject({ why: "mac", events: [], plans: [{ title: "Dentist" }] });
-});
-
 const cal = (id: string, type: string, more: Row = {}): Row => ({ calendar_id: id, type, role: "owner", summary: "Climbing club", ...more });
 const reads = () => calls.filter((a) => a[2] === "instance_view").map((a) => JSON.parse(a[a.indexOf("--params") + 1]!).calendar_id as string);
 
