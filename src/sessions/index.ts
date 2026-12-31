@@ -350,9 +350,17 @@ export class Sessions {
     return where;
   }
 
+  /** Whether Rex runs. One that is too slow or fails once still does (#657): without an answer its server is looked for. */
+  private async inRexNow(): Promise<boolean> {
+    if (!this.deps.has("rex")) return false;
+    if ((await this.deps.run("rex", "ls", "--autostart=false")) !== null) return true;
+    const mine = this.deps.look("/bin/ps", "-xww", "-o", "command=");
+    return mine === null || /(?:^|\/)rex server run(?:\s|$)/m.test(mine);
+  }
+
   /** The terminal of the Mac that the user's sessions run in. Undefined while Rex runs, which comes first, and on other systems. */
   async place(): Promise<string | undefined> {
-    if (!this.deps.mac || (this.deps.has("rex") && (await this.deps.run("rex", "ls", "--autostart=false")) !== null)) return undefined;
+    if (!this.deps.mac || (await this.inRexNow())) return undefined;
     try {
       const live = running(this.deps);
       this.history.glance();
