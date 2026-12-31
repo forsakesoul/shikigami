@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { screen } from "../src/platforms/lark/oncall-screen.ts";
 import { markTabs, rexBlockOf, type TabDeps, type Tabs } from "../src/platforms/lark/tabs.ts";
-import { clicks, hit, jump, type Exec } from "../src/platforms/lark/oncall-jump.ts";
+import { clicks, hit, jump, openChat, type Exec } from "../src/platforms/lark/oncall-jump.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -178,4 +178,41 @@ test("select the only connected local Rex app when several apps share the server
     if (previous === undefined) delete process.env.REX_CLIENT;
     else process.env.REX_CLIENT = previous;
   }
+});
+
+test("openChat tries standard DingTalk first and falls back to AntDing on macOS", async () => {
+  const noWechat = async () => false;
+
+  // 1. Standard DingTalk succeeds: only called once, no fallback attempted.
+  const calls1: string[][] = [];
+  const onlyStandard: Exec = async (...args) => {
+    calls1.push(args);
+    return "";
+  };
+  expect(await openChat("dingtalk", "cid_demo", undefined, noWechat, onlyStandard)).toBe(true);
+  expect(calls1).toEqual([["open", "-a", "DingTalk"]]);
+
+  // 2. Standard DingTalk fails, AntDing bundle ID succeeds.
+  const calls2: string[][] = [];
+  const fallbackAntding: Exec = async (...args) => {
+    calls2.push(args);
+    return args[1] === "-b" && args[2] === "dd.work.exclusive4antding" ? "" : null;
+  };
+  expect(await openChat("dingtalk", "cid_demo", undefined, noWechat, fallbackAntding)).toBe(true);
+  expect(calls2).toEqual([
+    ["open", "-a", "DingTalk"],
+    ["open", "-b", "dd.work.exclusive4antding"],
+  ]);
+
+  // 3. Both standard DingTalk and AntDing fail.
+  const calls3: string[][] = [];
+  const bothMissing: Exec = async (...args) => {
+    calls3.push(args);
+    return null;
+  };
+  expect(await openChat("dingtalk", "cid_demo", undefined, noWechat, bothMissing)).toBe(false);
+  expect(calls3).toEqual([
+    ["open", "-a", "DingTalk"],
+    ["open", "-b", "dd.work.exclusive4antding"],
+  ]);
 });
