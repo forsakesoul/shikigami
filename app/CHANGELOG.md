@@ -8,6 +8,7 @@
 - **Agree to all like it today…** at a request agrees to the same kind of work in every session of that project, until the end of today, or for 3 or 7 days. The session proposes the text, and you can make it narrower first. Deleting, spending, access and keys are still asked about each time. Each use is noted, and Rules in force takes it back at once (#609).
 - **Take back on the phone** works for everything that you allowed. The Mac refused it before.
 - **On Windows,** a session can wait for replies on X with chrome-use, or by email with a compatible mail-use executable. There is no official Windows download of mail-use yet (#220).
+- **WhatsApp on Windows x64** can be linked from a terminal with `shikigami whatsapp connect`. The download of wacli is checked before it runs (#220).
 
 ## 0.42.0
 

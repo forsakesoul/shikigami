@@ -98,8 +98,9 @@ test("what was changed while the user read it is not agreed to", async () => {
 test("the app's line takes it from its own window alone", async () => {
   const deps = { now: () => now, mayAct: async () => may, run: async () => null, running: () => true, touched: () => {}, tabs: () => ({}), hasRex: () => false, sessions: () => { throw Error("no"); }, doing: () => undefined, names: async () => ({}), blocked: () => [], awaits: () => [], ask: async () => { throw Error("no"); } } as unknown as Deps;
   const s = new AppSession(desk, deps), send = (m: object) => s.handle(JSON.stringify(m)) as Promise<any>;
-  const give = (id: string, text = "部署测试环境") => send({ id: 1, do: "act", act: { do: "sm-give", id, project: "星图", request: "把分支合进 test 并部署测试环境", text, until: new Date(now + HOUR).toISOString() } });
-  put("a1");
+  const shown = () => (s.state() as any).asks[0] ?? { same: {}, text: "" };
+  const give = (id: string, text = "部署测试环境", a = shown()) => send({ id: 1, do: "act", act: { do: "sm-give", id, project: a.same?.project, request: a.text, text, until: new Date(now + HOUR).toISOString() } });
+  put("a1", { text: "把分支合进 test 并部署测试环境。\n  撤回：切回 1.3，约 1 分钟 <ok> & \"完\"" });
   // The process of a phone never gets the window's part.
   await send({ id: 1, do: "hello", protocol: PROTOCOL });
   expect(await give("a1")).toMatchObject({ error: "readonly" });
