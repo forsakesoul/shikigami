@@ -3,6 +3,7 @@ package view
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -28,6 +29,16 @@ func (m *Model) away() {
 			m.afterLeave(x)
 		}
 	})
+	m.settledLately()
+}
+
+// settledLately is what others decided for the user while they were not on leave.
+func (m *Model) settledLately() {
+	ui.DynamicOn(func() string { return fmt.Sprintf("%+v", m.snap.Get().Lately) }, func(string) {
+		if x := ui.Untrack(m.snap.Get).Lately; len(x) > 0 {
+			m.afterLeave(&desk.Away{Decided: x})
+		}
+	})
 }
 
 func (m *Model) onLeave(x *desk.Away) {
@@ -40,9 +51,13 @@ func (m *Model) onLeave(x *desk.Away) {
 
 func (m *Model) afterLeave(x *desk.Away) {
 	t, whole := m.T.Away, ui.NewSignal(false)
-	section(t.Back, func() {
+	title, days := t.Back, x.Days
+	if days == "" {
+		title, days = t.Lately, t.LatelySub
+	}
+	section(title, func() {
 		ui.Row().Style(row).Children(func() {
-			ui.Text(x.Days).Style(small, s.Grow(1), s.MinWidth(0))
+			ui.Text(days).Style(small, s.Grow(1), s.MinWidth(0))
 			button(t.Seen, icons.Check, plain, func() { m.Do(desk.Action{Do: desk.SeenAway}) }).Disabled(m.locked)
 		})
 		rows := func(all bool) {
@@ -84,12 +99,40 @@ func (m *Model) settled(d desk.Settled) {
 	} else if d.Answer == "no" {
 		stage = ""
 	}
+	who := t.Decided(d.Who)
+	if d.Unasked {
+		who = t.Unasked(d.Who)
+	}
 	first, _, _ := strings.Cut(d.Text, "\n")
+	title, about := first, ""
+	if d.Result != "" {
+		title, about, stage = d.Result, first, ""
+	}
+	// The time of the day, as this is read hours later.
+	clock := func(at time.Time) string {
+		day, hour := m.clock(at), at.Local().Format("15:04")
+		if day == hour {
+			return hour
+		}
+		return day + " " + hour
+	}
 	ui.Row().Style(row).Children(func() {
 		glyph(icon, look, 32)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-			ui.Text(first).Style(strong, s.MaxLines(2))
-			ui.Text(func() string { return dotted(t.Decided(d.Who), answer, m.ago(d.At)(), stage) }).Style(small, s.MaxLines(3))
+			ui.Text(title).Style(strong, s.MaxLines(2))
+			if about != "" {
+				ui.Text(about).Style(small, s.MaxLines(2))
+			}
+			ui.Text(func() string { return dotted(who, answer, clock(d.At), stage) }).Style(small, s.MaxLines(3))
+			if !d.Done.IsZero() {
+				ui.Text(func() string { return t.DoneAt(clock(d.Done)) }).Style(small)
+			}
+			if d.Met != "" {
+				ui.Text(t.Met+": "+d.Met).Style(small, s.MaxLines(3))
+			}
+			if d.Undo != "" {
+				ui.Text(t.Undo+": "+d.Undo).Style(small, s.MaxLines(3))
+			}
 		})
 		if d.Change {
 			button(t.Change, nil, plain, func() { m.Do(desk.Action{Do: desk.Unsettle, ID: d.ID, Name: first}) }).Label(t.Change + " " + first).Disabled(m.locked)

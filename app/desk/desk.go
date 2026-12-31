@@ -756,6 +756,9 @@ type Snapshot struct {
 	// Away is nil when the user is not on leave and there is nothing to look
 	// at from the last one.
 	Away *Away `json:"leave"`
+	// Lately is what others decided for the user since they last looked, the
+	// newest first. Empty while they are on leave: then Away has it.
+	Lately []Settled `json:"lately"`
 	// AwayWith is nil where nobody can be named to decide during a leave.
 	AwayWith *AwayWith `json:"leaveWith"`
 	// Absent are the colleagues on leave, now or later. It is nil when shikigami

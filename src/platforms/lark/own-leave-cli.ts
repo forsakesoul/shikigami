@@ -10,7 +10,7 @@ export async function leave(desk: Desk, args: string[], running: () => boolean, 
   if (desk.app !== "lark" || !desk.isSetUp()) throw Error("On-call is not set up");
   if (args.length === 0) {
     const l = ownLeave(desk, now);
-    return console.log(JSON.stringify(l ? { from: l.from, to: l.to, mark: l.mark, rules: l.rules.map((r) => ({ scope: r.scope, people: r.people.length > 0 ? r.people : "waits for the user" })) } : null));
+    return console.log(JSON.stringify(l ? { from: l.from, to: l.to, mark: l.mark, rules: l.rules.map((r) => ({ scope: r.scope, people: r.people.length > 0 ? r.people : "waits for the user", highRisk: r.grave === true })) } : null));
   }
   if (args[0] === "off" && args.length === 1) {
     if (!endOwn(desk, now)) throw Error("The user is not on leave");
