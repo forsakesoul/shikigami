@@ -136,6 +136,9 @@ type Known struct {
 	// Seldom: never talked with alone, and only now and then in a group. They
 	// are in the list, and not in the graph.
 	Seldom bool
+	// Could: the two have talked with each other, nothing says it is for work
+	// or a trade, and they are not in private life. The user can put them there.
+	Could bool
 }
 
 // Room is a group that was handed over.

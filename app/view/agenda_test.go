@@ -145,6 +145,18 @@ func TestAgendaColleagues(t *testing.T) {
 	}
 }
 
+// In the afternoon it is still the same day (#661).
+func TestDaysTo(t *testing.T) {
+	monday := time.Date(2026, 12, 28, 0, 0, 0, 0, time.Local)
+	for day := range 9 {
+		for _, hour := range []int{0, 11, 12, 23} {
+			if n := daysTo(monday, monday.AddDate(0, 0, day).Add(time.Duration(hour)*time.Hour)); n != day {
+				t.Errorf("day %d at %d: %d", day, hour, n)
+			}
+		}
+	}
+}
+
 // The arrows go by weeks or by days, and a day of the week opens.
 func TestAgendaTurn(t *testing.T) {
 	b := open(t, demo.Normal, pageDates)

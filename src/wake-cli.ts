@@ -17,6 +17,7 @@ import {
   DEFAULT_INTERVAL_S, DEFAULT_TTL_MS, dmWake, matchText, noteWake, platformDir, pollOnce, pollerLogPath as wakePollerLogPath, pollerPath as wakePollerPath,
   readState, registerWatch, removeWatch, updateState, isAuthError, type About, type Delivered, type NoteText, type Watch,
 } from "./wake.ts";
+import { fateNow } from "./held.ts";
 import { settleInflight } from "./unsettled.ts";
 import { enqueue, halfSaid, queueRound, sendsQueued, tellCut, type Turn } from "./queue.ts";
 import { chatView, heirLine, ONCALL, othersLine, type Said, type Thing } from "./things.ts";
@@ -117,6 +118,7 @@ export interface WakeText extends NoteText {
   /** Messages that a closed session still watches. */
   /** Handed to ocs, which did not answer in time. */
   statusUnclear: (n: number, which: string) => string;
+  statusHeld: (owner: string, n: number, last: string) => string;
   statusWatchesGone?: (owner: string, n: number, chats: number) => string;
   authFailed: (detail: string) => string;
 }
@@ -470,7 +472,7 @@ function writePoller(record: PollerRecord, env: NodeJS.ProcessEnv): void {
     const whole = live.flatMap((w) => (w.sole === undefined ? [] : [{ chat: w.chat, name: w.sole.name ?? w.chat, owner: w.owner, state: missing.includes(w.owner) ? "gone" as const : poller === null || poller.failing !== undefined ? "deaf" as const : running === null ? "unknown" as const : "on" as const }]));
     if (json) {
       console.log(JSON.stringify({ poller, watches: live.length, autostart, whole, ...extra.json,
-        notRunning: running === null ? null : missing, watchesGone: running === null ? null : missing.flatMap((o) => { const own = live.filter((w) => w.owner === o); return own.length === 0 ? [] : [{ owner: o, watches: own.length, chats: [...new Set(own.map((w) => w.chat))] }]; }), parked, unclear, contexts, contextStarts }));
+        notRunning: running === null ? null : missing, watchesGone: running === null ? null : missing.flatMap((o) => { const own = live.filter((w) => w.owner === o); return own.length === 0 ? [] : [{ owner: o, watches: own.length, chats: [...new Set(own.map((w) => w.chat))] }]; }), parked, unclear, holds: state.holds ?? {}, contexts, contextStarts }));
       return;
     }
     console.log(poller === null ? L.pollerOff : L.pollerUp(poller.pid) + (poller.lastError ? " — " + poller.lastError : ""));
@@ -489,6 +491,7 @@ function writePoller(record: PollerRecord, env: NodeJS.ProcessEnv): void {
     }
     const open = Object.entries(unclear);
     if (open.length > 0) console.log(L.statusUnclear(open.length, open.slice(-5).map(([k, x]) => (x.by ?? k) + " → " + x.owner).join(", ")));
+    for (const [owner, x] of Object.entries(state.holds ?? {})) console.log(L.statusHeld(owner, x.count, new Date(x.last).toLocaleString()));
     for (const line of extra.lines) console.log(line);
     if (running === null && owners.length > 0) console.log(L.statusWhoFailed);
     for (const [owner, tokens] of Object.entries(contexts)) {
@@ -681,10 +684,12 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
       done = true;
       clearTimeout(timer);
       if (!cli.privateReceipts && out.trim() !== "") stamp("dm " + owner + ": " + out.trim().split("\n").join(" | ").slice(0, 400));
-      const wake = dmWake(out);
+      const fate = code === 2 ? fateNow(env, out) : undefined, kept = fate === "held" ? "held" as const : fate === "out" ? "refused" as const : undefined;
+      const wake = kept === "held" ? kept : dmWake(out);
       try { noteWake(env, owner, wake === "parked" && willHear(env, owner) ? "accepted" : wake, Date.now(), P); } catch { /* status only */ }
       if (wake === "parked" && !willHear(env, owner)) stamp("dm " + owner + ": no live session; the message is parked, not seen (shikigami " + P.id + " status)");
-      resolve(code === 0 && wake === "deferred" ? "deferred" : code);
+      if (kept === "held") stamp("dm " + owner + ": held, it waits for the user to approve it in that session (shikigami " + P.id + " status)");
+      resolve(kept ?? (code === 0 && wake === "deferred" ? "deferred" : code));
     });
   });
 }
