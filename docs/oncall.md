@@ -57,6 +57,8 @@ To open a session for a covered chat, run `shikigami open Owen` in your own term
 
 **Replies wake a session** that sent a message with `shikigami lark send`, or follows a group. Install [ocs](https://github.com/leeguooooo/open-cross-session) for it. A program without a window looks for replies. If it crashes, the next message a session sends starts it again, and on-call does so for groups that a session follows. `shikigami lark autostart on` starts it when you sign in to Windows. It was tested with a made-up Lark; DingTalk, Slack and Telegram use the same program, and nobody has tried them on Windows.
 
+For replies on X, install [chrome-use](https://github.com/leeguooooo/chrome-use) and ocs, then run `shikigami x on --browser <browser>` and `shikigami x watch <post-id>` in the session. For email, `shikigami mail watch <gid>` needs ocs and a configured `mail-use.exe` on PATH (or set `OCS_MAIL_CLI`). [mail-use](https://github.com/leeguooooo/mail-use/releases) has no Windows download yet. The Windows tests use stand-ins for both tools and ocs.
+
 Not there yet: the Rex tab, WeChat, and messages to external groups. Of the app there is a [trial to download](../app/README.md#windows). It is not signed, so Windows warns about it, and it can look at on-call and not change it. With Lark, requests of sessions come to you there. Without it, `shikigami oncall answer` shows them, and [your own chat](#without-lark-your-own-chat) reminds you.
 
 ## Linux

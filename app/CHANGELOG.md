@@ -4,6 +4,7 @@
 
 - **When another program fails,** the app says what that program said, no longer that it is missing, too old or signed out. This is so when connecting a mailbox, on the Mail page, for the notes of memory-use, for the AI and for signing in to Slack, DingTalk and Lark (#734).
 - **Late in the evening,** a question or a plan stays on its own day. After 23:00 it was shown on the next day too.
+- **On Windows,** a session can wait for replies on X with chrome-use, or by email with a compatible mail-use executable. There is no official Windows download of mail-use yet (#220).
 
 ## 0.42.0
 

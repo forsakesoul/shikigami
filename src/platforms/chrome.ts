@@ -2,7 +2,8 @@
 // personal accounts: one background tab of our own, a script that reads in it, and the tab is closed again.
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
+import { programPath } from "../program-path.ts";
 import { ownRunner } from "../own-process.ts";
 import { cliRunner } from "./run.ts";
 import type { CliResult, CliRun } from "./types.ts";
@@ -14,12 +15,7 @@ export type Json = Record<string, unknown>;
 export const isObject = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
 
 export function chromeUsePath(env: NodeJS.ProcessEnv, key: string): string | null {
-  const explicit = env[key];
-  if (typeof explicit === "string" && explicit !== "") return existsSync(explicit) ? explicit : null;
-  for (const dir of [...(env.PATH ?? "").split(delimiter), join(homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"]) {
-    if (dir !== "" && existsSync(join(dir, "chrome-use"))) return join(dir, "chrome-use");
-  }
-  return null;
+  return programPath(env, "chrome-use", key);
 }
 
 /** Without this a closed Chrome would get a window from chrome-use, over whatever the user is doing. */
