@@ -25,6 +25,8 @@ type Macs interface {
 	Saw(id string, on map[string]json.RawMessage)
 	Owe(id string, stop []string) error
 	Part(id string) error
+	// More asks the user, over there, to let this Mac do everything on it.
+	More(id string) error
 }
 
 // restAfter is how long the others stay connected with the window behind.
@@ -403,6 +405,42 @@ func (m *Model) onlyThere() {
 	}
 	section(m.T.Macs.Elsewhere, func() {
 		ui.Text(m.T.Macs.ElsewhereSub).Style(small, s.Padding(12, 16))
+		m.askMore()
+	})
+}
+
+// askMore puts the question to the user on the other Mac. It is not there with
+// an app too old to be asked, nor once they said yes.
+func (m *Model) askMore() {
+	r, t := m.host, m.T.Macs
+	ui.DynamicOn(func() string {
+		for _, o := range r.others.Get() {
+			if f := r.fars[o.ID]; f != nil && f.m == m && o.Most >= pair.Everything && o.Scope < pair.Everything {
+				return o.ID
+			}
+		}
+		return ""
+	}, func(id string) {
+		if id == "" {
+			return
+		}
+		line()
+		ui.Row().Style(s.Padding(12, 16), s.Gap(12), s.Align(s.Center)).Children(func() {
+			ui.Text(func() string { return t.MoreSub(m.name()) }).Style(small, s.Grow(1), s.MinWidth(0))
+			button(t.More, nil, plain, func() {
+				name := ui.Untrack(m.name)
+				go func() {
+					err := r.Macs.More(id)
+					m.post(func() {
+						if err != nil {
+							m.fail(err)
+							return
+						}
+						m.say(ui.Toast{Title: t.MoreSent(name)})
+					})
+				}()
+			})
+		})
 	})
 }
 
@@ -438,7 +476,8 @@ func (m *Model) deviceSection() {
 			line()
 		})
 		ui.For(m.others.Get, func(o pair.Other) string { return o.ID + o.Called() + o.Seen.String() }, func(o pair.Other) {
-			m.device(icons.Monitor, func() string { return o.Called() }, func() string { return m.stand(o) }, func() {
+			m.device(icons.Monitor, func() string { return o.Called() }, func() string { return dotted(m.stand(o), m.mayHere(o.Key)) }, func() {
+				m.letButton(o.Key, o.Called())
 				button(w.Rename, nil, bare, func() { m.renaming.Set(renamed{o.ID, o.Called()}) }).Label(w.Rename + " " + o.Called())
 				button(w.Part, nil, danger, func() { m.carry(func() error { return m.Macs.Part(o.ID) }) }).Label(w.Part + " " + o.Called())
 				ui.Show(func() bool { f := m.fars[o.ID]; return f != nil && f.m.phase.Get() == ready }, func() {
@@ -461,10 +500,11 @@ func (m *Model) deviceSection() {
 			}
 			m.device(icon, func() string { return p.Name }, func() string {
 				if m.phones.Get().Online[p.Key] {
-					return t.Online
+					return dotted(t.Online, m.mayHere(p.Key))
 				}
-				return t.PairedAgo(m.ago(p.Since)())
+				return dotted(t.PairedAgo(m.ago(p.Since)()), m.mayHere(p.Key))
 			}, func() {
+				m.letButton(p.Key, p.Name)
 				button(w.Part, nil, danger, func() { m.carry(func() error { return m.Phones.Remove(p.Key) }) }).Label(w.Part + " " + p.Name)
 			})
 			line()
@@ -484,6 +524,68 @@ func (m *Model) deviceSection() {
 		})
 		line()
 		setting(w.Let, w.LetSub, func() { button(w.Show, nil, plain, m.link).Disabled(m.opening) })
+	})
+}
+
+// pairedMac is a paired Mac as this one keeps it.
+func (m *Model) pairedMac(key string) pair.Phone {
+	return find(m.phones.Get().Phones, func(p pair.Phone) bool { return key != "" && p.Key == key && p.Mac })
+}
+
+// mayHere says what a paired Mac may do on this one, and since when.
+func (m *Model) mayHere(key string) string {
+	p, t := m.pairedMac(key), m.T.Macs
+	switch {
+	case p.Key == "":
+		return ""
+	case p.All():
+		return t.AllOn(m.ago(p.Agreed)())
+	}
+	return t.AllOff
+}
+
+// letButton lets a paired Mac do everything here, or no longer. Taking it back
+// needs no question.
+func (m *Model) letButton(key, name string) {
+	t := m.T.Macs
+	ui.DynamicOn(func() pair.Phone { p := m.pairedMac(key); return pair.Phone{Key: p.Key, Mac: p.Mac, Scope: p.Scope} }, func(p pair.Phone) {
+		switch {
+		case p.Key == "":
+		case p.All():
+			button(t.AllBack, nil, bare, func() { m.carry(func() error { return m.Phones.Let(key, false) }) }).Label(t.AllBack + " " + name)
+		default:
+			button(t.AllLet, nil, plain, func() { m.letting.Set(pair.Phone{Key: key, Name: name}) }).Label(t.AllLet + " " + name)
+		}
+	})
+}
+
+// letDialog asks whether a paired Mac may see and do everything on this one. It
+// is only ever answered here: not in Lark, on the tab or by a command.
+func (m *Model) letDialog() {
+	if m.Phones == nil {
+		return
+	}
+	t := m.T.Macs
+	answered := ""
+	ui.DialogFor(m.letting, func(p pair.Phone, panel ui.Element) {
+		title := t.AllAsk(p.Name)
+		panel.Label(title).Style(s.Width(440), s.Padding(24), s.Gap(8), s.Radius(14))
+		ui.Text(title).Style(s.FontSize(16), s.FontWeight(s.Semibold), s.LineHeight(1.45))
+		ui.Text(t.AllSub).Style(normal, s.TextColor(s.Palette.TextMuted))
+		ui.Row().Style(s.Gap(8), s.Justify(s.End), s.Margin(12, 0, 0, 0)).Children(func() {
+			button(m.T.Cancel, nil, plain, func() { m.letting.Set(pair.Phone{}) }).Focus() // Return never lets one in
+			button(m.T.Allow, nil, primary, func() {
+				answered = p.Key
+				m.letting.Set(pair.Phone{})
+				m.carry(func() error { return m.Phones.Let(p.Key, true) })
+			})
+		})
+	})
+	ui.Watch(func() string { return m.letting.Get().Key }, func(now, was string) {
+		if was != "" && now == "" && answered != was {
+			go m.Phones.NotNow(was)
+		}
+		answered = ""
 	})
 }
 

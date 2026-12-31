@@ -1,5 +1,9 @@
 # Shikigami for Mac
 
+## Next
+
+- **Another of your Macs may do everything on this one,** once you allow it here with one click: a new Mac when you connect it, one connected before under Settings > Devices, or when it asks. Each row there says what that Mac may do and since when, and takes it back, which ends its connection at once. A yes in Lark stays for what a phone may do, since a session could send it in your name. What another Mac changes here is written down on this Mac: which one, when and which step, without any content.
+
 ## 0.41.0
 
 - **The island beside the middle, or on a screen without a notch,** is a small capsule below the menu bar with the fox and what goes on, no longer a thin black line. An open card floats there too. The settings say Top left, Top center and Top right. On a second display whose menu bar the system does not count, it no longer covers that bar (#717).

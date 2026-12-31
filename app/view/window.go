@@ -45,6 +45,7 @@ func (m *Model) dialogs() {
 	m.rexDialog()
 	m.pairing()
 	m.macDialogs()
+	m.letDialog()
 	m.stepDialog()
 	m.letterDialog()
 	m.countDialog()

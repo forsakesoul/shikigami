@@ -36,6 +36,14 @@ type Other struct {
 	Seen time.Time                  `json:"seen,omitzero"`
 	On   map[string]json.RawMessage `json:"on,omitempty"`
 	Stop []string                   `json:"stop,omitempty"`
+	// Let is the scope that the user gave the other one here, by saying that the
+	// numbers agree under a text that names it.
+	Let int `json:"let,omitempty"`
+	// Scope is what this Mac may do there, and Most what it could with a yes
+	// over there. Both are as of the last connection since the app started, and
+	// nothing before.
+	Scope int `json:"-"`
+	Most  int `json:"-"`
 }
 
 // Called is its name for the user.
@@ -61,6 +69,9 @@ type Macs struct {
 	mu     sync.Mutex
 	list   []Other
 	read   bool
+	// may are the Scope and Most of each by ID, and wires the connections.
+	may   map[string][2]int
+	wires map[string]*wire
 }
 
 func NewMacs(store Store, h *Host) *Macs {
@@ -108,7 +119,38 @@ func (m *Macs) List() ([]Other, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	err := m.load()
-	return slices.Clone(m.list), err
+	list := slices.Clone(m.list)
+	for i, o := range list {
+		list[i].Scope, list[i].Most = m.may[o.ID][0], m.may[o.ID][1]
+	}
+	return list, err
+}
+
+// More asks the user, on the other Mac, to let this one do everything there. It
+// is answered by a click over there, and by nothing that is sent from here.
+func (m *Macs) More(id string) error {
+	m.mu.Lock()
+	w := m.wires[id]
+	m.mu.Unlock()
+	if w == nil {
+		return ErrUnpaired
+	}
+	_, err := w.Write([]byte("{\"do\":\"more\"}\n"))
+	return err
+}
+
+// met notes a new connection and what may be done over it.
+func (m *Macs) met(id string, w *wire, scope, most int) {
+	m.mu.Lock()
+	if m.may == nil {
+		m.may, m.wires = map[string][2]int{}, map[string]*wire{}
+	}
+	news := m.may[id] != [2]int{scope, most}
+	m.may[id], m.wires[id] = [2]int{scope, most}, w
+	m.mu.Unlock()
+	if news {
+		m.Changed()
+	}
 }
 
 func (m *Macs) find(is func(Other) bool) (Other, bool) {
@@ -213,7 +255,7 @@ func (m *Macs) Pair(ctx context.Context, link string, code func(string), sure <-
 	if err != nil {
 		return err
 	}
-	o := Other{Name: k.Name, Node: k.Node, Address: k.Address, Seen: time.Now()}
+	o := Other{Name: k.Name, Node: k.Node, Address: k.Address, Seen: time.Now(), Let: Everything}
 	select {
 	case <-sure:
 	case <-ctx.Done():
@@ -259,7 +301,8 @@ func (m *Macs) Dial(ctx context.Context, id string) (io.ReadWriteCloser, error) 
 	if !ok {
 		return nil, ErrUnpaired
 	}
-	w, name, err := (&Mac{dial: m.dial, isMac: true}).connect(ctx, known{Node: o.Node, Address: o.Address})
+	mac := &Mac{dial: m.dial, isMac: true}
+	w, name, err := mac.connect(ctx, known{Node: o.Node, Address: o.Address})
 	if err != nil {
 		return nil, err
 	}
@@ -278,6 +321,7 @@ func (m *Macs) Dial(ctx context.Context, id string) (io.ReadWriteCloser, error) 
 		_ = w.Close()
 		return nil, ErrUnpaired
 	}
+	m.met(id, w, mac.scope, mac.most)
 	go w.beat()
 	return w, nil
 }
@@ -323,7 +367,11 @@ func (m *Macs) both(ctx context.Context, w *wire, o Other) error {
 	if slices.ContainsFunc(m.Host.Status().Phones, func(p Phone) bool { return p.Key == got.OK.Key }) {
 		return ErrUnpaired
 	}
-	if err := m.Host.add(Phone{Key: got.OK.Key, Name: o.Name, Since: time.Now(), Mac: true}); err != nil {
+	p := Phone{Key: got.OK.Key, Name: o.Name, Since: time.Now(), Mac: true, Scope: o.Let}
+	if o.Let > 0 {
+		p.Agreed = p.Since
+	}
+	if err := m.Host.add(p); err != nil {
 		return err
 	}
 	if err := m.edit(o.ID, func(o *Other) { o.Key = got.OK.Key }); err != nil {

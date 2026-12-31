@@ -25,6 +25,7 @@ type macs struct {
 	ended  int
 	links  []string
 	sure   bool
+	more   []string
 	answer chan error
 }
 
@@ -55,6 +56,8 @@ func (x *macs) Pair(ctx context.Context, link string, code func(string), sure <-
 	}
 	return x.edit(func() { x.list = append(x.list, pair.Other{ID: "new", Name: "Kontor"}) })
 }
+
+func (x *macs) More(id string) error { x.more = append(x.more, id); return nil }
 
 func (x *macs) Rename(id, name string) error {
 	return x.edit(func() {

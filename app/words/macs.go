@@ -29,6 +29,13 @@ type Macs struct {
 	UnreachedSub, Gone, GoneSub         string
 	Versions, VersionsSub               string
 	None, NoneSub                       string
+	// Everything is what a paired Mac may be let do. AllSub is the text that the
+	// yes is about: with a wider one, pair.Everything gets a higher number.
+	AllAsk                          func(name string) string
+	AllSub, AllLet, AllBack, AllOff string
+	AllOn                           func(ago string) string
+	More                            string
+	MoreSub, MoreSent               func(name string) string
 }
 
 var macsZh = Macs{
@@ -36,8 +43,8 @@ var macsZh = Macs{
 	Connect: "连接另一台 Mac", ConnectSub: "在那台的式神里打开「设置 > 设备」，点「显示二维码和链接」，再点「复制链接」。回到这台点「粘贴链接」。两边数字一样，再在两边各点一次同意。", ConnectMenu: "连接另一台 Mac…",
 	Let: "让别的设备连这台", LetSub: "手机扫码，另一台 Mac 用链接。30 分钟内有效，只能连一台。", Show: "显示二维码和链接",
 	ScanSub: "手机扫码。另一台 Mac 用链接，在它的「设置 > 设备」里粘贴。30 分钟内有效，只能连一台。", Copied: "已复制。只发给你自己的设备",
-	Same: "那台 Mac 上是同一组数字，才点「允许」。允许以后，两台可以互相切换，各自能开关对方的值班、同意对方的请示。",
-	Ours: "两台 Mac 上的数字一样吗？", OursSub: "一样就在那台点「允许」，在这台点「数字一致」。连上以后，两台可以互相切换。", Match: "数字一致", Waiting: "等那台点「允许」…",
+	Same: "那台 Mac 上是同一组数字，才点「允许」。允许以后，在那台上能看到这台的全部内容，也能做你在这台上能做的一切，包括信任谁。反过来也一样。",
+	Ours: "两台 Mac 上的数字一样吗？", OursSub: "一样就在那台点「允许」，在这台点「数字一致」。连上以后，在任何一台上都能看到另一台的全部内容，也能做你在另一台上能做的一切，包括信任谁。", Match: "数字一致", Waiting: "等那台点「允许」…",
 	Refused: "那台 Mac 拒绝了", NoReply: "没连上。看看那台是不是开着，再重新复制一次链接", Self: "这是这台自己的链接，要到另一台上复制", Old: "两台的式神版本对不上，都更新一下再连",
 	Paired: named("已连接「%s」"), Unreached: named("连不上「%s」"),
 	Rename: "改名", Save: "保存", Part: "断开", Switch: "切过去", NewName: "名字",
@@ -61,6 +68,9 @@ var macsZh = Macs{
 	Gone:         "那台已经断开了这台", GoneSub: "要再连，先在「设置 > 设备」里断开，再重新配对。",
 	Versions: "两台的版本对不上", VersionsSub: "把两台的式神都更新到最新版，就能看了。那台的值班不受影响。",
 	None: "那台还没有开始值班", NoneSub: "先到那台上把式神设置好，再回来看。",
+	AllAsk: named("让「%s」看全部、做全部？"), AllSub: "在那台上能看到这台的全部内容，也能做你在这台上能做的一切，包括信任谁。随时可以在「设置 > 设备」里改回来。",
+	AllLet: "允许全部…", AllBack: "改回一部分", AllOff: "在这台上只能看总览、对话和日报", AllOn: named("在这台上能看全部、做全部，%s同意的"),
+	More: "去问一下", MoreSub: named("想在这里看全部、做全部，要在「%s」上点一下允许。"), MoreSent: named("到「%s」上点「允许」就行，30 分钟内有效"),
 }
 
 var macsEn = Macs{
@@ -68,8 +78,8 @@ var macsEn = Macs{
 	Connect: "Connect another Mac", ConnectSub: "In Shikigami on that Mac, open Settings > Devices, choose “Show code and link”, then “Copy link”. Come back here and choose “Paste link”. If both show the same number, agree on each of them.", ConnectMenu: "Connect another Mac…",
 	Let: "Let a device connect here", LetSub: "A phone scans the code, another Mac takes the link. Works for 30 minutes and for one device.", Show: "Show code and link",
 	ScanSub: "Scan it with a phone. On another Mac, paste the link in Settings > Devices. Works for 30 minutes and for one device.", Copied: "Copied. Send it only to your own devices",
-	Same: "Allow it only if that Mac shows the same number. You can then switch between the two, and each can control on-call and agree to requests on the other.",
-	Ours: "Do both Macs show this number?", OursSub: "If so, choose “Allow” on that Mac and “Same number” here. You can then switch between the two from either.", Match: "Same number", Waiting: "Waiting for “Allow” on that Mac…",
+	Same: "Allow it only if that Mac shows the same number. From that Mac you can then see everything on this one and do all that you can do here, including whom to trust. The same goes the other way.",
+	Ours: "Do both Macs show this number?", OursSub: "If so, choose “Allow” on that Mac and “Same number” here. From either one you can then see everything on the other and do all that you can do there, including whom to trust.", Match: "Same number", Waiting: "Waiting for “Allow” on that Mac…",
 	Refused: "That Mac turned this one away", NoReply: "Not connected. Check that the other Mac is awake and copy a new link there", Self: "This is this Mac's own link. Copy the one on the other Mac", Old: "The two Macs have versions of Shikigami that do not fit together. Update both, then connect",
 	Paired: named("Connected to “%s”"), Unreached: named("Cannot reach “%s”"),
 	Rename: "Rename", Save: "Save", Part: "Disconnect", Switch: "Switch to it", NewName: "Name",
@@ -93,6 +103,9 @@ var macsEn = Macs{
 	Gone:         "That Mac disconnected this one", GoneSub: "To connect again, disconnect it in Settings > Devices first, then pair the two anew.",
 	Versions: "The versions do not fit together", VersionsSub: "Update Shikigami on both Macs to look at it from here. On-call there goes on as before.",
 	None: "Nobody is on call there yet", NoneSub: "Set up Shikigami on that Mac first.",
+	AllAsk: named("Let “%s” see and do everything?"), AllSub: "From that Mac you can then see everything on this one and do all that you can do here, including whom to trust. You can take this back at any time under Settings > Devices.",
+	AllLet: "Allow everything…", AllBack: "Allow less", AllOff: "Here it has only the Overview, Chats and Daily report", AllOn: named("Sees and does everything here, allowed %s"),
+	More: "Ask", MoreSub: named("To see and do everything from here, click Allow on “%s”."), MoreSent: named("Now click Allow on “%s”, within 30 minutes"),
 }
 
 var macsJa = Macs{
@@ -100,8 +113,8 @@ var macsJa = Macs{
 	Connect: "別の Mac をつなぐ", ConnectSub: "つなぎたい Mac の式神で「設定 > デバイス」を開き、「コードとリンクを表示」、「リンクをコピー」の順に押します。この Mac に戻って「リンクを貼り付け」を押してください。両方に同じ数字が出たら、それぞれで同意します。", ConnectMenu: "別の Mac をつなぐ…",
 	Let: "ほかのデバイスからつなぐ", LetSub: "スマホはコードを読み取り、別の Mac はリンクを使います。30 分間、1 台だけ使えます。", Show: "コードとリンクを表示",
 	ScanSub: "スマホで読み取ってください。別の Mac では「設定 > デバイス」でリンクを貼り付けます。30 分間、1 台だけ使えます。", Copied: "コピーしました。自分のデバイスにだけ送ってください",
-	Same: "その Mac に同じ数字が出ているときだけ許可してください。許可すると 2 台を互いに切り替えられ、相手の当番の切り替えや依頼への同意もできるようになります。",
-	Ours: "2 台の数字は同じですか？", OursSub: "同じなら、相手の Mac で「許可」、この Mac で「数字は同じ」を押してください。つながると、どちらからでも切り替えられます。", Match: "数字は同じ", Waiting: "相手の Mac での「許可」を待っています…",
+	Same: "その Mac に同じ数字が出ているときだけ許可してください。許可すると、その Mac からこの Mac の内容をすべて見られ、信頼する人の設定を含め、ここでできることは何でもできるようになります。逆も同じです。",
+	Ours: "2 台の数字は同じですか？", OursSub: "同じなら、相手の Mac で「許可」、この Mac で「数字は同じ」を押してください。つながると、どちらからでも相手の内容をすべて見られ、信頼する人の設定を含め、相手でできることは何でもできます。", Match: "数字は同じ", Waiting: "相手の Mac での「許可」を待っています…",
 	Refused: "相手の Mac に拒否されました", NoReply: "つながりませんでした。相手の Mac が起動しているか確認し、リンクをもう一度コピーしてください", Self: "この Mac 自身のリンクです。もう 1 台の Mac でコピーしてください", Old: "2 台の式神のバージョンが合いません。両方を更新してからつないでください",
 	Paired: named("「%s」につながりました"), Unreached: named("「%s」につながりません"),
 	Rename: "名前を変更", Save: "保存する", Part: "接続を解除", Switch: "切り替える", NewName: "名前",
@@ -125,6 +138,9 @@ var macsJa = Macs{
 	Gone:         "相手の Mac が接続を解除しました", GoneSub: "もう一度つなぐには、「設定 > デバイス」で接続を解除してから、ペアリングし直してください。",
 	Versions: "バージョンが合いません", VersionsSub: "両方の Mac の式神を更新すると表示できます。その Mac の当番はそのまま続きます。",
 	None: "その Mac ではまだ当番が始まっていません", NoneSub: "先にその Mac で式神を設定してください。",
+	AllAsk: named("「%s」にすべて許可しますか？"), AllSub: "その Mac からこの Mac の内容をすべて見られ、信頼する人の設定を含め、ここでできることは何でもできるようになります。いつでも「設定 > デバイス」で元に戻せます。",
+	AllLet: "すべて許可…", AllBack: "一部に戻す", AllOff: "この Mac では概要、チャット、日報だけ見られます", AllOn: named("この Mac のすべてを見て操作できます。%sに許可"),
+	More: "許可を求める", MoreSub: named("ここからすべてを見て操作するには、「%s」で許可してください。"), MoreSent: named("30 分以内に「%s」で「許可」を押してください"),
 }
 
 var macsEs = Macs{
@@ -132,8 +148,8 @@ var macsEs = Macs{
 	Connect: "Conectar otro Mac", ConnectSub: "En Shikigami del otro Mac, abre Ajustes > Dispositivos, pulsa «Mostrar código y enlace» y luego «Copiar enlace». Vuelve aquí y pulsa «Pegar enlace». Si los dos muestran el mismo número, acepta en cada uno.", ConnectMenu: "Conectar otro Mac…",
 	Let: "Permitir que otro dispositivo se conecte", LetSub: "El teléfono escanea el código y el otro Mac usa el enlace. Vale 30 minutos y para un solo dispositivo.", Show: "Mostrar código y enlace",
 	ScanSub: "Escanéalo con el teléfono. En otro Mac, pega el enlace en Ajustes > Dispositivos. Vale 30 minutos y para un solo dispositivo.", Copied: "Copiado. Envíalo solo a tus propios dispositivos",
-	Same: "Permítelo solo si ese Mac muestra el mismo número. Podrás cambiar entre los dos, y cada uno podrá controlar la guardia y aceptar solicitudes en el otro.",
-	Ours: "¿Muestran los dos Mac este número?", OursSub: "Si es así, pulsa «Permitir» en el otro Mac y «Mismo número» aquí. Después podrás cambiar entre los dos desde cualquiera.", Match: "Mismo número", Waiting: "Esperando «Permitir» en el otro Mac…",
+	Same: "Permítelo solo si ese Mac muestra el mismo número. Desde ese Mac podrás ver todo lo de este y hacer todo lo que puedes hacer aquí, también decidir en quién confiar. Y lo mismo al revés.",
+	Ours: "¿Muestran los dos Mac este número?", OursSub: "Si es así, pulsa «Permitir» en el otro Mac y «Mismo número» aquí. Desde cualquiera de los dos podrás ver todo lo del otro y hacer todo lo que puedes hacer allí, también decidir en quién confiar.", Match: "Mismo número", Waiting: "Esperando «Permitir» en el otro Mac…",
 	Refused: "El otro Mac rechazó la conexión", NoReply: "No se conectó. Comprueba que el otro Mac está encendido y copia allí un enlace nuevo", Self: "Es el enlace de este mismo Mac. Copia el del otro", Old: "Las versiones de Shikigami de los dos Mac no encajan. Actualiza ambos y vuelve a conectar",
 	Paired: named("Conectado a «%s»"), Unreached: named("No hay conexión con «%s»"),
 	Rename: "Cambiar nombre", Save: "Guardar", Part: "Desconectar", Switch: "Cambiar a este", NewName: "Nombre",
@@ -157,4 +173,7 @@ var macsEs = Macs{
 	Gone:         "Ese Mac desconectó este", GoneSub: "Para volver a conectar, desconéctalo primero en Ajustes > Dispositivos y vincula los dos de nuevo.",
 	Versions: "Las versiones no encajan", VersionsSub: "Actualiza Shikigami en los dos Mac para verlo desde aquí. La guardia de allí sigue como antes.",
 	None: "Allí todavía no hay guardia", NoneSub: "Configura primero Shikigami en ese Mac.",
+	AllAsk: named("¿Permitir que «%s» lo vea y haga todo?"), AllSub: "Desde ese Mac podrás ver todo lo de este y hacer todo lo que puedes hacer aquí, también decidir en quién confiar. Puedes retirarlo cuando quieras en Ajustes > Dispositivos.",
+	AllLet: "Permitir todo…", AllBack: "Permitir menos", AllOff: "Aquí solo tiene el resumen, los chats y el informe diario", AllOn: named("Aquí lo ve y hace todo, permitido %s"),
+	More: "Pedir permiso", MoreSub: named("Para verlo y hacerlo todo desde aquí, pulsa Permitir en «%s»."), MoreSent: named("Pulsa Permitir en «%s» antes de 30 minutos"),
 }

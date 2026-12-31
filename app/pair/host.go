@@ -33,7 +33,13 @@ type Phone struct {
 	Name  string    `json:"name"`
 	Since time.Time `json:"since"`
 	Mac   bool      `json:"mac,omitempty"`
+	// Scope is what the user agreed to beyond what a phone may, and Agreed when.
+	Scope  int       `json:"scope,omitempty"`
+	Agreed time.Time `json:"agreed,omitzero"`
 }
+
+// All tells whether it may see and do everything.
+func (p Phone) All() bool { return p.Mac && p.Scope >= Everything }
 
 // A return marker can identify a stale entry after a new, user-approved
 // pairing. It grants no access and retains neither addresses nor node keys.
@@ -71,6 +77,8 @@ type Status struct {
 	Link   string
 	Until  time.Time
 	Asking *Asking
+	// Wants is the key of a paired Mac that asks to do everything.
+	Wants string
 }
 
 // tunnel is what Host needs of tailcat.
@@ -94,6 +102,9 @@ type Host struct {
 	// are nil where no other Mac can be looked at.
 	Back func(key, name, address, marker string) (mine string, err error)
 	Gone func(key string)
+	// Did is told, before it happens, what another Mac changes on this one: the
+	// name of the step and nothing that was written or chosen. Nil keeps none.
+	Did func(p Phone, what string)
 
 	// listen is replaced in tests.
 	listen func(ctx context.Context, h *Host, k *kept) (tunnel, error)
@@ -109,6 +120,11 @@ type Host struct {
 	// refused are the keys turned away since the link was opened.
 	refused map[string]bool
 	conns   map[string]net.Conn
+	// wants is the Mac that asks for more until wantsTill, and asks when each
+	// one did lately.
+	wants     string
+	wantsTill time.Time
+	asks      map[string][]time.Time
 }
 
 // asked outlives the connection of its phone: to answer in Lark, the user may
@@ -303,8 +319,15 @@ func (h *Host) paired(key string) bool {
 }
 
 // Answer is the user's word on the phone that asks. It names the key, so that
-// it is never about another one than was on the screen.
-func (h *Host) Answer(key string, yes bool) error {
+// it is never about another one than was on the screen. A yes from here is for
+// what a phone may do: it can come from Lark, where a session could give it.
+func (h *Host) Answer(key string, yes bool) error { return h.answer(key, yes, 0) }
+
+// Admit is the yes that was given in the window of this app, where the user read
+// that a Mac may do everything.
+func (h *Host) Admit(key string) error { return h.answer(key, true, Everything) }
+
+func (h *Host) answer(key string, yes bool, scope int) error {
 	h.mu.Lock()
 	a := h.asking
 	if a == nil || a.Key != key || (yes && !h.open()) {
@@ -313,7 +336,11 @@ func (h *Host) Answer(key string, yes bool) error {
 	}
 	if yes {
 		k := *h.kept
-		k.Phones = append(append([]Phone{}, k.Phones...), Phone{Key: a.Key, Name: a.Name, Since: h.now(), Mac: a.Mac})
+		p := Phone{Key: a.Key, Name: a.Name, Since: h.now(), Mac: a.Mac}
+		if a.Mac && scope > 0 {
+			p.Scope, p.Agreed = scope, p.Since
+		}
+		k.Phones = append(append([]Phone{}, k.Phones...), p)
 		if err := h.save(k); err != nil {
 			h.mu.Unlock()
 			return err
@@ -327,6 +354,87 @@ func (h *Host) Answer(key string, yes bool) error {
 	h.mu.Unlock()
 	h.Changed()
 	return nil
+}
+
+// Let is the user's word, in the window of this app, on whether a paired Mac may
+// do everything. Its connection ends at once, and the next one is as they said.
+func (h *Host) Let(key string, all bool) error {
+	h.mu.Lock()
+	i := -1
+	if h.kept != nil {
+		i = slices.IndexFunc(h.kept.Phones, func(p Phone) bool { return p.Key == key && p.Mac })
+	}
+	if i < 0 {
+		h.mu.Unlock()
+		return errors.New("that Mac is not paired")
+	}
+	if h.wants == key {
+		h.wants = ""
+	}
+	if h.kept.Phones[i].All() == all {
+		h.mu.Unlock()
+		h.Changed()
+		return nil
+	}
+	k := *h.kept
+	k.Phones = slices.Clone(k.Phones)
+	k.Phones[i].Scope, k.Phones[i].Agreed = 0, time.Time{}
+	if all {
+		k.Phones[i].Scope, k.Phones[i].Agreed = Everything, h.now()
+	}
+	if err := h.save(k); err != nil {
+		h.mu.Unlock()
+		return err
+	}
+	if c := h.conns[key]; c != nil {
+		_ = c.Close()
+	}
+	h.mu.Unlock()
+	h.Changed()
+	return nil
+}
+
+// NotNow leaves a Mac that asks for more as it is.
+func (h *Host) NotNow(key string) {
+	h.mu.Lock()
+	if h.wants == key {
+		h.wants = ""
+	}
+	h.mu.Unlock()
+	h.Changed()
+}
+
+// want puts the question of a paired Mac to the user, not more often than
+// asksMost times an hour. Only a click in this app answers it.
+func (h *Host) want(key string) {
+	h.mu.Lock()
+	now := h.now()
+	lately := slices.DeleteFunc(h.asks[key], func(t time.Time) bool { return now.Sub(t) >= time.Hour })
+	i := slices.IndexFunc(h.kept.Phones, func(p Phone) bool { return p.Key == key && p.Mac && !p.All() })
+	busy := h.wants != "" && now.Before(h.wantsTill)
+	if i < 0 || busy || len(lately) >= asksMost {
+		h.mu.Unlock()
+		return
+	}
+	if h.asks == nil {
+		h.asks = map[string][]time.Time{}
+	}
+	h.asks[key] = append(lately, now)
+	h.wants, h.wantsTill = key, now.Add(openFor)
+	h.mu.Unlock()
+	h.Changed()
+}
+
+// scope is what a paired one may do now.
+func (h *Host) scope(key string) int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, p := range h.kept.Phones {
+		if p.Key == key && p.Mac {
+			return p.Scope
+		}
+	}
+	return 0
 }
 
 // Remove unpairs a phone and ends its connection.
@@ -386,6 +494,9 @@ func (h *Host) Status() Status {
 	if h.asking != nil {
 		a := h.asking.Asking
 		s.Asking = &a
+	}
+	if h.now().Before(h.wantsTill) && slices.ContainsFunc(s.Phones, func(p Phone) bool { return p.Key == h.wants }) {
+		s.Wants = h.wants
 	}
 	return s
 }
@@ -452,11 +563,15 @@ func (h *Host) add(p Phone) error {
 // everything from a phone, is not for it.
 func (h *Host) own(key string, line []byte) (answer []byte, ours bool) {
 	var m struct{ Do, Name, Address, Marker string }
-	if json.Unmarshal(line, &m) != nil || (m.Do != "back" && m.Do != "bye") || h.Back == nil {
+	if json.Unmarshal(line, &m) != nil || (m.Do != "back" && m.Do != "bye" && m.Do != "more") || h.Back == nil {
 		return nil, false
 	}
 	if !h.mac(key) {
 		return nil, false
+	}
+	if m.Do == "more" {
+		h.want(key)
+		return []byte(`{"event":"asked"}`), true
 	}
 	if m.Do == "bye" {
 		if err := h.Remove(key); err == nil && h.Gone != nil {
@@ -474,6 +589,32 @@ func (h *Host) own(key string, line []byte) (answer []byte, ours bool) {
 	}
 	answer, _ = json.Marshal(say)
 	return answer, true
+}
+
+// note passes on to Did what a line from another Mac changes.
+func (h *Host) note(key string, line []byte) {
+	var m struct {
+		Do, Step string
+		Act      struct{ Do string }
+	}
+	if h.Did == nil || json.Unmarshal(line, &m) != nil || m.Do != "act" && m.Do != "shift" {
+		return
+	}
+	h.mu.Lock()
+	i := slices.IndexFunc(h.kept.Phones, func(p Phone) bool { return p.Key == key && p.Mac })
+	var p Phone
+	if i >= 0 {
+		p = h.kept.Phones[i]
+	}
+	h.mu.Unlock()
+	if i < 0 {
+		return
+	}
+	what := m.Act.Do
+	if m.Do == "shift" {
+		what = "shift " + m.Step
+	}
+	h.Did(p, what)
 }
 
 // mac tells whether that key is of a Mac that the user paired.
@@ -569,7 +710,11 @@ func (h *Host) serve(c net.Conn, key string) {
 		h.mu.Unlock()
 		h.Changed()
 	}()
-	if say(verdict{Paired: true}) == nil {
+	yes := verdict{Paired: true}
+	if g.Mac && h.mac(key) {
+		yes.Scope, yes.Most = min(h.scope(key), g.Scope), Everything
+	}
+	if say(yes) == nil {
 		h.relay(c, in, key)
 	}
 }
@@ -662,6 +807,7 @@ func (h *Host) relay(c net.Conn, in *bufio.Scanner, key string) {
 		if answer != nil {
 			err = say(answer)
 		} else {
+			h.note(key, on)
 			_, err = svc.Write(append(on, '\n'))
 		}
 		if err != nil {

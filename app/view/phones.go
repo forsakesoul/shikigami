@@ -20,6 +20,11 @@ type Phones interface {
 	OpenLink(context.Context) error
 	CloseLink()
 	Answer(key string, yes bool) error
+	// Admit is a yes to a new Mac that may do everything, and Let changes that
+	// for a paired one. NotNow leaves one that asks as it is.
+	Admit(key string) error
+	Let(key string, all bool) error
+	NotNow(key string)
 	Remove(key string) error
 	Rename(name string) error
 }
@@ -30,6 +35,11 @@ func (m *Model) Linked() {
 		x := m.Phones.Status()
 		m.phones.Set(x)
 		m.linking.Set(x.Link != "" || x.Asking != nil)
+		for _, p := range x.Phones {
+			if p.Key == x.Wants && m.letting.Peek().Key == "" {
+				m.letting.Set(p)
+			}
+		}
 	})
 }
 
@@ -97,7 +107,13 @@ func (m *Model) pairing() {
 				answer := func(yes bool) func() {
 					return func() {
 						go func() {
-							if err := m.Phones.Answer(x.key, yes); err != nil {
+							var err error
+							if yes && x.mac && m.Macs != nil {
+								err = m.Phones.Admit(x.key) // the text above says all of it
+							} else {
+								err = m.Phones.Answer(x.key, yes)
+							}
+							if err != nil {
 								m.post(func() { m.fail(err) })
 							}
 						}()
