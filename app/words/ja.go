@@ -170,7 +170,7 @@ var ja = Text{
 		return "あなたが発言したため " + clock(t) + " に自動返信を再開"
 	},
 	Reasons: map[desk.Reason]string{
-		desk.ReasonQuota: "{AI} の利用枠を使い切ったため、作成していません", desk.ReasonModel: "{AI} の今のモデルが使えないため、作成していません", desk.ReasonKey: "{AI} のキーがないため、作成していません。足りないものは設定で確認できます", desk.ReasonNet: "{AI} がサーバーに接続できないため、作成していません。ネットワークとプロキシを確認してください", desk.ReasonSignIn: "{AI} にログインしていないため、作成していません", desk.ReasonStart: "{AI} を起動できないため、作成していません", desk.ReasonOld: "{AI} が古く、制限付きで実行できません。先に更新してください",
+		desk.ReasonQuota: "{AI} の利用枠を使い切ったため、作成していません", desk.ReasonModel: "{AI} の今のモデルが使えないため、作成していません", desk.ReasonKey: "{AI} のキーがないため、作成していません。足りないものは設定で確認できます", desk.ReasonNet: "{AI} がサーバーに接続できないため、作成していません。ネットワークとプロキシを確認してください", desk.ReasonSignIn: "{AI} にログインしていないため、作成していません", desk.ReasonStart: "{AI} を起動できないため、作成していません", desk.ReasonOld: "{AI} が古く{OLD}、制限付きで実行できません。先に更新してください",
 		desk.ReasonUnread: "画像かファイルです。ご確認ください", desk.ReasonChecks: "下書きが確認を通らず、未送信",
 		desk.ReasonUnsure: "返信が届いたか不明", desk.ReasonOffline: "セッションが閉じています",
 		desk.ReasonGap: "新着が多く、すべて読めていません", desk.ReasonRun: "下書きを作成できませんでした", desk.ReasonSender: "送信者を確認できません",

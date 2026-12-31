@@ -54,7 +54,7 @@ Shikigami runs on your own computer and writes with the **Claude Code** or **Cod
 
 ## Quick start
 
-You need [Claude Code](https://code.claude.com/docs) or [Codex](https://developers.openai.com/codex), signed in.
+You need [Claude Code](https://code.claude.com/docs) or [Codex](https://developers.openai.com/codex) (0.179.0 or newer), signed in.
 
 **Mac** (macOS 13 or later), in Terminal:
 

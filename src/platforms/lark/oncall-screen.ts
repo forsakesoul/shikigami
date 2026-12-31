@@ -3,6 +3,7 @@ import { APPS, localeOf, type ChatApp, TRYOUT } from "../../i18n.ts";
 import { version } from "../../../package.json";
 import type { Desk } from "./oncall.ts";
 import type { Trial } from "./oncall-trial.ts";
+import { troubleSaid } from "../../ai-old.ts";
 import { clockAt, copy, reasons, type Locale } from "./oncall-view.ts";
 import { safe } from "./oncall-menu.ts";
 import { nameRexTab } from "../../rex.ts";
@@ -381,7 +382,7 @@ function section(s: Status, lang: Locale, links: Links, app?: Exclude<ChatApp, "
   list(c.manual, rest.filter((x) => spoke.has(x.chat) && !theirs(x)).map(covered(false)));
   list(c.review, s.held.filter((h) => h.state === "review").map((h) => {
     const row = covered(false)(h);
-    return h.why ? { ...row, text: row.text + " · " + reasons[lang][h.why] } : row;
+    return h.why ? { ...row, text: row.text + " · " + (h.why === "old" ? troubleSaid(lang, h.why) : reasons[lang][h.why]) } : row;
   }));
   const last = new Map<string, string>(); // the newest event of each chat: the reason belongs to that one
   for (const e of events) if (!last.has(e.chat)) last.set(e.chat, e.run);

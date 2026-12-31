@@ -9,7 +9,7 @@
 先[安装式神](../README.zh-CN.md#快速开始)，用 v0.4.0 或更新的版本。下面是用飞书的准备，**没有飞书就直接看[不用飞书](#不用飞书)**：
 
 - Lark CLI 登录你本人的账号，并在飞书里给自己发过一条消息
-- OCS 装好，Codex、Claude Code、OpenCode、Pi 有一个已登录，或者开着 Ollama、LM Studio、magpie
+- OCS 装好，Codex（0.179.0 或更新）、Claude Code、OpenCode、Pi 有一个已登录，或者开着 Ollama、LM Studio、magpie
 - 中文回复需要 stop-slop
 - 外部会话还需要 lark-use（原名 lark-cli-ext），并在 Chrome 里登录对应的飞书账号
 

@@ -215,6 +215,25 @@ test("anybody in Lark is found, also by a name that does not show here", async (
   expect(await find("x")).toEqual([]);
 });
 
+test("two of one name are told apart by what Lark says of them anyway; a phone gets none of it", async () => {
+  desk.api.get = async (...args: string[]) => (args[1] === "+search-user" ? { users: [
+    { open_id: "ou_a", localized_name: "陈安", p2p_chat_id: "oc_a", department: "账务组" }, { open_id: "ou_b", localized_name: "陈安", p2p_chat_id: "oc_b", department: "设计组" },
+  ] } : { chats: [{ chat_id: "oc_x", name: "排障", chat_status: "normal", chat_mode: "group", description: "支付\n回调", owner_id: "ou_a" }, { chat_id: "oc_y", name: "排障", chat_status: "normal", chat_mode: "group", description: "", owner_id: "ou_b" }] });
+  desk.candidates = async () => ({ items: [] });
+  const find = async (query: string, scope: string) => (await send({ id: 1, do: "find", scope, query })).ok.items as object[];
+  await send({ id: 1, do: "hello", protocol: PROTOCOL });
+  for (const x of [...await find("陈安", "person"), ...await find("排障", "group")]) { expect(x).not.toHaveProperty("about"); expect(x).not.toHaveProperty("head"); }
+  s = new AppSession(desk, deps);
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  expect(await find("陈安", "person")).toMatchObject([{ id: "oc_a", about: "账务组" }, { id: "oc_b", about: "设计组" }]);
+  expect(await find("排障", "group")).toMatchObject([{ id: "oc_x", about: "支付 回调", head: "ou_a" }, { id: "oc_y", head: "ou_b" }]);
+  // What is covered keeps nothing of that.
+  const q = await act("cover", { id: "oc_x" });
+  if (q.ask) await confirm(q.ask.question);
+  expect(JSON.stringify(desk.plan())).toContain("oc_x");
+  expect(JSON.stringify(desk.plan())).not.toContain("支付");
+});
+
 test("no wish that needs a yes gets by without one", async () => {
   desk.setTrial(true);
   ask("a1", "发布");

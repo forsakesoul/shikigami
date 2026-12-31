@@ -6,6 +6,7 @@ import { spent } from "../src/ai-use.ts";
 import { OTHERS } from "../src/confined-others.ts";
 import { findAis, linking } from "../src/ai.ts";
 import { signInLine } from "../src/codex-signin.ts";
+import { oldAi, troubleSaid } from "../src/ai-old.ts";
 import { chosen, confined, confinedArgs, ownHome, readRun, signInScript, whyNot } from "../src/confined.ts";
 import { kindOf } from "../src/run-trouble.ts";
 import { forgetShell, withShell } from "../src/shell-env.ts";
@@ -39,7 +40,7 @@ beforeEach(() => {
   for (const d of ["bin", "log", "home/.codex", "home/.config/stop-slop-zh"]) mkdirSync(join(root, d), { recursive: true });
   writeFileSync(join(log, "help"), HELP); writeFileSync(join(log, "features"), FEATURES);
   writeFileSync(join(root, "bin", "codex"), `#!/bin/sh
-case "$1 $2" in "exec --help") cat "$FAKE_CODEX/help"; exit;; "features list") cat "$FAKE_CODEX/features"; exit;; esac
+case "$1 $2" in "exec --help") cat "$FAKE_CODEX/help"; exit;; "features list") cat "$FAKE_CODEX/features"; exit;; "--version ") echo "codex-cli 0.165.0-alpha.1.2"; exit;; esac
 n=$(printf %03d $(ls "$FAKE_CODEX" | grep -c args))-$$
 env >"$FAKE_CODEX/$n.env"; cat >"$FAKE_CODEX/$n.in"; printf '%s\\n' "$@" >"$FAKE_CODEX/$n.args"
 [ -e "$FAKE_CODEX/slow" ] && sleep 30
@@ -106,6 +107,22 @@ test("a Codex that cannot be confined is not started, and there is no other way"
   writeFileSync(join(log, "help"), "");
   expect(() => confined("spawn", "/", "--run-id", id(), "--", "x")).toThrow(expect.objectContaining({ trouble: "old" }));
   expect(started()).toEqual([]);
+});
+
+test("one that is too old is named with its version and the least that would do, until another one is there", async () => {
+  writeFileSync(join(log, "help"), HELP.replace("--no-subagents ", ""));
+  expect(() => confined("spawn", "/", "--run-id", id(), "--", "x")).toThrow(expect.objectContaining({ trouble: "old" }));
+  expect(oldAi()).toEqual({ id: "codex", version: "0.165.0-alpha.1.2", least: "0.179.0", lacks: ["--no-subagents"] });
+  for (const l of ["zh", "en", "ja", "es"] as const) for (const part of ["Codex", "0.165.0-alpha.1.2", "0.179.0"]) expect(troubleSaid(l, "old")).toContain(part);
+  // Another program in its place: nothing is known of that one yet.
+  const bin = join(root, "bin", "codex");
+  writeFileSync(bin, readFileSync(bin, "utf8") + "# new\n");
+  expect(oldAi()).toBeUndefined();
+  expect(troubleSaid("en", "old")).toBe(reasons.en.old);
+  // One that does not answer need not be old.
+  writeFileSync(join(log, "help"), "");
+  expect(() => confined("spawn", "/", "--run-id", id(), "--", "x")).toThrow(expect.objectContaining({ trouble: "old" }));
+  expect(oldAi()).toBeUndefined();
 });
 
 test("an answer after any use of a tool is not used", async () => {
@@ -244,7 +261,8 @@ test("Codex cannot run: the chat waits for the user, who is told why", async () 
   d.set("notify", { from: 0, to: 0 }); // at any hour
   Object.assign(d.api, { get: async (...a: string[]) => { if (a.includes("--text")) told = a[a.indexOf("--text") + 1]!; return {}; } });
   await d.alerts();
-  expect(told).toContain(reasons.en.old);
+  expect(told).toContain(troubleSaid("en", "old"));
+  expect(told).toContain("Codex is too old (it is 0.165.0-alpha.1.2");
   d.db.close();
 });
 

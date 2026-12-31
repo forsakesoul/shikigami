@@ -291,6 +291,27 @@ func (m *Model) lastLine(c desk.Chat) (text string, ink s.Color) {
 	return said, muted
 }
 
+// alike is the same for chats that look the same in the list.
+func alike(c desk.Chat) string {
+	return string(c.App) + string(c.Scope) + strings.ToLower(strings.TrimSpace(c.Name))
+}
+
+// apartBy is what tells a chat from another one of its name: the department
+// and work of a person, or what a group is for, else who owns it.
+func (m *Model) apartBy(c desk.Chat) string {
+	if m.twins == nil || !m.twins.Get()[alike(c)] {
+		return ""
+	}
+	if c.Scope == desk.Person {
+		x := m.owner(c.Who).Side(c.Who)
+		return dotted(cmp.Or(x.Of("team").Text, c.About), x.Of("title").Text)
+	}
+	if head := m.owner(c.Head).Name; c.About == "" && head != "" {
+		return m.T.Talks.Head(head)
+	}
+	return c.About
+}
+
 // clock is the time of a message: of the day today, else the day.
 func (m *Model) clock(at time.Time) string {
 	if at.IsZero() {
@@ -739,7 +760,7 @@ func (m *Model) talkRow(c desk.Chat) {
 					ui.Text(func() string { return m.clock(m.lately(now())) }).Style(small, digits, s.NoShrink(true))
 				})
 				ui.Row().Style(s.Gap(8), s.Align(s.Center), s.MinHeight(24)).Children(func() {
-					ui.Text(func() string { x, _ := m.lastLine(now()); return x }).Style(small, oneLine, s.Grow(1), s.Basis(0), s.MinWidth(60), s.TextColor(func() s.Color { _, ink := m.lastLine(now()); return ink }))
+					ui.Text(func() string { x, _ := m.lastLine(now()); return dotted(m.apartBy(now()), x) }).Style(small, oneLine, s.Grow(1), s.Basis(0), s.MinWidth(60), s.TextColor(func() s.Color { _, ink := m.lastLine(now()); return ink }))
 					shown := s.Dynamic(func() s.Attr {
 						if over.Get() {
 							return s.Opacity(1)

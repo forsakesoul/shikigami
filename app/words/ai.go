@@ -22,6 +22,9 @@ type AI struct {
 	Setting, SettingSub, Changed string
 	// Lacks says what keeps one from being used and what to do, by its Why.
 	Lacks map[string]string
+	// Old is the version of one that is too old, and the least that would do.
+	// It takes the place of {OLD}.
+	Old func(version, least string) string
 	// HowTo leads there from where it failed.
 	HowTo string
 	// Small has a smaller model sort and find.
@@ -99,12 +102,22 @@ func (x AI) Lack(why, name, key string) string {
 }
 
 // Named puts the name of the AI where a text speaks of it. Without a name it
-// is just AI.
+// is just AI. Nothing is known of its version here.
 func Named(text, ai string) string {
 	if ai == "" {
 		ai = "AI"
 	}
-	return strings.ReplaceAll(text, "{AI}", ai)
+	return strings.NewReplacer("{AI}", ai, "{OLD}", "").Replace(text)
+}
+
+// old puts the least version behind the one there is, where it is known.
+func old(now, both string) func(version, least string) string {
+	return func(version, least string) string {
+		if least == "" {
+			return fmt.Sprintf(now, version)
+		}
+		return fmt.Sprintf(both, version, least)
+	}
 }
 
 var aiZh = AI{
@@ -129,6 +142,7 @@ var aiZh = AI{
 	},
 	Sort: "消息交给哪个会话", SortSub: "飞书私聊里，规则定不了的消息让 AI 看是哪个会话的事。私人聊天不会交给工作会话",
 	Sorts: [3]string{"自动送", "只提示", "关"},
+	Old:   old("（现在 %s）", "（现在 %s，最低 %s）"),
 	Spent: "今天用了多少", SpentNone: "今天还没有问过 AI", Week: "最近 7 天",
 	SpentNote: "只算式神在后台问 AI 的次数。新开和叫醒的会话不算，从缓存里读的也不算。",
 	SpentSub:  func(sum, top string) string { return sum + "，最多的是" + top },
@@ -160,6 +174,7 @@ var aiEn = AI{
 	},
 	Sort: "Whose message it is", SortSub: "Where no rule says which session a direct Lark message is for, the AI does. Private chats never go to a work session",
 	Sorts: [3]string{"Hand over", "Only say", "Off"},
+	Old:   old(" (it is %s)", " (it is %s, the lowest that works is %s)"),
 	Spent: "Used today", SpentNone: "The AI was not asked yet today", Week: "Last 7 days",
 	SpentNote: "Only what Shikigami asks the AI in the background. Sessions that it opens or wakes are not in it, nor is what came out of the cache.",
 	SpentSub:  func(sum, top string) string { return sum + ", most of it for " + top },
@@ -191,6 +206,7 @@ var aiJa = AI{
 	},
 	Sort: "メッセージの担当", SortSub: "Lark の個人チャットでルールでは決まらないとき、どのセッションの件か AI が判断します。私的なチャットは仕事のセッションに渡しません",
 	Sorts: [3]string{"自動で渡す", "知らせる", "オフ"},
+	Old:   old("（今は %s）", "（今は %s、%s 以降が必要）"),
 	Spent: "今日の使用量", SpentNone: "今日はまだ AI に聞いていません", Week: "この 7 日間",
 	SpentNote: "式神が裏で AI に聞いた分だけです。新しく開いたセッションや起こしたセッション、キャッシュから読んだ分は含みません。",
 	SpentSub:  func(sum, top string) string { return sum + "、いちばん多いのは" + top },
@@ -222,6 +238,7 @@ var aiEs = AI{
 	},
 	Sort: "De quién es el mensaje", SortSub: "Si ninguna regla dice a qué sesión toca un mensaje directo de Lark, lo decide la IA. Los chats privados nunca van a una sesión de trabajo",
 	Sorts: [3]string{"Entregar", "Avisar", "No"},
+	Old:   old(" (es la %s)", " (es la %s; hace falta la %s o posterior)"),
 	Spent: "Consumo de hoy", SpentNone: "Hoy aún no se ha preguntado a la IA", Week: "Últimos 7 días",
 	SpentNote: "Solo lo que Shikigami pregunta a la IA en segundo plano. No cuenta las sesiones que abre o despierta ni lo leído de la caché.",
 	SpentSub:  func(sum, top string) string { return sum + ", sobre todo en " + top },
