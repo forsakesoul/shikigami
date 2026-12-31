@@ -1,7 +1,5 @@
 <p align="center">
-  <a href="https://shikigami.leeguoo.com/en/"><img src="docs/assets/handoff.png" width="100%" alt="A paper plane passes from a human hand at sunrise to a fox spirit under the stars"></a><br><br>
-  <a href="https://shikigami.leeguoo.com/en/"><img src="docs/assets/asleep.en.webp" width="86%" alt="Illustration: at 2:47 AM you are asleep and Sam asks whether login is down. Shikigami asks for the request ID from your account. Sam asks whether to ship tonight, and it stops and waits for you. In the morning you see 1 reply sent and 1 decision that is yours"></a><br>
-  <sub>It answers while you sleep, and the release waits until you are up. An illustration with a made-up chat.</sub>
+  <a href="https://shikigami.leeguoo.com/en/"><img src="docs/assets/handoff.png" width="100%" alt="A paper plane passes from a human hand at sunrise to a fox spirit under the stars"></a>
 </p>
 
 <h1 align="center">Shikigami · 式神</h1>
@@ -39,7 +37,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/demo.en.gif" width="100%" alt="Illustration: Mia reports a login error in a group, Shikigami asks for the request ID from your account, stays quiet once it is solved, pauses the chat when she asks about a release, and keeps quiet after you write yourself">
+  <a href="https://shikigami.leeguoo.com/en/"><img src="docs/assets/asleep.en.webp" width="100%" alt="Illustration: at 2:47 AM you are asleep and Sam asks whether login is down. Shikigami asks for the request ID from your account. Sam asks whether to ship tonight, and it stops and waits for you. In the morning you see 1 reply sent and 1 decision that is yours"></a><br>
+  <sub>It answers while you sleep, and the release waits until you are up. An illustration with a made-up chat.</sub>
 </p>
 
 Shikigami runs on your own computer and writes with the **Claude Code** or **Codex** you already have. While you are in a meeting, asleep or busy, it carries on with your chats. When you speak, it steps aside.
