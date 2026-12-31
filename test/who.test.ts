@@ -10,7 +10,7 @@ import { befriend } from "../src/platforms/lark/friends.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { HIDDEN, keyOf, link, metBeside, move, setApart, unmeet } from "../src/platforms/lark/people.ts";
 import { setPronoun } from "../src/platforms/lark/pronoun.ts";
-import { cmdWho, recipientLines } from "../src/platforms/lark/who.ts";
+import { cmdWho, recipientLines } from "../src/platforms/who.ts";
 import { lastTyped } from "../src/typed.ts";
 import { readState, updateState } from "../src/wake.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -105,6 +105,16 @@ for (const app of CHAT_APPS) test(app + ": how the user writes in that chat goes
   expect(recipientLines(process.env, chatPlatform(app), { chat }, ["claude-33334444"], "en").join()).toContain("one line, no greeting");
   setChatVoice(chat, "");
   expect(ask("Mara Quill")).toContain("politely");
+});
+
+test("send --check beside Lark: who it goes to, and nothing goes out", async () => {
+  const { whatsappWake } = await import("../src/platforms/whatsapp/cli.ts"), { wakeCommand } = await import("../src/wake-cli.ts");
+  colleague("whatsapp");
+  const no = () => { throw Error("must not run"); }, said: string[] = [], log = console.log;
+  console.log = (l: string) => { said.push(l); };
+  try { for (const [flags, rest] of [[new Map([["check", true]]), []], [new Map(), ["--check"]]] as const) await wakeCommand({ ...whatsappWake("en"), binary: () => "made-up", runner: () => no as never, send: no as never }, { positional: ["send", "--chat", ID.whatsapp, "--text", "Hello there", ...rest], flags: flags as Map<string, string | true> }); } finally { console.log = log; }
+  expect(said).toHaveLength(2);
+  expect(JSON.parse(said[0]!)).toMatchObject({ sent: false, recipient: [expect.stringContaining("politely")] });
 });
 
 test("somebody who is not to be noted stays unknown", () => {

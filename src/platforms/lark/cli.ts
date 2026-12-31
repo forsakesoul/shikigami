@@ -55,7 +55,7 @@ import { LATE_MS, lateRound, lateUnseen } from "../../late.ts";
 import { decidesHere } from "./oncall-delegate.ts";
 import type { Message } from "../types.ts";
 import { mayHave, sortLark } from "./sorting.ts";
-import { recipientLines } from "./who.ts";
+import { recipientLines } from "../who.ts";
 import { voiceIn } from "../../chat-voice.ts";
 import { absentAll, atWork, awayAll, behindAll, nearOf, projectAliases, whoLines } from "./know.ts";
 import { pronounLine } from "./pronoun.ts";

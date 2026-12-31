@@ -927,8 +927,8 @@ export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; 
   }
   // Nothing goes out: remarks on the words, and who it goes to.
   if ((sub === "send" || sub === "reply") && isChatApp(P.id) && P.id !== "lark" && (parsed.flags.has("check") || rest.includes("--check"))) {
-    const [{ goesTo }, { recipientLines }, { slopHits }] = await Promise.all([import("./platforms/oncall-gate.ts"), import("./platforms/lark/who.ts"), import("./chat-check.ts")]);
-    const to = await goesTo(P.id, run, sub, rest.filter((a) => a !== "--check")), notes: string[] = [], hits = to.text ? slopHits(to.text, env, [], { notes, adviceOnly: true }) : null, about = recipientLines(env, P, to, whoAmI(env), detectLang());
+    const [{ wouldGo }, { slopHits }] = await Promise.all([import("./platforms/index.ts"), import("./chat-check.ts")]);
+    const { text, about } = await wouldGo(P, run, sub, rest.filter((a) => a !== "--check"), whoAmI(env), env, detectLang()), notes: string[] = [], hits = text ? slopHits(text, env, [], { notes, adviceOnly: true }) : null;
     console.log(JSON.stringify({ sent: false, checked: hits !== null, notes, ...(about.length > 0 ? { recipient: about } : {}) }));
     return;
   }
