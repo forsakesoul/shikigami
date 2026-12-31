@@ -151,6 +151,7 @@ type Loose struct{ IDs, To []string }
 type Talk struct {
 	Ring int // 1 often, 2 at times, 3 never
 	Days int // with a direct message, in the last 30
+	Long int // and in the last 90
 	// Last is the day of the last direct one, Group of the last answer or
 	// mention in a group, both like 2026-12-28.
 	Last, Group string
