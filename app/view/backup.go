@@ -20,61 +20,65 @@ func (m *Model) backupSection() {
 	t := m.T.Backup
 	ui.Show(func() bool { return m.snap.Get().Backup != nil }, func() {
 		section(t.Title, func() {
-			ui.DynamicOn(func() string {
-				x := m.snap.Get().Backup
-				if x == nil {
-					return ""
-				}
-				last := ""
-				if x.Last != nil {
-					last = fmt.Sprint(*x.Last)
-				}
-				return fmt.Sprint(x.Failed, x.List, last)
-			}, func(string) {
-				x := ui.Untrack(m.snap.Get).Backup
-				if x == nil {
-					return
-				}
-				if l := x.Last; l != nil {
-					note := t.Went(l.To.Local().Format("01-02 15:04"))
-					if l.Moved {
-						note += m.T.Space + t.Moved
-						if p := l.People; p.All > 0 {
-							note += m.T.Space + t.People(p.Met, p.All, p.Busy)
-						}
+			m.item("backup", func() {
+				ui.DynamicOn(func() string {
+					x := m.snap.Get().Backup
+					if x == nil {
+						return ""
 					}
-					if l.Failed {
-						note += m.T.Space + t.Partly
+					last := ""
+					if x.Last != nil {
+						last = fmt.Sprint(*x.Last)
 					}
-					if len(l.Other) > 0 {
-						note += m.T.Space + t.Other(strings.Join(l.Other, ", "))
+					return fmt.Sprint(x.Failed, x.List, last)
+				}, func(string) {
+					x := ui.Untrack(m.snap.Get).Backup
+					if x == nil {
+						return
 					}
-					ui.Text(note).Style(small, s.Padding(14, 16)).Selectable()
-					line()
-				}
-				if len(x.List) == 0 {
-					setting(t.Daily, t.None, func() {})
-				} else {
-					ago := m.ago(x.List[0].At)
-					m.fold("backup", t.Daily, func() {}, func() string { return t.Newest(ago()) }, nil, "", func() {
-						ui.Column().Style(s.Gap(10)).Children(func() {
-							ui.Text(t.Goes).Style(small)
-							ui.Text(t.Stays).Style(small)
-							for _, c := range x.List {
-								m.copyRow(c)
+					if l := x.Last; l != nil {
+						note := t.Went(l.To.Local().Format("01-02 15:04"))
+						if l.Moved {
+							note += m.T.Space + t.Moved
+							if p := l.People; p.All > 0 {
+								note += m.T.Space + t.People(p.Met, p.All, p.Busy)
 							}
+						}
+						if l.Failed {
+							note += m.T.Space + t.Partly
+						}
+						if len(l.Other) > 0 {
+							note += m.T.Space + t.Other(strings.Join(l.Other, ", "))
+						}
+						ui.Text(note).Style(small, s.Padding(14, 16)).Selectable()
+						line()
+					}
+					if len(x.List) == 0 {
+						setting(t.Daily, t.None, func() {})
+					} else {
+						ago := m.ago(x.List[0].At)
+						m.fold("backup", t.Daily, func() {}, func() string { return t.Newest(ago()) }, nil, "", func() {
+							ui.Column().Style(s.Gap(10)).Children(func() {
+								ui.Text(t.Goes).Style(small)
+								ui.Text(t.Stays).Style(small)
+								for _, c := range x.List {
+									m.copyRow(c)
+								}
+							})
 						})
-					})
-				}
-				if x.Failed {
-					ui.Text(t.Failed).Style(small, s.TextColor(amber), s.Padding(0, 16, 14, 16))
-				}
+					}
+					if x.Failed {
+						ui.Text(t.Failed).Style(small, s.TextColor(amber), s.Padding(0, 16, 14, 16))
+					}
+				})
 			})
 			line()
-			setting(t.File, t.FileSub, func() {
-				ui.Row().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
-					button(t.Open, nil, plain, m.openCopy).Disabled(m.locked)
-					button(t.Save, nil, plain, m.saveCopy).Disabled(m.locked)
+			m.item("copy", func() {
+				setting(t.File, t.FileSub, func() {
+					ui.Row().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
+						button(t.Open, nil, plain, m.openCopy).Disabled(m.locked)
+						button(t.Save, nil, plain, m.saveCopy).Disabled(m.locked)
+					})
 				})
 			})
 		})

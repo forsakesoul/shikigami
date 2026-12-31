@@ -409,7 +409,7 @@ func (m *Model) lookingAt() {
 func (m *Model) farSection() {
 	r, w := m.host, m.T.Macs
 	id := r.showing.Peek()
-	section(w.Section, func() {
+	plate(func() {
 		m.device(icons.Monitor, m.name, func() string { return dotted(m.T.Online, m.mood().title) }, func() {
 			button(w.Rename, nil, bare, func() { r.renaming.Set(renamed{id, ui.Untrack(m.name)}) })
 			button(w.Part, nil, danger, func() { r.carry(func() error { return r.Macs.Part(id) }) })
@@ -480,6 +480,17 @@ func (m *Model) unreachable(why desk.Fault) {
 	})
 }
 
+// phonesOnly are the paired ones without those Macs that can be looked at.
+func (m *Model) phonesOnly() []pair.Phone {
+	list := m.others.Get()
+	return slices.DeleteFunc(slices.Clone(m.phones.Get().Phones), func(p pair.Phone) bool {
+		return slices.ContainsFunc(list, func(o pair.Other) bool { return o.Key == p.Key })
+	})
+}
+
+// devices is how many are paired.
+func (m *Model) devices() int { return len(m.others.Get()) + len(m.phonesOnly()) }
+
 // deviceSection is this Mac, the others and the phones, and how to add one.
 func (m *Model) deviceSection() {
 	if m.Phones == nil {
@@ -487,62 +498,63 @@ func (m *Model) deviceSection() {
 	}
 	t, w := m.T, m.T.Macs
 	section(w.Section, func() {
-		several := func() bool { return len(m.others.Get()) > 0 }
-		ui.Show(several, func() {
-			m.device(icons.Monitor, func() string { return m.phones.Get().Name }, func() string { return dotted(w.This, m.mood().title) }, func() {
-				button(w.Rename, nil, bare, func() { m.renaming.Set(renamed{name: m.phones.Peek().Name}) }).Label(w.Rename + " " + ui.Untrack(func() string { return m.phones.Get().Name }))
-			})
-			line()
-		})
-		ui.For(m.others.Get, func(o pair.Other) string { return o.ID + o.Called() + o.Seen.String() }, func(o pair.Other) {
-			m.device(icons.Monitor, func() string { return o.Called() }, func() string { return dotted(m.stand(o), m.mayHere(o.Key)) }, func() {
-				m.letButton(o.Key, o.Called())
-				button(w.Rename, nil, bare, func() { m.renaming.Set(renamed{o.ID, o.Called()}) }).Label(w.Rename + " " + o.Called())
-				button(w.Part, nil, danger, func() { m.carry(func() error { return m.Macs.Part(o.ID) }) }).Label(w.Part + " " + o.Called())
-				ui.Show(func() bool { f := m.fars[o.ID]; return f != nil && f.m.phase.Get() == ready }, func() {
-					button(w.Switch, nil, plain, func() { m.see(o.ID) }).Label(w.Switch + " " + o.Called())
+		m.item("paired", func() {
+			several := func() bool { return len(m.others.Get()) > 0 }
+			ui.Show(several, func() {
+				m.device(icons.Monitor, func() string { return m.phones.Get().Name }, func() string { return dotted(w.This, m.mood().title) }, func() {
+					button(w.Rename, nil, bare, func() { m.renaming.Set(renamed{name: m.phones.Peek().Name}) }).Label(w.Rename + " " + ui.Untrack(func() string { return m.phones.Get().Name }))
 				})
+				line()
 			})
-			line()
-		})
-		// A Mac that can be looked at has its line above.
-		phones := func() []pair.Phone {
-			list := m.others.Get()
-			return slices.DeleteFunc(slices.Clone(m.phones.Get().Phones), func(p pair.Phone) bool {
-				return slices.ContainsFunc(list, func(o pair.Other) bool { return o.Key == p.Key })
+			ui.For(m.others.Get, func(o pair.Other) string { return o.ID + o.Called() + o.Seen.String() }, func(o pair.Other) {
+				m.device(icons.Monitor, func() string { return o.Called() }, func() string { return dotted(m.stand(o), m.mayHere(o.Key)) }, func() {
+					m.letButton(o.Key, o.Called())
+					button(w.Rename, nil, bare, func() { m.renaming.Set(renamed{o.ID, o.Called()}) }).Label(w.Rename + " " + o.Called())
+					button(w.Part, nil, danger, func() { m.carry(func() error { return m.Macs.Part(o.ID) }) }).Label(w.Part + " " + o.Called())
+					ui.Show(func() bool { f := m.fars[o.ID]; return f != nil && f.m.phase.Get() == ready }, func() {
+						button(w.Switch, nil, plain, func() { m.see(o.ID) }).Label(w.Switch + " " + o.Called())
+					})
+				})
+				line()
 			})
-		}
-		ui.For(phones, func(p pair.Phone) string { return p.Key }, func(p pair.Phone) {
-			icon := icons.Smartphone
-			if p.Mac {
-				icon = icons.Monitor
-			}
-			m.device(icon, func() string { return p.Name }, func() string {
-				if m.phones.Get().Online[p.Key] {
-					return dotted(t.Online, m.mayHere(p.Key))
+			ui.For(m.phonesOnly, func(p pair.Phone) string { return p.Key }, func(p pair.Phone) {
+				icon := icons.Smartphone
+				if p.Mac {
+					icon = icons.Monitor
 				}
-				return dotted(t.PairedAgo(m.ago(p.Since)()), m.mayHere(p.Key))
-			}, func() {
-				m.letButton(p.Key, p.Name)
-				button(w.Part, nil, danger, func() { m.carry(func() error { return m.Phones.Remove(p.Key) }) }).Label(w.Part + " " + p.Name)
+				m.device(icon, func() string { return p.Name }, func() string {
+					if m.phones.Get().Online[p.Key] {
+						return dotted(t.Online, m.mayHere(p.Key))
+					}
+					return dotted(t.PairedAgo(m.ago(p.Since)()), m.mayHere(p.Key))
+				}, func() {
+					m.letButton(p.Key, p.Name)
+					button(w.Part, nil, danger, func() { m.carry(func() error { return m.Phones.Remove(p.Key) }) }).Label(w.Part + " " + p.Name)
+				})
+				line()
 			})
-			line()
 		})
 		if m.Macs == nil {
-			setting(t.ConnectPhone, t.ConnectPhoneSub, func() { button(w.Show, nil, plain, m.link).Disabled(m.opening) })
+			m.item("pair", func() {
+				setting(t.ConnectPhone, t.ConnectPhoneSub, func() { button(w.Show, nil, plain, m.link).Disabled(m.opening) })
+			})
 			return
 		}
-		setting(w.Connect, w.ConnectSub, func() {
-			button(t.PasteLink, nil, plain, func() {
-				if link := readCopy(); pair.IsLink(link) {
-					m.pairWith(link)
-				} else {
-					m.meeting.Set(meeting{at: "ask"})
-				}
+		m.item("pair", func() {
+			setting(w.Connect, w.ConnectSub, func() {
+				button(t.PasteLink, nil, plain, func() {
+					if link := readCopy(); pair.IsLink(link) {
+						m.pairWith(link)
+					} else {
+						m.meeting.Set(meeting{at: "ask"})
+					}
+				})
 			})
 		})
 		line()
-		setting(w.Let, w.LetSub, func() { button(w.Show, nil, plain, m.link).Disabled(m.opening) })
+		m.item("let", func() {
+			setting(w.Let, w.LetSub, func() { button(w.Show, nil, plain, m.link).Disabled(m.opening) })
+		})
 	})
 }
 

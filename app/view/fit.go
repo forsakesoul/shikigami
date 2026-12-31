@@ -187,7 +187,7 @@ func (m *Model) connectFirst() {
 				ui.Text(t.FirstSub).Style(small)
 			})
 			if !m.afar() { // it is connected on the Mac
-				button(t.Go, nil, primary, func() { m.Go(pageSettings) })
+				button(t.Go, nil, primary, func() { m.toSetting(setLinks) })
 			}
 		})
 	})
@@ -196,17 +196,17 @@ func (m *Model) connectFirst() {
 // connections is the one place with all that can be connected, each with what
 // it adds. What is connected and not wanted is put away here too.
 func (m *Model) connections() {
-	section(m.T.Apps.Title, func() {
+	plate(func() {
 		ui.Text(m.T.Fit.Lead).Style(small, s.Padding(12, 16))
 		ui.Show(func() bool { return m.snap.Get().Apps != nil }, func() {
 			line()
 			m.appRows(newRisk(), true)
 		})
-		m.siteRow()
-		m.mailRow()
-		m.calendarRow()
-		m.notesRow()
-		m.postsRow()
+		m.item("douyin", m.siteRow)
+		m.item("mail", m.mailRow)
+		m.item("calendar", m.calendarRow)
+		m.item("notes", m.notesRow)
+		m.item("posts", m.postsRow)
 	})
 }
 

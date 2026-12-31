@@ -25,14 +25,16 @@ func (m *Model) site() desk.Site {
 	return desk.Site{}
 }
 
+// showsSite tells whether there is a line for it: it cannot be set up on a phone.
+func (m *Model) showsSite() bool {
+	x := m.snap.Get().Douyin
+	return x != nil && !m.afar() && (m.T.Douyin.Offer || len(x.Accounts) > 0)
+}
+
 // siteRow stands below the chat apps, where an account is added.
 func (m *Model) siteRow() {
 	t := m.T.Douyin
-	// It cannot be set up on a phone.
-	ui.Show(func() bool {
-		x := m.snap.Get().Douyin
-		return x != nil && !m.afar() && (t.Offer || len(x.Accounts) > 0)
-	}, func() {
+	ui.Show(m.showsSite, func() {
 		line()
 		ui.Row().Style(row, s.Gap(12)).Children(func() {
 			ui.DynamicOn(func() bool { return len(m.site().Accounts) > 0 }, func(on bool) {

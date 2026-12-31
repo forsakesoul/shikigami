@@ -50,6 +50,7 @@ func (m *Model) dialogs() {
 	m.letterDialog()
 	m.countDialog()
 	m.newsDialog()
+	m.supportDialog()
 	m.leaveDialog()
 	m.absentDialog()
 	m.tuneDialog()

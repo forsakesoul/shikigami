@@ -110,15 +110,16 @@ func (m *Model) appRows(r *risk, wecom bool) {
 	of := func() []desk.Connection { return m.listed(wecom) }
 	ui.For(of, func(c desk.Connection) string { return string(c.App) }, func(c desk.Connection) {
 		between(func() bool { l := of(); return len(l) == 0 || l[0].App == c.App })
-		if c.App == desk.WeCom {
-			m.wecomRow()
-			return
-		}
-		if c.App == desk.FrontBot {
-			m.frontRow()
-			return
-		}
-		m.appRow(c.App, r, wecom)
+		m.item("app "+string(c.App), func() {
+			switch c.App {
+			case desk.WeCom:
+				m.wecomRow()
+			case desk.FrontBot:
+				m.frontRow()
+			default:
+				m.appRow(c.App, r, wecom)
+			}
+		})
 		if c.App == desk.WeChat {
 			m.askRisk(r)
 		}
@@ -333,7 +334,7 @@ func (m *Model) needsApp() {
 			ui.Text(m.T.Apps.WhoSub).Style(small)
 		})
 		if !m.afar() { // it is connected on the Mac
-			button(m.T.Apps.GoConnect, nil, plain, func() { m.Go(pageSettings) })
+			button(m.T.Apps.GoConnect, nil, plain, func() { m.toSetting(setLinks) })
 		}
 	})
 }

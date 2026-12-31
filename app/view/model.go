@@ -77,10 +77,14 @@ type Model struct {
 	page *ui.Signal[string]
 	// toolOn is the ID of the tool whose page is open, empty for all.
 	toolOn *ui.Signal[string]
-	// madeOn is which page about what Shikigami is made with is open in the
-	// settings, empty for none. The page of the rules in force is one, too:
-	// madeRules, with the place after a colon.
+	// madeOn is which page of the settings is open, empty for the first: one of
+	// shelves after madeShelf and a colon, madeRules, with the place after a colon,
+	// or one about what Shikigami is made with.
 	madeOn *ui.Signal[string]
+	// supporting: the window about supporting the project is open.
+	supporting *ui.Signal[bool]
+	// aim is the setting that one was just led to, which stands out for a moment.
+	aim *ui.Signal[string]
 	// madeFind is what is searched among the packages.
 	madeFind  *ui.Signal[string]
 	peopleTab *ui.Signal[int]
@@ -318,7 +322,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		packing:  ui.NewSignal[*packing](nil),
 		IslandAt: ui.NewSignal(IslandPlace{}), Screens: ui.NewSignalFunc([]Screen(nil), slices.Equal),
 		snap: ui.NewSignalFunc(desk.Snapshot{}, nil), phase: ui.NewSignal(loading), fault: ui.NewSignal(desk.NoFault), locked: ui.NewSignal(false), now: ui.NewSignal(time.Now()), undone: ui.NewSignal(0),
-		page: ui.NewSignal(pageHome), chatTab: ui.NewSignal(0), spot: ui.NewSignal(spotAll), unfolded: ui.NewSignal(false), talkScope: ui.NewSignal(0), unrolled: ui.NewSignal(""), lastWords: ui.NewSignalFunc(map[string]desk.LastWord{}, nil), lifted: ui.NewSignal(carried{}), appIcons: map[desk.App]*ui.Bitmap{}, toolOn: ui.NewSignal(""), madeOn: ui.NewSignal(""), madeFind: ui.NewSignal(""), peopleTab: ui.NewSignal(0), lookedBy: ui.NewSignal(""), onlyGuesses: ui.NewSignal(false), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{}, newFaces: ui.NewSignal(0),
+		page: ui.NewSignal(pageHome), chatTab: ui.NewSignal(0), spot: ui.NewSignal(spotAll), unfolded: ui.NewSignal(false), talkScope: ui.NewSignal(0), unrolled: ui.NewSignal(""), lastWords: ui.NewSignalFunc(map[string]desk.LastWord{}, nil), lifted: ui.NewSignal(carried{}), appIcons: map[desk.App]*ui.Bitmap{}, toolOn: ui.NewSignal(""), madeOn: ui.NewSignal(""), aim: ui.NewSignal(""), supporting: ui.NewSignal(false), madeFind: ui.NewSignal(""), peopleTab: ui.NewSignal(0), lookedBy: ui.NewSignal(""), onlyGuesses: ui.NewSignal(false), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{}, newFaces: ui.NewSignal(0),
 		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), unread: ui.NewSignal(false), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
 		agenda: ui.NewSignalFunc(calendar{}, nil), moved: map[string]string{},
 		saying: ui.NewSignal(""), outbox: ui.NewSignalFunc([]outgoing(nil), nil),
@@ -714,6 +718,7 @@ func (m *Model) Go(page string) {
 	m.yearOn.Set(0)
 	m.toolOn.Set("")
 	m.madeOn.Set("")
+	m.aim.Set("")
 	m.onlyGuesses.Set(false)
 	if m.day.Peek().Of.Key != "" {
 		m.dayOf(subject{}, "")

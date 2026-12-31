@@ -88,7 +88,7 @@ var es = Text{
 	Leaves:    leaveEs,
 	Seek:      seekEs,
 	Calendars: calendarsEs,
-	Away:      awayEs, Handover: handoverEs, Decide: decideEs, Waits: waitsEs, Talks: talksEs, Prons: pronEs, Hide: hideEs, Fit: fitEs, Recall: recallEs,
+	Away:      awayEs, Handover: handoverEs, Decide: decideEs, Waits: waitsEs, Talks: talksEs, Prons: pronEs, Hide: hideEs, Fit: fitEs, Shelves: shelvesEs, Support: supportEs, Recall: recallEs,
 	Heard:   heardEs,
 	Stuck:   stuckEs,
 	Origin:  originEs,

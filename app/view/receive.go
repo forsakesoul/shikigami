@@ -43,23 +43,25 @@ func (m *Model) receiveSection() {
 	}
 	apps := func() []desk.Receiver { return m.receive().Apps }
 	ui.Show(func() bool { return len(apps()) > 0 }, func() {
-		section(t.Title, func() {
+		plate(func() {
 			ui.Row().Style(row).Children(func() { ui.Text(t.Sub).Style(small) })
 			ui.For(apps, func(r desk.Receiver) desk.App { return r.App }, func(r desk.Receiver) {
 				now := func() desk.Receiver {
 					return find(apps(), func(x desk.Receiver) bool { return x.App == r.App })
 				}
 				line()
-				setting(m.appName(r.App), about(string(r.App), func() string {
-					switch x := now(); {
-					case x.Auto == "stale":
-						return t.Stale
-					case x.Every > 0:
-						return t.Every(x.Every)
-					}
-					return t.Idle
-				}), func() {
-					m.toggle(t.Title+" "+m.appName(r.App), func() bool { return now().Auto == "on" }, change(desk.ReceiveAuto, string(r.App)))
+				m.item("login "+string(r.App), func() {
+					setting(m.appName(r.App), about(string(r.App), func() string {
+						switch x := now(); {
+						case x.Auto == "stale":
+							return t.Stale
+						case x.Every > 0:
+							return t.Every(x.Every)
+						}
+						return t.Idle
+					}), func() {
+						m.toggle(t.Title+" "+m.appName(r.App), func() bool { return now().Auto == "on" }, change(desk.ReceiveAuto, string(r.App)))
+					})
 				})
 			})
 		})
@@ -73,24 +75,28 @@ func (m *Model) receiveSection() {
 	// Until it is set up it is among the connections.
 	ui.Show(func() bool { return x().Browser != "" }, func() {
 		section("X", func() {
-			setting(t.XTitle, about("x", func() string {
-				switch p := x(); {
-				case !p.On:
-					return t.XOff
-				case p.Stopped != "":
-					return t.XStopped
-				default:
-					return t.XIn(p.Browser)
-				}
-			}), func() {
-				ui.Show(func() bool { return x().Browser != "" }, func() {
-					m.toggle(t.XTitle, func() bool { p := x(); return p.On && p.Stopped == "" }, change(desk.ReceiveX, "x"))
+			m.item("posts", func() {
+				setting(t.XTitle, about("x", func() string {
+					switch p := x(); {
+					case !p.On:
+						return t.XOff
+					case p.Stopped != "":
+						return t.XStopped
+					default:
+						return t.XIn(p.Browser)
+					}
+				}), func() {
+					ui.Show(func() bool { return x().Browser != "" }, func() {
+						m.toggle(t.XTitle, func() bool { p := x(); return p.On && p.Stopped == "" }, change(desk.ReceiveX, "x"))
+					})
 				})
 			})
 			ui.Show(func() bool { return x().On }, func() {
 				line()
-				setting(t.Comments, t.CommentsSub, func() {
-					m.toggle(t.Comments, func() bool { return x().Comments }, change(desk.ReceiveX, "comments"))
+				m.item("comments", func() {
+					setting(t.Comments, t.CommentsSub, func() {
+						m.toggle(t.Comments, func() bool { return x().Comments }, change(desk.ReceiveX, "comments"))
+					})
 				})
 			})
 		})
