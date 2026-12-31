@@ -375,6 +375,9 @@ type Ask struct {
 	Once bool
 	// Final is what of it cannot be undone, in the session's words.
 	Final string
+	// Same is the kind of work that the user can agree to as well; empty where
+	// they cannot, as on a phone.
+	Same Routine
 }
 
 // PluginRun is what became of a plugin run that the user agreed to. State is
@@ -1231,6 +1234,10 @@ type Service interface {
 	Watch(fn func()) (stop func())
 	// Do acts, or returns the question to ask first and changes nothing.
 	Do(ctx context.Context, a Action) (*Question, error)
+	// Share says yes to a request and to its kind of work until then, in the
+	// words that the user saw. The request is as they saw it: the service
+	// refuses if its text or project is another one by now.
+	Share(ctx context.Context, seen Ask, text string, until time.Time) error
 	// Give is Do for GiveChat, GiveThing and GiveNow: it says who had it before.
 	Give(ctx context.Context, a Action) (Gave, error)
 	// Said are the last messages of chats, on this Mac only. One that is left out

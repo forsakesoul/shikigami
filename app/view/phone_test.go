@@ -262,6 +262,7 @@ func TestNoCamera(t *testing.T) {
 }
 
 type phones struct {
+	stranger bool // who sits there cannot prove that the Mac is theirs
 	mu       sync.Mutex
 	now      pair.Status
 	m        *Model
@@ -313,6 +314,10 @@ func (p *phones) Admit(key string) error {
 
 func (p *phones) Let(key string, all bool) error {
 	p.mu.Lock()
+	if all && p.stranger {
+		p.mu.Unlock()
+		return desk.ErrNotOwner
+	}
 	x := p.now
 	x.Wants, x.Phones = "", slices.Clone(x.Phones)
 	for i := range x.Phones {

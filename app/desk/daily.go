@@ -49,7 +49,9 @@ type DailyAsk struct{ Day, Kind, Key, By, Span string }
 // Session on a phone.
 type Alone struct {
 	Text, Undo, Session, Name string
-	At                        time.Time
+	// Under is the kind of work that the user had agreed to, if it was that.
+	Under string
+	At    time.Time
 }
 
 // Handled is one thing that was seen to. State is done, open or waits.

@@ -327,6 +327,9 @@ func (m *Model) also(x dayView) {
 				ui.Column().Style(s.Gap(2), s.Padding(6, 0)).Children(func() {
 					ui.Text(k.Text).Style(normal).Selectable()
 					ui.Text(dotted(words.Clock(k.At.Local()), cmp.Or(k.Name, t.Unnamed))).Style(small)
+					if k.Under != "" {
+						ui.Text(m.T.Same.Under(k.Under)).Style(small)
+					}
 					ui.Text(m.T.Away.Undo + ": " + k.Undo).Style(small).Selectable()
 				})
 			}

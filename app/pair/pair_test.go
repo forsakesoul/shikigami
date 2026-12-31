@@ -69,6 +69,7 @@ func setup(t *testing.T) (*Host, *wires) {
 	t.Helper()
 	ci := tailcat.ConnInfo{ServerPublic: tailcat.NodePublic{NodePublic: key.NewNode().Public()}, RegionID: tailcfg.DERPRegionID(1)}
 	h := NewHost("Studio", &memory{}, echo)
+	h.Prove = func(string) error { return nil }
 	w := &wires{h: h, address: string(ci.Addr())}
 	h.listen = func(context.Context, *Host, *kept) (tunnel, error) { w.closed = false; return w, nil }
 	if err := h.Start(t.Context()); err != nil {
@@ -350,25 +351,31 @@ func TestKept(t *testing.T) {
 
 func TestSift(t *testing.T) {
 	for line, want := range map[string]string{
-		`{"id":1,"do":"hello","protocol":1,"locale":"ja"}`:              "on",
-		`{"id":1,"do":"find","app":"lark","scope":"group","query":"a"}`: "on",
-		`{"id":1,"do":"confirm","question":"q"}`:                        "on",
-		`{"id":1,"do":"act","act":{"do":"cover","id":"c"}}`:             "on",
-		`{"id":1,"do":"daily","day":"2026-12-28","rule":"x"}`:           "on",
-		`{"id":1,"do":"daily","kind":"person","key":"k","by":"group"}`:  "on",
-		`{"id":1,"do":"daily","day":"2026-12-28","span":"week"}`:        "on",
-		`{"id":1,"do":"year","year":2026,"rule":"x"}`:                   "on",
-		`{"id":1,"do":"act","act":{"do":"dd-done","id":"b:0a1b"}}`:      "on",
-		`{"id":1,"do":"act","act":{"do":"leave-end"}}`:                  "on",
-		`{"id":1,"do":"act","act":{"do":"wt-drop","id":"c"}}`:           "on",
-		`{"id":1,"do":"act","act":{"do":"de-pick","id":"q"}}`:           "on",
-		`{"id":1,"do":"act","act":{"do":"limit","id":"c"}}`:             "on",
-		`{"id":1,"do":"act","act":{"do":"level","id":"c"}}`:             "on",
-		`{"id":1,"do":"act","act":{"do":"pp-mark","tag":"chats"}}`:      "on",
-		`{"id":1,"do":"act","act":{"do":"pp-mark","tag":"all"}}`:        "readonly",
-		`{"id":1,"do":"act","act":{"do":"pp-mark","tag":"people"}}`:     "readonly",
-		`{"id":1,"do":"act","act":{"do":"leave-set"}}`:                  "readonly",
-		`{"id":1,"do":"act","act":{"do":"bd-done","id":"0a1b"}}`:        "readonly",
+		`{"id":1,"do":"hello","protocol":1,"locale":"ja"}`:                   "on",
+		`{"id":1,"do":"find","app":"lark","scope":"group","query":"a"}`:      "on",
+		`{"id":1,"do":"confirm","question":"q"}`:                             "on",
+		`{"id":1,"do":"act","act":{"do":"cover","id":"c"}}`:                  "on",
+		`{"id":1,"do":"daily","day":"2026-12-28","rule":"x"}`:                "on",
+		`{"id":1,"do":"daily","kind":"person","key":"k","by":"group"}`:       "on",
+		`{"id":1,"do":"daily","day":"2026-12-28","span":"week"}`:             "on",
+		`{"id":1,"do":"year","year":2026,"rule":"x"}`:                        "on",
+		`{"id":1,"do":"act","act":{"do":"dd-done","id":"b:0a1b"}}`:           "on",
+		`{"id":1,"do":"act","act":{"do":"leave-end"}}`:                       "on",
+		`{"id":1,"do":"act","act":{"do":"wt-drop","id":"c"}}`:                "on",
+		`{"id":1,"do":"act","act":{"do":"de-pick","id":"q"}}`:                "on",
+		`{"id":1,"do":"act","act":{"do":"limit","id":"c"}}`:                  "on",
+		`{"id":1,"do":"act","act":{"do":"level","id":"c"}}`:                  "on",
+		`{"id":1,"do":"act","act":{"do":"pp-mark","tag":"chats"}}`:           "on",
+		`{"id":1,"do":"act","act":{"do":"pm-end","id":"s","tag":"same"}}`:    "on",
+		`{"id":1,"do":"act","act":{"do":"pm-end","id":"s","tag":"mandate"}}`: "on",
+		`{"id":1,"do":"act","act":{"do":"pm-end","id":"s","tag":"x"}}`:       "readonly",
+		`{"id":1,"do":"act","act":{"do":"pm-end","id":"s"}}`:                 "readonly",
+		`{"id":1,"do":"act","act":{"do":"sm-give","id":"a","text":"x"}}`:     "readonly",
+		`{"id":1,"do":"same","list":[]}`:                                     "unknown",
+		`{"id":1,"do":"act","act":{"do":"pp-mark","tag":"all"}}`:             "readonly",
+		`{"id":1,"do":"act","act":{"do":"pp-mark","tag":"people"}}`:          "readonly",
+		`{"id":1,"do":"act","act":{"do":"leave-set"}}`:                       "readonly",
+		`{"id":1,"do":"act","act":{"do":"bd-done","id":"0a1b"}}`:             "readonly",
 		`{"do":"ping"}`:            "pong",
 		`{"id":1,"do":"sessions"}`: "unknown",
 		`{"id":1,"do":"said","chats":[{"app":"lark","id":"oc_1"}]}`: "unknown", // what was said last stays on the Mac

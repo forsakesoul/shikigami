@@ -83,6 +83,9 @@ type verdict struct {
 // verbs are the actions a phone may ask for. Left out is what shows something
 // on the Mac alone, and what is set up once: whom to trust, and reading the
 // chats.
+// kinds are of desk.Allowed.
+var kinds = map[string]bool{"same": true, "mandate": true, "reads": true, "note": true, "inbound": true}
+
 var verbs = map[string]bool{
 	"pause": true, "resume": true, "all": true, "unall": true, "trial": true, "live": true,
 	"cover": true, "hold": true, "off": true, "admit": true, "leave": true, "review": true, "direct": true, "limit": true, "level": true, "ch-voice": true, "ch-wish": true, "ch-learn": true,
@@ -93,8 +96,12 @@ var verbs = map[string]bool{
 	"tk-say": true, "tk-pick": true, "tk-yes": true, "tk-no": true, "tk-undo": true, "tk-again": true, "tk-work": true,
 }
 
-// MayAct tells whether an action can be asked for from another device.
-func MayAct(do, tag string) bool { return verbs[do] || do == "pp-mark" && tag == "chats" }
+// MayAct tells whether an action can be asked for from another device. What the
+// user allowed can be taken back from anywhere. A yes to a kind of work is given
+// in the window of the Mac alone.
+func MayAct(do, tag string) bool {
+	return verbs[do] || do == "pp-mark" && tag == "chats" || do == "pm-end" && kinds[tag]
+}
 
 // shift is a step of moving on-call between Macs of the user, written anew, or
 // nil if the line is something else. It is only for a Mac.
@@ -140,7 +147,7 @@ func MayLook(do string) bool { return looks[do] }
 // wide is a line of a Mac that may do everything, written anew, or nil if it is
 // not for the service in that way. The service is told that nobody sits in
 // front of this Mac, and what is for the one in front of it alone is left out:
-// the pairing of phones and the notifications.
+// the pairing of phones, the notifications and the yes to a kind of work.
 func wide(line []byte) []byte {
 	var m map[string]json.RawMessage
 	var do string
@@ -151,6 +158,7 @@ func wide(line []byte) []byte {
 	case do == "hello":
 		delete(m, "phones")
 		delete(m, "notifies")
+		delete(m, "shares")
 		m["people"], m["far"] = json.RawMessage("true"), json.RawMessage("true")
 	case do == "act":
 		var a struct {
@@ -250,8 +258,8 @@ func sift(line []byte) (on, answer []byte) {
 		if mark {
 			act["tag"], act["text"] = "chats", m.Act.Text
 		}
-		if m.Act.Do == "mv-now" || m.Act.Do == "mv-no" {
-			act["tag"] = m.Act.Tag // a chat, or a matter in one
+		if m.Act.Do == "mv-now" || m.Act.Do == "mv-no" || m.Act.Do == "pm-end" {
+			act["tag"] = m.Act.Tag // a chat, or a matter in one, or the kind of what is allowed
 		}
 		switch m.Act.Do { // the only others with words of the user
 		case "limit", "level", "ch-voice", "ch-wish", "ch-learn", "reply", "de-pick", "de-say", "wt-send", "tk-say", "tk-pick", "mv-host", "mv-thing":

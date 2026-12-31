@@ -43,11 +43,11 @@ func TestPhoneList(t *testing.T) {
 }
 
 func TestWide(t *testing.T) {
-	on := string(wide([]byte(`{"id":1,"do":"hello","protocol":1,"phones":true,"notifies":true,"far":false}`)))
-	if !strings.Contains(on, `"far":true`) || !strings.Contains(on, `"people":true`) || strings.Contains(on, "phones") || strings.Contains(on, "notifies") {
+	on := string(wide([]byte(`{"id":1,"do":"hello","protocol":1,"phones":true,"notifies":true,"shares":true,"far":false}`)))
+	if !strings.Contains(on, `"far":true`) || !strings.Contains(on, `"people":true`) || strings.Contains(on, "phones") || strings.Contains(on, "notifies") || strings.Contains(on, "shares") {
 		t.Errorf("%s", on)
 	}
-	for _, no := range []string{`{"do":"find"}`, `{"id":1,"do":"act","act":{"do":"trustall"}}`, `{"id":1,"do":"join"}`, `{"id":1,"do":"phones"}`, `{"id":1,"do":"notified"}`, `{"id":1,"do":"shift"}`, `{"id":1,"do":"folks"}`, `{"id":1,"do":"person","key":"k"}`, `{"id":1,"do":"what"}`, "nonsense"} {
+	for _, no := range []string{`{"do":"find"}`, `{"id":1,"do":"act","act":{"do":"trustall"}}`, `{"id":1,"do":"join"}`, `{"id":1,"do":"phones"}`, `{"id":1,"do":"same","list":[]}`, `{"id":1,"do":"act","act":{"do":"sm-give","id":"a","text":"x"}}`, `{"id":1,"do":"notified"}`, `{"id":1,"do":"shift"}`, `{"id":1,"do":"folks"}`, `{"id":1,"do":"person","key":"k"}`, `{"id":1,"do":"what"}`, "nonsense"} {
 		if on := wide([]byte(no)); on != nil {
 			t.Errorf("%s: %s", no, on)
 		}
@@ -76,6 +76,7 @@ func TestEveryRequest(t *testing.T) {
 	other := map[string]string{
 		"hello": "written anew", "act": "goes by the verb", "shift": "has a line of its own",
 		"folks": "for a phone, this one has the whole page", "person": "for a phone too",
+		"same": "a yes to a kind of work is given and kept on the Mac itself",
 		"join": "connecting an app is not open to another Mac yet", "phones": "the pairing is that of the Mac itself", "notified": "notifications show on the Mac itself",
 	}
 	n := 0
@@ -211,6 +212,7 @@ func TestWholeForReal(t *testing.T) {
 		return here, nil
 	}
 	studio := NewHost("Studio", &memory{}, service)
+	studio.Prove = func(string) error { return nil }
 	studio.Picture = func(string) []byte { // each one another
 		face := make([]byte, 30<<10)
 		for i := range face {
