@@ -29,6 +29,12 @@ type Learn struct {
 	// Rest asks to read about those left out, MoreToday to read on today, and
 	// MoreSub says what that takes.
 	Rest, MoreToday, MoreSub func(n int) string
+	// Takes is how many questions the first pass takes, and Spare how much of the
+	// allowance is left, and when it is full again.
+	Takes func(n int) string
+	Spare func(percent int, until string) string
+	// Lost: so many could not be read, though tried again and again.
+	Lost func(n int) string
 	// Since is how far back WeChat goes on this computer, SinceIn the others.
 	Since   func(day string) string
 	SinceIn func(app, day string) string
@@ -107,7 +113,12 @@ var learnZh = Learn{
 	Now:       func(name string) string { return "AI 正在读「" + name + "」" },
 	Rest:      func(n int) string { return fmt.Sprintf("接着读其余 %d 人", n) },
 	MoreToday: func(n int) string { return fmt.Sprintf("今天再读 %d 个", n) },
+	Lost:      func(n int) string { return fmt.Sprintf("%d 个人读不出来，卡片上写了原因", n) },
 	MoreSub:   func(n int) string { return fmt.Sprintf("会用你的 AI 读 %d 个人的聊天", n) },
+	Takes:     func(n int) string { return fmt.Sprintf("大约要问 %d 次 AI", n) },
+	Spare: func(percent int, until string) string {
+		return fmt.Sprintf("额度还剩 %d%%，%s 恢复。读到只剩 3%% 会停", percent, until)
+	},
 	Since: func(day string) string {
 		return "这台电脑的微信记录从 " + day + "开始，更早的在手机里"
 	},
@@ -115,9 +126,9 @@ var learnZh = Learn{
 	Fetch:   "怎么补", Again: "重新数一次",
 	Steps: []string{
 		"电脑上打开式神用的那个微信，登录好，和手机连同一个 Wi-Fi。",
-		"手机微信里点「我」「设置」「通用」「聊天记录迁移与备份」，选迁移到电脑，再挑要补的聊天。微信版本不同，菜单名可能不一样。",
-		"传完回到这里，点「重新数一次」。",
-		"要你自己在微信里点，式神不会代劳。式神专用的微信能不能这样迁移，还没有试过。",
+		"手机微信里点「我」「设置」「通用」「聊天记录迁移与备份」，选迁移到电脑。先只挑几个私聊试试，传的时候别收发消息。微信版本不同，菜单名可能不一样。",
+		"传完不用管，式神发现有更早的聊天会自己重新数，补读早的那段。等不及就点「重新数一次」。",
+		"要你自己在微信里点，式神不会代劳。式神专用的微信这样迁移，还没有实际试过。",
 	},
 	Next: func(when string) string { return when + " 接着读" }, Soon: "好了就接着读",
 	Total: func(when string) string { return when + " 更新" },
@@ -137,7 +148,7 @@ var learnZh = Learn{
 	InUseSub: "名片上带虚线的就是，看到不对的随时改", See: "看看",
 	One: "只梳理某一个人", OneSub: "打开上面的开关后不用点，聊得多的人会自己读到", Pick: "选人", Shut: "收起",
 	Clear: "清掉梳理出来的", ClearSub: "可以只清一个软件，你自己写的会留着。全部忘掉会连你写的一起删", Choose: "清掉…", ClearOf: named("从%s读到的"),
-	Waits:    map[string]string{"busy": "这台 Mac 正忙", "records": "先翻一遍这台 Mac 上的会话记录，可能要半小时", "unread": "现在读不到{App}", "account": "{App}换了账号，换回来才接着读", "today": "今天的读取次数用完了"},
+	Waits:    map[string]string{"busy": "这台 Mac 正忙", "records": "先翻一遍这台 Mac 上的会话记录，可能要半小时", "unread": "现在读不到{App}", "account": "{App}换了账号，换回来才接着读", "today": "今天的读取次数用完了", "spare": "AI 额度快用完了，剩下的留给你用"},
 	Everyone: "看所有人",
 }
 
@@ -158,7 +169,12 @@ var learnEn = Learn{
 	Now:       func(name string) string { return "The AI is reading “" + name + "”" },
 	Rest:      many("Read about 1 more", "Read about the other %d"),
 	MoreToday: func(n int) string { return fmt.Sprintf("Read %d more today", n) },
+	Lost:      many("1 person could not be read, the card says why", "%d people could not be read, their cards say why"),
 	MoreSub:   func(n int) string { return fmt.Sprintf("Your AI reads the chats of %d people", n) },
+	Takes:     many("takes about 1 question to the AI", "takes about %d questions to the AI"),
+	Spare: func(percent int, until string) string {
+		return fmt.Sprintf("%d%% of the allowance is left, full again %s. Stops when 3%% is left", percent, until)
+	},
 	Since: func(day string) string {
 		return "WeChat on this computer goes back to " + day + ". Older chats are on your phone"
 	},
@@ -166,8 +182,8 @@ var learnEn = Learn{
 	Fetch:   "Get older chats", Again: "Count again",
 	Steps: []string{
 		"On this computer, open the WeChat that Shikigami uses and sign in. Keep it on the same Wi-Fi as your phone.",
-		"In WeChat on the phone, open Me, Settings, General, then chat migration and backup. Choose to migrate to a computer and pick the chats. The menus may have other names in your version.",
-		"When it is done, come back here and choose “Count again”.",
+		"In WeChat on the phone, open Me, Settings, General, then chat migration and backup, and choose to migrate to a computer. Try it with a few direct chats first, and send nothing meanwhile. The menus may have other names in your version.",
+		"After that you need not do anything: Shikigami notices the older chats, counts again and reads the older part. To have it sooner, choose “Count again”.",
 		"You do this in WeChat yourself; Shikigami will not do it for you. Whether it works with the separate WeChat that Shikigami uses has not been tried.",
 	},
 	Next: func(when string) string { return "goes on " + when }, Soon: "goes on once that is over",
@@ -192,7 +208,7 @@ var learnEn = Learn{
 	InUseSub: "They have a dotted underline on the cards. Change what is wrong at any time", See: "Show",
 	One: "Read about one person only", OneSub: "Not needed with a switch above on: those you talk with most are read anyway", Pick: "Pick", Shut: "Close",
 	Clear: "Clear what was found", ClearSub: "Clear one app, and what you wrote yourself stays. Forgetting everything deletes that too", Choose: "Clear…", ClearOf: named("What was read in %s"),
-	Waits:    map[string]string{"busy": "This Mac is busy", "records": "First it goes through the sessions on this Mac, which can take half an hour", "unread": "{App} cannot be read now", "account": "{App} has another account now. It goes on with the first one", "today": "Today's questions are used up"},
+	Waits:    map[string]string{"busy": "This Mac is busy", "records": "First it goes through the sessions on this Mac, which can take half an hour", "unread": "{App} cannot be read now", "account": "{App} has another account now. It goes on with the first one", "today": "Today's questions are used up", "spare": "Your AI allowance is nearly used up, and the rest is left to you"},
 	Everyone: "Show everyone",
 }
 
@@ -219,7 +235,14 @@ var learnJa = Learn{
 	Now:       func(name string) string { return "AI が「" + name + "」を読んでいます" },
 	Rest:      func(n int) string { return fmt.Sprintf("残り %d 人も読む", n) },
 	MoreToday: func(n int) string { return fmt.Sprintf("今日あと %d 件読む", n) },
-	MoreSub:   func(n int) string { return fmt.Sprintf("選んだ AI が %d 人分のチャットを読みます", n) },
+	Lost: func(n int) string {
+		return fmt.Sprintf("%d 人分は読めませんでした。理由はカードにあります", n)
+	},
+	MoreSub: func(n int) string { return fmt.Sprintf("選んだ AI が %d 人分のチャットを読みます", n) },
+	Takes:   func(n int) string { return fmt.Sprintf("AI への質問は約 %d 回", n) },
+	Spare: func(percent int, until string) string {
+		return fmt.Sprintf("利用枠は残り %d%%、%s に回復。残り 3%% で止まります", percent, until)
+	},
 	Since: func(day string) string {
 		return "このパソコンの WeChat の記録は " + day + " からです。それより前はスマートフォンにあります"
 	},
@@ -229,8 +252,8 @@ var learnJa = Learn{
 	Fetch: "前の記録を取り込む", Again: "数え直す",
 	Steps: []string{
 		"このパソコンで、式神が使う WeChat を開いてログインし、スマートフォンと同じ Wi-Fi につなぎます。",
-		"スマートフォンの WeChat で「自分」「設定」「一般」からチャット履歴の移行とバックアップを開き、パソコンへの移行を選んで、チャットを指定します。メニュー名はバージョンによって違うことがあります。",
-		"終わったらここに戻り、「数え直す」を押します。",
+		"スマートフォンの WeChat で「自分」「設定」「一般」からチャット履歴の移行とバックアップを開き、パソコンへの移行を選びます。まず個人チャットをいくつかだけ試し、移行中は送受信を控えてください。メニュー名はバージョンによって違うことがあります。",
+		"終わったら何もしなくてかまいません。式神が古いチャットに気づくと数え直し、その部分も読みます。急ぐときは「数え直す」を押します。",
 		"WeChat での操作はご自身で行ってください。式神は代行しません。式神専用の WeChat に移行できるかは、まだ試していません。",
 	},
 	Next: func(when string) string { return when + " に再開" }, Soon: "終わりしだい再開",
@@ -251,7 +274,7 @@ var learnJa = Learn{
 	InUseSub: "カードでは点線が付いています。違っていればいつでも直せます", See: "見る",
 	One: "1 人だけ読む", OneSub: "上のスイッチがオンなら不要です。よく話す人は自動で読みます", Pick: "選ぶ", Shut: "閉じる",
 	Clear: "読み取った内容を消す", ClearSub: "アプリごとに消せば、自分で書いた内容は残ります。すべて忘れると、それも消えます", Choose: "消す…", ClearOf: named("%s から読み取った内容"),
-	Waits:    map[string]string{"busy": "この Mac が混み合っています", "records": "先にこの Mac のセッション記録を調べます。30 分ほどかかることがあります", "unread": "今は {App} を読めません", "account": "{App} が別のアカウントです。元に戻すと続けます", "today": "今日の回数を使い切りました"},
+	Waits:    map[string]string{"busy": "この Mac が混み合っています", "records": "先にこの Mac のセッション記録を調べます。30 分ほどかかることがあります", "unread": "今は {App} を読めません", "account": "{App} が別のアカウントです。元に戻すと続けます", "today": "今日の回数を使い切りました", "spare": "AI の利用枠が残りわずかなので、残りはあなたのために空けています"},
 	Everyone: "全員を表示",
 }
 
@@ -274,7 +297,12 @@ var learnEs = Learn{
 	Now:       func(name string) string { return "La IA está leyendo «" + name + "»" },
 	Rest:      many("Leer sobre 1 más", "Leer sobre las otras %d"),
 	MoreToday: func(n int) string { return fmt.Sprintf("Leer %d más hoy", n) },
+	Lost:      many("No se pudo leer sobre 1 persona; su tarjeta dice por qué", "No se pudo leer sobre %d personas; sus tarjetas dicen por qué"),
 	MoreSub:   func(n int) string { return fmt.Sprintf("Tu IA lee los chats de %d personas", n) },
+	Takes:     many("cerca de 1 pregunta a la IA", "unas %d preguntas a la IA"),
+	Spare: func(percent int, until string) string {
+		return fmt.Sprintf("queda un %d%% de la cuota, se renueva: %s. Para cuando quede un 3%%", percent, until)
+	},
 	Since: func(day string) string {
 		return "WeChat en este ordenador empieza el " + day + ". Lo anterior está en el móvil"
 	},
@@ -282,8 +310,8 @@ var learnEs = Learn{
 	Fetch:   "Traer lo anterior", Again: "Contar de nuevo",
 	Steps: []string{
 		"En este ordenador, abre el WeChat que usa Shikigami e inicia sesión, en la misma red Wi-Fi que el móvil.",
-		"En WeChat del móvil, entra en Yo, Ajustes, General y luego en migración y copia de chats. Elige migrar a un ordenador y marca los chats. Los menús pueden llamarse de otra forma en tu versión.",
-		"Al terminar, vuelve aquí y pulsa «Contar de nuevo».",
+		"En WeChat del móvil, entra en Yo, Ajustes, General y luego en migración y copia de chats. Elige migrar a un ordenador. Prueba antes con unos pocos chats directos y no envíes nada mientras tanto. Los menús pueden llamarse de otra forma en tu versión.",
+		"Después no hay que hacer nada: Shikigami ve los chats más antiguos, cuenta de nuevo y lee esa parte. Si tienes prisa, pulsa «Contar de nuevo».",
 		"Lo haces tú en WeChat; Shikigami no lo hace por ti. Aún no se ha probado si funciona con el WeChat aparte que usa Shikigami.",
 	},
 	Next: func(when string) string { return "sigue: " + when }, Soon: "sigue en cuanto se pueda",
@@ -308,6 +336,6 @@ var learnEs = Learn{
 	InUseSub: "Llevan un subrayado de puntos en las tarjetas. Corrígelas cuando quieras", See: "Ver",
 	One: "Leer sobre una sola persona", OneSub: "No hace falta con un interruptor de arriba activado: se lee a quienes más tratas", Pick: "Elegir", Shut: "Cerrar",
 	Clear: "Borrar lo encontrado", ClearSub: "Si borras solo una app, lo que escribiste tú se queda. Olvidarlo todo lo borra también", Choose: "Borrar…", ClearOf: named("Lo leído en %s"),
-	Waits:    map[string]string{"busy": "Este Mac está ocupado", "records": "Primero revisa las sesiones de este Mac; puede tardar media hora", "unread": "Ahora no se puede leer {App}", "account": "{App} tiene otra cuenta. Sigue cuando vuelva la primera", "today": "Se acabaron las preguntas de hoy"},
+	Waits:    map[string]string{"busy": "Este Mac está ocupado", "records": "Primero revisa las sesiones de este Mac; puede tardar media hora", "unread": "Ahora no se puede leer {App}", "account": "{App} tiene otra cuenta. Sigue cuando vuelva la primera", "today": "Se acabaron las preguntas de hoy", "spare": "Queda poca cuota de IA y se reserva para ti"},
 	Everyone: "Ver a todos",
 }

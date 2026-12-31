@@ -4,18 +4,18 @@
 import { randomUUID } from "node:crypto";
 import { stopRun, type Desk } from "./lark/oncall.ts";
 import type { Target } from "./lark/oncall-policy.ts";
-import { commentOf, markComment } from "./moments.ts";
+import { answersThem, commentOf, markComment } from "./moments.ts";
 import { answeredFrom } from "./trace.ts";
 import { alike } from "./greetings.ts";
 import { tell } from "./lark/notify.ts";
 import { localeOf, type Locale } from "../i18n.ts";
 import { hear, waitOf } from "./waiting.ts";
 
-type Trouble = "ai" | "answered" | "changed" | "paused" | "session" | "pace" | "failed" | "unsure" | "stopped" | "late" | "slept";
+type Trouble = "ai" | "answered" | "changed" | "paused" | "session" | "pace" | "failed" | "unsure" | "stopped" | "late" | "slept" | "gone" | "unsupported";
 /** queued: one of several that the user sent at once. The service sends them one after the other, also with the app closed. asked, writing: the AI. draft: the user. sending: ten seconds. go: the service may send. out: it does. */
 export interface Answer { id: string; state: "asked" | "writing" | "draft" | "sending" | "queued" | "go" | "out"; /** To a New Year greeting. avoid: what came out too much like another one. alike: it did again. */ greet?: true; avoid?: string; alike?: true; line?: { at: number; after: number; tries: number }; at: number; target: Target; /** It answers this comment in WeChat Moments, which is kept under that id. target is the chat with whoever wrote it. */ comment?: string; run?: string; /** The last message that was read. */ upTo?: string; draft?: string; text?: string; why?: string; trouble?: Trouble }
 export const UNDO_MS = 10_000;
-const KEY = "answer:", COUNT = "answer-count", LATE_MS = 5_000, GO_MS = 15_000, ASKED_MS = 60_000, WRITE_MS = 180_000, OUT_MS = 180_000, RUNS = 3, DAY = 86_400_000;
+const KEY = "answer:", COUNT = "answer-count", LATE_MS = 5_000, GO_MS = 15_000, ASKED_MS = 60_000, WRITE_MS = 180_000, OUT_MS = 180_000, /** WeChat may take minutes over one, and is asked once more. */ COMMENT_MS = 15 * 60_000, RUNS = 3, DAY = 86_400_000;
 
 /** What it is by now: whoever was at it may be gone. */
 function current(a: Answer, now: number): Answer {
@@ -24,7 +24,7 @@ function current(a: Answer, now: number): Answer {
   if (a.state === "writing" && age > WRITE_MS + LATE_MS) return back("ai");
   if (a.state === "sending" && age > UNDO_MS + LATE_MS) return back();
   if (a.state === "go" && age > (a.line ? 2 * 60_000 : GO_MS)) return back("stopped");
-  if (a.state === "out" && age > OUT_MS) return back("unsure");
+  if (a.state === "out" && age > (a.comment ? COMMENT_MS : OUT_MS)) return back("unsure");
   return a;
 }
 const get = (desk: Desk, chat: string, now: number): Answer | undefined => { const a = desk.get<Answer | null>(KEY + chat); return a ? current(a, now) : undefined; };
@@ -64,7 +64,7 @@ export function showAnswer(desk: Desk, t: Target, upTo: string, draft: string, n
 /** The user pressed Send. The id of what goes out in ten seconds. */
 export function pressAnswer(desk: Desk, chat: string, text: string, now: number): string | undefined {
   const a = get(desk, chat, now);
-  if (a?.comment && (!desk.api.answerComment || a.trouble === "unsure")) return undefined;
+  if (a?.comment && (!answersThem(desk) || a.trouble === "unsure")) return undefined;
   // Without a message that was read there is nothing to compare the chat with.
   return a?.upTo && text && !shutFor(desk, chat) && change(desk, chat, a.id, ["draft"], now, { state: "sending", text, trouble: undefined }) ? a.id : undefined;
 }

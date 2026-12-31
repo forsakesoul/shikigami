@@ -10,7 +10,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSy
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { agyEnv, agyHome, aiFor, AI_NAME, canLink, choiceOf, codexHome, codexSettings, envFor, findAis, lacksKey, LIGHT, namedIn, ownCodexLogin, placeOf, programOf, SERVED, type Ai, type AiId } from "./ai.ts";
-import { featureOf, minus, note, used, type Feature, type Used } from "./ai-use.ts";
+import { featureOf, minus, note, noteAllowance, used, type Allowance, type Feature, type Used } from "./ai-use.ts";
 import { agyId, OTHERS, type Other } from "./confined-others.ts";
 import { forgetOld, noteOld } from "./ai-old.ts";
 import { spawnDetached } from "./detach.ts";
@@ -126,7 +126,7 @@ export function abilitiesOf(bin: string, env: NodeJS.ProcessEnv): { help: string
   return got;
 }
 
-export interface Told { session?: string; reply: string; done: boolean; acted: boolean; errors: string; /** Undefined: it did not say. */ used?: Used }
+export interface Told { session?: string; reply: string; done: boolean; acted: boolean; errors: string; /** Undefined: it did not say. */ used?: Used; allowance?: Allowance }
 /** What a run printed. */
 export function readRun(out: string): Told {
   const t: Told = { reply: "", done: false, acted: false, errors: "" };
@@ -214,6 +214,7 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     if (other && ai.id !== "agy" && existsSync(join(dir, "talk"))) told.session = id;
     const good = told.done && !told.acted && told.reply !== "", more = { ...base, cancel: 0, ...(told.session ? { session: told.session } : {}) };
     if (runs) return { ...more, state: "running", ...(good && ai.id !== "agy" ? { reply: told.reply } : {}) };
+    if (existsSync(join(dir, "for"))) noteAllowance(env(), ai.id, told.allowance);
     count(dir, ai, told.used, good && code === "0");
     const why = () => {
       const w = whyNot(told, text(join(dir, "err")) + (other && told.errors === "" ? text(join(dir, "out")).slice(0, 2_000) : ""));

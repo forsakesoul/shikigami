@@ -9,6 +9,7 @@ import {control, covered, enqueue, held, heldBy, isAnswer, markHuman, unspeak} f
 import { readTrusted, trusts, type Trusted } from "../trust.ts";
 import { verdict } from "../verdict.ts";
 import { concerned, knows, whoLines } from "../know.ts";
+import { decidesHere } from "../oncall-delegate.ts";
 import { pronounLine } from "../pronoun.ts";
 import { noteTold, remembered, type Context } from "../../../told.ts";
 import { below, beside, habits, voiced, voiceLine } from "../../../reply-style.ts";
@@ -999,7 +1000,9 @@ export async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], membe
   const about = whoLines(deps.env, items.flatMap((x) => (x.message.sender?.id && x.message.sender.sender_type !== "app" ? [x.message.sender.id] : [])), said, deps.text.lang ?? "en", deps.now());
   const duty = dutyLine(items.map((x) => plainText(x.message)).join("\n"), member.title ?? "", deps, said);
   const called = pronounLine(deps.env, "lark", items.map((x) => plainText(x.message)).join("\n"), items.flatMap((x) => x.message.sender?.id ?? []), said, deps.text.lang ?? "en");
-  tells.push(...about.tells, ...duty.tells, ...called.tells);
+  // Whoever decides for the user may say so here by themselves.
+  const writers = [...new Set(items.flatMap((x) => (x.message.sender?.id && x.message.sender.sender_type !== "app" ? [x.message.sender.id] : [])))], decides = writers.map((id) => decidesHere(deps.env, id, member.chat, said, deps.text.lang ?? "en", false));
+  tells.push(...about.tells, ...duty.tells, ...called.tells, ...decides.flatMap((x) => x.tells));
   const named = [...new Set(items.flatMap((x) => (x.kind === "message" ? wordsIn(x.message, member) : [])))];
   const gone = [...new Set(items.flatMap((x) => (typeof x.message.sender_gone === "string" ? [x.message.sender_gone] : [])))];
   // Nothing says that these are for this session, except that it follows the group.
@@ -1010,7 +1013,7 @@ export async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], membe
   const writing = await conversationBrief({chat: member.chat, me: deps.selfUser, group: true,
     history: listed, current: items.at(-1)!.message}, deps.env);
   const voice = voiceOf(deps.env), silent = voiced(deps.text.silent, voice), short = deps.text.brief, line = voiceLine(deps.env, deps.text.lang === "zh"), own = habits(deps.env, { chat: member.chat }, deps.text.lang === "zh");
-  const text = { ...deps.text, ...(voice.asks || own ? { most: WAKE_BYTES } : {}), silent: deps.text.know !== undefined && !brief && knows(deps.env) ? silent + "\n" + deps.text.know : silent, ...(short !== undefined ? { brief: (...a: Parameters<typeof short>) => below(short(...a), line) } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [topic?.line, writing || undefined, keys.some((k) => readState(deps.env).twice?.includes(k)) ? repeatLine[deps.text.lang ?? "en"] : undefined, lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), duty.line, ...about.lines, ...called.lines, hinted, ...gone.map((x) => deps.text.senderGone?.(x)), near.length > 0 ? deps.text.mayBe?.(near, String(open.at(-1)!.message.message_id)) : undefined, named.length > 0 ? deps.text.words?.(named.join(", ")) : undefined, items.some((x) => onlyToAll(x.message, deps.selfUser)) ? deps.text.toAll : undefined, tired.worn !== null ? deps.text.worn?.(tired.worn) : undefined].filter(Boolean).join("\n") || undefined };
+  const text = { ...deps.text, ...(voice.asks || own ? { most: WAKE_BYTES } : {}), silent: deps.text.know !== undefined && !brief && knows(deps.env) ? silent + "\n" + deps.text.know : silent, ...(short !== undefined ? { brief: (...a: Parameters<typeof short>) => below(short(...a), line) } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [topic?.line, writing || undefined, keys.some((k) => readState(deps.env).twice?.includes(k)) ? repeatLine[deps.text.lang ?? "en"] : undefined, lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), duty.line, ...about.lines, ...called.lines, ...decides.flatMap((x) => x.lines), hinted, ...gone.map((x) => deps.text.senderGone?.(x)), near.length > 0 ? deps.text.mayBe?.(near, String(open.at(-1)!.message.message_id)) : undefined, named.length > 0 ? deps.text.words?.(named.join(", ")) : undefined, items.some((x) => onlyToAll(x.message, deps.selfUser)) ? deps.text.toAll : undefined, tired.worn !== null ? deps.text.worn?.(tired.worn) : undefined].filter(Boolean).join("\n") || undefined };
   // What people said to each other waited for minutes already: it need not interrupt a session at work either.
   const note = withHabits(own, (habits) => partyBatchNote(items, { ...member, label }, { ...text, habits }, brief, people, kept && items.every((x) => x.kind === "message")));
   // A long batch leaves older messages out of the note, never the last.

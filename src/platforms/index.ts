@@ -22,10 +22,10 @@ export { isAck, saysNothing } from "./acks.ts";
 
 /** What a session is told of the people whom a message names, for a chat app that the people page knows: who is on leave, and how to speak of them. */
 export async function spokenOf(platform: string, env: NodeJS.ProcessEnv) {
-  const [{ awayLines }, { pronounLine }, { appNamed }] = await Promise.all([import("./lark/away.ts"), import("./lark/pronoun.ts"), import("./lark/people.ts")]), app = appNamed(platform);
-  return app && ((text: string, told: readonly string[], lang: Locale) => {
-    const away = awayLines(env, app, text, [], told, lang), called = pronounLine(env, app, text, [], told, lang);
-    return { lines: [...away.lines, ...called.lines], tells: [...away.tells, ...called.tells] };
+  const [{ awayLines }, { pronounLine }, { appNamed }, { decidesBeside }] = await Promise.all([import("./lark/away.ts"), import("./lark/pronoun.ts"), import("./lark/people.ts"), import("./side-decides.ts")]), app = appNamed(platform);
+  return app && ((text: string, told: readonly string[], lang: Locale, chat: string) => {
+    const away = awayLines(env, app, text, [], told, lang), called = pronounLine(env, app, text, [], told, lang), decides = decidesBeside(env, app, chat, told, lang);
+    return { lines: [...away.lines, ...called.lines, ...decides.lines], tells: [...away.tells, ...called.tells, ...decides.tells] };
   });
 }
 
