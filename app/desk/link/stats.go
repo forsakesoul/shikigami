@@ -29,7 +29,7 @@ func Stats(word string) (desk.Stats, error) {
 	cmd.Env = append(asUser(cmd.Env), explains)
 	b, err := cmd.Output()
 	if err != nil {
-		return desk.Stats{}, err // also a shikigami that does not count yet
+		return desk.Stats{}, ended(ctx, err, word != "") // also a shikigami that does not count yet
 	}
 	return readStats(b)
 }

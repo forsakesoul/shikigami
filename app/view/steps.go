@@ -131,7 +131,7 @@ func (m *Model) stepDialog() {
 			}
 			busy.Set(false)
 			if err != nil {
-				x = desk.Joined{Next: "again", Text: m.words(err)}
+				x = desk.Joined{Next: "again", Text: m.explained(err)}
 			}
 			if x.Done {
 				j.over = true
@@ -161,6 +161,9 @@ func (m *Model) stepDialog() {
 			busy.Set(true)
 			go func() {
 				x, err := m.svc.Join(context.Background(), j.app, field, key)
+				if err != nil {
+					err = untyped(err, strings.Fields(key))
+				}
 				m.post(func() { got(x, err) })
 			}()
 		}

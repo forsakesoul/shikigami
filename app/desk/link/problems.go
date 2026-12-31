@@ -3,6 +3,8 @@ package link
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"os/exec"
 	"time"
 
 	"github.com/leeguooooo/shikigami/app/desk"
@@ -23,9 +25,22 @@ func Problems(words ...string) (desk.Problems, error) {
 	cmd.Env = asUser(cmd.Env)
 	b, err := cmd.Output()
 	if err != nil {
-		return desk.Problems{}, err // also a shikigami that cannot do this yet
+		return desk.Problems{}, ended(ctx, err, len(words) > 0) // also a shikigami that cannot do this yet
 	}
 	return readProblems(b)
+}
+
+// ended is why a command failed. changes: it does something, and one that was
+// stopped halfway may have done it.
+func ended(ctx context.Context, err error, changes bool) error {
+	if ctx.Err() != nil {
+		return &desk.Failed{Code: "late", Maybe: changes, Err: err}
+	}
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		return &desk.Failed{Code: "exit", Reason: desk.Plain(string(exit.Stderr)), Err: err}
+	}
+	return err
 }
 
 func readProblems(b []byte) (desk.Problems, error) {

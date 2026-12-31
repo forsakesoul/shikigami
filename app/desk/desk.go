@@ -1199,6 +1199,9 @@ type Folk struct {
 	// only "chats"; "failed" when it gave no answer now, and empty when the app
 	// is not connected.
 	In string
+	// With "failed": Why is "scope" without the permission, "signin" when the
+	// sign-in ended, or "failed", and Say what the app answered.
+	Why, Say string
 }
 
 // Found is one of them. Key is as in Net, Team the department and Match the
