@@ -55,6 +55,14 @@ func TestWide(t *testing.T) {
 	if on := string(wide([]byte(`{"id":1,"do":"act","act":{"do":"trust","id":"x","app":"slack","tag":"a","rule":"b","person":"c","text":"d","more":"e"},"more":"f"}`))); on != `{"act":{"do":"trust","id":"x","app":"slack","tag":"a","rule":"b","person":"c","text":"d"},"do":"act","id":1}` {
 		t.Errorf("%s", on)
 	}
+	// The map of the memory is the same there, and a phone gets none of it.
+	around := []byte(`{"around":{"kind":"word","ref":"work:x"},"do":"memory","id":1}`)
+	if on := string(wide(around)); on != string(around) {
+		t.Errorf("%s", on)
+	}
+	if on, _ := sift(around); on != nil {
+		t.Errorf("a phone gets %s", on)
+	}
 	// Said twice, both sides read the same.
 	if on := wide([]byte(`{"id":1,"do":"find","do":"join"}`)); on != nil {
 		t.Errorf("%s", on)

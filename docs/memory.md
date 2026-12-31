@@ -55,6 +55,8 @@ Every note says where it came from. A whole import can be taken back. Notes that
 | Sessions | The Claude Code and Codex sessions that worked on it |
 | Notes | Your memory-use notes, which you can [start](#notes) on the same page. A note belongs to a matter when a session of it named the file and the note is about the same thing. |
 
+Words tie matters together as well: what the daily report files a matter under, up to three particular things that it names in it, and the project. Where such a word stands in the title or the outcome of another matter, that one gets it too. Spellings that differ only in case, spaces or hyphens are one word. Names of people, numbers, sums and whatever is private are never words, one that is in more than 12 matters and a tenth of them all is left out, and work and private life share none. The words come with the daily report and take no question of their own.
+
 Every link says why it is there. When Shikigami is not sure, it makes no link.
 
 ## One matter under several names

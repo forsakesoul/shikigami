@@ -3,6 +3,7 @@
 ## 0.44.0
 
 - **Answer a session that stopped for you** on the Overview, on the Mac or on the phone: press one of the choices it gave, or write a sentence. It goes on without you being at its tab. The session is told that the answer was passed on and not typed there, so it lifts no permission check; those are still answered in the tab. The phone lists these sessions now, too (#762).
+- **Comments in WeChat Moments.** What others write below your own posts is in the list of who waits, with the post it is about. The AI drafts an answer in your tone with that person when you press Draft a reply; you copy it and paste it in WeChat. It cannot be sent from here yet. It takes wechat-use 1.19.56 or newer (#755).
 
 ## 0.43.0
 
