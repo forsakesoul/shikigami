@@ -31,6 +31,11 @@ test("a reply that the user agreed to is taken with --agreed at the end, in ever
     const say = (...more: string[]) => run(at, env, app, "oncall", "say", "wxid_lin0001", "好的，周五给你", ...more).err;
     // It got as far as looking for the session of that chat.
     for (const more of [[], ["--agreed"], ["--", "--agreed"]]) expect([app, more, say(...more)]).toEqual([app, more, expect.stringContaining("No on-call session for this chat")]);
+    // These two read their own flags as well. What each does not take it answers with its own usage, before anything is read.
+    // WeChat and WhatsApp are not connected here and say that first. Refused before it gets there, the flag would be named.
+    const own = (usage: string) => (app === "wechat" || app === "whatsapp" ? expect.not.stringContaining("--") : expect.stringContaining(usage)), err = (...args: string[]) => run(at, env, app, "oncall", ...args).err;
+    for (const flags of [["--days", "91"], ["--direct", "--limit=0"]]) expect([app, flags, err("style", "stats", ...flags)]).toEqual([app, flags, own(app + " oncall style samples|stats")]);
+    expect([app, err("delegate", "suggest", "--all", "--chat", "Birds", "Lin")]).toEqual([app, own("delegate [suggest (--chat")]);
     expect([app, say("--agree")]).toEqual([app, expect.stringMatching(/say <chat> <text> .*\[--agreed\]/)]);
   }
 }, 120_000);
