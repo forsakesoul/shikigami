@@ -9,6 +9,9 @@
 - **A mailbox** can be disconnected under Mail.
 - **What time it is for somebody elsewhere** stands on their card when their city is known. A question that would reach them at night says so; you decide whether to move it.
 - **On-call no longer works in Documents, Desktop or Downloads.** Set up in a project there, it had macOS ask for the folder again after an update. It now stands in your home folder, and its sessions still open in the project.
+- **Two of the same name** on the Chats page are told apart: by department and job, or by what the group is for and who owns it. Lark only for now.
+- **An AI that is too old** is named with its version, and for Codex the lowest that works.
+- Needs shikigami 0.95.0.
 
 ## 0.38.0
 
