@@ -771,11 +771,11 @@ Replies go out through your personal WeChat account, with the risk described abo
 
 ## On-call in the Claude Code status bar
 
-[claude-statusbar](https://github.com/leeguooooo/claude-code-usage-bar), in a version that supports Shikigami, shows on-call in every Claude Code session: how many people and groups are covered, and a link that pauses everything or resumes it. Cmd-click the name to open the on-call tab.
+[claude-statusbar](https://github.com/leeguooooo/claude-code-usage-bar), in a version that supports Shikigami, shows in every Claude Code session the chats that this session has in hand, three by name and the rest as a number, and a link that pauses everything or resumes it. Cmd-click a chat to open it, or the first word to open the on-call tab. A session without chats shows none, and no session shows those of another. WeChat, DingTalk and Telegram come to the front without the chat, since they have no links to one. A status bar from before that shows how many people and groups on-call covers in all.
 
-The links need macOS and a terminal that opens links, such as Rex. For them the service puts a small app, `~/Applications/Shikigami Links.app`, on Macs where the status bar is installed. Up to 0.31 it was called `Shikigami.app`, which is now the name of the Mac app; the service moves it. `oncall uninstall` removes it. Any web page can open such a link, so the one that pauses or resumes carries a code that stops working as soon as the state changes. Covering all chats is not offered there.
+The links need macOS and a terminal that opens links, such as Rex. For them the service puts a small app, `~/Applications/Shikigami Links.app`, on Macs where the status bar is installed. Up to 0.31 it was called `Shikigami.app`, which is now the name of the Mac app; the service moves it. `oncall uninstall` removes it. Any web page can open such a link, so the one that pauses or resumes carries a code that stops working as soon as the state changes, and that of a chat one that ends when the session no longer has it. Neither the name nor the ID of a chat is in a link. Covering all chats is not offered there.
 
-Other tools can read the same summary. It has no chat names, and exits with 1 when on-call is not installed:
+Other tools can read the same summary. It has no chat names unless `chats` is added after `bar`, and exits with 1 when on-call is not installed:
 
 ```sh
 shikigami oncall bar --json

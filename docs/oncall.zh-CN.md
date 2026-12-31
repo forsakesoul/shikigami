@@ -806,11 +806,11 @@ Mac 上配置好 wechat-use（`wechat-use init`）并打开微信后，值班标
 
 ## Claude Code 状态栏里的值班
 
-装有支持式神的 [claude-statusbar](https://github.com/leeguooooo/claude-code-usage-bar) 时，每个 Claude Code 会话的状态栏都会显示值班状态：接管了几个人、几个群，后面有「暂停」或「恢复」。按住 Cmd 点「式神」会打开值班标签。
+装有支持式神的 [claude-statusbar](https://github.com/leeguooooo/claude-code-usage-bar) 时，每个 Claude Code 会话的状态栏会列出这个会话手上的对话，最多写 3 个名字，多的写「还有 N 个」，后面有「暂停」或「恢复」。按住 Cmd 点名字会打开那个对话，点「式神」会打开值班标签。手上没有对话的会话不列，也看不到别的会话的。微信、钉钉和 Telegram 没有能指到某个聊天的链接，只把软件调到最前面。旧版状态栏还是显示值班一共接管了几个人、几个群。
 
-点击需要 macOS 和支持链接的终端，比如 Rex。装了状态栏的 Mac 上，值班服务会放一个小程序 `~/Applications/Shikigami Links.app` 来接收点击，`oncall uninstall` 会一起移除。0.31 及以前它叫 `Shikigami.app`，和现在的 Mac App 重名，升级后值班服务会自己迁走旧的。网页也能打开这类链接，所以暂停和恢复的链接带口令，状态一变就失效。状态栏里不能开全局接管。
+点击需要 macOS 和支持链接的终端，比如 Rex。装了状态栏的 Mac 上，值班服务会放一个小程序 `~/Applications/Shikigami Links.app` 来接收点击，`oncall uninstall` 会一起移除。0.31 及以前它叫 `Shikigami.app`，和现在的 Mac App 重名，升级后值班服务会自己迁走旧的。网页也能打开这类链接，所以暂停和恢复的链接带口令，状态一变就失效。对话的链接也带口令，会话不再管它就失效，链接里没有聊天的名字和编号。状态栏里不能开全局接管。
 
-其他工具可以用下面的命令读同一份状态。输出不含聊天名，没装值班时退出码是 1：
+其他工具可以用下面的命令读同一份状态。默认不含聊天名，在 `bar` 后面加 `chats` 才有。没装值班时退出码是 1：
 
 ```sh
 shikigami oncall bar --json

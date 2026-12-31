@@ -50,6 +50,32 @@ test("a link pauses once, its successor resumes, and an old or made-up one does 
   expect(await openLink(desk, pause)).toBeFalse();
 });
 
+test("each session gets the chats it has in hand, by name, with links that say nothing and end with it", async () => {
+  const held = (owner: string, extra: object[] = []) => updateState(process.env, (s) => { (s as unknown as { party: object }).party = { members: [{ chat: "oc_g", owner, title: "联调群" }, ...extra] }; });
+  const four = ["oc_1", "oc_2", "oc_3", "oc_4"].map((chat, i) => ({ chat, owner: "claude-b", title: i === 0 ? "a\x1b]8;;x\x07 very long name of a group that goes on" : i === 1 ? "" : "Group " + i }));
+  held("claude-a", four);
+  desk.set("session:oc_lin", { block: "", id: "1a2b3c4d-0000-4000-8000-000000000000" });
+  const b = bar(desk, true, true)!, own = b.chats!;
+  expect(own["claude-a"]).toMatchObject({ list: [{ name: "联调群" }], more: 0 });
+  expect(own["claude-1a2b3c4d"]).toMatchObject({ list: [{ name: "小林" }], more: 0 });
+  expect(own["claude-b"]!.list).toHaveLength(3);
+  expect(own["claude-b"]!.more).toBe(1);
+  expect(own["claude-b"]!.list[0]!.name).toHaveLength(24);
+  expect(own["claude-b"]!.list[0]!.name).not.toContain("\x1b");
+  expect(JSON.stringify(b)).not.toContain("oc_");
+  // Whoever does not ask gets no names, as before.
+  expect(JSON.stringify(bar(desk, true))).not.toMatch(/小林|联调|chats/);
+  expect(bar(desk, false, true)!.chats!["claude-a"]!.list[0]!.open).toBeNull();
+  const ran: string[] = [], run = async (...c: string[]) => { ran.push(c.join(" ")); return ""; }, link = own["claude-a"]!.list[0]!.open!;
+  expect(link).toMatch(/^shikigami:\/\/oncall\/chat\?t=[A-Za-z0-9_-]{32}$/);
+  expect(await openLink(desk, link, run)).toBeTrue();
+  expect(ran[0]).toContain("openChatId=oc_g");
+  expect(await openLink(desk, link.replace(/.$/, (c) => (c === "A" ? "B" : "A")), run)).toBeFalse();
+  held("claude-c"); // handed on: the link in the other session is over
+  expect(await openLink(desk, link, run)).toBeFalse();
+  expect(ran).toHaveLength(1);
+});
+
 test("a pause that fails leaves everything as it was", async () => {
   const pause = bar(desk, true)!.toggle!;
   desk.api.identity = () => "ou_other";

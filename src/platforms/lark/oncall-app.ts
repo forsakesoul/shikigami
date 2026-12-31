@@ -48,7 +48,7 @@ import type { Folk, Hit } from "./oncall-menu.ts";
 import { shutOf } from "../shut.ts";
 import { pausable, perform, type Act, type Panel, type Paused } from "./oncall-controls.ts";
 import { alone, back, callOff, done, followed, give, handed, macId, NoShift, reachNow, take, took, type Cover, type Reach } from "./shift.ts";
-import { exec, jump, type Exec } from "./oncall-jump.ts";
+import { exec, jump, openChat, type Exec } from "./oncall-jump.ts";
 import type { Target } from "./oncall-policy.ts";
 import { copy, type Locale } from "./oncall-view.ts";
 import { agent, project, sessionFor, sessionInTerminal, workCommand } from "./oncall-session.ts";
@@ -1278,15 +1278,9 @@ export class AppSession {
       return undefined;
     };
     if (w.do === "chat") {
-      if (w.app === "wechat") { if (!(await this.deps.help?.show(w.app, w.id))) throw new Refused("gone"); return undefined; }
-      if (w.app === "dingtalk") { if ((await this.deps.run("open", "-a", "DingTalk")) === null) throw new Refused("gone"); return undefined; }
-      if (w.app === "telegram") { if ((await this.deps.run("open", "-a", "Telegram")) === null && (await this.deps.run("open", "-a", "Telegram Desktop")) === null) throw new Refused("gone"); return undefined; }
-      if (w.app === "slack" || w.app === "whatsapp") {
-        const to = this.desks.find((d) => d.app === w.app && d.holds(w.id))?.address(w.id);
-        if (to === undefined || (await this.deps.run("open", to)) === null) throw new Refused("gone");
-        return undefined;
-      }
-      return show({ kind: "chat", chat: w.id });
+      const address = this.desks.find((d) => d.app === w.app && d.holds(w.id))?.address(w.id);
+      if (!(await openChat(w.app, w.id, address, async () => (await this.deps.help?.show(w.app, w.id)) ?? false, this.deps.run))) throw new Refused("gone");
+      return undefined;
     }
     const d = this.desks.find((x) => x.app === w.app && x.holds(w.id)), member = d && this.member(d, w.id), ask = sessionAsks(this.desk).find((a) => a.id === w.id);
     const own = d && !member && this.target(d, w.id) !== undefined, kept = own ? d.get<{ block: string; id?: string } | null>("session:" + w.id) : null;
