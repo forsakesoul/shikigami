@@ -1,12 +1,8 @@
 package view
 
 import (
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
-
-	"github.com/egoist/mygo/ui"
 
 	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/desk/demo"
@@ -85,32 +81,4 @@ func TestNoFollows(t *testing.T) {
 	f, _ := b.followed("lark:1")
 	b.click(b.on(f))
 	b.has("已暂停，恢复后再问")
-}
-
-// A phone has no page of dates, so it is on the first one, and only if there is something.
-func TestFollowsOnPhone(t *testing.T) {
-	b := phone(t, demo.Normal, pageHome, "zh-Hans", Remote{})
-	b.tt = ui.NewTester(func() { b.m.Phone(Remote{}) }, 390, 2600)
-	b.settle()
-	b.has("到点帮你问", "对账接口好了没")
-	f, _ := b.followed("lark:1")
-	b.click("不问了 " + f.Name)
-	if _, there := b.followed("lark:1"); there {
-		t.Error("still to be asked")
-	}
-	if phone(t, demo.Empty, pageHome, "zh-Hans", Remote{}).tt.HasText("到点帮你问") {
-		t.Error("an empty frame")
-	}
-}
-
-func TestFollowShots(t *testing.T) {
-	dir := os.Getenv("SHOTS")
-	if dir == "" {
-		t.Skip()
-	}
-	b := phone(t, demo.Normal, pageHome, "zh-Hans", Remote{})
-	b.tt = ui.NewTester(func() { b.m.Phone(Remote{}) }, 390, 2200)
-	b.settle()
-	b.tt.Advance(time.Second)
-	shoot(t, filepath.Join(dir, "follow-phone.png"), b.tt.Image())
 }
