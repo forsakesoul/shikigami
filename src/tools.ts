@@ -6,6 +6,7 @@ import { homedir, tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { sessionAi } from "./ai.ts";
 import { ownRunner } from "./own-process.ts";
+import type { Sessions } from "./sessions/index.ts";
 import { taskSession } from "./sessions/task.ts";
 import type { CliRun } from "./platforms/types.ts";
 import { working } from "./auto-update.ts";
@@ -72,7 +73,7 @@ export interface ToolDeps {
   kept?: () => Obj | null;
   keep?: (list: Obj) => void;
 }
-export const toolDeps = (env: Env = process.env, cwd: () => string = () => env.HOME || homedir(), look: ToolDeps["look"] = () => null): ToolDeps => {
+export const toolDeps = (env: Env = process.env, cwd: () => string = () => env.HOME || homedir(), look: ToolDeps["look"] = () => null, sessions?: Sessions): ToolDeps => {
   const full = toolEnv(env), runner = (bin: string, ms: number) => ownRunner(bin, full, ms, plainRunner(bin, full, ms));
   return {
     use: (ms) => { const bin = usePath(env); return bin === null ? null : runner(bin, ms); },
@@ -100,7 +101,7 @@ export const toolDeps = (env: Env = process.env, cwd: () => string = () => env.H
     },
     extension: async () => { const bin = Bun.which("chrome-use", { PATH: full.PATH }); return bin !== null && (await runner(bin, 90_000)(["extension", "install"])).code === 0; },
     start: async (title, task) => {
-      const made = await taskSession(title, task, cwd(), full, sessionAi(env));
+      const made = await taskSession(title, task, cwd(), full, sessionAi(env), sessions);
       return "address" in made ? made.address : null;
     },
     look, now: Date.now, wait: (ms) => Bun.sleep(ms),

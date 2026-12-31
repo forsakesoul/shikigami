@@ -20,7 +20,9 @@ import { permitted, type Target } from "./oncall-policy.ts";
 import { selfTyped } from "../../idle.ts";
 import { reaches } from "../../sessions/put-state.ts";
 import { textHash } from "./sent-log.ts";
-import { addressOf, sessionOf, transcript } from "./reopen.ts";
+import { sessionOf, transcript } from "./reopen.ts";
+import { keptAddress, type ChatSession } from "../../sessions/address.ts";
+import { codexBegun, codexTranscript, promptMark } from "../../sessions/codex.ts";
 import { rexBlockOf } from "./tabs.ts";
 import { lastTyped, type Knower } from "../../sessions/near.ts";
 import { clip, MARK_BYTES, WAKE_BYTES, withHabits, within } from "../../wake.ts";
@@ -158,10 +160,15 @@ export const howIn = (desk: Desk, chat: string): string => [wishIn(desk, chat), 
 /** How to write in this chat, by the setting for the AI mark there. */
 const wayIn = (desk: Desk, chat: string): string => desk.way(desk.plan()?.targets[chat] ?? { chat }, promptLocale(localeOf(desk.get("locale"))) === "zh");
 
+/** The file of a session's conversation, null when it is gone. */
+export const talkOf = (id: string, agent?: "codex"): string | null => (agent === "codex" ? codexTranscript(id) : transcript(id));
+/** Whether the conversation of a chat goes on when its session opens again: not when the user chose the other AI since. */
+export const goesOn = (s: ChatSession, env: NodeJS.ProcessEnv = process.env): boolean => (sessionAi(env) ?? s.agent ?? "claude") === (s.agent ?? "claude");
+
 const opening = new Map<string, Promise<string | null>>();
 /** The Rex pane of the chat's session; opens one when there is none, with its earlier conversation if there was one.
  * `handover`: the chat was just handed over, so a closed session has to look at what is waiting. Null when Rex could not. */
-export function sessionFor(desk: Desk, chat: string, name: string, run: Exec, handover = false, found = transcript): Promise<string | null> {
+export function sessionFor(desk: Desk, chat: string, name: string, run: Exec, handover = false, found = talkOf): Promise<string | null> {
   let work = opening.get(chat);
   if (work === undefined) {
     work = open(desk, chat, name, run, handover, found).finally(() => opening.delete(chat));
@@ -169,9 +176,25 @@ export function sessionFor(desk: Desk, chat: string, name: string, run: Exec, ha
   }
   return work;
 }
-type Session = { block: string; id?: string; cwd?: string; /** What it works on, where that is not its folder. */ project?: string };
-async function open(desk: Desk, chat: string, name: string, run: Exec, handover: boolean, found: typeof transcript): Promise<string | null> {
-  const old = desk.get<Session | null>("session:" + chat);
+type Session = ChatSession & { block: string; cwd?: string; /** What it works on, where that is not its folder. */ project?: string;
+  /** Codex, until its conversation is known: when it was started, and the mark of its prompt. */ begun?: { at: number; mark: string } };
+/** The session of a chat. One of Codex gets its id here, as soon as its conversation is written down. */
+function sessionOfChat(desk: Desk, chat: string): Session | null {
+  const s = desk.get<Session | null>("session:" + chat) ?? null, id = s?.begun && codexBegun(s.begun.mark, s.begun.at);
+  if (!s || !id) return s;
+  const { begun: _, ...rest } = s, known = { ...rest, id };
+  desk.set("session:" + chat, known);
+  return known;
+}
+/** Codex writes a conversation down with its first turn. After this long only a wake or an opening looks again. */
+const LEARN_MS = 10 * 60_000;
+export function learnSessions(desk: Desk, now = Date.now()): void {
+  for (const { k, v } of desk.db.query("select k,v from local where k glob 'session:*' and v like '%\"begun\"%'").all() as { k: string; v: string }[]) {
+    if (now - ((JSON.parse(v) as Session | null)?.begun?.at ?? 0) < LEARN_MS) sessionOfChat(desk, k.slice(8));
+  }
+}
+async function open(desk: Desk, chat: string, name: string, run: Exec, handover: boolean, found: typeof talkOf): Promise<string | null> {
+  const old = sessionOfChat(desk, chat);
   if (old?.block && (await run("rex", "block", "inspect", old.block, "-s", old.block, "--json")) !== null) return old.block;
   const { title, command, cwd, kept } = await start(desk, chat, name, old, handover, found);
   const made = await tab(run, cwd, besideOf(desk), command);
@@ -179,29 +202,32 @@ async function open(desk: Desk, chat: string, name: string, run: Exec, handover:
   const { block } = made;
   desk.set("session:" + chat, { block, ...kept } satisfies Session);
   desk.event(chat, "session");
-  if ("id" in kept) atDoor(desk, chat, { block, cwd, name: title });
+  if (command[0] === "claude") atDoor(desk, chat, { block, cwd, name: title });
   await made.name(title);
   return block;
 }
 /** The same without Rex, in the terminal of the system. False when none opened. */
-export async function sessionInTerminal(desk: Desk, chat: string, name: string, open: (id: string, title: string, command: string[], cwd: string) => Promise<string | null>, found = transcript): Promise<boolean> {
-  const { id, title, command, cwd, kept } = await start(desk, chat, name, desk.get<Session | null>("session:" + chat), false, found);
+export async function sessionInTerminal(desk: Desk, chat: string, name: string, open: (id: string, title: string, command: string[], cwd: string) => Promise<string | null>, found = talkOf): Promise<boolean> {
+  const { id, title, command, cwd, kept } = await start(desk, chat, name, sessionOfChat(desk, chat), false, found);
   if ((await open(id, title, command, cwd)) === null) return false;
   desk.set("session:" + chat, { block: "", ...kept } satisfies Session);
   desk.event(chat, "session");
   return true;
 }
 /** How the session of a chat starts, with its earlier conversation if there was one. */
-async function start(desk: Desk, chat: string, name: string, old: Session | null | undefined, handover: boolean, found: typeof transcript) {
+async function start(desk: Desk, chat: string, name: string, old: Session | null | undefined, handover: boolean, found: typeof talkOf) {
   const title = safe(name) || chat;
-  const host = agent();
   await desk.place(chat);
   const prompt = handoverPrompt(chat, title, localeOf(desk.get("locale")), selfTyped(), desk.app, trustsChat(desk, chat), undefined, desk.readsAs, pluginHint(localeOf(desk.get("locale")), selfTyped()), wayIn(desk, chat));
   const brought = old?.project === undefined ? [] : argsFor(old.project);
-  const again = host === "claude" && brought !== undefined && old?.id !== undefined && old.cwd !== undefined && existsSync(old.cwd) && found(old.id) !== null;
+  const again = brought !== undefined && old?.id !== undefined && goesOn(old) && old.cwd !== undefined && existsSync(old.cwd) && found(old.id, old.agent) !== null;
+  const host = again ? old.agent ?? "claude" : sessionAi(process.env) ?? agent();
   const id = again ? old.id! : randomUUID(), room = again ? { cwd: old.cwd!, args: brought, project: old.project } : roomFor(project(desk), host), { cwd } = room;
-  const command = [host, ...room.args, ...(host === "claude" ? [again ? "--resume" : "--session-id", id] : []), ...(again && !handover ? [] : [below(prompt, howIn(desk, chat)) + readFirst(room, localeOf(desk.get("locale")))])];
-  return { id, title, cwd, command, kept: host === "claude" ? { id, cwd, ...(room.project === undefined ? {} : { project: room.project }) } : {} };
+  const task = below(prompt, howIn(desk, chat)) + readFirst(room, localeOf(desk.get("locale")));
+  const command = [host, ...room.args, ...(host === "claude" ? [again ? "--resume" : "--session-id", id] : again ? ["resume", id] : []), ...(again && !handover ? [] : [task])];
+  const kept: Omit<Session, "block"> = host === "claude" ? { id, cwd, ...(room.project === undefined ? {} : { project: room.project }) }
+    : { agent: "codex", cwd, ...(again ? { id } : { begun: { at: Date.now(), mark: promptMark(task) } }) };
+  return { id, title, cwd, command, kept };
 }
 const besideOf = (desk: Pick<Desk, "beside">): string | undefined => { try { return desk.beside(); } catch { return undefined; } };
 /** A command in a tab of its own, in the window of `beside`. Null when Rex could not. */
@@ -213,7 +239,7 @@ async function tab(run: Exec, cwd: string, beside: string | undefined, command: 
   return block === undefined ? null : { block, name: (title) => run("rex", "window", "rename", made.window_id, "-s", block, "--", title) };
 }
 export const agent = () => (Bun.which("claude") || existsSync(join(homedir(), ".local", "bin", "claude")) ? "claude" : "codex");
-/** The session of a chat stays with agent(): only one of Claude Code is known by its id, and can be woken and resumed. */
+/** Only a session of Claude Code gets its id from us. */
 export function workCommand(prompt: string, project: string, lang: Locale, id?: string): { command: string[]; cwd: string; /** It has the id, by which it is known. */ known: boolean } {
   const host = sessionAi(process.env) ?? agent(), room = roomFor(project, host);
   const known = id !== undefined && host === "claude";
@@ -229,7 +255,7 @@ export async function sessionWith(run: Exec, dir: string, title: string, prompt:
 /** Sessions opened by an earlier version were noted without their conversation: look it up while they run. */
 export function rememberSessions(desk: Desk, home = homedir(), blockOf = rexBlockOf): void {
   const rows = (desk.db.query("select k,v from local where k glob 'session:*' and v!='null' order by rowid").all() as { k: string; v: string }[])
-    .map((row) => ({ k: row.k, s: JSON.parse(row.v) as Session })).filter((row) => row.s.id === undefined);
+    .map((row) => ({ k: row.k, s: JSON.parse(row.v) as Session })).filter((row) => row.s.id === undefined && row.s.agent === undefined);
   if (rows.length === 0) return;
   let files: string[] = [];
   try { files = readdirSync(join(home, ".claude", "sessions")); } catch { return; }
@@ -262,8 +288,8 @@ async function whoKnows(desk: Desk, about: string, own: string, zh: boolean): Pr
  * (`look`), or give it the new messages of its group (`group`).
  * `about`: what it is about, to name the user's sessions that may know. False when no live session got it. */
 export async function wakeSession(desk: Desk, chat: string, name: string, why: "open" | "look" | "group" = "open", lines: readonly Line[] = [], about = ""): Promise<boolean> {
-  const id = desk.get<Session | null>("session:" + chat)?.id;
-  if (id === undefined) return false;
+  const own = sessionOfChat(desk, chat), id = own?.id, address = keptAddress(own);
+  if (id === undefined || address === undefined) return false;
   const who = safe(name) || chat;
   const zh = promptLocale(localeOf(desk.get("locale"))) === "zh";
   const line = (most: number) => { const wish = wishIn(desk, chat, most); return wish && "\n" + wish; }, self = selfTyped();
@@ -295,8 +321,8 @@ export async function wakeSession(desk: Desk, chat: string, name: string, why: "
     }
     return fitted;
   });
-  const out = await desk.exec("ocs", "dm", "--json", "--as", desk.app, "--", addressOf(id), fitted);
-  return reaches(out, addressOf(id));
+  const out = await desk.exec("ocs", "dm", "--json", "--as", desk.app, "--", address, fitted);
+  return reaches(out, address);
 }
 
 /** Open the sessions of chats handed over since the last look. */

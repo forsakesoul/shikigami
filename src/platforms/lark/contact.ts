@@ -120,11 +120,11 @@ const kept = (db: Database, k: string, what: ContactWhat) => all(db).filter(({ c
 export interface ContactShown { id: string; what: ContactWhat; text: string; sure: boolean; by: Contact["by"]; app: AppName; at: string; where?: string; group?: true; quote?: Contact["quote"]; /** Another one was given later. */ old?: true }
 /** By account. What two people call their own is sure of neither; same: whether two accounts are one person's. */
 export function contactsOf(db: Database, same: (a: string, b: string) => boolean = () => false): (keys: readonly string[]) => ContactShown[] {
-  const list = all(db).filter(({ c }) => !c.no), by = new Map<string, Set<string>>();
+  const list = all(db).filter(({ c }) => !c.no), by = new Map<string, Set<string>>(), of = Map.groupBy(list, ({ c }) => c.key);
   for (const { c } of list) if (c.by !== "maybe") { const n = c.what + norm(c.what, c.text); by.set(n, (by.get(n) ?? new Set()).add(c.key)); }
   const shared = (c: Contact) => c.by === "own" && [...(by.get(c.what + norm(c.what, c.text)) ?? [])].some((k) => k !== c.key && !same(k, c.key));
   return (keys) => CONTACT.flatMap((what) => {
-    const seen = new Set<string>(), mine = list.filter(({ c }) => c.what === what && keys.includes(c.key)).map((x) => (shared(x.c) ? { id: x.id, c: { ...x.c, by: "maybe" as const } } : x)).sort(newest).filter(({ c }) => { const n = norm(what, c.text); return !seen.has(n) && seen.add(n); });
+    const seen = new Set<string>(), mine = keys.flatMap((k) => of.get(k) ?? []).filter(({ c }) => c.what === what).map((x) => (shared(x.c) ? { id: x.id, c: { ...x.c, by: "maybe" as const } } : x)).sort(newest).filter(({ c }) => { const n = norm(what, c.text); return !seen.has(n) && seen.add(n); });
     let maybes = 0, first = true;
     return mine.flatMap(({ id, c }) => {
       const sure = c.by !== "maybe", old = sure && !first;

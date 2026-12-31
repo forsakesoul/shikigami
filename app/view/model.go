@@ -86,6 +86,8 @@ type Model struct {
 	told *ui.Signal[told]
 	// bitmaps are the pictures of people that were read, nil for bad ones.
 	bitmaps map[string]*ui.Bitmap
+	// known finds the people of the last state.
+	known *lookup
 	// openCard is the ID of the person whose card the page of people opens with.
 	openCard string
 

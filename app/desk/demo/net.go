@@ -403,7 +403,7 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 			if side == nil {
 				return got, errGone
 			}
-			side.Circle, k.Seldom = desk.Circle(a.Tag), false
+			side.Circle, k.Seldom, k.Could = desk.Circle(a.Tag), false, false
 		}
 	case desk.NoteSay:
 		// The real service reads the sentence; here it becomes a note.
