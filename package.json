@@ -15,6 +15,10 @@
     "typescript": "7.0.2"
   },
   "dependencies": {
+    "@cryptography/aes": "file:./packages/aes",
     "telegram": "2.26.22"
+  },
+  "overrides": {
+    "@cryptography/aes": "file:./packages/aes"
   }
 }
