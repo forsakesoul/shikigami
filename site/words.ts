@@ -11,6 +11,7 @@ export const zh = {
   h1: "随时有事<br>帮你顶一下", lead: "式神是你的 AI 秘书。它用你自己的账号回飞书和微信，接着办手上的事，要你定的才来问你。Slack、钉钉、Telegram 和 WhatsApp 也能连，还在试用。",
   whileH: "你去开会的这一小时", whileNote: "示意",
   whiles: [["小林问登录怎么报 500", "问清了，是连错环境", "回了"], ["阿青说过期时间改成 30 分钟", "代码跟着改完，测试过了", "办了"], ["新版要发到生产", "影响和撤回办法写好了", "等你点头"]],
+  mac: "下载 Mac 版", macNote: "macOS 13 以上，免费。打开后点「开始」", macOr: "也可以在终端运行",
   copy: "复制", copied: "已复制", installCta: "怎么装", foxLabel: "把纸狐狸重新折一遍",
   preview: "开发预览，MIT 开源。代答需要一台不休眠的电脑，Mac 上最全，Linux 和 Windows 是试用版。",
 
@@ -178,6 +179,7 @@ export const en: typeof zh = {
   h1: "Step away<br>It covers for you", lead: "Shikigami is your AI secretary. It answers Lark and WeChat from your own accounts, carries on with your work, and asks only when you have to decide. Slack, DingTalk, Telegram and WhatsApp connect too, as a trial.",
   whileH: "While you were in a meeting", whileNote: "Illustration",
   whiles: [["Alex: why does login return 500?", "Asked back. It was the wrong environment", "Answered"], ["Nora: the token now lasts 30 minutes", "Changed the code to match, tests pass", "Done"], ["The new version is ready for production", "Impact and way back are written down", "Needs you"]],
+  mac: "Download for Mac", macNote: "macOS 13 or later, free. Open it and press Start", macOr: "Or run this in Terminal",
   copy: "Copy", copied: "Copied", installCta: "How to install", foxLabel: "Fold the paper fox again",
   preview: "Developer preview, MIT licensed. Answering chats needs a computer that stays awake. A Mac does the most; Linux and Windows are trials.",
 

@@ -10,6 +10,7 @@ export const es: typeof zh = {
   h1: "Tú te vas<br>Shikigami sigue", lead: "Shikigami es tu secretario con IA. Responde en Lark y WeChat desde tus propias cuentas, sigue con tu trabajo y solo pregunta cuando tienes que decidir. Slack, DingTalk, Telegram y WhatsApp también se conectan, a prueba.",
   whileH: "Mientras estabas en una reunión", whileNote: "Ilustración",
   whiles: [["Hugo: ¿por qué el acceso da un 500?", "Le preguntó: era el entorno equivocado", "Respondido"], ["Alba: el token ahora dura 30 minutos", "Código adaptado, las pruebas pasan", "Hecho"], ["La versión nueva está lista para producción", "El impacto y la vuelta atrás están escritos", "Decides tú"]],
+  mac: "Descargar para Mac", macNote: "macOS 13 o posterior, gratis. Ábrela y pulsa Empezar", macOr: "O ejecuta esto en la Terminal",
   copy: "Copiar", copied: "Copiado", installCta: "Cómo se instala", foxLabel: "Plegar otra vez el zorro de papel",
   preview: "Versión preliminar, licencia MIT. Para responder hace falta un ordenador que no entre en reposo. En un Mac hace más cosas; Linux y Windows están a prueba.",
 
