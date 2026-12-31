@@ -1,8 +1,12 @@
 # Shikigami for Mac
 
-## Next
+## 0.37.0
 
-- **On-call runs in the background** instead of in a tab of Rex that comes back when you close it. It moves by itself once no reply is being written. To look at it, choose **Watch on-call** in the menus. If macOS waits for your permission, on-call goes on as before and the Overview says what to allow. Needs the next version of shikigami.
+- **On-call runs in the background** instead of in a tab of Rex that comes back when you close it. It moves by itself once no reply is being written. To look at it, choose **Watch on-call** in the menus. If macOS waits for your permission, on-call goes on as before and the Overview says what to allow.
+- **How you write in one chat.** Under "…" beside a chat you see what an AI goes by there, and can change it or have it learnt from that chat. The result stands beside what you really answered, and nothing is kept until you press "That's me, use it".
+- **Direct chats reach a session at once,** also without a quote.
+- **Dates names a missing permission.** Where the Lark login may not read calendars, a button asks for just that.
+- Needs shikigami 0.93.0.
 
 ## 0.36.0
 
