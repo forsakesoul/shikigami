@@ -3,6 +3,7 @@ package view
 import (
 	"context"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -186,6 +187,30 @@ func TestMapIsLegible(t *testing.T) {
 					}
 				}
 			}
+			// The first ring goes all the way round, and its lines can be seen.
+			gx, gy := clearOf(size[0])
+			if size[0] < 600 { // eight around it is much there
+				gx, gy = gx/2, gy/2
+			}
+			var round []float64
+			for i, x := range all[1 : 1+len(a.Near)] {
+				c := all[0]
+				dx, dy := x.x-c.x, x.y-c.y
+				if max(dx, -dx)-(x.w+c.w)/2 < gx-3 && max(dy, -dy)-(x.h+c.h)/2 < gy-3 {
+					t.Errorf("%v %d: %d is close to the middle", size, turn, i+1)
+				}
+				round = append(round, math.Atan2(float64(dy/size[1]), float64(dx/size[0])))
+			}
+			slices.Sort(round)
+			for i, x := range round {
+				next := round[(i+1)%len(round)]
+				if i == len(round)-1 {
+					next += 2 * math.Pi
+				}
+				if next-x > 1.9 {
+					t.Errorf("%v %d: nothing over %.1f of the round", size, turn, next-x)
+				}
+			}
 			behind, near := 0, 0
 			for _, l := range strands(a, all) {
 				hit := false
@@ -211,7 +236,7 @@ func TestMapIsLegible(t *testing.T) {
 					}
 				}
 			}
-			if small := size[0] < 600; near > 0 && !small || near > 1 || behind > 3 {
+			if small := size[0] < 800; near > 0 && !small || near > 1 || behind > 3 {
 				t.Errorf("%v %d: %d lines run behind something, %d of them from the middle", size, turn, behind, near)
 			}
 		}

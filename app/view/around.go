@@ -70,6 +70,12 @@ func (a berth) box(gap float32) box {
 	return box{a.x - a.w/2 - gap, a.y - a.h/2 - gap, a.x + a.w/2 + gap, a.y + a.h/2 + gap}
 }
 
+// clearOf is how far everything stays from the middle, beside it and above it.
+func clearOf(width float32) (x, y float32) {
+	f := min(1, width/720)
+	return 72 * f, 52 * f
+}
+
 // berths places the middle, the first ring and the second one, none over another.
 func berths(a desk.Around, width, height float32) []berth {
 	cx, cy, n := width/2, height/2+8, len(a.Near)
@@ -86,7 +92,7 @@ func berths(a desk.Around, width, height float32) []berth {
 	// What brings more to mind gets more of the round.
 	at, span, total := make([]float64, n), make([]float64, n), 0.
 	for i := range a.Near {
-		span[i] = 1 + .4*float64(len(kids[i]))
+		span[i] = 1 + .12*float64(len(kids[i]))
 		total += span[i]
 	}
 	from := -math.Pi / 2
@@ -123,7 +129,11 @@ func berths(a desk.Around, width, height float32) []berth {
 			for j := i + 1; j < len(all); j++ {
 				a, b := &all[i], &all[j]
 				dx, dy := b.x-a.x, b.y-a.y
-				ox, oy := (a.w+b.w)/2+14-max(dx, -dx), (a.h+b.h)/2+12-max(dy, -dy)
+				gx, gy := float32(14), float32(12)
+				if i == 0 { // from edge to edge, so that the line can be seen
+					gx, gy = clearOf(width)
+				}
+				ox, oy := (a.w+b.w)/2+gx-max(dx, -dx), (a.h+b.h)/2+gy-max(dy, -dy)
 				if ox <= .5 || oy <= .5 {
 					continue
 				}
@@ -162,15 +172,19 @@ func fitting(a desk.Around, width, height float32) (desk.Around, []berth) {
 	a.Far = a.Far[:min(len(a.Far), max(3, int(width*height/46000)))]
 	for {
 		all := berths(a, width, height)
-		if len(a.Far) == 0 || !tight(all) {
+		if len(a.Far) == 0 || !tight(all, width) {
 			return a, all
 		}
 		a.Far = a.Far[:len(a.Far)-1]
 	}
 }
 
-func tight(all []berth) bool {
+func tight(all []berth, width float32) bool {
+	gx, gy := clearOf(width)
 	for i, x := range all {
+		if dx, dy := x.x-all[0].x, x.y-all[0].y; i > 0 && max(dx, -dx)-(x.w+all[0].w)/2 < gx-3 && max(dy, -dy)-(x.h+all[0].h)/2 < gy-3 {
+			return true
+		}
 		for _, y := range all[i+1:] {
 			if x.box(1).hits(y.box(1), 0) {
 				return true
