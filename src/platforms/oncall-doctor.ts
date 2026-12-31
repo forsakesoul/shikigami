@@ -16,7 +16,7 @@ import { connectHelp } from "./oncall-any.ts";
 import { rexServer, type RexServer } from "./rex-server.ts";
 
 /** How each chat app is signed in to again. For WeChat there is no command. */
-const SIGN_IN: Record<Exclude<ChatApp, "wechat">, string> = { lark: "lark-cli auth login", dingtalk: "shikigami dingtalk connect", slack: "shikigami slack connect", telegram: "shikigami telegram connect", whatsapp: "shikigami whatsapp connect" };
+const SIGN_IN: Record<Exclude<ChatApp, "wechat">, string> = { lark: "shikigami lark login", dingtalk: "shikigami dingtalk connect", slack: "shikigami slack connect", telegram: "shikigami telegram connect", whatsapp: "shikigami whatsapp connect" };
 const AI_SIGN_IN: Partial<Record<AiId, string>> = { codex: "codex login", claude: "claude auth login", opencode: "opencode auth login", pi: "pi" };
 /** Codex signed in for Shikigami alone, beside a login that only Codex itself gets at (confined.ts). */
 const OWN_CODEX = 'CODEX_HOME="${SHIKIGAMI_HOME:-$HOME/.shikigami}/oncall/codex" codex login';

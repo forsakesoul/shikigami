@@ -9,6 +9,7 @@ import { follow as followProgram, watchProgram } from "../../brew-watch.ts";
 import { rexArrived } from "./rex-later.ts";
 import { sayHeld } from "./by-app.ts";
 import { ID as UNINSTALLED, packUp } from "./pack-up.ts";
+import { saysUnreached } from "./login.ts";
 import { setup } from "./oncall-setup.ts";
 import { textHash } from "./sent-log.ts";
 import { watchBar } from "./oncall-bar.ts";
@@ -2570,7 +2571,7 @@ export class Desk {
         const w = copy[localeOf(this.get("locale"))];
         try {
           if (good) clear(this, "lark");
-          else if (cut === CUT_OFF) await tell(this, w.cutOff + "\n" + w.cutOffHow, { id: "lark", tier: "fault", title: w.cutOff, body: w.cutOffHow });
+          else if (cut === CUT_OFF) { const body = saysUnreached(this.get("error") || this.get("commandError")) ? w.cutOffNet : w.cutOffHow; await tell(this, w.cutOff + "\n" + body, { id: "lark", tier: "fault", title: w.cutOff, body }); }
           const late = overdue(version, localeOf(this.get("locale")));
           if (late) await tell(this, late.title + "\n" + late.text, { tier: "fyi", title: late.title, body: late.text });
           await sayHeld(this);

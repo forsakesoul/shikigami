@@ -116,8 +116,8 @@ export interface StyleSource {
 }
 
 const signedOut: Record<Locale, string> = {
-  en: "lark-cli auth status has no user open_id; log in with lark-cli auth login", zh: "lark-cli 没有个人身份的登录，先运行 lark-cli auth login",
-  ja: "lark-cli にユーザー本人のログイン情報がありません。lark-cli auth login でログインしてください", es: "lark-cli no tiene la sesión del usuario; iníciala con lark-cli auth login",
+  en: "lark-cli auth status has no user open_id; log in with shikigami lark login", zh: "lark-cli 没有个人身份的登录，先运行 shikigami lark login",
+  ja: "lark-cli にユーザー本人のログイン情報がありません。shikigami lark login でログインしてください", es: "lark-cli no tiene la sesión del usuario; iníciala con shikigami lark login",
 };
 
 /** Everything since a time: the shared source reads five pages, so continue from the newest message read. */

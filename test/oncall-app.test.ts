@@ -4,6 +4,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { AppSession, PROTOCOL, testHome, type Deps } from "../src/platforms/lark/oncall-app.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
+import { unreached } from "../src/platforms/lark/login.ts";
+import { detectLang } from "../src/i18n.ts";
 import { dayKey } from "../src/platforms/lark/away.ts";
 import { clockText, note, words } from "../src/platforms/lark/followup.ts";
 import type { Exec } from "../src/platforms/lark/oncall-jump.ts";
@@ -464,6 +466,10 @@ test("what is wrong with the service", () => {
   desk.set("lastPoll", now - 120_000);
   desk.set("error", "Lark login changed");
   expect(s.state()).toMatchObject({ fault: "lark" });
+  const lark = () => (s.state() as any).apps.find((a: any) => a.app === "lark");
+  expect(lark()).toMatchObject({ state: "signin" });
+  // Nor is a network that is gone (#724).
+  for (const e of [unreached("en"), "+messages-search failed network"]) { desk.set("error", e); expect(lark()).toMatchObject({ state: "trouble", how: unreached(detectLang()) }); }
   // No round ends and nothing says why: that is not an expired sign-in (#232).
   for (const e of [null, "Heartbeat overdue", "No round finished"]) { desk.set("error", e); expect(s.state()).toMatchObject({ fault: "stopped" }); }
   desk.set("heartbeat", now - 120_000);
@@ -1305,6 +1311,11 @@ test("the button beside a fault ends a receiver that stands still; signing in wo
     }
     s = new AppSession(desk, { ...deps, run: async (...c) => { ran.push(c); return ""; } });
     ran = [];
+    // Without a network there is nothing to sign in to.
+    desk.set("error", unreached("en"));
+    expect((await act("retry")).error).toBeUndefined();
+    expect(ran).toEqual([]);
+    desk.set("error", "Lark login changed");
     await act("retry");
     expect(ran.map((c) => c[0])).toEqual(["rex", "open"]);
   } finally { if (old === undefined) delete process.env.SHIKIGAMI_HOME; else process.env.SHIKIGAMI_HOME = old; }

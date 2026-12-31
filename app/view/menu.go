@@ -149,6 +149,16 @@ type trouble struct {
 	page string
 }
 
+// larkAway is what the service says where Lark does not answer, such as without
+// a network, and empty otherwise. The sign-in may well hold then.
+func (m *Model) larkAway() string {
+	x := m.snap.Get()
+	if c := find(x.Apps, func(c desk.Connection) bool { return c.App == desk.Lark }); x.Fault == desk.LarkOffline && c.State == "trouble" {
+		return c.How
+	}
+	return ""
+}
+
 // trouble is the worst there is now, nil for none. An app that cannot be read
 // counts only where something in it is looked after.
 func (m *Model) trouble() *trouble {
@@ -158,7 +168,9 @@ func (m *Model) trouble() *trouble {
 	case desk.NoFault:
 	case desk.LarkOffline:
 		out := &trouble{title: t.Menu.Unread(name(desk.Lark)), sub: t.Menu.Expired, fix: t.FaultFix[x.Fault], do: desk.Action{Do: desk.Retry}}
-		if !m.afar() {
+		if how := m.larkAway(); how != "" { // signing in again would not help
+			out.sub, out.fix = how, t.Apps.Again
+		} else if !m.afar() {
 			out.lead = desk.Lark
 		}
 		return out

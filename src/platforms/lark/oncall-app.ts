@@ -91,6 +91,8 @@ import { appOf, keyOf } from "./people.ts";
 import { BESIDE, today } from "./free.ts";
 import { agenda } from "./agenda.ts";
 import { larkSetup } from "./lark-setup.ts";
+import { saysUnreached, unreached } from "./login.ts";
+import { larkLogin } from "./scopes.ts";
 import { isMarked, opening, without } from "../../mark.ts";
 import { chatVoices, fitsVoice, setChatVoice, type ChatVoice } from "../../chat-voice.ts";
 import { ChatLearner, learningHere, noteLearning } from "./chat-learn.ts";
@@ -388,12 +390,15 @@ export class AppSession {
   /** Connected, and yet it cannot be read for a while: nobody is answered there. A lost sign-in has a state of its own. */
   private sideTrouble(app: string): { state: "trouble"; how: string } | undefined {
     if (this.standing.find((s) => s.app === app)?.state === "signin") return undefined;
+    if (app === "lark" && this.unreached()) return { state: "trouble", how: unreached(this.lang()) };
     for (const d of this.desk.others.filter((x) => x.app === app && x.plan())) {
       const how = d.get<string | null>("error"), since = d.get<number | null>("failing");
       if (how && since && this.deps.now() - since >= 2 * 60_000) return { state: "trouble", how: (d.label ? d.label + ": " : "") + how };
     }
     return undefined;
   }
+  /** Lark cannot be read because it does not answer. That says nothing about the sign-in. */
+  private unreached(): boolean { return this.fault() === "lark" && saysUnreached(this.desk.get("error") || this.desk.get("commandError")); }
   private apps() {
     const fault = this.fault();
     return CHAT_APPS.filter((app) => this.knows.includes(app)).map((app) => {
@@ -1709,6 +1714,8 @@ export class AppSession {
   private async retry(): Promise<undefined> {
     const fault = this.fault();
     if (fault === "stopped" && !this.away() && (this.desk.standsStill() || !this.desk.plan())) { this.desk.restartReceiver(); return undefined; }
+    // Nothing to sign in to again: the service goes on by itself, and until then this looks once more.
+    if (this.unreached()) { await this.lookAtApps(); return undefined; }
     const got = fault === "stopped" && !this.away() ? await this.desk.restartPoller()
       : fault === "stopped" && process.platform === "win32" ? await this.deps.run(schtasks, "/Run", "/TN", taskName())
       : fault === "stopped" ? await this.deps.run("/bin/launchctl", "kickstart", "gui/" + process.getuid!() + "/" + serviceLabel)
@@ -1718,8 +1725,7 @@ export class AppSession {
   }
   /** In a tab of Rex, else in Terminal, which every Mac has (#233). */
   private async signIn(): Promise<string | null> {
-    const login = ["lark-cli", "auth", "login", "--recommend", "--scope", "im:message.send_as_user"];
-    return this.inTab("lark-login.command", login);
+    return this.inTab("lark-login.command", ["lark-cli", ...larkLogin("login")]);
   }
   private async inTab(file: string, command: string[], dir?: string): Promise<string | null> {
     if (this.deps.hasRex() && (await this.deps.run("rex", "run", "--focus=true", "--interactive", ...(dir ? ["--cwd", dir] : []), "--", ...command)) !== null) {

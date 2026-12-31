@@ -3,10 +3,11 @@ import { beforeEach, expect, test } from "bun:test";
 import type { ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
+import { scopesOf } from "../src/platforms/lark/scopes.ts";
 import { LarkSignIn, larkWords, pageIn, type Account, type LarkSignInDeps } from "../src/platforms/lark/lark-signin.ts";
 
 type Run = { args: string[]; killed: boolean; says(t: string): void; ends(code: number): void };
-const w = larkWords.en, LOGIN = ["auth", "login", "--recommend", "--scope", "im:message.send_as_user"];
+const w = larkWords.en, LOGIN = ["auth", "login", "--scope", scopesOf("login")];
 const APP = "https://open.larksuite.com/page/cli?user_code=AAAA-BBBB&from=cli", ALLOW = "https://accounts.larksuite.com/oauth/v1/device/verify?user_code=CCCC";
 let runs: Run[], here: boolean, app: boolean, plan: boolean, signedIn: boolean, taken: number, granted: number, inTheWay: "notes" | "other" | undefined, d: LarkSignInDeps, account: Account, s: LarkSignIn;
 beforeEach(() => {

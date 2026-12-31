@@ -2,9 +2,11 @@
 import { isAbsolute } from "node:path";
 import { openSync, closeSync, readSync } from "node:fs";
 import type { Config } from "../../policy.ts";
+import { detectLang, type Locale } from "../../i18n.ts";
 import { invoke } from "../../invoke.ts";
 import { TaskNotFound, type Capabilities, type Comment, type Message, type SendTarget, type Task, type TaskPlatform, type BrowserSettings } from "../types.ts";
 import { reference, sourceText, images, transfer } from "./source.ts";
+import { larkUser, signedIn } from "./login.ts";
 import { recordSent } from "./sent-log.ts";
 import { larkOut } from "./mark.ts";
 import { exportComment, hasImage } from "./comment-images.ts";
@@ -21,6 +23,10 @@ export const LARK_CAPABILITIES: Capabilities = {
 
 const isTaskGet = (args: string[]) => args[0] === "task" && args[1] === "tasks" && args[2] === "get";
 
+const noTasks: Record<Locale, string> = {
+  en: "Lark has not allowed tasks yet. Run shikigami lark login --tasks", zh: "飞书还没有给任务的权限，运行 shikigami lark login --tasks",
+  ja: "Lark のタスクの権限がまだありません。shikigami lark login --tasks を実行してください", es: "Lark aún no ha dado permiso para las tareas. Ejecuta shikigami lark login --tasks",
+};
 /** lark-cli with `--as user`. Kept under the name User: tests and older code subclass it. */
 export class User implements TaskPlatform {
   readonly id = "lark";
@@ -39,41 +45,15 @@ export class User implements TaskPlatform {
     }
     if (head.toString().includes("lark-cli-ext"))
       throw Error("Cannot use external fallback shim");
-    const identity = () =>
-      invoke(config.lark, ["auth", "status", "--json"]).identities?.user;
-    let user = identity();
-    // auth status can report a renewable session without renewing it.
-    // Ask the official CLI for one read, then verify the owner again before any write.
-    if (
-      config.owner &&
-      user?.openId === config.owner &&
-      user?.status === "needs_refresh"
-    ) {
-      const read = invoke(config.lark, [
-        "task",
-        "tasks",
-        "list",
-        "--page-size",
-        "1",
-        "--as",
-        "user",
-      ]);
-      if (read.ok !== true || read.identity !== "user")
-        throw Error("User session refresh failed");
-      user = identity();
-    }
-    if (
-      user?.status !== "ready" ||
-      !this.config.owner ||
-      user.openId !== this.config.owner
-    )
+    // An expired access is renewed first. Whose it is must be certain before any write.
+    const user = larkUser(config.lark, config.owner ?? "");
+    if (!signedIn(user) || user.openId !== config.owner)
       throw Error("Wrong or expired user identity");
     return user;
   }
   call(...args: string[]) {
     this.check();
     const r = invoke(this.config.lark, [...args, "--as", "user"], undefined, (outputs) => {
-      if (!isTaskGet(args)) return;
       for (const output of outputs) {
         let payload;
         try {
@@ -81,7 +61,9 @@ export class User implements TaskPlatform {
         } catch {
           continue;
         }
-        if (payload?.ok === false && payload.error?.code === TASK_GONE)
+        // Signing in does not ask for tasks (scopes.ts).
+        if (payload?.ok === false && /scope/.test(String(payload.error?.subtype)) && JSON.stringify(args).includes("task")) throw Error(noTasks[detectLang()]);
+        if (isTaskGet(args) && payload?.ok === false && payload.error?.code === TASK_GONE)
           throw new TaskNotFound(String(TASK_GONE));
       }
     });

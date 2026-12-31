@@ -4,6 +4,7 @@ import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import type { Locale } from "../../i18n.ts";
 import type { Step } from "../step.ts";
 import { larkCliDirect, larkCliPath } from "./chat.ts";
+import { larkLogin } from "./scopes.ts";
 
 type Why = "time" | "denied" | "offline" | "failed" | "notes" | "other";
 type Lacks = "download" | "check" | "failed";
@@ -68,13 +69,6 @@ export const larkWords: Record<Locale, Words> = {
 /** The page to agree on. Nothing but a page of Lark's own is opened or shown as a code. */
 export const pageIn = (text: string): string | undefined => /https:\/\/(?:[\w-]+\.)+(?:feishu\.cn|larksuite\.com)\/[^\s"'<>]+(?=\s)/.exec(text)?.[0];
 const whyOf = (said: string): Why => (/no such host|dial tcp|unreachable|connection (?:refused|reset)|i\/o timeout|"network"/i.test(said) ? "offline" : /denied|拒绝/i.test(said) ? "denied" : /expired|timed out|过期|超时/i.test(said) ? "time" : "failed");
-
-const READS = ["calendar:calendar:read", "calendar:calendar.event:read", "calendar:calendar.free_busy:read"];
-/** Lark adds them to what was granted before. */
-const SCOPES: Record<Calendar, string> = {
-  read: READS.join(" "),
-  write: [...READS, "calendar:calendar:create", "calendar:calendar:update", "calendar:calendar.event:create", "calendar:calendar.event:update", "calendar:calendar.event:delete"].join(" "),
-};
 
 export interface LarkSignInDeps {
   /** lark-cli is here already. */
@@ -158,12 +152,12 @@ export class LarkSignIn {
       this.now = { at: "opening" };
       const calendar = this.calendar;
       if (calendar) {
-        if (!(await this.run(["auth", "login", "--scope", SCOPES[calendar]], "page", mine))) return;
+        if (!(await this.run(calendar === "read" ? larkLogin("calendar") : larkLogin("calendar", "calendar-write"), "page", mine))) return;
       } else if (!this.account.ready()) {
         const fresh = !this.deps.hasApp();
         // What most people with this language use; the other one's site does not know their account.
         if (fresh && !(await this.run(["config", "init", "--new", "--brand", (l === "zh") !== this.other ? "feishu" : "lark"], "app", mine))) return;
-        if (!(await this.run(["auth", "login", "--recommend", "--scope", "im:message.send_as_user"], fresh ? "allow" : "page", mine))) return;
+        if (!(await this.run(larkLogin("login"), fresh ? "allow" : "page", mine))) return;
       }
       this.now = { at: "finishing" };
       const why = await this.account.take();
