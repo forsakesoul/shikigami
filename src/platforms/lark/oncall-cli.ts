@@ -157,7 +157,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   if (["app", "serve", "supervise"].includes(args[0]!)) keepPlace();
   if (args[0] === "bar") {
     // Exit 1 hides it: on-call is not set up here.
-    const shown = existsSync(servicePlist()) ? bar(withApps(new Desk(undefined, undefined, party)), linksWork()) : null;
+    const shown = existsSync(servicePlist()) ? bar(withApps(new Desk(undefined, undefined, party)), linksWork(), args[1] === "chats") : null;
     if (shown === null) process.exitCode = 1;
     else console.log(JSON.stringify(shown));
     return;
@@ -435,7 +435,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   }
   if (op === "link") {
     desk.activeService = receiverRunning(); // it routes group messages by what is published
-    const done = await openLink(desk, rest[0] ?? "");
+    const done = await openLink(desk, rest[0] ?? "", undefined, (chat) => helping(desk).show("wechat", chat));
     touchBar();
     if (!done) process.exitCode = 1;
     return;

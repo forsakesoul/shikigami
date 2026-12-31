@@ -84,6 +84,19 @@ async function show(block: string, run: Exec): Promise<Outcome> {
   return (await run("rex", ...await clientArgs(run), "do", "session.select", "session_id=" + found.session_id, "window_id=" + found.block.window_id)) === null ? "blocked" : "ok";
 }
 
+/** Brings a chat to the front. DingTalk, Telegram and WeChat can only be opened themselves. `wechat` opens the one that on-call works with. */
+export async function openChat(app: ChatApp, chat: string, address: string | undefined, wechat: () => Promise<boolean>, run: Exec = exec): Promise<boolean> {
+  const open = async (...what: string[]) => (await run("open", ...what)) !== null;
+  switch (app) {
+    case "wechat": return wechat();
+    case "dingtalk": return open("-a", "DingTalk");
+    case "telegram": return (await open("-a", "Telegram")) || open("-a", "Telegram Desktop");
+    case "slack": case "whatsapp": return address !== undefined && open(address);
+    case "lark": return (await jump({ kind: "chat", chat }, async () => null, run)) === "ok";
+    default: return false;
+  }
+}
+
 export async function jump(target: Exclude<Target, { kind: "act" }>, session: (chat: string, name: string) => Promise<string | null>, run: Exec = exec, again: (owner: string, name: string) => Promise<string | null> = async () => null): Promise<Outcome> {
   if (target.kind === "chat") {
     if (!CHAT_ID_RE.test(target.chat)) return "gone";
