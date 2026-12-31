@@ -105,6 +105,9 @@ type Host struct {
 	// Did is told, before it happens, what another Mac changes on this one: the
 	// name of the step and nothing that was written or chosen. Nil keeps none.
 	Did func(p Phone, what string)
+	// Picture is one of the pictures of people that the service names, nil for
+	// none. Only a Mac that may do everything gets them.
+	Picture func(file string) []byte
 
 	// listen is replaced in tests.
 	listen func(ctx context.Context, h *Host, k *kept) (tunnel, error)
@@ -591,6 +594,23 @@ func (h *Host) own(key string, line []byte) (answer []byte, ours bool) {
 	return answer, true
 }
 
+// picture answers for the picture of somebody. There is always an answer.
+func (h *Host) picture(line []byte) (answer []byte, ours bool) {
+	var m struct {
+		ID       json.RawMessage
+		Do, File string
+	}
+	if json.Unmarshal(line, &m) != nil || m.Do != "picture" || len(m.ID) == 0 {
+		return nil, false
+	}
+	var b []byte
+	if h.Picture != nil {
+		b = h.Picture(m.File)
+	}
+	answer, _ = json.Marshal(map[string]any{"id": m.ID, "ok": map[string]any{"picture": b}})
+	return answer, true
+}
+
 // note passes on to Did what a line from another Mac changes.
 func (h *Host) note(key string, line []byte) {
 	var m struct {
@@ -712,10 +732,13 @@ func (h *Host) serve(c net.Conn, key string) {
 	}()
 	yes := verdict{Paired: true}
 	if g.Mac && h.mac(key) {
-		yes.Scope, yes.Most = min(h.scope(key), g.Scope), Everything
+		yes.Scope, yes.Most, yes.Pack = min(h.scope(key), g.Scope), Everything, g.Pack
 	}
-	if say(yes) == nil {
-		h.relay(c, in, key)
+	if say(yes) != nil {
+		return
+	}
+	if to, err := newOut(c, yes.Pack); err == nil {
+		h.relay(c, in, to, key, yes.Scope >= Everything)
 	}
 }
 
@@ -763,21 +786,15 @@ func (h *Host) heard(w *waiter, at time.Time) {
 }
 
 // relay joins a phone with a service of its own, so that a question is only
-// ever answered by the device that it was put to.
-func (h *Host) relay(c net.Conn, in *bufio.Scanner, key string) {
+// ever answered by the device that it was put to. all: it is a Mac that may do
+// everything. When the user changes that, the connection ends.
+func (h *Host) relay(c net.Conn, in *bufio.Scanner, to *out, key string, all bool) {
 	svc, err := h.Service()
 	if err != nil {
 		return
 	}
 	defer svc.Close()
-	var mu sync.Mutex
-	say := func(b []byte) error {
-		mu.Lock()
-		defer mu.Unlock()
-		_ = c.SetWriteDeadline(time.Now().Add(patience))
-		_, err := c.Write(append(b, '\n'))
-		return err
-	}
+	say := to.line
 	go func() {
 		defer c.Close()
 		out := bufio.NewScanner(svc)
@@ -794,8 +811,14 @@ func (h *Host) relay(c net.Conn, in *bufio.Scanner, key string) {
 			return
 		}
 		answer, ours := h.own(key, in.Bytes())
+		if !ours && all {
+			answer, ours = h.picture(in.Bytes())
+		}
 		var on []byte
-		if !ours && h.mac(key) {
+		if !ours && all {
+			on = wide(in.Bytes())
+		}
+		if !ours && on == nil && h.mac(key) {
 			on = shift(in.Bytes())
 		}
 		if !ours && on == nil {
