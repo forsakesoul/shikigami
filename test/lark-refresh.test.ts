@@ -78,7 +78,7 @@ esac
 `, { mode: 0o700 });
   const api = new OncallApi();
   api.bin = bin;
-  return { api, set: (s: string) => writeFileSync(join(dir, "status"), s), asked: () => readFileSync(join(dir, "calls"), "utf8").split("\n").filter((c) => c === "api GET").length };
+  return { api, bin, set: (s: string) => writeFileSync(join(dir, "status"), s), asked: () => readFileSync(join(dir, "calls"), "utf8").split("\n").filter((c) => c === "api GET").length };
 }
 const OK = "echo ready > status; echo '{\"ok\":true}'", OFFLINE = "echo '{\"ok\":false,\"error\":{\"type\":\"network\",\"retryable\":true}}' >&2; exit 4";
 const REFUSED = "echo missing > status; echo '{\"ok\":false,\"error\":{\"type\":\"authentication\"}}' >&2; exit 3";
@@ -109,7 +109,10 @@ test("without a network nobody is signed out; it is not tried over and over, and
   expect(await failure(() => f.api.signedInAs())).toBeInstanceOf(Unreached);
   expect(f.asked()).toBe(1);
   const desk = new Desk(f.api, tempDir("shiki-idle-desk-"));
-  const [lark] = await standings(desk, { lark: (await import("../src/platforms/oncall-apps.ts")).asks().lark! });
+  // Whether lark-cli is there is asked of this computer, which may have none.
+  const before = process.env.OCS_LARK_CLI;
+  process.env.OCS_LARK_CLI = f.bin;
+  const [lark] = await standings(desk, { lark: (await import("../src/platforms/oncall-apps.ts")).asks().lark! }).finally(() => { if (before === undefined) delete process.env.OCS_LARK_CLI; else process.env.OCS_LARK_CLI = before; });
   expect(lark).toMatchObject({ state: "unclear", how: unreached(detectLang()) });
   desk.db.close();
   f.set("ready"); // by another program
