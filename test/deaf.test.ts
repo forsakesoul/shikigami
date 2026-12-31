@@ -52,8 +52,24 @@ test("one that runs and does nothing is started again by itself, not more than o
   poller({ ...old, pid: 2 ** 30 }); expect(hangs()).toBeFalse(); // launchd starts that one
   desk.listenToPoller(); expect(kicks).toBe(0);
   poller(old); expect(hangs()).toBeTrue();
+  desk.listenToPoller(); expect(kicks).toBe(0); // it may only have slept
+  desk.set("hung", now - 30_000);
   desk.listenToPoller(); desk.listenToPoller(); expect(kicks).toBe(1);
   desk.set("poller-kick", now - 11 * 60_000); desk.listenToPoller(); expect(kicks).toBe(2);
+});
+
+test("a direct chat needs it as well: one that hangs is started again where no group is followed", () => {
+  updateState(process.env, (s) => {
+    (s as unknown as { party: object }).party = { members: [] };
+    s.watches.push({ id: "om_0123456789abcdef0123456789abcdef", chat: "oc_0123456789abcdef0123456789abcdef", as: "user", owner: "claude-aaaa0001", created: Date.now(), expires: Date.now() + 3_600_000, position: 1, thread: null, replies: [], chatWide: false, once: false, p2p: true } as never);
+  });
+  let kicks = 0;
+  desk.restartPoller = async () => { desk.set("poller-kick", Date.now()); kicks++; return ""; };
+  poller({ pid: process.pid, started: Date.now() - 600_000, lastPoll: Date.now() - 200_000, due: Date.now() - 100_000 });
+  desk.listenToPoller();
+  desk.set("hung", Date.now() - 30_000);
+  desk.listenToPoller();
+  expect(kicks).toBe(1);
 });
 
 test("nobody follows a group: the poller is not needed", () => {

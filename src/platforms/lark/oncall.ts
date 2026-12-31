@@ -197,7 +197,7 @@ const ACCOUNT_MS = 60_000;
 /** What another app started may take this long to end before the service exits without it. */
 const STOP_MS = 5_000;
 /** The poller has read nothing for this long: said as a fault. */
-const DEAF_MS = 3 * 60_000, KICK_MS = 10 * 60_000;
+const DEAF_MS = 3 * 60_000, KICK_MS = 10 * 60_000, HUNG_MS = 20_000;
 /** Names of followed chats cost a request or two each. One that was not found is looked for again soon. */
 const NAME_MS = 6 * 3_600_000, NO_NAME_MS = 5 * 60_000;
 type Named = { name: string; at: number; by: string | undefined; session: string };
@@ -2307,7 +2307,10 @@ export class Desk {
     const quiet = this.app === "lark" && deaf(process.env, now()) && routes(this.wake()).some((x) => x.party);
     if (!quiet) { if (this.get("deaf")) this.set("deaf", null); } else if (!this.get("deaf")) this.set("deaf", now());
     // On Windows nothing else starts one that crashed, or that ended with the last sign-out.
-    if (quiet && (hangs(process.env, now()) || process.platform === "win32") && now() - (this.get<number>("poller-kick") ?? 0) > KICK_MS) void this.restartPoller();
+    // Direct chats need it as much as groups. Seen twice: right after this computer slept everything looks overdue.
+    const hung = this.app === "lark" && hangs(process.env, now()) && routes(this.wake()).length > 0, since = this.get<number | null>("hung");
+    if (!hung) { if (since) this.set("hung", null); } else if (!since) this.set("hung", now());
+    if (((hung && since && now() - since >= HUNG_MS) || (quiet && process.platform === "win32")) && now() - (this.get<number>("poller-kick") ?? 0) > KICK_MS) void this.restartPoller();
   }
   /** launchd leaves a process alone that hangs. Null when it could not be started again. */
   async restartPoller(): Promise<string | null> {

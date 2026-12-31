@@ -440,22 +440,24 @@ const lockPath = (env: NodeJS.ProcessEnv, platform: string) => join(platformDir(
 export const pollerPath = (env: NodeJS.ProcessEnv, platform = "lark") => join(platformDir(env, platform), "poller.json");
 export const pollerLogPath = (env: NodeJS.ProcessEnv, platform = "lark") => join(platformDir(env, platform), "poller.log");
 /** No round for this long, and the poller hangs: a round gives up on a call after 30 s. */
-const HANGS_MS = 5 * 60_000;
-/** Whether it runs and does nothing: only another start helps. launchd sees a process that is there. */
+const HANGS_MS = 5 * 60_000, OVERDUE_MS = 20_000;
+/** Whether it runs and does nothing: only another start helps. launchd sees a process that is there. It ends by itself when a
+ * step does not come back (stall.ts), but not when it is held up as a whole: then its next sign of life is overdue. */
 export function hangs(env: NodeJS.ProcessEnv = process.env, now = Date.now(), platform = "lark"): boolean {
   try {
-    const p = JSON.parse(readFileSync(pollerPath(env, platform), "utf8")) as { pid: number; started: number; lastPoll?: number; failing?: number };
+    const p = JSON.parse(readFileSync(pollerPath(env, platform), "utf8")) as { pid: number; started: number; lastPoll?: number; failing?: number; due?: number };
     process.kill(p.pid, 0);
+    if (p.due !== undefined) return now - p.due > OVERDUE_MS;
     return p.failing === undefined && now - Math.max(p.started, p.lastPoll ?? 0) > HANGS_MS;
   } catch { return false; }
 }
 /** Whether the poller reads nothing right now: it crashed, it hangs, or every call it made since `failing` failed.
  * One that stopped by itself or was told to (no record) is not in trouble. */
 export function deaf(env: NodeJS.ProcessEnv = process.env, now = Date.now(), platform = "lark"): boolean {
-  let p: { pid: number; started: number; lastPoll?: number; failing?: number };
+  let p: { pid: number; started: number; lastPoll?: number; failing?: number; due?: number };
   try { p = JSON.parse(readFileSync(pollerPath(env, platform), "utf8")); } catch { return false; }
   try { process.kill(p.pid, 0); } catch { return true; }
-  return p.failing !== undefined || now - Math.max(p.started, p.lastPoll ?? 0) > HANGS_MS;
+  return p.failing !== undefined || (p.due !== undefined && now - p.due > OVERDUE_MS) || now - Math.max(p.started, p.lastPoll ?? 0) > HANGS_MS;
 }
 
 export function emptyState(): WakeState {

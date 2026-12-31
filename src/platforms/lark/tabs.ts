@@ -166,7 +166,7 @@ export async function refreshTabs(env: NodeJS.ProcessEnv, members: readonly TabM
     const old = readTabs(env);
     const rex = (...args: string[]) => {
       const dash = args.indexOf("--"), at = dash < 0 ? args.length : dash;
-      const r = spawnSync(bin, [...args.slice(0, at), "--autostart=false", "--timeout", "3s", ...args.slice(at)], { env, encoding: "utf8", timeout: 5_000 });
+      const r = spawnSync(bin, [...args.slice(0, at), "--autostart=false", "--timeout", "3s", ...args.slice(at)], { env, encoding: "utf8", timeout: 5_000, killSignal: "SIGKILL" });
       return r.status === 0 ? r.stdout : null;
     };
     const read = <T>(pick: (data: any) => T | undefined, ...args: string[]): T | null => { try { return pick(JSON.parse(rex(...args) ?? "null")) ?? null; } catch { return null; } };
