@@ -115,8 +115,8 @@ async function named(app: Side, name: string) {
 /** For the wake commands of these apps: whose session is closed, and the user told where nobody took over. */
 export const closedSessions = (app: Side, lang: Locale, self: WakeCli["selfIds"]): Pick<WakeCli, "roster" | "spawner" | "round" | "whole" | "shut" | "patient" | "oncall"> => ({
   oncall: async () => { const { oncallAnswers } = await import("./host.ts"); return (state, chat, m) => oncallAnswers(app, state, chat, m); },
-  // While its session is at work, what comes in a chat it has waits for the end of the turn and comes in one wake. In a direct chat a question or trouble goes out at once, as in Lark.
-  patient: (m, w) => { const said = m.content ?? ""; return w.sole !== undefined && (w.sole.all === true || (!asks(said) && !TROUBLE.test(said))); },
+  // While its session is at work, what comes in a group it has waits for the end of the turn and comes in one wake. In a direct chat nothing waits, as in Lark.
+  patient: (m, w) => { const said = m.content ?? ""; return w.p2p !== true && w.sole !== undefined && (w.sole.all === true || (!asks(said) && !TROUBLE.test(said))); },
   shut: (chat, env) => shutIn(env, app, { chat }, lang),
   whole: async (c) => {
     const { sub, rest, run, env, deliver, ...o } = c;

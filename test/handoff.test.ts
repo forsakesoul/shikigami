@@ -229,7 +229,7 @@ test("a long talk beside other chats: the handoff is suggested once, with a comm
   expect(hints[0]!.text).toContain("shikigami lark handoff " + CHAT + " --spawn --brief");
 });
 
-test("only a question or trouble interrupts a session at work; rules in a wake that waits are not taken as told", async () => {
+test("in a group only a question or trouble interrupts a session at work; rules in a wake that waits are not taken as told", async () => {
   const s = setup(["deferred", 0, 0]);
   s.chat.length = 0;
   s.watch("om_asked1", 1);
@@ -237,6 +237,8 @@ test("only a question or trouble interrupts a session at work; rules in a wake t
   s.poll.text = { ...larkMessages("en"), styleAgain: "As told before." };
   expect(s.poll.patient!(msg(2, { content: "I sent it" }), readState(s.env).watches[0]!)).toBe(false); // the first answer is what it waits for
   updateState(s.env, (st) => { st.watches[0]!.answered = 1; });
+  expect(s.poll.patient!(msg(2, { content: "I sent it" }), { ...readState(s.env).watches[0]!, p2p: true })).toBe(false); // nothing waits in a direct chat
+  updateState(s.env, (st) => { Object.assign(st.watches[0]!, { p2p: false, chatWide: true }); });
   s.chat.push(msg(2, { content: "I sent it" }), msg(3, { content: "why does it say 500?" }), msg(4, { content: "thanks" }));
   await s.round();
   expect(s.woken.map((w) => w.later)).toEqual([true, false, true]);

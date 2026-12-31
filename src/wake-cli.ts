@@ -205,7 +205,7 @@ export interface WakeCli {
   /** More for `status`: wake targets, JSON fields, and lines for what is wrong. */
   status?(env: NodeJS.ProcessEnv): { owners: string[]; json: Record<string, unknown>; lines: string[]; needsAutostart: boolean;
     /** Whole chats that a session follows apart from the watches (Lark's groups). `stuck`: something is wrong there. */
-    follows?: { chat: string; owner: string; line: string; stuck: boolean }[]; followed?: (n: number) => string };
+    follows?: { chat: string; owner: string; line: string; stuck: boolean; /** Messages there have not gone out yet. */ waits?: boolean }[]; followed?: (n: number) => string };
 }
 
 /** A message the platform CLI just sent. position null = the poller looks it up. */
@@ -406,7 +406,8 @@ async function listWatches(json: boolean, L: WakeText, env: NodeJS.ProcessEnv, o
   const key = only?.toLowerCase(), about = (x: { chat: string; owner: string }) => key === undefined || x.chat === only || x.owner.toLowerCase() === key;
   const watches = readState(env, P).watches.filter((w) => w.expires > Date.now() && (about(w) || w.id === only));
   // Who follows the whole chat is the answer too, when somebody asks about one. JSON stays the list of watches.
-  const follows = only === undefined ? [] : (cli.status?.(env).follows ?? []).filter(about);
+  // Without one, only where messages still wait to be handed over.
+  const follows = (cli.status?.(env).follows ?? []).filter((f) => (only === undefined ? f.waits === true : about(f)));
   for (const f of follows) (json ? console.error : console.log)(f.line);
   if (json) { console.log(JSON.stringify(watches)); return; }
   const oncall = only !== undefined && P.ids.chat.test(only) ? await cli.oncall?.() : undefined;

@@ -44,7 +44,7 @@ import {
   workOf,
 } from "../../wake-cli.ts";
 // Agent party (./party/) hooks in at three points: the `party` subcommand, one pollParty per poller round, and status lines.
-import { forgetAnswer, handParty, movedOn, moveGroup, setDesk, partyTitle, leaveParty, transferParty, LOOP_LIMIT, party, pollParty, sendCount, sendLimit, setLimit, hourlyOf, looping, skipsAck, wakesUs, wantsAnswer, type PartyPollDeps } from "./party/party.ts";
+import { forgetAnswer, handParty, movedOn, moveGroup, setDesk, partyTitle, leaveParty, transferParty, LOOP_LIMIT, party, pollParty, sendCount, sendLimit, setLimit, waitingIn, hourlyOf, looping, skipsAck, wakesUs, wantsAnswer, type PartyPollDeps } from "./party/party.ts";
 import { autostarts, groupUsers, memberLine, partyCommand, partyNoteText, type PartyCore } from "./party/cli.ts";
 import { keepTopic, listTopics, openTopic, pollHanded, reportTopic, topicFor, topicForUser, topicRefused, topicTexts, type TopicDeps } from "./party/topics.ts";
 import { topicOn, topicsOn } from "../../things.ts";
@@ -185,8 +185,8 @@ export function larkWake(lang: Locale): WakeCli {
       return sortLark(env, x, { rooms: async () => (await roomsNow(env, x.follower))?.rooms ?? null, typed: (o) => (at ??= lastTyped(env)).get(o.toLowerCase()) ?? 0, also: () => projectAliases(env), work: atWork(env, "lark", x.from), history: () => (past ??= new History()), now: Date.now(), locale: lang });
     },
     about: (env, m, told, w) => about(env, m, told, lang, w.p2p === true ? w.chat : undefined),
-    // The answer somebody waits for, a question or trouble goes out at once; the rest of a chat can wait until a busy session's turn is over.
-    patient: (m, w) => { const said = m.content ?? ""; return (w.sole !== undefined || (w.answered !== undefined && w.once !== true)) && !asks(said) && !TROUBLE.test(said); },
+    // In a direct chat nothing waits. In a group the answer somebody waits for, a question or trouble goes out at once; the rest can wait until a busy session's turn is over.
+    patient: (m, w) => { const said = m.content ?? ""; return w.p2p !== true && (w.sole !== undefined || (w.answered !== undefined && w.once !== true)) && !asks(said) && !TROUBLE.test(said); },
     aside: (state, w, turns) => {
       if (turns < LONG_TALK) return undefined;
       const groups = party(state).members.filter((m) => m.owner === w.owner && m.chat !== w.chat);
@@ -269,7 +269,7 @@ export function larkWake(lang: Locale): WakeCli {
       return {
         owners: p.members.map((m) => m.owner),
         json: { members: p.members, sends: p.sends, limit: LOOP_LIMIT, handoffsGone: gone, lateUnseen: late, unseen: orphaned(state), topics: topicsOn(state).map((t) => ({ chat: t.chat, title: t.title, owner: t.owner, root: t.topic.root, gone: t.topic.gone ?? null, unseen: t.topic.told !== undefined })) },
-        follows: p.members.map((m) => ({ chat: m.chat, owner: m.owner, line: memberLine(m, sendCount(p, m), P, 0, looping(p, m.chat), state), stuck: m.trusted === undefined && (looping(p, m.chat) || sendCount(p, m) >= sendLimit(m)) })),
+        follows: p.members.map((m) => ({ chat: m.chat, owner: m.owner, line: memberLine(m, sendCount(p, m), P, 0, looping(p, m.chat), state), ...(waitingIn(state, m.chat) ? { waits: true } : {}), stuck: m.trusted === undefined && (looping(p, m.chat) || sendCount(p, m) >= sendLimit(m)) })),
         followed: larkMessages(lang).statusGroups,
         lines: [...gone.map((g) => H.statusGone(g.name, g.chat, g.owner, g.unseen, g.oncall)), ...late.map((x) => H.statusLate(x.owner, x.chat, x.id)), ...orphaned(state).map((x) => larkMessages(lang).statusUnseen(x.owner, x.chat, x.ids.length, x.name)), ...topicsOn(state).filter((t) => t.topic.gone !== undefined).map((t) => { const T = topicTexts(lang); return "shikigami lark: " + T.row(t.title, t.topic.root, t.chat, t.owner, T.closed); })],
         needsAutostart: p.members.some((m) => m.keep === true) || topicsOn(state).length > 0,

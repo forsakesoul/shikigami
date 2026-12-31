@@ -259,10 +259,12 @@ reads up to six chats at a time. When Lark says the calls come too often, the ne
   (`ocs dm` also neutralizes protocol lines in it). The poller runs `ocs dm --json`: a wake that `ocs dm` parked
   because the owner has no live session exits 0 but is recorded, and `shikigami lark status` shows it. Only `shikigami lark reply` reaches Lark; the generic
   `Reply: ocs send …` line of the wake does not. `lark` is a reserved address.
-- **Not urgent.** Further messages of a direct chat that are neither a question nor a report of trouble, and the collected talk
-  of a `--all` group, are sent with `ocs dm --as-result` (ocs 0.9.53 or later). An idle session gets them at once. A session at work gets
+- **Not urgent.** In a direct chat nothing waits. In a group, further messages that are neither a question nor a report of trouble, and the
+  collected talk of a `--all` group, are sent with `ocs dm --as-result` (ocs 0.9.53 or later). An idle session gets them at once. A session at work gets
   them in one wake when its turn ends, after about two minutes at the latest. The first answer to a message, `--once`, questions and
-  trouble still go out at once. An older ocs delivers everything at once, as before.
+  trouble still go out at once. `poller.log` says `queued until its turn ends` for these, `parked, no live session` where nobody
+  took the wake, and `woke` only for the others. An older ocs delivers
+  everything at once, as before.
 
 ### Delivery rules (same as the other receivers)
 
