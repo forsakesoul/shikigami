@@ -1,5 +1,9 @@
 # Shikigami for Mac
 
+## Next
+
+- **The anonymous count would like to say a little more:** how far the setup got, whether anything was sent or drafted that day, which kinds of fault there were, and Claude or Codex. Whoever takes part sees this first, and until a day after that it reports what it did before.
+
 ## 0.34.0
 
 - **Dates is a calendar now,** by week or by day. It has your own calendars in Lark, what Shikigami will ask for you and how it ended, dates found in messages, and who is on leave. Without Lark, all but the calendar is there.

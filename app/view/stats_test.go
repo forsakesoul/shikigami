@@ -69,6 +69,38 @@ func TestCountCard(t *testing.T) {
 	}
 }
 
+// Whoever takes part already is told what is new, and that it is on.
+func TestCountAgain(t *testing.T) {
+	for _, tag := range words.Tags {
+		x := desk.Stats{State: desk.StatsAsk, Again: true, Counted: true, At: time.Now(), Next: "{old}", Like: "{new}"}
+		b, f := countedAs(t, pageHome, x)
+		b.speak(tag)
+		w := b.m.T.Stats
+		b.has(w.NewTitle, w.New, w.No, w.Yes)
+		if b.tt.HasText(w.Text) {
+			t.Errorf("%s: asks as if for the first time", tag)
+		}
+		b.click(w.Look)
+		b.has(w.Next(x.At), "{old}", w.Like, "{new}")
+		b.click(b.m.T.Update.Close)
+		b.click(w.Yes)
+		if b.tt.HasText(w.NewTitle) || !slices.Equal(f.told, []string{"ok"}) {
+			t.Errorf("%s: %q", tag, f.told)
+		}
+		b, f = countedAs(t, pageSettings, x)
+		b.speak(tag)
+		b.has(w.Kept)
+		b.click(w.Setting) // it was on
+		b.has(w.Off)
+		if !slices.Equal(f.told, []string{"off"}) {
+			t.Errorf("%s: told %q", tag, f.told)
+		}
+		if x := b.foreign(tag); tag != "zh-Hans" && len(x) > 0 {
+			t.Errorf("%s: in Chinese: %q", tag, x)
+		}
+	}
+}
+
 // Nothing is said of it where nothing is counted, or when it is not known.
 func TestNoCard(t *testing.T) {
 	for _, x := range []desk.Stats{{}, {State: desk.StatsAsk}, {State: desk.StatsOff, Counted: true}, {State: desk.StatsOn, Counted: true}, {State: desk.StatsBanned, By: "file", Counted: true}} {

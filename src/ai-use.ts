@@ -33,6 +33,13 @@ export function note(env: NodeJS.ProcessEnv, what: Feature, ai: Ai, u: Used | un
   } catch { /* a full disk */ }
 }
 
+/** Which AIs had a question since then, within the week that is kept. */
+export function askedSince(env: NodeJS.ProcessEnv, since: number, now = Date.now()): Set<Ai["id"]> {
+  return new Set(lastDays(now).flatMap((d) => {
+    try { return readFileSync(join(dirOf(env), d + ".jsonl"), "utf8").split("\n").flatMap((l) => { try { const e = JSON.parse(l) as Entry; return e.at >= since && e.ai in AI_NAME ? [e.ai] : []; } catch { return []; } }); } catch { return []; }
+  }));
+}
+
 /** n questions, unknown: those for which the AI did not say what they took. */
 export interface Sum { n: number; tokens: number; unknown: number }
 export interface Spent { today: Sum & { /** What took most. */ top: Feature | "" }; week: (Sum & { for: Feature; with: string[] })[] }

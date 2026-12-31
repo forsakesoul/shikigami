@@ -4,7 +4,7 @@ import "time"
 
 // How the anonymous count stands.
 const (
-	StatsAsk    = "ask"   // the user has not seen what it says
+	StatsAsk    = "ask"   // the user has not seen what it says, or what is new in it
 	StatsWaits  = "waits" // for the day after that
 	StatsOn     = "on"
 	StatsOff    = "off"
@@ -20,6 +20,10 @@ type Stats struct {
 	// At is when Next goes out, which is the report letter for letter.
 	At   time.Time `json:"-"`
 	Next string
+	// Again: the user takes part, and what this version adds is still to be
+	// explained. Next goes out meanwhile without it, Like is the one with it.
+	Again bool
+	Like  string
 	// Counted: this is not a test or a run from source.
 	Counted bool
 }

@@ -368,3 +368,17 @@ test("a key, a server out of reach and a sign-in are told apart", () => {
   for (const [said, is] of [["Missing environment variable: `MADE_UP_KEY`.", "key"], ["stream disconnected before completion: error sending request for url (https://x/responses)", "net"], ["tcp connect error: Connection refused (os error 61)", "net"],
     ["unsupported_country_region_territory", "net"], ["401 Unauthorized", "signin"], ["You've hit your usage limit", "quota"], ["something else", "failed"]] as const) expect(kindOf(said)).toBe(is);
 });
+
+test("for the anonymous count: a draft for somebody, or an AI that did not work, and nothing of either", async () => {
+  mkdirSync(join(root, "shiki"), { recursive: true });
+  writeFileSync(join(root, "shiki", "stats.json"), '{"on":true,"asked":2,"seen":1}');
+  const dir = join(root, "shiki", "lately"), noted = () => (existsSync(dir) ? readdirSync(dir).sort() : []);
+  const go = async (what: string) => { const run = id(); confined("spawn", "/", "--for", what, "--run-id", run, "--", "a text of somebody else"); return over(run); };
+  await go("sort"); // no message to anybody
+  says('{"reply":null,"why":"no answer needed"}'); await go("reply");
+  expect(noted()).toEqual([]);
+  says('{"reply":"At three"}'); await go("reply");
+  expect(noted()).toEqual(["drafted"]);
+  writeFileSync(join(log, "err"), "You hit your usage limit"); await go("sort");
+  expect(noted()).toEqual(["ai", "drafted"]);
+});

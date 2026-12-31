@@ -18,6 +18,7 @@ export function sums(r: Report, country: string, now: number): string[] {
     "computers", ...has("week", r.first_this_week), ...has("month", r.first_this_month),
     "version:" + r.shikigami, "app:" + (r.app || "none"), "system:" + r.system + "-" + r.chip, "language:" + r.language, "country:" + country,
     ...r.chats.map((c) => "chat:" + c), ...has("chat:none", !r.chats.length), "oncall:" + (r.oncall ? "on" : "off"),
+    ...(r.v >= 2 ? ["step:" + r.step, "sent:" + (r.sent ? "yes" : "no"), "drafted:" + (r.drafted ? "yes" : "no"), ...r.faults!.map((f) => "fault:" + f), ...has("fault:none", !r.faults!.length), "ai:" + r.ai] : []),
     // Who stays: only the week of installation against the week of use.
     ...has("kept:" + r.installed + ">" + week(now), r.first_this_week),
   ];

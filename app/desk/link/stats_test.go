@@ -11,6 +11,10 @@ func TestReadStats(t *testing.T) {
 	if err != nil || x.State != "waits" || !x.At.Equal(time.UnixMilli(1767693600000)) || x.Next != "{\n  \"v\": 1\n}" || !x.Counted {
 		t.Errorf("%+v, %v", x, err)
 	}
+	x, err = readStats([]byte(`{"state":"ask","again":true,"next":"a","like":"b","counted":true}`))
+	if err != nil || !x.Again || x.Next != "a" || x.Like != "b" {
+		t.Errorf("%+v, %v", x, err)
+	}
 	x, err = readStats([]byte(`{"state":"banned","by":"admin","path":"/etc/shikigami/no-stats","why":"","counted":true}`))
 	if err != nil || x.State != "banned" || x.By != "admin" || x.Path != "/etc/shikigami/no-stats" || !x.At.IsZero() {
 		t.Errorf("%+v, %v", x, err)

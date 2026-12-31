@@ -16,6 +16,7 @@ import { spawnDetached } from "./detach.ts";
 import { selfCommand } from "./idle.ts";
 import { RUN_COMMAND } from "./run-windows.ts";
 import { forgetShell } from "./shell-env.ts";
+import { lately } from "./lately.ts";
 import { kindOf, troubleIn, type RunTrouble } from "./run-trouble.ts";
 
 /** Longest life of a run, also when the service that wanted it is gone. */
@@ -29,6 +30,9 @@ const CHOSEN = ["model", "model_provider", "model_reasoning_effort", "model_verb
 /** The only things a run may have done. With anything else it had a tool after all, or tried one, and its answer is not used.
  * send_message_to_user_async is another way to say something, which nobody hears here. */
 const HARMLESS = new Set(["agent_message", "reasoning", "error", "todo_list"]), harmless = (i: { type?: string; tool?: unknown }) => HARMLESS.has(i.type ?? "") || (i.type === "tool_call" && i.tool === "send_message_to_user_async");
+
+/** The features whose answer is a message to somebody. */
+const WRITES: ReadonlySet<string> = new Set<Feature>(["reply", "front"]);
 
 export class NotStarted extends Error {
   constructor(public trouble: RunTrouble) { super("The AI was not started: " + trouble); }
@@ -160,8 +164,14 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
       if (w === "key" || w === "net" || w === "signin") forgetShell(); // the user may have set it meanwhile
       return w;
     };
-    if (good && code === "0") return { ...more, state: "ended", code: 0, reply: told.reply };
-    return { ...more, state: "failed", code: Number(code) || 1, reply: "", trouble: told.acted ? "failed" as const : why() };
+    if (good && code === "0") {
+      if (WRITES.has(text(join(dir, "counted"))) && /"reply"\s*:\s*"[^"]/.test(told.reply)) lately("drafted", env());
+      return { ...more, state: "ended", code: 0, reply: told.reply };
+    }
+    const trouble = told.acted ? "failed" as const : why();
+    // One that used a tool did answer, and the small model has the user's own behind it.
+    if (!told.acted && !(trouble === "model" && "light" in base)) lately("ai", env());
+    return { ...more, state: "failed", code: Number(code) || 1, reply: "", trouble };
   };
   /** schema: what the answer has to look like, as JSON. */
   const start = (id: string, prompt: string, { schema, light, what, ...how }: { what: Feature; session?: string; from?: string; keep?: boolean; schema?: string; /** Sorting and finding: with the small model, unless the user wants their own. */ light?: boolean }) => {
@@ -236,14 +246,17 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     }
     if (op === "drop") { if (look(first!).state !== "running") remove(dirOf(first)); return { id: first }; }
     if ((op !== "spawn" && op !== "resume") || end < 0) throw Error("Unknown command");
+    try { return begun(op, first!, args, end, flag); } catch (e) { if (e instanceof NotStarted) lately("ai", env()); throw e; }
+  };
+  function begun(op: string, first: string, args: string[], end: number, flag: (f: string) => string | undefined) {
     const id = flag("--run-id"), prompt = args.slice(end + 1).join(" "), schema = flag("--schema");
     if (id === undefined) throw Error("--run-id is missing");
     const what = featureOf(flag("--for"));
     if (op === "spawn") return start(id, prompt, { what, keep: args.slice(0, end).includes("--keep"), light: args.slice(0, end).includes("--light"), ...(schema ? { schema } : {}) });
-    const before = look(first!);
+    const before = look(first);
     if (before.state !== "ended" || !("session" in before)) throw Error("Nothing to go on with");
-    return start(id, prompt, { what, session: before.session as string, from: first! });
-  };
+    return start(id, prompt, { what, session: before.session as string, from: first });
+  }
 }
 /** Windows removes no file that is still open, and the last processes of a run may need a moment to go. */
 function remove(dir: string): void {

@@ -42,8 +42,12 @@ func (m *Model) counting() {
 			ui.Row().Style(s.Gap(14), s.Align(s.Start)).Children(func() {
 				glyph(icons.ShieldCheck, toneAccent, 40)
 				ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(4)).Children(func() {
-					ui.Text(t.Title).Style(heading)
-					ui.Text(t.Text).Style(small)
+					title, text := t.Title, t.Text
+					if ui.Untrack(m.Stats.Get).Again {
+						title, text = t.NewTitle, t.New
+					}
+					ui.Text(title).Style(heading)
+					ui.Text(text).Style(small)
 				})
 			})
 			ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true), s.Justify(s.End)).Children(func() {
@@ -63,10 +67,13 @@ func (m *Model) countSetting() {
 			// Made anew with every answer, so that the switch shows what is.
 			ui.DynamicOn(func() statsKey { return statsKey{m.Stats.Get(), m.undone.Get()} }, func(k statsKey) {
 				x := k.Stats
-				on := x.State == desk.StatsOn || x.State == desk.StatsWaits
+				on := x.State == desk.StatsOn || x.State == desk.StatsWaits || x.Again
 				setting(t.Setting, func() string {
 					switch x.State {
 					case desk.StatsAsk:
+						if x.Again {
+							return t.Kept
+						}
 						return t.Asks
 					case desk.StatsWaits:
 						return t.Waits(x.At)
@@ -116,15 +123,20 @@ func (m *Model) letterDialog() {
 		panel.Label(t.Title).Style(s.Width(480), s.Padding(24), s.Gap(10), s.Radius(14))
 		ui.Text(t.Title).Style(heading)
 		ui.Text(t.Text).Style(small)
-		if x.Next != "" {
-			about := t.Next(x.At)
-			if x.State == desk.StatsAsk {
-				about = t.Like
+		letter := func(about, text string) {
+			if text == "" {
+				return
 			}
 			ui.Text(about).Style(strong, s.Margin(6, 0, 0, 0))
 			ui.Column().Style(s.Padding(10, 14), s.Radius(10), s.Background(s.Palette.Surface)).Children(func() {
-				ui.Text(x.Next).Style(s.Font("monospace"), s.FontSize(12), s.LineHeight(1.5)).Selectable()
+				ui.Text(text).Style(s.Font("monospace"), s.FontSize(12), s.LineHeight(1.5)).Selectable()
 			})
+		}
+		if x.State == desk.StatsAsk && !x.Again {
+			letter(t.Like, x.Next)
+		} else {
+			letter(t.Next(x.At), x.Next)
+			letter(t.Like, x.Like)
 		}
 		ui.Row().Style(s.Justify(s.End), s.Margin(6, 0, 0, 0)).Children(func() {
 			button(m.T.Update.Close, nil, plain, func() { m.letter.Set(false) }).Focus()

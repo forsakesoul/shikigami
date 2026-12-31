@@ -3,15 +3,15 @@ const GH = "https://github.com/leeguooooo/shikigami";
 type Policy = { title: string; description: string; home: string; date: string; lead: string; parts: [string, string[]][] };
 
 export const privacyZh: Policy = {
-  title: "隐私政策 · 式神", description: "式神的 iPhone 和 Mac App 会碰到哪些数据、存在哪里、经过谁。", home: "回首页", date: "2026 年 12 月 30 日起生效",
+  title: "隐私政策 · 式神", description: "式神的 iPhone 和 Mac App 会碰到哪些数据、存在哪里、经过谁。", home: "回首页", date: "2026 年 12 月 31 日起生效",
   lead: "式神不用注册账号，你的消息和联系人不经过我们的服务器，开发者也看不到。App 里没有广告，也不跟踪你。式神只收一份匿名统计，用来知道有多少台电脑在用。你看过说明以后才开始，随时能关。这个网站也数访问，同样不知道是谁。",
   parts: [
     ["匿名统计", [
       "每台电脑每天最多报一次，由式神的命令发出，App 和命令合起来只算一台。iPhone App 不报。",
-      "报的内容只有这些：式神和 Mac App 的版本，系统和芯片，界面语言，连了哪几种聊天软件，值班开没开，哪一周装的，是不是本周和本月第一次。",
-      "不报的：编号、账号、名字、聊天内容、文件路径、电脑名、出错信息。国家由服务器从网络地址认出来，地址不存。为了防止有人刷数，地址会在服务器内存里留大约一分钟，用来限制次数。",
-      "什么时候开始：在 App 里点了「知道了」，或者在你自己的终端里看到说明，再过 24 小时才报第一次。没看到说明就不报。以后要是多报一项，会重新给你看说明，看到之前不报新的那项。",
-      "看报什么：App 的「设置 &gt; 通用 &gt; 匿名统计」，或者运行 <code>shikigami stats show</code>，显示的就是下一次要发的原文。",
+      "报的内容只有这些：式神和 Mac App 的版本，系统和芯片，界面语言，连了哪几种聊天软件，值班开没开，哪一周装的，是不是本周和本月第一次；设置走到了哪一步（装好、连上聊天软件、开了值班）；前一天有没有发过消息，有没有写过草稿，出过哪类故障（登录过期、读不到、发不出、AI 用不了、更新失败）；用的是 Claude、Codex、两个都用，还是都没用。为了知道前一天的情况，电脑上会记下每一类最近一次是什么时候，不记是哪个聊天。",
+      "不报的：编号、账号、名字、聊天内容、文件路径、电脑名、报错原文。国家由服务器从网络地址认出来，地址不存。为了防止有人刷数，地址会在服务器内存里留大约一分钟，用来限制次数。",
+      "什么时候开始：在 App 里点了「知道了」，或者在你自己的终端里看到说明，再过 24 小时才报第一次。没看到说明就不报。以后要是多报一项，会重新给你看说明，看过再等 24 小时才报新的那项，这之前只报原来那些。设置进度、发送和草稿、故障种类、用哪个 AI 是 2026 年 12 月 31 日加的，照这个规矩来。",
+      "看报什么：App 的「设置 &gt; 通用 &gt; 匿名统计」，或者运行 <code>shikigami stats show</code>，显示的就是下一次要发的原文，其中前一天的情况以发出那时为准。",
       "怎么关：同一处的开关，或者 <code>shikigami stats off</code>。关掉以后什么都不发，也不会告诉我们有人关了。电脑上只留下「已关掉」这一条，升级后照样是关的。",
       "怎么彻底禁止：设环境变量 <code>DO_NOT_TRACK=1</code> 或 <code>SHIKIGAMI_NO_STATS=1</code>，或者建一个空文件 <code>~/.config/shikigami/no-stats</code>。管理员可以给整台电脑禁止：macOS 和 Linux 建 <code>/etc/shikigami/no-stats</code>，Windows 建 <code>%ProgramData%\\Shikigami\\no-stats</code>。文件在，升级和重装都不会重新打开。",
       "服务器上存的只有每天的合计，比如「今天用某个版本的有几台」「某一周装的电脑这周还有几台在用」，会一直留着。不存单独的某一份，也不记访问日志。人很少的时候，一个合计可能只来自一两台电脑，但里面没有东西能说明是谁的。",
@@ -66,15 +66,15 @@ export const privacyZh: Policy = {
 };
 
 export const privacyEn: Policy = {
-  title: "Privacy policy · Shikigami", description: "What the Shikigami apps for iPhone and Mac handle, where it is kept, and whom it passes through.", home: "Home", date: "In effect since December 30, 2026",
+  title: "Privacy policy · Shikigami", description: "What the Shikigami apps for iPhone and Mac handle, where it is kept, and whom it passes through.", home: "Home", date: "In effect since December 31, 2026",
   lead: "Shikigami needs no account. Your messages and contacts do not pass through a server of ours, and its developer cannot see them. The apps have no ads and do not track you. All that Shikigami collects is an anonymous count, to know how many computers use it. It starts only after you saw what it says, and you can turn it off at any time. This website counts visits too, without knowing whose.",
   parts: [
     ["The anonymous count", [
       "Each computer reports once a day at most. Shikigami's command sends it, and the app and the command count as one computer. The iPhone app reports nothing.",
-      "This is all it says: the versions of Shikigami and the Mac app, system and chip, language, which kinds of chat app are connected, whether on-call is on, the week it was installed in, and whether this is the first time this week and this month.",
-      "It does not say: any id, account, name, anything from your chats, file paths, the computer's name, or error messages. The server tells the country from the network address and does not store the address. To keep anybody from inflating the numbers, the address stays in the server's memory for about a minute, to limit how often it may report.",
-      "When it starts: 24 hours after you pressed “Got it” in the app or saw the explanation in your own terminal. Until then nothing is sent. If a later version is to report anything more, you see the explanation again first, and the new item is not sent before that.",
-      "See what is sent: Settings &gt; General &gt; Anonymous count in the app, or <code>shikigami stats show</code>. It is the very text that goes out next.",
+      "This is all it says: the versions of Shikigami and the Mac app, system and chip, language, which kinds of chat app are connected, whether on-call is on, the week it was installed in, and whether this is the first time this week and this month. Also how far the setup got (installed, a chat app connected, on-call switched on), whether anything was sent and whether anything was drafted in the last day, which kinds of fault there were in it (signed out, could not read, could not send, the AI did not work, an update failed), and whether it uses Claude, Codex, both or neither. For the last day, your computer notes when each of these last happened, not in which chat.",
+      "It does not say: any id, account, name, anything from your chats, file paths, the computer's name, or what an error said. The server tells the country from the network address and does not store the address. To keep anybody from inflating the numbers, the address stays in the server's memory for about a minute, to limit how often it may report.",
+      "When it starts: 24 hours after you pressed “Got it” in the app or saw the explanation in your own terminal. Until then nothing is sent. If a later version is to report anything more, you see the explanation again first, and the new item is sent from 24 hours after that. Until then the report stays as it was. How far the setup got, sending and drafts, kinds of fault and which AI were added on December 31, 2026, in this way.",
+      "See what is sent: Settings &gt; General &gt; Anonymous count in the app, or <code>shikigami stats show</code>. It is the very text that goes out next, with what happened in the last day as of the moment it is sent.",
       "Turn it off: the switch in the same place, or <code>shikigami stats off</code>. After that nothing is sent, not even that somebody turned it off. All that stays on the computer is that it is off, and updates keep it so.",
       "Block it for good: set <code>DO_NOT_TRACK=1</code> or <code>SHIKIGAMI_NO_STATS=1</code> in the environment, or make an empty file <code>~/.config/shikigami/no-stats</code>. An administrator can block it for a whole computer with <code>/etc/shikigami/no-stats</code> on macOS and Linux, or <code>%ProgramData%\\Shikigami\\no-stats</code> on Windows. While the file is there, neither an update nor a new installation turns it on again.",
       "The server stores only sums for each day, such as how many computers use a version, or how many of those installed in one week are still in use. They are kept without a time limit. No single report is stored, and there is no log of requests. While few people use Shikigami, a sum may come from one or two computers, but nothing in it says whose.",
@@ -129,15 +129,15 @@ export const privacyEn: Policy = {
 };
 
 export const privacyJa: Policy = {
-  title: "プライバシーポリシー · 式神", description: "式神の iPhone・Mac アプリが扱うデータ、保存場所、経由するもの。", home: "ホーム", date: "2026 年 12 月 30 日から有効",
+  title: "プライバシーポリシー · 式神", description: "式神の iPhone・Mac アプリが扱うデータ、保存場所、経由するもの。", home: "ホーム", date: "2026 年 12 月 31 日から有効",
   lead: "式神にアカウント登録は要りません。メッセージや連絡先が当方のサーバーを通ることはなく、開発者にも見えません。アプリに広告はなく、あなたを追跡しません。集めるのは、何台で使われているかを知るための匿名の集計だけです。説明を見てから始まり、いつでもオフにできます。このサイトも訪問を数えますが、誰の訪問かは分かりません。",
   parts: [
     ["匿名の集計", [
       "1 台につき 1 日 1 回まで、式神のコマンドが送ります。アプリとコマンドは合わせて 1 台と数えます。iPhone アプリは何も送りません。",
-      "送るのは次の内容だけです：式神と Mac アプリのバージョン、OS とチップ、表示言語、接続しているチャットアプリの種類、当番がオンかどうか、インストールした週、今週と今月で最初かどうか。",
-      "送らないもの：番号、アカウント、名前、チャットの内容、ファイルの場所、パソコンの名前、エラーの内容。国はサーバーがネットワークアドレスから判断し、アドレスは保存しません。数の水増しを防ぐため、回数の制限用にアドレスがサーバーのメモリに約 1 分だけ残ります。",
-      "始まる時期：アプリで「わかりました」を押すか、自分のターミナルで説明を見てから 24 時間後に、初めて送ります。説明を見るまでは何も送りません。今後送る項目が増えるときは、もう一度説明を表示し、見るまで新しい項目は送りません。",
-      "送る内容の確認：アプリの「設定 &gt; 一般 &gt; 匿名の集計」、または <code>shikigami stats show</code>。次に送る文面がそのまま表示されます。",
+      "送るのは次の内容だけです：式神と Mac アプリのバージョン、OS とチップ、表示言語、接続しているチャットアプリの種類、当番がオンかどうか、インストールした週、今週と今月で最初かどうか。ほかに、設定がどこまで進んだか（インストール、チャットアプリの接続、当番オン）、直近 1 日に送信したかどうか、下書きを作ったかどうか、起きた不具合の種類（ログイン切れ、読めない、送れない、AI が使えない、更新の失敗）、Claude と Codex のどちらを使っているか、両方か、どちらも使っていないか。直近 1 日の状況を知るため、それぞれが最後に起きた時刻をパソコンに記録します。どのチャットかは記録しません。",
+      "送らないもの：番号、アカウント、名前、チャットの内容、ファイルの場所、パソコンの名前、エラーの文面。国はサーバーがネットワークアドレスから判断し、アドレスは保存しません。数の水増しを防ぐため、回数の制限用にアドレスがサーバーのメモリに約 1 分だけ残ります。",
+      "始まる時期：アプリで「わかりました」を押すか、自分のターミナルで説明を見てから 24 時間後に、初めて送ります。説明を見るまでは何も送りません。今後送る項目が増えるときは、もう一度説明を表示し、新しい項目を送るのは見てから 24 時間後です。それまではこれまでの項目だけを送ります。設定の進み具合、送信と下書き、不具合の種類、使っている AI は 2026 年 12 月 31 日にこの手順で加えました。",
+      "送る内容の確認：アプリの「設定 &gt; 一般 &gt; 匿名の集計」、または <code>shikigami stats show</code>。次に送る文面がそのまま表示されます。直近 1 日の状況は、送る時点のものになります。",
       "オフにする：同じ場所のスイッチ、または <code>shikigami stats off</code>。オフにすると何も送りません。オフにしたこと自体も送りません。パソコンには「オフ」という記録だけが残り、更新してもオフのままです。",
       "完全に禁止する：環境変数 <code>DO_NOT_TRACK=1</code> か <code>SHIKIGAMI_NO_STATS=1</code> を設定するか、空のファイル <code>~/.config/shikigami/no-stats</code> を作ります。管理者はパソコン全体で禁止できます。macOS と Linux は <code>/etc/shikigami/no-stats</code>、Windows は <code>%ProgramData%\\Shikigami\\no-stats</code> です。ファイルがある間は、更新や再インストールをしても有効になりません。",
       "サーバーに保存するのは 1 日ごとの合計だけです。たとえば、あるバージョンを使っている台数や、ある週にインストールしたうち今も使われている台数です。期限なしで残します。1 件ごとの記録やアクセスログは残しません。利用者が少ないうちは、合計が 1、2 台だけのこともありますが、誰のものかを示す情報は含みません。",
@@ -192,15 +192,15 @@ export const privacyJa: Policy = {
 };
 
 export const privacyEs: Policy = {
-  title: "Política de privacidad · Shikigami", description: "Qué datos manejan las apps de Shikigami para iPhone y Mac, dónde se guardan y por dónde pasan.", home: "Inicio", date: "En vigor desde el 30 de diciembre de 2026",
+  title: "Política de privacidad · Shikigami", description: "Qué datos manejan las apps de Shikigami para iPhone y Mac, dónde se guardan y por dónde pasan.", home: "Inicio", date: "En vigor desde el 31 de diciembre de 2026",
   lead: "Shikigami no necesita ninguna cuenta. Tus mensajes y contactos no pasan por ningún servidor nuestro, y su desarrollador no puede verlos. Las apps no tienen anuncios y no te rastrean. Solo recogemos un recuento anónimo, para saber en cuántos ordenadores se usa. Empieza después de que veas la explicación, y puedes desactivarlo cuando quieras. Esta web también cuenta visitas, sin saber de quién.",
   parts: [
     ["El recuento anónimo", [
       "Cada ordenador informa como mucho una vez al día. Lo envía el comando de Shikigami, y la app y el comando cuentan como un solo ordenador. La app para iPhone no envía nada.",
-      "Solo dice esto: las versiones de Shikigami y de la app para Mac, el sistema y el chip, el idioma, qué tipos de app de chat están conectados, si la guardia está activa, la semana en que se instaló y si es la primera vez en esta semana y en este mes.",
-      "No dice: identificadores, cuentas, nombres, nada de tus chats, rutas de archivos, el nombre del ordenador ni mensajes de error. El servidor deduce el país de la dirección de red y no guarda la dirección. Para que nadie infle las cifras, la dirección queda alrededor de un minuto en la memoria del servidor, solo para limitar la frecuencia.",
-      "Cuándo empieza: 24 horas después de que pulses «Entendido» en la app o veas la explicación en tu propia terminal. Hasta entonces no se envía nada. Si una versión posterior va a enviar algo más, verás antes la explicación otra vez, y el dato nuevo no se envía hasta entonces.",
-      "Ver qué se envía: Ajustes &gt; General &gt; Recuento anónimo en la app, o <code>shikigami stats show</code>. Es el texto exacto del próximo envío.",
+      "Solo dice esto: las versiones de Shikigami y de la app para Mac, el sistema y el chip, el idioma, qué tipos de app de chat están conectados, si la guardia está activa, la semana en que se instaló y si es la primera vez en esta semana y en este mes. También hasta dónde llegó la configuración (instalado, una app de chat conectada, guardia activada), si en el último día se envió algo y si se escribió algún borrador, qué tipos de fallo hubo en él (sesión caducada, no se pudo leer, no se pudo enviar, la IA no funcionó, falló una actualización) y si usa Claude, Codex, ambos o ninguno. Para lo del último día, tu ordenador anota cuándo ocurrió cada cosa por última vez, no en qué chat.",
+      "No dice: identificadores, cuentas, nombres, nada de tus chats, rutas de archivos, el nombre del ordenador ni el texto de los errores. El servidor deduce el país de la dirección de red y no guarda la dirección. Para que nadie infle las cifras, la dirección queda alrededor de un minuto en la memoria del servidor, solo para limitar la frecuencia.",
+      "Cuándo empieza: 24 horas después de que pulses «Entendido» en la app o veas la explicación en tu propia terminal. Hasta entonces no se envía nada. Si una versión posterior va a enviar algo más, verás antes la explicación otra vez, y el dato nuevo se envía a partir de 24 horas después. Hasta entonces se envía lo mismo que antes. Hasta dónde llegó la configuración, los envíos y borradores, los tipos de fallo y la IA que se usa se añadieron así el 31 de diciembre de 2026.",
+      "Ver qué se envía: Ajustes &gt; General &gt; Recuento anónimo en la app, o <code>shikigami stats show</code>. Es el texto exacto del próximo envío, con lo del último día tal como esté en ese momento.",
       "Desactivarlo: el interruptor del mismo sitio, o <code>shikigami stats off</code>. Después no se envía nada, ni siquiera que alguien lo desactivó. En el ordenador solo queda anotado que está desactivado, y las actualizaciones lo respetan.",
       "Bloquearlo del todo: define <code>DO_NOT_TRACK=1</code> o <code>SHIKIGAMI_NO_STATS=1</code> en el entorno, o crea un archivo vacío <code>~/.config/shikigami/no-stats</code>. Un administrador puede bloquearlo para todo el ordenador con <code>/etc/shikigami/no-stats</code> en macOS y Linux, o <code>%ProgramData%\\Shikigami\\no-stats</code> en Windows. Mientras el archivo exista, ni una actualización ni una reinstalación lo activan de nuevo.",
       "El servidor guarda solo sumas por día, como cuántos ordenadores usan una versión o cuántos de los instalados en una semana siguen en uso. Se conservan sin límite de tiempo. No se guarda ningún informe suelto ni hay registro de peticiones. Mientras haya pocos usuarios, una suma puede venir de uno o dos ordenadores, pero nada en ella dice de quién.",
@@ -256,15 +256,15 @@ export const privacyEs: Policy = {
 
 /** In every language of the app. tongues: the links to the others. */
 export const privacyKo: Policy = {
-  title: "개인정보 처리방침 · 시키가미", description: "시키가미의 iPhone 앱과 Mac 앱이 어떤 데이터를 다루고, 어디에 보관하며, 어디를 거치는지.", home: "홈으로", date: "2026년 12월 30일부터 적용",
+  title: "개인정보 처리방침 · 시키가미", description: "시키가미의 iPhone 앱과 Mac 앱이 어떤 데이터를 다루고, 어디에 보관하며, 어디를 거치는지.", home: "홈으로", date: "2026년 12월 31일부터 적용",
   lead: "시키가미는 계정이 필요 없습니다. 메시지와 연락처는 저희 서버를 거치지 않으며 개발자는 볼 수 없습니다. 앱에는 광고가 없고 사용자를 추적하지 않습니다. 시키가미가 모으는 것은 몇 대의 컴퓨터에서 쓰이는지 알기 위한 익명 집계뿐입니다. 무엇을 보내는지 보여 준 뒤에만 시작하고, 언제든 끌 수 있습니다. 이 웹사이트도 누구인지 모르는 채로 방문 수를 셉니다.",
   parts: [
     ["익명 집계", [
       "컴퓨터 한 대가 하루에 최대 한 번 보냅니다. 시키가미 명령이 보내며, 앱과 명령을 합쳐 한 대로 셉니다. iPhone 앱은 아무것도 보내지 않습니다.",
-      "보내는 것은 이것이 전부입니다. 시키가미와 Mac 앱의 버전, 시스템과 칩, 언어, 연결한 채팅 앱의 종류, 당번이 켜져 있는지, 설치한 주, 그리고 이번 주와 이번 달에 처음인지.",
-      "보내지 않는 것: 식별 번호, 계정, 이름, 대화 내용, 파일 경로, 컴퓨터 이름, 오류 메시지. 서버는 네트워크 주소로 나라를 판단하고 주소는 저장하지 않습니다. 숫자를 부풀리지 못하도록 보내는 횟수를 제한하는데, 이를 위해 주소가 약 1분 동안 서버의 메모리에 남습니다.",
-      "시작하는 때: 앱에서 Got it을 누르거나 직접 쓰는 터미널에서 설명을 본 지 24시간 뒤입니다. 그전에는 아무것도 보내지 않습니다. 나중 버전에서 보내는 항목이 늘면 먼저 설명을 다시 보여 주며, 그전에는 새 항목을 보내지 않습니다.",
-      "무엇을 보내는지 보기: 앱의 Settings &gt; General &gt; Anonymous count, 또는 <code>shikigami stats show</code>. 다음에 보낼 내용이 그대로 나옵니다.",
+      "보내는 것은 이것이 전부입니다. 시키가미와 Mac 앱의 버전, 시스템과 칩, 언어, 연결한 채팅 앱의 종류, 당번이 켜져 있는지, 설치한 주, 그리고 이번 주와 이번 달에 처음인지. 또한 설정이 어디까지 진행됐는지(설치, 채팅 앱 연결, 당번 켜기), 지난 하루 동안 메시지를 보냈는지와 초안을 썼는지, 어떤 종류의 문제가 있었는지(로그인 만료, 읽기 실패, 보내기 실패, AI 사용 불가, 업데이트 실패), Claude와 Codex 중 무엇을 쓰는지, 둘 다인지, 둘 다 아닌지. 지난 하루의 상황을 알기 위해 각각이 마지막으로 일어난 시각을 컴퓨터에 적어 두며, 어느 대화인지는 적지 않습니다.",
+      "보내지 않는 것: 식별 번호, 계정, 이름, 대화 내용, 파일 경로, 컴퓨터 이름, 오류의 문구. 서버는 네트워크 주소로 나라를 판단하고 주소는 저장하지 않습니다. 숫자를 부풀리지 못하도록 보내는 횟수를 제한하는데, 이를 위해 주소가 약 1분 동안 서버의 메모리에 남습니다.",
+      "시작하는 때: 앱에서 Got it을 누르거나 직접 쓰는 터미널에서 설명을 본 지 24시간 뒤입니다. 그전에는 아무것도 보내지 않습니다. 나중 버전에서 보내는 항목이 늘면 먼저 설명을 다시 보여 주며, 새 항목은 설명을 본 지 24시간 뒤부터 보냅니다. 그때까지는 이전 항목만 보냅니다. 설정 진행 단계, 보내기와 초안, 문제의 종류, 쓰는 AI는 2026년 12월 31일에 이 방식으로 추가했습니다.",
+      "무엇을 보내는지 보기: 앱의 Settings &gt; General &gt; Anonymous count, 또는 <code>shikigami stats show</code>. 다음에 보낼 내용이 그대로 나옵니다. 지난 하루의 상황은 보내는 시점을 기준으로 합니다.",
       "끄기: 같은 곳의 스위치, 또는 <code>shikigami stats off</code>. 그 뒤로는 아무것도 보내지 않으며, 껐다는 사실도 보내지 않습니다. 컴퓨터에는 꺼져 있다는 것만 남고, 업데이트해도 그대로입니다.",
       "완전히 막기: 환경 변수 <code>DO_NOT_TRACK=1</code> 또는 <code>SHIKIGAMI_NO_STATS=1</code>을 설정하거나, 빈 파일 <code>~/.config/shikigami/no-stats</code>를 만듭니다. 관리자는 macOS와 Linux에서 <code>/etc/shikigami/no-stats</code>, Windows에서 <code>%ProgramData%\\Shikigami\\no-stats</code>로 컴퓨터 전체를 막을 수 있습니다. 파일이 있는 동안에는 업데이트하거나 다시 설치해도 켜지지 않습니다.",
       "서버에는 어떤 버전을 몇 대가 쓰는지, 어떤 주에 설치한 컴퓨터 중 몇 대가 아직 쓰는지 같은 하루 합계만 저장합니다. 보관 기간에 제한은 없습니다. 보낸 내용 하나하나는 저장하지 않고 요청 기록도 남기지 않습니다. 쓰는 사람이 적을 때는 합계가 컴퓨터 한두 대에서 나온 것일 수 있지만, 누구의 것인지 알려 주는 내용은 없습니다.",

@@ -5,9 +5,12 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { dirname, join } from "node:path";
 import { CHATS, checked } from "../stats/fields.ts";
 import { privacyEn, privacyEs, privacyJa, privacyKo, privacyZh } from "../site/privacy.ts";
+import { note } from "../src/ai-use.ts";
+import { choose } from "../src/ai.ts";
 import { CHAT_APPS, LOCALES } from "../src/i18n.ts";
-import { ADDRESS, agree, allowed, ASKED, banned, cmdStats, counts, due, explain, inPerson, inSession, keepCounted, letter, ownBan, readState, refuse, sendDaily, SINCE, statePath, view, words } from "../src/stats.ts";
-import type { Env } from "../src/update-state.ts";
+import { lately, type Kind } from "../src/lately.ts";
+import { ADDRESS, agree, allowed, ASKED, banned, cmdStats, counts, due, explain, EXPLAINS, inPerson, inSession, keepCounted, letter, ownBan, readState, refuse, sendDaily, SINCE, statePath, view, words } from "../src/stats.ts";
+import { chooseAuto, noteFound, type Env } from "../src/update-state.ts";
 import { SESSION_KEYS } from "../src/wake-cli.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp.ts";
 autoCleanupTempDirs();
@@ -61,7 +64,7 @@ test("what is sent is letter for letter what 'stats show' prints, and nothing be
   expect(same(body())).toBe(same(next!));
   expect(same(shown)).toEndWith(same(body()));
   expect(checked(JSON.parse(body()), T0 + DAY)).not.toBeNull(); // the server takes it
-  expect(Object.keys(JSON.parse(body())).sort()).toEqual(["app", "chats", "chip", "first_this_month", "first_this_week", "installed", "language", "oncall", "shikigami", "system", "v"]);
+  expect(Object.keys(JSON.parse(body())).sort()).toEqual(["ai", "app", "chats", "chip", "drafted", "faults", "first_this_month", "first_this_week", "installed", "language", "oncall", "sent", "shikigami", "step", "system", "v"].sort());
   expect(sent[0]!.init).toMatchObject({ method: "POST", headers: { "content-type": "application/json", "user-agent": "shikigami" }, redirect: "error" });
   expect(Object.keys(sent[0]!.init.headers!).length).toBe(2);
   expect(body()).not.toContain(env.HOME!);
@@ -83,7 +86,7 @@ test("first this week and this month, and which chat apps, but not whose", async
   for (const d of [1, 2, 7, 28]) await send(T0 + d * DAY); // Wed 6, Thu 7, Tue 12 January, Tue 2 February
   const said = [0, 1, 2, 3].map((i) => JSON.parse(body(i)));
   expect(said.map((r) => [r.first_this_week, r.first_this_month])).toEqual([[true, true], [false, false], [true, false], [true, true]]);
-  expect(said[0]).toMatchObject({ chats: ["lark", "slack"], language: "ja", oncall: true });
+  expect(said[0]).toMatchObject({ chats: ["lark", "slack"], language: "ja", oncall: true, step: "oncall" });
   expect(body()).not.toMatch(/secret/i);
 });
 
@@ -200,8 +203,8 @@ test("the privacy page says in every language how to see it, turn it off and blo
 
 test("a field that is added later waits until its own explanation was seen", () => {
   const r = JSON.parse(view(env, T0, admin).next!);
-  expect(allowed({ ...r, colour: "red" }, 1, { ...SINCE, colour: 2 })).toEqual(r);
-  expect(allowed({ ...r, colour: "red" }, 2, { ...SINCE, colour: 2 })).toEqual({ ...r, colour: "red" });
+  expect(allowed({ ...r, colour: "red" }, ASKED, { ...SINCE, colour: ASKED + 1 })).toEqual(r);
+  expect(allowed({ ...r, colour: "red" }, ASKED + 1, { ...SINCE, colour: ASKED + 1 })).toEqual({ ...r, colour: "red" });
   expect(allowed({ ...r, colour: "red" }, 9)).toEqual(r); // nobody gave it a number
   expect(Object.keys(SINCE).sort()).toEqual(Object.keys(r).sort());
   expect(Math.max(...Object.values(SINCE))).toBe(ASKED);
@@ -211,4 +214,101 @@ test("every chat app is known to the server, and the explanation is there in eve
   expect(CHAT_APPS.filter((a) => !(CHATS as readonly string[]).includes(a))).toEqual([]);
   for (const l of LOCALES) { expect(words[l].text).toContain("24"); expect(words[l].how).toContain("shikigami stats off"); }
   expect(letter({ v: 1 })).toBe('{\n  "v": 1\n}');
+});
+
+/** Agreed to the first explanation, long ago or not. */
+const early = (seenAt = T0 - 9 * DAY) => { mkdirSync(dirname(statePath(env)), { recursive: true }); writeFileSync(statePath(env), JSON.stringify({ on: true, asked: 1, seen: seenAt })); };
+const NEW = ["ai", "drafted", "faults", "sent", "step"], has = (text: string) => { const r = JSON.parse(text); return [r.v, ...NEW.filter((k) => k in r)]; };
+
+test("who agreed before goes on as before, sees what is new once, and reports it a day after that", async () => {
+  early();
+  expect(await send(T0)).toBe(true);
+  expect(has(body())).toEqual([1]);
+  expect(checked(JSON.parse(body()), T0)).not.toBeNull();
+  expect(view(env, T0, admin)).toMatchObject({ state: "ask", again: true });
+  expect([has(view(env, T0, admin).next!), has(view(env, T0, admin).like!)]).toEqual([[1], [2, ...NEW]]);
+  const said = seen().join();
+  expect(said).toContain(words.en.again.text);
+  expect(said).not.toContain(words.en.text);
+  expect(seen()).toEqual([]); // once
+  expect(view(env, T0 + HOUR, admin).state).toBe("on");
+  expect(await send(T0 + 15 * HOUR)).toBe(true); // the next day in UTC, not a day after the explanation
+  expect(await send(T0 + 38 * HOUR)).toBe(true);
+  expect([1, 2].map((i) => has(body(i)))).toEqual([[1], [2, ...NEW]]);
+});
+
+test("whose first day is not over waits for one more", async () => {
+  early(T0 - HOUR);
+  agree(env, T0);
+  expect([await send(T0 + DAY - 1), await send(T0 + DAY)]).toEqual([false, true]);
+  expect(has(body())).toEqual([2, ...NEW]);
+});
+
+test("no to what is new is no to all of it", async () => {
+  early();
+  expect(JSON.parse(run("off", "--json").out).state).toBe("off");
+  expect(await send(T0 + 9 * DAY)).toBe(false);
+});
+
+test("an app that still shows the first explanation gets a yes to that one only", () => {
+  const app = (what: string, explains?: string) => { const out: string[] = []; cmdStats([what, "--json"], { ...env, ...(explains ? { [EXPLAINS]: explains } : {}) }, { now: T0, execPath, admin, person: false, out: (s) => out.push(s) }); return JSON.parse(out[0]!); };
+  expect(has(app("show").next)).toEqual([1]);
+  expect(app("ok").state).toBe("waits");
+  expect(readState(env)).toMatchObject({ asked: 1 });
+  expect(app("show")).not.toHaveProperty("again");
+  expect(app("show", "2")).toMatchObject({ state: "ask", again: true });
+  app("ok", "2");
+  expect(readState(env)).toMatchObject({ asked: 2 });
+});
+
+test("sent, drafted and the kinds of fault: yes or no for the last day, and nothing else", () => {
+  agree(env, T0);
+  const now = () => JSON.parse(view(env, T0, admin).next!), kinds: Kind[] = ["sent", "drafted", "login", "read", "send", "ai"];
+  expect(now()).toMatchObject({ sent: false, drafted: false, faults: [], step: "installed", ai: "none" });
+  lately("sent", env); lately("ai", env); lately("read", env, Date.now() - DAY - HOUR);
+  expect(now()).toMatchObject({ sent: true, drafted: false, faults: ["ai"] });
+  for (const k of kinds) lately(k, env);
+  noteFound(env, { fails: 1, error: "secret words" });
+  expect(now()).toMatchObject({ sent: true, drafted: true, faults: ["login", "read", "send", "ai", "update"] });
+  expect(view(env, T0, admin).next).not.toContain("secret");
+  chooseAuto(false, env);
+  expect(now().faults).not.toContain("update");
+  for (const k of kinds) expect(readFileSync(join(env.HOME!, ".shikigami", "lately", k), "utf8")).toBe("");
+});
+
+test("nothing is noted for it before the explanation, and nothing is left after a no", () => {
+  const dir = join(env.HOME!, ".shikigami", "lately");
+  lately("sent", env);
+  early(); lately("sent", env);
+  expect(existsSync(dir)).toBe(false);
+  agree(env, T0); lately("sent", env);
+  expect(existsSync(dir)).toBe(true);
+  refuse(env); lately("sent", env);
+  expect(existsSync(dir)).toBe(false);
+});
+
+test("Claude, Codex, both or neither", () => {
+  agree(env, T0);
+  const e = env as NodeJS.ProcessEnv, ai = () => JSON.parse(view(env, T0, admin).next!).ai;
+  choose(e, { id: "ollama", model: "secret-model" }); expect(ai()).toBe("none");
+  choose(e, { id: "claude" }); expect(ai()).toBe("claude");
+  note(e, "reply", { id: "codex" }, undefined, Date.now() - DAY - HOUR); expect(ai()).toBe("claude");
+  note(e, "reply", { id: "codex" }, undefined); expect(ai()).toBe("both");
+  choose(e, { id: "ollama", model: "x" }); expect(ai()).toBe("codex");
+});
+
+test("the furthest step stays, also when everything is disconnected later", async () => {
+  agree(env, T0);
+  const f = join(env.HOME!, ".shikigami", "oncall", "desk.sqlite"); mkdirSync(dirname(f), { recursive: true });
+  const db = new Database(f); db.exec("create table local(k text primary key, v text)");
+  const plan = (p: object | null) => { db.query("insert or replace into local values('plan',?)").run(JSON.stringify(p)); return JSON.parse(view(env, T0 + DAY, admin).next!).step; };
+  expect([plan({ allSince: 0, targets: {} }), plan({ allSince: 5, targets: {} })]).toEqual(["connected", "oncall"]);
+  await send(T0 + DAY);
+  expect(plan(null)).toBe("oncall");
+  db.close();
+});
+
+test("what is new is explained in every language, and that no error text goes out", () => {
+  for (const l of LOCALES) for (const text of [words[l].text, words[l].again.text]) { expect(text).toContain("24"); expect(text).toContain("Claude"); expect(text).toContain("Codex"); }
+  for (const p of [privacyZh, privacyEn, privacyJa, privacyEs, privacyKo]) expect(p.parts[0]![1].join()).toContain("Codex");
 });

@@ -4,6 +4,9 @@ How many computers use Shikigami, without knowing which. `fields.ts` is all that
 
 - A report is taken apart when it arrives: each of its values adds one to a sum of that day. The report itself is not stored, so the sums do
   not say what belonged together. The one pair that is kept is the week of installation with the week of use, to see who stays.
+- `v` is the explanation the user saw, and a report has exactly the fields of that one (`SINCE` in `fields.ts`). Reports of all explanations
+  are taken. The sums `step:`, `sent:`, `drafted:`, `fault:` and `ai:` come only from the second one, so their share is of `sent:yes` and `sent:no`
+  together, not of `computers`. One computer can add to several `fault:`.
 - The country comes from Cloudflare (`request.cf.country`). The address is compared by Cloudflare's rate limiter for a minute, in memory, and
   is not stored. The User-Agent is not read. The logs of the Worker are off.
 - Any field or value outside `fields.ts` is refused, and so is anything above 1 KB.

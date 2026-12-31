@@ -188,7 +188,7 @@ bun src/cli.ts help
 
 ### The anonymous count
 
-Once a day at most, each computer reports the versions of Shikigami and its app, system and chip, language, which kinds of chat app are connected, whether on-call is on, the week it was installed in, and whether this is the first time this week and this month. It sends no id, account or name and nothing from your chats, and the server keeps only sums. The first report goes out 24 hours after you saw the explanation, in the Mac app or in your own terminal, and never without that.
+Once a day at most, each computer reports the versions of Shikigami and its app, system and chip, language, which kinds of chat app are connected, whether on-call is on, the week it was installed in, and whether this is the first time this week and this month. Also how far the setup got, whether anything was sent and whether anything was drafted in the last day, which kinds of fault there were, and whether it uses Claude or Codex. It sends no id, account or name, nothing from your chats and not what an error said, and the server keeps only sums. The first report goes out 24 hours after you saw the explanation, in the Mac app or in your own terminal, and never without that. What a later version adds waits for its own explanation and a day after it.
 
 ```sh
 shikigami stats show   # the next report, letter for letter
