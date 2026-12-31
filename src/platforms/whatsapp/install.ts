@@ -1,5 +1,6 @@
 // wacli for people without Homebrew: the package of its own GitHub release, of one version whose checksums are written down here.
 import { spawnSync } from "node:child_process";
+import { join } from "node:path";
 import { release } from "node:os";
 import { fetchTool } from "../fetch-tool.ts";
 import { newEnough, ownDir, programName, versionOf, wacliPath } from "./wacli.ts";
@@ -30,7 +31,18 @@ export interface InstallDeps { fetch: typeof fetch; platform: NodeJS.Platform; a
 const system = (env: NodeJS.ProcessEnv): InstallDeps => ({
   fetch, platform: process.platform, arch: process.arch,
   // Only the program: nothing else of the archive is written.
-  unpack: (archive, dir) => spawnSync("tar", [process.platform === "win32" ? "-xf" : "-xzf", archive, "-C", dir, programName()], { windowsHide: true, timeout: 60_000 }).status === 0,
+  unpack: (archive, dir) => {
+    if (process.platform !== "win32") return spawnSync("tar", ["-xzf", archive, "-C", dir, programName()], { timeout: 60_000 }).status === 0;
+    // As in install.ps1. Keep paths with non-ASCII characters out of the command.
+    const script = `$ErrorActionPreference = "Stop"
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zip = [IO.Compression.ZipFile]::OpenRead($env:SHIKI_ZIP)
+try { [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry("wacli.exe"), $env:SHIKI_OUT, $false) }
+finally { $zip.Dispose() }`;
+    return spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
+      env: { ...env, SHIKI_ZIP: archive, SHIKI_OUT: join(dir, programName()) }, windowsHide: true, timeout: 60_000,
+    }).status === 0;
+  },
   version: (bin) => versionOf(bin, env),
 });
 /** Downloads, checks and puts it in place. Nothing is run or kept before the checksum fits. */
