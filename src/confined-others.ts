@@ -5,7 +5,7 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { opencodeSettings, placeOf, SERVED, type Ai, type AiId } from "./ai.ts";
+import { agyEnv, opencodeSettings, placeOf, SERVED, type Ai, type AiId } from "./ai.ts";
 import { plus, used } from "./ai-use.ts";
 import type { Told } from "./confined.ts";
 
@@ -72,6 +72,64 @@ const claude: Other = {
       }
     }
     return t;
+  },
+};
+
+export const agyId = (id: unknown): id is string => typeof id === "string" && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id);
+
+// agy 1.6.7 lists the global catalog even for an agent with no tools. Strict
+// alone still allows search_web. Omit default components and allow no tools
+// before giving it text. Rejecting unexpected steps only guards the answer.
+const AGY = ["--agent", "--settings", "--no-server", "--disable-slash-commands", "--input-format", "--output-format", "--sandbox", "--conversation", "--model"];
+const agy: Other = {
+  ready(bin, env, ai) {
+    const own = agyEnv(env);
+    if (!knows(help(bin, own, "--help"), AGY)) return null;
+    const dir = join(own.HOME, ".gemini", "config", "agents");
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const file = join(dir, "shikigami-reply.md"), part = file + "." + process.pid + ".part";
+    writeFileSync(part, `---
+name: shikigami-reply
+description: Draft text for Shikigami.
+excludeDefaultComponents: true
+tools: []
+---
+Answer in text only. Follow the requested output format.
+`, { mode: 0o600 });
+    renameSync(part, file);
+    return { env: own, args: ["--no-server", "--sandbox", "--agent", "shikigami-reply", "--disable-slash-commands",
+      ...(ai.light ? ["--model", ai.light] : []),
+      "--settings", JSON.stringify({ toolPermission: "strict", agentMode: "" }),
+      "--input-format", "stream-json", "--output-format", "stream-json"] };
+  },
+  body: (prompt) => JSON.stringify({ event: "user", message: { content: prompt } }) + "\n",
+  read(out) {
+    const t = nothing();
+    let strict = false, answered = false, ended = false;
+    for (const line of out.split("\n")) {
+      if (!line.trim()) continue;
+      let e;
+      try { e = JSON.parse(line); } catch { t.acted = true; break; }
+      if (ended) { t.acted = true; break; }
+      if (e?.event === "init" && !strict && e.init?.permission_mode === "strict" && e.init.agent === "shikigami-reply" && agyId(e.conversation_id)) {
+        strict = true;
+        t.session = e.conversation_id;
+      }
+      else if (e?.event === "step_update" && strict) {
+        const step = e.step_update;
+        if ((step?.conversation_id && step.conversation_id !== t.session) || !["user_input", "agent_response", "checkpoint", "system_message"].includes(step?.step_type)) t.acted = true;
+        if (step?.step_type === "agent_response" && step.state === "DONE") answered = true;
+      } else if (e?.event === "result") {
+        ended = true;
+        const r = e.result, u = r?.usage;
+        t.used = used(u?.input_tokens, u?.cache_read_tokens, u?.output_tokens);
+        if (strict && answered && r?.conversation_id === t.session && r?.status === "SUCCESS" && !r.error && typeof r.response === "string") {
+          t.reply = plainReply(r.response);
+          t.done = t.reply !== "";
+        } else t.errors = words(r?.error);
+      } else t.acted = true;
+    }
+    return t.acted ? { ...t, done: false, reply: "" } : t;
   },
 };
 
@@ -157,4 +215,4 @@ const server = (id: AiId): Other => ({
   },
 });
 
-export const OTHERS: Record<Exclude<AiId, "codex">, Other> = { claude, pi, opencode, ollama: server("ollama"), lmstudio: server("lmstudio"), magpie: server("magpie") };
+export const OTHERS: Record<Exclude<AiId, "codex">, Other> = { claude, pi, opencode, agy, ollama: server("ollama"), lmstudio: server("lmstudio"), magpie: server("magpie") };

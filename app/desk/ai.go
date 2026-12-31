@@ -73,7 +73,7 @@ const (
 
 // Signs tells whether SignInAI can help this one.
 func (x FoundAI) Signs() bool {
-	return !x.Ready && x.Why != "key" && (x.ID == "codex" || x.ID == "claude")
+	return !x.Ready && x.Why != "key" && (x.ID == "codex" || x.ID == "claude" || x.ID == "agy")
 }
 
 // Lacking is the one in use when it is not ready, or where none is in use the
