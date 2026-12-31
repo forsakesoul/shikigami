@@ -24,7 +24,7 @@ shikigami oncall install
 
 macOS may tell you that `shikigami` can run in the background. That is this service, and it has the same name in System Settings > General > Login Items & Extensions.
 
-Keep the Mac awake, signed in and online. Sign into Lark CLI as yourself and send a note to yourself once so the conversation exists. Chinese replies require stop-slop. External conversations also require lark-use (formerly lark-cli-ext) and the matching Lark account in Chrome. On macOS Rex runs the receiver in your user session when available. The login item watches the receiver. Reinstalling puts it back on standby.
+Keep the Mac awake, signed in and online. After a restart, for example for a macOS update or a power cut, on-call goes on only once somebody has signed in to macOS; until then nothing is received or answered. Shikigami is not running at that point and cannot tell you: your phone only says that it cannot reach your Mac. Sign into Lark CLI as yourself and send a note to yourself once so the conversation exists. Chinese replies require stop-slop. External conversations also require lark-use (formerly lark-cli-ext) and the matching Lark account in Chrome. On macOS Rex runs the receiver in your user session when available. The login item watches the receiver. Reinstalling puts it back on standby.
 
 ## Homebrew
 
