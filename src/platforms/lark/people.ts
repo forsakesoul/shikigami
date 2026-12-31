@@ -102,7 +102,7 @@ export const APART = ["relation", "city", "met", "about", "tone", "call", "menti
 export type ApartWhat = (typeof APART)[number];
 /** read: found in a chat the user named for it. Without it, the user said it. */
 export interface ApartNote { key: string; name: string; what: ApartWhat; text: string; at: number; by?: "read"; /** Of a relation: which kind, and what shows it. */ kind?: Kind; why?: Why }
-const SIZE: Record<ApartWhat, number> = { relation: 24, city: 20, met: 40, about: 60, tone: 40, call: 12, mention: 12, care: 8 };
+const SIZE: Record<ApartWhat, number> = { relation: 24, city: 20, met: 40, about: 60, tone: 120, call: 12, mention: 12, care: 8 };
 /** Health, money, papers and addresses are nobody's business here. */
 const PRIVATE = /病|药|医院|住院|手术|抑郁|怀孕|离婚|工资|收入|欠|贷款|身份证|住址|小区|号楼|[路街巷弄道]\s*\d|\d+\s*(?:号|弄|室)|入院|手術|妊娠|離婚|うつ|給料|給与|年収|借金|住所|丁目|番地|マンション|アパート|マイナンバー|パスポート|salario|sueldo|ingresos|enferm[oea]|embaraz|divorci|pasaporte|domicilio|(?<!\p{L})calle \p{L}|salary|income|illness|hospital|pregnan|divorce|passport|street \d|\d+ .*(?:street|road|avenue)/iu;
 export const delicate = (text: string): boolean => PRIVATE.test(text);
@@ -158,7 +158,7 @@ export function notMet(desk: Store, who: string, chat: string): void {
 }
 /** Somebody out of a group is not to be noted, also not when that group is read again. */
 export function unmeet(desk: Store, who: string): void {
-  desk.db.run("delete from local where substr(k,1,length(?1))=?1 or substr(k,1,length(?3))=?3 or k=?2", ["apart:" + who + "|", "pron:" + who, "contact:" + who + "|"]);
+  desk.db.run("delete from local where substr(k,1,length(?1))=?1 or substr(k,1,length(?3))=?3 or k in (?2,?4,?5) or (k glob 'impress:*' and json_extract(v,'$.key')=?6)", ["apart:" + who + "|", "pron:" + who, "contact:" + who + "|", "gist:" + who, "impress-gone:" + who, who]);
   desk.set("met:" + who, { who, name: "", chats: [], direct: false, last: 0, no: true } satisfies Met);
 }
 export const metIn = (db: Database): Met[] => (db.query("select v from local where k glob 'met:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Met).filter((m) => !m.no);

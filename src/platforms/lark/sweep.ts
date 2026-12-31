@@ -9,6 +9,7 @@ import { minutes, paused, tick } from "./know.ts";
 import type { Desk } from "./oncall.ts";
 import { busy, forgetLines } from "./session-lines.ts";
 import { takeContacts } from "./contact.ts";
+import { hasImpressions } from "./impression.ts";
 import { apart, type AppName, appOf, keyOf, metBeside, metDirect, notMet, type Met } from "./people.ts";
 import { dayOf } from "./talk.ts";
 import { messageTime } from "../../wake.ts";
@@ -71,6 +72,7 @@ export function unsweep(main: Desk, app: SideApp = "wechat"): void {
   main.db.transaction(() => {
     for (const n of apart(main.db)) if (n.by === "read" && appOf(n.key) === app) main.db.run("delete from local where k=?", ["apart:" + n.key + "|" + n.what]);
     main.db.run("delete from local where k glob ? and json_extract(v,'$.by')<>'said' and json_extract(v,'$.no') is null", ["contact:" + app + ":*"]);
+    main.db.run("delete from local where (k glob 'impress:*' or k glob 'gist:*') and json_extract(v,'$.by')='read' and json_extract(v,'$.key') glob ?", [app + ":*"]);
     main.db.run("delete from local where k=? or (k glob ? and json_extract(v,'$.no') is null)", [sweepKey(app), "met:" + app + ":*"]);
   })();
 }
@@ -99,7 +101,7 @@ export interface Progress {
 export function progress(main: Desk, now = Date.now(), app: SideApp = "wechat"): Progress | undefined {
   const s = of(main, app);
   if (!s) return undefined;
-  const told = new Set(apart(main.db).filter((n) => n.by === "read").map((n) => n.key)), jobs = new Set(s.jobs.flatMap((j) => j.who)), looked = new Set(s.looked), by = new Map(friends(main).map((f) => [f.key, f])), counts = !s.top || s.left !== undefined || s.again === true;
+  const told = new Set([...apart(main.db).filter((n) => n.by === "read").map((n) => n.key), ...hasImpressions(main.db)]), jobs = new Set(s.jobs.flatMap((j) => j.who)), looked = new Set(s.looked), by = new Map(friends(main).map((f) => [f.key, f])), counts = !s.top || s.left !== undefined || s.again === true;
   const all = (s.top ?? []).flatMap((who) => { const f = by.get(who); return f ? [{ who, done: f.at !== undefined }] : looked.has(who) || jobs.has(who) ? [{ who, done: looked.has(who) }] : []; }), done = all.filter((x) => x.done);
   const desk = main.others.find((d) => d.ref === app), me = desk?.plan()?.owner, open = counts || done.length < all.length, waits = now < (s.wait ?? 0), here = met(main, app).filter((m) => !m.no);
   const run = readNow(main), group = ofApp(main, app) ? studiedChat(main) : undefined, reads = run && appOf(run.key) === app ? run.name : group && here.find((m) => m.groups?.[group])?.groups?.[group];

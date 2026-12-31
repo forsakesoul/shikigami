@@ -10,6 +10,7 @@ import { sorter, type Asker, type Refusal } from "../confined.ts";
 import { CHAT_APPS, isChatApp, type ChatApp } from "../i18n.ts";
 import { systemDeps } from "../sessions/index.ts";
 import { Answers, on, sources, thing, type Question, type Sources } from "./assistant-answers.ts";
+import { setImpression } from "./lark/impression.ts";
 import { AppSession, PROTOCOL, type Deps } from "./lark/oncall-app.ts";
 import { touchBar } from "./lark/oncall-bar.ts";
 import type { Paused } from "./lark/oncall-controls.ts";
@@ -55,6 +56,8 @@ const COVERS = [
 const WHO = [/^(.+?)(?:这个人)?是谁$/, /^who(?:'s| is) (.+)$/i, /^(.+?)(?:さん|くん|ちゃん|様)?(?:は|って)(?:誰|だれ|どなた)(?:ですか|なの|だっけ)?$/, /^quién es (.+)$/i];
 const DID: [Day, RegExp][] = ([["today", "今天", "today", "今日", "hoy"], ["yesterday", "昨天", "yesterday", "昨日", "ayer"], ["week", "(?:这|本)(?:个?星期|周)", "this week", "今週", "esta semana"]] as const).map(([day, zh, en, ja, es]) =>
   [day, new RegExp("^(?:" + zh + "(?:你|都|帮我|替我|给我|一共)*(?:办|做|干)(?:了|过|成)*(?:些)?(?:什么|啥|哪些)(?:事情?)?(?:了)?|what did you (?:do|get done)(?: for me)? " + en + "|" + ja + "は?(?:何|なに)を?(?:した|しました|やった)(?:か|の)?|qué (?:hiciste|has hecho)(?: por mí)? " + es + ")$", "i")]);
+/** To be kept about somebody, if the rest begins with their name. */
+const NOTE = /^(?:(?:帮我|请)?(?:记一下|记下来?|记住|记着)|(?:please )?(?:note|remember)(?: that)?(?=[\s,:])|(?:メモして|覚えておいて|メモ)|(?:anota|apunta|recuerda)(?: que)?(?=[\s,:]))[\s,，:：、]*(.+)$/iu;
 /** Words that point at something said before: the AI finds out what. */
 const POINTS = /^(?:现在?|目前|目?|都|全部|整个|这个?|那个?|这边|那边|这里|那里|它们?|[他她你]们?|(?:这|那)(?:个|位)?(?:人|群)|it|he|she|they|them|him|her|that|this|you|everything|彼|彼女|それ|これ|él|ella|eso|esto)$/i;
 /** A name, and not the rest of a longer sentence. */
@@ -223,6 +226,8 @@ export class Assistant {
   }
 
   private async answer(e: Entry): Promise<Part[]> {
+    const note = NOTE.exec(trim(e.said))?.[1]?.trim();
+    if (note && !later(note)) try { const got = this.answers.note(note); if (got) return got; } catch { return [{ kind: "failed", why: "failed" }]; }
     const before = entries(this.desk, this.now()).filter((x) => x.at < e.at && e.at - x.at < LATELY_MS), list = this.list(before);
     const known = plain(e.said);
     if (known && "press" in known) return this.above(before, known.press);
@@ -338,6 +343,7 @@ export class Assistant {
     if (x.do === "undo") return put({ undo: (await this.undo(p)) ? "done" : "moved" });
     if (x.do === "pick") {
       const t = p.things![x.n! - 1]!;
+      if (p.act === "person" && p.recall) return put({ state: "yes", pick: x.n }, this.answers.noted(t, p.recall));
       return put({ state: "yes", pick: x.n }, p.act === "covered" || p.act === "person" ? await this.wanted({ ...this.answers.one(p.act, t), ...(p.want ? { want: p.want } : {}) }, said, p.of?.[0]) : await this.act(p.act as Act, t));
     }
     // The button beside "not covered" asks first where the page of chats does.
@@ -350,6 +356,7 @@ export class Assistant {
       return result.error === undefined && !result.ask;
     };
     const desk = t && this.desks.find((d) => d.app === t.app && d.holds(t.id)), paused = this.desks.some((d) => d.get<Paused | null>("paused"));
+    if (p.noted) { try { setImpression(this.desk, p.noted, "", this.now()); return true; } catch { return false; } }
     switch (p.act) {
       case "pause": return paused && ok("resume");
       case "resume": return !paused && ok("pause");

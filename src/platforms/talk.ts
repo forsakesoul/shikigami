@@ -25,7 +25,7 @@ export interface Part {
   /** Apps in which everybody is covered; of an answer, those it is about. */ apps?: ChatApp[]; /** Those that did not answer. */ silent?: ChatApp[]; paused?: true; /** Only drafts. */ trial?: true;
   why?: Refusal | "gone" | "failed" | "signin" | "trouble" | "early" | "weak"; detail?: string;
   /** Of state: covered, session, yours, stuck, held or off. Of app: unlinked, none, some or all. Of person: left. */ is?: string;
-  /** The session that answers, or somebody's team. */ by?: string; until?: string; text?: string; rows?: Row[]; day?: Day; /** Of a day: which one to open. */ ref?: string; /** Of page: which one. */ page?: Page;
+  /** The session that answers, or somebody's team. */ by?: string; until?: string; text?: string; /** Of person: what the user is to remember them by. Not for a phone. */ recall?: string; /** That was noted just now, by this ID. */ noted?: string; rows?: Row[]; day?: Day; /** Of a day: which one to open. */ ref?: string; /** Of page: which one. */ page?: Page;
   /** What is wanted of the chat that is looked for: its session on the screen, or something done there. */ want?: "open" | "work";
   /** Of state: a session can be shown, and whether it is to be, was, or could not. */ session?: true; open?: "want" | "done" | "no"; /** What a session can be opened for, and what it would read then. */ job?: string; reads?: "group" | "person";
   /** Of ask and pick. late: the user took too long. */
@@ -111,7 +111,7 @@ export const talkView = (desk: Desk, now: number, far = false, cards: readonly s
   ...(desk.get<string[] | null>(USED)?.length ? { used: desk.get<string[]>(USED)! } : {}),
   entries: entries(desk, now).map(({ since: _, press: _p, at, parts, steps, ...e }) => ({
     ...e, at: iso(at), ...(steps?.length ? { steps: steps.map((s) => ({ ...s, at: iso(s.at) })) } : {}),
-    parts: parts.map((p) => { const { fresh: _f, want: _w, ...x } = fitting(p.kind === "work" ? { ...p, ...work(p.job!) } : p, cards, lang); return far && x.rows ? { ...x, rows: x.rows.map(row) } : x; }),
+    parts: parts.map((p) => { const { fresh: _f, want: _w, recall, noted, ...x } = fitting(p.kind === "work" ? { ...p, ...work(p.job!) } : p, cards, lang), mine = far ? {} : { ...(recall ? { recall } : {}), ...(noted ? { noted: true } : {}) }; return far && x.rows ? { ...x, rows: x.rows.map(row) } : { ...x, ...mine }; }),
   })),
 });
 const iso = (at: number): string => new Date(at).toISOString();

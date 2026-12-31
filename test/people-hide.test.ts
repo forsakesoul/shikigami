@@ -4,6 +4,7 @@ import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { befriend, friend, personal } from "../src/platforms/lark/friends.ts";
 import { atWork } from "../src/platforms/lark/know.ts";
+import { addImpression } from "../src/platforms/lark/impression.ts";
 import { appOf, circleOf, hiddenApps, link, metBeside, metDirect, setApart } from "../src/platforms/lark/people.ts";
 import { People, peopleView, type Contact } from "../src/platforms/lark/people-view.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -25,7 +26,7 @@ const inGroup = (who: string, name: string, ...days: string[]) => metBeside(desk
 test("an app that is hidden takes its people off the page, and back they are as they were", () => {
   inGroup("telegram:1", "白鹭", day(1));
   metDirect(desk, { who: "telegram:2", name: "江野", last: now, days: [day(1)] }, "telegram:2");
-  setApart(desk, "telegram:2", "江野", "about", "一起下棋", now);
+  addImpression(desk, "telegram:2", "江野", "一起下棋", now);
   // Of the same name elsewhere: a question that goes too.
   contacts.push({ key: "wechat:wx_jy", app: "wechat", name: "江野" });
   expect(view().asks).toHaveLength(1);
