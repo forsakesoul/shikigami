@@ -78,7 +78,7 @@ dws 还在共创阶段，要先由组织管理员开通命令行权限。在 App
 1. 你自己：在企业微信的消息通知设置里，关掉「仅在企业微信中接收消息」。
 2. 企业管理员：在管理后台的微信插件设置里，允许成员在微信里收聊天消息。只开提醒的话，读不到正文。
 
-在 Mac App 的「设置 > 聊天软件 > 企业微信」里打开。页面上列出等你回的消息，每条带一份草稿，可以改。点「复制并打开企业微信」，粘贴后自己发。也可以用命令行：
+在 Mac App 的「设置 > 连接 > 企业微信」里打开。页面上列出等你回的消息，每条带一份草稿，可以改。点「复制并打开企业微信」，粘贴后自己发。也可以用命令行：
 
 ```sh
 shikigami wecom on                     # off 会停掉，并删掉这里存的消息
@@ -101,7 +101,7 @@ shikigami wecom done 1
 
 Slack 用你本人的身份：适配层用用户 token，消息以你的名义发出，别人回复时唤醒你的会话。[值班](oncall.zh-CN.md#slack)可以接管私聊，允许的话也接频道里 @ 你的，目前是试用。
 
-在 Mac App 的「设置 > 聊天软件」里点 Slack 的「连接」，或者运行 `shikigami slack connect`。这套连接还没有用真实工作区试过，用下来怎么样请到 issue 里说一声。
+在 Mac App 的「设置 > 连接」里点 Slack 的「连接」，或者运行 `shikigami slack connect`。这套连接还没有用真实工作区试过，用下来怎么样请到 issue 里说一声。
 
 1. 看完这个应用能做什么，点继续。第一次会从 Slack 官方下载 Slack 自己的命令行（[slack-cli](https://github.com/slackapi/slack-cli)）并校验。它放在 `~/.shikigami/tools`，不进你的 PATH，不碰你自己装的 Slack 命令行，也不上报使用统计。
 2. 点按钮，会复制一条命令并打开 Slack。随便找个聊天粘贴发送，别人看不到。
@@ -138,7 +138,7 @@ Telegram 用你本人的账号，通过 [GramJS](https://github.com/gram-js/gram
 - **登录文件等于你的整个账号。** 存在 `~/.config/shikigami/telegram.json`，权限 600，不打印，不进日志。谁拿到它，就能读写你账号里的一切。在 Telegram → 设置 → 设备 里可以结束它。
 - **还没有人用真实账号试过。**
 
-在 Mac App 的「设置 > 聊天软件」里点 Telegram 的「连接」。不用敲命令，也不用输手机号和登录验证码：
+在 Mac App 的「设置 > 连接」里点 Telegram 的「连接」。不用敲命令，也不用输手机号和登录验证码：
 
 1. 看完说明，点同意。
 2. 申请自己的 `api_id` 和 `api_hash`，只做一次。窗口一次只说一步，每步有个按钮打开网页：登录 <https://my.telegram.org>、填表、复制两个值。你从窗口打开过网页以后，在最后这一步开着的时候，App 会看你复制了什么，认出这两样就自动填好，别的不留。自己输入也行。表格只弹出 ERROR 时，有人换个网络或关掉 VPN 就好了，Telegram 不说原因。
@@ -166,7 +166,7 @@ Telegram 用你本人的账号，通过 [GramJS](https://github.com/gram-js/gram
 
 除了接管你自己的账号，还可以让一个 Telegram 机器人进群当前台：有人找它，AI 就写一份草稿。默认由你在 App 的「群前台」点发送才发出去，也可以选常见问题直接回。两样各连各的，可以同时用。这是试用功能，还没有用真实的群试过。
 
-在 Mac App 的「设置 > 聊天软件」里，点「Telegram 群机器人」旁边的「连接」，跟着窗口做两步：
+在 Mac App 的「设置 > 连接」里，点「Telegram 群机器人」旁边的「连接」，跟着窗口做两步：
 
 1. 打开 BotFather，发 `/newbot` 新建一个机器人，复制 token。窗口会自动填好。别用其他程序正在用的机器人。
 2. 把机器人加进群，设成管理员，窗口认出群名后点确认。它用不上任何管理权限，可以全部关掉。
@@ -217,7 +217,7 @@ Telegram 用你本人的账号，通过 [GramJS](https://github.com/gram-js/gram
 
 **WhatsApp 不允许非官方客户端，你的账号有可能被限制或封禁**，见 [WhatsApp 的说明](https://faq.whatsapp.com/1217634902127718)。连接前会先讲明这一点，你同意才连。
 
-1. 在 Mac App 的「设置 > 聊天软件」里点 WhatsApp 的「连接」，或者在你自己的终端里运行 `shikigami whatsapp connect`。看完风险说明，同意。
+1. 在 Mac App 的「设置 > 连接」里点 WhatsApp 的「连接」，或者在你自己的终端里运行 `shikigami whatsapp connect`。看完风险说明，同意。
 2. 没有 wacli 时，式神从它的 GitHub Release 下载固定版本（0.31.0），校验值对得上才用。也可以先 `brew install openclaw/tap/wacli`。macOS 要 15 或更新，Linux 要 x64 或 arm64，Windows 要 x64。
 3. 在手机上打开 设置 > 已关联的设备 > 关联设备，扫码。码隔一会儿会换，窗口里总是最新的。
 

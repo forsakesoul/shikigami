@@ -778,6 +778,11 @@ type Snapshot struct {
 	Receive  *Receive
 	Learning Learning
 
+	// Aside are the connections whose page the user does not want: mail, douyin,
+	// wecom and front. It is nil when shikigami is too old to keep that, and on a
+	// phone.
+	Aside []string
+
 	// Mail is nil when shikigami is too old to say.
 	Mail *Mailbox
 	// Douyin is nil when shikigami is too old to say.
@@ -996,6 +1001,9 @@ const (
 	// opened again, and Unskip takes that back. The app does both itself.
 	Skip   Verb = "skip"
 	Unskip Verb = "unskip"
+	// PutAside takes the page of a connection, the ID, out of the sidebar, or puts
+	// it back: Text is on or off.
+	PutAside Verb = "cn-aside"
 
 	Pause      Verb = "pause"
 	Resume     Verb = "resume"

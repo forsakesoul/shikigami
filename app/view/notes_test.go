@@ -19,14 +19,28 @@ func (b *bench) noted(x *desk.Notes) {
 	b.alter(func(s *desk.Snapshot) { s.Notes = x })
 }
 
+// startNotes begins them where everything is connected, and goes to their page.
+func (b *bench) startNotes() {
+	b.Helper()
+	w := b.m.T
+	b.m.Go(pageSettings)
+	b.settle()
+	b.has(w.Fit.Notes)
+	b.click(w.Notes.Start + " " + w.Notes.Title)
+	b.click(w.Ask[desk.NotesStart].Yes)
+	b.m.Go(pageMemory)
+	b.settle()
+}
+
 // From nothing to synced, each step with a press and a yes.
 func TestNotesFromNothing(t *testing.T) {
 	b := open(t, demo.Empty, pageMemory)
 	w := b.m.T
 	n := w.Notes
-	b.has(n.Lead, n.LeadSub)
-	b.click(n.Start + " " + n.Title)
-	b.click(w.Ask[desk.NotesStart].Yes)
+	if b.tt.HasText(n.Lead) {
+		t.Error("the page of memory shows notes that are not in use")
+	}
+	b.startNotes()
 	b.has(n.Here, n.Alone, n.AloneSub)
 	b.click(n.Connect)
 	b.has(n.Pick, "demo/website", n.EmptyRepo)
