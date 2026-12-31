@@ -21,7 +21,7 @@ export function kindOf(error: string): RunTrouble {
   if (/missing environment variable|environment variable.{0,80}(?:not set|not found|is missing|is required)|no api.?key (?:found|provided|configured)|api.?key.{0,20}(?:is missing|is required|not set)/i.test(error)) return "key";
   if (/unsupported_country|country, region, or territory/i.test(error)) return "net";
   if (/usage.?limit|quota|insufficient_|rate.?limit|too many requests|hit your .{0,30}limit|credit balance|free.?limit|"?status"?:\s*429/i.test(error)) return "quota";
-  if (/model_not_found|model.{0,120}not found|model.{0,80}(?:not supported|(?:does|may) not exist|not available|no access)/i.test(error)) return "model";
+  if (/invalid model selection|model_not_found|model.{0,120}not found|model.{0,80}(?:not supported|(?:does|may) not exist|not available|no access)/i.test(error)) return "model";
   if (/unauthori[sz]ed|"?status"?:\s*401|not logged in|authentication|provider\.auth|please run \/login|log ?in again|refresh.?token|invalid.{0,20}(?:token|api.?key)/i.test(error)) return "signin";
   if (/error sending request|stream disconnected|connection (?:refused|reset|closed|error|timed out)|connect(?:ion)? (?:error|timeout)|could not (?:resolve|connect)|failed to (?:connect|lookup)|dns error|ECONN\w+|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|network.{0,20}(?:error|unreachable)|unable to connect|fetch failed|proxy.{0,40}(?:error|refused|407|authentication)|certificate/i.test(error)) return "net";
   return "failed";

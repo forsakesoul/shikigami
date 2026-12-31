@@ -252,3 +252,22 @@ func TestAIShots(t *testing.T) {
 		shoot(t, filepath.Join(dir, x.name+".png"), b.tt.Image())
 	}
 }
+
+func TestChooseAntigravityWithoutModel(t *testing.T) {
+	b := open(t, demo.Normal, pageHome)
+	b.alter(func(x *desk.Snapshot) {
+		x.AI.Found = append(x.AI.Found, desk.FoundAI{ID: "agy", Name: "Antigravity CLI", Ready: true})
+	})
+	pick := ui.NewSignal(picked{id: "claude"})
+	b.tt.Close()
+	b.tt = ui.NewTester(func() { b.m.chooser(pick) }, 900, 900)
+	b.settle()
+	b.click("Antigravity CLI")
+	if x := pick.Peek(); x.id != "agy" || x.model != "" {
+		t.Errorf("unexpected choice %+v", x)
+	}
+	b.click("Claude Code")
+	if x := pick.Peek(); x.id != "claude" || x.model != "" {
+		t.Errorf("stale model %+v", x)
+	}
+}

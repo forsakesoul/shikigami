@@ -55,6 +55,7 @@ Shikigami runs on your own computer and writes with the **Claude Code** or **Cod
 ## Quick start
 
 You need [Claude Code](https://code.claude.com/docs) or [Codex](https://developers.openai.com/codex), signed in.
+On Mac you can also [choose Antigravity CLI (agy) for drafts](docs/oncall.md#agy).
 
 **Mac** (macOS 13 or later), in Terminal:
 

@@ -55,6 +55,7 @@
 ## 快速开始
 
 先装好并登录 [Claude Code](https://code.claude.com/docs) 或 [Codex](https://developers.openai.com/codex)。
+Mac 上也可以[选择 Antigravity CLI（agy）来写草稿](docs/oncall.zh-CN.md#agy)。
 
 **Mac**（macOS 13 以上），在终端里运行：
 
