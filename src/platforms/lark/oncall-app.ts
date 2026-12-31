@@ -34,6 +34,7 @@ import { handoverAct, handoverView } from "./handover.ts";
 import { leaveView } from "./leave-back.ts";
 import { leaveAct, leavePage } from "./leave-app.ts";
 import { answerAsking, askingChats, dropAsking } from "./asked-of-me.ts";
+import { askTry, endTry, startTry, tryNow, tryView } from "../try-one.ts";
 import { answersNow, answerView, askAnswer, dropAnswer, goAnswer, pressAnswer, shutFor, UNDO_MS, undoAnswer } from "../answer.ts";
 import { dropWaiting, waitingView, waitOf, wantWaiting } from "../waiting.ts";
 import { LastSaid, type Wanted } from "../last-said.ts";
@@ -123,7 +124,7 @@ const ACTING = ["mv-host", "mv-thing", "mv-now", "mv-no", "pause", "resume", "al
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "fu-move", "fu-skip", "fu-cancel", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
   "fd-cover", "fd-uncover", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-heard", "pp-skip", "all-learn", "all-stop", "all-forget", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "bk-back", "bk-save", "bk-open", "pa-on", "pa-off", "wx-seen", "up-seen", "tr-open", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "tk-say", "tk-pick", "tk-yes", "tk-no", "tk-undo", "tk-again"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-heard", "pp-skip", "all-learn", "all-stop", "all-forget", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "bk-back", "bk-save", "bk-open", "pa-on", "pa-off", "wx-seen", "up-seen", "tr-open", "tr-one", "tr-next", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "tk-say", "tk-pick", "tk-yes", "tk-no", "tk-undo", "tk-again"] as const;
 type Standing = { app: string; state: string; how?: string };
 type Standings = Standing[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
@@ -363,6 +364,7 @@ export class AppSession {
   private step(to: string): undefined {
     if (!this.first() || !["extras", "app", "ai", "chats", "done", ""].includes(to)) throw new Refused("gone");
     this.desk.set("first-use", to || null);
+    if (to === "done") startTry(this.desk, this.deps.now()); else endTry(this.desk);
     this.changed();
     return undefined;
   }
@@ -422,7 +424,7 @@ export class AppSession {
   private beatFor = "";
   /** Every PUSH_MS: whether the app gets a new snapshot. Mostly nothing changed, and to find that out is all the work: so not every time, and seldom while nobody looks. A new request, a fault or a pause goes out at once. */
   beat(): void {
-    const now = this.deps.now(), what = this.fault() + !!this.desk.get("paused") + openAsks(this.desk).map((a) => " " + a.id + (a.later ?? "")).join("") + this.desks.map((d) => answersNow(d, now)).join();
+    const now = this.deps.now(), what = this.fault() + !!this.desk.get("paused") + openAsks(this.desk).map((a) => " " + a.id + (a.later ?? "")).join("") + this.desks.map((d) => answersNow(d, now)).join() + tryNow(this.desk, now);
     if (this.front) wantWaiting(this.desk, now);
     if (what === this.beatFor && now >= this.beatAt && now - this.beatAt < (this.front ? FRONT_MS : BEHIND_MS)) return;
     this.beatAt = now;
@@ -838,6 +840,11 @@ export class AppSession {
       if (verb === "bd-done") { if (!finish(this.desk, wish.id)) throw new Refused("gone"); this.changed(); return undefined; }
       if (verb === "dd-done" || verb === "dd-open") { if (!this.deps.daily?.mark(wish.id, verb === "dd-done")) throw new Refused("gone"); this.changed(); return undefined; }
       if (verb.startsWith("mm-")) return this.remembered(verb, wish.id, wish.tag, verb === "mm-cut" ? text(a.text, 400) : text(a.text));
+      if (verb === "tr-one" || verb === "tr-next") {
+        if (this.first() !== "done" || !(verb === "tr-one" ? askTry(this.desk, this.deps.now()) : startTry(this.desk, this.deps.now(), true))) throw new Refused("gone");
+        this.changed();
+        return undefined;
+      }
       if (verb === "tr-open") return this.confirmFolder();
       if (verb === "up-seen") { readLate(version); this.changed(); return undefined; }
       if (verb === "wx-seen") { this.desk.set(WECHAT_NEWS, this.deps.now()); this.changed(); return undefined; }
@@ -1797,7 +1804,7 @@ export class AppSession {
       weChatReady: wechat !== undefined, weChatAll: wechat !== undefined && (wechat.plan().allSince > 0 || wechat.get<Paused | null>("paused")?.all === true),
       // While one app sends for real, this must not claim that nothing goes out.
       trial: busy.length > 0 ? busy.every((d) => d.trial()) : (lark.plan() ? lark : this.desks[0] ?? lark).trial(),
-      apps: this.apps(), ...(this.withPeople && this.first() ? { first: this.first() } : {}),
+      apps: this.apps(), ...(this.withPeople && this.first() ? { first: this.first(), ...(this.first() === "done" ? { try: tryView(this.desk, this.deps.now()) } : {}) } : {}),
       asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), ...(this.withPeople && yesAtOnce(a) ? { once: true } : {}), ...(this.withPeople && a.final ? { final: a.final } : {}), canOpen: this.canOpen(a.owner, tabs),
         ...(a.message_for ? { to: this.shown({ name: a.message_for.title ?? this.nameOf(lark, a.message_for.chat) }).name, ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.request(a, this.message(a)) } : { text: a.calm ? a.text : this.request(a, a.reply ? firstLine(a.text) : a.text) }) })),
       ...(this.withPeople && this.deps.outcomes ? { runs: this.deps.outcomes(agreedRuns(lark, this.deps.now())) } : {}),

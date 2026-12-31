@@ -264,6 +264,7 @@ func (m *Model) stepDone() {
 		}
 		return t.DoneLive
 	})
+	m.tryOne()
 	ui.Column().Style(card).Children(func() {
 		item(icons.Hand, toneAccent, t.Speak, t.SpeakSub)
 		line()

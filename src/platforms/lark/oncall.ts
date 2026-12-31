@@ -271,6 +271,8 @@ const unseen = (s: WakeState, chat: string, id: string): boolean => {
   return s.orphans?.[chat]?.items.some((x) => x.id === id) === true || (sole?.gone !== undefined && sole.waiting?.some((x) => x.id === id) === true);
 };
 
+/** Whoever wrote the made-up message of a first draft. */
+const NOBODY: Target = { chat: "try-one", scope: "person", name: "", since: 0 };
 export class Desk {
   db: Database;
   stopping = false;
@@ -1112,21 +1114,43 @@ export class Desk {
   async beginDraft(t: Target): Promise<{ run?: string; upTo: string } | undefined> {
     const p = this.plan(), { messages, theirs } = await this.waitsIn(p, t), run = randomUUID();
     if (theirs.length === 0) return undefined;
-    const upTo = messages[0]!.message_id!;
-    const said = this.material(theirs.slice(0, 20)), writers = new Set(theirs.map((x) => x.sender?.id ?? "")), earlier = await this.earlier(p, t, theirs);
-    await lookUp(this, t, said, writers);
-    const prompt = "The owner asked for this draft. They read it, change it and decide themselves whether it goes out. Write the answer they would most likely give. Where it takes a decision, a time or a fact that is not known here, use null and say in \"why\" what they have to add.\n" +
-      this.prompt(t, said, earlier, false, writers, { text: "", mark: "" }, draftVoice(said + earlier, voiceOf()));
+    const upTo = messages[0]!.message_id!, prompt = await this.askedFor(t, theirs, await this.earlier(p, t, theirs));
     try { return this.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--for", "reply", "--run-id", run, "--", prompt).id === run ? { run, upTo } : { upTo }; } catch { return { upTo }; }
   }
+  private async askedFor(t: Target, theirs: LarkMessage[], earlier: string): Promise<string> {
+    const said = this.material(theirs.slice(0, 20)), writers = new Set(theirs.map((x) => x.sender?.id ?? ""));
+    await lookUp(this, t, said, writers);
+    return "The owner asked for this draft. They read it, change it and decide themselves whether it goes out. Write the answer they would most likely give. Where it takes a decision, a time or a fact that is not known here, use null and say in \"why\" what they have to add.\n" +
+      this.prompt(t, said, earlier, false, writers, { text: "", mark: "" }, draftVoice(said + earlier, voiceOf()));
+  }
+  /** A chat up to one message, as it was before anybody answered that one. */
+  private async upTo(t: Target, message: string): Promise<LarkMessage[]> {
+    const { messages } = await this.api.read({ ...t, since: now() - 7 * 86_400_000 }, true), at = messages.findIndex((x) => x.message_id === message);
+    if (at < 0) throw Error("Message gone");
+    return messages.slice(at);
+  }
+  /** Begins a draft that is only shown (../try-one.ts), by the same rules. Without a target the message is made up, and no chat is read. */
+  async beginTry(t: Target | undefined, message: string, text: string): Promise<string> {
+    const run = randomUUID(), p = this.plan();
+    let prompt: string;
+    if (t) {
+      const messages = await this.upTo(t, message), own = messages.findIndex((x) => x.sender?.id === p.owner), theirs = own < 0 ? messages : messages.slice(0, own);
+      prompt = await this.askedFor(t, theirs, await this.earlier(p, t, theirs));
+    } else prompt = await this.askedFor(NOBODY, [{ message_id: "made", msg_type: "text", content: text } as LarkMessage], "");
+    if (this.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--for", "reply", "--run-id", run, "--", prompt).id !== run) throw Error("No draft");
+    return run;
+  }
+  async takeTry(t: Target | undefined, message: string, run: string): Promise<{ text: string | null; why: string } | undefined> {
+    return this.takeDraft(t ?? NOBODY, run, () => (t ? this.upTo(t, message) : Promise.resolve([])));
+  }
   /** The draft, once it is written. A null text says why there is none. */
-  async takeDraft(t: Target, run: string): Promise<{ text: string | null; why: string } | undefined> {
+  async takeDraft(t: Target, run: string, read = async () => (await this.api.read(t, true)).messages): Promise<{ text: string | null; why: string } | undefined> {
     const result = this.agent("result", run), outcome = draftState(result, run);
     if (outcome === "wait") return undefined;
     if (outcome === "review") throw Error("No draft");
     const { reply, why } = JSON.parse(result.reply) as { reply?: unknown; why?: unknown }, p = this.plan(), none = { text: null, why: typeof why === "string" ? why.slice(0, 200) : "" };
     if (typeof reply !== "string" || reply.trim() === "" || deniesAi(reply)) return none;
-    const { messages } = await this.api.read(t, true), text = this.proper(t, reply, messages.map((x) => (x.sender?.id === p.owner ? undefined : x.sender?.id)));
+    const messages = await read(), text = this.proper(t, reply, messages.map((x) => (x.sender?.id === p.owner ? undefined : x.sender?.id)));
     return (await this.astray(p, t, text, messages)) ? none : { text, why: "" };
   }
   /** Sends what the user wrote or agreed to, after the same checks as every answer. `upTo`: the last message they had read. */
@@ -1861,6 +1885,7 @@ export class Desk {
   }
   /** What was said before the new messages, by whom. Without it the draft only sees what came after the hand-over. */
   private async earlier(p: Plan, t: Target, fresh: LarkMessage[]): Promise<string> {
+    if (t === NOBODY) return "";
     try {
       const { messages } = await this.api.read({ ...t, since: now() - EARLIER_MS }, true);
       const skip = new Set(fresh.map((x) => x.message_id)), at = messages.findIndex((x) => x.message_id === fresh.at(-1)?.message_id);
