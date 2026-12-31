@@ -20,15 +20,15 @@ func midnightOf(t time.Time) time.Time {
 }
 
 // followed is what is to be asked still, or what was asked, the earliest first.
-func (m *Model) followed(over bool) []desk.Follow {
-	l := slices.DeleteFunc(slices.Clone(m.snap.Get().Follow), func(f desk.Follow) bool { return (f.State == "done") != over })
+func (m *Model) followed(over bool, which func(desk.Follow) bool) []desk.Follow {
+	l := slices.DeleteFunc(slices.Clone(m.snap.Get().Follow), func(f desk.Follow) bool { return (f.State == "done") != over || !which(f) })
 	slices.SortStableFunc(l, func(a, b desk.Follow) int { return a.Due.Compare(b.Due) })
 	return l
 }
 
-// follows is whom Shikigami asks what and when, day by day, and what came of
-// it. With hint, an empty list says how one gets there.
-func (m *Model) follows(hint bool) {
+// follows is a list of whom Shikigami asks what and when, day by day, and what
+// came of it.
+func (m *Model) follows(title string, which func(desk.Follow) bool) {
 	t := m.T.Follow
 	// What is late, or still waits for an answer, stands under today.
 	day := func(f desk.Follow) time.Time {
@@ -39,7 +39,7 @@ func (m *Model) follows(hint bool) {
 		}
 	}
 	days := func() (out []time.Time) {
-		for _, f := range m.followed(false) {
+		for _, f := range m.followed(false, which) {
 			if d := day(f); !slices.Contains(out, d) {
 				out = append(out, d)
 			}
@@ -63,24 +63,18 @@ func (m *Model) follows(hint bool) {
 			m.askRow(f)
 		})
 	}
-	some := func() bool { return len(m.snap.Get().Follow) > 0 }
-	ui.Show(func() bool { return some() || hint && m.snap.Get().Follow != nil }, func() {
-		section(t.Title, func() {
-			ui.Show(func() bool { return !some() }, func() {
-				ui.Row().Style(row).Children(func() {
-					glyph(icons.Clock, toneQuiet, 32)
-					ui.Text(t.Hint).Style(small, s.Grow(1), s.MinWidth(0))
-				})
-			})
+	some := func() bool { return len(m.followed(false, which))+len(m.followed(true, which)) > 0 }
+	ui.Show(some, func() {
+		section(title, func() {
 			ui.For(days, func(d time.Time) string { return d.Format(time.DateOnly) }, func(d time.Time) {
 				between(func() bool { l := days(); return len(l) == 0 || l[0].Equal(d) })
 				list(func() string { return name(d) }, func() []desk.Follow {
-					return slices.DeleteFunc(m.followed(false), func(f desk.Follow) bool { return !day(f).Equal(d) })
+					return slices.DeleteFunc(m.followed(false, which), func(f desk.Follow) bool { return !day(f).Equal(d) })
 				})
 			})
-			ui.Show(func() bool { return len(m.followed(true)) > 0 }, func() {
-				between(func() bool { return len(m.followed(false)) == 0 })
-				list(func() string { return t.Ended }, func() []desk.Follow { return m.followed(true) })
+			ui.Show(func() bool { return len(m.followed(true, which)) > 0 }, func() {
+				between(func() bool { return len(m.followed(false, which)) == 0 })
+				list(func() string { return t.Ended }, func() []desk.Follow { return m.followed(true, which) })
 			})
 		})
 	})
@@ -170,7 +164,7 @@ func (m *Model) otherTimes(menu *ui.Menu, f desk.Follow, write func()) {
 		if at, err := time.ParseInLocation("2006-01-02 15:04", x, time.Local); err == nil {
 			label = m.when(desk.When{At: at})
 		}
-		menu.Item(label).OnClick(func() { m.Do(desk.Action{Do: desk.FollowMove, ID: f.ID, Name: f.Name, Text: x}) })
+		menu.Item(label).OnClick(func() { m.moveTo(f, x) })
 	}
 	menu.Item(t.Other).OnClick(write)
 	if f.CanSkip {
@@ -185,7 +179,7 @@ func (m *Model) writeTime(f desk.Follow, shut func()) {
 	t, v := m.T.Follow, ui.NewSignal("")
 	send := func() {
 		if x := strings.TrimSpace(v.Peek()); x != "" {
-			m.Do(desk.Action{Do: desk.FollowMove, ID: f.ID, Name: f.Name, Text: x})
+			m.moveTo(f, x)
 		}
 	}
 	ui.Row().Style(s.Gap(6), s.Margin(6, 0, 0, 0), s.Align(s.Center)).Children(func() {

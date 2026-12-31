@@ -34,22 +34,25 @@ func (m *Model) when(w desk.When) string {
 	return ""
 }
 
-// planned is the page of what has a time: what Shikigami asks whom, who is busy
-// or on leave, and the dates found in messages.
+// planned is the page of what has a time: the days with the user's own
+// calendar and what Shikigami asks whom, and below them leaves and the dates
+// found in messages.
 func (m *Model) planned() {
 	t := m.T.Dates
-	column(t.Title, func() {
+	m.agendaBar(func() {
 		ui.Show(func() bool { return m.snap.Get().Dates != nil && (m.datesOpen.Get() || !m.datesNeed()) }, func() {
 			iconButton(icons.Settings, dotted(t.Title, m.T.Settings), func() { m.datesOpen.Set(!m.datesOpen.Peek()) })
 		})
 	})
-	sheet(func() {
-		ui.Show(func() bool { return m.snap.Get().Dates != nil && m.datesOpen.Get() }, m.datesSet)
-		m.follows(true)
-		m.besides()
-		ui.Show(func() bool { return m.snap.Get().Absent != nil }, m.onLeaves)
-		ui.Show(func() bool { return m.snap.Get().Dates != nil && !m.datesOpen.Get() && m.datesNeed() }, m.datesSet)
-		ui.Show(func() bool { return m.snap.Get().Dates != nil }, m.found)
+	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.MaxWidth(agendaWide), s.AlignSelf(s.Center), s.Padding(4, 24, 40, 24), s.Gap(28)).Children(func() {
+			ui.Show(func() bool { return m.snap.Get().Dates != nil && m.datesOpen.Get() }, m.datesSet)
+			ui.Column().Style(s.Gap(10), s.NoShrink(true)).Children(m.agendaCard)
+			m.follows(m.T.Agenda.Else, m.elsewhere)
+			ui.Show(func() bool { return m.snap.Get().Dates != nil && !m.datesOpen.Get() && m.datesNeed() }, m.datesSet)
+			ui.Show(func() bool { return m.snap.Get().Dates != nil }, m.found)
+			ui.Show(func() bool { return m.snap.Get().Absent != nil }, m.onLeaves)
+		})
 	})
 }
 

@@ -38,7 +38,7 @@ import { MAX_SAID, press, say as sayTo, talkView, type Press } from "../talk.ts"
 import { LETTERS } from "../../choices.ts";
 import { Phones, sessionAsks } from "./oncall-phone.ts";
 import { finish, lines, waits, type Seen } from "./board.ts";
-import { cancel, clockText, everyText, halted, move, otherTimes, skip, words as followWords } from "./followup.ts";
+import { cancel, clockText, everyText, type Followed, halted, move, otherTimes, skip, words as followWords } from "./followup.ts";
 import { who } from "../../live.ts";
 import { roster } from "./oncall-absent.ts";
 import { forApp, hasId, unnamed } from "./no-ids.ts";
@@ -66,6 +66,7 @@ import { leftIn } from "./left.ts";
 import { People, peopleView, type Contact } from "./people-view.ts";
 import { appOf, keyOf } from "./people.ts";
 import { BESIDE, today } from "./free.ts";
+import { agenda } from "./agenda.ts";
 import { larkSetup } from "./lark-setup.ts";
 import { opening, without } from "../../mark.ts";
 import { shownMarks } from "./mark.ts";
@@ -146,6 +147,8 @@ export interface MailRound {
 /** Dates found in messages, for the first page. Handed in like the accounts. */
 export interface DatesPage {
   view(): object | undefined;
+  /** What was agreed for this time, and the calendar of the chat app that it is written to. */
+  within?(from: number, to: number): { plans: { title: string; at?: string; day?: string; yours: boolean; invited?: boolean }[]; book?: string };
   /** apps: those that are connected. */
   act(verb: string, id: string, text: string, locale: Locale, apps?: ChatApp[]): ReturnType<Accounts["act"]>;
 }
@@ -431,6 +434,7 @@ export class AppSession {
           return { id, ok: got };
         }
         case "free": return { id, ok: await this.calendars(m.ids, m.keep === true) };
+        case "agenda": return { id, ok: await this.agenda(m) };
         case "memory": {
           const memory = this.deps.memory;
           if (!memory || !this.withPeople) throw new Refused("unknown");
@@ -924,17 +928,32 @@ export class AppSession {
   /** The day of these people beside each other. Without any: of those the user chose, or else of those they talk to most at work and whose calendar tells something. */
   private async calendars(ids: unknown, keep: boolean) {
     if (!this.withPeople) throw new Refused("unknown");
-    const l = this.lang(), now = this.deps.now(), all = peopleView(this.desk, this.known(), now, this.locale).people as { id: string; name: string; left?: string; talk?: { ring: number }; accounts: { key: string; name: string }[] }[];
-    const calendar = (k: string) => ["lark", "dingtalk", "slack"].includes(appOf(k)), of = (x: string) => all.find((p) => p.id === x || p.accounts.some((a) => a.key === x));
+    const l = this.lang(), now = this.deps.now();
     const asked = Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string").slice(0, BESIDE) : [];
     if (keep) { await this.allowed(); this.desk.set("freeWith", asked); }
-    const chosen = asked.length > 0 || keep ? asked : this.desk.get<string[] | null>("freeWith") ?? undefined;
-    const list = chosen ? chosen.flatMap((x) => of(x) ?? []) : all.filter((p) => !p.left && (p.talk?.ring ?? 3) < 3 && p.accounts.some((a) => calendar(a.key))).slice(0, 2 * BESIDE + 2);
+    const { chosen, people: list } = this.beside(asked.length > 0 || keep ? asked : undefined);
     const me = this.desk.plan()?.owner as string | undefined, beside = !Array.isArray(ids) || ids.length === 0 || keep;
-    const people = await Promise.all([...(beside && me ? [{ id: "me", name: "", key: me }] : []), ...list.map((p) => ({ id: p.id, name: p.name, key: (p.accounts.find((a) => calendar(a.key)) ?? p.accounts[0]!).key }))]
-      .map(async ({ key, ...p }) => ({ ...p, ...(await today(this.desk, key, p.name, l, now)) })));
+    const people = await Promise.all([...(beside && me ? [{ id: "me", name: "", key: me }] : []), ...list].map(async ({ key, ...p }) => ({ ...p, ...(await today(this.desk, key, p.name, l, now)) })));
     // Many keep no calendar. Nobody asked for those, so they take no place.
     return { people: chosen ? people : people.filter((p) => p.id === "me" || (p.state !== "blank" && p.state !== "unseen")).slice(0, BESIDE + 1) };
+  }
+  /** A few days as the app draws them. ids: whose calendar comes along, "*" for all that stand beside the user's. keep: these stand there from now on. */
+  private async agenda(m: Record<string, unknown>): Promise<object> {
+    if (!this.withPeople) throw new Refused("unknown");
+    const from = text(m.from, 10), days = m.days === 1 ? 1 : 7, now = this.deps.now();
+    if (!/^\d{4}-\d\d-\d\d$/.test(from) || Number.isNaN(Date.parse(from))) throw new Refused("unknown");
+    const list = (x: unknown) => (Array.isArray(x) ? x.filter((y): y is string => typeof y === "string").slice(0, BESIDE) : []);
+    if (m.keep !== undefined) { await this.allowed(); this.desk.set("freeWith", list(m.keep)); }
+    const ids = list(m.ids), { chosen, people } = this.beside(undefined), all = ids.includes("*");
+    const got = await agenda(this.desk, { from, days, with: all ? people : this.beside(ids).people, chosen: chosen || !all, dates: this.deps.dates, followed: (d, rows) => this.followRows(d, rows), desks: this.desks.filter(this.shows), now }) as { people: object[] };
+    return { ...got, people: got.people.slice(0, BESIDE), circle: people.slice(0, BESIDE).map((p) => ({ id: p.id, name: p.name })) };
+  }
+  /** Those people, or else whom the user chose to see beside their own day, or whom they talk to most at work. */
+  private beside(ids: string[] | undefined): { chosen: boolean; people: { id: string; name: string; key: string }[] } {
+    const all = peopleView(this.desk, this.known(), this.deps.now(), this.locale).people as { id: string; name: string; left?: string; talk?: { ring: number }; accounts: { key: string; name: string }[] }[];
+    const calendar = (k: string) => ["lark", "dingtalk", "slack"].includes(appOf(k)), chosen = ids ?? this.desk.get<string[] | null>("freeWith") ?? undefined;
+    const list = chosen ? chosen.flatMap((x) => all.find((p) => p.id === x || p.accounts.some((a) => a.key === x)) ?? []) : all.filter((p) => !p.left && (p.talk?.ring ?? 3) < 3 && p.accounts.some((a) => calendar(a.key))).slice(0, 2 * BESIDE + 2);
+    return { chosen: chosen !== undefined, people: list.map((p) => ({ id: p.id, name: p.name, key: (p.accounts.find((a) => calendar(a.key)) ?? p.accounts[0]!).key })) };
   }
   private async allowed(): Promise<void> { if (!(await this.deps.mayAct())) throw new Refused("readonly"); }
 
@@ -1074,16 +1093,14 @@ export class AppSession {
     return this.settle(await this.deps.dates.act(verb, id, words, this.locale ?? localeOf(this.desk.get("locale")), this.desks.filter((d) => d.plan()).map((d) => d.app)));
   }
   /** What is to be asked at a time, in every chat app. The reasons are in the app's language; the rest it says itself. */
-  private follows() {
-    const l = this.locale ?? localeOf(this.desk.get("locale")), now = this.deps.now();
-    return this.desks.filter(this.shows).flatMap((d) => {
-      const off = halted(d, this.desk);
-      return this.statusOf(d).followups.list.map((f) => {
-        const who = f.scope === "person" ? this.whoIn(d, f.chat) : undefined;
-        return { id: d.ref + ":" + f.id, app: d.app, chat: f.chat, name: f.name, scope: f.scope === "person" ? "person" : "group", ...(this.withPeople && who ? { who } : {}), what: f.wish, state: f.state, halted: off,
-          due: iso(f.due), before: iso(f.before), then: iso(f.then), asked: iso(f.asked), ended: iso(f.ended), every: f.repeat ? everyText(f.repeat, l) : "", ...(f.repeat && f.state === "set" && nextTime(f.repeat, f.before ?? f.due) !== null ? { canSkip: true } : {}), from: f.owner ? this.sessionName(f.owner) : "",
-          text: f.text ?? "", result: f.result ? followWords[l].result[f.result] : "", why: f.why ?? "", times: f.state === "done" ? [] : otherTimes(f, now) };
-      });
+  private follows() { return this.desks.filter(this.shows).flatMap((d) => this.followRows(d, this.statusOf(d).followups.list)); }
+  private followRows(d: Desk, list: Followed[]) {
+    const l = this.locale ?? localeOf(this.desk.get("locale")), now = this.deps.now(), off = halted(d, this.desk);
+    return list.map((f) => {
+      const who = f.scope === "person" ? this.whoIn(d, f.chat) : undefined;
+      return { id: d.ref + ":" + f.id, app: d.app, chat: f.chat, name: f.name, scope: f.scope === "person" ? "person" : "group", ...(this.withPeople && who ? { who } : {}), what: f.wish, state: f.state, halted: off,
+        due: iso(f.due), before: iso(f.before), then: iso(f.then), asked: iso(f.asked), ended: iso(f.ended), every: f.repeat ? everyText(f.repeat, l) : "", ...(f.repeat && f.state === "set" && nextTime(f.repeat, f.before ?? f.due) !== null ? { canSkip: true } : {}), from: f.owner ? this.sessionName(f.owner) : "",
+        text: f.text ?? "", result: f.result ? followWords[l].result[f.result] : "", why: f.why ?? "", times: f.state === "done" ? [] : otherTimes(f, now) };
     });
   }
   /** Another time for one of them, not this once, or not at all. */
