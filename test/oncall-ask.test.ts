@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { join } from "node:path";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
-import { answerNote, ask, askWords, decide, dropDrafts, heldDrafts, hold, instead, openAsks, pollAsks, recall, standing, type Ask } from "../src/platforms/lark/oncall-ask.ts";
+import { answerNote, ask, asked, askWords, decide, dropDrafts, heldDrafts, hold, instead, openAsks, pollAsks, recall, standing, type Ask } from "../src/platforms/lark/oncall-ask.ts";
 import { active, covers, note } from "../src/platforms/lark/oncall-mandate.ts";
 import { perform, type Act, type Panel } from "../src/platforms/lark/oncall-controls.ts";
 import { screen } from "../src/platforms/lark/oncall-screen.ts";
@@ -353,4 +353,27 @@ test("what was asked at the Mac just before night waits for the morning, and a f
   expect(keys).toHaveLength(2);
   expect(new Set(keys).size).toBe(1);
   expect(stored(b.id).message).toBeDefined();
+});
+
+test("#609: another session sees what the user agreed to and for whom, and has no yes from it", async () => {
+  const lines: string[] = [], log = console.log, seen = (...words: string[]) => { lines.length = 0; console.log = (x: string) => { lines.push(x); }; try { asked(desk, ["--others", ...words]); } finally { console.log = log; } return JSON.parse(lines[0]!) as { note: string; agreed: { id: string; onlyFor: string[]; request: string; until?: string; over?: boolean }[] }; };
+  const a = await ask(desk, S, TEXT), no = await ask(desk, S, "删掉旧日志"), wide = await ask(desk, S, "测试环境的改动", undefined, undefined, { mandate: { hours: 5, with: ["claude-bbbb0002"] } });
+  const open = await ask(desk, S, "还没答的");
+  expect(seen().agreed).toEqual([]);
+  decide(desk, a.id, "yes", "tab"); decide(desk, no.id, "no", "tab"); decide(desk, wide.id, "yes", "tab");
+  // A yes to one message in a chat is not shown, nor one that somebody else gave.
+  const draft = await hold(desk, S, { chat: "oc_group00001", title: "Shop", text: "hello" });
+  if (draft !== "go") decide(desk, draft.id, "yes", "tab");
+  const other = await ask(desk, S, "同事点头的");
+  desk.set("ask:" + other.id, { ...stored(other.id), state: "yes", decided: Date.now(), by: { who: "delegate", id: "ou_tess", name: "Tess" } });
+  const got = seen();
+  expect(got.note).toContain("allows no other session anything");
+  expect(got.agreed.map((x) => x.id).sort()).toEqual([a.id, wide.id].sort());
+  expect(got.agreed.find((x) => x.id === a.id)).toMatchObject({ onlyFor: [S], request: TEXT });
+  expect(got.agreed.find((x) => x.id === wide.id)).toMatchObject({ onlyFor: [S, "claude-bbbb0002"], until: expect.any(String) });
+  expect(seen("v1.2").agreed.map((x) => x.id)).toEqual([a.id]);
+  expect(covers(desk, "claude-cccc0003")).toEqual([]); // looking gives nothing
+  expect(stored(open.id).state).toBe("open");
+  setSystemTime(new Date(Date.now() + 6 * 3_600_000));
+  expect(seen("测试").agreed[0]).toMatchObject({ over: true });
 });
