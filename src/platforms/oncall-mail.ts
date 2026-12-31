@@ -21,6 +21,16 @@ export async function followMail(main: Desk, d: Deps = { env: process.env, now: 
   }
 }
 
+/** The mailboxes in mail-use, for the page to show or to offer connecting one. Asked now and then: a snapshot cannot wait for a program. */
+const boxes = new WeakMap<NodeJS.ProcessEnv, { at: number; list?: string[] }>();
+const BOXES_MS = 5 * 60_000;
+export async function lookAtBoxes(env: NodeJS.ProcessEnv = process.env, mail: Deps["mail"] = () => mailUse(env), now = Date.now()): Promise<void> {
+  const was = boxes.get(env), run = mail();
+  boxes.set(env, { ...was, at: now }); // whoever asks meanwhile does not start another look
+  const all = run === null ? null : await accounts(run);
+  if (all === null || all.ok) boxes.set(env, { at: now, list: all === null ? [] : all.value.map((a) => a.email || a.id) });
+}
+
 /** So many mails go to one session at most. */
 const AT_ONCE = 30;
 const iso = (at?: number) => (at ? new Date(at).toISOString() : undefined);
@@ -34,8 +44,10 @@ export function mailRound(running: () => boolean, env: NodeJS.ProcessEnv = proce
   return {
     view() {
       try {
-        const s = look(env, now());
+        const s = look(env, now()), had = boxes.get(env);
+        if (!had || now() - had.at > BOXES_MS) void lookAtBoxes(env, mail, now()).catch(() => {});
         return {
+          ...(had?.list ? { joins: true, boxes: had.list } : {}),
           days: DAYS, trouble: s.trouble ?? "", ...(s.run ? { running: true, done: s.run.done, total: s.run.total } : {}),
           ...(s.last ? { last: iso(s.last.at), read: s.last.read, withheld: s.last.withheld, more: s.last.more === true, stopped: s.last.stopped === true, unread: s.last.unread ?? [] } : {}),
           items: s.items.map((x) => ({ id: x.id, who: x.who, address: x.address, subject: x.subject, account: x.account, at: iso(x.at), kind: x.kind, what: x.what, why: x.why, due: x.due ?? "", draft: x.draft ?? "", withheld: x.withheld === true, gmail: gmail(x.account), noted: x.noted === true, group: x.group?.id ?? "", groupName: x.group?.name ?? "", working: x.session !== undefined, canNote: x.due !== undefined && x.due >= dayOf(now()) })),

@@ -5,6 +5,10 @@ import "time"
 // Round is what the AI found when it went through the mail. It only does so
 // when the user presses the button.
 type Round struct {
+	// Joins: a mailbox can be connected from here. Boxes are those that are.
+	Joins bool
+	Boxes []string
+
 	// Days is how far back it reads.
 	Days int
 	// Trouble is why there is no result: the names are those of words.Round.
