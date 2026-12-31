@@ -160,6 +160,27 @@ a small page, `pair/index.html` on the branch `gh-pages`, which opens the app. F
 `phone/autorelease.sh` does that by itself with the same version, if `ASC_KEY_ID` and `ASC_ISSUER_ID` were given to
 `autorelease.sh --install` and something changed that the phone shows.
 
+### The open test
+
+`public-beta.sh` looks after the TestFlight group Public: its texts in five languages, Apple's review, the public link.
+It only says what it would do; `--do` does it, and it can be run again at any time. The texts are in `beta/texts.go`.
+
+1. `BETA_FEEDBACK_EMAIL=… ASC_KEY_ID=… ASC_ISSUER_ID=… sh public-beta.sh --do` makes the group and sends the newest build to
+   review. Testers see that address. The reviewers' contact comes from `BETA_CONTACT_…`, or with
+   `--contact-from-app-store` from the App Store version. The script never shows it.
+2. Once Apple approved, the same command opens the link, for 1000 testers at most, and prints it.
+3. Put the link into `words/testflight.txt` and both READMEs, in one pull request; a test compares them. The Mac app then
+   shows it where a phone is connected, and the website after `site/publish.sh`. Without a link both stay as they were.
+
+From then on `phone/autorelease.sh` sends the newest build by itself, once in 24 hours at most and never while one is in
+review: Apple reviews every new version. A failure is a line in the log and touches neither the Mac app nor the internal
+testers. After a rejection it stops until somebody runs `--do --now`, which is also for a serious fault that cannot wait.
+A build ends 90 days after its upload.
+
+Apple's rules: [groups, limits and the link](https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers/),
+[the 90 days](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/),
+[encryption](https://developer.apple.com/help/app-store-connect/manage-app-information/overview-of-export-compliance/).
+
 Android is built from the same code. It needs the Android SDK with its NDK, and a JDK from 17 on:
 
 ```sh
