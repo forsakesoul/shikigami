@@ -50,9 +50,27 @@ case "$version" in
   v[0-9]*) set -- "$version" ;;
   *) say 'Invalid version' '版本号不对' 'バージョンの指定が正しくありません' 'Versión no válida' >&2; exit 1 ;;
 esac
+path=latest/download
+if [ "$version" != latest ]; then path=download/$version; fi
+sum() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi; }
+# Signed after the release (app/sign-cli.sh): macOS keeps what the user allowed it over updates. Whatever is wrong with
+# that one, or when there is none, it is the usual one below.
+signed() {
+  s="shikigami-darwin-$arch-signed.tar.gz"
+  mkdir signed && cd signed || return 1
+  if ! command -v gh >/dev/null 2>&1 || ! gh release download "$@" -R "$repo" -p "$s" -p "$s.sha256" || [ ! -f "$s" ] || [ ! -f "$s.sha256" ]; then
+    for asset in "$s.sha256" "$s"; do curl -fsSL "https://github.com/$repo/releases/$path/$asset" -o "$asset" || return 1; done
+  fi
+  want=$(awk 'NR==1{print $1}' "$s.sha256") && have=$(sum "$s") && [ -n "$want" ] && [ "$want" = "${have%% *}" ] || return 1
+  tar xzf "$s" shikigami && [ -f shikigami ] && [ ! -L shikigami ] || return 1
+  codesign --verify --strict -R="identifier \"shikigami-$arch\" and anchor apple generic and certificate leaf[subject.OU] = \"6ZPXG4KVVS\"" shikigami || return 1
+  runs=$(SHIKIGAMI_NO_UPDATE_CHECK=1 ./shikigami --version </dev/null) || return 1
+  case "$version:$runs" in latest:"shikigami "[0-9]*|"v${runs#shikigami }:$runs") ;; *) return 1 ;; esac
+}
+if [ "$os" = darwin ] && (signed "$@") >/dev/null 2>&1; then
+  mv signed/shikigami shikigami
+else
 if ! command -v gh >/dev/null 2>&1 || ! gh release download "$@" -R "$repo" -p "$file" -p "$file.sha256"; then
-  path=latest/download
-  if [ "$version" != latest ]; then path=download/$version; fi
   for asset in "$file" "$file.sha256"; do
     curl -fsSL "https://github.com/$repo/releases/$path/$asset" -o "$asset" || {
       [ "$version" = latest ] || say "$version could not be downloaded. It may have been taken back; without SHIKIGAMI_VERSION you get the newest one. Nothing was changed." \
@@ -64,13 +82,10 @@ if ! command -v gh >/dev/null 2>&1 || ! gh release download "$@" -R "$repo" -p "
   done
 fi
 expected=$(awk 'NR==1{print $1}' "$file.sha256")
-if command -v sha256sum >/dev/null 2>&1; then
-  actual=$(sha256sum "$file")
-else
-  actual=$(shasum -a 256 "$file")
-fi
+actual=$(sum "$file")
 [ "$expected" = "${actual%% *}" ] || { say 'Checksum mismatch' '校验和对不上，没有安装' 'チェックサムが一致しないため、インストールを中止しました' 'La suma de verificación no coincide; no se instaló' >&2; exit 1; }
 tar xzf "$file" shikigami
+fi
 [ -f shikigami ] && [ ! -L shikigami ] || exit 1
 if [ "$os" = darwin ]; then codesign --verify shikigami; fi
 mkdir -p "$dest"

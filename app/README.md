@@ -120,6 +120,17 @@ It works apart from the command line's release and never takes its mark of the l
 Developer ID, and in the login keychain the notary profile and `shikigami-app-update-key`. Installed apps accept no
 other key, so keep a copy of it in a password manager.
 
+The command line's releases are built and signed ad hoc in CI, and macOS takes each of them for another program: it asks
+again what the user had allowed. Right after such a release is out, add the ones signed with the app's certificate:
+
+```sh
+sh app/sign-cli.sh v<version>             # signs and tries them
+sh app/sign-cli.sh --publish v<version>   # and adds them to the release
+```
+
+`install.sh`, and with it every update, prefers these and takes the usual ones where they are missing or a check fails.
+Homebrew has the usual ones.
+
 Small updates are made from the last three versions. Their archives stay on that Mac, in
 `~/Library/Application Support/shikigami-autorelease/archives`, about 300 MB (`archives.sh`). One that is missing is
 downloaded first, for five minutes at most, and the next try goes on from there. Without a small update from each of
