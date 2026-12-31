@@ -14,7 +14,7 @@ import (
 
 // The setting shows what others will see, holds at once, and is taken back below.
 func TestMark(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setMarks)
 	b.tt = ui.NewTester(b.m.Main, 1000, 3400)
 	b.settle()
 	w := b.m.T.Net
@@ -55,7 +55,7 @@ func TestMarkOfGroup(t *testing.T) {
 
 // An older service does not know of it.
 func TestNoMarks(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setAI)
 	x := b.m.snap.Peek()
 	x.Marks = nil
 	b.m.snap.Set(x)

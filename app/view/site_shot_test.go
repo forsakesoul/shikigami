@@ -46,7 +46,7 @@ func TestSiteShots(t *testing.T) {
 	} {
 		lang := x.tag[:2]
 		page := func(name string, w, h int, set func(*desk.Snapshot)) *bench {
-			b := open(t, demo.Normal, name)
+			b := within(t, demo.Normal, name)
 			b.d.Speak(x.tag)
 			b.m.Speak(words.For(x.tag))
 			b.settle()
@@ -71,7 +71,7 @@ func TestSiteShots(t *testing.T) {
 			}, Did: []desk.Deed{{Text: x.did, Undo: x.undo, By: x.by, At: at}}}
 		}
 		save(page(pageHome, 1080, 720, nil), "app."+lang, 0, 0, 1080, 720)
-		save(page(pageSettings, 1080, 720, nil), "apps."+lang, 0, 0, 1080, 720)
+		save(page(setLinks, 1080, 720, nil), "apps."+lang, 0, 0, 1080, 720)
 		save(page(pageTools, 1080, 720, nil), "tools."+lang, 0, 0, 1080, 720)
 		// Each picture once more from a narrow window, to be read on a phone.
 		for _, v := range []struct {

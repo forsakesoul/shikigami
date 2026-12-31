@@ -37,7 +37,7 @@ func (m *Model) noAI() *trouble {
 	if x.AI == nil {
 		return nil
 	}
-	out := &trouble{title: t.Missing, sub: t.NoReplies + m.T.Space + t.MissingSub, fix: t.HowTo, set: "ai"}
+	out := &trouble{title: t.Missing, sub: t.NoReplies + m.T.Space + t.MissingSub, fix: t.HowTo, set: "which ai"}
 	if !x.AI.Usable() {
 		if y, ok := x.AI.Lacking(); ok {
 			out.sub = t.NoReplies + m.T.Space + t.Lack(y.Why, y.Name, y.Lacks)
@@ -302,7 +302,7 @@ func (m *Model) choosing() {
 func (m *Model) aiSetting() {
 	t := m.T.AI
 	ui.Show(func() bool { x := m.snap.Get().AI; return x != nil }, func() {
-		m.item("ai", func() {
+		m.item("which ai", func() {
 			setting(t.Setting, t.SettingSub, func() {
 				// Made anew with what is there.
 				ui.DynamicOn(func() string {

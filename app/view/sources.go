@@ -165,7 +165,7 @@ func (w *webbing) readingRow(a desk.App) {
 					button(t.FaultFix[desk.Stopped], nil, plain, do(desk.Retry)).Disabled(w.locked)
 				default:
 					if why != "quota" && why != "failed" && !onPhone {
-						button(t.AI.HowTo, nil, plain, func() { w.toSetting("ai") })
+						button(t.AI.HowTo, nil, plain, func() { w.toSetting("which ai") })
 					}
 					button(t.Net.TryAgain, nil, plain, do(desk.ReadNow)).Disabled(w.locked)
 				}

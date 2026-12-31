@@ -105,7 +105,7 @@ export const es: typeof zh = {
 
   connectH: "Conecta la app<br>que ya usas", connectP: "Lark, WeChat, DingTalk, Slack, Telegram o WhatsApp: con una basta para empezar, y no tiene que ser Lark. Responder, decidir y el informe diario funcionan con cualquiera. WeChat puede sancionar la cuenta: lee las <a href='#faq'>preguntas</a> antes de conectarlo.",
   connect: [
-    ["La ventana te guía", "Conecta en Ajustes, Apps de chat. En WeChat, pide un código de activación en Telegram, instala otro WeChat y entra en él: una ventana te guía. En WhatsApp, escanea un código. Telegram te lleva paso a paso. En Slack, envía un comando ya copiado, confirma y copia el código."],
+    ["La ventana te guía", "Conecta en Ajustes &gt; Conexiones. En WeChat, pide un código de activación en Telegram, instala otro WeChat y entra en él: una ventana te guía. En WhatsApp, escanea un código. Telegram te lleva paso a paso. En Slack, envía un comando ya copiado, confirma y copia el código."],
     ["Primero, borradores", "Una conexión nueva solo escribe borradores y no envía ninguno. Cuando te guste lo que lees, deja que responda de verdad."],
     ["Se ve cuál se cayó", "Si una app se queda sin sesión, el icono de la barra de menús dice cuál, con un botón para entrar otra vez."],
   ],
@@ -165,6 +165,6 @@ export const es: typeof zh = {
     ["¿Pueden restringir mi cuenta?", "Sí. Según la prensa, WeChat anunció el 3 de diciembre de 2026 que las respuestas automáticas, tener varios WeChat abiertos, simular pulsaciones y los scripts cuentan como herramientas prohibidas, y que sanciona las cuentas según la gravedad. Las respuestas de Shikigami y el segundo WeChat que necesita entran ahí, así que no uses una cuenta de WeChat que te importe. Si solo escribe borradores y los envías tú, el riesgo baja, pero el segundo WeChat sigue abierto y no desaparece. WhatsApp y Telegram también pueden restringir cuentas: WhatsApp no permite programas no oficiales y las condiciones de Telegram limitan el uso de sus datos con IA. Empieza con un chat que puedas vigilar."],
   ],
 
-  foot: [["GitHub", GH], ["Guía de guardia (en inglés)", doc("oncall.md")], ["Configuración (en inglés)", doc("configuration.md")], ["Versiones", `${GH}/releases`], ["Privacidad", "https://shikigami.leeguoo.com/es/privacy/"], ["Colaborar", `${GH}/blob/main/CONTRIBUTING.md`]],
+  foot: [["GitHub", GH], ["Guía de guardia (en inglés)", doc("oncall.md")], ["Configuración (en inglés)", doc("configuration.md")], ["Versiones", `${GH}/releases`], ["Privacidad", "https://shikigami.leeguoo.com/es/privacy/"], ["Colaborar", `${GH}/blob/main/CONTRIBUTING.md`], ["Apoyar", `${GH}/blob/main/README.md#support`]],
   bye: "Los mensajes salen con tu nombre. Empieza con un chat.",
 };

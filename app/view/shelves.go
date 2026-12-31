@@ -85,6 +85,17 @@ func shelfOf(id string) shelf { return find(shelves(), func(x shelf) bool { retu
 // with the ID of its page is the page itself.
 type knob struct{ id, on, title, about string }
 
+// linkName is what the settings call an app that can be connected.
+func linkName(t *words.Text, a desk.App) string {
+	switch a {
+	case desk.FrontBot:
+		return t.Front.Bot
+	case desk.WeCom:
+		return t.WeCom.Name
+	}
+	return t.Net.Apps[string(a)]
+}
+
 // knobs are the settings that are there now, in the words of t.
 func (m *Model) knobs(t *words.Text) (out []knob) {
 	add := func(there bool, on, id, title string, about ...string) {
@@ -94,12 +105,7 @@ func (m *Model) knobs(t *words.Text) (out []knob) {
 	}
 	x := m.snap.Get()
 	here := !m.afar() // what is only set on the Mac that is looked at
-	app := func(a desk.App) string {
-		if a == desk.FrontBot {
-			return t.Front.Bot
-		}
-		return t.Net.Apps[string(a)]
-	}
+	app := func(a desk.App) string { return linkName(t, a) }
 
 	if m.host == nil {
 		var tongues []string
@@ -166,7 +172,7 @@ func (m *Model) knobs(t *words.Text) (out []knob) {
 			for _, y := range x.AI.Found {
 				names = append(names, y.Name)
 			}
-			add(true, setAI, "ai", a.Setting, append(names, a.SettingSub, a.Model)...)
+			add(true, setAI, "which ai", a.Setting, append(names, a.SettingSub, a.Model)...)
 			add(x.AI.Small != "", setAI, "small", a.Small, a.SmallSub(x.AI.Small))
 			add(x.AI.Spent != nil && len(x.AI.Spent.Week) > 0, setAI, "spent", a.Spent, a.Week, a.SpentNote)
 			add(m.sorts(), setAI, "sort", a.Sort, a.SortSub)
@@ -220,7 +226,7 @@ func (m *Model) knobs(t *words.Text) (out []knob) {
 		c := m.Stats.Get()
 		add(c.Counted && c.State != "", setAbout, "count", t.Stats.Setting, t.Stats.Asks)
 		add(m.Problems.Get().Mode != "", setProblems, setProblems, t.Problems.Title, t.Problems.Who, t.Problems.Subs[0])
-		add(true, setAbout, "support", t.Support.Title, t.Support.Sub, t.Support.WeChat, t.Support.Ali)
+		add(true, setAbout, "support", t.Support.Title, t.Support.Sub)
 		add(m.past.Get().PutAway != nil, setAbout, "put away", t.PutAway, t.Sessions2)
 	}
 	return out
@@ -329,8 +335,12 @@ func (m *Model) shine(id string) {
 	})
 }
 
+// stood hears of every setting that is drawn, for the tests.
+var stood = func(id string) {}
+
 // item is where a setting stands: led to, it scrolls into view and shines.
 func (m *Model) item(id string, fn func()) {
+	stood(id)
 	e := ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.Dynamic(func() s.Attr {
 		if m.aim.Get() == id {
 			return s.Background(accentTint)
@@ -341,6 +351,12 @@ func (m *Model) item(id string, fn func()) {
 	if m.aim.Peek() == id {
 		m.post(func() { e.ScrollIntoView(ui.ScrollIntoViewOptions{Align: s.Center}) })
 	}
+}
+
+// itemIf is an item whose row is not always there.
+func (m *Model) itemIf(id string, fn func()) {
+	there := func() bool { return slices.ContainsFunc(m.knobs(m.T), func(k knob) bool { return k.id == id }) }
+	ui.Show(there, func() { m.item(id, fn) })
 }
 
 // plate is a card on a page whose head names it.
@@ -747,10 +763,7 @@ func (m *Model) linksStand(list func([]string) string, below func(...string) (st
 		}
 	}
 	for _, c := range m.listed(true) {
-		name := t.Net.Apps[string(c.App)]
-		if c.App == desk.FrontBot {
-			name = t.Front.Bot
-		}
+		name := linkName(t, c.App)
 		if c.Connected && c.State == "signin" {
 			out = append(out, name)
 			continue

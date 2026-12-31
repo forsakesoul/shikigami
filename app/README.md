@@ -89,7 +89,7 @@ From 0.2.0 on the app updates itself. Every hour, and when it starts, wakes up o
 a newer version. Computers install it one after the other within three hours, so that a bad one can still be taken back
 (`scripts/withdraw.sh`); a click on Update does it at once. The sidebar and the menu bar then offer to reopen the app on the same page. If nobody
 does, it reopens by itself once it was not used for about 15 minutes, never over a text you have not sent.
-Settings > Updates has the switch, both versions and a button that updates the app and Shikigami at once. The switch is
+Settings > General has the switch, both versions and a button that updates the app and Shikigami at once. The switch is
 the same as `shikigami upgrade --auto on|off`. The app takes only updates signed with the author's key.
 `shikigami upgrade` is for the command and leaves the app alone. An app before 0.2.0 has to be replaced once by hand.
 `words/update.go` says in every language what a version brought, one line for each thing: `chats: Groups in DingTalk can be covered`, with the page where it is. The best three go first, and every language has the same lines. Add them with the entry in `CHANGELOG.md`, under `next` while the version is not known.

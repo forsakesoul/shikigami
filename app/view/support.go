@@ -16,7 +16,7 @@ func (m *Model) supportRow() {
 	t := m.T.Support
 	m.item("support", func() {
 		setting(t.Title, t.Sub, func() {
-			button(t.Open, nil, plain, func() { m.giving.Set(true) }).Label(t.Title)
+			button(t.Open, nil, plain, func() { m.supporting.Set(true) }).Label(t.Title)
 		})
 	})
 }
@@ -27,12 +27,12 @@ func (m *Model) supportDialog() {
 		return
 	}
 	t := m.T.Support
-	ui.DialogFor(m.giving, func(_ bool, panel ui.Element) {
+	ui.DialogFor(m.supporting, func(_ bool, panel ui.Element) {
 		codes := ui.NewSignal(m.T.Locale == "zh-Hans")
 		panel.Label(t.Title).Style(s.Width(460), s.Padding(20, 24), s.Gap(14), s.Radius(14))
 		ui.Row().Style(s.Align(s.Center)).Children(func() {
 			ui.Text(t.Title).Style(s.FontSize(16), s.FontWeight(s.Semibold), s.Grow(1))
-			iconButton(icons.X, m.T.Update.Close, func() { m.giving.Set(false) })
+			iconButton(icons.X, m.T.Update.Close, func() { m.supporting.Set(false) })
 		})
 		ui.Text(t.Say).Style(normal, s.TextColor(s.Palette.TextMuted))
 		ui.DynamicOn(codes.Get, func(on bool) {

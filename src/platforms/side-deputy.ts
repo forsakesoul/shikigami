@@ -184,7 +184,7 @@ export async function sideDelegate(d: Desk, main: Desk, args: string[], session:
   const scope: Scope = group ? { kind: "group", chat: group.chat, title: group.name } : known ? { kind: "project", project: known, names: projects(main).also[known] ?? [] } : { kind: "all" }, key = keyOf(scope), old = settingOf(d, key);
   if (old && old.people.map((p) => p.id).join() === people.map((p) => p.id).join()) throw Error("The user has set this already");
   d.set("delegate-wish:" + key, { key, scope, people, by, at, account: planOf(d)!.owner } satisfies Wish);
-  console.log("Suggested: " + people.map((p) => p.name).join(", ") + ". Nothing is set yet. Only the user can do that: in the Shikigami app under Settings, or with shikigami oncall answer in their own terminal. Tell them it is there." + (d.trial() ? " While " + APPS[d.app].en + " is on trial nobody is asked: requests go on coming to the user." : ""));
+  console.log("Suggested: " + people.map((p) => p.name).join(", ") + ". Nothing is set yet. Only the user can do that: in the Shikigami app under Settings > AI and replies, or with shikigami oncall answer in their own terminal. Tell them it is there." + (d.trial() ? " While " + APPS[d.app].en + " is on trial nobody is asked: requests go on coming to the user." : ""));
 }
 
 /** For `oncall answer`: the suggestions of every app beside Lark, each with its whole question. */

@@ -92,7 +92,7 @@ func TestNoChinese(t *testing.T) {
 
 // The language is chosen in the settings and holds at once.
 func TestChooseLanguage(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setGeneral)
 	chosen := "none"
 	b.m.Choose = func(tag string) { chosen = tag; b.speak(tag) }
 	b.click(b.m.T.Language)

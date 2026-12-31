@@ -339,7 +339,7 @@ func (m *Model) updateSection() {
 				button(t.See, nil, plain, func() { m.whatsNew.Set(true) }).Label(t.What)
 			})
 		})
-		m.item("brew", m.brewRow)
+		m.itemIf("brew", m.brewRow)
 	})
 }
 

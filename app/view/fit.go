@@ -202,11 +202,13 @@ func (m *Model) connections() {
 			line()
 			m.appRows(newRisk(), true)
 		})
-		m.item("douyin", m.siteRow)
-		m.item("mail", m.mailRow)
-		m.item("calendar", m.calendarRow)
-		m.item("notes", m.notesRow)
-		m.item("posts", m.postsRow)
+		m.itemIf("douyin", m.siteRow)
+		m.itemIf("mail", m.mailRow)
+		m.itemIf("calendar", m.calendarRow)
+		m.itemIf("notes", m.notesRow)
+		// With chrome-use there, it is among those received from login on.
+		posts := func() bool { x := m.receive().X; return x != nil && x.Browser == "" }
+		ui.Show(posts, func() { m.item("posts", m.postsRow) })
 	})
 }
 

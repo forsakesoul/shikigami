@@ -31,7 +31,7 @@ func TestLearningPaused(t *testing.T) {
 	b.m.toLearning()
 	b.settle()
 	b.has(held, b.m.T.ResumeAll)
-	b.m.Go(pageSettings)
+	b.turn(setLearn)
 	b.settle()
 	b.has(held)
 	b.m.goOn()

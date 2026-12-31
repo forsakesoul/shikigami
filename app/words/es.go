@@ -151,7 +151,7 @@ var es = Text{
 		desk.AppOld:   {"Esta app es demasiado antigua", "Shikigami se actualizó y esta app aún no conoce la versión nueva.\nActualiza la app; en un iPhone, desde TestFlight o el App Store. La guardia sigue como antes.", "Comprobar otra vez"},
 		desk.Silent:   {"No hay conexión con Shikigami", "Puede que se esté actualizando. La app lo sigue intentando.\nLa pestaña de guardia del terminal no se ve afectada.", "Reintentar"},
 		desk.Far:      {"No hay conexión con tu Mac", "Comprueba que el Mac está encendido y en línea, y que Shikigami está abierto allí.\nSi quitaste este teléfono en el Mac, vuelve a vincularlo.", "Reintentar"},
-		desk.Unpaired: {"Conecta con tu Mac", "Abre Shikigami en el Mac, ve a Ajustes > Dispositivos y pulsa «Mostrar código y enlace». Luego escanéalo aquí. Si no estás ante el Mac, pide a una sesión el enlace de acceso para tu teléfono y ábrelo.", "Escanear"},
+		desk.Unpaired: {"Conecta con tu Mac", "Abre Shikigami en el Mac, ve a Ajustes > Dispositivos y copias y pulsa «Mostrar código y enlace». Luego escanéalo aquí. Si no estás ante el Mac, pide a una sesión el enlace de acceso para tu teléfono y ábrelo.", "Escanear"},
 	},
 	HowTo:  "Guía de instalación",
 	Failed: "Sin cambios. Inténtalo de nuevo",

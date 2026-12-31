@@ -221,7 +221,7 @@ export async function delegate(desk: Desk, args: string[], session: () => string
   const left = args.slice(1), value = (flag: string) => { const i = left.indexOf(flag); return i < 0 ? undefined : (left.splice(i, 2)[1] ?? ""); };
   const chat = value("--chat"), project = value("--project"), all = left.includes("--all");
   const w = await suggest(desk, session(), { chat, project, all }, left.filter((x) => x !== "--all"));
-  console.log("Suggested: " + w.people.map((p) => p.name).join(", ") + ". Nothing is set yet. Only the user can do that: in the Mac app under Settings > Trust, or on the on-call tab. Tell them it is there.");
+  console.log("Suggested: " + w.people.map((p) => p.name).join(", ") + ". Nothing is set yet. Only the user can do that: in the Mac app under Settings > Trust and rules, or on the on-call tab. Tell them it is there.");
 }
 
 /** More than graveHits(): here a question is a request to do it, so any such word sends it to the user. */
