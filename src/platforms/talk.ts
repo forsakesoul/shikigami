@@ -2,6 +2,7 @@
 // on-call does it (assistant.ts), so it is done although the phone went to sleep meanwhile. The Mac and the phone show the same.
 import { APPS, type ChatApp, type Locale } from "../i18n.ts";
 import type { Refusal } from "../confined.ts";
+import type { Draft } from "../draft.ts";
 import type { Desk } from "./lark/oncall.ts";
 
 export type Act = "hold" | "cover" | "pause" | "resume" | "skip";
@@ -17,9 +18,10 @@ export interface Row { kind?: "matter" | "date" | "session" | "docs"; ref?: stri
  * later: it has a time, a condition or an exception, which cannot be done yet. Nothing was changed.
  * state, app: how it stands with one chat, or one app. person: who that is. day: what was done. due: what is asked when.
  * matter, help: text is by an AI, from the rows. which: about whom? missing: nothing by that name, and where that was looked for;
+ * date: something to come, as it was understood, to keep or not (draft.ts).
  * with silent it is not known, since some did not answer. work: a session has it (job.ts); how it goes is added when it is shown. */
 export interface Part {
-  kind: "waiting" | "covered" | "did" | "ask" | "pick" | "nobody" | "already" | "failed" | "unclear" | "page" | "later" | "state" | "app" | "person" | "day" | "due" | "matter" | "help" | "which" | "missing" | "work";
+  kind: "waiting" | "covered" | "did" | "ask" | "pick" | "nobody" | "already" | "failed" | "unclear" | "page" | "later" | "state" | "app" | "person" | "day" | "due" | "matter" | "help" | "which" | "missing" | "work" | "date";
   /** Of several things in one sentence: the user's own words for the ones that this answers. */ of?: string[];
   act?: Act | Look | "matter" | "help"; things?: Thing[]; /** Of a list that shows only its beginning. */ total?: number; /** What the user called it. */ name?: string;
   /** Apps in which everybody is covered; of an answer, those it is about. */ apps?: ChatApp[]; /** Those that did not answer. */ silent?: ChatApp[]; paused?: true; /** Only drafts. */ trial?: true;
@@ -28,7 +30,8 @@ export interface Part {
   /** The session that answers, or somebody's team. */ by?: string; until?: string; text?: string; rows?: Row[]; day?: Day; /** Of a day: which one to open. */ ref?: string; /** Of page: which one. */ page?: Page;
   /** What is wanted of the chat that is looked for: its session on the screen, or something done there. */ want?: "open" | "work";
   /** Of state: a session can be shown, and whether it is to be, was, or could not. */ session?: true; open?: "want" | "done" | "no"; /** What a session can be opened for, and what it would read then. */ job?: string; reads?: "group" | "person";
-  /** Of ask and pick. late: the user took too long. */
+  draft?: Draft;
+  /** Of ask, pick and date. late: the user took too long. */
   state?: "open" | "yes" | "no" | "late"; /** Which one was picked, from 1. */ pick?: number;
   /** moved: something else was done with it since. */
   undo?: "can" | "done" | "moved"; /** Of cover: the user had not switched it off before. */ fresh?: true;
@@ -37,7 +40,7 @@ export interface Part {
 export const PAGES = ["chats", "sessions", "people", "daily", "todos", "dates", "memory", "tools", "mail", "douyin", "settings"] as const;
 export type Page = (typeof PAGES)[number];
 /** again: look once more where an app did not answer. */
-export type Press = { do: "pick" | "yes" | "no" | "undo" | "again"; part: number; n?: number };
+export type Press = { do: "pick" | "yes" | "no" | "undo" | "again"; part: number; n?: number; /** Of a date: what the user saw when they kept it. */ words?: string };
 /** What is done for a sentence, as it goes on: words of an AI or of a chat are never in it, and a name is as the user typed it.
  * queue: others came first. read: what is meant, which is n things. find: a name in an app. matter, help: looked up and put together. give: handed to the session of the chat of that name. */
 export interface Step { do: "queue" | "read" | "find" | "matter" | "help" | "give"; app?: ChatApp; name?: string; n?: number; at: number; /** How long it took. Not there: it is under way. */ ms?: number; /** It did not come to an end. */ late?: true }
@@ -50,7 +53,7 @@ export const ANSWER_MS = 120_000;
 export const MAX_SAID = 1_000;
 
 /** Nothing is agreed to with these: they stay open. */
-const asks = (p: Part): boolean => p.kind === "state" || (p.kind === "pick" && (p.act === "covered" || p.act === "person"));
+const asks = (p: Part): boolean => p.kind === "state" || p.kind === "date" || (p.kind === "pick" && (p.act === "covered" || p.act === "person"));
 const current = (e: Entry, now: number): Entry => {
   const parts = now - e.since > ANSWER_MS ? e.parts.map((p) => (p.state === "open" && !asks(p) ? { ...p, state: "late" as const } : p)) : e.parts;
   if ((e.state !== "asked" || now - e.since <= ASKED_MS) && (e.state !== "working" || now - e.since <= WORK_MS)) return { ...e, parts };
@@ -85,7 +88,7 @@ export function say(desk: Desk, id: string, said: string, from: Entry["from"], n
 }
 /** Whether a button of a card still does something. */
 export const pressable = (p: Part | undefined, x: Press): boolean =>
-  x.do === "undo" ? p?.undo === "can" : x.do === "again" ? p?.kind === "missing" && !!p.silent?.length : p?.state === "open" && (x.do === "pick" ? p.kind === "pick" && !!p.things?.[(x.n ?? 0) - 1] : x.do === "no" || p.kind === "ask" || p.kind === "state");
+  x.do === "undo" ? p?.undo === "can" : x.do === "again" ? p?.kind === "missing" && !!p.silent?.length : p?.state === "open" && (x.do === "pick" ? p.kind === "pick" && !!p.things?.[(x.n ?? 0) - 1] : x.do === "no" || p.kind === "ask" || p.kind === "state" || (p.kind === "date" && (x.words !== undefined || !p.draft?.doubt)));
 export const press = (desk: Desk, id: string, x: Press, now: number): boolean => change(desk, id, "done", now, (e) => (pressable(e.parts[x.part], x) ? { state: "asked", press: x } : undefined));
 /** On a phone a matter has the sentence or two of the answer, and the name of what that is from. */
 const row = (r: Row): Row => (r.kind === "matter" || r.kind === "date" || r.kind === "session" ? { kind: r.kind, title: r.kind === "session" ? "" : r.title, ...(r.at ? { at: r.at } : {}) } : r);
@@ -103,6 +106,7 @@ export function fitting(p: Part, cards: readonly string[] | undefined, lang: Loc
     case "missing": if (p.act !== "matter" && p.act !== "help") return p.silent?.length ? { kind: "failed", why: "failed", ...of } : { kind: "nobody", name: p.name ?? "", ...of }; break;
     case "which": return { kind: "unclear", ...of };
     case "work": return { kind: "page", page: "sessions", ...of };
+    case "date": return { kind: "page", page: "dates", ...of };
   }
   return { kind: "page", ...of };
 }

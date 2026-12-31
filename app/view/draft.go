@@ -2,6 +2,7 @@ package view
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -71,7 +72,7 @@ func (m *Model) draftPanel(d *drafting, shut func()) {
 		if x.Title == "" && x.Doubt == "" {
 			return
 		}
-		m.understood(*x, d.remind, func(at time.Time) { d.got.Set(settled(*x, at)) })
+		m.understood(*x, d.remind, func() { d.got.Set(turned(*x)) })
 	})
 	ui.Row().Style(s.Gap(8), s.Margin(4, 0, 0, 0)).Children(func() {
 		button(t.Save, nil, primary, save).Disabled(func() bool { x := d.got.Get(); return m.locked.Get() || x.Title == "" || x.Doubt != "" })
@@ -79,22 +80,27 @@ func (m *Model) draftPanel(d *drafting, shut func()) {
 	})
 }
 
-// settled is a draft whose time the user picked.
-func settled(x desk.Draft, at time.Time) *desk.Draft {
-	x.At, x.Doubt, x.Either = at, "", nil
+// turned is a draft at its other time.
+func turned(x desk.Draft) *desk.Draft {
+	x.At, x.Other = x.Other, x.At
 	return &x
 }
 
 // understood shows what a sentence was taken for. What is not certain is said,
-// and never passed off as settled.
-func (m *Model) understood(x desk.Draft, remind *ui.Signal[bool], pick func(time.Time)) {
+// and never passed off as settled. turn takes the other half of the day.
+func (m *Model) understood(x desk.Draft, remind *ui.Signal[bool], turn func()) {
 	t := m.T.Draft
 	ui.Column().Style(s.Padding(10, 12), s.Gap(6), s.Radius(8), s.Background(quiet)).Children(func() {
 		if x.Title != "" {
 			ui.Text(x.Title).Style(strong)
 		}
-		if at := m.when(x.When); at != "" && x.Doubt == "" {
-			ui.Text(at).Style(s.FontSize(15), s.FontWeight(s.Semibold), s.LineHeight(1.4), s.TextColor(accent), digits)
+		if at := m.when(x.When); at != "" {
+			ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+				ui.Text(at).Style(s.FontSize(18), s.FontWeight(s.Semibold), s.LineHeight(1.4), s.TextColor(accent), digits)
+				if !x.Other.IsZero() {
+					button(t.Turn(x.Other.Local().Format("15:04")), nil, plain, turn)
+				}
+			})
 		}
 		if x.Doubt != "" {
 			why := t.Doubts[x.Doubt]
@@ -102,19 +108,46 @@ func (m *Model) understood(x desk.Draft, remind *ui.Signal[bool], pick func(time
 				why = t.Doubts["failed"]
 			}
 			known(icons.CircleAlert, why, amber)
-			if len(x.Either) > 0 {
-				ui.Row().Style(s.Gap(8)).Children(func() {
-					for _, at := range x.Either {
-						button(m.when(desk.When{At: at}), nil, plain, func() { pick(at) })
-					}
-				})
-			}
 			return
 		}
 		if !x.At.IsZero() {
+			m.overlaps(x.At)
 			ui.Checkbox(remind, t.Remind)
 		}
 		ui.Text(t.Into[m.goesInto(x.When)]).Style(small)
+	})
+}
+
+// overlaps says what else the user has at that time. It stops nothing, and
+// when it cannot be read, nothing is said.
+func (m *Model) overlaps(at time.Time) {
+	with := ui.NewSignal("")
+	mac := m.MacEvents != nil && m.MacShown.Peek() && m.MacAccess.Peek() == "granted"
+	go func() {
+		all, _ := m.svc.Taken(context.Background(), at)
+		if mac {
+			got, _ := m.MacEvents(context.Background(), at, at.Add(time.Hour))
+			for _, e := range got {
+				if e.Day == "" {
+					all = append(all, e.Title)
+				}
+			}
+		}
+		var names []string
+		for _, title := range all {
+			if title = strings.TrimSpace(title); title == "" {
+				title = m.T.Agenda.Untitled
+			}
+			if name := m.T.Draft.Quote(title); !slices.Contains(names, name) {
+				names = append(names, name)
+			}
+		}
+		m.post(func() { with.Set(strings.Join(names, m.T.Draft.And)) })
+	}()
+	ui.DynamicOn(with.Get, func(names string) {
+		if names != "" {
+			known(icons.Info, m.T.Draft.Overlaps(names), amber)
+		}
 	})
 }
 
@@ -184,7 +217,7 @@ func (m *Model) dateCard(x desk.Draft, state string, shut func() bool, press fun
 			}
 			now, remind := ui.NewSignal(&x), ui.NewSignal(x.Remind)
 			ui.DynamicOn(now.Get, func(x *desk.Draft) {
-				m.understood(*x, remind, func(at time.Time) { now.Set(settled(*x, at)) })
+				m.understood(*x, remind, func() { now.Set(turned(*x)) })
 			})
 			ui.Row().Style(s.Gap(8)).Children(func() {
 				button(m.T.Draft.Save, nil, primary, func() { press(desk.SayYes, now.Peek().Kept(remind.Peek())) }).Disabled(func() bool { return shut() || now.Get().Doubt != "" })

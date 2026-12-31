@@ -11,8 +11,9 @@ type Draft struct {
 	When
 	// Doubt is why it cannot be kept as it is: the names are those of words.Draft.
 	Doubt string
-	// Either are the times that it can mean.
-	Either []time.Time
+	// Other is the same hour in the other half of the day, where the sentence
+	// leaves that open; zero where it does not.
+	Other time.Time
 	// Remind: the sentence asks to be told at that time.
 	Remind bool
 }

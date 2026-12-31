@@ -769,7 +769,7 @@ type Outcome struct {
 // greeting, so that a newer service answers with none that it would not know.
 var Cards = []string{
 	"waiting", "covered", "did", "ask", "pick", "nobody", "already", "failed", "unclear", "page", "later",
-	"state", "app", "person", "day", "due", "matter", "help", "which", "missing", "work",
+	"state", "app", "person", "day", "due", "matter", "help", "which", "missing", "work", "date",
 }
 
 // Row is a line of an answer. Kind and Ref are what it is from: a matter, date,
@@ -1109,6 +1109,8 @@ type Service interface {
 	// Draft reads a sentence about something to come and keeps nothing. at is the
 	// time that the user pointed at, for a sentence that names none.
 	Draft(ctx context.Context, text string, at time.Time) (Draft, error)
+	// Taken are the titles of what the user has in the hour from then on.
+	Taken(ctx context.Context, at time.Time) ([]string, error)
 	// Note changes what is noted about people. It needs no question: each
 	// change can be taken back.
 	Note(ctx context.Context, a Action) (Noted, error)

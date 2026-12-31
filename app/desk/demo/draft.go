@@ -27,7 +27,7 @@ func (d *Service) drafted(text string, at time.Time) desk.Draft {
 		return desk.Draft{Title: title, When: desk.When{At: three(15)}}
 	}
 	if title, ok := strings.CutPrefix(text, "明天三点"); ok {
-		return desk.Draft{Title: title, Doubt: "half", Either: []time.Time{three(3), three(15)}}
+		return desk.Draft{Title: title, When: desk.When{At: three(15)}, Other: three(3)}
 	}
 	return desk.Draft{Title: text, Doubt: "time"}
 }
@@ -45,4 +45,22 @@ func (d *Service) keep(text string) error {
 	now.Made = append(append([]desk.Plan{}, now.Made...), desk.Plan{ID: "n" + x.Title, Title: x.Title, Said: d.Now(), When: desk.When{At: x.At, Day: x.Day}})
 	d.s.Dates = &now
 	return nil
+}
+
+// Taken: the talk about the budget, at ten tomorrow.
+func (d *Service) Taken(ctx context.Context, at time.Time) (all []string, err error) {
+	if err := d.wait(ctx); err != nil {
+		return nil, err
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.s.Dates == nil {
+		return nil, nil
+	}
+	for _, p := range d.s.Dates.Made {
+		if !p.At.IsZero() && p.At.Before(at.Add(time.Hour)) && p.At.Add(time.Hour).After(at) {
+			all = append(all, p.Title)
+		}
+	}
+	return all, nil
 }

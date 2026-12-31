@@ -21,6 +21,8 @@ import { forgetShell } from "../../shell-env.ts";
 import { cliRunner } from "../run.ts";
 import { withHabits, handedTo, hangs, pollerPath, readState, removeWatch } from "../../wake.ts";
 import { nextTime, Unclear } from "../../when.ts";
+import { draft } from "../../draft.ts";
+import { larkCalendar } from "./calendar.ts";
 import { chatPlatform } from "../index.ts";
 import { home, receiverRunning, type Desk } from "./oncall.ts";
 import { CHAT_APPS, chatApp, detectLang, localeOf, type ChatApp } from "../../i18n.ts";
@@ -141,7 +143,7 @@ const WECHAT_NEWS = "wechat-news";
 /** Opens something on this Mac and changes nothing about on-call. */
 const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["mv-host", "mv-thing", "mv-now", "mv-no", "pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "unhold", "off", "admit", "leave", "review", "direct", "limit", "level", "ch-voice", "ch-wish", "ch-usual", "ch-learn", "reopen", "agree", "agree-once", "refuse", "later", "reply",
-  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-calm", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "fu-move", "fu-skip", "fu-cancel", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow",
+  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-calm", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-new", "dt-wrote", "dt-place", "dt-noted", "fu-move", "fu-skip", "fu-cancel", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
   "fd-cover", "fd-uncover", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
   "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-hide", "pp-heard", "pp-skip", "all-learn", "all-stop", "all-forget", "all-again", "all-more", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "bk-back", "bk-save", "bk-open", "pa-on", "pa-off", "wx-seen", "up-seen", "tr-open", "tr-one", "tr-next", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "wt-need", "tk-say", "tk-pick", "tk-yes", "tk-no", "tk-undo", "tk-again", "tk-work", "bg-show", "bg-again"] as const;
@@ -487,6 +489,12 @@ export class AppSession {
         }
         case "free": return { id, ok: await this.calendars(m.ids, m.keep === true) };
         case "agenda": return { id, ok: await this.agenda(m) };
+        case "draft": {
+          if (!this.withPeople) throw new Refused("unknown");
+          const here = Date.parse(text(m.at));
+          return { id, ok: draft(text(m.text), this.deps.now(), Number.isNaN(here) ? undefined : here) };
+        }
+        case "taken": return { id, ok: { titles: await this.taken(Date.parse(text(m.at))) } };
         case "memory": {
           const memory = this.deps.memory;
           if (!memory || !this.withPeople) throw new Refused("unknown");
@@ -1186,6 +1194,13 @@ export class AppSession {
     const got = await agenda(this.desk, { from, days, with: all ? people : this.beside(ids).people, chosen: chosen || !all, dates: this.deps.dates, followed: (d, rows) => this.followRows(d, rows), desks: this.desks.filter(this.shows), now }) as { people: object[] };
     return { ...got, people: got.people.slice(0, BESIDE), circle: people.slice(0, BESIDE).map((p) => ({ id: p.id, name: p.name })) };
   }
+  /** What the user has in the hour from then on, by title. Without a calendar that can be read: what was agreed in chats. */
+  private async taken(at: number): Promise<string[]> {
+    if (!this.withPeople || Number.isNaN(at)) throw new Refused("unknown");
+    const to = at + 3_600_000, plans = (this.deps.dates?.within?.(at, to).plans ?? []).filter((p) => p.at !== undefined).map((p) => p.title);
+    const busy = this.desk.plan() ? await larkCalendar(this.desk, "en").busy(at, to).then((all) => all.map((x) => x.title), () => []) : [];
+    return [...new Set([...plans, ...busy])];
+  }
   /** Those people, or else whom the user chose to see beside their own day, or whom they talk to most at work. */
   private beside(ids: string[] | undefined): { chosen: boolean; people: { id: string; name: string; key: string }[] } {
     const all = peopleView(this.desk, this.known(), this.deps.now(), this.locale, undefined, new Set()).people as { id: string; name: string; left?: string; talk?: { ring: number }; accounts: { key: string; name: string }[] }[];
@@ -1834,7 +1849,7 @@ export class AppSession {
     const now = this.deps.now(), [entry, part] = id.split(":");
     if (verb === "tk-work") return this.work(entry!, Number(/^\d$/.exec(part ?? "")?.[0] ?? -1));
     const ok = verb === "tk-say" ? sayTo(this.desk, id, said, this.withPeople ? "mac" : "phone", now)
-      : /^\d$/.test(part ?? "") && press(this.desk, entry!, { do: verb.slice(3) as Press["do"], part: Number(part), ...(verb === "tk-pick" ? { n: Number(said) } : {}) }, now);
+      : /^\d$/.test(part ?? "") && press(this.desk, entry!, { do: verb.slice(3) as Press["do"], part: Number(part), ...(verb === "tk-pick" ? { n: Number(said) } : verb === "tk-yes" && said ? { words: said } : {}) }, now);
     if (!ok) throw new Refused("gone");
     this.talked();
     return undefined;
