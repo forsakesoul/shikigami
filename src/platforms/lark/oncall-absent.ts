@@ -1,6 +1,9 @@
 // The session that follows a chat was closed (docs/oncall.md, "When a group's agent is gone"). As long as nobody waits for an
 // answer, nothing happens: the app shows it, with a button to open it again. Once somebody does, it is opened again, or
 // another session of the same project goes on. The user is asked only where neither is possible.
+import type { LarkState } from "./chat.ts";
+import type { Value } from "../../origin.ts";
+import type { Follow } from "./rule-now.ts";
 import { homedir } from "node:os";
 import type { Desk } from "./oncall.ts";
 import type { Message } from "../types.ts";
@@ -29,6 +32,24 @@ const REMINDER_MS = 6 * 3_600_000;
 export type Member = { chat: string; owner: string; title?: string; desk?: unknown };
 export type Session = { id: string; name: string; project: string; cwd: string; busy: boolean; /** Not known whether it works: Codex does not say, and a command may still run behind it. */ silent?: true; keys: string[] };
 /** What the reminder needs from agent party, which only the command layer may import. */
+/** How a group is followed, for the app (#671). */
+export interface FollowRules {
+  /** Which messages wake it: all of them, or what is for the user. */
+  wakes: "all" | "mine";
+  /** Words that wake it too, and bots: any of them, or so many. */
+  words: string[]; bots: string;
+  /** It stays until it is told to leave, rather than for a week without a message. */
+  keep: boolean;
+  /** "Got it" wakes nobody. */
+  acks: boolean;
+  /** For how many minutes mere results are collected; 0: they wake at once. */
+  results: number;
+  /** The user trusts the group: no limit, and no question before a promise. */
+  trusted: boolean;
+  /** What the session reads with every message, as it stands. */
+  told: string;
+}
+
 export interface PartyActions {
   members: () => Member[];
   /** False when the group is no longer assigned to this owner. */
@@ -42,6 +63,10 @@ export interface PartyActions {
   /** How many messages an hour the user allows there (null: no limit), and when the next can go out if they are used up. Nothing where they are not counted by the hour. */
   hourly?: (chat: string) => { limit: number | null; until?: number } | undefined;
   allow?: (chat: string, limit: number | null) => void;
+  /** How the session there follows it, and one of those rules. `state`: read before, for many questions. */
+  followed?: (chat: string, lang: Locale, state?: LarkState) => FollowRules | undefined;
+  rule?: (rule: Follow, chat: string, state?: LarkState) => Value | undefined;
+  setRule?: (rule: Follow, chat: string, to: Value) => void;
 }
 type Waiting = { id: string; name: string; at: number; text: string };
 type Absence = {

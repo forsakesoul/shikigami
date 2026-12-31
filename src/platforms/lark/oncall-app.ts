@@ -97,7 +97,6 @@ import { shownMarks } from "./mark.ts";
 import { groupLimit, isLimit, ownLimit, setGroupLimit, usedUp } from "./wechat-limit.ts";
 import { looser, noteBack, noteOrigin, origins, type Origin, type Origins } from "../../origin.ts";
 import { FOLLOW, HERE, isHere, putRule, ruleNow, usualOf } from "./rule-now.ts";
-import { followRules } from "./follow-rules.ts";
 import { endPermit, permits } from "./permits.ts";
 import { letsIn, shutInbound } from "./inbound.ts";
 import { MANNERS, mannerOf, setManner, type Manner } from "./manner.ts";
@@ -864,7 +863,7 @@ export class AppSession {
   }
   /** How a session follows a group. The wish is only shown there: the session got it with the group. */
   private followed(chat: string): object | undefined {
-    const r = followRules(this.stateIn(this.desk), chat, this.lang());
+    const r = this.desk.party?.followed?.(chat, this.lang(), this.stateIn(this.desk));
     return r && { ...r, wish: this.desk.get<string | null>("note:" + chat) ?? "" };
   }
   /** What is allowed until it is taken back. Who and what stays on this Mac. */
