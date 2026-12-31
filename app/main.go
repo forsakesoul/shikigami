@@ -249,6 +249,9 @@ func (a *app) ready() {
 	closeCalendar := func() {}
 	if a.link != nil && !quietly {
 		closeCalendar = a.calendar()
+		if runtime.GOOS == "darwin" {
+			a.diary()
+		}
 	}
 	if a.host != nil {
 		go a.phones()

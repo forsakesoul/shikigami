@@ -9,7 +9,12 @@ actor Store {
     static let hour: TimeInterval = 3600
 
     func ask() async -> Access {
-        for kind in [EKEntityType.event, .reminder] where Store.access(kind) == .unasked {
+        await ask([.event, .reminder])
+        return Store.access()
+    }
+
+    func ask(_ kinds: [EKEntityType]) async {
+        for kind in kinds where Store.access(kind) == .unasked {
             // A refusal is no error here: the state says it.
             if #available(macOS 14, *) {
                 _ = try? await (kind == .event ? store.requestFullAccessToEvents() : store.requestFullAccessToReminders())
@@ -18,7 +23,6 @@ actor Store {
             }
         }
         store.reset()
-        return Store.access()
     }
 
     static func access(_ kind: EKEntityType) -> Access {
@@ -153,7 +157,11 @@ actor Store {
 
     /// In whichever language it was made.
     private func own(_ kind: EKEntityType, named name: String) -> [EKCalendar] {
-        store.calendars(for: kind).filter { [name, "式神", "Shikigami"].contains($0.title) && $0.allowsContentModifications && !$0.isSubscribed }
+        store.calendars(for: kind).filter { Store.isOwn($0, named: name) }
+    }
+
+    static func isOwn(_ c: EKCalendar, named name: String = "Shikigami") -> Bool {
+        [name, "式神", "Shikigami"].contains(c.title) && c.allowsContentModifications && !c.isSubscribed
     }
 
     /// Where the user's own new entries go, else iCloud, else this Mac: not every account takes a new calendar.
