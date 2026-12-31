@@ -1,4 +1,4 @@
-# shikigami.leeguoo.com: static files. worker.ts runs for "/", to pick the language, and for the two installers. Deploy with `sh site/publish.sh`.
+# shikigami.leeguoo.com: static files. worker.ts runs for "/", to pick the language, for the two installers and for /mac, the newest app. Deploy with `sh site/publish.sh`.
 name = "shikigami-site"
 main = "worker.ts"
 account_id = "3d050f54dac3fb90c344e3889ec45792"
@@ -10,7 +10,7 @@ routes = [{ pattern = "shikigami.leeguoo.com", custom_domain = true }]
 [assets]
 directory = "./dist"
 binding = "ASSETS"
-run_worker_first = ["/", "/install.sh", "/install.ps1"]
+run_worker_first = ["/", "/mac", "/install.sh", "/install.ps1"]
 not_found_handling = "404-page"
 
 # The sums of the anonymous count (../stats). Only how often each installer was fetched is added here.

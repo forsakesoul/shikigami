@@ -8,9 +8,9 @@ export const SOURCES = ["direct", "github", "search", "x", "ai", "self", "other"
 /** The parts of the page from top to bottom, by the id they have in site/page.html. "hold" and "dawn" are gone from it: a page
  * that was opened before may still name them, and so do the sums of earlier days. */
 export const SCREENS = ["top", "memory", "front", "mail", "less", "cover", "night", "ask", "hold", "session", "daily", "people", "leave", "dawn", "install", "connect", "app", "where", "faq"] as const;
-export const CLICKS = ["copy-top", "copy-brew", "copy-sh", "copy-windows", "releases", "github", "docs", "privacy", "language", "cover", "ask", "session", "pictures", "faq"] as const;
+export const CLICKS = ["download-mac", "copy-top", "copy-brew", "copy-sh", "copy-windows", "releases", "github", "docs", "privacy", "language", "cover", "ask", "session", "pictures", "faq"] as const;
 /** These count as wanting to install. */
-export const INSTALLS: readonly string[] = ["copy-top", "copy-brew", "copy-sh", "copy-windows", "releases"];
+export const INSTALLS: readonly string[] = ["download-mac", "copy-top", "copy-brew", "copy-sh", "copy-windows", "releases"];
 /** The installers by their address on the website, and what each fetch adds one to (site/worker.ts). An update goes to GitHub and is not here. */
 export const INSTALLERS: Readonly<Record<string, string>> = { "/install.sh": "fetch:sh", "/install.ps1": "fetch:ps1" };
 /** Programs that say they only look: search engines, previews of a link, monitors. curl, wget and PowerShell are who installs. */
