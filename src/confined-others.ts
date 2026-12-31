@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { agyEnv, opencodeSettings, placeOf, SERVED, type Ai, type AiId } from "./ai.ts";
-import { plus, used } from "./ai-use.ts";
+import { plus, used, type Allowance } from "./ai-use.ts";
 import type { Told } from "./confined.ts";
 
 type Env = NodeJS.ProcessEnv;
@@ -42,6 +42,11 @@ const words = (x: unknown): string => (typeof x === "string" ? x : JSON.stringif
 const CLAUDE = ["--safe-mode", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence", "--no-chrome"];
 /** What Claude calls a picture file, by what shikigami named it. */
 const MIME: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" };
+/** The fullest of the windows it tells of. */
+function allowanceIn(x: any): Allowance | undefined {
+  const all = [x, ...Object.values(x?.unifiedWindows ?? {})].flatMap((w: any) => (typeof w?.utilization === "number" && typeof w.resetsAt === "number" ? [{ used: w.utilization, until: w.resetsAt * 1000 }] : []));
+  return all.sort((a, b) => b.used - a.used)[0];
+}
 const claude: Other = {
   ready(bin, env, ai, pictures) {
     const own = bare(env), text = help(bin, own, "--help");
@@ -63,6 +68,7 @@ const claude: Other = {
       // It says itself what it was given.
       if (e.type === "system" && e.subtype === "init") { told = true; if (!Array.isArray(e.tools) || e.tools.length > 0 || (e.mcp_servers?.length ?? 0) > 0) t.acted = true; }
       if (e.type === "assistant" && Array.isArray(e.message?.content) && e.message.content.some((c: any) => /tool_use/.test(String(c?.type)))) t.acted = true;
+      if (e.type === "rate_limit_event") t.allowance = allowanceIn(e.rate_limit_info) ?? t.allowance;
       if (e.type === "result") {
         const u = e.usage; // what was read from the cache is told apart
         t.used = used(typeof u?.input_tokens === "number" ? u.input_tokens + (u.cache_creation_input_tokens ?? 0) : undefined, 0, u?.output_tokens);
