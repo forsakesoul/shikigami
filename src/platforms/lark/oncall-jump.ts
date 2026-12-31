@@ -26,7 +26,8 @@ export type Outcome = "ok" | "gone" | "blocked";
 export const exec: Exec = async (...command) => {
   try {
     if (command[0] === "ocs" && command[1] === "dm") thaw(command[command.indexOf("--") + 1] ?? "");
-    const p = Bun.spawn(command, { stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 10_000 });
+    // Bun gives a program the settings this one was started with, not those it has now, unless they are named.
+    const p = Bun.spawn(command, { env: process.env, stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 10_000 });
     const out = await new Response(p.stdout).text();
     return (await p.exited) === 0 ? out : null;
   } catch { return null; }
