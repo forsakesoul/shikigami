@@ -5,6 +5,7 @@ import { es } from "./words-es.ts";
 import { ja } from "./words-ja.ts";
 import { ko } from "./words-ko.ts";
 import { changelogFeed, changelogPage, changelogTitle, latest, releases } from "./changelog.ts";
+import { versions as brought } from "./latest.ts";
 import { privacyEn, privacyEs, privacyJa, privacyKo, privacyPage, privacyZh } from "./privacy.ts";
 
 const here = import.meta.dir, dist = here + "/dist", BASE = "https://shikigami.leeguoo.com/";
@@ -108,6 +109,7 @@ ${policies.map(([w]) => `<url><loc>${BASE}${w.path}privacy/</loc></url>`).join("
 // Shows Bing and others that a notice of a change comes from this site (publish.sh). It is public by design.
 const KEY = "048a20ce8beb90ba10d36fca0a5cd469";
 await Bun.write(`${dist}/${KEY}.txt`, KEY);
+await Bun.write(dist + "/latest.json", JSON.stringify(brought(versions)));
 await Bun.write(dist + "/robots.txt", `User-agent: *\nAllow: /\nSitemap: ${BASE}sitemap.xml\n`);
 // All of them without a script. With one, only the language that was picked, or that the browser likes better.
 const lost: Record<string, [string, string]> = { zh: ["这里没有东西。", "回首页"], en: ["Nothing here.", "Home"], ja: ["ここには何もありません。", "ホームへ"], es: ["Aquí no hay nada.", "Inicio"], ko: ["여기에는 아무것도 없습니다.", "홈으로"] };
