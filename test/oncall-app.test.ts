@@ -37,7 +37,9 @@ const deskOf = (owner: string) => {
   const api = new OncallApi(owner);
   api.identity = () => owner;
   api.get = async () => { throw Error("offline"); }; // never the real account
-  return new Desk(api, tempDir("oncall-app-"));
+  const desk = new Desk(api, tempDir("oncall-app-"));
+  desk.exec = async () => ""; // its sessions are told, never real ones
+  return desk;
 };
 beforeEach(() => {
   process.env.OCS_HOME = tempDir("oncall-app-ocs-");

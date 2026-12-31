@@ -6,6 +6,8 @@ import { channels, parked } from "../src/sessions/parked.ts";
 import { digest, Keeper, notes, script, timed, typed, type KeepDeps } from "../src/sessions/put-away.ts";
 import { changePuts, reaches, readPuts } from "../src/sessions/put-state.ts";
 import { Sessions } from "../src/sessions/index.ts";
+import { chatPlatform } from "../src/platforms/index.ts";
+import { updateState } from "../src/wake.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -293,6 +295,56 @@ test("opened somewhere else, what waited in the old tab ends", async () => {
   expect(procs[501]).toBeUndefined();
   expect(procs[10]).toBeDefined();
   expect(readPuts(env).puts).toEqual([]);
+});
+
+test("one that Rex could not open keeps its tab, and that goes once the session is open elsewhere", async () => {
+  runs(1);
+  await keeper.put(U(1));
+  const run = deps.run;
+  deps.run = async () => null;
+  now += 5_000;
+  mail(1, "tab-7", "please look");
+  await keeper.look();
+  expect(put(1)!.holder).toBe(501);
+  // As an earlier version left it.
+  changePuts(env, (s) => { s.puts[0]!.holder = 0; });
+  deps.run = run;
+  runs(1);
+  await keeper.look();
+  expect(Object.keys(procs)).toEqual(["10"]);
+});
+
+test("put away again, it has one tab, whatever was left of the last time", async () => {
+  runs(1);
+  await keeper.put(U(1));
+  procs[777] = { ...procs[501]!, env: ["REX_BLOCK=" + B(7)] };
+  procs[770] = { ps: "1 ttys003 -zsh", argv: ["-zsh"], env: [] };
+  procs[777]!.ps = procs[777]!.ps.replace("77 ", "770 ");
+  blocks[B(7)] = { fg: 770, child: 770, screen: "" };
+  runs(1);
+  changePuts(env, (s) => { s.puts = []; });
+  expect(await keeper.put(U(1))).toBeUndefined();
+  expect(Object.values(procs).filter((p) => p.argv[1]?.endsWith(U(1) + ".sh"))).toHaveLength(1);
+  // The one that was typed into a shell leaves an empty tab behind: that goes too.
+  expect(calls).toContainEqual(["rex", "block", "close", B(7), "-s", B(7)]);
+});
+
+test("its directory gone and nothing followed, the tab goes, and the session is still found", async () => {
+  for (const n of [1, 2, 3]) { runs(n); await keeper.put(U(n)); }
+  mkdirSync(join(home, "slack"), { recursive: true });
+  updateState(env, chatPlatform("slack"), (s) => { s.watches.push({ id: "D0123456789/1700000000.000100", chat: "D0123456789", as: "user", owner: addr(2), created: now, expires: now + 3_600_000, position: null, thread: null, replies: [] } as never); });
+  now += 5_000;
+  await keeper.look();
+  expect(readPuts(env).puts).toHaveLength(3);
+  rmSync(app, { recursive: true });
+  mail(3, "tab-7", "for later", { level: "fyi" });
+  await keeper.look();
+  expect(readPuts(env).puts.map((p) => p.id)).toEqual([U(2), U(3)]);
+  expect(procs[501]).toBeUndefined();
+  expect(procs[502]).toBeDefined();
+  const s = new Sessions(deps);
+  s.refresh();
+  expect((await s.list("", false)).items.find((x) => x.id === U(1))).toMatchObject({ state: "closed", missing: true });
 });
 
 test("switched on, the one that rested longest goes first, one a minute; switched off, none", async () => {
