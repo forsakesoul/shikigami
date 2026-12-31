@@ -3,6 +3,7 @@
 ## 0.41.0
 
 - **The island beside the middle, or on a screen without a notch,** is a small capsule below the menu bar with the fox and what goes on, no longer a thin black line. An open card floats there too. The settings say Top left, Top center and Top right. On a second display whose menu bar the system does not count, it no longer covers that bar (#717).
+- **Say less,** a new choice under How to reply for a group: only serious questions, reports of trouble and people waiting for a result are answered, and what can wait goes out some minutes later. Chats shows how many messages the AI wrote in a group today and which share that is, with a hint when it is a lot.
 
 ## 0.40.0
 
