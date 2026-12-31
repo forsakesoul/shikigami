@@ -2,12 +2,13 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { carry, givings, lookAtGivings, note, openFor, type Giving } from "../src/platforms/give.ts";
+import { carry, givingOf, givings, lookAtGivings, note, openFor, type Giving } from "../src/platforms/give.ts";
 import { AppSession, PROTOCOL, type Deps } from "../src/platforms/lark/oncall-app.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import type { Plan, Target } from "../src/platforms/lark/oncall-policy.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { move } from "../src/platforms/lark/people.ts";
+import { trace } from "../src/platforms/trace.ts";
 import { registerWatch, updateState } from "../src/wake.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
@@ -143,6 +144,100 @@ test("a closed session keeps its chat while it can be opened again; else on-call
   expect(chat()).toMatchObject({ by: "oncall" });
   desk.set("plan", { ...desk.plan(), targets: {} });
   expect(chat().by).toBeUndefined();
+});
+
+test("a newer completed chat outcome hides a stale host handoff error without deleting its history", async () => {
+  const other: Target = { chat: "oc_other", scope: "group", name: "Ops Group", since: 1 };
+  desk.set("plan", { owner: "ou_me", epoch: "one", allSince: 0, targets: { oc_lin: lin, oc_other: other }, excluded: [] } satisfies Plan);
+  const hostTrouble = (at: number, why = "Handoff failed"): Giving => ({ kind: "host", app: "lark", chat: "oc_lin", id: "oc_lin", to: "new", from: "", state: "trouble", why, at });
+
+  // 1. Newer quiet outcome hides stale handoff error, while keeping underlying history intact.
+  note(desk, hostTrouble(now));
+  expect(chat().giving).toEqual({ to: "new", state: "trouble", why: "Handoff failed" });
+  trace(desk, "oc_lin", "silent", undefined, ["om_1"], "No reply needed", undefined, now + 1_000);
+  expect(chat().giving).toBeUndefined();
+  expect(chat().ending).toMatchObject({ is: "quiet" });
+  expect(givingOf(desk, { kind: "host", app: "lark", id: "oc_lin" })).toMatchObject({ state: "trouble", why: "Handoff failed" });
+  expect(givings(desk, now + 1_000)).toHaveLength(1);
+
+  // 2. Newer sent, you, and trouble outcomes also hide stale handoff error (and preserve phone privacy: no note text).
+  trace(desk, "oc_lin", "delivered", undefined, ["om_2"], undefined, "om_sent_2", now + 2_000);
+  expect(chat().giving).toBeUndefined();
+  expect(chat().ending).toMatchObject({ is: "sent" });
+  expect(Object.keys(chat().ending)).toEqual(["is", "at"]);
+
+  trace(desk, "oc_lin", "silent", "open", ["om_2b"], "Needs confirmation", undefined, now + 2_200);
+  expect(chat().giving).toBeUndefined();
+  expect(chat().ending).toMatchObject({ is: "you" });
+
+  trace(desk, "oc_lin", "unread", "run", ["om_2c"], undefined, undefined, now + 2_400);
+  expect(chat().giving).toBeUndefined();
+  expect(chat().ending).toMatchObject({ is: "trouble" });
+
+  // Once hidden by a newer completed outcome, subsequent in-progress or handoff traces must not resurrect the stale error.
+  trace(desk, "oc_lin", "starting", undefined, ["om_2d"], undefined, undefined, now + 2_600);
+  expect(chat().giving).toBeUndefined();
+  trace(desk, "oc_lin", "handoff", undefined, ["om_2e"], undefined, undefined, now + 2_800);
+  expect(chat().giving).toBeUndefined();
+
+  // 3. Outcome on another chat does not hide current chat's handoff error.
+  note(desk, hostTrouble(now + 3_000, "Still failing"));
+  trace(desk, "oc_other", "delivered", undefined, ["om_other"], undefined, "om_sent_other", now + 4_000);
+  expect(chat("oc_lin").giving).toEqual({ to: "new", state: "trouble", why: "Still failing" });
+
+  // 4. In-progress outcomes (starting -> write, changed -> again, waiting -> later) do not override the error.
+  for (const [idx, status] of (["starting", "changed", "waiting"] as const).entries()) {
+    trace(desk, "oc_lin", status, undefined, ["om_3_" + idx], undefined, undefined, now + 5_000 + idx * 100);
+    expect(chat("oc_lin").giving).toEqual({ to: "new", state: "trouble", why: "Still failing" });
+  }
+
+  // 5. Same-timestamp or newer handoff failure is retained.
+  trace(desk, "oc_lin", "delivered", undefined, ["om_4"], undefined, "om_sent_4", now + 6_000);
+  note(desk, hostTrouble(now + 6_000, "Same-time error"));
+  expect(chat("oc_lin").giving).toEqual({ to: "new", state: "trouble", why: "Same-time error" });
+  note(desk, hostTrouble(now + 7_000, "Newer error"));
+  expect(chat("oc_lin").giving).toEqual({ to: "new", state: "trouble", why: "Newer error" });
+
+  // 6. Active handoff states (opening, after) are never hidden by a newer outcome.
+  trace(desk, "oc_lin", "delivered", undefined, ["om_5"], undefined, "om_sent_5", now + 10_000);
+  for (const state of ["opening", "after"] as const) {
+    note(desk, { kind: "host", app: "lark", chat: "oc_lin", id: "oc_lin", to: "claude-b", from: "claude-a", state, at: now + 8_000 });
+    expect(chat("oc_lin").giving).toEqual({ to: "claude-b", state });
+  }
+
+  // 7. Matter (thing) handoff trouble is unaffected by a newer chat-level outcome.
+  thing("t1", "claude-a");
+  note(desk, { kind: "thing", app: "lark", chat: "oc_lin", id: "t1", to: "claude-b", from: "claude-a", state: "trouble", why: "Matter failed", at: now + 8_000 });
+  expect(chat("oc_lin").things).toMatchObject([{ id: "t1", giving: { to: "claude-b", state: "trouble", why: "Matter failed" } }]);
+});
+
+test("async handoff failure records failure time rather than start time so it is not hidden by an earlier reply", async () => {
+  const g: Giving = { kind: "host", app: "lark", chat: "oc_lin", id: "oc_lin", to: "new", from: "", state: "opening", at: now };
+  note(desk, g);
+  let clock = now;
+  const move = async () => {
+    clock += 1_000;
+    trace(desk, "oc_lin", "delivered", undefined, ["om_mid"], undefined, "om_sent_mid", clock);
+    clock += 1_000;
+    throw Error("Async handoff failed");
+  };
+  await carry(desk, g, move, () => clock);
+  now = clock;
+  expect(givingOf(desk, { kind: "host", app: "lark", id: "oc_lin" })).toMatchObject({ state: "trouble", why: "Async handoff failed", at: clock });
+  expect(chat("oc_lin").giving).toEqual({ to: "new", state: "trouble", why: "Async handoff failed" });
+
+  // lookAtGivings also forwards the clock function to carry().
+  const queued: Giving = { kind: "host", app: "lark", chat: "oc_lin", id: "oc_lin", to: "claude-b", from: "claude-a", state: "after", at: clock };
+  note(desk, queued);
+  await lookAtGivings(desk, async () => () => false, async () => {
+    clock += 1_000;
+    trace(desk, "oc_lin", "delivered", undefined, ["om_mid_2"], undefined, "om_sent_mid_2", clock);
+    clock += 1_000;
+    throw Error("Queued handoff failed");
+  }, () => clock);
+  now = clock;
+  expect(givingOf(desk, { kind: "host", app: "lark", id: "oc_lin" })).toMatchObject({ state: "trouble", why: "Queued handoff failed", at: clock });
+  expect(chat("oc_lin").giving).toEqual({ to: "claude-b", state: "trouble", why: "Queued handoff failed" });
 });
 
 test("openFor passes only the directory argument to its trust callback", async () => {
