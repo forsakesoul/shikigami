@@ -25,6 +25,7 @@ type macs struct {
 	ended  int
 	links  []string
 	sure   bool
+	more   []string
 	answer chan error
 }
 
@@ -55,6 +56,8 @@ func (x *macs) Pair(ctx context.Context, link string, code func(string), sure <-
 	}
 	return x.edit(func() { x.list = append(x.list, pair.Other{ID: "new", Name: "Kontor"}) })
 }
+
+func (x *macs) More(id string) error { x.more = append(x.more, id); return nil }
 
 func (x *macs) Rename(id, name string) error {
 	return x.edit(func() {
@@ -253,6 +256,23 @@ func TestConnectAMac(t *testing.T) {
 	b.click("粘贴链接")
 	b.click("数字一致")
 	b.has("已连接「Kontor」")
+	// That the numbers agree gives nothing away here. It is asked, once that Mac
+	// is on the list.
+	p := b.m.Phones.(*phones)
+	if b.tt.HasText(b.m.T.Macs.AllSub) {
+		t.Error("asked about a Mac that is not there yet")
+	}
+	_ = x.edit(func() { x.list[0].Key = "knew" })
+	now := p.Status()
+	now.Phones = append(slices.Clone(now.Phones), pair.Phone{Key: "knew", Name: "Kontor", Mac: true})
+	p.set(now)
+	b.settle()
+	b.has(b.m.T.Macs.AllAsk("Kontor"))
+	b.click("取消")
+	b.settle()
+	if now := p.Status().Phones; now[len(now)-1].All() || b.tt.HasText(b.m.T.Macs.AllSub) {
+		t.Errorf("%+v", now)
+	}
 	if !x.sure || len(x.list) != 1 || b.m.fars["new"] == nil {
 		t.Errorf("sure %v, %+v", x.sure, x.list)
 	}
