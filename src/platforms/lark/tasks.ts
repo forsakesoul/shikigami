@@ -5,6 +5,7 @@ import type { Config } from "../../policy.ts";
 import { invoke } from "../../invoke.ts";
 import { TaskNotFound, type Capabilities, type Comment, type Message, type SendTarget, type Task, type TaskPlatform, type BrowserSettings } from "../types.ts";
 import { reference, sourceText, images, transfer } from "./source.ts";
+import { larkUser, signedIn } from "./login.ts";
 import { recordSent } from "./sent-log.ts";
 import { larkOut } from "./mark.ts";
 import { exportComment, hasImage } from "./comment-images.ts";
@@ -39,34 +40,9 @@ export class User implements TaskPlatform {
     }
     if (head.toString().includes("lark-cli-ext"))
       throw Error("Cannot use external fallback shim");
-    const identity = () =>
-      invoke(config.lark, ["auth", "status", "--json"]).identities?.user;
-    let user = identity();
-    // auth status can report a renewable session without renewing it.
-    // Ask the official CLI for one read, then verify the owner again before any write.
-    if (
-      config.owner &&
-      user?.openId === config.owner &&
-      user?.status === "needs_refresh"
-    ) {
-      const read = invoke(config.lark, [
-        "task",
-        "tasks",
-        "list",
-        "--page-size",
-        "1",
-        "--as",
-        "user",
-      ]);
-      if (read.ok !== true || read.identity !== "user")
-        throw Error("User session refresh failed");
-      user = identity();
-    }
-    if (
-      user?.status !== "ready" ||
-      !this.config.owner ||
-      user.openId !== this.config.owner
-    )
+    // An expired access is renewed first. Whose it is must be certain before any write.
+    const user = larkUser(config.lark, config.owner ?? "");
+    if (!signedIn(user) || user.openId !== config.owner)
       throw Error("Wrong or expired user identity");
     return user;
   }

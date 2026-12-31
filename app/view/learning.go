@@ -23,7 +23,7 @@ func (m *Model) goOnButton() { button(m.T.ResumeAll, nil, plain, m.goOn).Disable
 // learnTrouble is what keeps it from reading, by the key of Net.Troubles.
 func (m *Model) learnTrouble() string {
 	x := m.snap.Get()
-	if x.Learning.On && (x.Fault == desk.Stopped || x.Fault == desk.LarkOffline && !m.noLark()) {
+	if x.Learning.On && (x.Fault == desk.Stopped || x.Fault == desk.LarkOffline && m.larkAway() == "" && !m.noLark()) {
 		return string(x.Fault)
 	}
 	return x.Learning.Trouble
@@ -44,6 +44,8 @@ func (m *Model) learnSetting() {
 			return m.heldText()
 		case why != "":
 			return m.ai(t.Net.Troubles[why])
+		case m.larkAway() != "":
+			return t.Learn.Wait("unread", t.Net.Apps[string(desk.Lark)])
 		case l.Total > 0:
 			return dotted(t.Reading(l.Done, l.Total), t.Learn.Wait(l.Why, ""))
 		case l.Last.IsZero():

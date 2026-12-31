@@ -134,6 +134,32 @@ func TestMendLark(t *testing.T) {
 	}
 }
 
+// Without a network nobody is told that the sign-in ran out (#724).
+func TestLarkAway(t *testing.T) {
+	for _, tag := range words.Tags {
+		b := open(t, demo.Offline, pageHome)
+		b.speak(tag)
+		b.alter(func(x *desk.Snapshot) {
+			x.Apps = []desk.Connection{{App: desk.Lark, Connected: true, State: "trouble", How: "no network here"}}
+		})
+		w := b.m.T
+		if g := b.m.Glance(); !g.Trouble || g.Title != w.Menu.Unread(w.Net.Apps["lark"]) || g.Sub != "no network here" || g.Fix != w.Apps.Again {
+			t.Errorf("%s: %+v", tag, g)
+		}
+		b.m.Go(pageSettings)
+		b.settle()
+		if b.tt.HasText(w.Apps.SignedOut) || b.tt.HasText(w.FaultFix[desk.LarkOffline]) || b.tt.HasText(w.Net.Troubles["lark"]) {
+			t.Errorf("%s: it asks for a sign-in: %q", tag, b.tt.Texts())
+		}
+		opened := 0
+		b.m.Mend(func() { opened++ })
+		b.settle()
+		if opened != 0 || b.m.steps.Peek() != nil {
+			t.Errorf("%s: it leads to a sign-in", tag)
+		}
+	}
+}
+
 func TestPanelSettings(t *testing.T) {
 	b := open(t, demo.Normal, pageHome)
 	opened := 0

@@ -2,7 +2,6 @@ import { detectLang } from "../../i18n.ts";
 import { setup } from "./oncall-setup.ts";
 import { randomUUID } from "node:crypto";
 import { isAbsolute } from "node:path";
-import { invoke } from "../../invoke.ts";
 import {
   larkCliDirect,
   larkCliPath,
@@ -14,7 +13,7 @@ import {
 } from "./chat.ts";
 import type { Target, Drill } from "./oncall-policy.ts";
 import { larkOut, unmarked } from "./mark.ts";
-import { answered, LOOK_MS } from "../look.ts";
+import { larkUser, larkUserSoon, signedIn, type LarkUser } from "./login.ts";
 import type { Block } from "./free.ts";
 import { heardIn, type Heard } from "../waiting.ts";
 
@@ -36,10 +35,8 @@ export class Kept extends NotSent {}
 /** More than one contact or group has that name. */
 export class Several extends Error {}
 
-const STATUS = ["auth", "status", "--json"];
-function readyUser(status: any): string {
-  const user = status.identities?.user;
-  if (!user?.openId || user.status !== "ready") throw Error(setup[detectLang()].login);
+function readyUser(user: LarkUser | undefined): string {
+  if (!signedIn(user)) throw Error(setup[detectLang()].login);
   return user.openId;
 }
 export class OncallApi {
@@ -75,14 +72,12 @@ export class OncallApi {
   }
   identity(): string {
     this.look();
-    return readyUser(invoke(larkCliDirect(this.bin, STATUS), STATUS));
+    return readyUser(larkUser(larkCliDirect(this.bin, ["auth"])));
   }
   /** The same, while everything else goes on. */
   async signedInAs(): Promise<string> {
     this.look();
-    const r = answered(await larkCliRunner(this.bin, process.env, LOOK_MS)(STATUS), "lark-cli", "lark");
-    if (r.code !== 0) throw Error("lark-cli auth status failed (" + r.code + ")");
-    return readyUser(JSON.parse(r.stdout));
+    return readyUser(await larkUserSoon(this.bin, (ms) => larkCliRunner(this.bin, process.env, ms)));
   }
   async get(...args: string[]): Promise<any> {
     const res = parseLarkJson(
