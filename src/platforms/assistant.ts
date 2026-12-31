@@ -284,7 +284,7 @@ export class Assistant {
     if (want === "open") return has ? { ...shown, open: "want" } : shown;
     const j = offer(this.desk, { app: t.app, chat: t.id, name: t.name, group: this.s.isGroup(t.app, t.id), said, ...(of && of !== said ? { of } : {}) }, this.now());
     // A session that was given the chat reads it anyway. One that only follows a group has not been told that it may read all of it.
-    if (has && (has.whole || !j.group) && await this.step({ do: "give", name: p.name ?? t.name }, () => this.s.give(j, has.owner), (ok) => !ok)) return { kind: "work", things: [t], job: j.id };
+    if (has && (has.whole || !j.group) && await this.step({ do: "give", name: p.name ?? t.name }, () => this.s.hire(j, has.owner), (ok) => !ok)) return { kind: "work", things: [t], job: j.id };
     return { ...shown, job: j.id, reads: j.group ? "group" : "person" };
   }
   private async do(w: Extract<Want, { act: "hold" | "cover" | "skip" }>, list: Thing[]): Promise<Part> {

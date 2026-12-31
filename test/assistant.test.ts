@@ -124,19 +124,19 @@ for (const only of [false, true]) describe(only ? "WeChat alone" : "Lark and WeC
     desk.exec = (async () => "") as never;
     own.set("session:" + LIN, { block: "", id: "aaaa0001-0000-4000-8000-000000000000" });
     const given: string[][] = [];
-    s.give = async (j, owner) => { given.push([owner, j.name, j.said]); return true; };
+    s.hire = async (j, owner) => { given.push([owner, j.name, j.said]); return true; };
     const ask = (act: string) => { reply = { ok: true, text: JSON.stringify({ do: [{ act, who: "林小雨", nth: 0, app: "", day: "", page: "", words: "" }], unclear: false }) }; };
     ask("work");
     expect(await said("看看林小雨说了什么，帮我回一下")).toEqual([{ kind: "work", things: [{ id: LIN, app, name: "林小雨" }], job: expect.any(String) }]);
     expect(given).toEqual([["claude-aaaa0001", "林小雨", "看看林小雨说了什么，帮我回一下"]]);
     // It does not run any more: the button opens one.
-    s.give = async () => false;
+    s.hire = async () => false;
     expect(await said("再看看林小雨说了什么，帮我回一下")).toMatchObject([{ kind: "state", session: true, reads: "person", job: expect.any(String) }]);
     ask("session");
     expect(await said("打开林小雨那个会话给我看看")).toMatchObject([{ kind: "state", session: true, open: "want" }]);
     // A session that only follows a group was never told that it may read all of it.
     s.follower = () => ({ owner: "claude-bbbb0002", whole: false }); s.isGroup = () => true;
-    s.give = async () => { throw Error("not asked"); };
+    s.hire = async () => { throw Error("not asked"); };
     ask("work");
     expect(await said("看看林小雨那边没人回的，回一次")).toMatchObject([{ kind: "state", session: true, reads: "group", job: expect.any(String) }]);
   });

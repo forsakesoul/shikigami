@@ -1747,7 +1747,7 @@ export class AppSession {
     this.talked();
     try {
       const has = this.follower(j.app, j.chat);
-      if (!(has && await this.give(agreed, has.owner)) && !(await this.start(agreed))) throw new Refused("failed");
+      if (!(has && await this.hire(agreed, has.owner)) && !(await this.start(agreed))) throw new Refused("failed");
     } catch (error) {
       keep(this.desk, j);
       changeTalk(this.desk, entry, "done", this.deps.now(), (e) => ({ parts: e.parts.map((x, i) => (i === n ? was! : x)) }));
@@ -1773,7 +1773,7 @@ export class AppSession {
     return jobPrompt(j, localeOf(this.desk.get("locale")), { opened, covered: !this.member(d, j.chat) && !!p?.targets[j.chat] && !p.exceptions?.[j.chat], trial: d.trial() });
   }
   /** Hands a job to a session that runs. False when it did not get there. */
-  async give(j: Job, owner: string): Promise<boolean> {
+  async hire(j: Job, owner: string): Promise<boolean> {
     if (!reaches(await this.deps.run("ocs", "dm", "--json", "--as", "shikigami", "--", owner, this.jobText(j, false)), owner)) return false;
     keep(this.desk, { ...j, owner, given: this.deps.now() });
     return true;
