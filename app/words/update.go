@@ -127,7 +127,7 @@ var updateEn = Update{
 	Fresh: "Updated", What: "What this version brought", See: "Show", This: "This version",
 	Brew: "Switch", BrewSub: "Homebrew is on this Mac. It can keep Shikigami and the app up to date. Settings and covered chats stay; on-call restarts once.", Brewing: "Switching to Homebrew…", Brewed: "Homebrew looks after the updates now", BrewFailed: "That did not work. Updates go on as before",
 	News: map[string]string{
-		"next":   "chats: Comments below your WeChat Moments posts wait in the list too, and the AI drafts an answer to copy. Needs wechat-use 1.19.56\npeople: Look at the people of one group, or only at who is unsorted\npeople: Clients on WeChat can go with work, on this page only",
+		"0.44.0": "memory: The memory is a map now. Press one thing to go on from there\npeople: The people in your chats are known within a day, those you talk with most first\nhome: Somebody you chose can say go by themselves, and it is done\nchats: New Year greetings stand together: drafts for all, one click to send\nassist: Talk with the assistant on an iPhone, and the answer is read to you\nchats: Answer comments below your WeChat Moments posts. Needs wechat-use 1.19.57\npeople: Look at the people of one group, or only at who is unsorted",
 		"0.43.0": "settings: Once allowed here, another of your Macs can do what you can do on this one\nhome: Agree to a kind of work once with Agree to all like it today\nsettings: Only what goes with what you connected shows\nchats: On the phone, look up the people you know at the top of Chats. Search by name, title or city and open a card\nOn Windows, a session can wait for replies on X, and WhatsApp can be linked with shikigami whatsapp connect",
 		"0.42.0": "home: When something does not work, the reason stands below in small print. If it is not known whether it was done, the app says so",
 		"0.41.0": "settings: The island at the left, at the right or on a screen without a notch is a small capsule below the menu bar now, with the fox and what goes on. An open card floats there too\nchats: Choose Say less for a group: jokes and praise get no answer, and what can wait goes out some minutes later. Each group shows how much the AI said today",
@@ -207,7 +207,7 @@ var updateZh = Update{
 	Fresh: "更新好了", What: "这一版多了什么", See: "查看", This: "这一版",
 	Brew: "换过去", BrewSub: "这台 Mac 装了 Homebrew，可以改由它更新式神和 App。设置和接管范围不变，值班会重启一次。", Brewing: "正在换到 Homebrew…", Brewed: "换好了，以后由 Homebrew 更新", BrewFailed: "没换成，还是照原来的方式更新，不影响使用",
 	News: map[string]string{
-		"next":   "chats: 别人在你朋友圈下面的留言也列在「等你回」，AI 写好回复，你复制去贴。要 wechat-use 1.19.56\npeople: 可以只看一个群的人，也能只看未分类的人\npeople: 微信里的客户能归到工作，只改人脉里的显示",
+		"0.44.0": "memory: 「记忆」是一张图了，点一样东西，接着往下想\npeople: 聊天里的人大约一天就能认完，常聊的先读\nhome: 你指定的人说一句「可以」，会话就接着做\nchats: 收到的祝福归成一组，一起写草稿，看完一次发出\nassist: iPhone 上可以直接跟助手说话，回答会读给你听\nchats: 朋友圈下面的留言能直接回了。要 wechat-use 1.19.57\npeople: 可以只看一个群的人，也能只看未分类的人",
 		"0.43.0": "settings: 在这台上允许以后，另一台 Mac 能看能做的，和坐在这台前一样\nhome: 同类的事同意一次就行，点「这类事今天都同意…」\nsettings: 没连接的功能不再显示，「聊天软件」改叫「连接」\nchats: 手机上也能查人脉了：「对话」页右上角点进去，能搜名字、职位、城市，点开看卡片\n在 Windows 上，会话能等 X 的回复，WhatsApp 用 shikigami whatsapp connect 连接",
 		"0.42.0": "home: 没做成的时候，下面会用小字写出原因。不确定做没做成的，也会直接告诉你",
 		"0.41.0": "settings: 灵动岛靠左、靠右或在没有刘海的屏幕上时，平时是菜单栏下面一颗小胶囊，看得到小狐狸和状态。展开的卡片也离开菜单栏一点，不再像被盖住\nchats: 群里嫌 AI 话多，就在「怎么回」选「少说话」：玩笑和夸奖不接，不急的隔几分钟再回。每个群写着今天 AI 说了几条、占几成",
@@ -287,7 +287,7 @@ var updateJa = Update{
 	Fresh: "更新しました", What: "この版で増えたこと", See: "見る", This: "この版",
 	Brew: "切り替える", BrewSub: "この Mac には Homebrew があります。式神とアプリの更新を任せられます。設定と対応範囲はそのままで、当番が一度だけ再起動します。", Brewing: "Homebrew に切り替えています…", Brewed: "切り替えました。これからは Homebrew が更新します", BrewFailed: "切り替えられませんでした。更新は今までどおり続きます",
 	News: map[string]string{
-		"next":   "chats: モーメンツの自分の投稿に付いたコメントも「返信待ち」に並び、AI の下書きをコピーできます。wechat-use 1.19.56 が必要です\npeople: 1 つのグループの人だけ、未分類の人だけを表示できます\npeople: WeChat の取引先を仕事に入れられます。変わるのはこのページの表示だけです",
+		"0.44.0": "memory: 「記憶」が図になりました。1 つ押すと、その先へ進めます\npeople: チャットの相手を 1 日ほどで覚えます。よく話す人が先です\nhome: 任せた人が「いいよ」と言えば、そのまま進みます\nchats: 新年の挨拶をひとまとめにし、下書きを書いて一度に送れます\nassist: iPhone でアシスタントと話せます。返事は読み上げます\nchats: モーメンツのコメントに返信できます。wechat-use 1.19.57 が必要です\npeople: 1 つのグループの人だけ、未分類の人だけを表示できます",
 		"0.43.0": "settings: ここで許可すると、もう 1 台の Mac からも同じように使えます\nhome: 同じ種類の作業は、一度の承認でまとめられます\nsettings: 接続したものに関係する機能だけを表示します\nchats: スマホでも人脈を調べられます。「チャット」の右上から開き、名前、役職、都市で探してカードを見られます\nWindows でも、セッションが X の返信を待てます。WhatsApp は shikigami whatsapp connect でつなぎます",
 		"0.42.0": "home: うまくいかなかったときは、理由が下に小さく出ます。実行されたか分からない場合も、そう伝えます",
 		"0.41.0": "settings: アイランドを左や右に置いたとき、またはノッチのない画面では、メニューバーの下に小さなカプセルで出ます。キツネと今の様子が見え、開いたカードもメニューバーから少し離れます\nchats: グループの返信のしかたに「控えめ」が加わりました。冗談や称賛には返さず、急がないものは数分おいて送ります。今日 AI が何件書いたかもグループごとに出ます",
@@ -367,7 +367,7 @@ var updateEs = Update{
 	Fresh: "Actualizada", What: "Qué trae esta versión", See: "Ver", This: "Esta versión",
 	Brew: "Cambiar", BrewSub: "Este Mac tiene Homebrew, que puede mantener al día Shikigami y la app. Los ajustes y los chats cubiertos no cambian; la guardia se reinicia una vez.", Brewing: "Cambiando a Homebrew…", Brewed: "Ahora Homebrew se encarga de actualizar", BrewFailed: "No se pudo cambiar. Las actualizaciones siguen como antes",
 	News: map[string]string{
-		"next":   "chats: Los comentarios en tus Momentos de WeChat también salen en Esperan, con un borrador para copiar. Requiere wechat-use 1.19.56\npeople: Mira solo a la gente de un grupo, o a quien está sin clasificar\npeople: Los clientes de WeChat pueden ir en trabajo, solo en esta página",
+		"0.44.0": "memory: La memoria es un mapa. Pulsa algo para seguir desde ahí\npeople: Conoce a la gente de tus chats en un día, primero a quienes más hablan contigo\nhome: Quien tú elijas puede dar el visto bueno por su cuenta, y se hace\nchats: Las felicitaciones van juntas: borradores para todas y un clic para enviarlas\nassist: Habla con el asistente en el iPhone y te lee la respuesta\nchats: Responde a los comentarios en tus Momentos de WeChat. Requiere wechat-use 1.19.57\npeople: Mira solo a la gente de un grupo, o a quien está sin clasificar",
 		"0.43.0": "settings: Si lo permites aquí, desde otro de tus Macs puedes hacer lo mismo\nhome: Acepta una vez todo un tipo de trabajo\nsettings: Solo se ve lo que va con lo que conectaste\nchats: En el teléfono también puedes consultar a tus conocidos, arriba en Chats. Busca por nombre, cargo o ciudad y abre su ficha\nEn Windows, una sesión puede esperar respuestas en X, y WhatsApp se vincula con shikigami whatsapp connect",
 		"0.42.0": "home: Cuando algo no funciona, debajo se lee el motivo en letra pequeña. Si no se sabe si se hizo, también lo dice",
 		"0.41.0": "settings: A la izquierda, a la derecha o en una pantalla sin muesca, la isla es ahora una pequeña cápsula bajo la barra de menús, con el zorro y lo que pasa. La tarjeta abierta también flota ahí\nchats: Elige Hablar menos en un grupo: no responde a bromas ni halagos, y lo que no corre prisa sale unos minutos después. Cada grupo muestra cuánto escribió hoy la IA",
