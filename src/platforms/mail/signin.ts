@@ -46,7 +46,7 @@ const text = (v: unknown): string => (typeof v === "string" ? v : "");
 
 export const mailSignInDeps = (env: NodeJS.ProcessEnv): MailSignInDeps => ({
   mail: async (args, input) => { const bin = mailCliPath(env); return bin === null ? null : json(await run(bin, [...args, "--json"], env, input)); },
-  bring: async () => (await byUse("mail-use", env, toolDeps(env), mailCliPath(env) === null ? undefined : ["upgrade", "mail-use", "--json"])) === undefined,
+  bring: async () => (await byUse("mail-use", env, toolDeps(env), mailCliPath(env) === null ? "install" : "upgrade")) === undefined,
   async profile() {
     const at = [".agents", ".claude"].map((d) => join(env.HOME || homedir(), d, "skills", "profile-use", "scripts", "profile_use.py")).find((p) => existsSync(p));
     const got = at === undefined ? null : json(await run("/usr/bin/python3", [at, "values", "contact.email", "contact.work_email"], env, "", 20_000));

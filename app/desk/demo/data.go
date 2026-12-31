@@ -37,6 +37,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 	}
 	s.Mail, s.Delegates, s.Douyin = &desk.Mailbox{Round: round(scene, now, lang)}, []desk.Delegate{}, douyin(scene, now, n)
 	s.WeCom, s.Front, s.Memory = wecom(now), offFront(), &desk.Memory{}
+	s.Notes = kept(scene, now)
 	s.Net, s.Dates, s.Todos = net(scene, now, lang), dates(scene, now, lang), todos(scene, now, lang)
 	s.Tools, s.Extras, s.Rex = tools(scene, lang), extras(scene, lang), scene != Fresh
 	if s.Made = (&desk.Made{Looked: true, AI: "claude", Here: map[string]string{"ocs": "0.9.4", "claude": "2.1.0", "lark-cli": "1.0.9", "rex": ""}}); scene != Empty && scene != Fresh {

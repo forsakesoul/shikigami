@@ -9,7 +9,7 @@ import { withoutIds } from "./no-ids.ts";
 /** decide: waits for the user's word. fault: something broke. fyi: nothing to do. */
 export type Tier = "decide" | "fault" | "fyi";
 /** What a click opens. */
-export type Where = { page?: "home" | "chats" | "daily" | "douyin" | "wecom" | "front" | "dates" | "handover" | "settings"; ask?: string; /** Of the daily reports. */ day?: string; chat?: string; app?: Desk["app"]; session?: string; /** A tab of Rex. */ block?: string };
+export type Where = { page?: "home" | "chats" | "daily" | "douyin" | "wecom" | "front" | "dates" | "handover" | "memory" | "settings"; ask?: string; /** Of the daily reports. */ day?: string; chat?: string; app?: Desk["app"]; session?: string; /** A tab of Rex. */ block?: string };
 export type Notice = {
   id: string; tier: Tier; at: number; to: "mac" | "lark";
   /** Empty for a request: the app's side writes that in the app's language. */

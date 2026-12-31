@@ -80,6 +80,7 @@ type Text struct {
 	WeCom     WeCom
 	Front     Front
 	Memory    Memory
+	Notes     Notes
 	Net       Net
 	Tune      Tune
 	AI        AI

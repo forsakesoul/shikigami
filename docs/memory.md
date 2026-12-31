@@ -16,6 +16,17 @@ It works with any chat app, with several, and with none: what your agent session
 
 What nothing was heard of for a week stands below the rest, under "Nothing heard for a while". It is not taken for done. What waits for you stays among the open ones for a month. A date ahead keeps a matter there too, and when you say in the daily report that it is not over, the week starts anew.
 
+## Notes
+
+Notes are what you ask your AI to remember. [memory-use](https://github.com/leeguooooo/memory-use) keeps them, and every Claude Code and Codex session can look them up. Press Start on the Memory page and agree once. No account is needed.
+
+- **On this computer**: they are in `~/.local/share/memory-use/notes` by default. The page says how many there are and opens the folder.
+- **In a repository of yours**: for a copy, or for several computers, press "Sync to my repository". Shikigami installs `gh`, GitHub's own program. You sign in and create the repository on GitHub's page yourself. Only private repositories are taken, notes that are there already stay, and from then on it syncs every 15 minutes. For GitLab, Gitea and others, paste the address.
+- **Not synced**: the page says why, for example that the sign-in ran out, that there is no connection, or that the repository is public now. The notes are still on this computer.
+- **You use memory-use already**: it is found, and there is nothing to set up. If it is too old, the page offers the update.
+
+A new Mac has no git and python3. Apple then shows a window of its own to install them, and Shikigami says so before you agree. If the notes stay only on this computer, you are told once, after five days.
+
 ## Where it comes from
 
 | What | From |
@@ -24,7 +35,7 @@ What nothing was heard of for a week stands below the rest, under "Nothing heard
 | People | The People page. Work and private life stay apart, as they do there. |
 | Dates | The Dates page. One belongs to a matter when it is about the same thing, whichever chat it was agreed in. From another chat, more of the words have to fit. |
 | Sessions | The Claude Code and Codex sessions that worked on it |
-| Notes | Your memory-use notes, if you have them. A note belongs to a matter when a session of it named the file and the note is about the same thing. |
+| Notes | Your memory-use notes, which you can [start](#notes) on the same page. A note belongs to a matter when a session of it named the file and the note is about the same thing. |
 
 Every link says why it is there. When Shikigami is not sure, it makes no link.
 
