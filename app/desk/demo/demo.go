@@ -761,8 +761,15 @@ func (d *Service) apply(a desk.Action) error {
 		s.Net = reads(s.Net, desk.Lark, closed)
 	case desk.LearnAll:
 		s.Net = reads(s.Net, a.App, func(r *desk.Reading) {
-			r.On, r.State, r.Why, r.Done, r.Total, r.Of, r.Minutes = true, "read", "", 35, 221, "chats", 62
+			r.On, r.State, r.Why, r.Done, r.Total, r.Of, r.Minutes = true, "read", "", 35, 221, "chats", 4
+			r.Shown, r.Since = 21, "2026-09-06"
 		})
+	case desk.LearnAgain:
+		s.Net = reads(s.Net, a.App, func(r *desk.Reading) {
+			r.On, r.State, r.Why, r.Done, r.Total, r.Of, r.Minutes = true, "read", "", 0, 221, "chats", 5
+		})
+	case desk.LearnMore:
+		s.Net = reads(s.Net, a.App, func(r *desk.Reading) { r.State, r.Why, r.Asks, r.Next = "read", "", 0, time.Time{} })
 	case desk.StopAll:
 		s.Net = reads(s.Net, a.App, closed)
 	case desk.ForgetAll:

@@ -294,7 +294,7 @@ var ja = Text{
 		desk.Resume:        {Title: fixed("前のコンピューターの当番は止めましたか？"), Body: body("ここのデータは別のコンピューターのものです。両方動いていると、相手に返信が 2 回届きます。式神からは向こうの状態が見えないため、ご確認ください。"), Yes: "止めました"},
 		desk.GoBack:        {Title: named("%s に戻しますか？"), Body: body("対応するチャット、信頼する人、設定、人の情報、担当、フォローアップがその時の状態に戻り、その後の変更は消えます。日報、記憶、予定、ToDo はそのままです。\n\n復元後はすべて一時停止になり、「おまかせ」もオフになります。先に今のデータを保存するので、元に戻せます。"), Yes: "復元"},
 		desk.ForgetThing:   {Title: fixed("この件を忘れますか？"), Body: body("流れとつながりを消し、もう作り直しません。日報、チャット、セッションはそのまま残ります。元に戻せません。"), Yes: "忘れる", Danger: true},
-		desk.LearnAll:      {Title: named("%s のチャットを読みますか？"), Body: whole("まず、よく話す人をこの Mac で数えます。個人チャットとグループが対象で、最大 180 日前までです。ここでは AI を使いません。", "まず、最近のチャットを調べ、よく話す人を数えます。個人チャットとグループが対象です。ここでは AI を使いません。", "次に、上位 40 人の最近のチャットを選んだ AI に渡します。質問は 1 日 20 回までで、2、3 日かかることがあります。家族と友人も含みます。家族と分かった人は関係だけを記録し、その後は読みません。ほかの人は、名前と話した場所だけを記録します。結果はこの Mac だけに保存し、Lark では使いません。新しいメッセージも続けて読み、いつでも停止できます。"), Yes: "始める"},
+		desk.LearnAll:      {Title: named("%s のチャットを読みますか？"), Body: whole("まず、よく話す人をこの Mac で数えます。個人チャットとグループが対象で、このパソコンにある記録をすべて見ます。ここでは AI を使いません。", "まず、最近のチャットを調べ、よく話す人を数えます。個人チャットとグループが対象です。ここでは AI を使いません。", "次に、最近のチャットを選んだ AI に渡します。よく話す 40 人が先で、その後にほかの人を読みます。数行しかない相手は読みません。質問は 1 日 20 回までで、人数が多いと 1、2 週間かかることがあります。家族と友人も含みます。家族と分かった人は関係だけを記録し、その後は読みません。読まない人は、名前と話した場所だけを記録します。結果はこの Mac だけに保存し、Lark では使いません。新しいメッセージも続けて読み、いつでも停止できます。"), Yes: "始める"},
 		desk.ForgetAll:     {Title: named("%s から読み取った内容を消しますか？"), Body: body("そのアプリのチャットから読み取った内容を消します。自分で書いた内容は残ります。元に戻せません。"), Yes: "忘れる", Danger: true},
 		desk.Forget:        {Title: fixed("担当の記録をすべて忘れますか？"), Body: body("記録をすべて消し、読み取りを停止します。元に戻せません。"), Yes: "すべて忘れる", Danger: true},
 		desk.AccountOn:     {Title: named("「%s」の Douyin コメントに対応しますか？"), Body: body("自動で操作されるアカウントは Douyin に制限されることがあり、この危険はなくせません。オンにすると、式神がときどき新しいコメントを確認し、返信の下書きを見せます。勝手に送信することはありません。"), Yes: "対応する"},
@@ -314,7 +314,7 @@ var ja = Text{
 		desk.Appoint: fixed("設定しました"), desk.Unappoint: fixed("解除しました"),
 		desk.Unwatch: fixed("このメールを待つのをやめました"), desk.ToolFix: fixed("開いたウインドウを見てください。順番に案内します"), desk.MailStart: fixed("新着メールの確認を始めました"),
 		desk.BrowserConnect: fixed("開いた Chrome のウインドウを確認し、接続できたら更新してください"), desk.AccountOff: named("「%s」の対応をやめました"), desk.AccountRemove: named("「%s」を削除しました"),
-		desk.Reopen: named("「%s」のセッションを開き直しました"), desk.LearnAll: fixed("読み始めました"), desk.StopAll: fixed("停止しました"), desk.ForgetAll: fixed("忘れました"), desk.Forget: fixed("すべて忘れました"), desk.OpenCopy: fixed("復元しました。すべて一時停止中です"), desk.SaveCopy: fixed("バックアップを保存しました"), desk.GoBack: fixed("復元しました。すべて一時停止中です"), desk.SameThing: fixed(memoryJa.SameDone), desk.OtherThing: fixed(memoryJa.OtherDone), desk.SplitThing: fixed(memoryJa.SplitDone), desk.ForgetThing: fixed("忘れました"), desk.NameThing: fixed("名前を変えました"), desk.Untie: fixed("つながりを外しました"),
+		desk.Reopen: named("「%s」のセッションを開き直しました"), desk.LearnAll: fixed("読み始めました"), desk.StopAll: fixed("停止しました"), desk.LearnAgain: fixed("数え直しています"), desk.LearnMore: fixed("今日も続けて読みます"), desk.ForgetAll: fixed("忘れました"), desk.Forget: fixed("すべて忘れました"), desk.OpenCopy: fixed("復元しました。すべて一時停止中です"), desk.SaveCopy: fixed("バックアップを保存しました"), desk.GoBack: fixed("復元しました。すべて一時停止中です"), desk.SameThing: fixed(memoryJa.SameDone), desk.OtherThing: fixed(memoryJa.OtherDone), desk.SplitThing: fixed(memoryJa.SplitDone), desk.ForgetThing: fixed("忘れました"), desk.NameThing: fixed("名前を変えました"), desk.Untie: fixed("つながりを外しました"),
 	},
 
 	OpenApp: "式神を開く", Quit: "終了", MenuDuty: "当番", MenuView: "表示", MenuScenes: "デモ",

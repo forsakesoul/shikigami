@@ -118,18 +118,19 @@ function counted(desk: Desk, app: AppName): Private | null {
 export interface Spoken { /** 1 often, 2 at times, 3 never. */ ring: 1 | 2 | 3; /** Days of direct messages in the last 30. */ days: number; /** The last direct one, and the last in a group. */ last?: string; group?: string; }
 /** off: nothing was counted. counting: not all of it yet, so nobody has a ring. */
 export type Counted = { state: "done"; often: number } | { state: "counting" | "off"; often: number };
-export function spoken(desk: Desk, now: number): { counted: Counted; names: Map<string, string>; of(keys: readonly string[], group?: number): Spoken | undefined } {
+export function spoken(desk: Desk, now: number): { counted: Counted; names: Map<string, string>; of(keys: readonly string[], group?: number, direct?: { days: readonly string[]; last: number }): Spoken | undefined } {
   const t = stored(desk), w = new Map(APPS.flatMap((a) => { const x = counted(desk, a); return x ? [[a, x] as const] : []; })), on = learning(desk).on, lark = t?.whole === true && (on || now - t.at < 7 * DAY), whole = lark || (!desk.plan() && [...w.values()].some((x) => now - x.at < 7 * DAY));
   const month = dayOf(now - 30 * DAY), first = dayOf(now - BACK * DAY);
   return {
     counted: { state: whole ? "done" : on && (desk.plan() || w.size > 0) ? "counting" : "off", often: OFTEN },
     names: new Map(lark ? Object.entries(t!.people).flatMap(([k, x]) => (x.name ? [[k, x.name] as const] : [])) : []),
-    /** group: when they last talked with the user in a group beside Lark. */
-    of(keys, met) {
-      if (!whole) return undefined;
+    /** group: when they last talked with the user in a group beside Lark. direct: in a direct chat there, however long ago. */
+    of(keys, met, talks) {
+      if (!whole && !talks) return undefined;
       const p = new Set<string>(), g = new Set<string>(), listed: string[] = [];
       let tells = met !== undefined, beyond = false;
       if (met !== undefined) g.add(dayOf(met));
+      if (talks) { tells = true; for (const d of talks.days) p.add(d); }
       for (const k of keys) {
         const app = appOf(k), x = w.get(app)?.people[k];
         if (!k.includes(":")) { if (!lark) continue; tells = true; for (const d of t!.people[k]?.p ?? []) p.add(d); for (const d of t!.people[k]?.g ?? []) g.add(d); }
@@ -137,7 +138,7 @@ export function spoken(desk: Desk, now: number): { counted: Counted; names: Map<
         else if (app === "mail" || (HOME[app] === "fans" && keys.every((x) => social(appOf(x))))) beyond = tells = true; // they came to the user's own page there
       }
       if (!tells) return undefined; // only known by name there
-      const direct = [...p].filter((d) => d >= first).sort(), groups = [...g].filter((d) => d >= first).sort(), days = direct.filter((d) => d > month).length, last = [...direct, ...listed].sort().at(-1), group = groups.at(-1);
+      const direct = [...p].filter((d) => d >= first).sort(), groups = [...g].filter((d) => d >= first).sort(), days = direct.filter((d) => d > month).length, last = [...direct, ...listed, ...(talks ? [dayOf(talks.last)] : [])].sort().at(-1), group = groups.at(-1);
       return { ring: days >= OFTEN ? 1 : last || group || beyond ? 2 : 3, days, ...(last ? { last } : {}), ...(group ? { group } : {}) };
     },
   };

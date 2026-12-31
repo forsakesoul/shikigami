@@ -88,11 +88,17 @@ func (w *webbing) readingRow(a desk.App) {
 	if a == desk.Lark {
 		on, off = desk.Learn, desk.StopRead
 	}
+	how := ui.NewSignal(false)
 	ui.Row().Style(row, s.Gap(16)).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Text(t.Net.Apps[string(a)]).Style(strong)
-				ui.DynamicOn(func() string { return at().State }, func(x string) {
+				ui.DynamicOn(func() string {
+					if r := at(); r.State != "read" || !counts(r) {
+						return r.State
+					}
+					return "count"
+				}, func(x string) {
 					pill(t.Learn.States[x], stateTone(x))
 				})
 			})
@@ -106,6 +112,23 @@ func (w *webbing) readingRow(a desk.App) {
 					return float64(r.Done) / float64(r.Total)
 				}).Label(t.Net.Apps[string(a)]).Style(s.Margin(4, 0, 0, 0), s.MaxWidth(420))
 			})
+			ui.DynamicOn(func() int { return at().Asks }, func(n int) {
+				if n > 0 {
+					w.spend(t.Learn.MoreToday(n), t.Learn.MoreSub(n), desk.Action{Do: desk.LearnMore, App: a})
+				}
+			})
+			// One offer at a time: first today's have to go on.
+			ui.DynamicOn(func() int {
+				if r := at(); r.Asks == 0 {
+					return r.More
+				}
+				return 0
+			}, func(n int) {
+				if n > 0 {
+					w.spend(t.Learn.Rest(n), "", desk.Action{Do: desk.LearnAll, App: a})
+				}
+			})
+			w.reaches(a, at, how)
 		})
 		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 			ui.DynamicOn(func() string {
@@ -144,9 +167,50 @@ func (w *webbing) readingRow(a desk.App) {
 	})
 }
 
+// spend is something that uses more of the AI, with how much.
+func (w *webbing) spend(label, about string, a desk.Action) {
+	ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Wrap(true), s.Margin(4, 0, 0, 0)).Children(func() {
+		button(label, nil, plain, func() { w.Do(a) }).Disabled(w.locked)
+		if about != "" {
+			ui.Text(about).Style(small)
+		}
+	})
+}
+
+// reaches is how far back an app goes, and what helps where that is not enough.
+func (w *webbing) reaches(a desk.App, at func() desk.Reading, how *ui.Signal[bool]) {
+	l := w.T.Learn
+	ui.Show(func() bool { return w.backTo(at()) != "" }, func() {
+		ui.Row().Style(s.Gap(4), s.Align(s.Center), s.Wrap(true)).Children(func() {
+			ui.Text(func() string { return w.backTo(at()) }).Style(small)
+			if a == desk.WeChat {
+				button(func() string {
+					if how.Get() {
+						return l.Shut
+					}
+					return l.Fetch
+				}, nil, bare, func() { how.Set(!how.Peek()) })
+			}
+			ui.Show(func() bool { return !counts(at()) }, func() {
+				button(l.Again, nil, bare, func() { w.Do(desk.Action{Do: desk.LearnAgain, App: a}) }).Disabled(w.locked)
+			})
+		})
+		ui.Show(how.Get, func() {
+			ui.Column().Style(s.Gap(4), s.Padding(8, 12), s.Radius(8), s.Background(quiet), s.MaxWidth(620)).Children(func() {
+				for i, x := range l.Steps {
+					if i < len(l.Steps)-1 {
+						x = itoa(i+1) + ". " + x
+					}
+					ui.Text(x).Style(small)
+				}
+			})
+		})
+	})
+}
+
 func stateTone(state string) tone {
 	switch state {
-	case "read":
+	case "read", "count":
 		return toneAccent
 	case "wait":
 		return toneWait

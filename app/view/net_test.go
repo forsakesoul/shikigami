@@ -2,6 +2,7 @@ package view
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -200,8 +201,8 @@ func TestReading(t *testing.T) {
 	read, wechat := lark("read", ""), desk.Reading{App: desk.WeChat, On: true, State: "read", Done: 36, Total: 210, Of: "chats"}
 	read.Done, read.Total, read.Of = 128, 342, "chats"
 	set(desk.NoFault, read, wechat)
-	b.has(l.Chats(164, 552))
-	b.click(dotted(l.States["read"], l.Chats(164, 552)))
+	// What is counted comes first, by the name of the app.
+	b.click(l.Counting(w.Net.Apps["wechat"], 37, 210))
 	if b.m.peopleTab.Peek() != 4 {
 		t.Fatal("leads nowhere")
 	}
@@ -612,6 +613,101 @@ func talk(ring int) *desk.Talk {
 		return &desk.Talk{Ring: 3}
 	}
 	return &desk.Talk{Ring: ring, Days: 18 - 8*ring, Last: time.Now().AddDate(0, 0, 1-2*ring).Format("2006-01-02")}
+}
+
+// With hundreds of people the graph has whom the user talked to last, and a
+// way to the others.
+func TestManyPeople(t *testing.T) {
+	b := open(t, demo.Normal, pagePeople)
+	b.alter(func(s *desk.Snapshot) { s.Net.People = hundreds(400) })
+	b.settle()
+	c, left := fit(b.m.web().People, "", 900, 640, false, func(int) float32 { return 90 }, func(int) string { return "" }, kindOf)
+	if len(c.spots)+left != 400 || left == 0 {
+		t.Fatal(len(c.spots), left)
+	}
+	in, last := map[string]bool{}, "9"
+	for _, x := range c.spots {
+		in[x.k.ID] = true
+		if ringOf(x.k) == 2 {
+			last = min(last, lastOf(x.k))
+		}
+	}
+	for _, k := range b.m.web().People {
+		if !in[k.ID] && lastOf(k) > last {
+			t.Error(k.ID, "talked later than somebody who shows")
+		}
+	}
+	more := ""
+	for _, x := range b.tt.Texts() {
+		if strings.HasPrefix(x, "还有 ") && strings.HasSuffix(x, " 人") {
+			more = x
+		}
+	}
+	if more == "" {
+		t.Fatal("nobody tells of the others")
+	}
+	b.click(more)
+	if b.m.peopleTab.Peek() != 1 {
+		t.Error("not the list")
+	}
+}
+
+// hundreds is what WeChat brings: many in private life, fewer at work.
+func hundreds(n int) (out []desk.Known) {
+	first, last := strings.Fields("安 岑 狄 方 郭 韩 姜 柯 黎 莫 倪 欧阳 潘 秦 任 邵 陶 温 薛 杨"), strings.Fields("若素 青禾 砚秋 南星 知遥 晚舟 以宁 见山 听雨 初晴 若溪 未央 清越 云深 灵犀 长歌 临风 月白")
+	for i := range n {
+		id, name := "wechat:h"+itoa(i), first[i%len(first)]+last[i*7%len(last)]
+		k := desk.Known{ID: id, Name: name, Talk: &desk.Talk{Ring: 2, Last: time.Now().AddDate(0, 0, -i).Format(time.DateOnly)}}
+		x := desk.Side{Circle: desk.Life, App: "wechat", Key: id, Name: name}
+		if i < n/12+4 {
+			k.Talk = &desk.Talk{Ring: 1, Days: 20 - i%12, Last: time.Now().AddDate(0, 0, -i%5).Format(time.DateOnly)}
+		}
+		if i%5 == 0 {
+			x.Circle, x.App = desk.Work, "lark"
+			x.Parts = []desk.Part{{What: "team", Text: []string{"海棠组", "银杏组", "白桦组", "云杉组"}[i/5%4], Sure: true}}
+		} else if kind := kinds[i%len(kinds)]; kind != "" && i%3 > 0 {
+			x.Parts = []desk.Part{{What: "relation", Text: words.For("zh-Hans").Net.Relates[kind], By: "read", Kind: kind}}
+		}
+		k.Sides = []desk.Side{x}
+		k.Accounts = []desk.Handle{{Key: id, App: x.App, Name: name, By: "main"}}
+		out = append(out, k)
+	}
+	return out
+}
+
+// TestManyShots draws the graph with 20, 120 and 400 people. SHOTS=dir.
+func TestManyShots(t *testing.T) {
+	dir := os.Getenv("SHOTS")
+	if dir == "" {
+		t.Skip()
+	}
+	for _, lang := range []string{"zh-Hans", "en", "ja", "es"} {
+		for _, n := range []int{20, 120, 400} {
+			for _, dark := range []bool{false, true} {
+				if lang != "zh-Hans" && lang != "en" && (dark || n < 400) {
+					continue
+				}
+				b := open(t, demo.Normal, pagePeople)
+				b.d.Speak(lang)
+				b.m.Speak(words.For(lang))
+				b.settle()
+				b.tt = ui.NewTester(b.m.Main, 1320, 860)
+				b.tt.SetDark(dark)
+				b.alter(func(s *desk.Snapshot) {
+					x := *s.Net
+					x.People, x.Asks, x.Nicks = hundreds(n), nil, nil
+					if n == 120 { // still counted
+						x.Counted.State = "counting"
+						x.Readings = []desk.Reading{{App: desk.WeChat, On: true, State: "read", Of: "chats", Done: 36, Total: 210, Shown: n, Since: "2026-09-06"}}
+					}
+					s.Net = &x
+				})
+				b.settle()
+				b.tt.Advance(time.Second)
+				shoot(t, fmt.Sprintf("%s/many-%d-%s-%v.png", dir, n, lang[:2], map[bool]string{false: "light", true: "dark"}[dark]), b.tt.Image())
+			}
+		}
+	}
 }
 
 // crowded makes up more people, to see the graph with as many as there are in

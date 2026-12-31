@@ -45,6 +45,34 @@ func (m *Model) at(t time.Time) string {
 	return m.T.Dates.Day(t) + " " + clock
 }
 
+// counts tells that the chats are only counted now, which takes no AI.
+func counts(r desk.Reading) bool {
+	return r.On && r.App != desk.Lark && r.Of == "chats" && r.Total > 0
+}
+
+func (m *Model) countsNow(r desk.Reading) string {
+	return dotted(m.T.Learn.Counting(m.T.Net.Apps[string(r.App)], min(r.Done+1, r.Total), r.Total), m.shownBy(r))
+}
+
+func (m *Model) shownBy(r desk.Reading) string {
+	if r.Shown == 0 {
+		return ""
+	}
+	return m.T.Learn.Shown(r.Shown)
+}
+
+// backTo is how far back an app goes, in a sentence.
+func (m *Model) backTo(r desk.Reading) string {
+	d, err := time.ParseInLocation(time.DateOnly, r.Since, time.Local)
+	switch {
+	case err != nil || !r.On:
+		return ""
+	case r.App == desk.WeChat:
+		return m.T.Learn.Since(m.T.Leaves.Day(d))
+	}
+	return m.T.Learn.SinceIn(m.T.Net.Apps[string(r.App)], m.T.Leaves.Day(d))
+}
+
 // far is how much of it was read, and nothing while that is not known.
 func (m *Model) far(r desk.Reading) string {
 	switch {
@@ -52,6 +80,8 @@ func (m *Model) far(r desk.Reading) string {
 		return ""
 	case r.Of == "people":
 		return m.T.Learn.People(r.Done, r.Total)
+	case counts(r):
+		return dotted(m.T.Learn.Counted(r.Done, r.Total), m.shownBy(r))
 	}
 	return m.T.Learn.Chats(r.Done, r.Total)
 }
@@ -82,6 +112,14 @@ func (m *Model) whyOff(r desk.Reading) string {
 	return m.ai(m.T.Net.Troubles[r.Why])
 }
 
+// readsNow is whom the AI reads about.
+func (m *Model) readsNow(r desk.Reading) string {
+	if r.Now == "" {
+		return ""
+	}
+	return m.T.Learn.Now(r.Now)
+}
+
 // readingText is the sentence below the name of an app.
 func (m *Model) readingText(r desk.Reading) string {
 	l := m.T.Learn
@@ -90,10 +128,14 @@ func (m *Model) readingText(r desk.Reading) string {
 		if r.Total == 0 {
 			return l.Begun
 		}
+		left := ""
 		if r.Minutes > 0 {
-			return dotted(m.far(r), l.Left(r.Minutes))
+			left = l.Left(r.Minutes)
 		}
-		return m.far(r)
+		if counts(r) {
+			return dotted(m.countsNow(r), left)
+		}
+		return dotted(m.readsNow(r), m.far(r), left)
 	case "wait":
 		return dotted(l.Wait(r.Why, m.T.Net.Apps[string(r.App)]), m.goesOn(r), m.far(r))
 	case "done":
@@ -118,6 +160,16 @@ func (m *Model) total() (text string, bad bool) {
 		return out
 	}
 	if rs := of("read"); len(rs) > 0 {
+		var now []string
+		for _, r := range rs {
+			if counts(r) {
+				r.Shown = 0 // there is little room, and the page shows them
+				now = append(now, m.countsNow(r))
+			}
+		}
+		if len(now) > 0 {
+			return dotted(now...), false
+		}
 		sum := desk.Reading{Of: "chats"}
 		for _, r := range rs {
 			if r.Of == "people" && len(rs) == 1 {

@@ -113,6 +113,26 @@ test("another WeChat account is noticed before anything it shows is used, also w
   } finally { setSystemTime(); d.db.close(); }
 });
 
+test("what is read for learning lets on-call go first, and on-call never waits for it", async () => {
+  const began: string[] = [], end = new Map<string, () => void>();
+  const api = new WechatApi("wechat-use", (args) => { began.push(args[1]!); return new Promise((done) => end.set(args[1]!, () => done({ code: 0, stdout: "[]", stderr: "" }))); }, (chat) => ({ expected_account: ME, resolved_wxid: chat }), 1);
+  api.owner = ME;
+  let writing = true;
+  const answer = api.past("wxid_first1", 5), learn = api.aside(() => api.past("wxid_later1", 5), () => writing);
+  await Bun.sleep(150);
+  expect(began).toEqual(["wxid_first1"]);
+  end.get("wxid_first1")!(); await answer;
+  await Bun.sleep(150);
+  expect(began).toHaveLength(1); // a draft is being written
+  writing = false;
+  await Bun.sleep(150);
+  expect(began).toEqual(["wxid_first1", "wxid_later1"]);
+  const next = api.past("wxid_next01", 5);
+  await Bun.sleep(1);
+  expect(began).toContain("wxid_next01");
+  end.get("wxid_next01")!(); end.get("wxid_later1")!(); await Promise.all([next, learn]);
+});
+
 test("pictures are asked for by id; an older wechat-use has none", async () => {
   const asked: string[][] = [], api = (code: number) => new WechatApi("wechat-use", async (args) => {
     asked.push([...args]);

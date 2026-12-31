@@ -90,7 +90,7 @@ for (const app of ["dingtalk", "slack", "telegram", "whatsapp"] as const) {
     side.api.recent = async (scope) => (scope === "person" ? [target] : []);
     sweep(main, true, Date.now(), app);
     const now = Date.now;
-    try { for (let i = 0; i < 12; i++) { Date.now = () => now() + 1; main.set(sweepKey(app), { ...main.get<object>(sweepKey(app))!, wait: undefined, rested: true }); await side.study(main); } } finally { Date.now = now; }
+    try { for (let i = 0; i < 12; i++) { Date.now = () => now() + 1; main.set(sweepKey(app), { ...main.get<object>(sweepKey(app))!, rest: 1 }); await side.study(main); } } finally { Date.now = now; }
     expect(friends(main)).toMatchObject([{ key, chat, auto: true }]);
     expect(prompts).toHaveLength(1);
     expect(apart(main.db).map((n) => [n.key, n.what])).toContainEqual([key, "tone"]);

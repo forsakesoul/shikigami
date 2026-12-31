@@ -91,9 +91,9 @@ func (w *webbing) graph() {
 				return ""
 			}
 			var b strings.Builder
-			fmt.Fprint(&b, int(z.Width)/4*4, " ", int(z.Height)/4*4, " ", w.in(), w.web().Counted, desk.Side{Parts: w.web().Me}.Of("boss").To, w.leavers(), ";")
+			fmt.Fprint(&b, int(z.Width)/4*4, " ", int(z.Height)/4*4, " ", w.in(), w.web().Counted, w.web().Hidden, desk.Side{Parts: w.web().Me}.Of("boss").To, w.leavers(), ";")
 			for _, k := range w.drawable() {
-				fmt.Fprint(&b, k.ID, k.Name, ringOf(k), teamOf(k), k.Lead, k.In(desk.Work), k.In(desk.Life), k.In(desk.Fans), k.Rooms, w.role(k, w.in()), kindOf(k), ";")
+				fmt.Fprint(&b, k.ID, k.Name, ringOf(k), lastOf(k), teamOf(k), k.Lead, k.In(desk.Work), k.In(desk.Life), k.In(desk.Fans), k.Rooms, w.role(k, w.in()), kindOf(k), ";")
 				for _, x := range k.Sides {
 					p := x.Of("boss")
 					fmt.Fprint(&b, x.Key, p.To, p.Sure, ";")
@@ -123,7 +123,21 @@ func (w *webbing) drawn(width, height float32) {
 	if circle == desk.Fans {
 		note = ""
 	}
-	c := plot(people, circle, width, height, circle != "" && len(people) <= fewLines, note != "", func(ring int) string {
+	pills := func(left int) (out []string) {
+		if note != "" {
+			out = append(out, note)
+		}
+		if left > 0 {
+			out = append(out, w.T.Net.More(left))
+		}
+		return out
+	}
+	c, left := fit(people, circle, width, height, circle != "" && len(people) <= fewLines, func(left int) (half float32) {
+		for _, x := range pills(left + n.Hidden) {
+			half += wideAt(x, 13)/2 + 22
+		}
+		return half
+	}, func(ring int) string {
 		if circle == desk.Fans {
 			return ""
 		}
@@ -264,8 +278,19 @@ func (w *webbing) drawn(width, height float32) {
 			b.Style(s.Radius(9), s.Background(paper), s.FontWeight(s.Semibold))
 		}
 	}
-	if note != "" {
-		ui.Text(note).Style(s.Position(s.Absolute), s.Left(width/2-130), s.Width(260), s.Bottom(14), s.TextAlign(s.Center), s.FontSize(12.5), s.TextColor(s.Palette.TextMuted), oneLine)
+	if l := pills(left + n.Hidden); len(l) > 0 {
+		const wide = 320
+		ui.Row().Style(s.Position(s.Absolute), s.Left(width/2-wide), s.Width(2*wide), s.Bottom(14), s.Gap(8), s.Justify(s.Center)).Children(func() {
+			for _, x := range l {
+				do := func() { w.peopleTab.Set(1) }
+				if x == note {
+					do = w.toLearning
+				}
+				ui.ButtonBase().Label(x).OnClick(do).Style(s.Height(34), s.Padding(0, 16), s.Radius(17), s.Background(quiet), s.NoShrink(true)).Children(func() {
+					ui.Text(x).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted), s.NoWrap(true))
+				})
+			}
+		})
 	}
 	if n := ui.Untrack(w.leavers); n > 0 {
 		text := w.T.Net.LeftN(n)
@@ -313,7 +338,6 @@ func (w *webbing) drawn(width, height float32) {
 			ui.Text(r.Name).Style(place(q.x-60, q.y-9), s.Width(120), s.TextAlign(s.Center), s.FontSize(11), s.LineHeight(1.5), s.Radius(9), s.Background(paper), s.TextColor(roomInk), oneLine)
 		}
 	})
-	w.unseen.Set(c.left)
 }
 
 // node is somebody in the graph: the picture, and the name on the side that is

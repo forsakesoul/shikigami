@@ -53,7 +53,7 @@ func TestPlot(t *testing.T) {
 							people = append(people, k)
 						}
 					}
-					c := plot(people, circle, size[0], size[1], circle != "", false, name, func(k desk.Known) string { return words.For("zh-Hans").Net.Relates[kindOf(k)] })
+					c := plot(people, circle, size[0], size[1], circle != "", 0, name, func(k desk.Known) string { return words.For("zh-Hans").Net.Relates[kindOf(k)] })
 					if len(c.spots)+c.left != len(people) {
 						t.Fatal(len(c.spots), c.left, len(people))
 					}
@@ -124,7 +124,7 @@ func TestPlot(t *testing.T) {
 // With 40 people in the usual window everybody can still be recognised, and
 // those the user talks to often are larger.
 func TestPictureSize(t *testing.T) {
-	c := plot(crowded(40), "", 767, 660, false, false, func(int) string { return "常聊 · 近 30 天 8 天以上" }, kindOf)
+	c := plot(crowded(40), "", 767, 660, false, 0, func(int) string { return "常聊 · 近 30 天 8 天以上" }, kindOf)
 	if c.left > 0 {
 		t.Errorf("%d have no place", c.left)
 	}
