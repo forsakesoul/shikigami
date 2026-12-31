@@ -48,12 +48,14 @@ type Text struct {
 	Agenda    Agenda
 	Draft     Draft
 	Follow    Follow
+	Folks     Folks
 	Todos     Todos
 	Tools     Tools
 	Notify    Notify
 	Calm      Calm
 	Origin    Origin
 	Allowed   Allowed
+	Same      Same
 	InForce   InForce
 	NoMore    NoMore
 	Receive   Receive
@@ -183,6 +185,7 @@ type Text struct {
 	// Phones, on the Mac.
 	ConnectPhone, ConnectPhoneSub                   string
 	ScanTitle, ScanSub, CopyLink, LinkCopied        string
+	NoApp, NoAppTitle, NoAppSub, HaveApp            string // while there is a TestFlight link
 	AsksToPair                                      func(phone string) string
 	SameCode, Allow, TurnAway, Online, PhoneTrouble string
 	PairedAgo                                       func(ago string) string

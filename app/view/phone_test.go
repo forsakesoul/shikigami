@@ -255,6 +255,28 @@ func TestTry(t *testing.T) {
 	}
 }
 
+// The Mac leads to the iPhone's app only while there is a public link.
+func TestGetTheApp(t *testing.T) {
+	defer func(was string) { words.TestFlight = was }(words.TestFlight)
+	for _, link := range []string{"", "https://testflight.apple.com/join/Abc123"} {
+		words.TestFlight = link
+		b, _ := several(t, demo.Normal, "en")
+		b.m.Phones.(*phones).now.Link = aLink
+		b.m.Linked()
+		b.settle()
+		if got := b.tt.HasText(b.m.T.NoApp); got != (link != "") {
+			t.Fatalf("link %q, offered: %v", link, got)
+		}
+		if link == "" {
+			continue
+		}
+		b.click(b.m.T.NoApp)
+		b.has(b.m.T.NoAppTitle)
+		b.click(b.m.T.HaveApp)
+		b.has(b.m.T.ScanTitle)
+	}
+}
+
 func TestNoCamera(t *testing.T) {
 	b := phone(t, demo.Normal, pageHome, "en", Remote{Scan: func(func(string)) (func(), func(), error) { return nil, nil, errors.New("no") }})
 	b.m.fault.Set(desk.Unpaired)
@@ -267,6 +289,7 @@ func TestNoCamera(t *testing.T) {
 }
 
 type phones struct {
+	stranger bool // who sits there cannot prove that the Mac is theirs
 	mu       sync.Mutex
 	now      pair.Status
 	m        *Model
@@ -318,6 +341,10 @@ func (p *phones) Admit(key string) error {
 
 func (p *phones) Let(key string, all bool) error {
 	p.mu.Lock()
+	if all && p.stranger {
+		p.mu.Unlock()
+		return desk.ErrNotOwner
+	}
 	x := p.now
 	x.Wants, x.Phones = "", slices.Clone(x.Phones)
 	for i := range x.Phones {

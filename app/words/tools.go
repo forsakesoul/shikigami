@@ -80,9 +80,10 @@ var toolsZh = Tools{
 	Newest:      named("有新版 %s"),
 	Left:        left("差一步", map[string]string{"extension": "装 Chrome 扩展", "open-chrome": "打开 Chrome", "pair-phone": "配对手机", "connect-phone": "插上手机", "allow-phone": "在手机上允许", "allow-reminders": "让 macOS 允许使用提醒事项", "account": "加上账号", "unlock": "解锁密码库", "activate": "填激活码", "notes": "建好笔记", "profile": "填好资料", "setup": "设置一下"}),
 	More:        more("%s，共 %d 个"),
-	Troubles:    map[string]string{"install": "没装上。看看网络，再试一次。", "upgrade": "没更新成。看看网络，再试一次。", "remove": "没卸干净，再试一次。", "open": "没打开商店页面，再试一次。"},
-	Installs:    map[string]string{"command": "一个程序，来自 GitHub 上的正式版本", "skill": "一份给 AI 看的用法，放进 Claude Code 和 Codex", "extension": "一个 Chrome 扩展，要你在商店里点一下", "app": "一个 App", "service": "一个后台服务", "phone-app": "手机上的一个小程序"},
-	Art:         [6]string{"邮箱", "日程", "式神", "东京天气", "东京 · 明天", "多云，下午三点后有小雨"},
+	Troubles: map[string]string{"install": "没装上。看看网络，再试一次。", "upgrade": "没更新成。看看网络，再试一次。", "remove": "没卸干净，再试一次。", "open": "没打开商店页面，再试一次。",
+		"install-said": "没装上。原因：", "upgrade-said": "没更新成。原因："},
+	Installs: map[string]string{"command": "一个程序，来自 GitHub 上的正式版本", "skill": "一份给 AI 看的用法，放进 Claude Code 和 Codex", "extension": "一个 Chrome 扩展，要你在商店里点一下", "app": "一个 App", "service": "一个后台服务", "phone-app": "手机上的一个小程序"},
+	Art:      [6]string{"邮箱", "日程", "式神", "东京天气", "东京 · 明天", "多云，下午三点后有小雨"},
 }
 
 var toolsEn = Tools{
@@ -135,9 +136,10 @@ var toolsEn = Tools{
 	Newest:      named("%s is out"),
 	Left:        left("One step left", map[string]string{"extension": "add the Chrome extension", "open-chrome": "open Chrome", "pair-phone": "pair the phone", "connect-phone": "plug in the phone", "allow-phone": "allow it on the phone", "allow-reminders": "allow it to use Reminders", "account": "add an account", "unlock": "unlock the vault", "activate": "enter the code", "notes": "set up the notes", "profile": "fill in your details", "setup": "set it up"}),
 	More:        more("%s and more, %d in all"),
-	Troubles:    map[string]string{"install": "It was not installed. Check the network, then try again.", "upgrade": "It was not updated. Check the network, then try again.", "remove": "Not all of it was removed. Try again.", "open": "The store page did not open. Try again."},
-	Installs:    map[string]string{"command": "A program, from its release on GitHub", "skill": "Instructions for the AI, in Claude Code and Codex", "extension": "A Chrome extension, which you add in the store", "app": "An app", "service": "A background service", "phone-app": "A helper app on the phone"},
-	Art:         [6]string{"Mail", "Calendar", "Shikigami", "Tokyo weather", "Tokyo · tomorrow", "Cloudy, light rain after three"},
+	Troubles: map[string]string{"install": "It was not installed. Check the network, then try again.", "upgrade": "It was not updated. Check the network, then try again.", "remove": "Not all of it was removed. Try again.", "open": "The store page did not open. Try again.",
+		"install-said": "It was not installed:", "upgrade-said": "It was not updated:"},
+	Installs: map[string]string{"command": "A program, from its release on GitHub", "skill": "Instructions for the AI, in Claude Code and Codex", "extension": "A Chrome extension, which you add in the store", "app": "An app", "service": "A background service", "phone-app": "A helper app on the phone"},
+	Art:      [6]string{"Mail", "Calendar", "Shikigami", "Tokyo weather", "Tokyo · tomorrow", "Cloudy, light rain after three"},
 }
 
 var toolsJa = Tools{
@@ -190,9 +192,10 @@ var toolsJa = Tools{
 	Newest:      named("%s が出ています"),
 	Left:        left("あと一つ", map[string]string{"extension": "Chrome 拡張を追加", "open-chrome": "Chrome を開く", "pair-phone": "スマホをペアリング", "connect-phone": "スマホをつなぐ", "allow-phone": "スマホで許可", "allow-reminders": "リマインダーの使用を許可", "account": "アカウントを追加", "unlock": "保管庫を開く", "activate": "コードを入力", "notes": "メモを用意", "profile": "情報を入力", "setup": "設定する"}),
 	More:        more("%sなど、全部で %d 個"),
-	Troubles:    map[string]string{"install": "入れられませんでした。ネットワークを確認して、もう一度お試しください。", "upgrade": "更新できませんでした。ネットワークを確認して、もう一度お試しください。", "remove": "一部を削除できませんでした。もう一度お試しください。", "open": "ストアのページを開けませんでした。もう一度お試しください。"},
-	Installs:    map[string]string{"command": "プログラム（GitHub の正式版）", "skill": "AI 向けの使い方（Claude Code と Codex に入ります）", "extension": "Chrome 拡張機能（ストアで追加します）", "app": "アプリ", "service": "バックグラウンドのサービス", "phone-app": "スマホ側の補助アプリ"},
-	Art:         [6]string{"メール", "予定", "Shikigami", "東京の天気", "東京 · あした", "くもり、三時すぎから小雨"},
+	Troubles: map[string]string{"install": "入れられませんでした。ネットワークを確認して、もう一度お試しください。", "upgrade": "更新できませんでした。ネットワークを確認して、もう一度お試しください。", "remove": "一部を削除できませんでした。もう一度お試しください。", "open": "ストアのページを開けませんでした。もう一度お試しください。",
+		"install-said": "入れられませんでした。理由：", "upgrade-said": "更新できませんでした。理由："},
+	Installs: map[string]string{"command": "プログラム（GitHub の正式版）", "skill": "AI 向けの使い方（Claude Code と Codex に入ります）", "extension": "Chrome 拡張機能（ストアで追加します）", "app": "アプリ", "service": "バックグラウンドのサービス", "phone-app": "スマホ側の補助アプリ"},
+	Art:      [6]string{"メール", "予定", "Shikigami", "東京の天気", "東京 · あした", "くもり、三時すぎから小雨"},
 }
 
 var toolsEs = Tools{
@@ -245,7 +248,8 @@ var toolsEs = Tools{
 	Newest:      named("Ya está la %s"),
 	Left:        left("Falta un paso", map[string]string{"extension": "añade la extensión", "open-chrome": "abre Chrome", "pair-phone": "vincula el móvil", "connect-phone": "conecta el móvil", "allow-phone": "permítelo en el móvil", "allow-reminders": "permite que use Recordatorios", "account": "añade una cuenta", "unlock": "abre la bóveda", "activate": "pon el código", "notes": "prepara las notas", "profile": "rellena tus datos", "setup": "configúrala"}),
 	More:        more("%s y más, %d en total"),
-	Troubles:    map[string]string{"install": "No se instaló. Revisa la red y prueba otra vez.", "upgrade": "No se actualizó. Revisa la red y prueba otra vez.", "remove": "No se quitó todo. Prueba otra vez.", "open": "No se abrió la página de la tienda. Prueba otra vez."},
-	Installs:    map[string]string{"command": "Un programa, de su versión en GitHub", "skill": "Instrucciones para la IA, en Claude Code y Codex", "extension": "Una extensión de Chrome, que añades en la tienda", "app": "Una app", "service": "Un servicio en segundo plano", "phone-app": "Una app auxiliar en el móvil"},
-	Art:         [6]string{"Correo", "Agenda", "Shikigami", "Tiempo Tokio", "Tokio · mañana", "Nublado, llovizna desde las tres"},
+	Troubles: map[string]string{"install": "No se instaló. Revisa la red y prueba otra vez.", "upgrade": "No se actualizó. Revisa la red y prueba otra vez.", "remove": "No se quitó todo. Prueba otra vez.", "open": "No se abrió la página de la tienda. Prueba otra vez.",
+		"install-said": "No se instaló:", "upgrade-said": "No se actualizó:"},
+	Installs: map[string]string{"command": "Un programa, de su versión en GitHub", "skill": "Instrucciones para la IA, en Claude Code y Codex", "extension": "Una extensión de Chrome, que añades en la tienda", "app": "Una app", "service": "Un servicio en segundo plano", "phone-app": "Una app auxiliar en el móvil"},
+	Art:      [6]string{"Correo", "Agenda", "Shikigami", "Tiempo Tokio", "Tokio · mañana", "Nublado, llovizna desde las tres"},
 }

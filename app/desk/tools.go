@@ -13,7 +13,10 @@ type Toolbox struct {
 	Tried   *Tried
 }
 
-type ToolTrouble struct{ What, ID string }
+type ToolTrouble struct {
+	What, ID string
+	Said     string // what use said went wrong, if anything
+}
 
 // ToolJob is what is being done: install, upgrade, remove or open.
 type ToolJob struct {

@@ -20,6 +20,7 @@ export const privacyZh: Policy = {
     ]],
     ["手机 App", [
       "它显示你自己那台 Mac 上的内容：对话的名字和状态、会话发来的请示，还有某一天的安排：你的飞书日历、从消息里找到或你记下的日期、同事休假。Mac 日历里的安排不会传过来。除了日报、「等你回」的列表和你跟助手的对话，这些内容不存在手机上，断开就没有了。",
+      "你在手机上打开「人脉」时，手机按页向 Mac 要名单，点开谁才要谁的卡片：名字、你怎么称呼、提到时用的代词、职位、团队、上级、城市、办公室、是否和你同一间、负责什么、跟你的关系、怎么认识的（可能带群名）、你给这个人记的一句话、聊得多不多、有几个共同的群、写消息的语气，还有对方说过的习惯、所在时区和哪天发现已经离职。印象、手机号、邮箱、生日、公司、头像和聊天原话不会传到手机。这些手机都不存。",
       "手机上只存连接 Mac 用的密钥、那台 Mac 的名字、你选的语言，还有最近看过的 14 份日报、「等你回」的列表和你跟助手最近的对话。密钥在 iPhone 上放在钥匙串里，在 Android 上用系统密钥库加密，不会同步到别的设备。日报、列表和对话是加密的，解除配对时删掉。",
       "Android 如果开着系统备份，可能会把 App 的文件一起备份到你的 Google 账号。里面的密钥、日报、列表和对话都是加密的，能解开它们的密钥只留在手机上。",
       "离开 App 以后，iPhone 的锁屏和灵动岛、Android 的通知会显示有几件事等你。锁屏和通知里只有件数，没有名字和内容；会话的名字只在按住灵动岛时显示。提醒过哪几件，手机上只记编号。App 没开着时，系统会隔一阵让它连一次你的 Mac 更新件数。这些由手机自己显示，不经过苹果或 Google 的推送服务器。",
@@ -50,7 +51,7 @@ export const privacyZh: Policy = {
       "断开：在 App 的「设置 &gt; 聊天软件」里断开，或者运行 <code>shikigami telegram disconnect</code>、<code>shikigami whatsapp disconnect</code>。Telegram 会删掉登录凭据并退出登录，WhatsApp 会取消关联，并删掉上面那个文件夹。连不上对方服务器时，电脑上的照样删，再到手机的设备列表里移除一次。值班自己的记录和草稿还在 <code>~/.shikigami</code>，删掉那个文件夹才没有。",
     ]],
     ["这个网站", [
-      "网站自己数访问，不用别人的统计脚本，计数不用 cookie，也不在浏览器里存东西。第一次离开首页时发一条：页面和语言，手机还是电脑，从哪类地方来（比如 GitHub、搜索），看到哪一屏，按了哪些按钮，停留时长分四档。",
+      "网站自己数访问，不用别人的统计脚本，计数不用 cookie，也不在浏览器里存东西。第一次离开首页或场景页时发一条：页面和语言，手机还是电脑，从哪类地方来（比如 GitHub、搜索），看到哪一屏，按了哪些按钮，停留时长分四档。",
       "没有编号，网络地址和完整来源网址不存。收到后只加进当天的合计，这一条本身不留。",
       "浏览器开了「不跟踪」或 GPC 就不发。",
       "从这个网站取安装脚本（install.sh 或 install.ps1）时，我们只数当天取了几次，不存网络地址，脚本本身在 GitHub 上。式神版本旧了或连不上 GitHub 时，会向这个网站问新版的内容，这个不计数，也不带你的任何信息。",
@@ -62,7 +63,7 @@ export const privacyZh: Policy = {
       "撤回同意：在 iOS「设置」里可以关掉相机、麦克风、语音识别和本地网络权限，在 Android 的应用设置里可以关掉相机和通知权限。",
     ]],
     ["其他", [
-      "如果你在 iOS 里打开了「与 App 开发者共享」，苹果会把崩溃报告给开发者，里面没有你的消息。Android App 不发崩溃报告。",
+      "如果你在 iOS 里打开了「与 App 开发者共享」，苹果会把崩溃报告给开发者，里面没有你的消息。Android App 不发崩溃报告。用 TestFlight 装的，苹果还会把使用次数、崩溃和你主动发的反馈给开发者。反馈里有你写的话、截图和设备型号，填了邮箱也会带上。截图里可能有聊天内容，发之前看一眼。",
       "式神是工作用的工具，不面向儿童。政策有改动会更新这一页，历史版本在 GitHub 上看得到。",
       `有问题请到 <a href="${GH}/issues">GitHub</a> 上提。那里是公开的，别贴聊天内容。`,
     ]],
@@ -87,6 +88,7 @@ export const privacyEn: Policy = {
     ]],
     ["The phone app", [
       "It shows what is on your own Mac: the names and states of chats, requests from your sessions, and what a day holds: your Lark calendar, dates found in messages or noted by you, and colleagues on leave. Your Mac calendars are not sent to it. Except for the daily reports, the list of who waits and what you said to the assistant, none of that is stored on the phone, and it is gone once you disconnect.",
+      "When you open the people you know, the phone asks your Mac for a page of the list, and for a card only when you press it: name, nicknames, pronoun, title, team, manager, city, office, whether it is yours too, duties, your relation, how you met (which may name a group), the line you noted about them, how much you talk, how many groups you share, the tone you write in, how they want to be written to, their time zone, and the day they were found to have left the company. Impressions, phone numbers, mail addresses, birthdays, companies, pictures and lines of a chat are not sent to the phone. It stores none of this.",
       "The phone keeps only the key that connects it to your Mac, the name of that Mac, the language you chose, the 14 daily reports you looked at last, the last list of who waits for your answer, and your last conversation with the assistant. The key is in the keychain on an iPhone and encrypted with the system's keystore on Android, and is not synced to other devices. The reports, the list and the conversation are encrypted, and deleted when you unpair.",
       "If backup is on in Android, it may copy the app's files to your Google account. The key, the reports, the list and the conversation are encrypted in it, and what decrypts them stays on the phone.",
       "After you leave the app, the lock screen and the Dynamic Island of an iPhone, or a notification on Android, show how many things wait for you. The lock screen and the notification have the number only, no names and nothing of what it is about; names of sessions show only while you hold the Dynamic Island. To know what it told you of already, the phone keeps ids and nothing else. While the app is closed, the system lets it connect to your Mac now and then to bring the number up to date. The phone itself shows all this, without the push servers of Apple or Google.",
@@ -117,7 +119,7 @@ export const privacyEn: Policy = {
       "Disconnecting: under Settings &gt; Chat apps in the app, or with <code>shikigami telegram disconnect</code> and <code>shikigami whatsapp disconnect</code>. For Telegram this deletes the sign-in and signs out. For WhatsApp it unlinks the device and deletes the folder named above. If their servers cannot be reached, what is on the computer is deleted all the same, and you remove the device once more on your phone. On-call's own records and drafts stay in <code>~/.shikigami</code> until you delete that folder.",
     ]],
     ["This website", [
-      "The website counts visits itself, without anybody else's script and without cookies, and stores nothing in your browser for it. When you first leave the home page it sends one line: page and language, phone or computer, the kind of place you came from (such as GitHub or a search), how far down you got, which buttons you pressed, and one of four lengths of time.",
+      "The website counts visits itself, without anybody else's script and without cookies, and stores nothing in your browser for it. When you first leave the home page or a guide it sends one line: page and language, phone or computer, the kind of place you came from (such as GitHub or a search), how far down you got, which buttons you pressed, and one of four lengths of time.",
       "There is no number for you, and neither your network address nor the full address you came from is stored. The line is added to the sums of that day and not kept.",
       "With Do Not Track or Global Privacy Control on, nothing is sent.",
       "When an installer (install.sh or install.ps1) is fetched from this website, we only count how many times that happened on the day and store no network address. The script itself comes from GitHub. Shikigami asks this website what is new when it is behind or cannot reach GitHub. That is not counted, and it says nothing about you.",
@@ -129,7 +131,7 @@ export const privacyEn: Policy = {
       "To withdraw a permission, turn off the camera, the microphone, speech recognition or the local network for Shikigami in iOS Settings, or the camera and notifications in the app's settings on Android.",
     ]],
     ["Other", [
-      "If you turned on “Share With App Developers” in iOS, Apple passes crash reports to the developer. They do not contain your messages. The Android app sends no crash reports.",
+      "If you turned on “Share With App Developers” in iOS, Apple passes crash reports to the developer. They do not contain your messages. The Android app sends no crash reports. If you installed the app with TestFlight, Apple also gives the developer the number of sessions, crashes and the feedback you choose to send: your words, the screenshot, the device, and your email address if you enter it. A screenshot may show your chats, so look at it first.",
       "Shikigami is a tool for work and is not meant for children. Changes to this policy appear on this page, and earlier versions can be seen on GitHub.",
       `Questions: <a href="${GH}/issues">GitHub</a>. It is public, so please do not post what is in your chats.`,
     ]],
@@ -154,6 +156,7 @@ export const privacyJa: Policy = {
     ]],
     ["スマホのアプリ", [
       "自分の Mac にある内容を表示します。会話の名前と状態、セッションからの依頼、そしてその日の予定（Lark のカレンダー、メッセージから見つけた日付や自分で記録した日付、同僚の休暇）です。Mac のカレンダーの予定は送りません。日報、「返信待ち」の一覧、アシスタントとの会話を除いてスマホには保存せず、接続が切れると消えます。",
+      "「人脈」を開くと、スマホは一覧を 1 ページずつ Mac に求め、カードは押したときにその人の分だけ求めます。名前、呼び名、代名詞、役職、チーム、上司、都市、オフィス、あなたと同じオフィスか、担当、あなたとの関係、知り合ったきっかけ（グループ名を含むことがあります）、あなたが書いたひとこと、やり取りの多さ、共通のグループの数、書くときの口調、本人が伝えた連絡の希望、タイムゾーン、退職が分かった日です。印象、電話番号、メールアドレス、誕生日、会社、写真、チャットの原文はスマホに送りません。どれもスマホには保存しません。",
       "スマホに残るのは、Mac につなぐための鍵、その Mac の名前、選んだ言語、最近見た日報 14 件、最後に見た「返信待ち」の一覧、アシスタントとの最近の会話だけです。鍵は iPhone ではキーチェーンに置き、Android ではシステムのキーストアで暗号化し、ほかのデバイスには同期しません。日報、一覧、会話は暗号化し、ペアリングを解除すると削除します。",
       "Android でバックアップをオンにしていると、アプリのファイルが自分の Google アカウントにコピーされることがあります。鍵、日報、一覧、会話は暗号化されたままで、復号に使う鍵はスマホから出ません。",
       "アプリを離れると、iPhone ではロック画面と Dynamic Island に、Android では通知に、返事を待っている件数が出ます。ロック画面と通知に出るのは件数だけで、名前や内容は出ません。セッションの名前が出るのは、Dynamic Island を長押ししたときだけです。どれを知らせたかは、番号だけをスマホに残します。アプリを閉じている間も、システムがときどき Mac に接続させて件数を更新します。表示はスマホ自身が行い、Apple や Google のプッシュサーバーは通りません。",
@@ -184,7 +187,7 @@ export const privacyJa: Policy = {
       "接続の解除：アプリの「設定 &gt; チャットアプリ」か、<code>shikigami telegram disconnect</code>、<code>shikigami whatsapp disconnect</code> で行います。Telegram はログイン情報を削除してログアウトします。WhatsApp はリンクを解除し、上記のフォルダを削除します。相手のサーバーにつながらないときもコンピューター側は削除するので、スマホのデバイス一覧からも外してください。当番自身の記録と下書きは <code>~/.shikigami</code> に残り、このフォルダを削除すると消えます。",
     ]],
     ["このサイト", [
-      "このサイトは訪問を自分で数えます。他社の計測スクリプトや Cookie は使わず、そのためにブラウザへ何かを保存することもありません。トップページを最初に離れるときに 1 件だけ送ります。内容は、ページと言語、スマホかパソコンか、どんな所から来たか（GitHub や検索など）、どこまで見たか、押したボタン、4 段階の滞在時間です。",
+      "このサイトは訪問を自分で数えます。他社の計測スクリプトや Cookie は使わず、そのためにブラウザへ何かを保存することもありません。トップページやガイドを最初に離れるときに 1 件だけ送ります。内容は、ページと言語、スマホかパソコンか、どんな所から来たか（GitHub や検索など）、どこまで見たか、押したボタン、4 段階の滞在時間です。",
       "訪問者の番号はなく、ネットワークアドレスと参照元の完全な URL は保存しません。受け取ったらその日の合計に足すだけで、1 件ごとの記録は残しません。",
       "Do Not Track か Global Privacy Control がオンなら送りません。",
       "このサイトからインストール用スクリプト（install.sh または install.ps1）を取得したときは、その日の回数だけを数え、ネットワークアドレスは保存しません。スクリプト本体は GitHub にあります。式神は、版が古いときや GitHub に接続できないとき、新しい版の内容をこのサイトに問い合わせます。これは数えず、あなたの情報も送りません。",
@@ -196,7 +199,7 @@ export const privacyJa: Policy = {
       "許可の取り消し：iOS の「設定」でカメラ、マイク、音声認識、ローカルネットワークを、Android のアプリ設定でカメラと通知をオフにできます。",
     ]],
     ["その他", [
-      "iOS で「App デベロッパと共有」をオンにしていると、Apple がクラッシュレポートを開発者に渡します。メッセージは含みません。Android アプリはクラッシュレポートを送りません。",
+      "iOS で「App デベロッパと共有」をオンにしていると、Apple がクラッシュレポートを開発者に渡します。メッセージは含みません。Android アプリはクラッシュレポートを送りません。TestFlight で入れた場合は、使用回数、クラッシュ、自分で送ったフィードバックも Apple から開発者に渡ります。フィードバックには、書いた文章、スクリーンショット、機種と、入力した場合はメールアドレスが含まれます。スクリーンショットにチャットが写っていないか、送る前に確かめてください。",
       "式神は仕事のための道具で、子ども向けではありません。方針を変えるときはこのページを更新します。以前の版は GitHub で見られます。",
       `お問い合わせは <a href="${GH}/issues">GitHub</a> へ。公開の場所なので、チャットの内容は書かないでください。`,
     ]],
@@ -221,6 +224,7 @@ export const privacyEs: Policy = {
     ]],
     ["La app del teléfono", [
       "Muestra lo que hay en tu propio Mac: los nombres y estados de los chats, las peticiones de tus sesiones y lo que hay en un día: tu calendario de Lark, las fechas encontradas en mensajes o anotadas por ti y las vacaciones de tus compañeros. Los calendarios del Mac no se envían. Salvo los informes diarios, la lista de quién espera y lo que hablaste con el asistente, nada de eso se guarda en el teléfono, y desaparece al desconectar.",
+      "Cuando abres Conocidos, el teléfono pide a tu Mac una página de la lista, y una ficha solo cuando la pulsas: nombre, apodos, pronombre, cargo, equipo, responsable, ciudad, oficina, si es también la tuya, de qué se encarga, vuestra relación, cómo os conocisteis (puede incluir el nombre de un grupo), la línea que anotaste, cuánto habláis, cuántos grupos compartís, el tono con que escribes, cómo prefiere que le escriban, su zona horaria y el día en que se supo que dejó la empresa. Las impresiones, los teléfonos, los correos, los cumpleaños, las empresas, las fotos y las líneas de los chats no se envían al teléfono. No guarda nada de esto.",
       "El teléfono guarda solo la clave que lo conecta con tu Mac, el nombre de ese Mac, el idioma elegido, los 14 últimos informes diarios que viste, la última lista de quién espera tu respuesta y tu última conversación con el asistente. En un iPhone la clave está en el llavero; en Android va cifrada con el almacén de claves del sistema. No se sincroniza con otros dispositivos. Los informes, la lista y la conversación están cifrados y se borran al desvincular.",
       "Si tienes activada la copia de seguridad de Android, puede copiar los archivos de la app a tu cuenta de Google. La clave, los informes, la lista y la conversación van cifrados, y lo que los descifra no sale del teléfono.",
       "Al salir de la app, la pantalla de bloqueo y la Dynamic Island del iPhone, o una notificación en Android, muestran cuántos asuntos te esperan. En la pantalla de bloqueo y en la notificación solo está el número, sin nombres ni contenido; los nombres de las sesiones solo se ven al mantener pulsada la Dynamic Island. Para saber de qué te avisó ya, el teléfono guarda solo identificadores. Con la app cerrada, el sistema la deja conectarse a tu Mac de vez en cuando para actualizar el número. Todo esto lo muestra el propio teléfono, sin pasar por los servidores push de Apple ni de Google.",
@@ -251,7 +255,7 @@ export const privacyEs: Policy = {
       "Desconectar: en Ajustes &gt; Apps de chat, o con <code>shikigami telegram disconnect</code> y <code>shikigami whatsapp disconnect</code>. En Telegram se borra el acceso y se cierra la sesión. En WhatsApp se desvincula el dispositivo y se borra la carpeta citada. Si no se puede llegar a sus servidores, lo del ordenador se borra igualmente, y quitas el dispositivo también en el teléfono. Los registros y borradores propios de la guardia quedan en <code>~/.shikigami</code> hasta que borres esa carpeta.",
     ]],
     ["Esta web", [
-      "La web cuenta las visitas por sí misma, sin scripts de terceros ni cookies, y no guarda nada en tu navegador para ello. Cuando sales por primera vez de la página de inicio envía una sola línea: página e idioma, móvil u ordenador, de qué tipo de sitio vienes (como GitHub o un buscador), hasta dónde llegaste, qué botones pulsaste y una de cuatro duraciones.",
+      "La web cuenta las visitas por sí misma, sin scripts de terceros ni cookies, y no guarda nada en tu navegador para ello. Cuando sales por primera vez de la página de inicio o de una guía envía una sola línea: página e idioma, móvil u ordenador, de qué tipo de sitio vienes (como GitHub o un buscador), hasta dónde llegaste, qué botones pulsaste y una de cuatro duraciones.",
       "No llevas ningún número, y no se guardan ni tu dirección de red ni la dirección completa de la que vienes. La línea se suma al total del día y no se conserva.",
       "Con Do Not Track o Global Privacy Control no se envía nada.",
       "Cuando se descarga un instalador (install.sh o install.ps1) desde esta web, solo contamos cuántas veces ocurrió ese día y no guardamos la dirección de red. El script en sí está en GitHub. Si Shikigami está atrasado o no llega a GitHub, pregunta a esta web qué hay de nuevo. Eso no se cuenta y no dice nada de ti.",
@@ -263,7 +267,7 @@ export const privacyEs: Policy = {
       "Para retirar un permiso, desactiva la cámara, el micrófono, el reconocimiento de voz o la red local para Shikigami en los Ajustes de iOS, o la cámara y las notificaciones en los ajustes de la app en Android.",
     ]],
     ["Otros", [
-      "Si activaste en iOS compartir datos con los desarrolladores de apps, Apple entrega los informes de fallos al desarrollador. No contienen tus mensajes. La app para Android no envía informes de fallos.",
+      "Si activaste en iOS compartir datos con los desarrolladores de apps, Apple entrega los informes de fallos al desarrollador. No contienen tus mensajes. La app para Android no envía informes de fallos. Si instalaste la app con TestFlight, Apple también entrega al desarrollador el número de sesiones, los fallos y los comentarios que decidas enviar: tu texto, la captura, el dispositivo y tu correo si lo escribes. Una captura puede mostrar tus chats: mírala antes de enviarla.",
       "Shikigami es una herramienta de trabajo y no está pensada para niños. Los cambios de esta política aparecen en esta página, y las versiones anteriores se pueden ver en GitHub.",
       `Preguntas: <a href="${GH}/issues">GitHub</a>. Es público, así que no pegues el contenido de tus chats.`,
     ]],
@@ -289,6 +293,7 @@ export const privacyKo: Policy = {
     ]],
     ["휴대폰 앱", [
       "내 Mac에 있는 내용, 곧 대화의 이름과 상태, 세션이 보낸 요청, 그리고 하루 일정(Lark 캘린더, 메시지에서 찾았거나 직접 적어 둔 날짜, 동료의 휴가)을 보여 줍니다. Mac 캘린더의 일정은 보내지 않습니다. 일일 보고서, 답장 대기 목록, 어시스턴트와 나눈 대화를 빼면 휴대폰에 저장하지 않으며, 연결을 끊으면 사라집니다.",
+      "휴대폰에서 아는 사람 목록을 열면 목록을 한 페이지씩 Mac에 요청하고, 카드는 누른 사람 것만 요청합니다. 이름, 부르는 이름, 대명사, 직함, 팀, 상사, 도시, 사무실, 나와 같은 사무실인지, 맡은 일, 나와의 관계, 알게 된 계기(그룹 이름이 들어갈 수 있음), 내가 적어 둔 한 줄, 얼마나 자주 이야기하는지, 함께 있는 그룹 수, 메시지를 쓰는 말투, 본인이 밝힌 연락 방식, 시간대, 퇴사한 것을 알게 된 날입니다. 인상, 전화번호, 메일 주소, 생일, 회사, 사진, 대화 원문은 휴대폰으로 보내지 않습니다. 휴대폰에는 아무것도 저장하지 않습니다.",
       "휴대폰에는 Mac에 연결하는 키, 그 Mac의 이름, 고른 언어, 최근에 본 일일 보고서 14개, 마지막으로 본 답장 대기 목록, 어시스턴트와 나눈 최근 대화만 보관합니다. 키는 iPhone에서는 키체인에 있고 Android에서는 시스템 키 저장소로 암호화되며, 다른 기기와 동기화되지 않습니다. 보고서, 목록, 대화는 암호화되며 페어링을 해제하면 지워집니다.",
       "Android에서 백업을 켜 두었다면 앱의 파일이 내 Google 계정에 복사될 수 있습니다. 키, 보고서, 목록, 대화는 암호화된 상태이며, 이를 푸는 키는 휴대폰 밖으로 나가지 않습니다.",
       "앱을 벗어나면 iPhone의 잠금 화면과 Dynamic Island, Android의 알림에 나를 기다리는 일이 몇 건인지 표시됩니다. 잠금 화면과 알림에는 건수만 있고 이름이나 내용은 없습니다. 세션 이름은 Dynamic Island를 길게 누를 때만 보입니다. 무엇을 알렸는지는 번호만 휴대폰에 남깁니다. 앱이 닫혀 있을 때도 시스템이 가끔 Mac에 연결하게 해 건수를 새로 고칩니다. 모두 휴대폰이 직접 표시하며 Apple이나 Google의 푸시 서버를 거치지 않습니다.",
@@ -319,7 +324,7 @@ export const privacyKo: Policy = {
       "연결 해제: 앱의 Settings &gt; Chat apps, 또는 <code>shikigami telegram disconnect</code>와 <code>shikigami whatsapp disconnect</code>. Telegram은 로그인 정보를 지우고 로그아웃합니다. WhatsApp은 기기 연결을 해제하고 위의 폴더를 지웁니다. 서버에 연결할 수 없어도 컴퓨터에 있는 것은 지우므로, 휴대폰의 기기 목록에서도 없애 주세요. 당번 자체의 기록과 초안은 <code>~/.shikigami</code>에 남으며, 그 폴더를 지우면 사라집니다.",
     ]],
     ["이 웹사이트", [
-      "웹사이트는 방문 수를 스스로 셉니다. 다른 회사의 스크립트나 쿠키를 쓰지 않고, 이를 위해 브라우저에 아무것도 저장하지 않습니다. 첫 화면을 처음 떠날 때 한 줄을 보냅니다. 페이지와 언어, 휴대폰인지 컴퓨터인지, 어떤 곳에서 왔는지(GitHub이나 검색 등), 어디까지 봤는지, 누른 버튼, 네 단계로 나눈 머문 시간입니다.",
+      "웹사이트는 방문 수를 스스로 셉니다. 다른 회사의 스크립트나 쿠키를 쓰지 않고, 이를 위해 브라우저에 아무것도 저장하지 않습니다. 첫 화면이나 안내 글을 처음 떠날 때 한 줄을 보냅니다. 페이지와 언어, 휴대폰인지 컴퓨터인지, 어떤 곳에서 왔는지(GitHub이나 검색 등), 어디까지 봤는지, 누른 버튼, 네 단계로 나눈 머문 시간입니다.",
       "방문자 번호는 없으며, 네트워크 주소와 들어온 곳의 전체 주소는 저장하지 않습니다. 받은 줄은 그날의 합계에 더할 뿐 남기지 않습니다.",
       "Do Not Track이나 Global Privacy Control이 켜져 있으면 아무것도 보내지 않습니다.",
       "이 웹사이트에서 설치 스크립트(install.sh 또는 install.ps1)를 받으면 그날 받은 횟수만 세고 네트워크 주소는 저장하지 않습니다. 스크립트 자체는 GitHub에 있습니다. Shikigami는 버전이 오래되었거나 GitHub에 연결할 수 없을 때 이 웹사이트에 새 버전의 내용을 물어봅니다. 이 요청은 세지 않으며 사용자에 대한 정보도 담지 않습니다.",
@@ -331,7 +336,7 @@ export const privacyKo: Policy = {
       "권한을 거두려면 iOS 설정에서 시키가미의 카메라, 마이크, 음성 인식, 로컬 네트워크 권한을 끄고, Android에서는 앱 설정에서 카메라와 알림 권한을 끕니다.",
     ]],
     ["기타", [
-      "iOS에서 앱 개발자와 공유를 켜 두었다면 Apple이 충돌 보고서를 개발자에게 전달합니다. 메시지는 들어 있지 않습니다. Android 앱은 오류 보고서를 보내지 않습니다.",
+      "iOS에서 앱 개발자와 공유를 켜 두었다면 Apple이 충돌 보고서를 개발자에게 전달합니다. 메시지는 들어 있지 않습니다. Android 앱은 오류 보고서를 보내지 않습니다. TestFlight로 설치했다면 Apple이 사용 횟수, 충돌, 직접 보낸 피드백도 개발자에게 전달합니다. 피드백에는 쓴 글, 스크린샷, 기기 종류가 들어가고, 이메일 주소를 입력했다면 그것도 들어갑니다. 스크린샷에 대화가 보일 수 있으니 보내기 전에 확인하세요.",
       "시키가미는 업무용 도구이며 어린이를 대상으로 하지 않습니다. 이 방침이 바뀌면 이 페이지를 고치며, 이전 버전은 GitHub에서 볼 수 있습니다.",
       `문의는 <a href="${GH}/issues">GitHub</a>에 남겨 주세요. 공개된 곳이니 대화 내용은 붙이지 마세요.`,
     ]],

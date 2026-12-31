@@ -6,7 +6,9 @@ import { ja } from "./words-ja.ts";
 import { ko } from "./words-ko.ts";
 import { changelogFeed, changelogPage, changelogTitle, latest, releases } from "./changelog.ts";
 import { versions as brought } from "./latest.ts";
+import { guidePage, guidesEn, guidesZh, type Guide } from "./guide.ts";
 import { helpEn, helpEs, helpJa, helpKo, helpPage, helpZh, type Help } from "./help.ts";
+import { withLink } from "./testflight.ts";
 import { privacyEn, privacyEs, privacyJa, privacyKo, privacyPage, privacyZh } from "./privacy.ts";
 
 const here = import.meta.dir, dist = here + "/dist", BASE = "https://shikigami.leeguoo.com/";
@@ -21,6 +23,9 @@ const all = [zh, en, ja, es, ko], glyphs = (of: (typeof zh)[]) => [...new Set(as
 const cuts = { "display.txt": glyphs([zh, en, es]), "display.ja.txt": glyphs([ja]), "display.ko.txt": glyphs([ko]) };
 if (process.argv.includes("--glyphs")) { for (const [name, text] of Object.entries(cuts)) await Bun.write(`${here}/assets/${name}`, text); process.exit(0); }
 for (const [name, text] of Object.entries(cuts)) if ((await read("assets/" + name)) !== text) throw new Error("headings changed: run sh site/font.sh, see there");
+
+const beta = (await read("../app/words/testflight.txt")).trim();
+for (const w of all) Object.assign(w, withLink(w, beta));
 
 const versions = await releases(here + "/..");
 await rm(dist, { recursive: true, force: true });
@@ -44,6 +49,9 @@ for (const f of ["OFL.txt", "OFL.ko.txt"]) await Bun.write(`${dist}/assets/${f}`
 const js = await Bun.build({ entrypoints: [here + "/page.js"], minify: true, target: "browser" });
 if (!js.success) throw new AggregateError(js.logs);
 await put("page.js", link(await js.outputs[0]!.text()));
+const guideJs = await Bun.build({ entrypoints: [here + "/guide.js"], minify: true, target: "browser" });
+if (!guideJs.success) throw new AggregateError(guideJs.logs);
+await put("guide.js", await guideJs.outputs[0]!.text());
 await put("style.css", link(css));
 
 /** The link to the other language is remembered: worker.ts and the page for wrong addresses look at it. */
@@ -57,6 +65,8 @@ const code = (w: typeof zh) => w.lang.slice(0, 2);
 const LOCALES: Record<string, string> = { zh: "zh_CN", en: "en_US", ja: "ja_JP", es: "es_ES", ko: "ko_KR" };
 const alternates = (tag: string, page = "") => [...all.map((w) => [w.lang, w.path]), ["x-default", en.path]].map(([lang, path]) => `<${tag} rel="alternate" hreflang="${lang}" href="${BASE}${path}${page}"${tag === "link" ? "" : "/"}>`).join("");
 const helps: Record<string, Help> = { zh: helpZh, en: helpEn, ja: helpJa, es: helpEs, ko: helpKo };
+/** Only in the languages they are written in. */
+const guides: Record<string, Guide[]> = { zh: guidesZh, en: guidesEn };
 for (const w of all) {
   const lists: Record<string, string> = {
     whiles: rows(w.whiles), leaves: rows(w.leaves), dailyTabs: tabs(w.daily), peopleTabs: tabs(w.peopleTabs), leaveTabs: tabs(w.leaveTabs),
@@ -67,7 +77,7 @@ for (const w of all) {
     latest: latest(w, versions),
     steps: w.steps.map((s) => `<li>${s}</li>`).join(""),
     where: table(w.whereHead, w.where), device: table(w.deviceHead, w.device),
-    foot: [...w.foot.slice(0, 1), [helps[code(w)]!.title, `/${w.path}help/`], ...w.foot.slice(1, 3), [changelogTitle(w), `/${w.path}changelog/`], ...w.foot.slice(3)].map(([a, b]) => `<a href="${b}">${a}</a>`).join(""),
+    foot: [...w.foot.slice(0, 1), [helps[code(w)]!.title, `/${w.path}help/`], ...w.foot.slice(1, 3), [changelogTitle(w), `/${w.path}changelog/`], ...w.foot.slice(3), ...(guides[code(w)] ?? []).map((g) => [g.h1, `/${w.path}guide/${g.slug}/`])].map(([a, b]) => `<a href="${b}">${a}</a>`).join(""),
   };
   const values: Record<string, unknown> = {
     ...w, ...Object.fromEntries([...w.rexTabs.map((x, i) => ["rexTab" + i, x]), ...w.rexLog.map((x, i) => ["rexLog" + i, x])]), lang2: w === ko ? "en" : code(w), // the app has no Korean yet
@@ -105,11 +115,19 @@ for (const w of all) {
   const others = all.filter((o) => o !== w).map((o) => `<a href="/${o.path}help/" lang="${o.lang}" onclick="${pick(code(o))}">${o.name}</a>`).join("");
   await Bun.write(`${dist}/${w.path}help/index.html`, helpPage(helps[code(w)]!, w.lang, w.brand, `${BASE}${w.path}help/`, others, alternates("link", "help/")));
 }
+/** Who has a guide: the languages it is written in, and what tells a search engine of the others. */
+const tellers = (slug: string) => all.filter((w) => guides[code(w)]?.some((g) => g.slug === slug));
+const guideAlternates = (tag: string, slug: string) => (tellers(slug).length < 2 ? "" : tellers(slug).map((w) => `<${tag} rel="alternate" hreflang="${w.lang}" href="${BASE}${w.path}guide/${slug}/"/>`).join(""));
+for (const w of all) for (const g of guides[code(w)] ?? []) {
+  const others = tellers(g.slug).filter((o) => o !== w).map((o) => `<a href="/${o.path}guide/${g.slug}/" lang="${o.lang}" onclick="${pick(code(o))}">${o.name}</a>`).join("");
+  await Bun.write(`${dist}/${w.path}guide/${g.slug}/index.html`, link(guidePage(g, w.lang, w.brand, BASE, w.path, others, guideAlternates("link", g.slug))));
+}
 await Bun.write(dist + "/sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 ${all.map((w) => `<url><loc>${BASE}${w.path}</loc>${alternates("xhtml:link")}</url>`).join("\n")}
 ${all.map((w) => `<url><loc>${BASE}${w.path}changelog/</loc><lastmod>${versions[0]!.date}</lastmod>${alternates("xhtml:link", "changelog/")}</url>`).join("\n")}
 ${all.map((w) => `<url><loc>${BASE}${w.path}help/</loc>${alternates("xhtml:link", "help/")}</url>`).join("\n")}
+${all.flatMap((w) => (guides[code(w)] ?? []).map((g) => `<url><loc>${BASE}${w.path}guide/${g.slug}/</loc>${guideAlternates("xhtml:link", g.slug)}</url>`)).join("\n")}
 ${policies.map(([w]) => `<url><loc>${BASE}${w.path}privacy/</loc></url>`).join("\n")}
 </urlset>
 `);
@@ -145,7 +163,7 @@ ${w.steps.map((s) => "- " + plain(s)).join("\n")}
 
 ## ${h[3]}
 
-${[[w.docs, w.docsUrl], [helps[code(w)]!.title, `${BASE}${w.path}help/`], [changelogTitle(w), `${BASE}${w.path}changelog/`], ...w.foot].map(([a, b]) => `- [${a}](${b})`).join("\n")}`;
+${[[w.docs, w.docsUrl], [helps[code(w)]!.title, `${BASE}${w.path}help/`], [changelogTitle(w), `${BASE}${w.path}changelog/`], ...(guides[code(w)] ?? []).map((g) => [g.title, `${BASE}${w.path}guide/${g.slug}/`]), ...w.foot].map(([a, b]) => `- [${a}](${b})`).join("\n")}`;
 await Bun.write(dist + "/llms.txt", `# Shikigami (式神)
 
 > ${about(en, ["Questions", "Platforms", "Install", "Links"])}

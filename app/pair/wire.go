@@ -83,6 +83,9 @@ type verdict struct {
 // verbs are the actions a phone may ask for. Left out is what shows something
 // on the Mac alone, and what is set up once: whom to trust, and reading the
 // chats.
+// kinds are of desk.Allowed.
+var kinds = map[string]bool{"same": true, "mandate": true, "reads": true, "note": true, "inbound": true}
+
 var verbs = map[string]bool{
 	"pause": true, "resume": true, "all": true, "unall": true, "trial": true, "live": true,
 	"cover": true, "hold": true, "off": true, "admit": true, "leave": true, "review": true, "direct": true, "limit": true, "level": true, "ch-voice": true, "ch-wish": true, "ch-learn": true,
@@ -93,8 +96,12 @@ var verbs = map[string]bool{
 	"tk-say": true, "tk-hear": true, "tk-pick": true, "tk-yes": true, "tk-no": true, "tk-undo": true, "tk-again": true, "tk-work": true,
 }
 
-// MayAct tells whether an action can be asked for from another device.
-func MayAct(do, tag string) bool { return verbs[do] || do == "pp-mark" && tag == "chats" }
+// MayAct tells whether an action can be asked for from another device. What the
+// user allowed can be taken back from anywhere. A yes to a kind of work is given
+// in the window of the Mac alone.
+func MayAct(do, tag string) bool {
+	return verbs[do] || do == "pp-mark" && tag == "chats" || do == "pm-end" && kinds[tag]
+}
 
 // shift is a step of moving on-call between Macs of the user, written anew, or
 // nil if the line is something else. It is only for a Mac.
@@ -133,14 +140,39 @@ var reads = map[string]bool{
 // looks are the actions that change nothing: a page asks for what it shows.
 var looks = map[string]bool{"tl-list": true, "tl-look": true, "me-look": true, "rc-look": true, "mw-look": true}
 
-// MayLook tells whether a Mac that may do everything can ask for an action
-// beyond MayAct.
-func MayLook(do string) bool { return looks[do] }
+// acts are what a Mac that may do everything asks for beyond a phone, as if the
+// user sat here. Each goes into the record; see Host.note. What is in none of
+// these lists is refused, and TestEveryAction wants a reason for it. The answer
+// to "chat" is an address, which the Mac in front of the user opens.
+var acts = map[string]bool{
+	"chat": true, "pin": true, "unpin": true, "close": true, "unhold": true, "unexcept": true, "agree-once": true,
+	"trust": true, "distrust": true, "trustall": true, "distrustall": true, "free": true, "unfree": true, "pm-end": true, "pl-drop": true,
+	"delegate": true, "nodelegate": true, "undelegate": true, "grave": true, "ungrave": true, "tag": true, "rule": true, "right": true, "wrong": true,
+	"learn": true, "stoplearn": true, "readnow": true, "forget": true, "all-learn": true, "all-stop": true, "all-forget": true, "all-again": true, "all-more": true,
+	"ch-back": true, "ch-keep": true, "ch-plain": true, "vo-set": true, "vo-off": true,
+	"leave-set": true, "leave-mind": true, "leave-seen": true, "lv-note": true, "lv-off": true, "lv-mark": true, "lv-now": true,
+	"ho-make": true, "ho-to": true, "ho-edit": true, "ho-send": true,
+	"unwatch": true, "mailstart": true, "ml-round": true, "ml-stop": true, "ml-calm": true, "ml-cut": true, "ml-dismiss": true, "ml-work": true, "ml-open": true, "ml-shut": true, "ml-note": true,
+	"dt-on": true, "dt-off": true, "dt-yes": true, "dt-no": true, "dt-undo": true, "dt-wrote": true, "dt-place": true, "dt-noted": true, "dt-new": true, "fu-move": true, "fu-skip": true, "fu-cancel": true,
+	"td-level": true, "td-keep": true, "td-done": true, "td-undone": true, "td-drop": true, "td-open": true, "td-shut": true, "td-allow": true,
+	"dy-look": true, "dy-on": true, "dy-off": true, "dy-remove": true, "dy-send": true, "dy-dismiss": true,
+	"wc-on": true, "wc-off": true, "wc-look": true, "wc-cover": true, "wc-uncover": true, "wc-again": true, "wc-done": true,
+	"fd-cover": true, "fd-uncover": true, "fd-level": true, "fd-unfile": true, "fd-repo": true, "fd-issue": true, "fd-noissue": true, "fd-direct": true, "fd-fixer": true, "fd-again": true, "fd-done": true, "fd-send": true, "fd-back": true,
+	"pp-set": true, "pp-link": true, "pp-part": true, "pp-unlink": true, "pp-move": true, "pp-undo": true, "pp-say": true, "pp-hand": true, "pp-learn": true, "pp-rewrite": true, "pp-settle": true, "pp-nick": true, "pp-mark": true, "pp-heir": true, "pp-drop": true, "pp-hide": true, "cn-aside": true, "pp-heard": true, "pp-skip": true, "pp-again": true,
+	"in-auto": true, "in-hook": true, "in-x": true, "mm-name": true, "mm-cut": true, "mm-forget": true, "mm-same": true, "mm-two": true, "mm-split": true,
+	"nt-set": true, "ai-look": true, "ai-set": true, "ai-small": true, "ai-sort": true, "rc-install": true, "rc-no": true, "bk-back": true, "pa-on": true, "pa-off": true,
+	"wx-seen": true, "up-seen": true, "tr-one": true, "tr-next": true, "bd-done": true, "aw-seen": true, "wt-need": true, "bg-again": true,
+	"tl-install": true, "tl-upgrade": true, "tl-remove": true, "tl-fix": true, "tl-try": true, "tl-end": true, "tl-calm": true,
+	"me-update": true, "me-sync": true, "me-stop": true, "me-calm": true, "me-in-look": true, "me-in-shut": true, "me-in-back": true, "me-in-from": true, "me-in-paste": true, "me-in-read": true, "me-in-open": true, "me-in-all": true, "me-in-group": true, "me-in-one": true, "me-in-pick": true, "me-in-take": true, "me-in-undo": true,
+}
+
+// MayDo tells whether a Mac that may do everything can ask for an action.
+func MayDo(do string) bool { return acts[do] || looks[do] || verbs[do] }
 
 // wide is a line of a Mac that may do everything, written anew, or nil if it is
 // not for the service in that way. The service is told that nobody sits in
 // front of this Mac, and what is for the one in front of it alone is left out:
-// the pairing of phones and the notifications.
+// the pairing of phones, the notifications and the yes to a kind of work.
 func wide(line []byte) []byte {
 	var m map[string]json.RawMessage
 	var do string
@@ -151,13 +183,19 @@ func wide(line []byte) []byte {
 	case do == "hello":
 		delete(m, "phones")
 		delete(m, "notifies")
+		delete(m, "shares")
 		m["people"], m["far"] = json.RawMessage("true"), json.RawMessage("true")
 	case do == "act":
 		var a struct {
-			Do string `json:"do"`
-			ID string `json:"id"`
+			Do     string `json:"do"`
+			ID     string `json:"id,omitempty"`
+			App    string `json:"app,omitempty"`
+			Tag    string `json:"tag,omitempty"`
+			Rule   string `json:"rule,omitempty"`
+			Person string `json:"person,omitempty"`
+			Text   string `json:"text,omitempty"`
 		}
-		if json.Unmarshal(m["act"], &a) != nil || !looks[a.Do] {
+		if json.Unmarshal(m["act"], &a) != nil || !MayDo(a.Do) {
 			return nil
 		}
 		act, _ := json.Marshal(a)
@@ -191,6 +229,8 @@ func sift(line []byte) (on, answer []byte) {
 		By       string          `json:"by"`
 		Span     string          `json:"span"`
 		Year     int             `json:"year"`
+		Circle   string          `json:"circle"`
+		From     int             `json:"from"`
 		Question string          `json:"question"`
 		Act      struct {
 			Do   string `json:"do"`
@@ -218,6 +258,7 @@ func sift(line []byte) (on, answer []byte) {
 		return nil, []byte(`{"event":"pong"}`)
 	case "hello":
 		out["protocol"], out["locale"] = m.Protocol, m.Locale
+		out["folks"] = true // this Mac passes on what a phone asks about people
 		if m.Apps != nil {
 			out["apps"] = m.Apps // those the phone can show
 		}
@@ -230,6 +271,10 @@ func sift(line []byte) (on, answer []byte) {
 		out["day"], out["kind"], out["key"], out["by"], out["span"] = m.Day, m.Kind, m.Key, m.By, m.Span
 	case "year":
 		out["year"] = m.Year
+	case "folks":
+		out["query"], out["circle"], out["from"] = m.Query, m.Circle, m.From
+	case "person":
+		out["key"] = m.Key
 	case "confirm":
 		// It can only be to a question that this phone's own service asked.
 		out["question"] = m.Question
@@ -243,8 +288,8 @@ func sift(line []byte) (on, answer []byte) {
 		if mark {
 			act["tag"], act["text"] = "chats", m.Act.Text
 		}
-		if m.Act.Do == "mv-now" || m.Act.Do == "mv-no" {
-			act["tag"] = m.Act.Tag // a chat, or a matter in one
+		if m.Act.Do == "mv-now" || m.Act.Do == "mv-no" || m.Act.Do == "pm-end" {
+			act["tag"] = m.Act.Tag // a chat, or a matter in one, or the kind of what is allowed
 		}
 		switch m.Act.Do { // the only others with words of the user
 		case "limit", "level", "ch-voice", "ch-wish", "ch-learn", "reply", "de-pick", "de-say", "wt-send", "tk-say", "tk-hear", "tk-pick", "mv-host", "mv-thing":

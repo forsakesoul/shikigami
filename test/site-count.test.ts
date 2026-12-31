@@ -108,6 +108,16 @@ test("a visit becomes sums, apart from the computers, and is not kept", async ()
   expect(asked).toEqual(["site 203.0.113.7", "site 203.0.113.7"]);
 });
 
+test("a guide says which page it is, and keeps out of the numbers of the home page", async () => {
+  const p = page({ referrer: "https://www.google.com/" });
+  count(p.w, "group-questions"); p.fire("click", pressed("download-mac")); p.fire("pagehide");
+  expect(p.said()[0]).toMatchObject({ page: "group-questions", source: "search", clicks: ["download-mac"] });
+  await send(p.said()[0]); await send({ ...p.said()[0], clicks: [] }); await send(good);
+  const today = new Date().toISOString().slice(0, 10), s = summary(db.query(TOTALS).all(today, today) as { key: string; n: number }[]);
+  expect(s.pages).toEqual([{ name: "home", visits: 1, installs: 1, rate: 1 }, { name: "group-questions", visits: 2, installs: 1, rate: 0.5 }, ...["customers-when-away", "wechat-customer-service"].map((name) => ({ name, visits: 0, installs: 0, rate: 0 }))]);
+  expect([s.visits, s.funnel.installs, s.sources.find((x) => x.name === "search")!.visits]).toEqual([1, 1, 0]);
+});
+
 test("the server refuses what is not on the list, from elsewhere, too long or too often", async () => {
   const { time: _, ...less } = good;
   for (const bad of [less, { ...good, id: "x" }, { ...good, v: 2 }, { ...good, page: "/en/" }, { ...good, language: "fr" }, { ...good, source: "https://github.com/x" }, { ...good, screen: "footer" }, { ...good, clicks: ["copy-brew", "copy-brew"] }, { ...good, clicks: ["x"] }, { ...good, clicks: "faq" }, { ...good, time: 42 }, [good], null, "no json", JSON.stringify(good) + " ".repeat(1024)])

@@ -186,7 +186,7 @@ func (m *Model) connectFirst() {
 				ui.Text(t.First).Style(heading)
 				ui.Text(t.FirstSub).Style(small)
 			})
-			if !m.afar() { // it is connected on the Mac
+			if !m.narrow() { // it is connected on the Mac
 				button(t.Go, nil, primary, func() { m.Go(pageSettings) })
 			}
 		})
@@ -262,7 +262,7 @@ func (m *Model) asideButton(b bond, name string) {
 func (m *Model) keptOut(app desk.App) string {
 	r := find(m.web().Readings, func(r desk.Reading) bool { return r.App == app })
 	switch {
-	case r.App == "" || m.afar() || !m.linked(bond(app)):
+	case r.App == "" || m.narrow() || !m.linked(bond(app)):
 		return ""
 	case r.Why == "hidden":
 		return "off"
@@ -289,7 +289,7 @@ func (m *Model) keepOut(app desk.App) {
 
 func (m *Model) mailRow() {
 	t := m.T
-	ui.Show(func() bool { return m.snap.Get().Mail != nil && !m.afar() }, func() {
+	ui.Show(func() bool { return m.snap.Get().Mail != nil && !m.narrow() }, func() {
 		m.joint(byMail, t.Mail, func() string {
 			switch x := m.mailbox(); {
 			case x.Trouble == "stopped":
@@ -339,7 +339,7 @@ func (m *Model) notesRow() {
 		}
 		return desk.Notes{}
 	}
-	ui.Show(func() bool { return m.snap.Get().Notes != nil && !m.afar() }, func() {
+	ui.Show(func() bool { return m.snap.Get().Notes != nil && !m.narrow() }, func() {
 		m.joint(byNotes, t.Title, func() string {
 			switch x := at(); {
 			case x.Trouble != nil && t.Troubles[x.Trouble.What] != "":

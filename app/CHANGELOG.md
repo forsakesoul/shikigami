@@ -1,16 +1,24 @@
 # Shikigami for Mac
 
-## 0.43.0
+## 0.44.0
 
 - **Talk with the assistant on an iPhone.** Tap the microphone, say it, and pause: it is sent, and the answer is read to you. Start to talk, and the reading stops. What was understood stands in the field and can be corrected. It uses the speech recognition and the voices of iOS, without a key or costs. No sound is kept or sent to the Mac; if a language needs Apple's servers, you are asked first. Covering somebody and resuming always need a tap when they were spoken; stopping and pausing are done at once. Not on Android or in the Mac app (#493).
-- **Another of your Macs may do everything on this one,** once you allow it here with one click: a new Mac when you connect it, one connected before under Settings > Devices, or when it asks. Each row there says what that Mac may do and since when, and takes it back, which ends its connection at once. A yes in Lark stays for what a phone may do, since a session could send it in your name. What another Mac changes here is written down on this Mac: which one, when and which step, without any content.
-- **Looking at another of your Macs** that allows everything shows every page of it, with the pictures: Sessions, People, To-dos, Dates, Memory, Tools, Mail and Douyin were missing. What cannot be pressed from afar yet says that it has to be pressed on that Mac. Between two Macs with this version the connection is packed, so a change costs next to nothing after the first look (#730).
+
+## 0.43.0
+
+- **Another of your Macs may do everything on this one,** once you allow it here and confirm with Touch ID or the password of this Mac: a new Mac when you connect it, one connected before under Settings > Devices, or when it asks. Each row there says what that Mac may do and since when, and takes it back, which ends its connection at once. A yes in Lark stays for what a phone may do, since a session could send it in your name. What another Mac changes here is written down on this Mac: which one, when and which step, without any content.
+- **Looking at another of your Macs** that allows everything shows every page of it, with the pictures: Sessions, People, To-dos, Dates, Memory, Tools, Mail and Douyin were missing. You can press there what you can press on the Mac itself: whom to trust, the switches, rules, to-dos, dates, people and the settings. A chat opens on the Mac in front of you, except in WeChat, DingTalk and Telegram. Connecting and signing in to apps, letting other devices in, system permissions, and opening sessions, Gmail, Douyin pages and files stay on that Mac, and the app says so. Between two Macs with this version the connection is packed, so a change costs next to nothing after the first look (#730).
 - **When another program fails,** the app says what that program said, no longer that it is missing, too old or signed out. This is so when connecting a mailbox, on the Mail page, for the notes of memory-use, for the AI and for signing in to Slack, DingTalk and Lark (#734).
+- **Updating a tool** is no longer called a failure when the tool itself is up to date and only something else could not be checked. If it did fail, the reason is shown (#751).
 - **Late in the evening,** a question or a plan stays on its own day. After 23:00 it was shown on the next day too.
+- **Agree to all like it today…** at a request agrees to the same kind of work in every session of that project, until the end of today, or for 3 or 7 days. The session proposes the text, and you can make it narrower first. Touch ID or the password of this Mac confirms it, since a program that may control the Mac could click the button. Deleting, spending, access and keys are still asked about each time. Each use is noted, and Rules in force takes it back at once (#609).
+- **Take back on the phone** works for everything that you allowed. The Mac refused it before.
 - **Only what goes with what you connected shows.** Without mail there is no Mail page, without a chat app no People page, and the settings leave out what they would be about. Connect something and it appears at once; disconnect it and it goes away, with what was noted kept. A sign-in that ran out or an app that does not answer changes nothing: the page stays and says why. With nothing connected, the Overview starts with Connect one first (#736).
 - **Connections** in the settings, formerly Chat apps, lists all that can be connected, now with mail, the calendars of this Mac and the notes, and says what each adds. What is connected and not wanted in the sidebar can be taken out there. Hiding the people of a chat app has moved there from People; what you hid stays hidden.
+- **People on the phone:** at the top of Chats, a list to search and to narrow to work or private life, and a card for each person. It is there to read. Impressions, phone numbers, mail addresses, birthdays, companies and pictures stay on the Mac.
 - **On Windows,** a session can wait for replies on X with chrome-use, or by email with a compatible mail-use executable. There is no official Windows download of mail-use yet (#220).
 - **WhatsApp on Windows x64** can be linked from a terminal with `shikigami whatsapp connect`. The download of wacli is checked before it runs (#220).
+- Needs shikigami 0.99.0.
 
 ## 0.42.0
 

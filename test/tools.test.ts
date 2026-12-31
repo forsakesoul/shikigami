@@ -90,6 +90,30 @@ test("while something else installs it waits; a failure is told and can be put a
   expect(view().trouble).toBeUndefined();
 });
 
+test("an upgrade is judged by the tool's own lines, and a failure says what use said", async () => {
+  const cli = (status: string, more: object = {}) => ({ name: "mail-use", channel: "cli", status, ...more });
+  const plugins = { name: "codex", channel: "codex-plugin", status: "manual", reason: "Codex plugin inventory timed out" };
+  const use = deps.use;
+  let items: object[] = [];
+  deps.use = (ms) => { const run = use(ms); return run && (async (args) => (args[0] === "upgrade" ? { code: 2, stdout: JSON.stringify({ ok: false, partial: true, items }), stderr: "" } : run(args))); };
+  await act("tl-list");
+  // The tool is new; only a look at something else did not end.
+  for (const own of [[cli("updated"), { name: "mail-use", channel: "skill", status: "completed" }], [cli("current"), { name: "mail-use@x", channel: "plugin", status: "updated" }], [cli("updated"), { name: "mail-use", channel: "skill", status: "manual", reason: "copied skill" }]]) {
+    items = [...own, plugins];
+    await act("tl-upgrade", "mail-use"); await settled();
+    expect(view().trouble).toBeUndefined();
+  }
+  // The skill is new and the program is not.
+  for (const status of ["failed", "pending", "unverified", "manual"]) {
+    items = [cli(status, { reason: "GitHub API rate\nlimit reached" }), { name: "mail-use", channel: "skill", status: "completed" }, plugins];
+    await act("tl-upgrade", "mail-use"); await settled();
+    expect(view().trouble).toEqual({ what: "upgrade", id: "mail-use", said: "GitHub API rate limit reached" });
+  }
+  items = [plugins]; // nothing about the tool at all
+  await act("tl-upgrade", "mail-use"); await settled();
+  expect(view().trouble).toEqual({ what: "upgrade", id: "mail-use", said: plugins.reason });
+});
+
 test("removing shows first what goes, what stays and what of on-call stops", async () => {
   await act("tl-list");
   const q = await ask("tl-remove", "mail-use");
