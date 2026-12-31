@@ -233,6 +233,15 @@ func (d *Service) Leave(x *desk.Away) {
 	d.changed()
 }
 
+// Lately sets what others decided for the user while they were not on leave.
+func (d *Service) Lately(x ...desk.Settled) {
+	d.mu.Lock()
+	d.fill()
+	d.s.Lately = x
+	d.mu.Unlock()
+	d.changed()
+}
+
 func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 	if d.Scene() == Loading {
 		<-ctx.Done()
@@ -829,11 +838,16 @@ func (d *Service) apply(a desk.Action) error {
 	case desk.SetAway, desk.MarkAway, desk.StartAway, desk.NoteAbsence, desk.EndAbsence:
 		return d.leave(a)
 	case desk.EndAway, desk.SeenAway:
-		if s.Away == nil {
+		if s.Away == nil && len(s.Lately) == 0 {
 			return errGone
 		}
 		s.Away = nil
+		s.Lately = nil
 	case desk.Unsettle:
+		if i := slices.IndexFunc(s.Lately, func(y desk.Settled) bool { return y.ID == a.ID && y.Change }); i >= 0 {
+			s.Lately = slices.Delete(slices.Clone(s.Lately), i, i+1)
+			break
+		}
 		if s.Away == nil {
 			return errGone
 		}

@@ -30,6 +30,7 @@ type Away struct {
 type AwayRule struct {
 	Scope, ID, Name string // Scope as in Delegate
 	People          []Decider
+	Grave           bool // they decide high-risk matters too
 }
 
 // AwayPlan is what the user chose, as the service reads it.
@@ -47,6 +48,7 @@ type AwayNamed struct {
 	Scope  string   `json:"scope"`
 	ID     string   `json:"id,omitempty"`
 	People []string `json:"people"`
+	Grave  bool     `json:"grave,omitempty"`
 }
 
 // AwayWith are the groups and projects that somebody can be named for.
@@ -82,10 +84,14 @@ const (
 type Settled struct {
 	ID, Text, Who string
 	At            time.Time
-	Answer        string // yes, no or words
-	Said          string // what they wrote
-	Begun         bool   // the session said that it started
-	Change        bool   // the user can still make it a no
+	Answer        string    // yes, no or words
+	Said          string    // what they wrote
+	Begun         bool      // the session said that it started
+	Change        bool      // the user can still make it a no
+	Unasked       bool      // they said it by themselves: Said has their words, and Undo how to take it back
+	Done          time.Time // when the session said that it was done, zero before
+	Result        string    // what came of it, in its words
+	Undo, Met     string    // Met is their condition and how the session saw to it
 }
 
 // Deed is a step that a session noted, with how to take it back.

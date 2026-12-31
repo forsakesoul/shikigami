@@ -650,10 +650,10 @@ test("a wake from their direct chat says whether their word counts there, once, 
   const a = await put({ chat: DM });
   decide(desk, a.id, "yes", "tab", undefined, Date.now(), "wide");
   expect(line(KIT, DM, first.tells).lines[0]).toContain("in this direct chat too");
-  // With a setting for everything they decide here anyway.
+  // With a setting for everything they decide here anyway, and the wake says how to go by a yes that nobody asked for.
   await set({ all: true }, UMA);
   await set({ chat: G }, UMA);
-  expect(line(UMA, dm(UMA)).lines).toEqual([]);
+  expect(line(UMA, dm(UMA)).lines[0]).toContain("Uma decides for the user here, except high-risk matters");
 });
 
 const OPTIONS = (question: string) => ({ background: question + " came up today", options: ["the new one", "the old one"], best: 0, otherwise: "it waits" });

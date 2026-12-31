@@ -38,7 +38,7 @@ import { cardLine, cardOf, traitsIn } from "./card.ts";
 import { delegateWords, settingOf, settings, wishes, type Person, type Scope } from "./oncall-delegate.ts";
 import { confirmText } from "../side-deputy.ts";
 import { handoverAct, handoverView } from "./handover.ts";
-import { leaveView } from "./leave-back.ts";
+import { lately, leaveView } from "./leave-back.ts";
 import { leaveAct, leavePage } from "./leave-app.ts";
 import { answerAsking, askingChats, dropAsking } from "./asked-of-me.ts";
 import { Works } from "../oncall-works.ts";
@@ -2222,7 +2222,7 @@ export class AppSession {
   }
   private leave() {
     const x = leaveView(this.desk, this.locale ?? localeOf(this.desk.get("locale")), this.deps.now());
-    const page = this.withPeople ? leavePage(this.desk, this.deps.now()) : {};
+    const others = lately(this.desk, this.deps.now()), page = { ...(this.withPeople ? leavePage(this.desk, this.deps.now()) : {}), ...(others.length > 0 ? { lately: others.map((d) => ({ ...d, at: iso(d.at) })) } : {}) };
     if (x && !this.withPeople && "plan" in x) delete (x as { plan?: unknown }).plan; // who they are is for this Mac only
     return x ? { ...page, leave: { ...x, ...(this.withPeople && x.on ? this.opens() : {}), decided: x.decided.map((d) => ({ ...d, at: iso(d.at) })), did: x.did.map((d) => ({ ...d, by: this.sessionName(d.by), at: iso(d.at) })) } } : page;
   }

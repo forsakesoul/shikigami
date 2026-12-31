@@ -41,6 +41,7 @@ func (m *Model) home() {
 		}
 		m.loosened()
 		m.where(partLeave, m.away)
+		m.settledLately()
 		m.handing()
 		m.whenFree()
 		m.board()

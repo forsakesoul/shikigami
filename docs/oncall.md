@@ -734,7 +734,7 @@ Write to yourself in Lark: "I'm on leave until Jan 5, ask Tess about Atlas, bill
 
 While you are on leave:
 
-- **The people on the card decide for you**, on top of your usual [settings](delegates.md). What the card does not name stays as it is. A group counts before a project, and a project before "everything". What cannot be undone, production releases, spending, deleting data, access and secrets are not theirs to decide: those wait for you.
+- **The people on the card decide for you**, on top of your usual [settings](delegates.md). What the card does not name stays as it is. A group counts before a project, and a project before "everything". What cannot be undone, production releases, spending, deleting data, access and secrets wait for you, unless you say that they decide those too: tick **High-risk matters too** beside them in the app, or write "they decide high-risk matters too" in your sentence. It is off at first, holds for this leave only, and the card says what it includes. Then [a yes that they give by themselves](delegates.md#when-they-say-so-by-themselves) counts as well.
 - **Other requests come to you together, once a day at 10:00**, and do not lapse. After your return they stay open for three more days. Pairing a phone and follow-ups that you noted yourself still ask at once.
 - **Messages sent for you start with "[on leave · AI reply]"**. Where Lark says that a chat is inside your company it is "[on leave until Jan 5 · AI reply]". People and chats that you set to no mark stay without one, and a text you approved still says so. Add "no mark" to the sentence if you do not want it.
 
@@ -742,13 +742,13 @@ While you are on leave:
 
 - **Nothing goes out unless you send it.** Each person has their own part and their own button. Pressing it shows the whole text first, and it goes out from your Lark in the direct chat once you agree. If you never look at it, nothing is sent; requests carry their own background anyway.
 - **Who gets what** follows the card and your usual settings, not the AI. Where the project of a matter is not clear, it is listed under "Not handed over": give it to somebody, or it waits for you. People who are on leave themselves in those days get nothing.
-- **What only you decide**, such as a production release, shows them no more than the title and that it waits until you are back.
+- **What only you decide**, such as a production release you left to nobody, shows them no more than the title and that it waits until you are back.
 - **Edit** changes the words and the links; **Leave out** takes a matter off. Only https links that others could reach are taken, never a path on this Mac. Shikigami cannot tell whether they may open a link, so please check. Few links are found by themselves: the board and the daily report keep none.
 - Once a part is sent it cannot be changed there, and nothing is sent when you are back earlier: tell them yourself.
 
 It ends by itself after the last day, and your usual settings are as before. If you are back earlier, write "I'm back" to yourself, or press **End leave** on the Overview of the app or on the on-call tab.
 
-**Once you are back**, the Overview and the on-call tab have a part "While you were away": what others decided for you, who it was and whether it has begun, and what the sessions did by themselves, with how to undo it. What has not begun you can **Change to no**, and the session is told. What has begun cannot be changed there: tell that session. **Seen** puts the part away; it stays for a month at most. If the leave ended by itself, Lark reminds you once at 9:00, without saying what it was about.
+**Once you are back**, the Overview and the on-call tab have a part "While you were away": what others decided for you, who it was and whether it has begun, and what the sessions did by themselves, with how to undo it. What has not begun you can **Change to no**, and the session is told. What has begun cannot be changed there, so tell that session. Only where somebody said yes unasked can you still change it: the session stops and takes it back. **Seen** puts the part away; it stays for a month at most. If the leave ended by itself, Lark reminds you once at 9:00, without saying what it was about.
 
 Coverage is separate: a leave does not start it, and ending the leave does not stop it. "Shikigami take back" stops it. Your Lark status is yours to change. For agents: `shikigami oncall leave`.
 
