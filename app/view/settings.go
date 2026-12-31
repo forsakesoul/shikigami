@@ -58,6 +58,7 @@ func (m *Model) allSettings() {
 		if onPhone {
 			m.rulesRow()
 			m.lookSection()
+			m.aloudSection()
 			m.macSection()
 			m.aboutSection()
 			return

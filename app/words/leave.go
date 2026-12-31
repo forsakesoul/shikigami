@@ -35,6 +35,7 @@ type Leave struct {
 	UsualSub, NobodyYet, NameSub, WaitSub, AloneSub string
 	Everything, Group, Project, WaitThere           string
 	Somebody, One, Drop                             string
+	GraveToo, GraveSub                              string
 	Mark, MarkSub, Next                             string
 	// The window for a colleague's.
 	AddTitle, Person, Save string
@@ -66,7 +67,7 @@ var leaveZh = Leave{
 	Who: "这几天的事谁替你定", Usual: "按平时", Name: "指定人", Wait: "等我回来", Cancel: "取消休假", Cancelled: fixed("休假取消了"),
 	UsualSub: "平时由他们定，其余的等你回来", NobodyYet: "没设过，都等你回来", NameSub: "没写到的按平时的设置", WaitSub: "平时由别人定的这几天也都等你",
 	AloneSub:   "按你在各聊天里设好的人",
-	Everything: "所有的事", Group: "群：", Project: "项目：", WaitThere: "等我回来", Somebody: "选谁", One: "再加一条", Drop: "去掉这一条",
+	Everything: "所有的事", Group: "群：", Project: "项目：", WaitThere: "等我回来", GraveToo: "高风险的事也由对方定", GraveSub: "高风险的事：撤不回的、发生产、删数据、花钱、给权限或密钥。勾了，对方答应或主动说可以，会话就会做，不等你", Somebody: "选谁", One: "再加一条", Drop: "去掉这一条",
 	Mark: "消息带「休假中 · AI 代答」", MarkSub: "写在替你发的消息前面", Next: "看一遍再确认",
 	AddTitle: "同事休假", Person: "谁", Save: "记下", Changed: named("记下了，这几天会话不找%s"),
 	Menu: "休假…", On: named("休假：%s"), Day: func(t time.Time) string { return t.Format("1月2日") },
@@ -85,7 +86,7 @@ var leaveEn = Leave{
 	Who: "Who decides meanwhile", Usual: "As usual", Name: "Name people", Wait: "Wait for me",
 	Cancel: "Cancel leave", Cancelled: fixed("Your leave is cancelled"), UsualSub: "They decide as usual; the rest waits for you", NobodyYet: "Nobody is set: everything waits for you", NameSub: "Whatever is not listed goes as usual", WaitSub: "Everything waits, also where somebody decides for you otherwise",
 	AloneSub:   "Whoever you set in each chat app decides",
-	Everything: "Everything", Group: "Group: ", Project: "Project: ", WaitThere: "Wait for me", Somebody: "Who", One: "Add another", Drop: "Remove this one",
+	Everything: "Everything", Group: "Group: ", Project: "Project: ", WaitThere: "Wait for me", GraveToo: "High-risk matters too", GraveSub: "High-risk: what cannot be undone, production, deleting data, spending, access and secrets. When ticked, a yes from them is enough, also one they give unasked, and nothing waits for you", Somebody: "Who", One: "Add another", Drop: "Remove this one",
 	Mark: "Messages say “on leave · AI reply”", MarkSub: "In front of what is sent for you", Next: "Read it through",
 	AddTitle: "A colleague's leave", Person: "Who", Save: "Note it", Changed: named("Noted. Sessions leave %s alone on these days"),
 	Menu: "Leave…", On: named("On leave: %s"), Day: func(t time.Time) string { return t.Format("Jan 2") },
@@ -104,7 +105,7 @@ var leaveJa = Leave{
 	Who: "その間に決める人", Usual: "普段どおり", Name: "人を指定", Wait: "復帰を待つ",
 	Cancel: "休暇を取り消す", Cancelled: fixed("休暇を取り消しました"), UsualSub: "普段どおりこの人たちが決め、ほかはあなたを待ちます", NobodyYet: "まだ誰も設定していません。すべてあなたを待ちます", NameSub: "書いていないものは普段どおりです", WaitSub: "普段は任せているものも、すべてあなたを待ちます",
 	AloneSub:   "各チャットで設定した人が決めます",
-	Everything: "すべて", Group: "グループ：", Project: "プロジェクト：", WaitThere: "復帰を待つ", Somebody: "誰", One: "もう 1 件追加", Drop: "これを外す",
+	Everything: "すべて", Group: "グループ：", Project: "プロジェクト：", WaitThere: "復帰を待つ", GraveToo: "高リスクのことも任せる", GraveSub: "高リスクのこと：元に戻せないこと、本番、データ削除、支払い、権限や秘密情報。チェックすると、相手の承認（自分から言った場合も含む）だけで進め、あなたを待ちません", Somebody: "誰", One: "もう 1 件追加", Drop: "これを外す",
 	Mark: "「休暇中・AI 代理返信」と付ける", MarkSub: "代わりに送るメッセージの先頭に付けます", Next: "内容を確認",
 	AddTitle: "同僚の休暇", Person: "誰", Save: "記録", Changed: named("記録しました。この間、セッションは%sさんに連絡しません"),
 	Menu: "休暇…", On: named("休暇：%s"), Day: func(t time.Time) string { return t.Format("1月2日") },
@@ -123,7 +124,7 @@ var leaveEs = Leave{
 	Who: "Quién decide mientras tanto", Usual: "Lo normal", Name: "Elegir", Wait: "Me espera",
 	Cancel: "Cancelar vacaciones", Cancelled: fixed("Vacaciones canceladas"), UsualSub: "Deciden ellos, como siempre; lo demás te espera", NobodyYet: "No hay nadie puesto: todo te espera", NameSub: "Lo que no esté en la lista va como siempre", WaitSub: "Todo te espera, también lo que otros deciden normalmente",
 	AloneSub:   "Decide quien hayas puesto en cada chat",
-	Everything: "Todo", Group: "Grupo: ", Project: "Proyecto: ", WaitThere: "Me espera", Somebody: "Quién", One: "Añadir otra", Drop: "Quitar esta",
+	Everything: "Todo", Group: "Grupo: ", Project: "Proyecto: ", WaitThere: "Me espera", GraveToo: "También lo de alto riesgo", GraveSub: "Alto riesgo: lo que no se puede deshacer, producción, borrar datos, gastos, accesos y secretos. Si lo marcas, basta con su sí, también si lo da sin que se le pregunte, y nada te espera", Somebody: "Quién", One: "Añadir otra", Drop: "Quitar esta",
 	Mark: "Con «ausente · responde la IA»", MarkSub: "Delante de lo que se envía por ti", Next: "Revisar",
 	AddTitle: "Vacaciones de un colega", Person: "Quién", Save: "Anotar", Changed: named("Anotado. Esos días las sesiones no escriben a %s"),
 	Menu: "Vacaciones…", On: named("Vacaciones: %s"), Day: func(t time.Time) string {

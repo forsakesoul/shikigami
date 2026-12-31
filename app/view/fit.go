@@ -358,7 +358,7 @@ func (m *Model) notesRow() {
 			return m.T.Fit.Notes
 		}, func() bool { x := at(); return x.Trouble != nil || x.State == "old" || x.State == "failed" }, func(on bool) {
 			if on {
-				button(m.T.WeCom.See, nil, plain, func() { m.Go(pageMemory) }).Label(m.T.WeCom.See + " " + t.Title)
+				button(m.T.WeCom.See, nil, plain, func() { m.root().MemoryList.Set(1); m.Go(pageMemory) }).Label(m.T.WeCom.See + " " + t.Title)
 				return
 			}
 			button(t.Start, nil, primary, m.press(desk.NotesStart, "", "")).Label(t.Start + " " + t.Title).

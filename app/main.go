@@ -183,6 +183,7 @@ func main() {
 		} else {
 			a.placed(dir)
 			a.bonds(dir)
+			a.memory(dir)
 		}
 		if err != nil {
 			log.Println("settings:", err)

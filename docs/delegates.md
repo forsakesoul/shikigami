@@ -55,9 +55,28 @@ If they use Shikigami too, and on-call covers their direct chat with you, the li
 
 They answer by replying to that message or with a reaction such as 👍 or 👎. In the direct chat, a plain message counts too if only one message waits for an answer there. Only the accounts you named count, not others in the group and not bots. "Let me check and get back to you" is not an answer: the request goes on waiting. Nor is a message marked as written by an AI, unless the mark says that the person approved it.
 
-Nothing goes out between 23:00 and 8:00. After four hours there is one reminder in the group. After 24 hours without an answer the request comes to you. No answer is never a yes.
+Nothing goes out between 23:00 and 8:00, unless the person wrote in that chat themselves within the last ten minutes: then they are up, and the first question goes out at once. Reminders wait for the morning. After four hours there is one reminder in the group. After 24 hours without an answer the request comes to you. No answer is never a yes.
 
 Before it goes out, the text is checked. Internal ids, paths, session addresses, secrets, words that sound like a bot, and passages from your direct chats stop it. The session then has to write it anew.
+
+## When they say so by themselves
+
+They need not be asked. "You can ship 2.4 now" from Tess, in the group or in her direct chat with you, is a yes too, where she decides for you. The session that reads it judges what it is about. Shikigami looks up the rest, and the session cannot change that:
+
+- **It is their own message**, taken from Lark and recognised by account: not forwarded, not written by an AI, not edited, and not an answer to somebody else.
+- **They decide there now, and did when they wrote it.** High-risk matters need the switch, as always. Without it you are asked.
+- **It is less than 12 hours old and was not used before.** One message covers one thing, once.
+- **It says yes and names the work**: a release, a merge, a restart. Every high-risk part has to be in it. "You can ship it" does not cover deleting a table, and a yes for the test environment does not cover production.
+- **It is plain.** A question, a no, a "wait", a guess, a rule for later, a joke, a quote or something that somebody else said is no yes.
+- **Nothing else of that kind waits for an answer there.**
+
+With a condition, such as "ship it once the tests are green", the session has to check that first and say what it checked. That is kept for you, and it goes into the reply.
+
+If anything is missing, the session asks them one short question in a reply to their message, and only the answer counts. So it is with what cannot be undone, even with the switch on. You are not bothered with it.
+
+Right before it begins the session looks once more: if they took the message back, changed it, or wrote "wait" there since, it stops and the matter comes to you. It says in the chat when it begins and when it is done. The Overview shows for a day and a half, under **Decided for you**, what came of it, who said so and when, their words, when it was done, what was checked and how to undo it. The phone shows the same; its lock screen has only a number. **Change to no** tells the session to stop and take it back.
+
+In the other chat apps this works in the direct chat with that person. High-risk matters go to you there. **Not tried with real accounts yet.**
 
 ## Who counts
 
@@ -76,13 +95,16 @@ shikigami oncall ask --chat oc_example '<text>'                  # about a group
 shikigami oncall ask --project starmap '<text>'                  # default: the repository the session works in
 shikigami oncall ask --background '<why>' --option '<…>' --option '<…>' --recommend A --otherwise '<without an answer>' '<question>'   # to somebody else: all of it is needed
 shikigami oncall ask --user --checked '<…>' --advise '<…>' '<text>'   # the user, whatever is set; what reaches them needs both
+shikigami oncall ask --said <om_…> --undo '<…>' [--met '<…>'] --back '<question>' '<what you do>'   # they said so unasked; --met: their condition, and how you checked it
 shikigami oncall asked <id>                                      # who answered, and under which setting
 shikigami oncall start <id>                                      # right before beginning
+shikigami oncall done <id> '<what came of it>'                   # once it is done and checked; the user reads it on the Overview
 ```
 
 ## What this does not stop
 
 - A session says itself what a request is about, and high-risk matters are recognised by `--final` and by words. A request that hides what it does can reach the wrong person.
 - Whether work has begun is known only from `oncall start`.
-- In a group, an answer that is neither a reply to the message nor a reaction to it is not recognised.
+- In a group, an answer that is neither a reply to the message nor a reaction to it is not recognised as one.
+- What a message is about is judged by the session. The words are checked by rules, so an unusual joke can pass, and a plain yes can be asked about once more.
 - A program that can use your Lark login on this Mac, or write to Shikigami's files, can get around this. It is no protection against a hostile agent.

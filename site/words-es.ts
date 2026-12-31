@@ -65,7 +65,7 @@ export const es: typeof zh = {
   leaveTabs: ["Durante", "A la vuelta"], leaveSay: "Estoy de vacaciones hasta el 5 de enero, lo de Starmap a Andrés, los pagos me esperan", leaveTo: "Mensaje para ti",
   leaves: [["¿50 o 100 filas por página en la exportación?", "Preguntó a Andrés y lo cambió a 50", "Hecho"], ["Error de acceso en el entorno de pruebas", "Arreglado, con una nota para deshacerlo", "Hecho"], ["Faltan 3 pagos por añadir", "Dijiste que esto te esperaba", "Para ti"]],
   leaveAlt: "Mientras no estabas: Andrés Lozano decidió tres cosas por ti, y la que no ha empezado aún se puede cambiar a no",
-  leaveSmall: "Nadie más puede aceptar producción, gastos, borrados ni lo que no se puede deshacer: eso te espera. Lo demás te llega una vez al día, a las 10:00.",
+  leaveSmall: "Producción, gastos, borrados y lo que no se puede deshacer te esperan, salvo que marques que también lo deciden ellos. Lo demás te llega una vez al día, a las 10:00.",
 
   coverH: "Una línea lo deja<br>Otra lo recupera", coverP: "En Lark, envíatelo a ti. Para otras apps de chat, elige en la app del Mac. Si escribes tú en un chat, allí calla cinco minutos. Prueba las líneas de abajo y mira el cielo.",
   selfChat: "Mensaje para ti", demo: "Demostración en esta página. No se envía nada",

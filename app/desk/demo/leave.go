@@ -65,7 +65,7 @@ func (d *Service) awayOf(a desk.Action) *desk.Away {
 				where = map[string]string{"group": t.Group, "project": t.Project}[r.Scope] + name
 			}
 		}
-		rule, who := desk.AwayRule{Scope: r.Scope, ID: r.ID, Name: name}, []string{}
+		rule, who := desk.AwayRule{Scope: r.Scope, ID: r.ID, Name: name, Grave: r.Grave}, []string{}
 		for _, id := range r.People {
 			if name, _ := d.nameOf(id); name != "" {
 				rule.People, who = append(rule.People, desk.Decider{ID: id, Name: name}), append(who, name)

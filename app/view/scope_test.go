@@ -16,7 +16,7 @@ func TestLetEverything(t *testing.T) {
 	for _, tag := range words.Tags {
 		b, _ := several(t, demo.Normal, tag, demo.Normal)
 		w, p := b.m.T.Macs, b.m.Phones.(*phones)
-		b.tt = ui.NewTester(b.m.Main, 1080, 1800) // all of it without scrolling
+		b.tt = ui.NewTester(b.m.Main, 1080, 2600) // all of it without scrolling
 		b.click(b.m.T.Settings)
 		b.has(w.AllOff)
 		b.click(w.AllLet + " Studio")

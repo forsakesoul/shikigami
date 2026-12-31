@@ -8,7 +8,7 @@ import (
 	"github.com/leeguooooo/shikigami/app/icons"
 )
 
-func (m *Model) awake() desk.Awake {
+func (m *Model) stayAwake() desk.Awake {
 	if x := m.snap.Get().Awake; x != nil {
 		return *x
 	}
@@ -19,7 +19,7 @@ func (m *Model) awake() desk.Awake {
 // fall asleep.
 func (m *Model) offerAwake() {
 	t := m.T.Awake
-	ui.Show(func() bool { return m.awake().Ask }, func() {
+	ui.Show(func() bool { return m.stayAwake().Ask }, func() {
 		ui.Column().Style(card, s.Padding(16, 18), s.Gap(12)).Children(func() {
 			ui.Row().Style(s.Gap(14), s.Align(s.Start)).Children(func() {
 				glyph(icons.Moon, toneAccent, 40)
@@ -41,7 +41,7 @@ func (m *Model) awakeSetting() {
 	ui.Show(func() bool { return m.snap.Get().Awake != nil }, func() {
 		ui.Column().Style(card).Children(func() {
 			setting(t.Setting, t.Sub, func() {
-				m.toggle(t.Setting, func() bool { return m.awake().On }, m.pair(desk.StayAwake, desk.MaySleep, ""))
+				m.toggle(t.Setting, func() bool { return m.stayAwake().On }, m.pair(desk.StayAwake, desk.MaySleep, ""))
 			})
 		})
 	})

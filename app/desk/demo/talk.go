@@ -16,10 +16,10 @@ import (
 func (d *Service) talk(a desk.Action) error {
 	s := &d.s
 	list := slices.Clone(s.Talk.Entries)
-	s.Talk = &desk.Assist{Entries: list}
-	if a.Do == desk.Say {
+	s.Talk = &desk.Assist{Entries: list, Aloud: true}
+	if a.Do == desk.Say || a.Do == desk.Hear {
 		if !slices.ContainsFunc(list, func(e desk.Spoken) bool { return e.ID == a.ID }) {
-			s.Talk.Entries = append(list, desk.Spoken{ID: a.ID, From: "mac", Said: a.Text, State: "done", At: d.Now(), Parts: []desk.Outcome{d.answer(a.Text)}})
+			s.Talk.Entries = append(list, desk.Spoken{ID: a.ID, From: "mac", Said: a.Text, State: "done", At: d.Now(), Parts: []desk.Outcome{d.answer(a.Text, a.Do == desk.Hear)}})
 		}
 		return nil
 	}
@@ -50,7 +50,11 @@ func (d *Service) talk(a desk.Action) error {
 		list[i].Parts = append(list[i].Parts, desk.Outcome{Kind: "ask", Act: "cover", Things: p.Things, State: "open"})
 	case a.Do == desk.SayYes && p.State == "open":
 		p.State = "yes"
-		list[i].Parts = append(list[i].Parts, d.did(p.Act, p.Things[0]))
+		x := desk.Whom{}
+		if len(p.Things) > 0 {
+			x = p.Things[0]
+		}
+		list[i].Parts = append(list[i].Parts, d.did(p.Act, x))
 	case a.Do == desk.SayPick && p.State == "open" && p.Kind == "pick":
 		k, err := strconv.Atoi(a.Text)
 		if err != nil || k < 1 || k > len(p.Things) {
@@ -62,6 +66,18 @@ func (d *Service) talk(a desk.Action) error {
 		return errGone
 	}
 	return nil
+}
+
+// spoken asks first where it would answer for the user from then on.
+func (d *Service) spoken(act string, x desk.Whom, aloud bool) desk.Outcome {
+	if !aloud {
+		return d.did(act, x)
+	}
+	p := desk.Outcome{Kind: "ask", Act: act, State: "open", Aloud: true}
+	if x.ID != "" {
+		p.Things = []desk.Whom{x}
+	}
+	return p
 }
 
 func (d *Service) did(act string, x desk.Whom) desk.Outcome {
@@ -77,8 +93,11 @@ func (d *Service) did(act string, x desk.Whom) desk.Outcome {
 	return p
 }
 
-func (d *Service) answer(said string) desk.Outcome {
+func (d *Service) answer(said string, spoken bool) desk.Outcome {
 	s := &d.s
+	if spoken && slices.Contains([]string{"好的", "确认", "yes", "はい", "sí"}, strings.ToLower(strings.TrimRight(said, "。."))) {
+		return desk.Outcome{Kind: "tap"}
+	}
 	if strings.HasPrefix(said, "明天") {
 		x := d.drafted(said, time.Time{})
 		return desk.Outcome{Kind: "date", Draft: &x, State: "open"}
@@ -106,7 +125,7 @@ func (d *Service) answer(said string) desk.Outcome {
 	case 2:
 		return d.did("pause", desk.Whom{})
 	case 3:
-		return d.did("resume", desk.Whom{})
+		return d.spoken("resume", desk.Whom{}, spoken)
 	}
 	for _, c := range slices.Concat(s.Chats, others(cast[d.lang])) {
 		if !strings.Contains(said, c.Name) {
@@ -127,7 +146,7 @@ func (d *Service) answer(said string) desk.Outcome {
 			}
 			return d.did("hold", x)
 		case desk.Held:
-			return d.did("cover", x)
+			return d.spoken("cover", x, spoken)
 		}
 		return desk.Outcome{Kind: "ask", Act: "cover", Things: []desk.Whom{x}, State: "open"}
 	}
