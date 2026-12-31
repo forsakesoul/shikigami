@@ -38,6 +38,15 @@ func TestSiteShots(t *testing.T) {
 		"ja": {"Otter ユーザー会", "ソラ", "大きいファイルを開くと終了します", "どの版をお使いですか", "ゆうなぎ", "返金してもらえますか？"},
 		"es": {"Usuarios de Otter", "Bruno", "Se cierra al abrir un archivo grande", "¿Qué versión tienes?", "Brisa", "¿Me devolvéis el dinero?"},
 	}
+	// Customers of a made-up shop who write to one person, for the guides: who, and what is under the name.
+	type customer struct{ name, says, draft string } // what they say, only where it is shown
+	talks := map[string][4]customer{
+		"zh": {{"林晚", "", ""}, {"周小满", "", ""}, {"许岚", "想问能不能便宜 200", ""}, {"陈木", "", ""}},
+		"en": {{"Nora Ellis", "", ""}, {"Marcus Hale", "", ""}, {"Iris Wood", "asks for 20 off", ""}, {"Tom Reed", "", ""}},
+	}
+	drafts := map[string][3]customer{
+		"zh": {{"林晚", "发票在哪开？", "在订单页点「申请发票」，填好抬头就能开"}, {"周小满", "这单能便宜 200 么？", ""}, {"陈木", "说明书在哪下载？", "在商品页最下面，点「说明书」就能下"}},
+	}
 	for _, x := range []said{
 		{"zh-Hans", "导出接口每页给 50 条还是 100 条", "50 条", "埋点名要不要沿用旧的", "登录页先用旧文案吗", "12月29日 – 1月5日", "顾北辰", "修好测试环境的登录报错", "撤回那次提交", "星图登录", "林知夏"},
 		{"en", "50 or 100 rows a page in the export", "50", "Keep the old event names?", "Old text on the sign-in page for now?", "Dec 29 – Jan 5", "Marcus Hale", "Fixed the sign-in error in the test environment", "revert that commit", "Starmap sign-in", "Nora Ellis"},
@@ -100,6 +109,41 @@ func TestSiteShots(t *testing.T) {
 				x.Items[0].Draft, x.Items[0].Marked, x.Items[0].Basis = q[3], q[3], []string{"docs/files.md"}
 				s.Front = x
 			}), "front."+lang+v.end, left, 48, wide, 440)
+			// The list of chats and the drafts have a column of their own at the left.
+			list, room := float32(404), float32(v.w-233-20)
+			if c, ok := talks[lang]; ok {
+				if v.end != "" {
+					room = 480 // else the hour it goes on is cut off
+				}
+				save(page(pageChats, 404+int(room)+20, 1000, func(s *desk.Snapshot) {
+					now := time.Now()
+					ago := func(m int) time.Time { return now.Add(-time.Duration(m) * time.Minute) }
+					s.Chats = []desk.Chat{
+						{ID: "g1", Name: c[0].name, State: desk.Covered, Last: ago(1), Ending: &desk.Ending{Is: desk.EndSent, At: ago(1)}},
+						{ID: "g2", Name: c[1].name, State: desk.Yours, Last: ago(2), Until: now.Add(3 * time.Minute)},
+						{ID: "g3", Name: c[2].name, State: desk.Covered, Last: ago(9), Ending: &desk.Ending{Is: desk.EndYou, Why: desk.ReasonOpen, Text: c[2].says, At: ago(9)}},
+						{ID: "g4", Name: c[3].name, State: desk.Covered, Last: ago(31), Ending: &desk.Ending{Is: desk.EndSent, At: ago(31)}},
+					}
+					for i := range s.Chats {
+						s.Chats[i].App, s.Chats[i].Scope, s.Chats[i].Who, s.Chats[i].By = desk.Lark, desk.Person, s.Chats[i].ID, desk.OnCall
+					}
+				}), "talks."+lang+v.end, list, 48, room, 260)
+			}
+			if c, ok := drafts[lang]; ok {
+				room := float32(v.w - 233 - 20)
+				b := page(pageChats, 404+int(room)+20, 1000, func(s *desk.Snapshot) {
+					s.Waiting = nil
+					for i, m := range []int{42, 18, 6} {
+						at := time.Now().Add(-time.Duration(m) * time.Minute)
+						s.Waiting = append(s.Waiting, desk.Wait{ID: c[i].name, App: desk.Lark, Scope: desk.Person, Name: c[i].name, Peer: c[i].name, Text: c[i].says, Type: "text", At: at, From: at})
+						if c[i].draft != "" {
+							s.Waiting[i].Answer = &desk.Answer{ID: c[i].name, State: "draft", Text: c[i].draft}
+						}
+					}
+				})
+				b.waits()
+				save(b, "drafts."+lang+v.end, list, 48, room, map[string]float32{"": 420, ".phone": 480}[v.end])
+			}
 			b := page(pageDaily, v.w, 560, nil)
 			b.m.yearOn.Set(2026)
 			b.settle()

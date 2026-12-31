@@ -118,8 +118,14 @@ func (m *Model) toolTrouble(id string) {
 			return ""
 		}
 		text := t.Troubles[x.What]
+		if told := t.Troubles[x.What+"-said"]; told != "" && x.Said != "" {
+			text = told // no guess about the network where the reason is known
+		}
 		if id == "" {
 			text = dotted(m.toolOf(x.ID).Title, text)
+		}
+		if x.Said != "" {
+			text += "\n" + x.Said
 		}
 		return text
 	}

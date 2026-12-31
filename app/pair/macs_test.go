@@ -33,6 +33,7 @@ func (n net2) mac(t *testing.T, name string, old bool) *Macs {
 	t.Helper()
 	ci := tailcat.ConnInfo{ServerPublic: tailcat.NodePublic{NodePublic: key.NewNode().Public()}, RegionID: tailcfg.DERPRegionID(1)}
 	h := NewHost(name, &memory{}, echo)
+	h.Prove = func(string) error { return nil }
 	w := &wires{h: h, address: string(ci.Addr())}
 	h.listen = func(context.Context, *Host, *kept) (tunnel, error) { w.closed = false; return w, nil }
 	n[w.address] = w

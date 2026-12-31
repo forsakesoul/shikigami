@@ -111,6 +111,10 @@ type Host struct {
 	// none. Only a Mac that may do everything gets them.
 	Picture func(file string) []byte
 
+	// Prove has the user prove that this Mac is theirs, before another one may do
+	// everything on it. Without it none may.
+	Prove func(name string) error
+
 	// listen is replaced in tests.
 	listen func(ctx context.Context, h *Host, k *kept) (tunnel, error)
 	now    func() time.Time
@@ -330,7 +334,28 @@ func (h *Host) Answer(key string, yes bool) error { return h.answer(key, yes, 0)
 
 // Admit is the yes that was given in the window of this app, where the user read
 // that a Mac may do everything.
-func (h *Host) Admit(key string) error { return h.answer(key, true, Everything) }
+func (h *Host) Admit(key string) error {
+	h.mu.Lock()
+	name, all := "", false
+	if a := h.asking; a != nil && a.Key == key {
+		name, all = a.Name, a.Mac
+	}
+	h.mu.Unlock()
+	if !all { // a phone gets no more than a phone may
+		return h.answer(key, true, 0)
+	}
+	if err := h.prove(name); err != nil {
+		return err
+	}
+	return h.answer(key, true, Everything)
+}
+
+func (h *Host) prove(name string) error {
+	if h.Prove == nil {
+		return desk.ErrNotOwner
+	}
+	return h.Prove(name)
+}
 
 func (h *Host) answer(key string, yes bool, scope int) error {
 	h.mu.Lock()
@@ -362,8 +387,19 @@ func (h *Host) answer(key string, yes bool, scope int) error {
 }
 
 // Let is the user's word, in the window of this app, on whether a paired Mac may
-// do everything. Its connection ends at once, and the next one is as they said.
+// do everything, which takes a proof. Its connection ends at once, and the next
+// one is as they said.
 func (h *Host) Let(key string, all bool) error {
+	if all {
+		for _, p := range h.Status().Phones {
+			if p.Key == key && p.Mac {
+				if err := h.prove(p.Name); err != nil {
+					h.NotNow(key)
+					return err
+				}
+			}
+		}
+	}
 	h.mu.Lock()
 	i := -1
 	if h.kept != nil {

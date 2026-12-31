@@ -44,6 +44,11 @@ type Client struct {
 	// Pairing, when set, lets shikigami give out the link for a new phone, and
 	// ask the user about the phone in Lark.
 	Pairing *Pairing
+	// Passes, when set, keeps what the user agrees to for a kind of work.
+	Passes Passes
+	// Prove has the user prove that this Mac is theirs, before such a yes.
+	Prove   func(project, work string) error
+	passing sync.Mutex
 	telling sync.Mutex
 	looking sync.Mutex
 	// Notices, when set, shows notifications on this Mac.
@@ -140,6 +145,8 @@ type answer struct {
 		Key string
 		Yes bool
 	}
+	// Drop comes with the event "same": what the user took back.
+	Drop []string
 	// Step comes with the event "step", before the first answer.
 	Step string
 	// With the events "notify" and "unnotify".
@@ -369,6 +376,7 @@ func (c *Client) talk(ctx context.Context, p *proc, how Command) (why desk.Fault
 		c.Speak(now)
 	}
 	go c.Tell()
+	go c.tellPasses()
 	c.mu.Lock()
 	away := c.away
 	c.mu.Unlock()
@@ -418,6 +426,9 @@ func (c *Client) greeting(lang string) map[string]any {
 	m := map[string]any{"do": "hello", "protocol": protocol, "people": true, "apps": desk.Apps, "cards": desk.Cards}
 	if c.Pairing != nil {
 		m["phones"] = true
+	}
+	if c.Passes != nil {
+		m["shares"] = true
 	}
 	if c.Notices != nil {
 		m["notifies"] = true
@@ -499,6 +510,13 @@ func (c *Client) read(p *proc, out io.Reader) {
 			if a.Answer != nil {
 				go c.Pairing.Answer(a.Answer.Key, a.Answer.Yes)
 			}
+			continue
+		}
+		if a.Event == "same" && c.Passes != nil {
+			go func() {
+				_ = c.Passes.Drop(a.Drop) // gone for this run also when the keychain does not answer
+				c.tellPasses()
+			}()
 			continue
 		}
 		if a.Event == "state" && a.State != nil {
@@ -600,6 +618,8 @@ func (p *proc) call(ctx context.Context, m map[string]any) (answer, error) {
 			return a, desk.ErrUnsure
 		case "rex":
 			return a, desk.ErrNoRex
+		case "never":
+			return a, desk.ErrNever
 		case "password":
 			return a, desk.ErrPassword
 		case "file":
@@ -823,6 +843,22 @@ func (c *Client) Year(ctx context.Context, year int) (y desk.Year, err error) {
 		err = json.Unmarshal(got.OK, &y)
 	}
 	return y, err
+}
+
+func (c *Client) Folks(ctx context.Context, ask desk.FolksAsk) (x desk.Folks, err error) {
+	got, err := c.call(ctx, map[string]any{"do": "folks", "query": ask.Query, "circle": ask.Circle, "from": ask.From})
+	if err == nil {
+		err = json.Unmarshal(got.OK, &x)
+	}
+	return x, err
+}
+
+func (c *Client) Card(ctx context.Context, id string) (x desk.Card, err error) {
+	got, err := c.call(ctx, map[string]any{"do": "person", "key": id})
+	if err == nil {
+		err = json.Unmarshal(got.OK, &x)
+	}
+	return x, err
 }
 
 func (c *Client) Calendars(ctx context.Context, ids []string, keep bool) (x desk.Calendars, err error) {

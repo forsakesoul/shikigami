@@ -37,17 +37,17 @@ func TestPhoneList(t *testing.T) {
 	}
 	on, _ := sift([]byte(`{"id":1,"do":"hello","protocol":1,"people":true,"far":true,"phones":true,"notifies":true}`))
 	var m map[string]any
-	if _ = json.Unmarshal(on, &m); len(m) != 4 { // with id, do, protocol and locale
+	if _ = json.Unmarshal(on, &m); len(m) != 5 || m["folks"] != true { // with id, do, protocol and locale
 		t.Errorf("a phone says hello with %s", on)
 	}
 }
 
 func TestWide(t *testing.T) {
-	on := string(wide([]byte(`{"id":1,"do":"hello","protocol":1,"phones":true,"notifies":true,"far":false}`)))
-	if !strings.Contains(on, `"far":true`) || !strings.Contains(on, `"people":true`) || strings.Contains(on, "phones") || strings.Contains(on, "notifies") {
+	on := string(wide([]byte(`{"id":1,"do":"hello","protocol":1,"phones":true,"notifies":true,"shares":true,"far":false}`)))
+	if !strings.Contains(on, `"far":true`) || !strings.Contains(on, `"people":true`) || strings.Contains(on, "phones") || strings.Contains(on, "notifies") || strings.Contains(on, "shares") {
 		t.Errorf("%s", on)
 	}
-	for _, no := range []string{`{"do":"find"}`, `{"id":1,"do":"act","act":{"do":"connect","app":"slack"}}`, `{"id":1,"do":"act","act":{"do":"sm-give"}}`, `{"id":1,"do":"act","act":{"do":"trust","id":["x"]}}`, `{"id":1,"do":"join"}`, `{"id":1,"do":"phones"}`, `{"id":1,"do":"notified"}`, `{"id":1,"do":"shift"}`, `{"id":1,"do":"what"}`, "nonsense"} {
+	for _, no := range []string{`{"do":"find"}`, `{"id":1,"do":"act","act":{"do":"connect","app":"slack"}}`, `{"id":1,"do":"act","act":{"do":"sm-give","id":"a","text":"x"}}`, `{"id":1,"do":"act","act":{"do":"trust","id":["x"]}}`, `{"id":1,"do":"join"}`, `{"id":1,"do":"phones"}`, `{"id":1,"do":"same","list":[]}`, `{"id":1,"do":"notified"}`, `{"id":1,"do":"shift"}`, `{"id":1,"do":"folks"}`, `{"id":1,"do":"person","key":"k"}`, `{"id":1,"do":"what"}`, "nonsense"} {
 		if on := wide([]byte(no)); on != nil {
 			t.Errorf("%s: %s", no, on)
 		}
@@ -69,6 +69,7 @@ var atHome = map[string]string{
 	"me-start": "signs in to GitHub", "me-hub": "signs in to GitHub", "me-new": "signs in to GitHub", "me-connect": "signs in to GitHub",
 	"session": "opens a window there", "open": "opens a window there", "ch-usual": "opens a window there", "tr-open": "opens a window there", "bg-show": "opens a window there",
 	"rc-open": "opens a window there", "dy-open": "opens a window there", "dy-visit": "opens a window there", "me-open": "opens a window there", "ml-gmail": "opens a window there",
+	"sm-give": "takes the proof of the user in the window there",
 	"wc-take": "takes the clipboard there",
 	"bk-save": "takes a file there", "bk-open": "takes a file there", "fd-file": "takes a file there", "me-in-folder": "takes a file there", "me-in-web": "takes a file there",
 	"nt-open": "is for a notification there", "nt-yes": "is for a notification there", "nt-no": "is for a notification there", "nt-test": "is for a notification there",
@@ -136,6 +137,8 @@ func TestEveryRequest(t *testing.T) {
 	}
 	other := map[string]string{
 		"hello": "written anew", "act": "goes by the verb", "shift": "has a line of its own",
+		"folks": "for a phone, this one has the whole page", "person": "for a phone too",
+		"same": "a yes to a kind of work is given and kept on the Mac itself",
 		"join": "signs in to an app", "phones": "the pairing is that of the Mac itself", "notified": "notifications show on the Mac itself",
 	}
 	n := 0
@@ -271,6 +274,7 @@ func TestWholeForReal(t *testing.T) {
 		return here, nil
 	}
 	studio := NewHost("Studio", &memory{}, service)
+	studio.Prove = func(string) error { return nil }
 	studio.Picture = func(string) []byte { // each one another
 		face := make([]byte, 30<<10)
 		for i := range face {

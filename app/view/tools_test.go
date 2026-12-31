@@ -50,6 +50,24 @@ func TestSensitiveToolIsShownFirst(t *testing.T) {
 	}
 }
 
+// With a reason from use the page tells that, and does not blame the network.
+func TestToolTroubleSaysWhy(t *testing.T) {
+	b := open(t, demo.Normal, pageTools)
+	w, x := b.m.T.Tools, b.tool("chrome-use")
+	b.alter(func(s *desk.Snapshot) {
+		box := *s.Tools
+		box.Trouble = &desk.ToolTrouble{What: "upgrade", ID: x.ID}
+		s.Tools = &box
+	})
+	b.has(dotted(x.Title, w.Troubles["upgrade"]))
+	b.alter(func(s *desk.Snapshot) {
+		box := *s.Tools
+		box.Trouble = &desk.ToolTrouble{What: "upgrade", ID: x.ID, Said: "GitHub API rate limit reached"}
+		s.Tools = &box
+	})
+	b.has(dotted(x.Title, w.Troubles["upgrade-said"]) + "\nGitHub API rate limit reached")
+}
+
 func TestToolComparesTriesAndGoes(t *testing.T) {
 	b := open(t, demo.Normal, pageTools)
 	w := b.m.T.Tools

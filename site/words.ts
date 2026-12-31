@@ -27,7 +27,7 @@ export const zh = {
   frontTabs: ["一个问题", "群前台页"], frontBar: "群前台",
   front: [["阿木：打开大文件就退出", "回复写好了：「你用的是哪个版本？」", "等你点发送"], ["查过没有重复，整理成一条 issue", "只写现象、版本和系统，不写是谁说的", "等你点"], ["2.2 版发布，修好了", "回复挂在阿木原来那条消息下面", "等你点发送"]],
   frontAlt: "群前台页：群里有人问的问题和写好的草稿，旁边有「发送」",
-  frontSmall: `试用，还没有用真实的群试过。找它的消息会交给你的 AI。Telegram 要求相关的人同意，用之前请在群里说明。<a href="${doc("platforms.zh-CN.md")}#群机器人群前台">怎么连</a>`,
+  frontSmall: `试用，还没有用真实的群试过。找它的消息会交给你的 AI。Telegram 要求相关的人同意，用之前请在群里说明。<a href="${doc("platforms.zh-CN.md")}#群机器人群前台">怎么连</a> · <a href="/guide/group-questions/">哪种群怎么设</a>`,
 
   mailH: "邮件里的事<br>它替你记着", mailP: "每半小时看一次新邮件，把要你回、要你办的记成待办，也能放进苹果的「提醒事项」。你回了信，等你回的那条自己勾掉。",
   mailTabs: ["三封信", "待办页"], mailBar: "待办",
@@ -145,7 +145,7 @@ export const zh = {
 
   askH: "常见问题",
   faq: [
-    ["式神是什么？", "式神（Shikigami）是你的 AI 秘书，一个跑在你自己电脑上的开源程序。它用你自己的飞书、微信等账号回消息。要查问题、改代码时，由 Claude Code 或 Codex 会话去做，要你定的事会先问你。你在聊天里一说话，它就让开五分钟，想一直自己聊就点「暂停」。它和桌面宠物 Shikigami、Steam 上的同名软件没有关系。"],
+    ["式神是什么？", "式神（Shikigami）是你的 AI 秘书，一个跑在你自己电脑上的开源程序。它用你自己的飞书、微信等账号回消息。要查问题、改代码时，由 Claude Code 或 Codex 会话去做，要你定的事会先问你。你在聊天里一说话，它就让开五分钟，想一直自己聊就点「暂停」。<a href='https://shikigami.leeguoo.com/guide/customers-when-away/'>人不在时怎么先接客户</a>。它和桌面宠物 Shikigami、Steam 上的同名软件没有关系。"],
     ["和飞书机器人有什么不同？", "它用你已登录的账号回，不用拉机器人进群。连接时会建一个只归你用的飞书应用，在浏览器里点两次同意就行。同事还是在原来的聊天里找你。"],
     ["没有飞书能用吗？", "能。微信、钉钉、Slack、Telegram、WhatsApp 连上任意一个就行，代答、答复请示、日报、暂停和恢复都能用。以后再接飞书，原来的设置都在。「谁负责什么」也从连着的软件里整理，飞书以外只读你交给它的聊天和你选了要学习的人。这种用法刚做好，还没人在没装飞书的真机上用过。"],
     ["钉钉、Slack、Telegram、WhatsApp 试过吗？", "代答都没用真实账号跑过，所以标着试用。连上后先只写草稿，不会发出去。你要是试了，欢迎到 GitHub 说一声结果，别写人名和聊天内容。"],
@@ -163,7 +163,7 @@ export const zh = {
     ["需要什么电脑？", "一台不休眠、一直联网的电脑。Mac 上功能最全，微信只能在 Apple 芯片的 Mac 上用，Intel 的不行。Linux 和 Windows 是试用版，主要用命令操作。"],
     ["怎么停用和卸载？", "只想停一阵，点菜单栏图标里的「全部暂停」就行。要卸载，用过微信的先在 App 的「工具」页卸载 wechat-use，再把个人目录下「应用程序」里名字带 wechat-use 的专用微信拖进废纸篓，你平时用的微信不受影响。然后在终端运行 <code>shikigami oncall uninstall</code>，停掉后台的值班服务。最后运行 <code>brew uninstall --cask shikigami-app</code> 和 <code>brew uninstall --formula shikigami</code>。不是用 Homebrew 装的，就把 App 拖进废纸篓，再删掉 <code>~/.local/bin/shikigami</code>。聊天记录和设置会留在 <code>~/.shikigami</code> 和 <code>~/.ocs/lark</code>，不想要可以自己删。"],
     ["要自己升级吗？", "不用。式神和 Mac App 大约每小时查一次新版本，挑没在写稿、没在发消息的时候装上，接管的聊天不变。不想要可以关掉。"],
-    ["账号会被封吗？", "有可能。据报道，微信安全中心 2026 年 12 月 3 日公告把自动回复、账号多开、模拟按键和自动化脚本列为外挂，按轻重处置账号。式神代答和它要用的专用微信都在这个范围里，重要的微信号别用。只写草稿、自己发，风险会小一些，但专用微信还在用，不等于没有风险。WhatsApp 和 Telegram 也可能限制账号：WhatsApp 不允许非官方客户端，Telegram 的条款限制 AI 使用它的数据。先从一个你能随时看着的聊天开始。"],
+    ["账号会被封吗？", "有可能。据报道，微信安全中心 2026 年 12 月 3 日公告把自动回复、账号多开、模拟按键和自动化脚本列为外挂，按轻重处置账号。式神代答和它要用的专用微信都在这个范围里，重要的微信号别用。只写草稿、自己发，风险会小一些，但专用微信还在用，不等于没有风险。WhatsApp 和 Telegram 也可能限制账号：WhatsApp 不允许非官方客户端，Telegram 的条款限制 AI 使用它的数据。先从一个你能随时看着的聊天开始。要接客户的，别用个人微信，看<a href='https://shikigami.leeguoo.com/guide/wechat-customer-service/'>私域客服怎么用 AI</a>。"],
   ],
 
   foot: [["GitHub", GH], ["值班说明", doc("oncall.zh-CN.md")], ["配置", doc("configuration.zh-CN.md")], ["版本", `${GH}/releases`], ["隐私政策", "https://shikigami.leeguoo.com/privacy/"], ["参与开发", `${GH}/blob/main/CONTRIBUTING.zh-CN.md`], ["赞助", `${GH}/blob/main/README.zh-CN.md#赞助`]],
@@ -195,7 +195,7 @@ export const en: typeof zh = {
   frontTabs: ["A question", "Front desk page"], frontBar: "Group front desk",
   front: [["Owen: it closes when I open a large file", "Drafted: “Which version do you have?”", "Press Send"], ["Not reported yet, so an issue is written up", "What happens, version and system. Not who said it", "Your OK"], ["Version 2.2 is out with the fix", "The reply goes under Owen’s message", "Press Send"]],
   frontAlt: "The Group front desk page: questions from a group with their drafts, and a Send button beside them",
-  frontSmall: `A trial, not tried in a real group yet. Messages to the bot go to your AI. Telegram wants the people concerned to agree, so tell the group first. <a href="${doc("platforms.md")}#group-bot-group-front-desk">How to connect</a>`,
+  frontSmall: `A trial, not tried in a real group yet. Messages to the bot go to your AI. Telegram wants the people concerned to agree, so tell the group first. <a href="${doc("platforms.md")}#group-bot-group-front-desk">How to connect</a> · <a href="/en/guide/group-questions/">Set it up for your kind of group</a>`,
 
   mailH: "What mail asks of you<br>is on a list", mailP: "Every half hour it looks at new mail and notes what you have to answer or do, in Apple Reminders too if you like. Once you answer, what only waited for that is ticked off.",
   mailTabs: ["Three mails", "To-dos page"], mailBar: "To-dos",
@@ -313,7 +313,7 @@ export const en: typeof zh = {
 
   askH: "Questions",
   faq: [
-    ["What is Shikigami?", "Shikigami is your AI secretary: an open source program that runs on your own computer. It answers Lark (Feishu), WeChat and other chats from your own account. When something has to be looked up or fixed, a Claude Code or Codex session does it, and what you have to decide is put to you first. Write in a chat and it keeps quiet there for five minutes, or press Pause to keep the chat to yourself. It has nothing to do with the desktop pet Shikigami or the programs of that name on Steam."],
+    ["What is Shikigami?", "Shikigami is your AI secretary: an open source program that runs on your own computer. It answers Lark (Feishu), WeChat and other chats from your own account. When something has to be looked up or fixed, a Claude Code or Codex session does it, and what you have to decide is put to you first. Write in a chat and it keeps quiet there for five minutes, or press Pause to keep the chat to yourself. <a href='https://shikigami.leeguoo.com/en/guide/customers-when-away/'>How it answers customers while you are away</a>. It has nothing to do with the desktop pet Shikigami or the programs of that name on Steam."],
     ["How is it different from a Lark bot?", "It answers from the account you are signed in to. There is no bot to add to a group. Connecting creates a Lark app that only you use: you agree twice in the browser. People write to you where they always did."],
     ["Does it work without Lark?", "Yes. WeChat, DingTalk, Slack, Telegram or WhatsApp alone is enough for answering, your decisions, the daily report, pausing and resuming, and you can add Lark later without losing anything. Who does what is learned from any of them too: beside Lark only from chats you hand over and people you choose. This is new, and nobody has used it on a real Mac without Lark yet."],
     ["Have DingTalk, Slack, Telegram and WhatsApp been tried?", "On-call has not run with a real account in any of the four yet, which is why they are marked as trials. After connecting it only writes drafts. If you try one, please tell us on GitHub how it went, without names or messages."],
