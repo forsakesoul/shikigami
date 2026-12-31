@@ -133,6 +133,8 @@ test("the map: around one thing, its words renamed and dropped, and nothing of i
   expect((await call({ do: "memory", query: "网关", map: true })).ok.hits[0]).toMatchObject({ kind: "word", ref: "work:网关" });
   expect((await call({ do: "memory", matter: "a1" })).ok.words).toMatchObject([{ name: "支付", why: "topic" }, { name: "网关", why: "given" }]);
   expect(await call({ do: "act", act: { do: "mm-word", id: "work:网关", text: "支付网关" } })).toMatchObject({ ok: {} });
+  // The page that shows it goes on under the new name.
+  expect((await at("word", "work:网关")).centre.ref).toBe("work:支付网关");
   expect((await at("word", "work:支付网关")).centre).toMatchObject({ name: "支付网关", also: [{ ref: "work:网关", name: "网关" }] });
   expect(await call({ do: "act", act: { do: "mm-word", id: "work:支付网关", text: "13800001111" } })).toMatchObject({ error: "gone" });
   expect(await call({ do: "act", act: { do: "mm-drop", id: "work:支付网关" } })).toMatchObject({ ok: {} });

@@ -3,7 +3,7 @@
 import type { Kind, Matters, Thing, Why } from "./matters.ts";
 
 export type NodeKind = "matter" | Kind;
-export interface Node { kind: NodeKind; ref: string; name: string; /** How many matters it is in. */ n: number; line?: string; state?: Thing["state"]; at?: number }
+export interface Node { kind: NodeKind; ref: string; name: string; /** How many matters it is in. */ n: number; line?: string; state?: Thing["state"]; waits?: string; at?: number }
 /** recent: one of those in mind of late. together: both are in n matters. */
 export interface Line { why: Why | "recent" | "together"; at: number; n?: number }
 export interface Near extends Node { tie: Line; /** 0 to 1. */ close: number }
@@ -38,7 +38,7 @@ export function around(m: Matters, kind: string, ref: string, now = Date.now()):
   }
   const node = (key: string): Node | undefined => {
     const [kind, ref] = key.split("\n") as [NodeKind, string], n = kind === "matter" ? 1 : of.get(key)?.length ?? 0;
-    if (kind === "matter") { const t = things.get(ref); return t && { kind, ref, name: t.title, n, line: t.outcome, state: t.state, at: t.to }; }
+    if (kind === "matter") { const t = things.get(ref); return t && { kind, ref, name: t.title, n, line: t.outcome, state: t.state, ...(t.waits ? { waits: t.waits } : {}), at: t.to }; }
     const x = m.named(kind, ref), name = x?.name || names.get(key);
     return name ? { kind, ref, name, n, ...(x?.line ? { line: x.line } : {}), ...(x?.at ? { at: x.at } : {}) } : undefined;
   };
@@ -63,7 +63,7 @@ export function around(m: Matters, kind: string, ref: string, now = Date.now()):
     for (const x of list) { if (got.size >= most) break; got.add(x); }
     return list.filter((x) => got.has(x));
   };
-  const open = kind === "", mid = open ? "" : keyOf(kind, kind === "person" ? m.person(ref)?.key ?? ref : kind === "session" ? m.named("session", ref)?.ref ?? ref : ref);
+  const open = kind === "", mid = open ? "" : keyOf(kind, kind === "person" ? m.person(ref)?.key ?? ref : kind === "session" ? m.named("session", ref)?.ref ?? ref : kind === "word" || kind === "project" ? m.word(ref) : ref);
   const centre: Around["centre"] | undefined = open ? { kind: "matter", ref: "", name: "", n: things.size } : node(mid);
   if (!centre) return undefined;
   let all: Found[];
@@ -88,7 +88,7 @@ export function around(m: Matters, kind: string, ref: string, now = Date.now()):
   if (!open && kind !== "matter") {
     const at = (of.get(mid) ?? []).map((t) => t.at);
     if (at.length > 0) { centre.from = Math.min(...at); centre.at = Math.max(...at); }
-    if (kind === "word" || kind === "project") { centre.with = beside(mid).filter((x) => x.key.startsWith("word\n")).sort((a, b) => b.line.n! - a.line.n!).slice(0, 2).flatMap((x) => node(x.key)?.name ?? []); const also = m.also(ref); if (also.length > 0) centre.also = also; }
+    if (kind === "word" || kind === "project") { centre.with = beside(mid).filter((x) => x.key.startsWith("word\n")).sort((a, b) => b.line.n! - a.line.n!).slice(0, 2).flatMap((x) => node(x.key)?.name ?? []); const also = m.also(centre.ref); if (also.length > 0) centre.also = also; }
   }
   return { centre, near: chosen.map(near), far: outer.filter((x) => kept.has(x)).map((x) => ({ ...node(x.key)!, of: x.of.slice(0, 3) })), rest: rest.slice(0, REST).map(near), more: rest.length };
 }

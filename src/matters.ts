@@ -234,6 +234,8 @@ export class Matters {
     const s = this.from.sessions().find((x) => x.address === ref || x.id === ref);
     return s && { ref: s.address, name: s.title, at: s.last };
   }
+  /** Where a word is by now, after the user gave it another name. */
+  word(ref: string): string { return chosen(this.choices, ref, "")?.ref ?? ref; }
   /** What else is this word now, because the user said so. */
   also(ref: string): { ref: string; name: string }[] { return Object.entries(this.choices.to).flatMap(([k, x]) => (k !== ref && chosen(this.choices, k, x.was)?.ref === ref ? [{ ref: k, name: x.was }] : [])); }
   /** Newest first; with a key only those of that person, whichever of their accounts it was. */
