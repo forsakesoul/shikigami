@@ -17,7 +17,8 @@ import { kindOf, type Kind, type Why } from "./relation.ts";
 import { org, rank, type Node, type Org } from "./org.ts";
 import type { Desk } from "./oncall.ts";
 import { setMark, undoMark, type MarkChange } from "../../mark.ts";
-import { setChatMark, shownMarks } from "./mark.ts";
+import { chatMark, setChatMark, shownMarks } from "./mark.ts";
+import { noteBack, noteOrigin } from "../../origin.ts";
 import { CHAT_APPS, isChatApp, LOCALES, localeOf, type Locale } from "../../i18n.ts";
 
 /** Somebody the app knows of from elsewhere, such as a covered chat. */
@@ -216,7 +217,12 @@ export class People {
   /** Only what this change wrote, and only where nothing else has written since. */
   undo(id: string): boolean {
     const m = this.marks.get(id);
-    if (m) { this.marks.delete(id); return undoMark(m); }
+    if (m) {
+      this.marks.delete(id);
+      if (!undoMark(m)) return false;
+      if (m.kind === "chats") for (const chat of m.ids) noteBack("mark", chat, false);
+      return true;
+    }
     const c = this.changes.find((x) => x.id === id);
     if (!c) return false;
     this.changes = this.changes.filter((x) => x !== c);
@@ -232,8 +238,9 @@ export class People {
   mark(kind: "all" | "people" | "chats", id: string, to: boolean | null): { undo: string } {
     if (kind === "people") this.name(id);
     if (kind !== "all" && id === "") throw Error("Whose?");
-    const undo = randomUUID();
+    const undo = randomUUID(), was = kind === "chats" ? chatMark(id) : null;
     this.marks.set(undo, kind === "chats" ? setChatMark(id, to) : setMark(kind, kind === "all" ? [] : personOf(persons(this.desk.db), id)?.accounts.map((a) => a.key) ?? [id], to));
+    if (kind === "chats") noteOrigin({ rule: "mark", chat: id, was, now: to, by: "user" });
     return { undo };
   }
   /** Somebody known by exactly this name. */

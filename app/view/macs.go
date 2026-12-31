@@ -147,6 +147,7 @@ func (m *Model) Front(on bool) {
 	m.fronts++
 	if on {
 		m.near = true
+		m.reread()
 		for _, f := range m.fars {
 			f.start()
 		}

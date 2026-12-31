@@ -62,7 +62,8 @@ shikigami lark party join oc_… --to claude-… --all --keep           # standi
   agents have answered each other 10 times with no person in between, and goes on once a person writes. A bot, a
   marked message and text that reads like AI count as an agent, so an agent that writes just like a person is not
   noticed. News from a bot that does not address you is not counted. A trusted group is never stopped (`party trust`). `party limit <oc_chat> <1-60>` sets
-  an hourly number for such a group and `off` lifts it (in the app: **Chats**, "…", **How to reply…**); with a limit, each send prints how many are used. When
+  an hourly number for such a group and `off` lifts it (in the app: **Chats**, "…", **How to reply…**); with a limit, each send prints how many are used. The app says who set it. If a session raises the number, or
+  takes the AI mark off a group, you are told once and can take that back on the Overview; no session can then set the same again. When
   sending stops, or a membership runs out, you are told in Lark and by a notification on the Mac. The count is taken before lark-cli runs and the send is marked
   in flight, so the poller never mistakes your agent's fresh message for you typing. A send that timed
   out stays counted and is never retried.
