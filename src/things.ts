@@ -6,7 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { unmark } from "./mark.ts";
 import { aimOf, nods, asks } from "./platforms/index.ts";
-import { passedTo, type Claim, type WakeState } from "./wake.ts";
+import { passedTo, SENT_KEEP_MS, type Claim, type WakeState } from "./wake.ts";
 
 /** The owner of what on-call sees to itself (host.ts). */
 export const ONCALL = "oncall";
@@ -21,6 +21,8 @@ export interface Thing {
   waits?: "them" | "us";
   /** What they were asked and have not answered. */
   asked?: string;
+  /** When its session was told that nobody has answered (unanswered.ts). */
+  told?: number;
   /** The last message that came for it, and how it stood before: passed on, it stands like that again. */
   got?: { id: string; waits?: "them" | "us"; asked?: string; fresh?: true };
   moved?: { from: string; at: number };
@@ -40,8 +42,8 @@ export interface Topic {
   by?: string;
   /** The group's name and the user's organisation, for a group that no session follows. */
   group?: string; tenant: string | null;
-  /** Looks in a row without these sessions. */
-  missed?: Record<string, number>;
+  /** How long these sessions have been missing, in ms: only time in which somebody looked. */
+  away?: Record<string, number>;
   /** Its session is closed: since when. */
   gone?: number;
   /** The last wake, until somebody writes there or the session is seen to have read it. */
@@ -81,6 +83,12 @@ export function keptFor(state: WakeState, session: string): { title: string; tex
 export const thingsIn = (state: WakeState, chat: string, now = Date.now()): Thing[] =>
   Object.values(state.things ?? {}).filter((t) => t.chat === chat && (t.topic !== undefined ? t.topic.over === undefined : now - t.at < QUIET_MS)).sort((a, b) => a.since - b.since);
 
+/** A question that nobody has answered is kept as long as the chat is still looked at for late answers (late.ts). */
+function lies(state: WakeState, t: Thing, now: number): boolean {
+  const late = state.late?.[t.chat], last = state.last?.[t.chat];
+  return t.waits === "them" && t.asked !== undefined && now - t.at < SENT_KEEP_MS && late !== undefined && late.settled === undefined && (last === undefined || state.senders?.[last] !== undefined);
+}
+
 /** Puts away what is over. With no session waiting in the chat any more, the poller would not come by to do it. */
 export function tidyThings(state: WakeState, now: number): void {
   for (const [id, x] of Object.entries(state.typed ?? {})) if (now - x.at >= UNSURE_MS || state.senders?.[id] !== undefined) {
@@ -90,7 +98,7 @@ export function tidyThings(state: WakeState, now: number): void {
   if (state.things === undefined) return;
   const read = new Set(state.watches.map((w) => w.chat));
   const all = Object.entries(state.things), topics = all.filter(([, t]) => t.topic !== undefined && (t.topic.over === undefined || now - t.topic.over < OVER_MS));
-  state.things = Object.fromEntries([...topics, ...all.filter(([, t]) => t.topic === undefined && now - t.at < QUIET_MS && read.has(t.chat)).slice(-KEEP)]);
+  state.things = Object.fromEntries([...topics, ...all.filter(([, t]) => t.topic === undefined && ((now - t.at < QUIET_MS && read.has(t.chat)) || lies(state, t, now))).slice(-KEEP)]);
 }
 
 /** Which matter of a session a message belongs to: the one it answers, else the one that waits for us, else the last. Topics have their own messages. */
@@ -120,7 +128,7 @@ export function thingSent(state: WakeState, id: string, chat: string, owner: str
   t.at = now;
   if (said.peer !== undefined) t.peer = said.peer;
   delete t.got;
-  if (aim === "asks") { t.waits = "them"; t.asked = question(said.text); }
+  if (aim === "asks") { t.waits = "them"; t.asked = question(said.text); delete t.told; }
   else if (aim === "owes") { t.waits = "us"; delete t.asked; }
   // More about what was asked: the question is still open.
   else if (t.waits !== "them") delete t.waits;
@@ -173,7 +181,7 @@ export function moveThing(state: WakeState, id: string, to: string, now = Date.n
   const t = state.things?.[id], from = t?.owner;
   if (t === undefined || from === undefined || same(from, to)) return undefined;
   t.owner = to; t.moved = { from, at: now };
-  if (t.topic !== undefined) { delete t.topic.gone; delete t.topic.missed; }
+  if (t.topic !== undefined) { delete t.topic.gone; delete t.topic.away; }
   // On-call has not answered yet, and leaves it to that session; given back to on-call, it is open again.
   for (const x of state.oncall?.[t.chat] ?? []) if (x.id === t.got?.id) { if (from === ONCALL && x.done !== true) x.to = to; else if (to === ONCALL && x.to === from) delete x.to; }
   for (const q of state.queue ?? []) if (q.thing === id) q.owner = to;

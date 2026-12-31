@@ -1,5 +1,7 @@
 // Every flag a party command takes gets through the command line, and a wrong one is named.
 import { expect, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { cmdLark, LARK_SPEC } from "../../src/platforms/lark/cli.ts";
 import { PARTY_FLAGS } from "../../src/platforms/lark/party/cli.ts";
 import { partyUse } from "../../src/platforms/lark/party/i18n.ts";
@@ -8,7 +10,11 @@ autoCleanupTempDirs();
 
 const VALUE: readonly string[] = LARK_SPEC.value, BOOL: readonly string[] = LARK_SPEC.bool;
 const said = async (positional: string[], flags: Record<string, string | true>) => {
-  const env = { OCS_HOME: tempDir("flags-"), OCS_LARK_CLI: "/usr/bin/false", PATH: "/usr/bin:/bin" };
+  // An ocs that knows nobody stands before the real one, which toolPath would find where it is installed (#632).
+  const home = tempDir("flags-"), bin = join(home, "bin");
+  mkdirSync(bin);
+  writeFileSync(join(bin, "ocs"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  const env = { OCS_HOME: home, OCS_LARK_CLI: "/usr/bin/false", PATH: bin + ":/usr/bin:/bin" };
   try { await cmdLark({ positional: ["party", ...positional], flags: new Map(Object.entries(flags)) }, "en", env); return ""; } catch (e) { return (e as Error).message; }
 };
 

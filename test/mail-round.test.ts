@@ -175,6 +175,15 @@ test("what is wrong is named: no mail-use, no mailbox, no reading, no service, n
   expect(view()).toMatchObject({ trouble: "", read: 1 });
 });
 
+test("what is wrong can be put away, and is said again only when it is tried again (#660)", async () => {
+  box([mail(1)]);
+  await page(() => null).act("ml-round", "", "en");
+  expect(await page().act("ml-calm", "", "en")).toBeUndefined();
+  expect(view().trouble).toBe("");
+  await page(() => null).act("ml-round", "", "en");
+  expect(view().trouble).toBe("no_cli");
+});
+
 test("a round that nobody picks up, or that its service left, does not run for ever", async () => {
   box([mail(1)]);
   await go();

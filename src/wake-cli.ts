@@ -45,6 +45,8 @@ const UNIT = { m: 60_000, h: 3_600_000, d: 86_400_000 } as const;
 const IDLE_EXIT_MS = 30 * 60_000;
 /** A little more than the longest limit of a platform's own program, of `ocs dm`, and of what waited to be sent. */
 const CALL_MS = 130_000, DELIVER_MS = 100_000, QUEUE_MS = 5 * 60_000;
+/** So long the word of a session that it took a message is waited for, where ocs did not. */
+const RECEIPT_MS = 10_000;
 /** Grown this much since its first model call, status suggests a fresh session for the group: every wake re-reads the
  * whole context, and a fresh session starts again near where this one started (#13). */
 const CONTEXT_WARN_TOKENS = 100_000;
@@ -666,26 +668,31 @@ async function ensurePollerLocked(interval: number, env: NodeJS.ProcessEnv, serv
 
 
 /** `later`: not urgent, so a session at work gets it when its turn ends (ocs waits two minutes at most and joins what waits).
+ * `own`: it comes from the session that runs this, with its own environment, and a reply reaches that one. Without it nobody reads replies.
  * `ocs dm --json`; a wake parked for lack of a live session is recorded for `shikigami lark status` (exit 0 alone does not say it). */
-function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = false, late?: (code: number | null) => void): Promise<Delivered> {
+function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = false, late?: (code: number | null) => void, own = false): Promise<Delivered> {
   const command = "ocs", args: string[] = [], level = later && canHoldBack(env) ? ["--as-result"] : [];
   thaw(owner, env);
   return new Promise((resolve) => {
     let done = false;
-    const child = spawn(command!, [...args, "dm", "--json", "--as", P.id, ...level, "--", owner, text], { env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    const child = spawn(command!, [...args, "dm", "--json", ...(own ? [] : ["--as", P.id]), ...level, "--", owner, text], { env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
     let out = "";
     child.stdout.on("data", (c: Buffer) => { out += c.toString("utf8"); });
     child.stderr.on("data", (c: Buffer) => { out += c.toString("utf8"); });
     const timer = setTimeout(() => { if (!done) { done = true; resolve("timeout"); } }, 90_000);
     child.on("error", () => { if (!done) { done = true; clearTimeout(timer); resolve(null); } });
-    child.on("close", (code) => {
+    child.on("close", async (code) => {
       // Killed from outside it says nothing, and then nobody knows.
       if (done) { if (code !== null) try { late?.(code); } catch (error) { stamp("late answer of ocs: " + String(error)); } return; }
       done = true;
       clearTimeout(timer);
       if (!cli.privateReceipts && out.trim() !== "") stamp("dm " + owner + ": " + out.trim().split("\n").join(" | ").slice(0, 400));
-      const fate = code === 2 ? fateNow(env, out) : undefined, kept = fate === "held" ? "held" as const : fate === "out" ? "refused" as const : undefined;
-      const wake = kept === "held" ? kept : dmWake(out);
+      let fate = code === 2 || code === 3 ? fateNow(env, out) : undefined;
+      // On a busy computer ocs does not wait for the word that a session took the message ("unknown"). It is written down a moment later.
+      if (code === 3 && out.includes('"channel"')) for (const until = Date.now() + RECEIPT_MS; fate === undefined && Date.now() < until; fate = fateNow(env, out)) await Bun.sleep(300);
+      if (code === 3 && fate === "in") code = 0;
+      const kept = fate === "held" ? "held" as const : fate === "out" ? "refused" as const : undefined;
+      const wake = kept === "held" ? kept : fate === "in" ? "accepted" : dmWake(out);
       try { noteWake(env, owner, wake === "parked" && willHear(env, owner) ? "accepted" : wake, Date.now(), P); } catch { /* status only */ }
       if (wake === "parked" && !willHear(env, owner)) stamp("dm " + owner + ": no live session; the message is parked, not seen (shikigami " + P.id + " status)");
       if (kept === "held") stamp("dm " + owner + ": held, it waits for the user to approve it in that session (shikigami " + P.id + " status)");

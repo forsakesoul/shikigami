@@ -1,5 +1,16 @@
 # Shikigami for Mac
 
+## 0.38.0
+
+- **The graph of people no longer holds up the window.** With hundreds of people it is laid out in the background, also while you drag the window larger, and pictures are read there too. With 700 people opening it held everything up for half a second.
+- **Who is close to you stands closer.** People are ordered by the days you talked alone, not by the last word in a group. **Often** follows your own habit: 8 days in the last 30, or fewer if you write to few people so often.
+- **People who only share a large Lark group with you** are in the list and no longer in the graph.
+- Thank you to whoever reported both, with the causes already found in the code.
+- **Impressions bring a person back to mind.** The card begins with who it is in a sentence or two, and below stand concrete things out of your chats, such as "You dropped your bottle on the hike". Click one for the words it rests on. Add your own, change, delete or undo. Searching People for one of them finds the person.
+- **Phone numbers and mail addresses** that somebody gave you in a chat are on their card, with Copy. A session gets one only when you typed the request in Claude Code yourself.
+- **The card is shorter.** What you look for most stands at the top, and the rest is folded.
+- **Names of groups in the graph** no longer cover a picture or a name.
+
 ## 0.37.0
 
 - **On-call runs in the background** instead of in a tab of Rex that comes back when you close it. It moves by itself once no reply is being written. To look at it, choose **Watch on-call** in the menus. If macOS waits for your permission, on-call goes on as before and the Overview says what to allow.
@@ -8,6 +19,7 @@
 - **Dates names a missing permission.** Where the Lark login may not read calendars, a button asks for just that.
 - **The graph of people keeps up.** Everybody stays where they are when somebody writes or is added; with 180 people one new message took 0.4 seconds to draw and now takes under a millisecond.
 - **Private life has more people:** whom you talk with alone in WeChat, WhatsApp or Telegram and wrote to on two days or more, unless they are known from work or a trade. While it is empty, one press puts in everybody you have talked with.
+- **Dates marks today, also after noon.** From 12:00 on, the week showed tomorrow as today.
 - Needs shikigami 0.93.0.
 
 ## 0.36.0

@@ -3,7 +3,8 @@ import { APPS, detectLang, type Locale } from "../../i18n.ts";
 import { sendMessages } from "../../i18n-send.ts";
 import { apartIn, isMarked, outgoing, unsureWho, wentBare } from "../../mark.ts";
 import { wakeMessages } from "../../i18n-wake.ts";
-import { WAKE_SPEC, wakeCommand, wakeCommands, type Sent, type WakeCli } from "../../wake-cli.ts";
+import { WAKE_SPEC, wakeCommand, wakeCommands, whoAmI, type Sent, type WakeCli } from "../../wake-cli.ts";
+import { noteLost, updateState } from "../../wake.ts";
 import { lately } from "../../lately.ts";
 import { cliRunner } from "../run.ts";
 import type { Goes } from "../oncall-gate.ts";
@@ -80,7 +81,7 @@ async function resolved(run: CliRun, args: readonly string[]): Promise<Goes> {
  * wechat-use sends in the background and reports no message id, so find it: `sent --in` gives the chat id,
  * then that chat's history gives our row with the same text.
  */
-export async function send(base: CliRun, kind: "send" | "reply", said: string[], lang: Locale = detectLang()): Promise<Sent | null> {
+export async function send(base: CliRun, kind: "send" | "reply", said: string[], lang: Locale = detectLang(), lost?: (chat: string) => void): Promise<Sent | null> {
   const T = sendMessages(lang);
   if (kind === "reply") { console.error(T.wechatReply); return null; }
   const to = await route(base, said, lang);
@@ -135,6 +136,7 @@ export async function send(base: CliRun, kind: "send" | "reply", said: string[],
     }
   }
   if (result.code !== 0) process.exitCode = result.code ?? 1;
+  if (place !== null) lost?.(joinChat(account, place));
   console.error(T.wechatLost);
   return null;
 }
@@ -169,7 +171,7 @@ export function wechatWake(lang: Locale): WakeCli {
       return typeof to === "string" ? to : (await import("../oncall-gate.ts")).gate({ ...c, account: to.account, P: WECHAT_CHAT, lang, me: async () => [WECHAT_SELF] }, env);
     },
     ...closedSessions("wechat", lang, async () => ({ user: WECHAT_SELF })),
-    send: (run, kind, args) => send(run, kind, args, lang),
+    send: (run, kind, args, env = process.env) => send(run, kind, args, lang, (chat) => { const owner = whoAmI(env)[0]; if (owner !== undefined) updateState(env, WECHAT_CHAT, (s) => noteLost(s, chat, owner, Date.now())); }),
     sent: async (_sent, env) => lately("sent", env),
   };
 }

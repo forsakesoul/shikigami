@@ -115,8 +115,12 @@ func (m *Model) readAgenda(keep []string) {
 	}
 	m.agendaAsk++
 	turn := m.agendaAsk
+	mac := m.MacEvents != nil && m.MacShown.Peek() && m.MacAccess.Peek() == "granted"
 	go func() {
 		got, err := m.svc.Agenda(context.Background(), ask)
+		if err == nil && mac {
+			got = m.withMac(got, first, n)
+		}
 		m.post(func() {
 			switch {
 			case err != nil && keep != nil:
@@ -309,8 +313,10 @@ func (m *Model) laid(first time.Time, n int, x desk.Agenda) (timed []piece, whol
 
 func hourOf(t time.Time) float32 { return float32(t.Hour()) + float32(t.Minute())/60 }
 
-// daysTo counts days of the calendar; one can have 23 or 25 hours.
-func daysTo(from, to time.Time) int { return int((to.Sub(from).Hours()+48*365*24)/24+.5) - 48*365 }
+// daysTo counts days of the calendar, at whatever hour; one can have 23 or 25 hours.
+func daysTo(from, to time.Time) int {
+	return int((midnightOf(to).Sub(midnightOf(from)).Hours()+48*365*24)/24+.5) - 48*365
+}
 
 // abreastOf gives those at the same time a place each. With most, those that
 // have none are kept together.
@@ -505,8 +511,9 @@ func (m *Model) colleagues() {
 // agendaCard are the days themselves.
 func (m *Model) agendaCard() {
 	m.readAgenda(nil)
+	m.macMissing()
 	// What is taken changes during the day, and what is asked with every click.
-	ui.Watch(func() string { return fmt.Sprint(m.now.Get().Unix()/600, m.today(), m.agendaKey()) }, func(string, string) { m.readAgenda(nil) })
+	ui.Watch(func() string { return fmt.Sprint(m.now.Get().Unix()/600, m.today(), m.agendaKey(), m.MacAccess.Get()) }, func(string, string) { m.readAgenda(nil) })
 	t := m.T.Agenda
 	ui.DynamicOn(func() string {
 		first, n := m.span()

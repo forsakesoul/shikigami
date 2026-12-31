@@ -127,11 +127,12 @@ export function setApart(desk: Store, k: string, name: string, what: ApartWhat, 
 export interface Met { who: string; name: string; chats: string[]; direct: boolean; last: number; /** Beside Lark: the names of those groups. */ groups?: Record<string, string>; /** There, on which of the last days the user wrote to them directly. */ days?: string[]; /** And on which they talked with each other in a group. */ among?: string[]; /** The user does not want them noted. */ no?: true }
 /** When the user had everything forgotten: nothing from before is read out of a group again. */
 export const FORGOT = "forgot";
-export function meeting(desk: Store, people: { who: string; name: string }[], chat: string, at: number): void {
+/** spoke: on which days somebody turned to the user there, by a mention or an answer. */
+export function meeting(desk: Store, people: { who: string; name: string }[], chat: string, at: number, spoke?: ReadonlyMap<string, readonly string[]>): void {
   const others = people.filter((p) => p.who !== "me" && p.who.startsWith("ou_"));
   for (const p of others) {
     const old = desk.get<Met | null>("met:" + p.who);
-    desk.set("met:" + p.who, { who: p.who, name: at >= (old?.last ?? 0) ? p.name : old!.name, chats: [...new Set([...(old?.chats ?? []), chat])].slice(-20), direct: old?.direct === true || (others.length === 1 && people.length === 2), last: Math.max(old?.last ?? 0, at) } satisfies Met);
+    desk.set("met:" + p.who, { who: p.who, name: at >= (old?.last ?? 0) ? p.name : old!.name, chats: [...new Set([...(old?.chats ?? []), chat])].slice(-20), direct: old?.direct === true || (others.length === 1 && people.length === 2), last: Math.max(old?.last ?? 0, at), ...(old?.among || spoke?.has(p.who) ? { among: ninety(old?.among, spoke?.get(p.who)) } : {}) } satisfies Met);
   }
 }
 /** Those who talk with the user in a group beside Lark (groups.ts). */

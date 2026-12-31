@@ -9,7 +9,8 @@ import type { Desk } from "./oncall.ts";
 import { HOME } from "./people.ts";
 import { openAsks } from "./oncall-ask.ts";
 import { Sessions } from "../../sessions/index.ts";
-import { ONCALL } from "../../things.ts";
+import { ONCALL, type Thing } from "../../things.ts";
+import { unanswered } from "../../unanswered.ts";
 
 /** `waits`: "me" for the user, else the name of a person or a session; none while it is being worked on. */
 export type Item = { id: string; what: string; owner: string; waits?: string; since: number; next?: string; chat?: string; at: number };
@@ -72,11 +73,13 @@ export function unfinish(desk: Desk, id: string): boolean {
 }
 
 /** What sessions wait for, in every chat app. */
-export interface Waits { watches: readonly (Watch & { app?: ChatApp })[] }
+export interface Waits { watches: readonly (Watch & { app?: ChatApp })[]; /** What they asked and nobody answered. */ asked?: readonly (Thing & { app?: ChatApp })[] }
 export function waits(desk: Desk): Waits {
+  const now = Date.now(), state = readState();
   const beside = desk.others.flatMap((d) => { try { return d.wake().watches.map((w: Watch) => ({ ...w, app: d.app })); } catch { return []; } });
+  const asked = [...unanswered(state, now), ...desk.others.flatMap((d) => { try { return unanswered(d.wake(), now).map((t) => ({ ...t, app: d.app })); } catch { return []; } })];
   // What on-call has from a closed session waits for no session.
-  return { watches: [...readState().watches, ...beside].filter((w) => w.owner !== ONCALL) };
+  return { watches: [...state.watches, ...beside].filter((w) => w.owner !== ONCALL), asked };
 }
 /** What a chat in another app for work is called there. Sessions see this list, so whom the user talks to in private is not named. */
 export const nameBeside = (desk: Desk, chat: string): string => { for (const d of desk.others) { const t = HOME[d.app as ChatApp] === "work" && d.plan() ? d.plan().targets[chat] ?? d.rooms().find((r) => r.target.chat === chat)?.target : undefined; if (t) return t.name; } return ""; };
@@ -111,6 +114,14 @@ export function lines(desk: Desk, seen: Seen, at = Date.now(), lang: Locale = de
     if (old) old.since = Math.min(old.since, w.created);
     else open.set(k, { id: "", own: false, what: l.reply(name || w.chat), owner: w.owner, waits: name || w.chat, since: w.created, chat: w.chat, at: w.created, ...(w.app ? { app: w.app } : {}) });
   }
+  // With what they asked, also when the message is no longer watched. Of a private chat in another app only that somebody is asked.
+  for (const t of seen.state.asked ?? []) {
+    if (here.has(t.chat) || at - t.at < SETTLE_MS) continue;
+    const k = t.owner + " " + t.chat, chat = seen.chat(t.chat), name = chat || (t.app && t.app !== "lark" ? APPS[t.app][lang] : ""), old = open.get(k);
+    const what = l.reply(name || t.chat) + (chat === "" ? "" : l.colon + clean(t.asked ?? "", 80));
+    if (old) old.what = what;
+    else open.set(k, { id: "", own: false, what, owner: t.owner, waits: name || t.chat, since: t.at, chat: t.chat, at: t.at, ...(t.app ? { app: t.app } : {}) });
+  }
   out.push(...open.values());
   for (const a of openAsks(desk)) if (!a.left && !a.phone && !a.reply && !own.some((x) => x.waits === "me" && sameWho(x.owner, a.owner)))
     out.push({ id: "", own: false, what: clean((a.text.split("\n")[0] ?? ""), 120), owner: a.owner, waits: "me", since: a.at, at: a.at });
@@ -119,11 +130,11 @@ export function lines(desk: Desk, seen: Seen, at = Date.now(), lang: Locale = de
   return out.sort((a, b) => Number(a.waits === undefined) - Number(b.waits === undefined) || a.since - b.since);
 }
 
-const localeWords: Record<Locale, { reply: (n: string) => string; stopped: (t: string) => string; awaits: (t: string) => string; none: string; me: string; waits: (n: string) => string; busy: string; next: string; answered: string; ago: (ms: number) => string; done: string; noted: string }> = {
-  zh: { reply: (n) => "等「" + n + "」回复", stopped: (t) => "被 Claude Code 拦下，要你在它的标签里说一句：" + t, awaits: (t) => "停在它的标签里等你：" + t, none: "手上没有没完的事。", me: "你", waits: (n) => "在等 " + n, busy: "在做", next: "下一步：", answered: "对方已经回了", ago: (ms) => span(ms, " 天", " 小时", " 分钟"), done: "已划掉", noted: "已记下" },
-  en: { reply: (n) => "An answer from " + n, stopped: (t) => "Claude Code did not let it, and it needs your word in its tab: " + t, awaits: (t) => "Waits for you in its tab: " + t, none: "Nothing is open.", me: "you", waits: (n) => "waits for " + n, busy: "in work", next: "next: ", answered: "they have answered", ago: (ms) => span(ms, " d", " h", " min"), done: "Done", noted: "Noted" },
-  ja: { reply: (n) => "「" + n + "」の返事", stopped: (t) => "Claude Code に止められました。タブでひとこと必要です: " + t, awaits: (t) => "タブであなたを待っています: " + t, none: "未完了のものはありません。", me: "あなた", waits: (n) => n + " 待ち", busy: "作業中", next: "次: ", answered: "返事が来ています", ago: (ms) => span(ms, " 日", " 時間", " 分"), done: "完了にしました", noted: "記録しました" },
-  es: { reply: (n) => "Una respuesta de " + n, stopped: (t) => "Claude Code no se lo permitió y necesita tu palabra en su pestaña: " + t, awaits: (t) => "Te espera en su pestaña: " + t, none: "No hay nada pendiente.", me: "ti", waits: (n) => "espera a " + n, busy: "en curso", next: "después: ", answered: "ya han respondido", ago: (ms) => span(ms, " d", " h", " min"), done: "Hecho", noted: "Anotado" },
+const localeWords: Record<Locale, { colon: string; reply: (n: string) => string; stopped: (t: string) => string; awaits: (t: string) => string; none: string; me: string; waits: (n: string) => string; busy: string; next: string; answered: string; ago: (ms: number) => string; done: string; noted: string }> = {
+  zh: { colon: "：", reply: (n) => "等「" + n + "」回复", stopped: (t) => "被 Claude Code 拦下，要你在它的标签里说一句：" + t, awaits: (t) => "停在它的标签里等你：" + t, none: "手上没有没完的事。", me: "你", waits: (n) => "在等 " + n, busy: "在做", next: "下一步：", answered: "对方已经回了", ago: (ms) => span(ms, " 天", " 小时", " 分钟"), done: "已划掉", noted: "已记下" },
+  en: { colon: ": ", reply: (n) => "An answer from " + n, stopped: (t) => "Claude Code did not let it, and it needs your word in its tab: " + t, awaits: (t) => "Waits for you in its tab: " + t, none: "Nothing is open.", me: "you", waits: (n) => "waits for " + n, busy: "in work", next: "next: ", answered: "they have answered", ago: (ms) => span(ms, " d", " h", " min"), done: "Done", noted: "Noted" },
+  ja: { colon: ": ", reply: (n) => "「" + n + "」の返事", stopped: (t) => "Claude Code に止められました。タブでひとこと必要です: " + t, awaits: (t) => "タブであなたを待っています: " + t, none: "未完了のものはありません。", me: "あなた", waits: (n) => n + " 待ち", busy: "作業中", next: "次: ", answered: "返事が来ています", ago: (ms) => span(ms, " 日", " 時間", " 分"), done: "完了にしました", noted: "記録しました" },
+  es: { colon: ": ", reply: (n) => "Una respuesta de " + n, stopped: (t) => "Claude Code no se lo permitió y necesita tu palabra en su pestaña: " + t, awaits: (t) => "Te espera en su pestaña: " + t, none: "No hay nada pendiente.", me: "ti", waits: (n) => "espera a " + n, busy: "en curso", next: "después: ", answered: "ya han respondido", ago: (ms) => span(ms, " d", " h", " min"), done: "Hecho", noted: "Anotado" },
 };
 function span(ms: number, d: string, h: string, m: string): string {
   const min = Math.max(0, Math.floor(ms / 60_000));

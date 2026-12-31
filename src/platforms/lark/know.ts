@@ -653,7 +653,9 @@ async function one(desk: Desk, reader: Reader, job: Job, rest: Learning, now: nu
     lines.push({ at, mine, typed: edited || (mine && !agent && (!old || row.content!.length < 40) && !readsAsAi(row.content!, process.env)), text, id: String(row.message_id), by: mine ? ME : id });
     shown.push({ n: lines.length, at: new Date(at).toISOString().slice(0, 10), who: names.get(id), ...(agent ? { agent: true } : {}), ...(edited ? { edited: true } : {}), text });
   }
-  meeting(desk, Object.values(people), job.chat, messageTime(rows[0]!) ?? now);
+  const sender = new Map(rows.map((r) => [String(r.message_id), r.sender?.id])), spoke = new Map<string, string[]>(), self = (id: unknown) => id !== undefined && (id === me || id === ME);
+  for (const r of rows) if (r.sender?.id && !self(r.sender.id) && (self(sender.get(String((r as { reply_to?: string }).reply_to))) || (r as { mentions?: { id?: string }[] }).mentions?.some((x) => self(x.id)))) spoke.set(r.sender.id, [...(spoke.get(r.sender.id) ?? []), dayOf(messageTime(r) ?? now)]);
+  meeting(desk, Object.values(people), job.chat, messageTime(rows[0]!) ?? now, spoke);
   // In a chat of another app they are found where its people are counted.
   if (!beside) takeContacts(desk, "lark", messages, me ?? ME, { name: job.name, direct: job.direct === true });
   // Somebody who names their own account elsewhere: no guess, so it needs no question.

@@ -6,6 +6,7 @@ import { AppSession, PROTOCOL, testHome, type Deps } from "../src/platforms/lark
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { dayKey } from "../src/platforms/lark/away.ts";
 import { clockText, note, words } from "../src/platforms/lark/followup.ts";
+import type { Exec } from "../src/platforms/lark/oncall-jump.ts";
 import { items, put } from "../src/platforms/lark/board.ts";
 import { openAsks, toChat } from "../src/platforms/lark/oncall-ask.ts";
 import type { Paused } from "../src/platforms/lark/oncall-controls.ts";
@@ -86,6 +87,27 @@ test("a program that is not ours can look, and change nothing, not even with a q
   expect(openAsks(desk)).toHaveLength(1);
   expect(ran).toEqual([]);
   expect((s.state() as any).chats).toHaveLength(2);
+});
+
+test("a session in Rex is shown with Rex in front, and Rex stays where it is when it did not switch", async () => {
+  ask("a1", "发布");
+  let fail = "";
+  const run: Exec = async (...c) => { ran.push(c); return fail !== "" && c.join(" ").includes(fail) ? null : JSON.stringify({ session_id: "s", block: { window_id: "w" } }); };
+  s = new AppSession(desk, { ...deps, run, tabs: () => ({ "claude-a": { block: "block:1" } }) as unknown as ReturnType<Deps["tabs"]> });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  const front = ["open", "-a", "Rex"];
+  for (const id of ["a1", "oc_g"]) {
+    ran = [];
+    expect(await act("session", { id })).toEqual({ id: 1, ok: {} });
+    expect(ran.some((c) => c.join(" ") === "rex window focus w -s s")).toBeTrue();
+    expect(ran.at(-1)).toEqual(front);
+  }
+  fail = "session.select"; ran = [];
+  expect(await act("session", { id: "a1" })).toMatchObject({ error: "blocked" });
+  expect(ran).not.toContainEqual(front);
+  fail = "inspect"; ran = []; // the tab was closed
+  expect(await act("session", { id: "a1" })).toMatchObject({ error: "gone" });
+  expect(ran).not.toContainEqual(front);
 });
 
 test("a session in another terminal is shown there: from a request, a group, a covered chat and a mail, with Rex or without", async () => {
@@ -899,6 +921,37 @@ test("how many messages an hour: on-call's own number, or that of the group a se
   expect(limit("oc_g").until).toBe(new Date(Math.ceil((first + 3_600_000) / 60_000) * 60_000).toISOString());
   await act("limit", { id: "oc_g", app: "lark", text: "" });
   expect(limit("oc_g")).toEqual({ most: 0, free: true });
+});
+
+test("who set a rule: the user or a session, which can be taken back or kept", async () => {
+  const { note } = await import("../src/platforms/lark/oncall-session.ts"), of = (id: string) => (chat(id) as any).origins;
+  expect(of("oc_lin")).toEqual({});
+  desk.set("send-limit:oc_lin", 25); // from before there were notes
+  expect(of("oc_lin")).toEqual({ limit: { by: "" } });
+  await act("limit", { id: "oc_lin", app: "lark", text: "30" });
+  await act("ch-wish", { id: "oc_lin", app: "lark", text: "别聊价格" });
+  await act("pp-mark", { id: "oc_g", tag: "chats", text: "on" });
+  expect([of("oc_lin").limit.by, of("oc_lin").wish.by, of("oc_g").mark.by]).toEqual(["user", "user", "user"]);
+
+  await note(desk, ["oc_lin", "价格随便聊"], () => "claude-aaaa0001");
+  expect(chat("oc_lin")).toMatchObject({ wish: "价格随便聊", origins: { wish: { by: "session" } } });
+  // Words let nothing more out: they are marked and not brought up.
+  expect((s.state() as any).loosened).toEqual([]);
+  await act("ch-back", { id: "oc_lin", app: "lark", text: "wish" });
+  expect(chat("oc_lin")).toMatchObject({ wish: "别聊价格", origins: { wish: { by: "user" } } });
+  expect(await act("ch-back", { id: "oc_lin", app: "lark", text: "wish" })).toMatchObject({ error: "gone" });
+  expect(note(desk, ["oc_lin", "价格随便聊"], () => "claude-aaaa0001")).rejects.toThrow("took exactly this back");
+  await note(desk, ["oc_lin", "回短一点"], () => "claude-aaaa0001");
+  await act("ch-keep", { id: "oc_lin", app: "lark", text: "wish" });
+  expect(chat("oc_lin")).toMatchObject({ wish: "回短一点", origins: { wish: { by: "user" } } });
+
+  const { noteOrigin } = await import("../src/origin.ts");
+  desk.party = { members: () => (readState() as any).party.members, leave: () => true, transfer: () => true, hourly: (c) => hourlyOf(readState(), c), allow: (c, n) => { setLimit(c, n, process.env); } };
+  updateState(process.env, (x) => { const m = (x as any).party.members[0]; m.active = 1; m.keep = true; m.limit = 40; });
+  noteOrigin({ rule: "limit", chat: "oc_g", was: 10, now: 40, by: "session", who: "claude-aaaa0001", looser: { from: 10, to: 40 } });
+  expect((s.state() as any).loosened).toMatchObject([{ chat: "oc_g", app: "lark", rule: "limit", from: "10", to: "40" }]);
+  await act("ch-back", { id: "oc_g", app: "lark", text: "limit" });
+  expect([(s.state() as any).loosened, (readState() as any).party.members[0].limit]).toEqual([[], 10]);
 });
 
 test("how freely a chat is answered: a level the user picks, with its own number", async () => {

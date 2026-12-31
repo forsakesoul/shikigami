@@ -164,16 +164,131 @@ func (w *webbing) graph() {
 		}
 		// Only the window and the circle make all of it anew. Whoever comes or
 		// goes is put in or taken out.
-		ui.DynamicOn(func() frame {
+		var one lone
+		at := ui.NewSignal[*laid](nil)
+		ui.Watch(func() frame {
 			z, n := size.Get(), w.web()
 			return frame{int(z.Width) / 4 * 4, int(z.Height) / 4 * 4, w.in(), n.Counted.State, n.Counted.Often}
-		}, func(x frame) {
-			if x.w > 0 {
-				z := ui.Untrack(size.Get)
-				w.drawn(z.Width, z.Height)
+		}, func(x, last frame) {
+			// While the window is drawn larger the old one stays until the new one
+			// is ready. Another circle has other people.
+			if x.w == 0 || x.circle != last.circle {
+				at.Set(nil)
+			}
+			if x.w == 0 {
+				one.drop()
+				return
+			}
+			z := ui.Untrack(size.Get)
+			w.lay(&one, z.Width, z.Height, func(l *laid) { at.Set(l) })
+		})
+		ui.DynamicOn(at.Get, func(l *laid) {
+			if l != nil {
+				w.drawn(l)
 			}
 		})
 	})
+}
+
+// laid is a finished layout, and for whom it was made.
+type laid struct {
+	*chart
+	people string
+}
+
+// atOnce so many people are laid out while the page waits. With hundreds that
+// takes half a second, and at every step while the window is drawn larger.
+const atOnce = 40
+
+// lone does one thing at a time in the background, and after it only the last
+// of those that were asked for meanwhile.
+type lone struct {
+	busy bool
+	turn int
+	next func()
+}
+
+func (o *lone) drop() { o.turn++; o.next = nil }
+
+func (o *lone) do(m *Model, work func() func()) {
+	o.drop()
+	mine := o.turn
+	run := func() {
+		o.busy = true
+		go func() {
+			done := work()
+			m.post(func() {
+				o.busy = false
+				if o.turn == mine {
+					done()
+				} else if next := o.next; next != nil {
+					o.next = nil
+					next()
+				}
+			})
+		}()
+	}
+	if o.busy {
+		o.next = run
+		return
+	}
+	run()
+}
+
+// lay places everybody. What it needs is read before, as the state changes
+// while it works.
+func (w *webbing) lay(one *lone, width, height float32, done func(*laid)) {
+	ui.Untrack(func() bool {
+		people, key, circle, n, t := w.drawable(), w.places(), w.in(), w.web(), w.T
+		note, rest, sort := w.pills(circle)
+		names := map[int]string{}
+		if circle != desk.Fans {
+			for ring := range 4 {
+				names[ring] = w.ringName(ring, n)
+			}
+		}
+		work := func() *laid {
+			c, left := fit(people, circle, width, height, circle != "" && len(people) <= fewLines, func(left int) (half float32) {
+				more := ""
+				if left += rest; left > 0 {
+					more = t.Net.More(left)
+				}
+				for _, x := range []string{note, more, sort} {
+					if x != "" {
+						half += wideAt(x, 13)/2 + 22
+					}
+				}
+				return half
+			}, func(ring int) string { return names[ring] }, func(k desk.Known) string {
+				if k.In(desk.Unsorted) {
+					return t.Hide.Unsorted
+				}
+				return t.Net.Relates[kindOf(k)]
+			})
+			c.left = left
+			return &laid{&c, key}
+		}
+		if len(people) <= atOnce {
+			one.drop()
+			done(work())
+			return true
+		}
+		one.do(w.Model, func() func() { l := work(); return func() { done(l) } })
+		return true
+	})
+}
+
+// pills is what stands at the bottom: why nobody is counted, how many are not
+// drawn besides those without room, and who is not sorted.
+func (w *webbing) pills(circle desk.Circle) (note string, rest int, sort string) {
+	n := w.web()
+	if circle != desk.Fans {
+		note = w.uncounted(n)
+	}
+	if loose := w.unsorted(); circle == desk.Life && loose > 0 {
+		sort = w.T.Hide.UnsortedN(loose)
+	}
+	return note, n.Hidden + w.hardly(), sort
 }
 
 // places is all that decides where people stand. When they last talked does
@@ -247,60 +362,32 @@ var upInk = s.LightDark(s.Hex("#b3651b"), s.Hex("#eba95f"))
 // roomInk is for who is in the same group.
 var roomInk = s.LightDark(s.Hex("#7a5bb5"), s.Hex("#b9a3e3"))
 
-func (w *webbing) drawn(width, height float32) {
-	circle := ui.Untrack(w.in)
-	// What stands at the bottom: why nobody is counted, who has no room or is
-	// hardly known, and who is not sorted.
-	pills := func(left int) (note, more, sort string) {
-		n := w.web()
-		if circle != desk.Fans {
-			note = w.uncounted(n)
+func (w *webbing) drawn(first *laid) {
+	circle, width, height := first.circle, first.w, first.h
+	now, drawn := ui.NewSignal(first.chart), first.people
+	var one lone
+	var take func(c *chart)
+	// take shows a layout, with whoever came or went since it was made.
+	take = func(c *chart) {
+		drawn = ui.Untrack(w.places)
+		if next, left, ok := c.after(ui.Untrack(w.drawable)); ok {
+			next.left = left
+			one.drop()
+			now.Set(&next)
+			return
 		}
-		if left += n.Hidden + w.hardly(); left > 0 {
-			more = w.T.Net.More(left)
-		}
-		if loose := w.unsorted(); circle == desk.Life && loose > 0 {
-			sort = w.T.Hide.UnsortedN(loose)
-		}
-		return note, more, sort
-	}
-	made := func() *chart {
-		people, n := w.drawable(), w.web()
-		c, left := fit(people, circle, width, height, circle != "" && len(people) <= fewLines, func(left int) (half float32) {
-			note, more, sort := pills(left)
-			for _, x := range []string{note, more, sort} {
-				if x != "" {
-					half += wideAt(x, 13)/2 + 22
-				}
+		w.lay(&one, width, height, func(l *laid) {
+			if l.people == drawn {
+				now.Set(l.chart)
+			} else {
+				take(l.chart)
 			}
-			return half
-		}, func(ring int) string {
-			if circle == desk.Fans {
-				return ""
-			}
-			return w.ringName(ring, n)
-		}, func(k desk.Known) string {
-			if k.In(desk.Unsorted) {
-				return w.T.Hide.Unsorted
-			}
-			return w.T.Net.Relates[kindOf(k)]
 		})
-		c.left = left
-		return &c
 	}
-	now := ui.NewSignal(ui.Untrack(made))
-	drawn := ui.Untrack(w.places)
 	ui.Watch(w.places, func(key, _ string) {
-		if key == drawn {
-			return
+		if key != drawn {
+			take(now.Peek())
 		}
-		drawn = key
-		if c, left, ok := now.Peek().after(ui.Untrack(w.drawable)); ok {
-			c.left = left
-			now.Set(&c)
-			return
-		}
-		now.Set(ui.Untrack(made))
 	})
 	// The left half is private life, those who are not sorted, or both.
 	type half struct {
@@ -453,7 +540,11 @@ func (w *webbing) drawn(width, height float32) {
 	})
 	type bottom struct{ note, more, sort string }
 	ui.DynamicOn(func() bottom {
-		note, more, sort := pills(now.Get().left)
+		note, left, sort := w.pills(circle)
+		more := ""
+		if left += now.Get().left; left > 0 {
+			more = w.T.Net.More(left)
+		}
 		return bottom{note, more, sort}
 	}, func(l bottom) {
 		if l == (bottom{}) {

@@ -58,7 +58,7 @@ const holds: Record<Locale, (owner: string) => { title: string; body: string; ho
 };
 const holdsId = (owner: string): string => "holds:" + owner;
 /** A session waits for the user's approval of what is sent to it: they hear so once, until it takes something in (held.ts). */
-export async function tellHolds(env: NodeJS.ProcessEnv, lang: Locale, now: number, deps: { P?: ChatPlatform; tell: (text: string, about: Say) => Promise<void>; clear: (id: string) => void; log: (line: string) => void }): Promise<void> {
+export async function tellHolds(env: NodeJS.ProcessEnv, lang: Locale, now: number, deps: { P?: ChatPlatform; tell: (text: string, about: Say) => Promise<void>; clear: (id: string) => void; /** Puts the question whether to let messages in; true while it waits (inbound.ts). */ offer?: () => Promise<boolean>; log: (line: string) => void }): Promise<void> {
   const P = deps.P ?? LARK_CHAT, state = readState(env, P), over = (state.holdsTold ?? []).filter((o) => state.holds?.[o] === undefined);
   if (over.length > 0) {
     updateState(env, P, (s) => { s.holdsTold = (s.holdsTold ?? []).filter((o) => !over.includes(o)); });
@@ -69,7 +69,8 @@ export async function tellHolds(env: NodeJS.ProcessEnv, lang: Locale, now: numbe
     // Marked first, as above.
     updateState(env, P, (s) => { s.holdsTold = [...(s.holdsTold ?? []), owner]; });
     const w = holds[lang](owner);
-    await deps.tell("⚠️ " + w.title + "\n" + w.body + "\n" + w.how, { id: holdsId(owner), tier: "fault", title: w.title, body: w.body, open: { session: owner } }).catch((e) => deps.log("could not tell the user: " + String(e)));
+    const asked = await deps.offer?.().catch((e) => { deps.log("could not ask the user: " + String(e)); return false; }) ?? false;
+    await deps.tell("⚠️ " + w.title + "\n" + w.body + (asked ? "" : "\n" + w.how), { id: holdsId(owner), tier: "fault", title: w.title, body: w.body, open: { session: owner } }).catch((e) => deps.log("could not tell the user: " + String(e)));
     deps.log("told the user: " + owner + " holds what is sent to it");
   }
 }

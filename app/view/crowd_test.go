@@ -63,7 +63,7 @@ func TestCrowdTimes(t *testing.T) {
 	if os.Getenv("CROWD") == "" {
 		t.Skip()
 	}
-	for _, n := range []int{180, 400} {
+	for _, n := range []int{180, 400, 700} {
 		b := open(t, demo.Normal, pageHome)
 		b.tt = ui.NewTester(b.m.Main, 1320, 860)
 		b.crowd(n, 120)
@@ -78,7 +78,19 @@ func TestCrowdTimes(t *testing.T) {
 			slices.Sort(all)
 			t.Logf("%d people, %-22s median %7.2f ms, worst %7.2f ms", n, what, float64(all[len(all)/2].Microseconds())/1000, float64(all[len(all)-1].Microseconds())/1000)
 		}
+		// What the background hands over is drawn by the page too.
+		arrive := func(what string) {
+			for {
+				select {
+				case fn := <-b.todo:
+					time_(what, 1, func(int) { fn() })
+				case <-time.After(time.Second):
+					return
+				}
+			}
+		}
 		time_("open", 1, func(int) { b.m.Go(pagePeople) })
+		arrive("open, laid out")
 		b.settleFor(time.Second)
 		time_("nothing", 60, func(int) {})
 		time_("sent anew", 12, func(int) { b.again(func(l []desk.Known) []desk.Known { return l }) })
@@ -99,6 +111,10 @@ func TestCrowdTimes(t *testing.T) {
 				return append(l, k)
 			})
 		})
+		b.settleFor(time.Second)
+		time_("window drawn larger", 12, func(i int) { b.tt.Resize(1320+float32(i)*8, 860) })
+		arrive("larger, laid out")
+		b.tt.Resize(1320, 860)
 		b.settleFor(time.Second)
 		var at []ui.Point
 		for i := range n {
@@ -245,4 +261,55 @@ func TestCrowdShots(t *testing.T) {
 	})
 	b.click(b.m.T.Net.Life)
 	draw("empty")
+}
+
+// Whom the user talks with alone comes before those they only answered in a
+// group, however lately that was.
+func TestClosestFirst(t *testing.T) {
+	who := func(id string, x desk.Talk) desk.Known { return desk.Known{ID: id, Talk: &x} }
+	got := ""
+	for _, k := range closestFirst([]desk.Known{
+		who("d", desk.Talk{Ring: 2, Group: "2026-12-31"}),
+		who("c", desk.Talk{Ring: 2, Days: 1, Long: 1, Last: "2026-12-30"}),
+		who("e", desk.Talk{Ring: 3}),
+		{ID: "f"},
+		who("b", desk.Talk{Ring: 2, Long: 15, Last: "2026-11-20"}),
+		who("a", desk.Talk{Ring: 1, Days: 5, Long: 9, Last: "2026-12-29"}),
+	}) {
+		got += k.ID
+	}
+	if got != "abcdef" {
+		t.Error(got)
+	}
+}
+
+// While a layout is being made, a second and a third are asked for: only the
+// last is made after it, and nothing older shows.
+func TestLone(t *testing.T) {
+	b := open(t, demo.Normal, pageHome)
+	var one lone
+	var shown []int
+	hold := make(chan bool)
+	ask := func(n int) {
+		one.do(b.m, func() func() {
+			if n == 1 {
+				<-hold
+			}
+			return func() { shown = append(shown, n) }
+		})
+	}
+	ask(1)
+	ask(2)
+	ask(3)
+	hold <- true
+	b.settle()
+	if len(shown) != 1 || shown[0] != 3 {
+		t.Error(shown)
+	}
+	ask(4)
+	one.drop()
+	b.settle()
+	if len(shown) != 1 {
+		t.Error("dropped, and shown", shown)
+	}
 }
