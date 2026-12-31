@@ -94,6 +94,8 @@ export interface Message {
   message_app_link?: string;
   /** Emoji reactions people put on this message; at = milliseconds. Filled by `lookup` where ChatPlatform.reactions is set. */
   reacted?: Reaction[];
+  /** A picture of this message that shikigami downloaded (DingTalk): its path. Set by shikigami alone, never read from a text. */
+  picture?: string;
   [key: string]: unknown;
 }
 

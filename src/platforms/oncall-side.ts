@@ -21,7 +21,6 @@ import { note, say, trial, trusted } from "./lark/oncall-session.ts";
 import { Desk, receiverRunning } from "./lark/oncall.ts";
 import { circleOf, keyOf } from "./lark/people.ts";
 import { readSent, sentBy, sentTo } from "./lark/sent-log.ts";
-import { PICTURE_PREFIX } from "./dingtalk/media.ts";
 import type { OwnChat } from "./own-chat.ts";
 import { behindPrivately, friends, privately } from "./lark/friends.ts";
 import { heardHere } from "./heard.ts";
@@ -266,10 +265,8 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
       const words = rows.flatMap((m): Word[] => {
         const time = messageTime(m), id = String(m.message_id), mine = m.sender?.id === this.api.owner, text = m.content ?? "";
         if (time === null || time < from || time >= to || m.msg_type !== "text" || text === "") return [];
-        // A downloaded picture says where its file is; the page shows it as a picture.
-        const shown = text.startsWith(PICTURE_PREFIX) ? "[图片]" : text;
         const session = mine ? by(id, text, time) : "", agent = mine && (ids.has(id) || (m as { marked?: true }).marked === true || session !== "" || log.has(id, text, time));
-        return [{ app: this.app, chat, where: name, direct, id, at: time, who: direct ? keyOf(this.app, peer) : mine || !m.sender?.id ? "" : keyOf(this.app, m.sender.id), name: direct ? name : mine ? "" : m.sender?.name ?? "", text: shown, mine, agent, ...(session ? { by: session } : {}), ...this.circle(main, peer) }];
+        return [{ app: this.app, chat, where: name, direct, id, at: time, who: direct ? keyOf(this.app, peer) : mine || !m.sender?.id ? "" : keyOf(this.app, m.sender.id), name: direct ? name : mine ? "" : m.sender?.name ?? "", text, mine, agent, ...(session ? { by: session } : {}), ...this.circle(main, peer) }];
       });
       // Not in what was read, for example while the app allows little: what went out is known here.
       for (const x of this.went()) {

@@ -1,22 +1,18 @@
-// Pictures in DingTalk messages, downloaded so that an on-call session can read them from disk.
+// Pictures in DingTalk messages, downloaded so that they go into the prompt of an on-call session as images (pictures.ts).
 // dws names a picture in the message's own text, "[图片消息](mediaId=…)", and
-// `dws chat message download-media` trades that id for a temporary URL. The file stays for a week,
-// and the session is told the path, for it reads the disk itself (lark sends pictures to the task instead).
-import { chmodSync, existsSync, mkdirSync, openSync, readSync, closeSync, readdirSync, renameSync, statSync, unlinkSync } from "node:fs";
+// `dws chat message download-media` trades that id for a temporary URL. The file stays for a week;
+// the path is kept in the message's own field, never in its text, so that nobody's words can name a file.
+import { chmodSync, existsSync, mkdirSync, openSync, readSync, closeSync, readdirSync, renameSync, rmSync, statSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseDws } from "./dws.ts";
 import type { CliRun } from "../types.ts";
 
-/** What a downloaded picture says in the message's text; oncall-side shows it as a picture. */
-export const PICTURE_PREFIX = "[图片消息，已保存到本机：";
 /** The id in "[图片消息](mediaId=…) 注意：如需下载…" as the message list prints it. */
 export const mediaIdOf = (content: string | undefined): string | undefined =>
   /^\s*\[图片消息\]\(mediaId=([^)\s]+)\)/.exec(content ?? "")?.[1];
 
 const mediaDir = (env: NodeJS.ProcessEnv): string => join(env.SHIKIGAMI_HOME || join(homedir(), ".shikigami"), "dingtalk-media");
-/** The folder the pictures are kept in, that a session may be given to read. */
-export const picturesDir = (env: NodeJS.ProcessEnv = process.env): string => mediaDir(env);
 
 /** A name without separators, made distinct by the id it came from. */
 const nameOf = (messageId: string, mediaId: string): string => {
@@ -41,8 +37,8 @@ const sniff = (path: string): string => {
 
 /** Where the picture of this message lives, downloading it once if it is not there yet. Null when it does not come. */
 export async function downloadMedia(run: CliRun, owner: string, chat: string, messageId: string, mediaId: string, env: NodeJS.ProcessEnv = process.env): Promise<string | null> {
+  const d = mediaDir(env), base = join(d, nameOf(messageId, mediaId));
   try {
-    const d = mediaDir(env), base = join(d, nameOf(messageId, mediaId));
     for (const ext of [".png", ".jpg", ".gif", ".webp"]) {
       const f = base + ext;
       if (existsSync(f) && statSync(f).size > 0) return f;
@@ -52,15 +48,17 @@ export async function downloadMedia(run: CliRun, owner: string, chat: string, me
     const part = base + ".part";
     const r = parseDws(await run(["chat", "message", "download-media", "--type", "mediaId", "--resource-id", mediaId, "--message-id", messageId,
       "--open-conversation-id", chat, "--output", part, "--profile", owner, "--format", "json"]));
-    if (!r.ok || !existsSync(part) || statSync(part).size === 0) return null;
+    if (!r.ok || !existsSync(part) || statSync(part).size === 0) { rmSync(part, { force: true }); return null; }
     const done = base + sniff(part);
     renameSync(part, done);
     chmodSync(done, 0o600);
+    // On-call runs for days: the cap holds only when it is looked at now and then, not once at the start.
+    sweepMedia(env);
     return done;
-  } catch { return null; }
+  } catch { rmSync(base + ".part", { force: true }); return null; }
 }
 
-/** Old pictures go, and so does bulk beyond 200 MB, oldest first. Once at startup, not per download. */
+/** Old pictures go, and so does bulk beyond 200 MB, oldest first. At the start, and after each download. */
 export function sweepMedia(env: NodeJS.ProcessEnv = process.env, maxAgeMs = 7 * 24 * 60 * 60_000, capBytes = 200 * 1024 * 1024, now = Date.now()): void {
   const d = mediaDir(env);
   let files: string[];

@@ -11,7 +11,8 @@ import { selfIds } from "./dingtalk/cli.ts";
 import { deepFind, dwsPath, dwsRunner, dwsSync, listOf, parseDws } from "./dingtalk/dws.ts";
 import { listenDingtalk } from "./dingtalk/events.ts";
 import { toMessage } from "./dingtalk/normalize.ts";
-import { downloadMedia, mediaIdOf, PICTURE_PREFIX, sweepMedia } from "./dingtalk/media.ts";
+import { downloadMedia, mediaIdOf, sweepMedia } from "./dingtalk/media.ts";
+import { PICTURES_MAX } from "./pictures.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { block, Unseen, type Block } from "./lark/free.ts";
 import { NotSent, Several } from "./lark/oncall-api.ts";
@@ -106,15 +107,18 @@ export class DingtalkApi extends TalkApi {
   async during(chat: string, from: number, to: number, peer?: string): Promise<LarkMessage[]> {
     if (!DINGTALK_CHAT_RE.test(chat)) throw Error("Invalid DingTalk chat");
     await this.who();
-    return this.withPictures(await this.turned(listOf(await this.call("chat", "+chat-messages", "--group", chat, "--start", clock(from), "--end", clock(to + 999), "--limit", String(PAGE), "--page-all", "--page-limit", "10", "--no-reactions"), ["messages", "items", "list"]), chat, peer), chat);
+    // Old pages, ten at most: their pictures are not fetched; a draft is written about what is new.
+    return this.turned(listOf(await this.call("chat", "+chat-messages", "--group", chat, "--start", clock(from), "--end", clock(to + 999), "--limit", String(PAGE), "--page-all", "--page-limit", "10", "--no-reactions"), ["messages", "items", "list"]), chat, peer);
   }
-  /** A picture that made it to disk becomes a text that names the file, for the session reads the disk itself. One that did not come stays a name. */
+  /** A picture that made it to disk becomes a text message that carries the path in its own field; the prompt gets the picture as an image. One that did not come stays a name. The newest few alone, so that a page does not take long. */
   private async withPictures(rows: LarkMessage[], chat: string): Promise<LarkMessage[]> {
     const out: LarkMessage[] = [];
+    let left = PICTURES_MAX;
     for (const m of rows) {
-      const id = m.msg_type === "image" && m.sender?.id !== this.owner ? mediaIdOf(m.content) : undefined;
+      const id = m.msg_type === "image" && m.sender?.id !== this.owner && left > 0 ? mediaIdOf(m.content) : undefined;
+      if (id !== undefined) left--;
       const got = id !== undefined && m.message_id ? await downloadMedia(this.run, this.owner, chat, m.message_id, id) : null;
-      out.push(got !== null ? { ...m, msg_type: "text", content: PICTURE_PREFIX + got + "] 请读取该文件查看图片内容" } : m);
+      out.push(got !== null ? { ...m, msg_type: "text", content: "[图片]", picture: got } : m);
     }
     return out;
   }
