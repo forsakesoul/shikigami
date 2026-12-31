@@ -12,7 +12,9 @@ type Round struct {
 	// Days is how far back it reads.
 	Days int
 	// Trouble is why there is no result: the names are those of words.Round.
-	Trouble     string
+	Trouble string
+	// Said is what the program behind it said, for "tool".
+	Said        string
 	Running     bool
 	Done, Total int
 

@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, w
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import type { RunTrouble } from "./run-trouble.ts";
+import { saidBy } from "./said.ts";
 import { forgetShell, withShell } from "./shell-env.ts";
 
 /** In the order they are taken when the user has not chosen: programs with an account, then what runs on this Mac, then magpie, where any model may cost. */
@@ -22,8 +23,8 @@ export const SERVED: Partial<Record<AiId, { at: string; list: string; ask: strin
 export const LIGHT: Partial<Record<AiId, { model: string; name: string }>> = { agy: { model: "gemini-helium-low", name: "Gemini Helium (Low)" }, codex: { model: "gpt-6.1-terra", name: "GPT-6.1 Terra" }, claude: { model: "haiku", name: "Haiku" } };
 export interface Ai { id: AiId; /** Only for those that are served. */ model?: string; /** The small model, for this run. */ light?: string }
 export interface Choice extends Ai { /** first: taken because it was there. */ by: "user" | "first"; /** The user wants their own model for sorting and finding too. */ full?: true }
-export interface FoundAi { id: AiId; name: string; /** Signed in, or there is a model. */ ready: boolean; models?: string[]; /** Why it is not ready. keychain: its login is where only the program itself gets at it. */ why?: Lack; /** The variable with the key that is not there. */ lacks?: string }
-export type Lack = Extract<RunTrouble, "key" | "signin"> | "keychain";
+export interface FoundAi { id: AiId; name: string; /** Signed in, or there is a model. */ ready: boolean; models?: string[]; /** Why it is not ready. keychain: its login is where only the program itself gets at it. */ why?: Lack; /** The variable with the key that is not there; for "failed" what the program said. */ lacks?: string }
+export type Lack = Extract<RunTrouble, "key" | "signin"> | "keychain" | /** Whether it is signed in could not be found out. */ "failed";
 type Env = NodeJS.ProcessEnv;
 
 /** Codex in the folder where npm installs for all projects. */
@@ -99,27 +100,39 @@ export function lacksKey(id: AiId, env: Env): string | undefined {
   return key !== undefined && !env[key] ? key : undefined;
 }
 
+/** No yes from a program that was asked whether it is signed in: a no, or it broke. */
+function unsigned(r: { status: number | null; stdout?: string | null; stderr?: string | null; error?: Error }): { why: Lack; lacks?: string } {
+  const said = saidBy(r.stderr || r.stdout || "") || (r.error ? saidBy(r.error.message) : r.status === null ? "no answer" : "");
+  return said === "" || (r.status !== null && /not (?:logged|signed) in|log(?:ged)?[ -]?(?:in|out)|sign(?:ed)?[ -]?(?:in|out)|unauthenticated/i.test(said)) ? { why: "signin" } : { why: "failed", lacks: said };
+}
 /** What keeps it from being used, if anything. Without one of its own keys being read further than to see that it is there. */
 function lackOf(id: AiId, bin: string, env: Env): { why: Lack; lacks?: string } | undefined {
-  if (id !== "codex") return signedIn(id, bin, env) ? undefined : { why: "signin" };
+  if (id !== "codex") return signedIn(id, bin, env);
   const way = codexWay(env), key = lacksKey(id, env);
   if (key !== undefined) return { why: "key", lacks: key };
   const theirs = filled(join(codexHome(env), "auth.json"));
   if ((way.own && !way.login) || env.CODEX_API_KEY || env.CODEX_ACCESS_TOKEN || (theirs && canLink(env)) || filled(ownCodexLogin(env))) return undefined;
   // Signed in, and out of reach: the file cannot be shared (ownHome in confined.ts), or there is none and it is in the keychain.
-  return { why: theirs || spawnSync(bin, ["login", "status"], { env, timeout: 10_000, stdio: "ignore", windowsHide: true }).status === 0 ? "keychain" : "signin" };
+  if (theirs) return { why: "keychain" };
+  const r = spawnSync(bin, ["login", "status"], { env, encoding: "utf8", timeout: 10_000, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+  return r.status === 0 ? { why: "keychain" } : unsigned(r);
 }
-function signedIn(id: Exclude<AiId, "codex">, bin: string, env: Env): boolean {
-  const home = homeOf(env);
-  if (id === "agy") return existsSync(agyHome(env)) && spawnSync(bin, ["login", "--status"], { env: agyEnv(env), cwd: agyHome(env), timeout: 10_000, killSignal: "SIGKILL", stdio: "ignore" }).status === 0;
+function signedIn(id: Exclude<AiId, "codex">, bin: string, env: Env): { why: Lack; lacks?: string } | undefined {
+  const home = homeOf(env), is = (yes: boolean) => (yes ? undefined : { why: "signin" as const });
+  if (id === "agy") {
+    if (!existsSync(agyHome(env))) return is(false);
+    const r = spawnSync(bin, ["login", "--status"], { env: agyEnv(env), cwd: agyHome(env), encoding: "utf8", timeout: 10_000, killSignal: "SIGKILL", stdio: ["ignore", "pipe", "pipe"] });
+    return r.status === 0 ? undefined : unsigned(r);
+  }
   if (id === "claude") {
-    const r = spawnSync(bin, ["auth", "status"], { env, encoding: "utf8", timeout: 10_000, stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
-    try { return JSON.parse(r.stdout).loggedIn === true; } catch { return false; }
+    const r = spawnSync(bin, ["auth", "status"], { env, encoding: "utf8", timeout: 10_000, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    try { const { loggedIn } = JSON.parse(r.stdout); if (typeof loggedIn === "boolean") return is(loggedIn); } catch { /* no answer to that */ }
+    return unsigned(r);
   }
   // OpenCode answers without an account too, from free models that may keep what they are sent. Those are not taken by themselves.
-  if (id === "opencode") return filled(join(env.XDG_DATA_HOME || join(home, ".local", "share"), "opencode", "auth.json")) || opencodeSettings(env).some((f) => /"providers?"\s*:/.test(read(f)));
+  if (id === "opencode") return is(filled(join(env.XDG_DATA_HOME || join(home, ".local", "share"), "opencode", "auth.json")) || opencodeSettings(env).some((f) => /"providers?"\s*:/.test(read(f))));
   const pi = env.PI_CODING_AGENT_DIR || join(home, ".pi", "agent");
-  return filled(join(pi, "auth.json")) || filled(join(pi, "models.json"));
+  return is(filled(join(pi, "auth.json")) || filled(join(pi, "models.json")));
 }
 /** The models of a server on this Mac, or undefined when it does not run. */
 function served(id: AiId): string[] | undefined {

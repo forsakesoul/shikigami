@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { fetchTool } from "../fetch-tool.ts";
 import { cliRunner } from "../run.ts";
 import type { CliResult } from "../types.ts";
+import { saidBy } from "../../said.ts";
 
 export const VERSION = "4.17.0";
 /** As the release on GitHub gives them, by system and processor. */
@@ -43,11 +44,15 @@ type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
 /** A sign-in of Slack's command line, for as long as it takes to make the app. */
 export class Login {
+  /** What the program said when it gave no command to send. */
+  problem = "";
   constructor(readonly dir: string, private run: Run) {}
   /** The command that the user sends in Slack. */
   async ticket(): Promise<string | null> {
     const r = await this.run(["login", "--no-prompt"]);
-    return r.code === 0 ? /\/slackauthticket\s+([\w.=+/-]{8,2000})/.exec(r.stdout)?.[1] ?? null : null;
+    const ticket = r.code === 0 ? /\/slackauthticket\s+([\w.=+/-]{8,2000})/.exec(r.stdout)?.[1] ?? null : null;
+    if (ticket === null) this.problem = saidBy(r.stderr || r.stdout) || (r.code === null ? "no answer" : "exit " + r.code);
+    return ticket;
   }
   /** Both work once only. */
   async enter(ticket: string, code: string): Promise<boolean> { return (await this.run(["login", "--ticket", ticket, "--challenge", code])).code === 0 && this.who() !== null; }

@@ -3,6 +3,7 @@
 ## 0.43.0
 
 - **Another of your Macs may do everything on this one,** once you allow it here with one click: a new Mac when you connect it, one connected before under Settings > Devices, or when it asks. Each row there says what that Mac may do and since when, and takes it back, which ends its connection at once. A yes in Lark stays for what a phone may do, since a session could send it in your name. What another Mac changes here is written down on this Mac: which one, when and which step, without any content.
+- **When another program fails,** the app says what that program said, no longer that it is missing, too old or signed out. This is so when connecting a mailbox, on the Mail page, for the notes of memory-use, for the AI and for signing in to Slack, DingTalk and Lark (#734).
 - **Late in the evening,** a question or a plan stays on its own day. After 23:00 it was shown on the next day too.
 
 ## 0.42.0
