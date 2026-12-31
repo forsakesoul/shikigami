@@ -205,6 +205,11 @@ type Model struct {
 	// NoIsland: this system has no island at the top of the screen, and shows a
 	// notification instead.
 	NoIsland bool
+	// IslandAt is where the island is, and Screens are the displays there are.
+	// PlaceIsland keeps a new place; nil where this app has no island of its own.
+	IslandAt    *ui.Signal[IslandPlace]
+	Screens     *ui.Signal[[]Screen]
+	PlaceIsland func(IslandPlace) error
 	// say shows a message in the main window.
 	say func(ui.Toast)
 	// Demo: the data is made up.
@@ -294,8 +299,9 @@ type Model struct {
 func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 	return &Model{
 		svc: svc, T: t, post: post, spoken: ui.NewSignal(t.Locale), Language: ui.NewSignal(""), Choose: func(string) {},
-		packing: ui.NewSignal[*packing](nil),
-		snap:    ui.NewSignalFunc(desk.Snapshot{}, nil), phase: ui.NewSignal(loading), fault: ui.NewSignal(desk.NoFault), locked: ui.NewSignal(false), now: ui.NewSignal(time.Now()), undone: ui.NewSignal(0),
+		packing:  ui.NewSignal[*packing](nil),
+		IslandAt: ui.NewSignal(IslandPlace{}), Screens: ui.NewSignalFunc([]Screen(nil), slices.Equal),
+		snap: ui.NewSignalFunc(desk.Snapshot{}, nil), phase: ui.NewSignal(loading), fault: ui.NewSignal(desk.NoFault), locked: ui.NewSignal(false), now: ui.NewSignal(time.Now()), undone: ui.NewSignal(0),
 		page: ui.NewSignal(pageHome), chatTab: ui.NewSignal(0), spot: ui.NewSignal(spotAll), unfolded: ui.NewSignal(false), talkScope: ui.NewSignal(0), unrolled: ui.NewSignal(""), lastWords: ui.NewSignalFunc(map[string]desk.LastWord{}, nil), lifted: ui.NewSignal(carried{}), appIcons: map[desk.App]*ui.Bitmap{}, toolOn: ui.NewSignal(""), madeOn: ui.NewSignal(""), madeFind: ui.NewSignal(""), peopleTab: ui.NewSignal(0), lookedBy: ui.NewSignal(""), onlyGuesses: ui.NewSignal(false), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{}, newFaces: ui.NewSignal(0),
 		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), unread: ui.NewSignal(false), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
 		agenda: ui.NewSignalFunc(calendar{}, nil), moved: map[string]string{},
