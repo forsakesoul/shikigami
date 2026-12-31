@@ -73,9 +73,6 @@ func (m *Model) settings() {
 			m.folderSetting()
 			m.voiceSetting()
 			m.learnSetting()
-			ui.Show(func() bool { return m.guesses() > 0 }, func() {
-				ui.Row().Style(row).Children(func() { m.guessButton(func() { m.Go(pagePeople) }) })
-			})
 			ui.Show(func() bool { return at().Learning.Known > 0 }, func() {
 				line()
 				setting(t.ForgetAll, t.ForgetSub, func() {

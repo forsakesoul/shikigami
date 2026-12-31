@@ -113,11 +113,11 @@ var aiZh = AI{
 	QuotaSub: func(n int) string {
 		return fmt.Sprintf("有 %d 个聊天因此没有回。额度恢复后会自动接着回。超过半小时的消息不补，要你自己回。也可以现在到设置里换一个 AI。", n)
 	},
-	Which: "用哪个 AI 来学习？", Sub: "聊天内容会交给它，用的是你在那里的额度。它只能读和回答，动不了你的电脑。",
+	Which: "用哪个 AI 来读？", Sub: "聊天内容会交给它，用的是你在那里的额度。它只能读和回答，动不了你的电脑。",
 	Ready: "已登录", SignedOut: "装了，还没登录", Here: "正在这台 Mac 上运行", Relay: "内容会转给下面选的模型",
 	None: "没找到能用的 AI", NoneSub: "装好并登录 Claude Code、Codex、OpenCode、Pi 中的任何一个，或者打开 Ollama、LM Studio、magpie，再点「重新找」。", Again: "重新找",
-	Model: "模型", Use: "用它学习",
-	Setting: "用哪个 AI", SettingSub: "学习、拟回复、看邮件和认日程都用它。选 Claude Code 或 Codex 时，工具和邮件里新开的会话也用它", Changed: "已经换好",
+	Model: "模型", Use: "就用它",
+	Setting: "用哪个 AI", SettingSub: "梳理人脉、拟回复、看邮件和认日程都用它。选 Claude Code 或 Codex 时，工具和邮件里新开的会话也用它", Changed: "已经换好",
 	Lacks: map[string]string{
 		"signin":   "{AI} 装了，还没登录。登录后点「重新找」。",
 		"key":      "{AI} 缺 key：它的设置要从环境变量 {KEY} 里读，在你的登录 shell 里没找到。把它写进 shell 的启动文件（zsh 是 ~/.zshrc），再点「重新找」。",
@@ -135,7 +135,7 @@ var aiZh = AI{
 	Times:     func(n int) string { return fmt.Sprintf("%d 次", n) },
 	Unsaid:    func(n int) string { return fmt.Sprintf("，另有 %d 次不知道", n) },
 	Unknown:   "用量不知道", Tokens: func(n int) string { return "约 " + inTenThousands(n, "万") + " token" },
-	For: map[string]string{"reply": "写回复", "learn": "学习", "follow": "跟进", "daily": "日报", "dates": "认日程", "mail": "看邮件", "memory": "记忆", "sort": "分消息给会话", "assistant": "助手", "front": "群前台", "other": "其他"},
+	For: map[string]string{"reply": "写回复", "learn": "梳理人脉", "follow": "跟进", "daily": "日报", "dates": "认日程", "mail": "看邮件", "memory": "记忆", "sort": "分消息给会话", "assistant": "助手", "front": "群前台", "other": "其他"},
 }
 
 var aiEn = AI{

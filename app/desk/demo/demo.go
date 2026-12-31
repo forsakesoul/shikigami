@@ -721,22 +721,25 @@ func (d *Service) apply(a desk.Action) error {
 		s.AI.Sort = a.Text
 	case desk.Learn:
 		s.Learning.On, s.Learning.Last = true, d.Now()
+		s.Net = reads(s.Net, desk.Lark, func(r *desk.Reading) { r.On, r.State, r.Why, r.Known, r.Last = true, "done", "", 7, d.Now() })
 	case desk.ReadNow:
 		s.Learning.Last, s.Learning.Trouble = d.Now(), ""
 	case desk.StopRead:
 		s.Learning.On = false
+		s.Net = reads(s.Net, desk.Lark, closed)
 	case desk.LearnAll:
-		s.Net = swept(s.Net, &desk.Sweep{On: true, Counted: []int{35, 221}})
+		s.Net = reads(s.Net, a.App, func(r *desk.Reading) {
+			r.On, r.State, r.Why, r.Done, r.Total, r.Of, r.Minutes = true, "read", "", 35, 221, "chats", 62
+		})
 	case desk.StopAll:
-		if x := s.Net.Sweep; x != nil {
-			y := *x
-			y.On = false
-			s.Net = swept(s.Net, &y)
-		}
+		s.Net = reads(s.Net, a.App, closed)
 	case desk.ForgetAll:
-		s.Net = swept(s.Net, nil)
+		s.Net = reads(s.Net, a.App, func(r *desk.Reading) { *r = desk.Reading{App: r.App, Named: r.Named, State: "off", Why: "never"} })
 	case desk.Forget:
 		s.Learning = desk.Learning{}
+		for _, r := range s.Net.Readings {
+			s.Net = reads(s.Net, r.App, func(r *desk.Reading) { *r = desk.Reading{App: r.App, State: "off", Why: "never"} })
+		}
 	case desk.Begin:
 		d.begun, s.First = true, "extras"
 	case desk.GoToStep:

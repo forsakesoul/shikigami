@@ -45,7 +45,7 @@ var backupZh = Backup{
 	Partly:    "有一部分没换成，再试一次。",
 	Title:     "备份", Daily: "每天自动留一份", None: "还没有。值班开着时会自动存第一份", Back: "恢复",
 	Newest: func(ago string) string { return "只在这台 Mac 上，最近一份是" + ago },
-	Goes:   "接管了谁、信任的人、设置、人脉、分工、学到的东西和跟进会回到那天。",
+	Goes:   "接管了谁、信任的人、设置、人脉、分工、梳理出来的和跟进会回到那天。",
 	Stays:  "日报、记忆、日程和待办不动，丢了或坏了才从备份补上。聊天记录和各软件的登录不在备份里。",
 	Whys:   map[string]string{"day": "每天一份", "update": "更新前", "back": "恢复前，点它能退回去"}, Gaps: "有一部分没读到", Newer: "来自更新的版本，先更新式神",
 	Failed: "最近一次没存成，可能是磁盘满了。过会儿会再试。",

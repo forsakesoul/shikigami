@@ -475,16 +475,12 @@ func (w *webbing) sentenceKey(id string) string {
 	return ""
 }
 
-// state is the line above the field: what was just changed, or how far the
-// chats are read.
+// state is the line above the field: what was just changed, or how far back
+// the chats were read.
 func (w *webbing) state() string {
 	t, l, n := w.T.Net, w.snap.Get().Learning, w.web()
 	if x := w.told.Get().text; x != "" {
 		return x
-	}
-	if l.On && l.Total > 0 {
-		known, all := w.progress()
-		return dotted(t.Progress(known, all), w.T.Reading(l.Done, l.Total))
 	}
 	if l.On && !n.Whole && !n.Back.IsZero() {
 		return t.Back(n.Back)
@@ -532,23 +528,6 @@ func (w *webbing) speak() {
 			button(t.NoteIt, nil, primary, send).Style(s.Height(38), s.Padding(0, 16)).Disabled(func() bool { return w.locked.Get() || strings.TrimSpace(text.Get()) == "" })
 		})
 	})
-}
-
-// progress is about how many of those from work something is noted.
-func (w *webbing) progress() (known, all int) {
-	for _, k := range staying(w.web().People) {
-		for _, x := range k.Sides {
-			if x.Circle != desk.Work {
-				continue
-			}
-			all++
-			if len(x.Parts)+len(x.Duties)+len(x.Tags) > 0 {
-				known++
-			}
-			break
-		}
-	}
-	return known, all
 }
 
 // basis is what a message to somebody is written by: where they are, and how

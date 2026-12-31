@@ -17,7 +17,7 @@ func pausedToo(s *desk.Snapshot) {
 	s.Paused = true
 	s.Learning = desk.Learning{On: true, Why: "paused", Last: time.Now(), Waits: map[desk.App]string{desk.WeChat: "paused"}}
 	n := *s.Net
-	n.Sweep = &desk.Sweep{On: true, Counted: []int{0, 12}, Why: "paused"}
+	n.Readings = []desk.Reading{{App: desk.Lark, On: true, State: "off", Why: "paused"}, {App: desk.WeChat, On: true, State: "off", Why: "paused", Done: 0, Total: 12, Of: "chats"}}
 	s.Net = &n
 }
 
@@ -52,57 +52,63 @@ func TestLearningPaused(t *testing.T) {
 	}
 }
 
-func TestLearningSays(t *testing.T) {
+// Every app says it in the same words, and a time only where there is one.
+func TestReadingSays(t *testing.T) {
 	b := open(t, demo.Normal, pagePeople)
 	b.m.toLearning()
-	l := b.m.T.Learn
-	set := func(x desk.Learning, y desk.Sweep) {
-		b.alter(func(s *desk.Snapshot) {
-			s.Learning = x
-			n := *s.Net
-			n.Sweep = &y
-			s.Net = &n
-		})
-		b.settle()
+	l, soon := b.m.T.Learn, time.Now().Add(5*time.Minute)
+	for _, a := range []desk.App{desk.Lark, desk.WeChat, desk.Telegram} {
+		name := b.m.T.Net.Apps[string(a)]
+		for _, x := range []struct {
+			r    desk.Reading
+			want []string
+		}{
+			{desk.Reading{On: true, State: "read"}, []string{l.Begun}},
+			{desk.Reading{On: true, State: "read", Done: 1, Total: 5, Of: "chats"}, []string{l.Chats(1, 5)}},
+			{desk.Reading{On: true, State: "read", Done: 1, Total: 5, Of: "chats", Minutes: 20}, []string{l.Left(20)}},
+			{desk.Reading{On: true, State: "read", Done: 2, Total: 40, Of: "people"}, []string{l.People(2, 40)}},
+			{desk.Reading{On: true, State: "wait", Why: "busy", Next: soon, Total: 12, Of: "chats"}, []string{l.Waits["busy"], l.Next(b.m.at(soon)), l.Chats(0, 12)}},
+			{desk.Reading{On: true, State: "wait", Why: "unread"}, []string{l.Wait("unread", name), l.Soon}},
+			{desk.Reading{State: "off", Why: "closed"}, []string{l.Closed}},
+			{desk.Reading{On: true, State: "done", Known: 64}, []string{l.Known(64, ""), l.Who}},
+		} {
+			x.r.App = a
+			b.alter(func(s *desk.Snapshot) {
+				n := *s.Net
+				n.Readings = []desk.Reading{x.r}
+				s.Net = &n
+			})
+			b.settle()
+			b.has(append(x.want, name, l.States[x.r.State])...)
+			if x.r.Minutes == 0 && b.tt.HasText("大约还要") {
+				t.Error("guesses a time", x.r)
+			}
+		}
 	}
-	set(desk.Learning{On: true}, desk.Sweep{On: true, Counted: []int{0, 0}})
-	b.has(b.m.T.LearnSoon)
-	set(desk.Learning{On: true, Last: time.Now(), Nothing: true}, desk.Sweep{On: true, Counted: []int{0, 12}, Why: "records"})
-	b.has(l.Nothing(b.m.ago(time.Now())()), b.m.T.Net.AllCount(0, 12), l.Waits["records"])
-	set(desk.Learning{On: true, Last: time.Now(), Done: 1, Total: 5, Why: "busy"}, desk.Sweep{On: true, Counted: []int{0, 0}, Why: "unread"})
-	b.has(b.m.T.Reading(1, 5), l.Waits["busy"], l.Waits["unread"])
 }
 
-// As many as the button says can be confirmed where it leads.
-func TestGuesses(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
-	b.alter(func(s *desk.Snapshot) {
-		n := *s.Net
-		n.Mine = []desk.Duty{{ID: "s1", Text: "说话短"}}
-		s.Net = &n
-	})
+// Only what decides something is asked. The rest is in use, and listed.
+func TestDoubts(t *testing.T) {
+	b := open(t, demo.Normal, pagePeople)
+	b.tt = ui.NewTester(b.m.Main, 1080, 2400)
+	b.m.toLearning()
 	b.settle()
-	b.tt = ui.NewTester(b.m.Main, 1080, 4000)
-	b.settle()
-	n := b.m.guesses()
-	if n < 2 {
-		t.Fatal(n)
+	l, d, n := b.m.T.Learn, b.m.web().Doubts[0], b.m.guesses()
+	b.has(l.Doubts(1), l.Boss(d.Name, d.BossName), l.Twice, l.InUse(n-1))
+	b.click(l.Unclear + " " + d.Name)
+	if b.tt.HasText(l.Boss(d.Name, d.BossName)) {
+		t.Error("asks again")
 	}
-	b.click(b.m.T.Learn.Guesses(n))
-	if b.m.page.Peek() != pagePeople || b.m.peopleTab.Peek() != 1 || !b.m.onlyGuesses.Peek() {
-		t.Fatal(b.m.page.Peek(), b.m.peopleTab.Peek())
+	b.click(l.See)
+	if b.m.peopleTab.Peek() != 1 || !b.m.onlyGuesses.Peek() {
+		t.Fatal(b.m.peopleTab.Peek())
 	}
 	for _, k := range b.m.web().People {
 		if k.Left == "" && guessedOf(k) == 0 && !strings.Contains(k.Name, " ") && b.tt.HasText(k.Name) && !b.guessedAbout(k.Name) {
 			t.Error("listed without a guess:", k.Name)
 		}
-		if guessedOf(k) > 0 {
-			b.has(k.Name)
-		}
 	}
-	b.click(b.m.T.Net.Me)
-	b.has(b.m.T.Guessed("说话短"))
-	b.click(b.m.T.Learn.Everyone)
+	b.click(l.Everyone)
 	if b.m.onlyGuesses.Peek() {
 		t.Error("still only those")
 	}
@@ -118,33 +124,34 @@ func (b *bench) guessedAbout(name string) bool {
 	return false
 }
 
-func TestLearningShots(t *testing.T) {
+func TestReadingShots(t *testing.T) {
 	dir := os.Getenv("SHOTS")
 	if dir == "" {
 		t.Skip()
 	}
+	now := time.Now()
 	for _, x := range []struct {
-		name, lang, page string
-		tab, w, h        int
-		paused, guesses  bool
-		nothing          bool
+		name, lang string
+		w, h       int
+		of         []desk.Reading
 	}{
-		{"learn-paused", "zh-Hans", pagePeople, 4, 1120, 860, true, false, false}, {"learn-top", "zh-Hans", pagePeople, 1, 1120, 760, true, false, false},
-		{"learn-guesses", "zh-Hans", pagePeople, 1, 1120, 760, false, true, false}, {"learn-es", "es", pagePeople, 1, 860, 640, true, false, false}, {"learn-settings", "zh-Hans", pageSettings, 0, 1120, 2700, true, false, false}, {"learn-nothing", "en", pagePeople, 1, 860, 640, false, false, true}, {"learn-wide", "en", pagePeople, 0, 1120, 760, false, false, true},
+		{"sort-read", "zh-Hans", 1120, 900, []desk.Reading{{App: desk.Lark, On: true, State: "read", Done: 128, Total: 342, Of: "chats", Minutes: 20}, {App: desk.WeChat, On: true, State: "read", Done: 36, Total: 210, Of: "chats"}, {App: desk.Telegram, State: "off", Why: "never"}}},
+		{"sort-wait", "zh-Hans", 1120, 900, []desk.Reading{{App: desk.Lark, On: true, State: "wait", Why: "busy", Next: now.Add(5 * time.Minute), Done: 128, Total: 342, Of: "chats"}, {App: desk.WeChat, On: true, State: "wait", Why: "today", Next: now.Add(24 * time.Hour), Done: 12, Total: 40, Of: "people"}, {App: desk.Telegram, On: true, State: "off", Why: "quota"}}},
+		{"sort-done", "zh-Hans", 860, 760, []desk.Reading{{App: desk.WeChat, On: true, State: "done", Known: 64, Last: now}}},
+		{"sort-es", "es", 860, 900, []desk.Reading{{App: desk.WeChat, On: true, State: "read"}, {App: desk.Telegram, State: "off", Why: "closed", Named: 2}}},
+		{"sort-ja", "ja", 860, 900, []desk.Reading{{App: desk.WeChat, On: true, State: "wait", Why: "records", Total: 210, Of: "chats"}}},
 	} {
-		b := open(t, demo.Normal, x.page)
+		b := open(t, demo.Normal, pagePeople)
 		b.d.Speak(x.lang)
 		b.m.Speak(words.For(x.lang))
-		b.m.peopleTab.Set(x.tab)
+		b.m.peopleTab.Set(4)
 		b.settle()
 		b.tt = ui.NewTester(b.m.Main, float32(x.w), float32(x.h))
 		b.alter(func(s *desk.Snapshot) {
-			if x.paused {
-				pausedToo(s)
-			}
-			s.Learning.Nothing = x.nothing
+			n := *s.Net
+			n.Readings = x.of
+			s.Net = &n
 		})
-		b.m.onlyGuesses.Set(x.guesses)
 		b.settle()
 		b.tt.Advance(time.Second)
 		shoot(t, dir+"/"+x.name+".png", b.tt.Image())

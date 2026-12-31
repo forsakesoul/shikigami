@@ -22,10 +22,10 @@ func TestChooseAI(t *testing.T) {
 	b.alter(func(x *desk.Snapshot) { x.Learning = desk.Learning{} })
 	b.m.Do(desk.Action{Do: desk.Learn, App: desk.Lark})
 	b.settle()
-	b.has("从聊天里学习？", "Claude Code", "已登录", "OpenCode", "装了，还没登录", "Ollama", "正在这台 Mac 上运行")
+	b.has("开始梳理？", "Claude Code", "已登录", "OpenCode", "装了，还没登录", "Ollama", "正在这台 Mac 上运行")
 	b.click("Ollama")
 	b.has("qwen3:14b")
-	b.click("开始学习")
+	b.click("开始")
 	if x := ai(); x.On != "ollama" || x.Model != "qwen3:14b" || !x.Chosen {
 		t.Errorf("%+v", x)
 	}
@@ -123,7 +123,7 @@ func TestChooseAIForWeChat(t *testing.T) {
 	}
 	begin := func() { b.m.learnWith(desk.Action{Do: desk.NoteLearn, ID: off, Text: "on"}); b.settle() }
 	begin()
-	b.has("用哪个 AI 来学习？")
+	b.has("用哪个 AI 来读？")
 	b.click(b.m.T.Cancel)
 	if learns() != had {
 		t.Error("learns after a no")
@@ -136,7 +136,7 @@ func TestChooseAIForWeChat(t *testing.T) {
 	b.m.note(desk.Action{Do: desk.NoteLearn, ID: off, Text: "off"})
 	b.settle()
 	begin()
-	if b.tt.HasText("用哪个 AI 来学习？") || learns() != had+1 {
+	if b.tt.HasText("用哪个 AI 来读？") || learns() != had+1 {
 		t.Error("asks twice")
 	}
 }

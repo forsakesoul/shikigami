@@ -43,7 +43,7 @@ func TestNoLark(t *testing.T) {
 		t.Error("offers to read what only Lark has")
 	}
 	b.click(w.Net.MeetFrom(w.Net.Apps["wechat"]))
-	b.has(w.Net.From)
+	b.has(w.Learn.Lead)
 	b.m.Do(desk.Action{Do: desk.Learn, App: desk.Lark})
 	b.settle()
 	b.has(w.Net.LearnHere)

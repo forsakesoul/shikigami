@@ -27,6 +27,7 @@ import { absentBeside, dutiesBeside, restingBeside } from "./lark/know.ts";
 import { sideStyle, sideStyleCommand } from "./side-style.ts";
 import { sideDelegate } from "./side-deputy.ts";
 import { study, STUDY_MS } from "./study.ts";
+import type { Room } from "./lark/sweep.ts";
 import type { Heard } from "./waiting.ts";
 import type { StyleSource } from "./lark/style.ts";
 import type { ChatPlatform } from "./types.ts";
@@ -389,8 +390,13 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     return study(this, main, () => {
       if (!this.api.owner) this.ready();
       const api = this.api;
-      return { past: (c) => { const f = friends(main).find((x) => x.chat === c)!; return api.theirs(c, f.peer ?? f.key.slice(this.app.length + 1)); }, get owner() { return api.owner; }, ours: (text) => api.sent().some((x) => x.text === text),
+      return { past: (c, _n, peer) => { const f = friends(main).find((x) => x.chat === c); return api.theirs(c, peer ?? f?.peer ?? f!.key.slice(this.app.length + 1)); }, get owner() { return api.owner; }, ours: (text) => api.sent().some((x) => x.text === text),
         group: (c, since) => api.inGroup(c, since), size: async () => undefined, title: async (c) => (await api.recent("group")).find((t) => t.chat === c)?.name ?? "" };
+    }, undefined, async () => {
+      // These apps tell the latest chats, not all there are.
+      const out: Room[] = [];
+      for (const scope of ["person", "group"] as const) for (const t of await this.api.recent(scope)) out.push({ chat: t.chat, name: t.name, group: scope === "group", at: Date.now(), ...(t.peer && t.peer !== t.chat ? { peer: t.peer } : {}) });
+      return out;
     });
   }
   async follow(main: Desk): Promise<void> {

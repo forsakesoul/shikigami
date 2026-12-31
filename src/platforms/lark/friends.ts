@@ -18,13 +18,15 @@ import { readsAsAi } from "./style.ts";
 import { troubleIn, type RunTrouble } from "../../run-trouble.ts";
 
 /** key: their account. chat: the direct chat with them there. peer: their ID, where it is not the chat's. since: when the user named them. read: the newest message that was read.
- *  auto: found by the reading of all of WeChat (sweep.ts), days: when the user wrote to them. cut: from then on sessions wrote there. kin: family, so nothing else is read. */
+ *  auto: found by the reading of the whole app (sweep.ts), days: when the user wrote to them. cut: from then on sessions wrote there. kin: family, so nothing else is read. */
 export interface Friend { key: string; chat: string; peer?: string; name: string; since: number; read?: number; at?: number; wait?: number; auto?: true; days?: string[]; cut?: number; kin?: true }
 interface Run { id: string; key: string; until: number; upTo: number; mine: number[]; lines: number; /** The day of each line. */ days?: string[]; /** The lines that speak of having left a company. */ gone?: number[]; /** The remark says what they are. */ settled?: true }
 interface Friends { list: Friend[]; run?: Run; /** Why the reading rests, since when: the AI is out of order. */ trouble?: { why: RunTrouble; at: number } }
+/** Where the reading of a whole app is kept (sweep.ts). */
+export const sweepKey = (app: AppName): string => (app === "wechat" ? "sweep" : "sweep:" + app);
 export interface FriendReader {
   /** The newest messages with that person, newest first. Fails when another account is signed in. */
-  past(chat: string, n: number): Promise<LarkMessage[]>;
+  past(chat: string, n: number, peer?: string): Promise<LarkMessage[]>;
   owner: string;
   /** Of two accounts in one app: is this chat in the one that is read here? */
   holds?(chat: string): boolean;
@@ -44,6 +46,8 @@ const DAY = 86_400_000, REST_MS = 3_600_000, RUN_MS = 5 * 60_000, LINES = 200, C
 /** So many times a day the AI is asked about people beside Lark: those the user named, those that the reading of all of WeChat found, and groups. */
 export const ASKS_A_DAY = 20;
 const asks = (desk: Desk, now: number): number => { const a = desk.get<{ day: number; n: number } | null>("asks"); return a && now - a.day < DAY && now >= a.day ? a.n : 0; };
+/** When there are questions again, once those of the day are used up. */
+export const asksAgain = (desk: Desk): number | undefined => { const a = desk.get<{ day: number } | null>("asks"); return a ? a.day + DAY : undefined; };
 export const mayAsk = (desk: Desk, now: number): boolean => asks(desk, now) < ASKS_A_DAY;
 export function asked(desk: Desk, now: number): void { const n = asks(desk, now); desk.set("asks", { day: n > 0 ? desk.get<{ day: number }>("asks")!.day : now, n: n + 1 }); }
 const isKin = (desk: Desk, key: string): boolean => apart(desk.db).some((n) => n.key === key && n.what === "relation" && (n.kind === "family" || family(n.text)));
@@ -137,7 +141,7 @@ export async function befriended(desk: Desk, reader: FriendReader, now = Date.no
   if (s.trouble && now - s.trouble.at < REST_MS) return;
   // Whoever the user named comes first, then who was not read yet.
   if (!mayAsk(desk, now)) return;
-  const sweeping = desk.get<{ on?: boolean } | null>("sweep")?.on === true, turn = (x: Friend) => (!x.auto ? 0 : x.at === undefined ? 1 : 2);
+  const sweeping = desk.get<{ on?: boolean } | null>(sweepKey(app))?.on === true, turn = (x: Friend) => (!x.auto ? 0 : x.at === undefined ? 1 : 2);
   const f = s.list.filter((x) => appOf(x.key) === app && reader.holds?.(x.chat) !== false && now >= (x.wait ?? 0) && (!x.auto || (sweeping && !x.kin))).sort((a, b) => turn(a) - turn(b))[0];
   if (!f || reader.owner === "") return;
   const change = (c: Partial<Friend>) => { const n = of(desk); desk.set("friends", { ...n, list: n.list.map((x) => (x.key === f.key ? { ...x, ...c } : x)) } satisfies Friends); };

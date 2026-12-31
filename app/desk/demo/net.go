@@ -131,15 +131,29 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 			}
 		}
 	}
+	x.Readings = []desk.Reading{{App: desk.Lark, On: true, State: "done", Known: 7, Last: now.Add(-140 * time.Minute)}, {App: desk.WeChat, Named: 1, State: "off", Why: "never"}}
+	x.Doubts = []desk.Doubt{{Key: "o3", Name: n["o3"], Boss: "p7", BossName: n["p7"]}}
 	return x
 }
 
-// swept is the people with that much learned from WeChat.
-func swept(x *desk.Net, to *desk.Sweep) *desk.Net {
+// reads is the people with the reading of one app changed.
+func reads(x *desk.Net, app desk.App, to func(*desk.Reading)) *desk.Net {
 	y := *x
-	y.Sweep = to
+	y.Readings = slices.Clone(x.Readings)
+	for i := range y.Readings {
+		if r := &y.Readings[i]; r.App == app || app == "" && r.App == desk.WeChat {
+			to(r)
+		}
+	}
 	return &y
 }
+
+// settled takes the question about somebody away.
+func settled(x *desk.Net, key string) {
+	x.Doubts = slices.DeleteFunc(slices.Clone(x.Doubts), func(d desk.Doubt) bool { return d.Key == key })
+}
+
+func closed(r *desk.Reading) { r.On, r.State, r.Why, r.Next = false, "off", "closed", time.Time{} }
 
 // unasked takes those who are settled out of the questions.
 func unasked(x *desk.Net, keys []string) {
@@ -281,7 +295,10 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 		if a.Tag == "boss" {
 			unasked(x, strings.Split(a.ID, ","))
 		}
+	case desk.NoteSkip:
+		settled(x, a.ID)
 	case desk.NoteSettle:
+		settled(x, a.ID+a.Text)
 		_, lead := at(a.Person)
 		if lead == nil {
 			return got, errGone

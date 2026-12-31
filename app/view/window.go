@@ -1,6 +1,7 @@
 package view
 
 import (
+	"cmp"
 	"fmt"
 
 	"github.com/egoist/mygo"
@@ -358,6 +359,9 @@ func (m *Model) asking() {
 			return
 		}
 		title := w.Title(q.Action.Name)
+		if q.Action.Do == desk.LearnAll || q.Action.Do == desk.ForgetAll {
+			title = w.Title(m.T.Net.Apps[string(cmp.Or(q.Action.App, desk.WeChat))])
+		}
 		width := float32(440)
 		if onPhone {
 			width = 340

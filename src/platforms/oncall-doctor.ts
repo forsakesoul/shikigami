@@ -30,7 +30,7 @@ const words: Record<Locale, {
     ready: "signed in", signin: "not signed in, or not any more", wechat: "Open the WeChat that on-call works with and sign in", unclear: "gives no answer just now", later: "Try again in a few minutes", approval: "waits for an admin to approve it", unused: "signed in, on-call does not use it", paused: "paused", nobody: "covers no chat", trial: "drafts only, nothing is sent",
     ai: (n) => "AI: " + n, noAi: "No AI that can write replies", getAi: "Install Claude Code or Codex and sign in to it", gone: "not found on this computer", aiSignin: "not signed in", key: "has no key: the variable that its settings name is not set", asleep: "is not running, or has no model", last: (w) => "The latest reply: " + w, fine: "Nothing found that keeps on-call from answering." },
   zh: { run: "运行：", ago: (s) => (s < 120 ? s + " 秒前" : s < 7200 ? Math.round(s / 60) + " 分钟前" : Math.round(s / 3600) + " 小时前"), never: "从来没有",
-    up: (w) => "值班在运行，上次查消息：" + w, down: "值班没有在运行，现在不会替你回", still: (w) => "值班开着，但读消息卡住了，上次查消息：" + w, itself: "十分钟没有进展，它会自己重启", starting: "值班刚启动，正在第一次查消息", learning: (a) => "学习也跟着暂停了：" + a,
+    up: (w) => "值班在运行，上次查消息：" + w, down: "值班没有在运行，现在不会替你回", still: (w) => "值班开着，但读消息卡住了，上次查消息：" + w, itself: "十分钟没有进展，它会自己重启", starting: "值班刚启动，正在第一次查消息", learning: (a) => "梳理也跟着暂停了：" + a,
     ready: "已登录", signin: "没有登录，或者登录过期了", wechat: "打开值班用的那个微信并登录", unclear: "现在问不到状态", later: "过几分钟再试", approval: "在等管理员批准", unused: "已登录，值班没有用它", paused: "已暂停", nobody: "没有接管任何聊天", trial: "只试写，不发出去",
     ai: (n) => "AI：" + n, noAi: "没有能写回复的 AI", getAi: "装好 Claude Code 或 Codex 并登录", gone: "这台电脑上没找到", aiSignin: "没有登录", key: "缺 key，它的设置里写的那个变量没有值", asleep: "没有在运行，或者没有模型", last: (w) => "最近一次写回复：" + w, fine: "没有发现会让值班不回的问题。" },
   ja: { run: "実行: ", ago: (s) => (s < 120 ? s + " 秒前" : s < 7200 ? Math.round(s / 60) + " 分前" : Math.round(s / 3600) + " 時間前"), never: "なし",
@@ -77,7 +77,7 @@ export function checkup(main: Desk, seen: Seen, l: Locale, env: NodeJS.ProcessEn
       : all((d) => d.trial()) ? { is: w.trial, run: on + "trial off" } : undefined;
     out.push(state ? { mark: "·", text: name + w.ready + sep + state.is, run: state.run } : { mark: "✓", text: name + w.ready });
   }
-  const studied = desks.filter((d) => paused(main, d) && (learning(main).on || friends(main).some((f) => appOf(f.key) === d.app && !f.auto) || (d.app === "wechat" && progress(main, now)?.on))).map((d) => APPS[d.app][l]);
+  const studied = desks.filter((d) => paused(main, d) && (learning(main).on || friends(main).some((f) => appOf(f.key) === d.app && !f.auto) || (d.app !== "lark" && progress(main, now, d.app)?.on))).map((d) => APPS[d.app][l]);
   if (studied.length > 0) out.push({ mark: "·", text: w.learning([...new Set(studied)].join(l === "zh" || l === "ja" ? "、" : ", ")), run: "shikigami oncall resume" });
   const none = desks.length === 0 && !seen.apps.some((a) => a.connected || a.state === "ready");
   out.push(aiLine(seen.ais, l, env, (seen.os ?? process.platform).startsWith("win32")));

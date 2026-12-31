@@ -3,6 +3,7 @@
 package view
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"reflect"
@@ -488,7 +489,7 @@ func (m *Model) fail(err error) {
 }
 
 func (m *Model) done(a desk.Action) {
-	if a.Do == desk.Learn && m.held(desk.Lark) || a.Do == desk.LearnAll && m.held(desk.WeChat) {
+	if a.Do == desk.Learn && m.held(desk.Lark) || a.Do == desk.LearnAll && m.held(cmp.Or(a.App, desk.WeChat)) {
 		m.say(ui.Toast{Title: m.heldText(), Action: m.T.ResumeAll, OnAction: m.goOn})
 		return
 	}

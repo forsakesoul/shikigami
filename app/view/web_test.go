@@ -75,46 +75,25 @@ func TestStudy(t *testing.T) {
 	}
 	b.click("名单")
 	b.click("林知夏")
-	b.has("从微信聊天里学习", "只读你们两个人的私聊")
-	b.click("从微信聊天里学习 林知夏")
+	b.has("读微信里的私聊", "只读你们两个人的私聊")
+	b.click("读微信里的私聊 林知夏")
 	b.click(b.m.T.AI.Use)
 	if !on("wechat:p1w") {
 		t.Error("not on")
 	}
 	b.click(b.m.T.Net.Sources)
-	b.has("资料从哪里来", "从聊天里学习", "全部学一次", "抖音评论")
-	b.click("全部学一次")
-	b.has("从全部微信聊天里学一次？", "每天最多问 20 次")
-	b.click("开始学习")
-	b.has("35 / 221 个聊天")
-	b.alter(func(s *desk.Snapshot) {
-		s.Net.Sweep = &desk.Sweep{On: true, People: 40, Learned: 12, None: 5, Since: "2026-09-06"}
-	})
-	b.has("学了 12 / 40，另有 5 人看过，没有可记的。这台 Mac 上最早的微信记录是 2026 年 9 月 6 日")
-	if dir := os.Getenv("SHOTS"); dir != "" {
-		if f, err := os.Create(dir + "/sweep.png"); err == nil {
-			_ = png.Encode(f, b.tt.Image())
-			_ = f.Close()
-		}
-	}
-	b.m.Do(desk.Action{Do: desk.StopAll})
+	b.has(b.m.T.Learn.Lead, "还没打开过", "现在只读你选的")
+	b.click("微信")
+	b.has("梳理微信里的聊天？", "每天最多问 20 次")
+	b.click("开始")
+	b.has("已读 35 个，共 221 个聊天", "大约还要 62 分钟", "正在读")
+	b.click("微信")
+	b.has("你关掉的，记下的还在")
+	b.m.Do(desk.Action{Do: desk.ForgetAll, App: desk.WeChat})
 	b.settle()
-	b.has("已停，学到的还在")
-	b.click(b.m.T.Forget)
-	b.has("忘掉从微信学到的？")
-	b.click("忘掉")
-	b.has("全部学一次")
-	b.alter(func(s *desk.Snapshot) {
-		s.WeChatReady = false
-		for i := range s.Net.People {
-			for j := range s.Net.People[i].Sides {
-				s.Net.People[i].Sides[j].Learn = nil
-			}
-		}
-	})
-	if b.tt.HasText("全部学一次") {
-		t.Error("offered without WeChat")
-	}
+	b.has("清掉从微信读到的？")
+	b.click("清掉")
+	b.has("还没打开过")
 }
 
 func TestWrittenBy(t *testing.T) {
@@ -137,17 +116,11 @@ func TestWrittenBy(t *testing.T) {
 	if b.m.Page() != pagePeople {
 		t.Fatal(b.m.Page())
 	}
-	b.has("从微信聊天里学习") // the card is open
+	b.has("读微信里的私聊") // the card is open
 	b.m.page.Set(pageHome)
 	b.settle()
 	b.click("按这个重写")
 	if len(b.m.snap.Peek().Asks) != 5 {
 		t.Error("still waits")
 	}
-}
-
-func TestProgress(t *testing.T) {
-	b := open(t, demo.Normal, pagePeople)
-	b.alter(func(s *desk.Snapshot) { s.Learning = desk.Learning{On: true, Done: 3, Total: 20} })
-	b.has("已认识", "正在读聊天 3/20")
 }

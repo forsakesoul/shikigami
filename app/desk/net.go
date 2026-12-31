@@ -20,8 +20,11 @@ type Net struct {
 	Back  time.Time
 	Whole bool
 	Web   Web
-	// Sweep is how far the learning from all of WeChat is. Nil: never begun.
-	Sweep *Sweep
+	// Readings is how far the reading of the chats is, one for each app that is
+	// connected.
+	Readings []Reading
+	// Doubts are the few guesses worth a question.
+	Doubts []Doubt
 	// Faces are the files with people's pictures, by the key of an account,
 	// "me", or "chat:" and the ID of a group.
 	Faces map[string]string
@@ -159,15 +162,31 @@ type Study struct {
 	Last time.Time
 }
 
-// Sweep: the chats are counted first, then the AI reads about so many People.
-type Sweep struct {
-	On bool
-	// Counted is how many chats of how many, while that goes on.
-	Counted []int
-	// Of the People something was Learned about these, and about None nothing.
-	People, Learned, None int
-	Since                 string // the day of the oldest message, like 2026-12-28
-	Why                   string // it stands still: paused, busy, records, unread, account or today
+// Reading is how far the reading of the chats of one app is.
+type Reading struct {
+	App App
+	On  bool
+	// Named is how many were picked one by one. They are read also while it is off.
+	Named int
+	// State is read, wait, done or off.
+	State string
+	// Why it waits: busy, records, unread or today. Why it is off: never, closed
+	// by the user, paused, account, or a key of Net.Troubles.
+	Why  string
+	Next time.Time // when it goes on, if that is known
+	// Done of Total: Of chats, or of people. Total 0: not known yet.
+	Done, Total int
+	Of          string
+	Minutes     int // about so long still; 0 is not known
+	Known       int // about so many people something is known
+	Last        time.Time
+}
+
+// Doubt asks whether the one with the Key reports to the Boss. Split: it was
+// also read another way.
+type Doubt struct {
+	Key, Name, Boss, BossName string
+	Split                     bool
 }
 
 // Part is one thing noted: title, team, boss, city, office, near, tone, care,
@@ -235,6 +254,8 @@ const (
 	// NoteMark sets Marks: Tag is all, people (ID: an account) or chats (ID: the
 	// chat), Text on, off or, for as set for all, empty.
 	NoteMark Verb = "pp-mark"
+	// NoteSkip answers a Doubt with not knowing either: ID and Person, the boss.
+	NoteSkip Verb = "pp-skip"
 	// NoteHeir tells who has now what somebody had who left: ID are the duties,
 	// Person who has them. Without one nobody needs to.
 	NoteHeir Verb = "pp-heir"
