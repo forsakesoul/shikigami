@@ -6,6 +6,11 @@
       "class": "IslandPlugin",
       "frameworks": ["ActivityKit"],
       "infoPlist": { "NSSupportsLiveActivities": true }
+    },
+    "android": {
+      "sources": ["android/*.kt"],
+      "class": "IslandPlugin",
+      "permissions": ["POST_NOTIFICATIONS"]
     }
   }
 }
