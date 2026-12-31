@@ -241,10 +241,14 @@ export class WechatApi implements DeskApi {
     await Promise.all([work(), work(), work(), work()]);
     return out.filter((t) => t !== null);
   }
+  private looking = new Map<string, Promise<Record<string, unknown>[]>>();
   /** By name in the whole address book: display name, remark, nickname or ID. */
   async search(scope: Target["scope"], query: string): Promise<Hit[]> {
     // So that a query is never read as an option.
-    const rows = await this.rows("contacts", "--query=" + query, "-n", "50"), q = query.trim().toLowerCase();
+    // People and groups come in one answer, so a search for both asks once.
+    const asked = this.looking.get(query) ?? this.rows("contacts", "--query=" + query, "-n", "50").finally(() => this.looking.delete(query));
+    this.looking.set(query, asked);
+    const rows = await asked, q = query.trim().toLowerCase();
     return rows.flatMap((x) => this.target(scope, x.username, x.display_name).map((t) => {
       const by = [x.remark, x.nick_name, x.alias].find((n): n is string => typeof n === "string" && n.toLowerCase().includes(q));
       return { ...t, ...(t.name.toLowerCase().includes(q) || by === undefined ? {} : { match: by.slice(0, 40) }) };

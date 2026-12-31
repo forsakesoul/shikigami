@@ -540,6 +540,22 @@ type Spoken struct {
 	ID, From, Said, State string
 	At                    time.Time
 	Parts                 []Outcome
+	// Steps are what is done for it, as it goes on, and Took is how many
+	// milliseconds there were from the sentence to the last answer.
+	Steps []Stage
+	Took  int
+}
+
+// Stage is one of them: queue, read, find, matter or help. A name is as the
+// user typed it.
+type Stage struct {
+	Do   string
+	App  App
+	Name string
+	N    int // read: how many things were asked for
+	At   time.Time
+	Ms   *int // how long it took, nil while it is under way
+	Late bool // it did not come to an end
 }
 
 // Outcome is one thing that came of it: what Kind says of Act, which are in
@@ -562,7 +578,9 @@ type Outcome struct {
 	Until     time.Time
 	Text      string // an answer in words
 	Rows      []Row
-	Day, Ref  string // today, yesterday or week, and the report to open
+	Day, Ref  string   // today, yesterday or week, and the report to open
+	Of        []string // of several things in one sentence, the user's words for those that this answers
+	Page      string   // where the app does what the assistant cannot
 }
 
 // Cards are the kinds of an Outcome that this app can show. It says so in its
@@ -729,11 +747,12 @@ const (
 	// Say tells the assistant Text, under an ID that the app makes up: the same
 	// one twice is done once. The others press a button of what it showed, with
 	// the ID "<sentence>:<part>"; SayPick has the number of the row, from 1, in Text.
-	Say     Verb = "tk-say"
-	SayPick Verb = "tk-pick"
-	SayYes  Verb = "tk-yes"
-	SayNo   Verb = "tk-no"
-	SayUndo Verb = "tk-undo"
+	Say      Verb = "tk-say"
+	SayPick  Verb = "tk-pick"
+	SayYes   Verb = "tk-yes"
+	SayNo    Verb = "tk-no"
+	SayUndo  Verb = "tk-undo"
+	SayAgain Verb = "tk-again" // look once more where an app did not answer
 
 	AddTag   Verb = "tag"
 	SetRule  Verb = "rule"

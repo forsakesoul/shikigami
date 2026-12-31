@@ -36,6 +36,7 @@ import { leaveAct, leavePage } from "./leave-app.ts";
 import { answerAsking, askingChats, dropAsking } from "./asked-of-me.ts";
 import { answersNow, answerView, askAnswer, dropAnswer, goAnswer, pressAnswer, shutFor, UNDO_MS, undoAnswer } from "../answer.ts";
 import { dropWaiting, waitingView, wantWaiting } from "../waiting.ts";
+import { like } from "../named.ts";
 import { MAX_SAID, press, say as sayTo, talkView, type Press } from "../talk.ts";
 import { LETTERS } from "../../choices.ts";
 import { Phones, sessionAsks } from "./oncall-phone.ts";
@@ -112,7 +113,7 @@ const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "ho
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "fu-move", "fu-skip", "fu-cancel", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
   "fd-cover", "fd-uncover", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-heard", "all-learn", "all-stop", "all-forget", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "bk-back", "bk-save", "bk-open", "pa-on", "pa-off", "wx-seen", "tr-open", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "tk-say", "tk-pick", "tk-yes", "tk-no", "tk-undo"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-heard", "all-learn", "all-stop", "all-forget", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "bk-back", "bk-save", "bk-open", "pa-on", "pa-off", "wx-seen", "tr-open", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "tk-say", "tk-pick", "tk-yes", "tk-no", "tk-undo", "tk-again"] as const;
 type Standing = { app: string; state: string; how?: string };
 type Standings = Standing[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
@@ -422,7 +423,7 @@ export class AppSession {
       if (typeof m !== "object" || m === null) throw new Refused("unknown");
       id = typeof m.id === "number" || typeof m.id === "string" ? m.id : null;
       switch (m.do) {
-        case "hello": this.withPeople = m.people === true; return { id, ok: await this.hello(m.protocol, m.locale, m.apps) };
+        case "hello": this.withPeople = m.people === true; return { id, ok: await this.hello(m.protocol, m.locale, m.apps, m.cards) };
         case "join": return { id, ok: await this.join(m) };
         case "find": return { id, ok: { items: await this.find(chatApp(m.app), m.scope === "group" ? "group" : "person", text(m.query)) } };
         case "folk": return { id, ok: await this.folk(chatApp(m.app), text(m.query)) };
@@ -467,9 +468,10 @@ export class AppSession {
   }
 
   /** Said again when the app changes its language. */
-  async hello(protocol: unknown, locale?: unknown, apps?: unknown) {
+  async hello(protocol: unknown, locale?: unknown, apps?: unknown, cards?: unknown) {
     if (protocol !== PROTOCOL) throw new Refused("protocol", "This is protocol " + PROTOCOL);
     if (typeof locale === "string" && Object.hasOwn(copy, locale)) this.locale = locale as Locale;
+    this.cards = Array.isArray(cards) ? cards.filter((c): c is string => typeof c === "string") : undefined;
     this.knows = Array.isArray(apps) ? apps.filter((a): a is string => typeof a === "string") : KNOWN;
     const may = await this.deps.mayAct();
     return { protocol: PROTOCOL, version, can: [...LOOKING, ...(may ? ACTING : [])] };
@@ -482,6 +484,8 @@ export class AppSession {
     return next;
   }
 
+  /** The kinds of cards of the assistant that the app can show. One before 0.36 does not say. */
+  cards: readonly string[] | undefined;
   private knows = KNOWN;
   private readonly shows = (d: Desk): boolean => this.knows.includes(d.app);
   /** A key is taken only from the app's own window, and shows up in no answer. */
@@ -1402,6 +1406,36 @@ export class AppSession {
     for (const k of [...this.met.keys()].slice(0, -1_000)) this.met.delete(k);
     return { items: out, in: desks[0]!.book() };
   }
+  /** Chats by a name, for a question about them: also those that a session follows or that are covered, which find() leaves out.
+   * The app's own search comes first, and its list of chats only when that has nothing. WeChat's address book has every group and
+   * everybody in it, and its list takes much longer: what is not in the one is not looked for in the other. */
+  async seek(app: Desk["app"], query: string): Promise<{ id: string; name: string; app: Desk["app"]; state: string }[]> {
+    const got = await Promise.allSettled(this.desks.filter((x) => x.app === app).map((d) => this.seekIn(d, query.trim()))), found = got.flatMap((g) => (g.status === "fulfilled" ? g.value : [])), failed = got.find((g) => g.status === "rejected");
+    if (found.length === 0 && failed) throw (failed as PromiseRejectedResult).reason;
+    return found;
+  }
+  private async seekIn(d: Desk, query: string) {
+    const now = this.deps.now(), scopes = ["person", "group"] as const, tried = await Promise.allSettled(scopes.map((s) => d.search(s, query))), out = new Map<string, Target>();
+    const keep = (scope: Target["scope"], items: Target[]) => { if (items.length > 0) this.found.set(d.ref + " " + scope + " " + query.toLowerCase(), { at: now, items }); for (const t of items) out.set(t.chat, t); };
+    tried.forEach((t, i) => { if (t.status === "fulfilled") keep(scopes[i]!, t.value); });
+    if (out.size === 0 && (d.app !== "wechat" || tried.some((t) => t.status === "rejected"))) await Promise.all(scopes.map(async (scope, i) => {
+      const could = tried[i]!.status === "fulfilled";
+      for (let page = 0, token: string | undefined; page === 0 || (token !== undefined && page < PAGES && !could); page++) {
+        const more = await d.candidates(scope, token, true), hits = like(more.items, query, (t) => [t.name]);
+        keep(scope, hits);
+        token = more.token;
+        if (hits.length > 0) return;
+        // It was neither searched nor read to its end.
+        if (!could && (d !== this.desk || (token !== undefined && page === PAGES - 1))) throw (tried[i] as PromiseRejectedResult).reason;
+      }
+    }));
+    const p = d.plan(), taken = new Set(d.status().coverage.separate.map((x) => x.chat));
+    return [...out.values()].slice(0, SHOWN).map((t) => {
+      if (taken.has(t.chat)) this.names.set(t.chat, t.name);
+      const on = p.targets[t.chat] !== undefined || (p.allSince > 0 && (d === this.desk || t.scope === "person"));
+      return { id: t.chat, name: t.name, app: d.app, state: on && !p.excluded.includes(t.chat) && !taken.has(t.chat) ? "covered" : "off" };
+    });
+  }
   private async findIn(d: Desk, scope: Target["scope"], query: string) {
     const app = d.app, key = d.ref + " " + scope, now = this.deps.now(), wanted = query.trim().toLowerCase(), old = this.found.get(key);
     if (old === undefined || now - old.at > FOUND_MS) {
@@ -1754,7 +1788,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   s.changed = push;
   let talked = "", saidAt = 0;
   const tell = () => {
-    const talk = talkView(desk, Date.now(), !s.withPeople), next = JSON.stringify(talk);
+    const talk = talkView(desk, Date.now(), !s.withPeople, s.cards, localeOf(desk.get("locale"))), next = JSON.stringify(talk);
     saidAt = Date.now();
     if (!greeted || next === talked) return;
     talked = next;

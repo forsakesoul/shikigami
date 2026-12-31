@@ -50,8 +50,8 @@ test("thanks need no answer, but do not answer the question before them", () => 
   hear(desk, [said("对了，几点开会？", NOW - 4 * MIN), said("谢谢", NOW - 3 * MIN)]);
   expect(open()).toEqual(["对了，几点开会？"]);
   expect(view()[0]!.from).toBe(NOW - 4 * MIN);
-  for (const x of ["收到", "OK", "ok 👍", "Thanks a lot!", "got it, thanks", "ありがとうございます。", "了解です", "vale, gracias", "[OK]", "👍"]) expect([x, onlyThanks("text", x)]).toEqual([x, true]);
-  for (const x of ["好的吗？", "收到了吗", "ok?", "谢谢，另外发票呢", "Thanks, and the invoice?", "了解ですか？", "vale, ¿y mañana?", "", "行程发我一下", "?"]) expect([x, onlyThanks("text", x)]).toEqual([x, false]);
+  for (const x of ["收到", "OK", "ok 👍", "Thanks a lot!", "got it, thanks", "ありがとうございます。", "了解です", "vale, gracias", "[OK]", "👍", "理解了", "可以了,谢谢", "好的好的", "没问题", "嗯嗯，小林在查了", "我在看了", "@Lin 收到", "sounds good", "I'm on it"]) expect([x, onlyThanks("text", x)]).toEqual([x, true]);
+  for (const x of ["好的吗？", "收到了吗", "ok?", "谢谢，另外发票呢", "Thanks, and the invoice?", "了解ですか？", "vale, ¿y mañana?", "", "行程发我一下", "?", "嗯嗯，小林在查吗", "老板在看了", "你在处理了吗", "好的，那报价单什么时候能给我", "可以了，再加一行标题", "他在问了", "在查了，你先把账号发我"]) expect([x, onlyThanks("text", x)]).toEqual([x, false]);
   expect([onlyThanks("sticker", ""), onlyThanks("image", "[image]")]).toEqual([true, false]);
 });
 
