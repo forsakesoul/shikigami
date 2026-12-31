@@ -59,8 +59,10 @@
 **Mac**（macOS 13 以上），在终端里运行：
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh
+curl -fsSL https://shikigami.leeguoo.com/install.sh | sh
 ```
+
+这个网址打不开时，用 GitHub 上的同一个脚本：`curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh`
 
 1. 装完「式神」会自己打开，点**开始**，连上一个聊天软件。
 2. 选一个测试聊天，请人发条消息，看看它写的草稿。
@@ -69,16 +71,20 @@ curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.s
 **Windows**（x64，试用版），在 PowerShell 里运行：
 
 ```powershell
-irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | iex
+irm https://shikigami.leeguoo.com/install.ps1 | iex
 ```
+
+这个网址打不开时，用 GitHub 上的同一个脚本：`irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | iex`
 
 装完重新打开终端，运行 `shikigami oncall install`，没有飞书就运行 `shikigami oncall prepare`。Windows 上主要用命令操作，微信和 WhatsApp 还接不了。[Windows 上能用什么](docs/oncall.zh-CN.md#windows)
 
 **Linux**（试用版）：
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh
+curl -fsSL https://shikigami.leeguoo.com/install.sh | sh
 ```
+
+这个网址打不开时，用 GitHub 上的同一个脚本：`curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh`
 
 [在 Linux 上设置](docs/oncall.zh-CN.md#linux) · [用 Homebrew 安装](docs/oncall.zh-CN.md#用-homebrew-安装)
 
@@ -90,7 +96,7 @@ curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.s
   </tr>
   <tr>
     <td width="50%" valign="top"><strong>待办和进度</strong><br>等你定的、在办的、别人回了的，都在一处<br><br><img src="site/assets/board.zh.webp" width="100%" alt="总览：在办的三件事，各自到了哪一步"></td>
-    <td width="50%" valign="top"><strong>日报</strong><br>它今天替你办了什么，发了多少条<br><br><img src="site/assets/daily.zh.webp" width="100%" alt="日报页：一天的摘要和数字"></td>
+    <td width="50%" valign="top"><strong>日报</strong><br>一天或一周做成了哪些事，每件一句话<br><br><img src="site/assets/daily.zh.webp" width="100%" alt="日报页：按项目写当天做成的事"></td>
   </tr>
 </table>
 

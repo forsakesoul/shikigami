@@ -49,4 +49,12 @@ The same Worker takes them at `/site` and puts them into a table of their own. `
 Sums of a period: `TOTALS` in `site.ts`, and `summary()` makes the funnel, the parts and the rates of it. Each day: `DAILY`. New installations of
 the app come from the download count of the releases. They cannot be matched with visits, so that rate only compares two totals.
 
-A visit costs one request and one written row, as a report does, and shares the same limits.
+# The installers
+
+`shikigami.leeguoo.com/install.sh` and `/install.ps1` lead to the scripts on GitHub. The website's Worker (`../site/worker.ts`) adds one to
+`fetch:sh` or `fetch:ps1` of the day, in the same table as the visits. Not counted: programs that say they only look, such as search engines and
+previews of a link, and more than 20 a minute from one address. The address is compared in memory as above and not stored.
+
+This counts fetches, not computers: a second try counts again. Updates, Homebrew and whoever uses the address on GitHub do not come by here.
+
+A visit or a fetch costs one request and one written row, as a report does, and shares the same limits.

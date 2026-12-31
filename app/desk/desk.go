@@ -225,6 +225,8 @@ type Thread struct {
 	Waits bool
 	// Denied is what it says it wants to do, when the AI's own check stopped it.
 	Denied string
+	// Asks is what it said it needs from the user when it ended its turn.
+	Asks string
 	// Background: its turn is over, and a command of it still runs.
 	Background bool
 	// Listening: it is put away, and a message opens it. The service calls such
@@ -441,9 +443,12 @@ type Snapshot struct {
 	// chats or done. Empty for everybody who did not start in this app.
 	First string
 
-	Asks     []Ask
-	Runs     []PluginRun // agreed to in the last day; none on a phone
-	Blocked  []Halted
+	Asks    []Ask
+	Runs    []PluginRun // agreed to in the last day; none on a phone
+	Blocked []Halted
+	// Awaits are open sessions that said they wait for the user, with what they
+	// need. They go away once the user writes in their tab.
+	Awaits   []Halted
 	Board    []Pending
 	Chats    []Chat
 	Contacts []Contact
@@ -544,19 +549,35 @@ type Outcome struct {
 	Things    []Whom
 	Total     int    // of a list that shows only its beginning
 	Name      string // what the user called it
-	Apps      []App  // everybody there is covered
+	Apps      []App  // everybody there is covered, or what a question was about
+	Silent    []App  // did not answer
 	Paused    bool
 	Why       string
 	Detail    string
 	State     string // of a question: open, yes, no or late
 	Pick      int    // from 1
 	Undo      string // can, done or moved
+	Trial     bool   // only drafts
+	Is, By    string // how it stands, and which session or team that is with
+	Until     time.Time
+	Text      string // an answer in words
+	Rows      []Row
+	Day, Ref  string // today, yesterday or week, and the report to open
+}
+
+// Row is a line of an answer. Kind and Ref are what it is from: a matter, date,
+// session, or a place in the docs.
+type Row struct {
+	Kind, Ref, Title, Line, State string
+	App                           App
+	At                            time.Time
 }
 
 type Whom struct {
 	ID   string
 	App  App
 	Name string
+	Is   string // covered or off, in a list to pick from
 }
 
 // Shift is an account of the user, and whether it is answered for. Who is the

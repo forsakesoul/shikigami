@@ -5,16 +5,25 @@ import type { Refusal } from "../confined.ts";
 import type { Desk } from "./lark/oncall.ts";
 
 export type Act = "hold" | "cover" | "pause" | "resume" | "skip";
-export interface Thing { id: string; app: ChatApp; name: string }
+/** What can be asked about one of several. */
+export type Look = "covered" | "person";
+export type Day = "today" | "yesterday" | "week";
+export interface Thing { id: string; app: ChatApp; name: string; /** In a list to pick from: covered or off. */ is?: string }
+/** A line of an answer, and what it is taken from. A phone is not told where to find it. */
+export interface Row { kind?: "matter" | "date" | "session" | "docs"; ref?: string; title: string; line?: string; app?: ChatApp; at?: string; state?: string }
 /** One card. It has no words of its own: the app has them, in the language it shows.
  * waiting, covered: a list. did: it is done. ask: it needs a yes. pick: which one is meant. nobody: no such name.
  * already: nothing to do. failed: it did not work. unclear: not understood, and why. page: that is done on its own page.
- * later: it has a time, a condition or an exception, which cannot be done yet. Nothing was changed. */
+ * later: it has a time, a condition or an exception, which cannot be done yet. Nothing was changed.
+ * state, app: how it stands with one chat, or one app. person: who that is. day: what was done. due: what is asked when.
+ * matter, help: text is by an AI, from the rows. which: about whom? missing: nothing by that name, and where that was looked for. */
 export interface Part {
-  kind: "waiting" | "covered" | "did" | "ask" | "pick" | "nobody" | "already" | "failed" | "unclear" | "page" | "later";
-  act?: Act; things?: Thing[]; /** Of a list that shows only its beginning. */ total?: number; /** What the user called it. */ name?: string;
-  /** Apps in which everybody is covered. */ apps?: ChatApp[]; paused?: true;
-  why?: Refusal | "gone" | "failed"; detail?: string;
+  kind: "waiting" | "covered" | "did" | "ask" | "pick" | "nobody" | "already" | "failed" | "unclear" | "page" | "later" | "state" | "app" | "person" | "day" | "due" | "matter" | "help" | "which" | "missing";
+  act?: Act | Look | "matter" | "help"; things?: Thing[]; /** Of a list that shows only its beginning. */ total?: number; /** What the user called it. */ name?: string;
+  /** Apps in which everybody is covered; of an answer, those it is about. */ apps?: ChatApp[]; /** Those that did not answer. */ silent?: ChatApp[]; paused?: true; /** Only drafts. */ trial?: true;
+  why?: Refusal | "gone" | "failed" | "signin" | "trouble" | "early" | "weak"; detail?: string;
+  /** Of state: covered, session, yours, stuck, held or off. Of app: unlinked, none, some or all. Of person: left. */ is?: string;
+  /** The session that answers, or somebody's team. */ by?: string; until?: string; text?: string; rows?: Row[]; day?: Day; /** Of a day: which one to open. */ ref?: string;
   /** Of ask and pick. late: the user took too long. */
   state?: "open" | "yes" | "no" | "late"; /** Which one was picked, from 1. */ pick?: number;
   /** moved: something else was done with it since. */
@@ -29,8 +38,10 @@ const KEY = "talk:", USED = "talk-used", DAY = 86_400_000, KEEP_MS = 7 * DAY, KE
 export const ANSWER_MS = 120_000;
 export const MAX_SAID = 1_000;
 
+/** Nothing is agreed to with these: they stay open. */
+const asks = (p: Part): boolean => p.kind === "state" || (p.kind === "pick" && (p.act === "covered" || p.act === "person"));
 const current = (e: Entry, now: number): Entry => {
-  const parts = now - e.since > ANSWER_MS ? e.parts.map((p) => (p.state === "open" ? { ...p, state: "late" as const } : p)) : e.parts;
+  const parts = now - e.since > ANSWER_MS ? e.parts.map((p) => (p.state === "open" && !asks(p) ? { ...p, state: "late" as const } : p)) : e.parts;
   if ((e.state !== "asked" || now - e.since <= ASKED_MS) && (e.state !== "working" || now - e.since <= WORK_MS)) return { ...e, parts };
   return { ...e, parts, state: e.press ? "done" : "lost", press: undefined };
 };
@@ -63,7 +74,9 @@ export function say(desk: Desk, id: string, said: string, from: Entry["from"], n
 }
 /** Whether a button of a card still does something. */
 export const pressable = (p: Part | undefined, x: Press): boolean =>
-  x.do === "undo" ? p?.undo === "can" : p?.state === "open" && (x.do === "pick" ? p.kind === "pick" && !!p.things?.[(x.n ?? 0) - 1] : x.do === "no" || p.kind === "ask");
+  x.do === "undo" ? p?.undo === "can" : p?.state === "open" && (x.do === "pick" ? p.kind === "pick" && !!p.things?.[(x.n ?? 0) - 1] : x.do === "no" || p.kind === "ask" || p.kind === "state");
 export const press = (desk: Desk, id: string, x: Press, now: number): boolean => change(desk, id, "done", now, (e) => (pressable(e.parts[x.part], x) ? { state: "asked", press: x } : undefined));
-/** What the app gets. */
-export const talkView = (desk: Desk, now: number) => ({ ...(desk.get<string[] | null>(USED)?.length ? { used: desk.get<string[]>(USED)! } : {}), entries: entries(desk, now).map(({ since: _, press: _p, at, parts, ...e }) => ({ ...e, at: new Date(at).toISOString(), parts: parts.map(({ fresh: _f, ...p }) => p) })) });
+/** On a phone a matter has the sentence or two of the answer, and the name of what that is from. */
+const row = (r: Row): Row => (r.kind === "matter" || r.kind === "date" || r.kind === "session" ? { kind: r.kind, title: r.kind === "session" ? "" : r.title, ...(r.at ? { at: r.at } : {}) } : r);
+/** What the app gets. far: a phone, which hears of a session only that it was one. */
+export const talkView = (desk: Desk, now: number, far = false) => ({ ...(desk.get<string[] | null>(USED)?.length ? { used: desk.get<string[]>(USED)! } : {}), entries: entries(desk, now).map(({ since: _, press: _p, at, parts, ...e }) => ({ ...e, at: new Date(at).toISOString(), parts: parts.map(({ fresh: _f, ...p }) => (far && p.rows ? { ...p, rows: p.rows.map(row) } : p)) })) });

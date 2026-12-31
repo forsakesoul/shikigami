@@ -271,7 +271,7 @@ func (m *Model) Start() {
 			case pageSessions:
 				m.remember(0)
 			case pageDaily:
-				m.readDay(m.day.Peek().Day)
+				m.again()
 			case pageMemory:
 				if x := m.memo.Peek(); x.Open != "" || x.Found == "" && !x.Answering {
 					m.readMemory()

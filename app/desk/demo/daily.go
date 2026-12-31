@@ -10,10 +10,10 @@ import (
 	"github.com/leeguooooo/shikigami/app/desk"
 )
 
-// report is what a made-up day says: ten matters with how they ended, the
-// headline, and the texts of the requests.
+// report is what a made-up day says: ten matters with what each is about and
+// how it ended, the headline, and the texts of the requests.
 type report struct {
-	matters  [10][2]string
+	matters  [10][3]string
 	headline string
 	// yes and which are what the user decided, blue what they said to which.
 	yes, which, blue, live string
@@ -23,68 +23,68 @@ type report struct {
 
 var reports = map[string]report{
 	"zh-Hans": {
-		matters: [10][2]string{
-			{"八月流水少的 3 笔查清了", "两笔是漏推，已经补上。一笔要供应商给单号"},
-			{"导出接口改成每页 50 条", "按对方说的改了，测试环境可以试"},
-			{"月报的截止时间", "推到周三"},
-			{"登录页在旧手机上点不动", "修好了，对方确认过"},
-			{"登录改造上线", "15:20 发完，没有报错"},
-			{"新首页配图", "定了蓝色那张"},
-			{"第 3 笔流水的单号", "找供应商要单号，等回话"},
-			{"修复时区错误", "改完了，测试都过"},
-			{"图片压缩选型", "比了三种，结论写在会话里"},
-			{"周末爬山的集合时间", "定在周六 8 点，北门"},
+		matters: [10][3]string{
+			{"八月流水少的 3 笔查清了", "对账", "八月流水少的 3 笔查清了：2 笔是漏推，已经补上，1 笔要供应商给单号"},
+			{"导出接口改成每页 50 条", "导出", "导出接口每页从 200 条改成 50 条，大表不再超时"},
+			{"月报的截止时间", "月报", "月报的截止时间推到周三"},
+			{"登录页在旧手机上点不动", "登录", "旧手机上登录按钮点不动，修好了，对方确认过"},
+			{"登录改造上线", "登录", "所有人都换到新的登录页，15:20 发完，没有报错"},
+			{"新首页配图", "首页", "新首页的配图定了蓝色那张"},
+			{"第 3 笔流水的单号", "对账", "第 3 笔流水还差单号，已经找供应商要"},
+			{"修复时区错误", "日历", "跨时区的日程差一天，修好了，夏令时也对"},
+			{"图片压缩选型", "图片", "图片压缩比了三种，选了体积小 40% 的那种"},
+			{"周末爬山的集合时间", "", "周六 8 点在北门集合"},
 		},
 		headline: "登录改造上线了，对账还差 1 笔在等供应商给单号",
 		yes:      "把登录改造发到生产", which: "新首页用哪张配图", blue: "蓝色", live: "星图 v1.8.2 发到生产",
 		alone: [2][2]string{{"把旧的导出任务停掉", "在任务列表里点恢复"}, {"测试环境换成新配置", "换回昨天的那份备份"}},
 	},
 	"en": {
-		matters: [10][2]string{
-			{"The 3 missing payments", "Two were skipped and are in now. One needs a number from the supplier"},
-			{"Export with 50 rows a page", "Changed as asked, ready to try in the test environment"},
-			{"Due date of the monthly report", "Moved to Wednesday"},
-			{"Sign-in page stuck on old phones", "Fixed and confirmed"},
-			{"New sign-in went live", "Out at 15:20, no errors"},
-			{"Pictures for the new home page", "The blue one it is"},
-			{"Number of the third payment", "Asked the supplier, no answer yet"},
-			{"Time zone bug", "Fixed, all tests pass"},
-			{"Choosing an image compressor", "Compared three, the result is in the session"},
-			{"Where to meet for the hike", "Saturday at 8, north gate"},
+		matters: [10][3]string{
+			{"The 3 missing payments", "Payments", "The 3 missing payments are explained: 2 were skipped and are in now, 1 needs a number from the supplier"},
+			{"Export with 50 rows a page", "Export", "The export gives 50 rows a page instead of 200, so large tables no longer time out"},
+			{"Due date of the monthly report", "Monthly report", "The monthly report is due on Wednesday now"},
+			{"Sign-in page stuck on old phones", "Sign-in", "The sign-in button works on old phones again, which was confirmed"},
+			{"New sign-in went live", "Sign-in", "Everybody has the new sign-in page since 15:20, without errors"},
+			{"Pictures for the new home page", "Home page", "The new home page gets the blue picture"},
+			{"Number of the third payment", "Payments", "The third payment still lacks its number, and the supplier was asked for it"},
+			{"Time zone bug", "Calendar", "Events across time zones are no longer a day off, also in summer time"},
+			{"Choosing an image compressor", "Pictures", "Of three image compressors the one with 40% smaller files was chosen"},
+			{"Where to meet for the hike", "", "Saturday at 8, north gate"},
 		},
 		headline: "The new sign-in is live; one payment waits for the supplier",
 		yes:      "Release the new sign-in to production", which: "Which picture for the home page", blue: "the blue one", live: "Release Starmap v1.8.2 to production",
 		alone: [2][2]string{{"Paused the old export job", "Resume it in the job list"}, {"Gave the test environment the new settings", "Put back yesterday's copy"}},
 	},
 	"ja": {
-		matters: [10][2]string{
-			{"足りない入金 3 件を確認", "2 件は送信漏れで登録済み。1 件は取引先の番号待ち"},
-			{"エクスポートを 1 ページ 50 件に", "依頼どおり変更し、テスト環境で試せます"},
-			{"月次レポートの締め切り", "水曜に延期"},
-			{"古いスマホでログインできない", "修正し、確認してもらいました"},
-			{"新しいログイン画面を公開", "15:20 に完了、エラーなし"},
-			{"新トップページの画像", "青いほうに決まりました"},
-			{"3 件目の入金番号", "取引先に問い合わせ中"},
-			{"タイムゾーンの不具合", "直して、テストも通りました"},
-			{"画像圧縮の比較", "3 種類を比べ、結果はセッションに"},
-			{"週末ハイキングの集合", "土曜 8 時、北門"},
+		matters: [10][3]string{
+			{"足りない入金 3 件を確認", "入金確認", "足りない入金 3 件の原因が判明。2 件は送信漏れで登録済み、1 件は取引先の番号が必要"},
+			{"エクスポートを 1 ページ 50 件に", "エクスポート", "エクスポートを 1 ページ 200 件から 50 件に変更し、大きな表でも時間切れにならない"},
+			{"月次レポートの締め切り", "月次レポート", "月次レポートの締め切りを水曜に延期"},
+			{"古いスマホでログインできない", "ログイン", "古いスマホでも押せるようにログインボタンを修正し、確認してもらいました"},
+			{"新しいログイン画面を公開", "ログイン", "全員が新しいログイン画面に切り替わり、15:20 に完了、エラーなし"},
+			{"新トップページの画像", "トップページ", "新トップページの画像は青いほうに決定"},
+			{"3 件目の入金番号", "入金確認", "3 件目の入金は番号がまだなく、取引先に問い合わせ中"},
+			{"タイムゾーンの不具合", "カレンダー", "時差のある予定が 1 日ずれる不具合を修正し、夏時間も正しく表示"},
+			{"画像圧縮の比較", "画像", "画像圧縮を 3 種類比べ、40% 小さくなるものを採用"},
+			{"週末ハイキングの集合", "", "土曜 8 時に北門集合"},
 		},
 		headline: "新しいログイン画面を公開。入金 1 件は取引先の返事待ち",
 		yes:      "新しいログイン画面を本番へ出す", which: "トップページの画像はどちらか", blue: "青いほう", live: "スターマップ v1.8.2 を本番へ出す",
 		alone: [2][2]string{{"古いエクスポート処理を停止", "ジョブ一覧で再開"}, {"テスト環境を新しい設定に変更", "昨日のバックアップに戻す"}},
 	},
 	"es": {
-		matters: [10][2]string{
-			{"Los 3 pagos que faltaban", "Dos se habían saltado y ya están. Uno espera un número del proveedor"},
-			{"Exportar con 50 filas por página", "Cambiado como pidió, listo para probar"},
-			{"Fecha del informe mensual", "Pasa al miércoles"},
-			{"El acceso fallaba en móviles viejos", "Arreglado y confirmado"},
-			{"El nuevo acceso está en marcha", "Salió a las 15:20, sin errores"},
-			{"Imágenes de la nueva portada", "Se queda la azul"},
-			{"Número del tercer pago", "Preguntado al proveedor, sin respuesta"},
-			{"Error de zona horaria", "Arreglado, pasan todas las pruebas"},
-			{"Elegir un compresor de imágenes", "Comparados tres; el resultado está en la sesión"},
-			{"Punto de encuentro de la excursión", "Sábado a las 8, puerta norte"},
+		matters: [10][3]string{
+			{"Los 3 pagos que faltaban", "Pagos", "Aclarados los 3 pagos que faltaban: 2 se habían saltado y ya están, 1 espera un número del proveedor"},
+			{"Exportar con 50 filas por página", "Exportación", "La exportación da 50 filas por página en vez de 200 y las tablas grandes ya no se cortan"},
+			{"Fecha del informe mensual", "Informe mensual", "El informe mensual se entrega ahora el miércoles"},
+			{"El acceso fallaba en móviles viejos", "Acceso", "El botón de acceso vuelve a funcionar en móviles viejos, y está confirmado"},
+			{"El nuevo acceso está en marcha", "Acceso", "Todos tienen la nueva página de acceso desde las 15:20, sin errores"},
+			{"Imágenes de la nueva portada", "Portada", "La nueva portada lleva la imagen azul"},
+			{"Número del tercer pago", "Pagos", "Al tercer pago aún le falta el número, ya pedido al proveedor"},
+			{"Error de zona horaria", "Calendario", "Los eventos entre zonas horarias ya no salen un día después, tampoco en horario de verano"},
+			{"Elegir un compresor de imágenes", "Imágenes", "De tres compresores de imágenes se eligió el que ahorra un 40%"},
+			{"Punto de encuentro de la excursión", "", "Sábado a las 8, puerta norte"},
 		},
 		headline: "El nuevo acceso está en marcha; un pago espera al proveedor",
 		yes:      "Publicar el nuevo acceso en producción", which: "Qué imagen va en la portada", blue: "la azul", live: "Publicar Starmap v1.8.2 en producción",
@@ -102,6 +102,9 @@ func (d *Service) Daily(ctx context.Context, ask desk.DailyAsk) (desk.Daily, err
 	defer d.mu.Unlock()
 	if ask.By != "" {
 		d.split = ask.By
+	}
+	if ask.Span != "" {
+		return d.week(ask.Day)
 	}
 	x, err := d.daily(ask.Day)
 	if ask.Kind == "" || err != nil {
@@ -129,6 +132,49 @@ func (d *Service) Daily(ctx context.Context, ask desk.DailyAsk) (desk.Daily, err
 		x.Open, x.Decided, x.Steps = nil, nil, nil
 	}
 	return x, nil
+}
+
+// week is seven days in one, each matter once.
+func (d *Service) week(day string) (desk.Daily, error) {
+	x, err := d.daily("")
+	if err != nil {
+		return x, err
+	}
+	from, err := time.Parse(time.DateOnly, day)
+	if err != nil {
+		from, _ = time.Parse(time.DateOnly, x.Today)
+		from = from.AddDate(0, 0, -6)
+	}
+	x.Span, x.From, x.To = "week", from.Format(time.DateOnly), min(from.AddDate(0, 0, 6).Format(time.DateOnly), x.Today)
+	x.Day, x.Headline, x.Partial, x.Steps, x.Year = x.From, "", false, nil, 0
+	x.Matters, x.Sent = nil, 0
+	at := map[string]int{}
+	for day := x.To; day >= x.From; day = before(day) {
+		y, _ := d.daily(day)
+		if y.Day != day {
+			continue
+		}
+		x.Sent += y.Sent
+		for _, k := range y.Matters {
+			i, seen := at[k.Title]
+			if !seen {
+				i = len(x.Matters)
+				at[k.Title], x.Matters = i, append(x.Matters, k)
+			}
+			x.Matters[i].Told = append([]desk.Told{{Day: day, Text: k.Outcome}}, x.Matters[i].Told...)
+		}
+	}
+	if len(x.Matters) == 0 {
+		x.Open, x.Decided = nil, nil
+	} else {
+		x.Headline = reports[d.lang].headline
+	}
+	return x, nil
+}
+
+func before(day string) string {
+	at, _ := time.Parse(time.DateOnly, day)
+	return at.AddDate(0, 0, -1).Format(time.DateOnly)
 }
 
 func (d *Service) daily(day string) (desk.Daily, error) {
@@ -162,7 +208,7 @@ func (d *Service) daily(day string) (desk.Daily, error) {
 	who := [10]string{"c1", "c1", "c1", "c4", "c4", "c7", "c10", "", "", "c6"}
 	sessions := [10]string{"s1", "s3", "s1", "s4", "s4", "", "s1", "s8", "s7", ""}
 	for _, i := range which {
-		m := desk.Handled{ID: x.Day + string(rune('a'+i)), Title: r.matters[i][0], Outcome: r.matters[i][1], State: "done", App: desk.Lark, From: clock(9+i%4, 12), To: clock(13+i%5, 40), Sent: 2 + i%5, Session: sessions[i], SessionName: c[sessions[i]]}
+		m := desk.Handled{ID: x.Day + string(rune('a'+i)), Title: r.matters[i][0], Topic: r.matters[i][1], Outcome: r.matters[i][2], Whole: true, Stage: map[int]string{1: "test", 3: "live", 4: "live", 7: "merged"}[i], State: "done", App: desk.Lark, From: clock(9+i%4, 12), To: clock(13+i%5, 40), Sent: 2 + i%5, Session: sessions[i], SessionName: c[sessions[i]]}
 		if k := who[i]; k != "" {
 			m.Chat, m.Name = k, c[k]
 			m.Group = k == "c7"
@@ -206,7 +252,7 @@ func (d *Service) daily(day string) (desk.Daily, error) {
 	}
 	x.Ready, x.Made = true, clock(28, 6)
 	x.Hours = []int{1, 0, 0, 0, 0, 0, 0, 0, 1, 4, 7, 5, 2, 3, 8, 9, 6, 4, 3, 0, 2, 3, 1, 0}
-	x.Headline = r.matters[which[0]][1]
+	x.Headline = r.matters[which[0]][0]
 	switch n {
 	case 0:
 		x.Partial, x.Made = true, d.Now().Add(-25*time.Minute)

@@ -22,3 +22,22 @@ func TestBoard(t *testing.T) {
 		t.Error("a stopped session waits")
 	}
 }
+
+// A session that ended its turn with a question for the user is listed with
+// its own words, counts, and leads to its tab.
+func TestAwaits(t *testing.T) {
+	b := open(t, demo.Normal, pageHome)
+	b.alter(func(x *desk.Snapshot) { x.Board, x.Asks, x.Blocked = nil, nil, nil })
+	b.has(b.m.T.NothingWaits)
+	b.alter(func(x *desk.Snapshot) {
+		x.Awaits = []desk.Halted{{ID: "s3", Name: "导出接口分页", Text: "两种分页，选哪一种"}}
+	})
+	b.has("「导出接口分页」停在它的标签里等你", "两种分页，选哪一种")
+	if b.tt.HasText(b.m.T.NothingWaits) {
+		t.Error("it says that nothing waits")
+	}
+	if n := b.m.Glance().Asks; n != 1 {
+		t.Errorf("%d count", n)
+	}
+	b.click(b.m.T.GoTo + " 导出接口分页")
+}

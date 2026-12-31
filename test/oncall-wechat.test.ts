@@ -194,6 +194,12 @@ test("the tab shows each app by itself and a WeChat button works on WeChat", asy
 test("the status bar and “take back” reach WeChat too", async () => {
   await wechat.command("cover 小林");
   expect(bar(desk, true)).toMatchObject({ state: "on", people: 2 });
+  const chat = Object.keys(wechat.plan().targets)[0]!, shown: string[] = [];
+  wechat.set("session:" + chat, { block: "", id: "1a2b3c4d-0000-4000-8000-000000000000" });
+  const own = bar(desk, true, true)!.chats!["claude-1a2b3c4d"]!.list[0]!;
+  expect(own.name).toBe("小林");
+  expect(await openLink(desk, own.open!, async () => null, async (c) => { shown.push(c); return true; })).toBeTrue();
+  expect(shown).toEqual([chat]);
   expect(await openLink(desk, bar(desk, true)!.toggle!)).toBeTrue();
   expect(bar(desk, true)).toMatchObject({ state: "paused", people: 0 });
   expect(await openLink(desk, bar(desk, true)!.toggle!)).toBeTrue();

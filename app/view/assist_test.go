@@ -176,6 +176,10 @@ func assistEntries(b *bench) []desk.Spoken {
 		e("e3", "3", "done", desk.Outcome{Kind: "already", Act: "pause"}, desk.Outcome{Kind: "nobody", Act: "hold", Name: "Lin"}, desk.Outcome{Kind: "failed", Act: "hold", Things: []desk.Whom{x}}, desk.Outcome{Kind: "page"}, desk.Outcome{Kind: "later"}),
 		e("e4", "4", "done", desk.Outcome{Kind: "unclear"}, desk.Outcome{Kind: "unclear", Why: "quota"}, desk.Outcome{Kind: "unclear", Why: "slow"}, desk.Outcome{Kind: "something new"}),
 		e("e5", "5", "lost"), e("e6", "6", "working"),
+		e("q1", "8", "done", desk.Outcome{Kind: "app", Apps: []desk.App{desk.Telegram}, Is: "none"}, desk.Outcome{Kind: "state", Is: "off", Act: "cover", Things: []desk.Whom{y}, State: "open", Trial: true}, desk.Outcome{Kind: "state", Is: "session", By: "Atlas", Things: []desk.Whom{x}}),
+		e("q2", "9", "done", desk.Outcome{Kind: "app", Apps: []desk.App{desk.Slack}, Is: "unlinked"}, desk.Outcome{Kind: "app", Apps: []desk.App{desk.WhatsApp}, Is: "some", Total: 1, Things: []desk.Whom{x}, Why: "signin"}, desk.Outcome{Kind: "missing", Act: "covered", Name: "Lin", Apps: []desk.App{desk.Telegram, desk.Slack}, Silent: []desk.App{desk.Slack}}, desk.Outcome{Kind: "which"}),
+		e("q3", "10", "done", desk.Outcome{Kind: "day", Day: "yesterday", Total: 1, Ref: "2026-12-30", Rows: []desk.Row{{Title: "Atlas", Line: "Shipped", State: "done", App: desk.Slack}}}, desk.Outcome{Kind: "due", Total: 1, Rows: []desk.Row{{Title: "Lin", Line: "Atlas", At: at}}}, desk.Outcome{Kind: "matter", Name: "Atlas", Text: "It shipped.", Rows: []desk.Row{{Kind: "matter", Ref: "m1", Title: "Atlas 2"}, {Kind: "session"}}}),
+		e("q4", "11", "done", desk.Outcome{Kind: "person", Things: []desk.Whom{x}, By: "Atlas · PM", Is: "left"}, desk.Outcome{Kind: "help", Text: "Tap it.", Rows: []desk.Row{{Kind: "docs", Ref: "oncall.md#trial", Title: "Trial"}}}, desk.Outcome{Kind: "missing", Act: "matter", Name: "Lin"}, desk.Outcome{Kind: "missing", Act: "help"}),
 		e("e7", "7", "done", desk.Outcome{Kind: "ask", Act: "cover", Things: []desk.Whom{y}, State: "late"}, desk.Outcome{Kind: "ask", Act: "cover", Things: []desk.Whom{y}, State: "open"}),
 	}
 }
@@ -189,6 +193,19 @@ func TestAssistWords(t *testing.T) {
 			b.alter(func(s *desk.Snapshot) { s.Talk = &desk.Assist{Entries: assistEntries(b)} })
 			w := b.m.T.Assist
 			b.has(w.CoveredN(12), w.More(10), w.AllIn[desk.WeChat], w.WhilePaused, w.None, w.Which("Lin"), w.Moved, w.Already["pause"](""), w.Nobody("Lin"), w.Failed, w.Page, w.Later, w.Unclear, w.Instead, w.Lost, w.Working, w.Late)
+			app := func(a desk.App) string { return b.m.T.Net.Apps[string(a)] }
+			b.has(w.NoneIn(app(desk.Telegram)), w.Is["off"](b.m.chatOf("c2").Name), w.Trial, w.BySession(b.m.chatOf("c1").Name, "Atlas"), w.NotLinked(app(desk.Slack)), w.SomeIn(app(desk.WhatsApp), 1), w.SignIn(app(desk.WhatsApp)),
+				w.Missing["covered"]("Lin", app(desk.Telegram)+w.Between+app(desk.Slack)), w.Silent(app(desk.Slack)), w.WhichOne, w.Day["yesterday"](1), w.Due(1), "It shipped.", "Atlas 2", w.Left, "Trial", w.Missing["matter"]("Lin", ""), w.Missing["help"]("", ""))
+			for _, x := range []string{"covered", "session", "yours", "stuck", "held", "off"} {
+				if w.Is[x] == nil {
+					t.Error(x)
+				}
+			}
+			for _, x := range []string{"today", "yesterday", "week"} {
+				if w.Day[x] == nil || w.Empty[x] == "" {
+					t.Error(x)
+				}
+			}
 			if tag != "zh-Hans" {
 				if f := b.foreign(tag); len(f) > 0 {
 					t.Errorf("in Chinese: %q", f)
@@ -211,6 +228,7 @@ func TestAssistShots(t *testing.T) {
 	play := func(b *bench) {
 		w, name := b.m.T.Assist, b.m.chatOf("c1").Name
 		b.tells(w.Ask[0])
+		b.tells(map[string]string{"zh-Hans": "苏木接管了么", "en": "Is " + b.m.chatOf("c3").Name + " covered?", "ja": b.m.chatOf("c3").Name + "に対応していますか？", "es": "¿Cubres a " + b.m.chatOf("c3").Name + "?"}[b.m.T.Locale])
 		b.tells(strings.ReplaceAll(map[string]string{"zh-Hans": "停止接管 X", "en": "Stop covering X", "ja": "Xさんの対応を止めて", "es": "Deja de cubrir a X"}[b.m.T.Locale], "X", name))
 	}
 	for _, tag := range words.Tags {
@@ -221,7 +239,11 @@ func TestAssistShots(t *testing.T) {
 			shoot(t, dir+"/assist-phone-"+tag+".png", b.tt.Image())
 			b.alter(func(s *desk.Snapshot) { s.Talk = &desk.Assist{Entries: assistEntries(b)[1:4]} })
 			shoot(t, dir+"/assist-phone-more-"+tag+".png", b.tt.Image())
-			b.m.KeptTalk = &memoryTalk{assistEntries(b)[6:], time.Now()}
+			for i, e := range assistEntries(b)[6:10] {
+				b.alter(func(s *desk.Snapshot) { s.Talk = &desk.Assist{Entries: []desk.Spoken{e}} })
+				shoot(t, dir+"/assist-phone-q"+itoa(i+1)+"-"+tag+".png", b.tt.Image())
+			}
+			b.m.KeptTalk = &memoryTalk{assistEntries(b)[10:], time.Now()}
 			b.m.phase.Set(failed)
 			b.m.fault.Set(desk.Far)
 			b.settle()
@@ -235,6 +257,40 @@ func TestAssistShots(t *testing.T) {
 		b.tt.SetDark(dark)
 		play(b)
 		shoot(t, dir+"/assist-mac"+map[bool]string{true: "-dark"}[dark]+".png", b.tt.Image())
+	}
+}
+
+// An answer leads to what it is from, and to covering the one that was asked
+// about; a phone has the words only.
+func TestAnswers(t *testing.T) {
+	b := open(t, demo.Normal, pageAssist)
+	w := b.m.T.Assist
+	b.tells("苏木接管了么")
+	b.has(w.Is["off"]("苏木"))
+	b.click(w.CoverIt + " 苏木")
+	b.has("接管「苏木」？")
+	if b.state("o1") != "" {
+		t.Fatal("covered without a yes")
+	}
+	link := ""
+	was := openLink
+	openLink = func(url string) { link = url }
+	defer func() { openLink = was }()
+	show := func() { b.alter(func(s *desk.Snapshot) { s.Talk = &desk.Assist{Entries: assistEntries(b)[8:10]} }) }
+	show()
+	b.click("Trial")
+	if link != repo+"/blob/main/docs/oncall.md#trial" {
+		t.Error(link)
+	}
+	b.click("Atlas 2")
+	if b.m.Page() != pageMemory {
+		t.Error(b.m.Page())
+	}
+	b.m.Go(pageAssist)
+	b.settle()
+	b.click(w.Report)
+	if b.m.Page() != pageDaily {
+		t.Error(b.m.Page())
 	}
 }
 

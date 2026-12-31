@@ -15,6 +15,7 @@ import { sessionAddress } from "./address.ts";
 import { asksFirst, History, projectOf, roots, type Agent, type Past, type Roots } from "./history.ts";
 import { enter, forgetPut, listening, type Put } from "./put-state.ts";
 import { readState } from "../wake.ts";
+import { readSpawned } from "../wake-cli.ts";
 import { orcaCli, orcaPane, showInOrca } from "./orca.ts";
 import { runIn, showByTty, TERMINALS } from "./terminals.ts";
 import { hostOf, openTab, processes, script as resume, type Proc } from "./windows.ts";
@@ -131,7 +132,10 @@ export function follows(env: NodeJS.ProcessEnv): Map<string, string> {
 }
 const addressOf = (p: { id: string; agent: Agent }) => sessionAddress(p.agent, p.id);
 
-export interface Shown extends Past { state: "working" | "idle" | "closed"; /** Nothing goes on until the user answers in its tab. An app that does not know this shows it as working. */ waits: boolean; /** Claude Code's own check stopped it: what it says it wants to do. */ denied?: string; background: boolean; /** Put away until a message comes. */ listening: boolean; app: string; chat: string; project: string; missing: boolean }
+/** So long the session that opened another one has to answer it before the user is told. */
+const SPAWNER_FIRST_MS = 10 * 60_000;
+
+export interface Shown extends Past { state: "working" | "idle" | "closed"; /** Nothing goes on until the user answers in its tab. An app that does not know this shows it as working. */ waits: boolean; /** Claude Code's own check stopped it: what it says it wants to do. */ denied?: string; /** What it said it needs from the user. */ asks?: string; background: boolean; /** Put away until a message comes. */ listening: boolean; app: string; chat: string; project: string; missing: boolean }
 
 export class Sessions {
   readonly history: History;
@@ -205,13 +209,13 @@ export class Sessions {
     this.noteTerminals(live);
     for (const l of live) if (l.agent === "claude" && l.put === undefined && this.seen.get(l.id) !== l.pid) { this.seen.set(l.id, l.pid); const s = await this.deps.start(l.pid); if (s?.id === l.id) this.history.remember(l.id, s.cwd, s.args); }
     await this.names(live);
-    const chats = follows(this.deps.env), by = new Map(live.map((l) => [l.id, l]));
+    const chats = follows(this.deps.env), by = new Map(live.map((l) => [l.id, l])), awaits = await this.awaiting(live);
     const found = this.history.list(query);
     // Asked for by name it is shown, whatever it is.
     const wanted = all || query.trim() !== "" ? found : found.filter((p) => p.worth || p.pinned || by.has(p.id) || chats.has(addressOf(p)));
     const items = wanted.slice(0, most).map((p): Shown => {
-      const l = by.get(p.id), no = l === undefined ? undefined : this.stopped(l);
-      return { ...p, state: l === undefined ? "closed" : l.busy && !l.background ? "working" : "idle", waits: l?.waits === true || no !== undefined, ...(no ? { denied: no.text } : {}), background: l?.background === true, listening: l?.put !== undefined, app: l === undefined ? "" : l.block ? "Rex" : l.host, chat: chats.get(addressOf(p)) ?? "", project: projectOf(p.dir).name, missing: !asksFirst(p.dir) && !existsSync(p.dir) };
+      const l = by.get(p.id), no = l === undefined ? undefined : this.stopped(l), asks = awaits.get(p.id);
+      return { ...p, state: l === undefined ? "closed" : l.busy && !l.background ? "working" : "idle", waits: l?.waits === true || no !== undefined || asks !== undefined, ...(no ? { denied: no.text } : {}), ...(asks ? { asks: asks.text } : {}), background: l?.background === true, listening: l?.put !== undefined, app: l === undefined ? "" : l.block ? "Rex" : l.host, chat: chats.get(addressOf(p)) ?? "", project: projectOf(p.dir).name, missing: !asksFirst(p.dir) && !existsSync(p.dir) };
     });
     return { items, hidden: found.length - wanted.length, more: wanted.length - items.length, reading: this.reading(), old: this.history.unreadable };
   }
@@ -220,6 +224,29 @@ export class Sessions {
   /** The open sessions that Claude Code's own check stopped and that wait for the user's words in their tab. */
   blocked(): { id: string; title: string; text: string; at: number }[] {
     return running(this.deps).flatMap((l) => { const b = this.stopped(l), p = b && this.history.find(l.id)[0]; return p ? [{ id: l.id, title: p.title, ...b! }] : []; });
+  }
+
+  private spawned = { at: -Infinity, by: new Set<string>() };
+  /** Which of these ended their turn with [ocs-status: needs-user], with nothing said to them since. One that another session
+   * opened counts after ten minutes: until then that session may answer it. Codex does not say whether it works, but then its
+   * last words are no status. */
+  private async awaiting(live: Running[]): Promise<Map<string, { text: string; at: number }>> {
+    const now = this.deps.now(), out = new Map<string, { text: string; at: number }>();
+    for (const l of live) {
+      const a = l.busy || l.waits || this.stopped(l) ? undefined : this.history.awaits(l.id, now);
+      if (a) out.set(l.id, a);
+    }
+    if (![...out.values()].some((a) => now - a.at < SPAWNER_FIRST_MS)) return out;
+    if (now - this.spawned.at >= 30_000) {
+      const said = await this.deps.run("ocs", "spawned", "--all", "--json").catch(() => null);
+      this.spawned = { at: now, by: said === null ? this.spawned.by : new Set(readSpawned(said).keys()) };
+    }
+    for (const l of live) { const a = out.get(l.id); if (a && now - a.at < SPAWNER_FIRST_MS && this.spawned.by.has(addressOf(l))) out.delete(l.id); }
+    return out;
+  }
+  /** The open sessions that said they wait for the user, also those put away. */
+  async awaits(): Promise<{ id: string; title: string; text: string; at: number }[]> {
+    return [...await this.awaiting(running(this.deps))].flatMap(([id, a]) => { const p = this.history.find(id)[0]; return p ? [{ id: addressOf(p), title: p.title, ...a }] : []; });
   }
 
   one(ref: string): Past {
@@ -450,7 +477,7 @@ export async function cmdSessions(cmd: "sessions" | "open", args: string[], lang
     const recent = all || rest.length > 0 ? list.slice(0, all ? undefined : 30) : list.filter((p) => p.pinned || p.state !== "closed" || Date.now() - p.last < WEEK);
     if (recent.length === 0) continue;
     console.log(project);
-    for (const p of recent) console.log("  " + p.id.slice(0, 8) + "  " + new Date(p.last).toLocaleString("sv").slice(5, 16) + "  " + [p.title, p.agent === "codex" ? "Codex" : "", p.waits ? p.project : p.listening ? t.state.listening : t.state[p.state], p.background ? t.background : "", p.pinned ? t.pinned : "", p.chat && t.follows(p.chat), p.denied && t.denied(p.denied.slice(0, 120))].filter(Boolean).join(" · "));
+    for (const p of recent) console.log("  " + p.id.slice(0, 8) + "  " + new Date(p.last).toLocaleString("sv").slice(5, 16) + "  " + [p.title, p.agent === "codex" ? "Codex" : "", p.waits ? p.project : p.listening ? t.state.listening : t.state[p.state], p.background ? t.background : "", p.pinned ? t.pinned : "", p.chat && t.follows(p.chat), p.denied && t.denied(p.denied.slice(0, 120)), p.asks?.slice(0, 120)].filter(Boolean).join(" · "));
     if (list.length > recent.length) console.log(t.older(list.length - recent.length));
   }
   if (hidden > 0) console.log("\n" + t.hidden(hidden));

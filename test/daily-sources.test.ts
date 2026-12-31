@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { dayAt, Ledger, startOf, type Deps } from "../src/daily.ts";
-import { dailyPage, dailyRound, decisions, firstDay, larkDay, opens } from "../src/platforms/oncall-daily.ts";
+import { asked, dailyPage, dailyRound, decisions, firstDay, larkDay, opens } from "../src/platforms/oncall-daily.ts";
 import { recordSent, sentBy } from "../src/platforms/lark/sent-log.ts";
 import { tempDir } from "./tmp.ts";
 
@@ -112,6 +112,24 @@ test("the page of one project, person or group, and by what the user wants the d
   // Today comes first once something was made of it.
   put(today, [m("g", { session: "claude-1" })], { partial: true });
   expect([view({}).day, view({ kind: "project", key: "ledger" }).day]).toEqual([today, DAY]);
+});
+
+test("the page of a week: made when it is looked at, from the days, and a phone gets no more than of a day", () => {
+  const ledger = new Ledger(":memory:"), desk = { db: db(), get: () => null }, page = dailyPage(() => desk as never, () => ledger, () => NOW, () => []), today = dayAt(NOW);
+  const m = (id: string, more: object) => ({ id, title: id, topic: "Shop", outcome: id + " works", state: "done", who: "ou_mina", name: "mina", group: false, others: [], app: "lark", chat: "oc_dm", where: "", from: FROM, to: FROM, sent: 0, session: "claude-1", sessionName: "", life: false, project: "starmap", ...more });
+  const put = (day: string, matters: object[]) => ledger.put({ day, made: NOW, headline: "", matters, decided: [], open: [], tries: 1, way: 2 } as never);
+  put("2026-12-26", [m("pay", { state: "open", stage: "test" }), m("trip", { life: true })]);
+  put(DAY, [m("pay2", { first: "pay", stage: "live", guarded: true }), m("ship", { state: "waits", waits: "me" })]);
+  ledger.call("starmap", "Star Map");
+  type Seen = { from: string; to: string; making: boolean; names: object; matters: { title: string; stage: string; waits: string; life: boolean; minor: boolean; guarded: boolean; who: string; session: string; told: object[] }[] };
+  const view = (day = "", far = false) => page.view(day, far, { span: "week" }) as Seen, x = view();
+  expect([x.to, x.making, asked(ledger, NOW)?.[1], x.names]).toEqual([today, true, today, { starmap: "Star Map" }]);
+  expect(x.matters).toHaveLength(3);
+  expect(x.matters.find((k) => k.stage === "live")).toMatchObject({ guarded: true, told: [{ day: "2026-12-26" }, { day: DAY }] });
+  expect(x.matters.find((k) => k.waits === "me")!.minor).toBe(false);
+  expect(JSON.stringify(view("", true))).not.toMatch(/ou_mina|oc_dm|claude-1/);
+  expect(view("2027-03-01").to).toBe(today);
+  expect(view("2026-11-02")).toMatchObject({ from: "2026-11-02", to: "2026-11-08", matters: [], making: false });
 });
 
 test("a removed worktree still belongs to its project", () => {

@@ -137,3 +137,14 @@ test("steps that failed or ran beside it do not count as another way, and done s
   put(reply("[ocs-status: done] 不用了"), reply("补一句说明"));
   expect(blocked()).toBeUndefined();
 });
+test("a session that ended its turn with needs-user waits, until the user types; a turn that goes on does not", () => {
+  const awaits = () => new History(at).awaits(ID, now);
+  put(user("分页怎么做"), reply("两种都行。\n\n[ocs-status: needs-user] 选按页还是按游标"));
+  expect(awaits()).toEqual({ text: "选按页还是按游标", at: clock });
+  later(1); put(user("按游标"));
+  expect(awaits()).toBeUndefined();
+  put(reply("[ocs-status: blocked] 等测试环境"));
+  expect(awaits()).toBeUndefined();
+  put(reply("[ocs-status: needs-user] 选一个名字")); later(1); put(reply("我先接着改"));
+  expect(awaits()).toBeUndefined();
+});

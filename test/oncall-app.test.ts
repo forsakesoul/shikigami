@@ -979,10 +979,10 @@ test("a direct chat in which a session waits for an answer is in the list with t
 
 test("what a session cannot do without the user, and what is open, are in the state; one of a session can be ticked off", async () => {
   const item = put(desk, undefined, { what: "对字段", owner: "claude-aaaaaaaa", waits: "小林", next: "改脚本" }, now - 60_000);
-  s = new AppSession(desk, { ...deps, blocked: () => [{ id: "x1", title: "对账", text: "想在测试环境跑一次", at: now }] });
+  s = new AppSession(desk, { ...deps, blocked: () => [{ id: "x1", title: "对账", text: "想在测试环境跑一次", at: now }], awaits: async () => [{ id: "claude-bbbbbbbb", title: "分页", text: "选一种分页", at: now }] });
   await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
   await s.lookAtSessions();
-  expect(s.state()).toMatchObject({ board: [{ id: item.id, what: "对字段", waits: "小林", next: "改脚本" }], blocked: [{ id: "x1", name: "对账", text: "想在测试环境跑一次" }] });
+  expect(s.state()).toMatchObject({ board: [{ id: item.id, what: "对字段", waits: "小林", next: "改脚本" }], blocked: [{ id: "x1", name: "对账", text: "想在测试环境跑一次" }], awaits: [{ id: "claude-bbbbbbbb", name: "分页", text: "选一种分页" }] });
   expect((await act("bd-done", { id: item.id })).error).toBeUndefined();
   expect(items(desk)).toEqual([]);
   expect(await act("bd-done", { id: item.id })).toMatchObject({ error: "gone" });

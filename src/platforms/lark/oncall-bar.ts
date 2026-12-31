@@ -7,10 +7,12 @@ import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, statSync, write
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { selfCommand } from "../../idle.ts";
+import { localeOf } from "../../i18n.ts";
+import { chatOf, hasId, unnamed } from "./no-ids.ts";
 import type { Desk } from "./oncall.ts";
 import type { Paused } from "./oncall-controls.ts";
 import { switchAll } from "../oncall-any.ts";
-import { exec, jump, type Exec } from "./oncall-jump.ts";
+import { exec, jump, openChat, type Exec } from "./oncall-jump.ts";
 
 export const serviceLabel = "com.leeguooooo.shikigami.oncall";
 export const servicePlist = (home = homedir()) => join(home, "Library", "LaunchAgents", serviceLabel + ".plist");
@@ -31,19 +33,51 @@ export interface Bar {
   toggle: string | null;
   /** Replies are written but not sent, in every app that covers something. */
   trial?: true;
+  /** By the address of a session: the chats it has in hand, a few by name and how many more there are. */
+  chats?: Record<string, { list: { name: string; open: string | null }[]; more: number }>;
 }
+const SHOWN = 3, LONGEST = 24;
 
 /** This desk and those of other chat apps that are set up. */
 const planned = (desk: Desk): Desk[] => [desk, ...desk.others].filter((d) => d.plan());
 
-function code(desk: Desk, action: "pause" | "resume"): string {
+function sign(desk: Desk, text: string): string {
   let secret = desk.get<string>("link-secret");
   if (!secret) desk.set("link-secret", (secret = randomBytes(32).toString("base64url")));
-  return createHmac("sha256", secret).update([action, ...planned(desk).map((d) => d.plan().epoch)].join(" ")).digest("base64url").slice(0, 32);
+  return createHmac("sha256", secret).update(text).digest("base64url").slice(0, 32);
+}
+const code = (desk: Desk, action: "pause" | "resume"): string => sign(desk, [action, ...planned(desk).map((d) => d.plan().epoch)].join(" "));
+
+interface Held { desk: Desk; chat: string; owner: string; name: string }
+/** Which session has which chat in hand: it follows it, waits for an answer there, or was opened for it. */
+function held(desk: Desk): Held[] {
+  const out: Held[] = [];
+  for (const d of new Set([desk, ...planned(desk)])) {
+    const c = d.status().coverage, beside = new Set(c.separate.map((x) => x.chat));
+    for (const x of c.separate) { const owner = x.owner ?? x.by; if (owner) out.push({ desk: d, chat: x.chat, owner: owner.toLowerCase(), name: x.name }); }
+    for (const x of [...c.people, ...c.groups, ...c.review]) {
+      const id = beside.has(x.chat) ? undefined : d.get<{ id?: string } | null>("session:" + x.chat)?.id;
+      if (id) out.push({ desk: d, chat: x.chat, owner: "claude-" + id.slice(0, 8).toLowerCase(), name: x.name });
+    }
+  }
+  return out;
+}
+/** Only as long as that session has it. The link says neither the chat nor the session. */
+const chatCode = (desk: Desk, x: Held): string => sign(desk, JSON.stringify(["chat", x.desk.ref, x.chat, x.owner]));
+function chatsOf(desk: Desk, links: boolean): NonNullable<Bar["chats"]> {
+  const out: NonNullable<Bar["chats"]> = {}, l = localeOf(desk.get("locale"));
+  for (const x of held(desk)) {
+    const its = (out[x.owner] ??= { list: [], more: 0 });
+    if (its.list.length >= SHOWN) { its.more++; continue; }
+    const is = chatOf(x.desk, x.chat), name = [...(is.name ?? (hasId(x.name) ? "" : x.name)).replace(/[\p{C}\p{Z}]+/gu, " ").trim()];
+    its.list.push({ name: name.length === 0 ? unnamed(x.desk.app, is.direct !== true, l) : name.length > LONGEST ? name.slice(0, LONGEST - 1).join("") + "…" : name.join(""), open: links ? "shikigami://oncall/chat?t=" + chatCode(desk, x) : null });
+  }
+  return out;
 }
 
-/** No chat names or IDs: this ends up on screen in every session. `links` false: nothing on this Mac opens them. */
-export function bar(desk: Desk, links: boolean): Bar | null {
+/** No chat IDs, and names only with `chats` (`oncall bar chats`; one from before that takes the word and does nothing with it), for a status bar that shows each session its own. `links` false: nothing on this
+ * Mac opens them. */
+export function bar(desk: Desk, links: boolean, chats = false): Bar | null {
   if (!desk.isSetUp()) return null;
   const s = desk.status(), v = s.coverage;
   const others = planned(desk).filter((d) => d !== desk).map((d) => d.status().coverage), elsewhere = others.some((o) => o.people.length + o.groups.length > 0);
@@ -59,7 +93,7 @@ export function bar(desk: Desk, links: boolean): Bar | null {
     v: 1, state, all, people, groups,
     open: links ? "shikigami://oncall/open" : null,
     toggle: links && action !== undefined ? "shikigami://oncall/" + action + "?t=" + code(desk, action) : null,
-    ...(trial ? { trial } : {}),
+    ...(trial ? { trial } : {}), ...(chats ? { chats: chatsOf(desk, links) } : {}),
   };
 }
 
@@ -82,11 +116,16 @@ export function touchBar(home = homedir()): void {
   try { if (existsSync(barDir(home))) writeFileSync(join(barDir(home), "shikigami.dirty"), ""); } catch { /* it looks again by itself */ }
 }
 
-/** Run a clicked link. False: unknown, or made for a state that is over. */
-export async function openLink(desk: Desk, url: string, run: Exec = exec): Promise<boolean> {
+/** Run a clicked link. False: unknown, or made for a state that is over. `wechat` brings the one that on-call works with to the front. */
+export async function openLink(desk: Desk, url: string, run: Exec = exec, wechat: (chat: string) => Promise<boolean> = async () => false): Promise<boolean> {
   if (url === "shikigami://oncall/open") {
     const block = desk.get<string | null>("block");
     return !!block && (await jump({ kind: "pane", block }, async () => null, run)) === "ok";
+  }
+  const wanted = /^shikigami:\/\/oncall\/chat\?t=([A-Za-z0-9_-]{32})$/.exec(url)?.[1];
+  if (wanted !== undefined) {
+    const x = desk.isSetUp() ? held(desk).find((x) => chatCode(desk, x) === wanted) : undefined;
+    return x !== undefined && openChat(x.desk.app, x.chat, x.desk.address(x.chat), () => wechat(x.chat), run);
   }
   const [, action, given] = /^shikigami:\/\/oncall\/(pause|resume)\?t=([A-Za-z0-9_-]{32})$/.exec(url) ?? [];
   if ((action !== "pause" && action !== "resume") || !desk.isSetUp() || given !== code(desk, action)) return false;
@@ -103,7 +142,7 @@ export function watchBar(desk: Desk, home = homedir()): () => void {
     try {
       if (!existsSync(barDir(home))) return;
       if (!tried) { tried = true; installLinks(desk, home); }
-      const next = JSON.stringify(bar(desk, linksWork(home)));
+      const next = JSON.stringify([bar(desk, linksWork(home)), held(desk).map((x) => [x.desk.ref, x.chat, x.owner])]);
       if (next !== before) { before = next; touchBar(home); }
     } catch { /* the service matters, not its status bar */ }
   };

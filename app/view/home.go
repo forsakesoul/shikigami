@@ -184,19 +184,24 @@ func (m *Model) forYou() {
 		return slices.DeleteFunc(slices.Clone(m.snap.Get().Asks), func(a desk.Ask) bool { return a.Calm })
 	}
 	stopped := func() []desk.Halted { return m.snap.Get().Blocked }
+	awaits := func() []desk.Halted { return m.snap.Get().Awaits }
 	section(t.ForYou, func() {
 		ui.For(stopped, func(b desk.Halted) string { return b.ID + b.Name + b.Text }, func(b desk.Halted) {
 			between(func() bool { l := stopped(); return len(l) == 0 || l[0].ID == b.ID })
 			m.halted(b)
 		})
+		ui.For(awaits, func(b desk.Halted) string { return b.ID + b.Name + b.Text }, func(b desk.Halted) {
+			between(func() bool { l := awaits(); return len(stopped()) == 0 && (len(l) == 0 || l[0].ID == b.ID) })
+			m.awaiting(b)
+		})
 		ui.For(of, func(a desk.Ask) string { return fmt.Sprint(a.ID, a.Later.Unix(), a.CanLater, a.WaitsFor) }, func(a desk.Ask) {
-			between(func() bool { l := of(); return len(stopped()) == 0 && (len(l) == 0 || l[0].ID == a.ID) })
+			between(func() bool { l := of(); return len(stopped())+len(awaits()) == 0 && (len(l) == 0 || l[0].ID == a.ID) })
 			m.ask(a)
 			if a.Who != "" && !m.afar() {
 				m.writtenBy(a)
 			}
 		})
-		ui.Show(func() bool { return len(of()) == 0 && len(stopped()) == 0 }, func() {
+		ui.Show(func() bool { return len(of())+len(stopped())+len(awaits()) == 0 }, func() {
 			ui.Row().Style(row).Children(func() {
 				glyph(icons.Check, toneGood, 32)
 				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {

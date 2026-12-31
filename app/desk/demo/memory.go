@@ -23,7 +23,7 @@ func (d *Service) things() []desk.Thing {
 		return desk.Tie{Kind: "person", Ref: id, ID: id, App: "lark", Name: c[name], At: at(1, 11), Why: why}
 	}
 	of := func(id string, m int, state, waits string, days int, links ...desk.Tie) desk.Thing {
-		t := desk.Thing{ID: id, Title: r.matters[m][0], Outcome: r.matters[m][1], State: state, Waits: waits, Circle: desk.Work, From: at(days, 10), To: at(days, 15), Links: links}
+		t := desk.Thing{ID: id, Title: r.matters[m][0], Outcome: r.matters[m][2], State: state, Waits: waits, Circle: desk.Work, From: at(days, 10), To: at(days, 15), Links: links}
 		t.Steps = []desk.Turn{{At: t.To, Text: t.Outcome, Where: c["c2"], App: "lark"}}
 		for _, l := range links {
 			if l.Kind == "person" {

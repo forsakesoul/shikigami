@@ -129,8 +129,8 @@ ${w.device.map(([a, b, c]) => `- ${a}: ${b} (${c})`).join("\n")}
 
 ## ${h[2]}
 
-- ${w.unix}: \`curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh\`
-- Windows x64: \`irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | iex\`
+- ${w.unix}: \`curl -fsSL https://shikigami.leeguoo.com/install.sh | sh\` (${w.backup} \`curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh\`)
+- Windows x64: \`irm https://shikigami.leeguoo.com/install.ps1 | iex\` (${w.backup} \`irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | iex\`)
 - ${w.brew}: \`brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app\`
 ${w.steps.map((s) => "- " + plain(s)).join("\n")}
 

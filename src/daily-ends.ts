@@ -46,8 +46,8 @@ export function mark(l: Ledger, id: string, over: boolean, at: number): boolean 
 }
 /** Changes whenever a look at the reports would show something else. */
 export function revision(l: Ledger): string {
-  const r = l.db.query("select (select max(json_extract(v,'$.made')) from reports) made, (select count(*) from ends) n, (select max(rowid) from ends) last").get() as { made: number | null; n: number; last: number | null };
-  return [r.made ?? 0, r.n, r.last ?? 0].join(".");
+  const r = l.db.query("select (select max(json_extract(v,'$.made')) from reports) made, (select count(*) from ends) n, (select max(rowid) from ends) last, (select max(json_extract(v,'$.made')) from weeks) weeks").get() as { made: number | null; n: number; last: number | null; weeks: number | null };
+  return [r.made ?? 0, r.n, r.last ?? 0, ...(r.weeks ? [r.weeks] : [])].join(".");
 }
 
 // ---- how a matter stands now
@@ -251,6 +251,9 @@ export function carry(l: Ledger, old: Report | undefined, fresh: Matter[]): void
       to[0]!.id = m.id;
       if (m.first) to[0]!.first = m.first;
     }
+    // What the user marked is not lost because it is called something else now: then it stays beside the rest.
+    const now = new Set(fresh.map(rootOf));
+    for (const m of old.matters) if (said.get(rootOf(m))?.by === "user" && !now.has(rootOf(m))) { fresh.push(m); now.add(rootOf(m)); }
   }
   // The user said that it is not over, and knew all this when they did.
   for (const m of fresh) { const e = said.get(rootOf(m)); if (m.state === "done" && e && !e.over && m.to <= e.at) m.state = "open"; }

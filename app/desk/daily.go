@@ -17,6 +17,10 @@ type Daily struct {
 	// the clock.
 	Sent  int
 	Hours []int
+	// Span is "week" for seven days in one, from From to To. Making: they are
+	// still being put together, and each matter stands for itself.
+	Span, From, To string
+	Making         bool
 	// Year is the one whose review can be opened from here, 0 for none.
 	Year int
 	// Ready: it was put into matters. Partial: the day was not over then.
@@ -25,6 +29,8 @@ type Daily struct {
 	Headline       string
 	// Trouble is why there are only numbers.
 	Trouble string
+	// Names is what the user calls a project, where that is not its folder.
+	Names   map[string]string
 	Matters []Handled
 	Decided []Decided
 	Open    []Unfinished
@@ -36,7 +42,8 @@ type Daily struct {
 // DailyAsk is which report: of a day, empty for the last one. With Kind
 // (project, person or group) and Key it is only about that one. By keeps a new
 // way to put the matters together.
-type DailyAsk struct{ Day, Kind, Key, By string }
+// Span is "week" for the seven days from Day on, or up to now.
+type DailyAsk struct{ Day, Kind, Key, By, Span string }
 
 // Alone is one of them. Name is empty for a session without a title, and
 // Session on a phone.
@@ -48,6 +55,18 @@ type Alone struct {
 // Handled is one thing that was seen to. State is done, open or waits.
 type Handled struct {
 	ID, Title, Outcome, State string
+	// Whole: Outcome is a sentence that can stand alone. Topic is the part of
+	// the project it is about. Stage is how far a change got: live, test, merged
+	// or branch, empty where nothing says.
+	Whole        bool
+	Topic, Stage string
+	Commits      []string
+	// Guarded: it says something that would help an attacker. A copy leaves it out.
+	Guarded bool
+	// Told is what each day said of it, in a week. Minor: the summary of the
+	// week leaves it out.
+	Told  []Told
+	Minor bool
 	// Waits is whom it waits for: "me" is the user.
 	Waits string
 	// Who is the key of the person it was with, empty for a group and for the
@@ -69,6 +88,9 @@ type Handled struct {
 	Again                 bool // it began on another day
 	Fate
 }
+
+// Told is what the report of a day said.
+type Told struct{ Day, Text string }
 
 // Fate is what became of something since the report was made. State is as of
 // now; the rest of it is as it was told that day.

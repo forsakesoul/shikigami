@@ -51,9 +51,9 @@ export const zh = {
 
   tabs: "切换画面", made: "App 的真实界面，数据是编造的",
 
-  dailyH: "今天办了什么<br>还差什么", dailyP: "每天一份日报，写和谁、什么事、结果怎样。没做完的单独列着，写明在等谁。",
+  dailyH: "今天办了什么<br>还差什么", dailyP: "每天一份日报，每件事一句话，写做成了什么、到哪一步了。也能看一周。没做完的写明在等谁。",
   daily: ["式神日报", "手上的事", "年终总结"],
-  dailyAlt: ["式神日报：登录改造上线了，对账还差 1 笔在等供应商给单号", "手上的事：三件没做完的事，写着在等谁、下一步做什么", "年终总结的一页：今年一起办的事 87 件，和 23 个人"],
+  dailyAlt: ["式神日报：等你的排最前面，下面按项目一条条写做成了什么、到哪一步了", "手上的事：三件没做完的事，写着在等谁、下一步做什么", "年终总结的一页：今年一起办的事 87 件，和 23 个人"],
 
   peopleH: "谁是谁<br>它自己学", peopleP: "谁向谁汇报、谁负责什么、当面怎么叫，它从你打开学习的聊天里认，学错了点一下就改。同事说了哪天休假，那几天会话就不去打扰。",
   peopleTabs: ["人脉", "换个人问"],
@@ -86,7 +86,7 @@ export const zh = {
 
   getH: "装到你的电脑上", getP: "一个程序，不带模型。写回复和写代码都交给你已经装好的 AI 工具。以后的新版本它自己装。",
   brew: "习惯用 Homebrew 的", brewNote: "Mac 上装好命令行和 App。Linux 运行 brew install leeguooooo/tap/shikigami。第一次装可能卡住不动，等几分钟没反应就按 Ctrl-C，改用上面 macOS / Linux 那条。",
-  unix: "macOS / Linux", unixNote: "Mac 上装好命令行和 App，并打开式神，点「开始」就行。Linux 装完再运行 shikigami oncall install。", win: "Windows x64，在 PowerShell 里运行",
+  unix: "macOS / Linux", backup: "上面的网址打不开时，用 GitHub 上的同一个脚本：", unixNote: "Mac 上装好命令行和 App，并打开式神，点「开始」就行。Linux 装完再运行 shikigami oncall install。", win: "Windows x64，在 PowerShell 里运行",
   first: "第一次先试一个聊天",
   steps: [
     "在 Mac 上打开式神，点「开始」。推荐的软件可以一起装，包括 Rex，再选聊天软件、AI 和要代答的聊天。",
@@ -218,9 +218,9 @@ export const en: typeof zh = {
 
   tabs: "Change the picture", made: "The app itself, with made-up data",
 
-  dailyH: "What got done<br>What is still open", dailyP: "A report for every day: with whom, about what, how it ended. What is not finished has its own list, with whom it waits for.",
+  dailyH: "What got done<br>What is still open", dailyP: "A report for every day, or for a week: each thing in a sentence, with how far it got. What is not finished says whom it waits for.",
   daily: ["Daily report", "In hand", "Year in review"],
-  dailyAlt: ["Daily report: the new sign-in is live; one payment waits for the supplier", "In hand: three open matters, whom they wait for and what comes next", "A page of the year in review: 87 matters with 23 people"],
+  dailyAlt: ["Daily report: what waits for you, then what was done in each project and how far it got", "In hand: three open matters, whom they wait for and what comes next", "A page of the year in review: 87 matters with 23 people"],
 
   peopleH: "It learns<br>who is who", peopleP: "Who reports to whom, who takes care of what, what you call them. It learns from the chats you let it read, and one click corrects it. When colleagues say they are on leave, sessions leave them alone.",
   peopleTabs: ["People", "Same question"],
@@ -253,7 +253,7 @@ export const en: typeof zh = {
 
   getH: "Put it on your computer", getP: "One program, and it brings no model. Replies and code are written by the AI tools you already have. It installs new versions by itself.",
   brew: "If you prefer Homebrew", brewNote: "On a Mac this brings the command and the app. On Linux run brew install leeguooooo/tap/shikigami. The first installation can stand still. If nothing happens for a few minutes, press Ctrl-C and use the macOS / Linux line above.",
-  unix: "macOS / Linux", unixNote: "On a Mac this brings the command and the app, and opens Shikigami: press Start. On Linux run shikigami oncall install afterwards.", win: "Windows x64, in PowerShell",
+  unix: "macOS / Linux", backup: "If that address does not answer, the same script is on GitHub:", unixNote: "On a Mac this brings the command and the app, and opens Shikigami: press Start. On Linux run shikigami oncall install afterwards.", win: "Windows x64, in PowerShell",
   first: "Try one chat first",
   steps: [
     "On a Mac, open Shikigami and press Start. Take the recommended programs along if you like, Rex among them, then choose your chat app, your AI and the chats to answer.",
