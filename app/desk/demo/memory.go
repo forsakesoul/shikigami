@@ -104,7 +104,10 @@ func (d *Service) Thing(ctx context.Context, id string) (desk.Thing, error) {
 	if err != nil {
 		return desk.Thing{}, err
 	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	if i := slices.IndexFunc(all, func(t desk.Thing) bool { return t.ID == id }); i >= 0 {
+		all[i].Words = d.tied(all[i])
 		return all[i], nil
 	}
 	return desk.Thing{}, errGone
@@ -114,7 +117,14 @@ func (d *Service) Look(ctx context.Context, query string) (desk.Hits, error) {
 	all, err := d.recall(ctx)
 	var out desk.Hits
 	q := strings.ToLower(strings.TrimSpace(query))
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	for _, t := range all {
+		for _, l := range d.tied(t) {
+			if q != "" && strings.Contains(strings.ToLower(l.Name), q) && !slices.ContainsFunc(out.Hits, func(h desk.Hit) bool { return h.Ref == l.Ref }) {
+				out.Hits = append(out.Hits, desk.Hit{Kind: l.Kind, Ref: l.Ref, Title: l.Name, At: desk.Moment{Time: t.To}})
+			}
+		}
 		if strings.Contains(strings.ToLower(t.Title+" "+t.Outcome), q) {
 			out.Hits = append(out.Hits, desk.Hit{Kind: "matter", Ref: t.ID, Title: t.Title, Line: t.Outcome, At: desk.Moment{Time: t.To}})
 		}

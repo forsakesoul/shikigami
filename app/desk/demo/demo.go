@@ -233,6 +233,15 @@ func (d *Service) Leave(x *desk.Away) {
 	d.changed()
 }
 
+// Lately sets what others decided for the user while they were not on leave.
+func (d *Service) Lately(x ...desk.Settled) {
+	d.mu.Lock()
+	d.fill()
+	d.s.Lately = x
+	d.mu.Unlock()
+	d.changed()
+}
+
 func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 	if d.Scene() == Loading {
 		<-ctx.Done()
@@ -721,6 +730,13 @@ func (d *Service) apply(a desk.Action) error {
 		d.over["cut:"+a.ID+a.Tag+a.Text] = true
 	case desk.NameThing:
 		d.called[a.ID] = a.Text
+	case desk.NameWord:
+		d.called["word:"+a.ID] = a.Text
+	case desk.DropWord:
+		d.over["no:"+a.ID] = true
+	case desk.KeepWord:
+		delete(d.called, "word:"+a.ID)
+		delete(d.over, "no:"+a.ID)
 	case desk.DatesOn, desk.DatesOff:
 		s.Dates.On = a.Do == desk.DatesOn
 	case desk.DatePlace:
@@ -792,7 +808,7 @@ func (d *Service) apply(a desk.Action) error {
 			return errGone
 		}
 		s.Decide = slices.Delete(slices.Clone(s.Decide), i, i+1)
-	case desk.Say, desk.SayPick, desk.SayYes, desk.SayNo, desk.SayUndo, desk.SayAgain, desk.SayWork:
+	case desk.Say, desk.Hear, desk.SayPick, desk.SayYes, desk.SayNo, desk.SayUndo, desk.SayAgain, desk.SayWork:
 		return d.talk(a)
 	case desk.NeedsOne:
 		c := d.chat(a.ID)
@@ -831,11 +847,16 @@ func (d *Service) apply(a desk.Action) error {
 	case desk.SetAway, desk.MarkAway, desk.StartAway, desk.NoteAbsence, desk.EndAbsence:
 		return d.leave(a)
 	case desk.EndAway, desk.SeenAway:
-		if s.Away == nil {
+		if s.Away == nil && len(s.Lately) == 0 {
 			return errGone
 		}
 		s.Away = nil
+		s.Lately = nil
 	case desk.Unsettle:
+		if i := slices.IndexFunc(s.Lately, func(y desk.Settled) bool { return y.ID == a.ID && y.Change }); i >= 0 {
+			s.Lately = slices.Delete(slices.Clone(s.Lately), i, i+1)
+			break
+		}
 		if s.Away == nil {
 			return errGone
 		}

@@ -1,4 +1,4 @@
-// The policy of privacy, which the apps and the App Store link to. It has to say what the code does: app/pair, app/keep, app/phone/island for what shows outside of the phone's app, src/stats.ts and stats/ for the anonymous count.
+// The policy of privacy, which the apps and the App Store link to. It has to say what the code does: app/pair, app/keep, app/phone/island for what shows outside of the phone's app, app/phone/voice for the microphone, src/stats.ts and stats/ for the anonymous count.
 const GH = "https://github.com/leeguooooo/shikigami";
 type Policy = { title: string; description: string; home: string; date: string; lead: string; parts: [string, string[]][] };
 
@@ -25,6 +25,7 @@ export const privacyZh: Policy = {
       "Android 如果开着系统备份，可能会把 App 的文件一起备份到你的 Google 账号。里面的密钥、日报、列表和对话都是加密的，能解开它们的密钥只留在手机上。",
       "离开 App 以后，iPhone 的锁屏和灵动岛、Android 的通知会显示有几件事等你。锁屏和通知里只有件数，没有名字和内容；会话的名字只在按住灵动岛时显示。提醒过哪几件，手机上只记编号。App 没开着时，系统会隔一阵让它连一次你的 Mac 更新件数。这些由手机自己显示，不经过苹果或 Google 的推送服务器。",
       "相机只用来扫配对二维码，画面不保存，也不发出去。点「粘贴链接」时才读剪贴板。",
+      "在 iPhone 上跟助手说话时才用麦克风。声音不录、不存，也不传到 Mac，传过去的只有识别出的文字。能在手机上识别的就在手机上识别；有的语言在有的 iPhone 上只能联网识别，这时会先问你，你同意了才把声音发给 Apple，由 Apple 按它的<a href=\"https://www.apple.com/legal/privacy/\">隐私政策</a>处理，设置里随时能关。读回答用的是系统的声音。",
       "「先看看演示」里全是编的数据，不连接任何东西。",
     ]],
     ["手机和 Mac 之间", [
@@ -59,7 +60,7 @@ export const privacyZh: Policy = {
     ["删除数据", [
       "手机：在「设置」里点「断开配对」，密钥就删掉了。在 iPhone 上只删 App 不一定会清掉钥匙串，所以请先断开。在 Mac 的「设置 &gt; 设备」里也可以移除这台手机。",
       "Mac：数据在 <code>~/.shikigami</code> 和 <code>~/.ocs</code>，Slack 和 Telegram 的登录凭据在 <code>~/.config/shikigami</code>。先断开聊天软件，再删掉这三个文件夹，就没有了。",
-      "撤回同意：在 iOS「设置」里可以关掉相机和本地网络权限，在 Android 的应用设置里可以关掉相机和通知权限。",
+      "撤回同意：在 iOS「设置」里可以关掉相机、麦克风、语音识别和本地网络权限，在 Android 的应用设置里可以关掉相机和通知权限。",
     ]],
     ["其他", [
       "如果你在 iOS 里打开了「与 App 开发者共享」，苹果会把崩溃报告给开发者，里面没有你的消息。Android App 不发崩溃报告。用 TestFlight 装的，苹果还会把使用次数、崩溃和你主动发的反馈给开发者。反馈里有你写的话、截图和设备型号，填了邮箱也会带上。截图里可能有聊天内容，发之前看一眼。",
@@ -92,6 +93,7 @@ export const privacyEn: Policy = {
       "If backup is on in Android, it may copy the app's files to your Google account. The key, the reports, the list and the conversation are encrypted in it, and what decrypts them stays on the phone.",
       "After you leave the app, the lock screen and the Dynamic Island of an iPhone, or a notification on Android, show how many things wait for you. The lock screen and the notification have the number only, no names and nothing of what it is about; names of sessions show only while you hold the Dynamic Island. To know what it told you of already, the phone keeps ids and nothing else. While the app is closed, the system lets it connect to your Mac now and then to bring the number up to date. The phone itself shows all this, without the push servers of Apple or Google.",
       "The camera is used only to scan the pairing code. Its picture is neither saved nor sent. The clipboard is read only when you tap “Paste link”.",
+      "The microphone is used only while you talk with the assistant on an iPhone. The sound is neither recorded nor kept nor sent to the Mac, which gets only the text. It is understood on the phone where the phone can do that. For some languages some iPhones need Apple's servers: then you are asked first, and only if you agree does the sound go to Apple, which handles it under its <a href=\"https://www.apple.com/legal/privacy/\">privacy policy</a>. You can turn that off in the settings at any time. Answers are read with a voice of the system.",
       "Everything in “Try it with made-up data” is invented, and it connects to nothing.",
     ]],
     ["Between the phone and the Mac", [
@@ -126,7 +128,7 @@ export const privacyEn: Policy = {
     ["Deleting data", [
       "Phone: “Unpair” in Settings deletes the key. On an iPhone, deleting only the app may leave it in the keychain, so unpair first. You can also remove the phone on the Mac, in Settings &gt; Devices.",
       "Mac: the data is in <code>~/.shikigami</code> and <code>~/.ocs</code>, and the sign-ins for Slack and Telegram are in <code>~/.config/shikigami</code>. Disconnect the chat apps first, then delete these three folders, and it is gone.",
-      "To withdraw a permission, turn off the camera or the local network for Shikigami in iOS Settings, or the camera and notifications in the app's settings on Android.",
+      "To withdraw a permission, turn off the camera, the microphone, speech recognition or the local network for Shikigami in iOS Settings, or the camera and notifications in the app's settings on Android.",
     ]],
     ["Other", [
       "If you turned on “Share With App Developers” in iOS, Apple passes crash reports to the developer. They do not contain your messages. The Android app sends no crash reports. If you installed the app with TestFlight, Apple also gives the developer the number of sessions, crashes and the feedback you choose to send: your words, the screenshot, the device, and your email address if you enter it. A screenshot may show your chats, so look at it first.",
@@ -159,6 +161,7 @@ export const privacyJa: Policy = {
       "Android でバックアップをオンにしていると、アプリのファイルが自分の Google アカウントにコピーされることがあります。鍵、日報、一覧、会話は暗号化されたままで、復号に使う鍵はスマホから出ません。",
       "アプリを離れると、iPhone ではロック画面と Dynamic Island に、Android では通知に、返事を待っている件数が出ます。ロック画面と通知に出るのは件数だけで、名前や内容は出ません。セッションの名前が出るのは、Dynamic Island を長押ししたときだけです。どれを知らせたかは、番号だけをスマホに残します。アプリを閉じている間も、システムがときどき Mac に接続させて件数を更新します。表示はスマホ自身が行い、Apple や Google のプッシュサーバーは通りません。",
       "カメラはペアリングのコードを読み取るときだけ使います。映像は保存も送信もしません。クリップボードは「リンクを貼り付け」を押したときだけ読みます。",
+      "マイクは、iPhone でアシスタントと話している間だけ使います。音声は録音も保存もせず、Mac にも送りません。送るのは認識した文字だけです。iPhone だけで認識できる場合は端末内で処理します。言語と機種によっては Apple のサーバーが必要で、その場合は先に確認し、同意したときだけ音声を Apple に送ります。Apple での扱いは同社の<a href=\"https://www.apple.com/legal/privacy/\">プライバシーポリシー</a>に従います。設定でいつでもオフにできます。返事の読み上げにはシステムの音声を使います。",
       "デモに出てくるのは架空のデータで、どこにも接続しません。",
     ]],
     ["スマホと Mac の間", [
@@ -193,7 +196,7 @@ export const privacyJa: Policy = {
     ["データの削除", [
       "スマホ：「設定」でペアリングを解除すると鍵を削除します。iPhone ではアプリを消すだけだとキーチェーンに残ることがあるので、先に解除してください。Mac の「設定 &gt; デバイス」からこのスマホを外すこともできます。",
       "Mac：データは <code>~/.shikigami</code> と <code>~/.ocs</code> に、Slack と Telegram のログイン情報は <code>~/.config/shikigami</code> にあります。先にチャットアプリの接続を解除し、この 3 つのフォルダを削除すれば残りません。",
-      "許可の取り消し：iOS の「設定」でカメラとローカルネットワークを、Android のアプリ設定でカメラと通知をオフにできます。",
+      "許可の取り消し：iOS の「設定」でカメラ、マイク、音声認識、ローカルネットワークを、Android のアプリ設定でカメラと通知をオフにできます。",
     ]],
     ["その他", [
       "iOS で「App デベロッパと共有」をオンにしていると、Apple がクラッシュレポートを開発者に渡します。メッセージは含みません。Android アプリはクラッシュレポートを送りません。TestFlight で入れた場合は、使用回数、クラッシュ、自分で送ったフィードバックも Apple から開発者に渡ります。フィードバックには、書いた文章、スクリーンショット、機種と、入力した場合はメールアドレスが含まれます。スクリーンショットにチャットが写っていないか、送る前に確かめてください。",
@@ -226,6 +229,7 @@ export const privacyEs: Policy = {
       "Si tienes activada la copia de seguridad de Android, puede copiar los archivos de la app a tu cuenta de Google. La clave, los informes, la lista y la conversación van cifrados, y lo que los descifra no sale del teléfono.",
       "Al salir de la app, la pantalla de bloqueo y la Dynamic Island del iPhone, o una notificación en Android, muestran cuántos asuntos te esperan. En la pantalla de bloqueo y en la notificación solo está el número, sin nombres ni contenido; los nombres de las sesiones solo se ven al mantener pulsada la Dynamic Island. Para saber de qué te avisó ya, el teléfono guarda solo identificadores. Con la app cerrada, el sistema la deja conectarse a tu Mac de vez en cuando para actualizar el número. Todo esto lo muestra el propio teléfono, sin pasar por los servidores push de Apple ni de Google.",
       "La cámara se usa solo para escanear el código de vinculación. La imagen no se guarda ni se envía. El portapapeles se lee solo cuando tocas el botón de pegar el enlace.",
+      "El micrófono se usa solo mientras hablas con el asistente en un iPhone. El sonido no se graba, no se guarda ni se envía al Mac, que recibe solo el texto. Se reconoce en el teléfono cuando este puede hacerlo. En algunos iPhone y para algunos idiomas hacen falta los servidores de Apple: entonces se te pregunta antes, y solo si aceptas el sonido va a Apple, que lo trata según su <a href=\"https://www.apple.com/legal/privacy/\">política de privacidad</a>. Puedes desactivarlo en los ajustes cuando quieras. Las respuestas se leen con una voz del sistema.",
       "En la demostración todos los datos son inventados, y no se conecta a nada.",
     ]],
     ["Entre el teléfono y el Mac", [
@@ -260,7 +264,7 @@ export const privacyEs: Policy = {
     ["Borrar los datos", [
       "Teléfono: desvincular en Ajustes borra la clave. En un iPhone, si solo borras la app, puede quedar en el llavero, así que desvincula antes. También puedes quitar el teléfono en el Mac, en Ajustes &gt; Dispositivos.",
       "Mac: los datos están en <code>~/.shikigami</code> y <code>~/.ocs</code>, y los accesos de Slack y Telegram en <code>~/.config/shikigami</code>. Desconecta antes las apps de chat, borra esas tres carpetas y no queda nada.",
-      "Para retirar un permiso, desactiva la cámara o la red local para Shikigami en los Ajustes de iOS, o la cámara y las notificaciones en los ajustes de la app en Android.",
+      "Para retirar un permiso, desactiva la cámara, el micrófono, el reconocimiento de voz o la red local para Shikigami en los Ajustes de iOS, o la cámara y las notificaciones en los ajustes de la app en Android.",
     ]],
     ["Otros", [
       "Si activaste en iOS compartir datos con los desarrolladores de apps, Apple entrega los informes de fallos al desarrollador. No contienen tus mensajes. La app para Android no envía informes de fallos. Si instalaste la app con TestFlight, Apple también entrega al desarrollador el número de sesiones, los fallos y los comentarios que decidas enviar: tu texto, la captura, el dispositivo y tu correo si lo escribes. Una captura puede mostrar tus chats: mírala antes de enviarla.",
@@ -294,6 +298,7 @@ export const privacyKo: Policy = {
       "Android에서 백업을 켜 두었다면 앱의 파일이 내 Google 계정에 복사될 수 있습니다. 키, 보고서, 목록, 대화는 암호화된 상태이며, 이를 푸는 키는 휴대폰 밖으로 나가지 않습니다.",
       "앱을 벗어나면 iPhone의 잠금 화면과 Dynamic Island, Android의 알림에 나를 기다리는 일이 몇 건인지 표시됩니다. 잠금 화면과 알림에는 건수만 있고 이름이나 내용은 없습니다. 세션 이름은 Dynamic Island를 길게 누를 때만 보입니다. 무엇을 알렸는지는 번호만 휴대폰에 남깁니다. 앱이 닫혀 있을 때도 시스템이 가끔 Mac에 연결하게 해 건수를 새로 고칩니다. 모두 휴대폰이 직접 표시하며 Apple이나 Google의 푸시 서버를 거치지 않습니다.",
       "카메라는 페어링 코드를 찍을 때만 씁니다. 화면은 저장하지도 보내지도 않습니다. 클립보드는 링크 붙여 넣기를 누를 때만 읽습니다.",
+      "마이크는 iPhone에서 어시스턴트와 말하는 동안에만 씁니다. 소리는 녹음하지도 저장하지도 않고 Mac으로 보내지도 않습니다. Mac에는 인식한 글자만 갑니다. 휴대폰에서 인식할 수 있으면 휴대폰에서 처리합니다. 일부 iPhone과 언어는 Apple 서버가 필요한데, 이때는 먼저 묻고 동의한 경우에만 소리를 Apple로 보냅니다. Apple은 자체 <a href=\"https://www.apple.com/legal/privacy/\">개인정보 처리방침</a>에 따라 처리합니다. 설정에서 언제든 끌 수 있습니다. 답은 시스템 음성으로 읽습니다.",
       "지어낸 데이터로 둘러보는 화면은 모두 가짜이며 어디에도 연결하지 않습니다.",
     ]],
     ["휴대폰과 Mac 사이", [
@@ -328,7 +333,7 @@ export const privacyKo: Policy = {
     ["데이터 삭제", [
       "휴대폰: Settings에서 페어링을 해제하면 키가 지워집니다. iPhone에서는 앱만 지우면 키가 키체인에 남을 수 있으니 먼저 해제하세요. Mac의 Settings &gt; Devices에서도 이 휴대폰을 없앨 수 있습니다.",
       "Mac: 데이터는 <code>~/.shikigami</code>와 <code>~/.ocs</code>에, Slack과 Telegram의 로그인 정보는 <code>~/.config/shikigami</code>에 있습니다. 먼저 채팅 앱의 연결을 해제한 다음 이 세 폴더를 지우면 모두 사라집니다.",
-      "권한을 거두려면 iOS 설정에서 시키가미의 카메라나 로컬 네트워크 권한을 끄고, Android에서는 앱 설정에서 카메라와 알림 권한을 끕니다.",
+      "권한을 거두려면 iOS 설정에서 시키가미의 카메라, 마이크, 음성 인식, 로컬 네트워크 권한을 끄고, Android에서는 앱 설정에서 카메라와 알림 권한을 끕니다.",
     ]],
     ["기타", [
       "iOS에서 앱 개발자와 공유를 켜 두었다면 Apple이 충돌 보고서를 개발자에게 전달합니다. 메시지는 들어 있지 않습니다. Android 앱은 오류 보고서를 보내지 않습니다. TestFlight로 설치했다면 Apple이 사용 횟수, 충돌, 직접 보낸 피드백도 개발자에게 전달합니다. 피드백에는 쓴 글, 스크린샷, 기기 종류가 들어가고, 이메일 주소를 입력했다면 그것도 들어갑니다. 스크린샷에 대화가 보일 수 있으니 보내기 전에 확인하세요.",

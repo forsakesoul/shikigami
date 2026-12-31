@@ -93,7 +93,7 @@ var verbs = map[string]bool{
 	"dd-done": true, "dd-open": true, "leave-end": true, "wt-drop": true, "wt-write": true, "wt-send": true, "wt-undo": true, "gr-write": true, "gr-send": true, "gr-stop": true,
 	"mv-host": true, "mv-thing": true, "mv-now": true, "mv-no": true, // which session answers where
 	"de-pick": true, "de-say": true, "de-drop": true,
-	"tk-say": true, "tk-pick": true, "tk-yes": true, "tk-no": true, "tk-undo": true, "tk-again": true, "tk-work": true,
+	"tk-say": true, "tk-hear": true, "tk-pick": true, "tk-yes": true, "tk-no": true, "tk-undo": true, "tk-again": true, "tk-work": true,
 }
 
 // MayAct tells whether an action can be asked for from another device. What the
@@ -292,7 +292,7 @@ func sift(line []byte) (on, answer []byte) {
 			act["tag"] = m.Act.Tag // a chat, or a matter in one, or the kind of what is allowed
 		}
 		switch m.Act.Do { // the only others with words of the user
-		case "limit", "level", "ch-voice", "ch-wish", "ch-learn", "reply", "de-pick", "de-say", "wt-send", "gr-write", "gr-send", "tk-say", "tk-pick", "mv-host", "mv-thing":
+		case "limit", "level", "ch-voice", "ch-wish", "ch-learn", "reply", "de-pick", "de-say", "wt-send", "gr-write", "gr-send", "tk-say", "tk-hear", "tk-pick", "mv-host", "mv-thing":
 			act["text"] = m.Act.Text
 		}
 		out["act"] = act

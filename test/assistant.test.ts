@@ -222,6 +222,36 @@ for (const only of [false, true]) describe(only ? "WeChat alone" : "Lark and WeC
     expect(await said("接管 林小雨")).toMatchObject([{ kind: "already", act: "cover" }]);
   });
 
+  test("spoken: what makes it answer for the user waits for a tap, and stopping does not", async () => {
+    const spoke = async (text: string): Promise<Part[]> => { expect(say(desk, "sentence-" + ++n, text, "phone", Date.now(), true)).toBeTrue(); await a.round(); return all().at(-1)!.parts; };
+    const last = () => all().at(-1)!.id;
+    expect(await spoke("好的")).toEqual([{ kind: "unclear" }]);
+    expect(await spoke("停止接管 林小雨")).toMatchObject([{ kind: "did", act: "hold", undo: "can" }]);
+    const held = last();
+    expect(await spoke("撤回")).toEqual([{ kind: "tap" }]);
+    expect(state(LIN)).toBe("held");
+    // Typed, the same goes without a question.
+    expect(await spoke("恢复接管 林小雨")).toEqual([{ kind: "ask", aloud: true, act: "cover", things: [{ id: LIN, app, name: "林小雨" }], state: "open" }]);
+    for (const yes of ["好的", "确认", "yes"]) expect(await spoke(yes)).toEqual([{ kind: "tap" }]);
+    expect(state(LIN)).toBe("held");
+    expect(await pressed(all().find((e) => e.parts[0]?.kind === "ask")!.id, { do: "yes", part: 0 })).toMatchObject([{ state: "yes" }, { kind: "did", act: "cover" }]);
+    expect(state(LIN)).toBe("covered");
+    expect(all().find((e) => e.id === held)!.aloud).toBeTrue();
+    // Somebody new: one tap, not two.
+    expect(await spoke("接管 Nora")).toMatchObject([{ kind: "ask", act: "cover", state: "open" }]);
+    expect(state(NEW)).toBeUndefined();
+    expect(await pressed(last(), { do: "yes", part: 0 })).toMatchObject([{ state: "yes" }, { kind: "did", act: "cover" }]);
+    expect(await spoke("接管 林小雨")).toMatchObject([{ kind: "already", act: "cover" }]);
+    expect(await spoke("全部暂停")).toMatchObject([{ kind: "did", act: "pause" }]);
+    expect(await spoke("undo")).toEqual([{ kind: "tap" }]);
+    expect(await spoke("继续值班")).toEqual([{ kind: "ask", aloud: true, act: "resume", state: "open" }]);
+    expect(await spoke("不用")).toMatchObject([{ kind: "ask", state: "no" }]);
+    expect(own.get("paused")).toBeTruthy();
+    await spoke("继续值班");
+    expect(await pressed(last(), { do: "yes", part: 0 })).toMatchObject([{ state: "yes" }, { kind: "did", act: "resume" }]);
+    expect(own.get("paused") ?? null).toBeNull();
+  });
+
   test("two of the name: the user picks, by a button or by its number", async () => {
     plan(wechat, "wxid_me", [person("wxid_a", "陈小雨"), person("wxid_b", "周小雨")]);
     if (!only) plan(desk, "ou_me", []);
@@ -309,7 +339,7 @@ for (const only of [false, true]) describe(only ? "WeChat alone" : "Lark and WeC
     expect(await act("tk-say", "sentence-1", "停止接管 林小雨")).toEqual({ id: 1, ok: {} });
     expect(await act("tk-undo", "sentence-1:0")).toMatchObject({ error: "gone" });
     await a.round();
-    expect(talkView(desk, Date.now())).toEqual({ entries: [{ id: "sentence-1", at: new Date(NOW).toISOString(), from: "phone", said: "停止接管 林小雨", state: "done", parts: [{ kind: "did", act: "hold", things: [{ id: LIN, app, name: "林小雨" }], undo: "can" }] }] });
+    expect(talkView(desk, Date.now())).toEqual({ aloud: true, entries: [{ id: "sentence-1", at: new Date(NOW).toISOString(), from: "phone", said: "停止接管 林小雨", state: "done", parts: [{ kind: "did", act: "hold", things: [{ id: LIN, app, name: "林小雨" }], undo: "can" }] }] });
     expect(await act("tk-undo", "sentence-1:0")).toEqual({ id: 1, ok: {} });
     await a.round();
     expect(state(LIN)).toBe("covered");

@@ -12,7 +12,10 @@ type Rememberer interface {
 	// those with them.
 	Things(ctx context.Context, who string) (Things, error)
 	Thing(ctx context.Context, id string) (Thing, error)
-	// Look finds matters, people, sessions, notes and dates, and asks no AI.
+	// Around is the map around one thing, or without a kind around what was in
+	// mind of late. Its Centre is nil if shikigami is too old for a map.
+	Around(ctx context.Context, kind, ref string) (Around, error)
+	// Look finds matters, people, sessions, notes, dates and words, and asks no AI.
 	Look(ctx context.Context, query string) (Hits, error)
 	// Answer has an AI say it in one sentence from what was found, with an
 	// empty text where that does not answer the question.
@@ -49,6 +52,7 @@ type Thing struct {
 	People             []Someone
 	Steps              []Turn
 	Links              []Tie
+	Words              []Tie // words and projects
 }
 
 type Someone struct{ ID, Name string }
@@ -73,6 +77,48 @@ type Tie struct {
 	At                 time.Time
 	Why                string // with, named, asked, worked, cited, agreed or about
 }
+
+// Around is something in the middle, what belongs to it, and further out what
+// that brings to mind.
+type Around struct {
+	Centre    *Mote
+	Near, Far []Mote
+	// Rest is what belongs there as well and finds no room, and More how many
+	// that are, which may be more than Rest has.
+	Rest []Mote
+	More int
+	// Dropped are the words that the user does not want.
+	Dropped []Term
+}
+
+// Mote is something on the map.
+type Mote struct {
+	Kind string // matter, person, word, project, date, note, session or chat
+	// Ref brings it to the middle, ID opens it.
+	Ref, ID, Name string
+	N             int    // how many matters it is in
+	Line          string // what came of it, or what it is
+	State, Waits  string // of a matter, as a Thing has them
+	At            Moment
+	// Of a word in the middle: others that often come along, and what else is
+	// called the same, by the user's choice.
+	With  []string
+	Also  []Term
+	Tie   Bond    // to the middle, of those near
+	Of    []Bond  // to those near, of those further out
+	Close float32 // 0 to 1
+}
+
+// Bond is why two things on the map are linked.
+type Bond struct {
+	I   int    // which of those near
+	Why string // as in a Tie, or topic, given, project, titled, written, recent or together
+	N   int    // in so many matters together
+	At  Moment
+}
+
+// Term is a word by what it was called.
+type Term struct{ Ref, Name string }
 
 // Hit is something that was found.
 type Hit struct {
@@ -111,6 +157,12 @@ const (
 	// is that of the pair, or of the day and the matter with a colon between.
 	SameThing  Verb = "mm-same"
 	OtherThing Verb = "mm-two"
+	// NameWord calls a word what is in Text, which may be another word: then the
+	// two are one. DropWord takes it off the map for good, and KeepWord takes
+	// either back.
+	NameWord Verb = "mm-word"
+	DropWord Verb = "mm-drop"
+	KeepWord Verb = "mm-keep"
 	// SplitThing makes the day in Text a matter of its own.
 	SplitThing Verb = "mm-split"
 )

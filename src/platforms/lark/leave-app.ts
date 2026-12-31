@@ -21,7 +21,7 @@ const spots = (desk: Desk) => ({
 });
 
 /** What can be changed of the one that is set. */
-export const ruled = (l: OwnLeave) => ({ from: l.from, to: l.to, mark: l.mark, plan: l.rules.map((r) => ({ scope: r.scope.kind, id: idOf(r.scope), name: r.scope.kind === "group" ? r.scope.title : idOf(r.scope), people: r.people.map(({ id, name }) => ({ id, name })) })) });
+export const ruled = (l: OwnLeave) => ({ from: l.from, to: l.to, mark: l.mark, plan: l.rules.map((r) => ({ scope: r.scope.kind, id: idOf(r.scope), name: r.scope.kind === "group" ? r.scope.title : idOf(r.scope), people: r.people.map(({ id, name }) => ({ id, name })), ...(r.grave ? { grave: true } : {}) })) });
 /** For the app on this Mac: who is on leave, and for what somebody can be named. Without Lark nobody can. */
 export function leavePage(desk: Desk, at = Date.now()) {
   return {
@@ -34,7 +34,7 @@ export function leavePage(desk: Desk, at = Date.now()) {
 function planOf(desk: Desk, text: string, known: Known): Plan | undefined {
   let x: { from?: unknown; to?: unknown; mark?: unknown; wait?: unknown; rules?: unknown };
   try { x = JSON.parse(text) as typeof x; } catch { return undefined; }
-  const from = day(x?.from), to = day(x?.to), asked = Array.isArray(x?.rules) ? (x.rules as { scope?: unknown; id?: unknown; people?: unknown }[]) : [];
+  const from = day(x?.from), to = day(x?.to), asked = Array.isArray(x?.rules) ? (x.rules as { scope?: unknown; id?: unknown; people?: unknown; grave?: unknown }[]) : [];
   if (!from || !to || ((asked.length > 0 || x.wait === true) && !desk.plan())) return undefined;
   const rules = new Map<string, Rule>(), { groups } = spots(desk), names = projectNames(desk), was = ownLeave(desk);
   // Everything waits: also where somebody decides otherwise, in every app.
@@ -52,7 +52,7 @@ function planOf(desk: Desk, text: string, known: Known): Plan | undefined {
       people.push({ id, name });
     }
     if (rules.has(keyOf(scope))) return undefined;
-    rules.set(keyOf(scope), { scope, people });
+    rules.set(keyOf(scope), { scope, people, ...(r.grave === true && people.length > 0 ? { grave: true as const } : {}) });
   }
   return { from, to, rules: [...rules.values()], mark: x.mark !== false };
 }

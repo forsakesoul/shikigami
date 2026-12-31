@@ -66,7 +66,7 @@ export const zh = {
   leaveTabs: ["休假中", "回来以后"], leaveSay: "我休假到 1月5日，星图的事问顾北辰，对账的事等我", leaveTo: "发给自己",
   leaves: [["导出每页给 50 条还是 100 条", "问了顾北辰，按 50 条改完了", "办了"], ["测试环境登录报错", "修好了，怎么撤回也记着", "办了"], ["对账要补 3 笔", "你说过这件等你", "等你回来"]],
   leaveAlt: "休假这几天：顾北辰替你定了三件事，还没动手的那件旁边有「改成不同意」",
-  leaveSmall: "发生产、花钱、删数据和别的撤不回的事，你指定的人也不能替你定，等你回来。其余的请示每天 10 点一起发给你。",
+  leaveSmall: "发生产、花钱、删数据和别的撤不回的事等你回来，除非你在单子上勾了也由对方定。其余的请示每天 10 点一起发给你。",
 
   coverH: "一句话交出去<br>一句话拿回来", coverP: "用飞书的，发给自己就行。用别的软件，在 App 里点选。你在哪个聊天里说话，它就在哪个聊天让开五分钟。点下面几句试试，天色会跟着变。",
   selfChat: "发给自己", demo: "网页演示，不会发出真消息",
@@ -234,7 +234,7 @@ export const en: typeof zh = {
   leaveTabs: ["While away", "Back again"], leaveSay: "I'm on leave until Jan 5, ask Marcus about Starmap, the ledger waits for me", leaveTo: "Message to yourself",
   leaves: [["50 or 100 rows a page in the export?", "Asked Marcus, changed it to 50", "Done"], ["Sign-in error in the test environment", "Fixed, with a note on how to undo it", "Done"], ["3 payments to add to the ledger", "You said this one waits for you", "For you"]],
   leaveAlt: "While you were away: Marcus Hale decided three things for you, and the one that has not begun can still be changed to no",
-  leaveSmall: "Nobody else can agree to production, spending, deletions or what cannot be undone. Other requests reach you once a day at 10:00.",
+  leaveSmall: "Production, spending, deletions and what cannot be undone wait for you, unless you tick that they decide those too. Other requests reach you once a day at 10:00.",
 
   coverH: "One line hands over<br>One line takes back", coverP: "In Lark, send it to yourself. For other chat apps, click in the Mac app. Write in a chat yourself and it keeps quiet there for five minutes. Try the lines below and watch the sky.",
   selfChat: "Message to yourself", demo: "A demo on this page. Nothing is sent",

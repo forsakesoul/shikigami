@@ -20,9 +20,9 @@ const LONGEST = MOST_DAYS * 86_400_000, WAIT_MS = 8_000, FEW = 40;
 /** Deleting, spending, giving access, and keys: asked about each time, whatever was agreed to. A word too many here only means one more question. */
 const NEVER = /删|清(?:空|掉|库|表|除)|抹掉|销毁|覆盖|不可逆|(?:撤|收|改)不回|付款|付费|付钱|花钱|花费|购买|采购|买|续费|充值|扣费|转账|打款|汇款|退款|订阅|授权|权限|密钥|秘钥|密码|令牌|凭证|证书|作废|吊销|强推|削除|消去|破棄|初期化|上書き|支払|購入|課金|決済|送金|返金|権限|アクセス権|パスワード|トークン|鍵|失効|無効化|\b(?:delet\w*|remov\w*|eras\w*|wip(?:e|es|ed|ing)|drop\w*|truncat\w*|purg\w*|destroy\w*|overwrit\w*|irreversibl\w*|pay\w*|paid|buy\w*|purchas\w*|spend\w*|refund\w*|subscri\w*|grant\w*|permissions?|access|passwords?|secrets?|tokens?|credentials?|certificates?|(?:api |ssh |signing )?keys?|revok\w*|rotat\w*|force[- ]?push\w*|rm)\b|--force\b|(?<!\p{L})(?:borr(?!ador)\p{L}+|elimin\p{L}+|vaci\p{L}+|destru\p{L}+|sobrescrib\p{L}+|irreversibl\p{L}+|pag(?:ar|os?|amos)|compr(?:ar|as?|amos)|gast\p{L}+|reembols\p{L}+|suscri\p{L}+|acceso\p{L}*|permiso\p{L}*|contrase[nñ]a\p{L}*|credencial\p{L}*|claves?|llaves?|revoc\p{L}+)(?!\p{L})/iu;
 /** Production is only meant where the text that the user read says so. */
-const LIVE = /生产|正式(?:环境|服|库|站|版)?|线上|上线|发版|发布|本番|リリース|公開|\b(?:prod|production|live|releas\w*|publish\w*)\b|(?<!\p{L})(?:producci[oó]n|publi[cq]\p{L}+|lanz\p{L}+)(?!\p{L})/iu;
+export const LIVE = /生产|正式(?:环境|服|库|站|版)?|线上|上线|发版|发布|本番|リリース|公開|\b(?:prod|production|live|releas\w*|publish\w*)\b|(?<!\p{L})(?:producci[oó]n|publi[cq]\p{L}+|lanz\p{L}+)(?!\p{L})/iu;
 /** Said instead of a way back. */
-const NO_WAY = /^\s*(?:没有|没法|无法|不能|不可|撤不|なし|できない|(?:无|不用|不需要|none|nothing|no|not|cannot|can't|n\/a|impossible|ningun[ao]?|nada)(?!\p{L}))/iu;
+export const NO_WAY = /^\s*(?:没有|没法|无法|不能|不可|撤不|なし|できない|(?:无|不用|不需要|none|nothing|no|not|cannot|can't|n\/a|impossible|ningun[ao]?|nada)(?!\p{L}))/iu;
 const clean = (s: string): string => s.normalize("NFKC").replace(/[\p{Cf}]/gu, "");
 export const never = (text: string): boolean => NEVER.test(clean(text));
 

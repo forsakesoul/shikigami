@@ -297,6 +297,7 @@ func (m *Model) planLeave() {
 type ruling struct {
 	id         int
 	where, who *ui.Signal[string]
+	grave      *ui.Signal[bool]
 }
 
 const (
@@ -334,10 +335,10 @@ func (m *Model) leaveDialog() {
 			}
 		}
 		all := m.folk(func(c desk.Contact) bool { return c.App == desk.Lark })
-		add := func(where, who string) {
+		add := func(where, who string, grave bool) {
 			n++
 			list.Update(func(l []ruling) []ruling {
-				return append(slices.Clone(l), ruling{n, ui.NewSignal(where), ui.NewSignal(who)})
+				return append(slices.Clone(l), ruling{n, ui.NewSignal(where), ui.NewSignal(who), ui.NewSignal(grave)})
 			})
 		}
 		if was != nil {
@@ -356,19 +357,19 @@ func (m *Model) leaveDialog() {
 						where = put(x.Scope, map[string]string{"group": t.Group, "project": t.Project}[x.Scope], desk.Spot{ID: x.ID, Name: x.Name})
 					}
 					if len(x.People) == 0 {
-						add(where, t.WaitThere)
+						add(where, t.WaitThere, false)
 					}
 					for _, y := range x.People {
 						if all.named[y.ID] == "" { // not among the contacts any more
 							all.add(y.ID, y.Name, "", "")
 						}
-						add(where, all.named[y.ID])
+						add(where, all.named[y.ID], x.Grave)
 					}
 				}
 			}
 		}
 		if len(list.Peek()) == 0 {
-			add(t.Everything, "")
+			add(t.Everything, "", false)
 		}
 
 		wrong := func() string {
@@ -412,20 +413,28 @@ func (m *Model) leaveDialog() {
 						ui.ScrollView().Style(s.MaxHeight(168)).Children(func() {
 							ui.Column().Style(s.Gap(8)).Children(func() {
 								ui.For(list.Get, func(x ruling) int { return x.id }, func(x ruling) {
-									ui.Row().Style(s.Gap(6), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-										ui.Select(x.where, order).Label(t.Who).Style(s.Width(170))
-										m.whoField(x.who, all, []desk.App{desk.Lark}, t.WaitThere).Placeholder(t.Somebody).Label(t.Somebody).Style(s.Grow(1), s.MinWidth(0))
-										iconButton(icons.X, t.Drop, func() {
-											list.Update(func(l []ruling) []ruling {
-												return slices.DeleteFunc(slices.Clone(l), func(y ruling) bool { return y.id == x.id })
-											})
-										}).Disabled(func() bool { return len(list.Get()) < 2 })
+									ui.Column().Style(s.Gap(4), s.NoShrink(true)).Children(func() {
+										ui.Row().Style(s.Gap(6), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+											ui.Select(x.where, order).Label(t.Who).Style(s.Width(170))
+											m.whoField(x.who, all, []desk.App{desk.Lark}, t.WaitThere).Placeholder(t.Somebody).Label(t.Somebody).Style(s.Grow(1), s.MinWidth(0))
+											iconButton(icons.X, t.Drop, func() {
+												list.Update(func(l []ruling) []ruling {
+													return slices.DeleteFunc(slices.Clone(l), func(y ruling) bool { return y.id == x.id })
+												})
+											}).Disabled(func() bool { return len(list.Get()) < 2 })
+										})
+										ui.Show(func() bool { return all.key(x.who.Get()) != "" }, func() { ui.Checkbox(x.grave, t.GraveToo) })
 									})
 								})
 							})
 						})
+						ui.Show(func() bool {
+							return slices.ContainsFunc(list.Get(), func(x ruling) bool { return x.grave.Get() && all.key(x.who.Get()) != "" })
+						}, func() {
+							ui.Text(t.GraveSub).Style(small)
+						})
 						ui.Row().Children(func() {
-							button(t.One, icons.Plus, bare, func() { add(order[min(1, len(order)-1)], "") }).Disabled(func() bool { return len(list.Get()) >= 12 })
+							button(t.One, icons.Plus, bare, func() { add(order[min(1, len(order)-1)], "", false) }).Disabled(func() bool { return len(list.Get()) >= 12 })
 						})
 					})
 				}
@@ -455,12 +464,18 @@ func (m *Model) leaveDialog() {
 						to := places[l.where.Peek()]
 						i := slices.IndexFunc(out.Rules, func(y desk.AwayNamed) bool { return y.Scope == to.Scope && y.ID == to.ID })
 						if i < 0 {
-							to.People, i = []string{}, len(out.Rules)
+							to.People, to.Grave, i = []string{}, true, len(out.Rules)
 							out.Rules = append(out.Rules, to)
 						}
-						if key := all.keys[l.who.Peek()]; key != "" && !slices.Contains(out.Rules[i].People, key) {
-							out.Rules[i].People = append(out.Rules[i].People, key)
+						if key := all.keys[l.who.Peek()]; key != "" {
+							out.Rules[i].Grave = out.Rules[i].Grave && l.grave.Peek() // for all who are named there, or for nobody
+							if !slices.Contains(out.Rules[i].People, key) {
+								out.Rules[i].People = append(out.Rules[i].People, key)
+							}
 						}
+					}
+					for i := range out.Rules {
+						out.Rules[i].Grave = out.Rules[i].Grave && len(out.Rules[i].People) > 0
 					}
 				}
 				text, _ := json.Marshal(out)
