@@ -222,6 +222,12 @@ type Giving struct{ To, State, Why string }
 type Hand struct {
 	ID, Name, Project, Asks string
 	State                   Session
+	// Untitled: Name says only that it is a session. Then Agent is the AI
+	// (claude, codex or pi), Began when it started, if that is known, and there
+	// is no Project where it runs in the home folder or a temporary one.
+	Untitled bool
+	Agent    string
+	Began    time.Time
 }
 
 // LastWord is the last message of a chat; Last is nil where there is none to show.
@@ -375,6 +381,14 @@ type Ask struct {
 	Left bool
 	// Calm: a question without hurry. It is answered with Reply.
 	Calm bool
+	// Question is set where a session noted what it waits for. It is answered
+	// with Reply: the letter of one of Picks, or words. Next is what the
+	// session does then.
+	Question, Next string
+	// Picks is the choices, a line each. Best is the one it advises and Took
+	// the one it went ahead with as nobody answered, counted from 1; 0 is none.
+	Picks      string
+	Best, Took int
 	// Once: one yes is enough where all of Text shows. The service decides
 	// that, and again when the yes comes.
 	Once bool
@@ -1092,7 +1106,7 @@ const (
 	AgreeOnce Verb = "agree-once"
 	Refuse    Verb = "refuse"
 	Later     Verb = "later" // asks again in the morning
-	Reply     Verb = "reply" // answers a Calm one with Text
+	Reply     Verb = "reply" // answers a Calm one, or one with a Question, with Text
 
 	Trust    Verb = "trust"
 	Distrust Verb = "distrust"

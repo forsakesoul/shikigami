@@ -13,7 +13,7 @@ import { version } from "../../../package.json";
 import { running, Sessions, spotOf, systemDeps, Trouble, typed, type Spot } from "../../sessions/index.ts";
 import { ensureKeeper } from "../../sessions/put-away.ts";
 import { changePuts, readPuts } from "../../sessions/put-state.ts";
-import { projectOf, type Doing } from "../../sessions/history.ts";
+import { inProject, projectOf, type Doing } from "../../sessions/history.ts";
 import { ocsHome } from "../../store.ts";
 import { meets, OUR_APP } from "../../signed-parent.ts";
 import { selfCommand } from "../../idle.ts";
@@ -68,7 +68,7 @@ import { doubts, readings } from "./reading.ts";
 import { cancel, clockText, everyText, type Followed, halted, move, otherTimes, skip, words as followWords } from "./followup.ts";
 import { who } from "../../live.ts";
 import { roster } from "./oncall-absent.ts";
-import { forApp, hasId, unnamed } from "./no-ids.ts";
+import { forApp, hasId, isTitle, unnamed } from "./no-ids.ts";
 import { serviceLabel, showOnCall, touchBar } from "./oncall-bar.ts";
 import { heldSince, tryAppAgain } from "./by-app.ts";
 import { schtasks, taskName } from "./oncall-task.ts";
@@ -306,7 +306,7 @@ type Part = { desk: Desk; act: Act };
 /** The one question that is on the screen. */
 type Open = { id: string; plans: string; parts: { desk: Desk; act: Act; panel: Panel }[]; work?: { at: number; do: () => Promise<void> } };
 type Asked = { question: string; name: string; detail?: string; why?: string };
-type Live = { id: string; name: string; project?: string; busy: boolean; silent?: true; keys: string[]; pid?: number };
+type Live = { id: string; name: string; project?: string; busy: boolean; silent?: true; keys: string[]; pid?: number; agent?: string; cwd?: string };
 
 export type { Step };
 /** Connecting a chat app, one Step at a time, each asked for by its name. The first is "start", and "stop" comes when the window closes. Handed in like the accounts. */
@@ -789,10 +789,29 @@ export class AppSession {
     return { ...(by ? { by } : {}), ...way("host", chat), ...(d.app === "slack" && group ? { fixed: true } : {}),
       ...(things.length > 0 ? { things: things.map((t) => ({ id: t.id, session: this.addressIn(t.session), ...(t.waits ? { waits: t.waits } : {}), since: iso(t.since), ...way("thing", t.id), ...(this.withPeople ? { title: t.title, ...(t.asked ? { asked: t.asked } : {}) } : {}) })) } : {}) };
   }
+  /** A list of sessions tells those without a title apart by where they run, which AI it is, and since when. */
+  private untitled(l: Live): object | undefined {
+    if (isTitle(this.sessionName(l.id))) return undefined;
+    const at = this.began.get(l.id + " " + l.pid);
+    return { untitled: true, agent: l.agent ?? "", ...(at ? { began: iso(at) } : {}), ...(l.cwd && !inProject(l.cwd) ? { project: "" } : {}) };
+  }
+  private began = new Map<string, number>();
+  /** Since when they run. Asked once for each. Windows has no ps. */
+  private async lookAtStarts(): Promise<void> {
+    const of = (l: Live) => l.id + " " + l.pid, all = new Set(this.live.map(of));
+    for (const k of this.began.keys()) if (!all.has(k)) this.began.delete(k);
+    const fresh = this.live.filter((l) => l.pid && !this.began.has(of(l)) && !isTitle(this.sessionName(l.id)));
+    if (fresh.length === 0 || process.platform === "win32") return;
+    const now = this.deps.now(), out = await this.deps.run("ps", "-o", "pid=,etime=", "-p", fresh.map((l) => l.pid).join(",")).catch(() => null);
+    for (const m of (out ?? "").matchAll(/^\s*(\d+)\s+(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)\s*$/gm)) {
+      const l = fresh.find((x) => x.pid === Number(m[1]));
+      if (l) this.began.set(of(l), now - (((Number(m[2] ?? 0) * 24 + Number(m[3] ?? 0)) * 60 + Number(m[4])) * 60 + Number(m[5])) * 1000);
+    }
+  }
   /** The sessions on this Mac that a chat can go to. A phone gets what the user calls the project. */
   private crew(): object[] {
     const asks = new Map<string, string>([...this.awaits, ...this.blocked].map((x) => [addressOf(x.id), x.text]));
-    return this.live.map((l) => { const q = asks.get(l.id); return { id: l.id, name: this.sessionName(l.id), project: l.project ?? "", state: q !== undefined ? "waiting" : l.busy ? "working" : "idle", ...(q && this.withPeople ? { asks: q } : {}) }; });
+    return this.live.map((l) => { const q = asks.get(l.id); return { id: l.id, name: this.sessionName(l.id), project: l.project ?? "", ...this.untitled(l), state: q !== undefined ? "waiting" : l.busy ? "working" : "idle", ...(q && this.withPeople ? { asks: q } : {}) }; });
   }
   /** Gives a chat, or a matter in it, to another session, to a new one, or back to on-call. Says who had it, to undo it with. */
   private async give(verb: "mv-host" | "mv-thing" | "mv-now" | "mv-no", w: Wish, to: string): Promise<Asked | object | undefined> {
@@ -1403,7 +1422,7 @@ export class AppSession {
   /** The user's own words to a question without hurry. They read all of it, so there is no second one. */
   private reply(id: string, said: string): undefined {
     if (said === "") throw new Refused("unknown");
-    if (!sessionAsks(this.desk).some((x) => x.id === id && x.calm) || !decide(this.desk, id, "words", "tab", said, this.deps.now())) throw new Refused("gone", "Already answered");
+    if (!sessionAsks(this.desk).some((x) => x.id === id && (x.calm || x.wait)) || !decide(this.desk, id, "words", "tab", said, this.deps.now())) throw new Refused("gone", "Already answered");
     this.done();
   }
   private answering = new Set<string>();
@@ -1686,7 +1705,7 @@ export class AppSession {
   }
   /** A request with what else the user should know before they agree, such as that the session's own check stopped it. */
   /** The request as the app shows it. */
-  private stands(a: Ask): string { return a.message_for ? this.request(a, this.message(a)) : a.calm ? a.text : this.request(a, a.reply ? firstLine(a.text) : a.text); }
+  private stands(a: Ask): string { return a.message_for ? this.request(a, this.message(a)) : a.calm && !a.wait ? a.text : this.request(a, a.reply ? firstLine(a.text) : a.text); }
   private request(a: Ask, text: string): string { const l = this.locale ?? localeOf(this.desk.get("locale")); return [this.follow(a, text, l), ...marks(a, l)].join("\n\n"); }
   /** On-call wrote what is around a follow-up's text in its own language. The text itself is shown as it goes out. */
   private follow(a: Ask, text: string, l: Locale): string {
@@ -2084,7 +2103,7 @@ export class AppSession {
   private awaits: Seen["blocked"] = [];
   /** What is open, without what waits for the user: that is above it already. */
   private board() {
-    const all = lines(this.desk, { state: waits(this.desk), chat: (c) => { const n = this.chatName(c); return n === c ? "" : n; }, blocked: [] }, this.deps.now(), this.locale ?? localeOf(this.desk.get("locale"))).filter((x) => x.own || x.waits !== "me");
+    const all = lines(this.desk, { state: waits(this.desk), chat: (c) => { const n = this.chatName(c); return n === c ? "" : n; }, blocked: [] }, this.deps.now(), this.locale ?? localeOf(this.desk.get("locale"))).filter((x) => x.waits !== "me" || (x.own && x.ask === undefined));
     return all.slice(0, 40).map((x) => ({ ...(x.own ? { id: x.id } : {}), what: x.what, session: x.owner, from: x.owner ? this.sessionName(x.owner) : "", ...(x.waits ? { waits: x.waits } : {}), since: iso(x.since), ...(x.next ? { next: x.next } : {}), ...(x.answered ? { answered: true } : {}) }));
   }
   /** Everything that goes to the app, without the ids of programs where somebody reads it. */
@@ -2375,7 +2394,7 @@ export class AppSession {
       trial: busy.length > 0 ? busy.every((d) => d.trial()) : (lark.plan() ? lark : this.desks[0] ?? lark).trial(),
       apps: this.apps(), ...(this.withPeople ? { aside: this.desk.get<string[]>(ASIDE) ?? [] } : {}), ...(this.inFront && this.first() ? { first: this.first(), ...(this.first() === "done" ? { try: tryView(this.desk, this.deps.now()) } : {}) } : {}),
       loosened: this.loosened(),
-      asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), ...(this.withPeople && yesAtOnce(a) ? { once: true } : {}), ...(this.seals && heavy(a) ? { heavy: true } : {}), ...(this.withPeople && a.final ? { final: a.final } : {}), ...(this.shares && canShare(a) ? { same: a.same } : {}), ...(a.site ? { site: { ...a.site.at, project: a.site.project, why: a.site.why, guarded: guarded(a.site.at), here: this.sites !== undefined } } : {}), canOpen: this.canOpen(a.owner, tabs),
+      asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), ...(a.wait ? { question: a.text, next: a.wait.next, ...(a.choice ? { picks: a.choice.options.join("\n"), best: a.choice.best + 1 } : {}), ...(a.wait.took ? { took: a.wait.took.best + 1 } : {}) } : {}), from: this.sessionName(a.owner), at: iso(a.at), ...(this.withPeople && yesAtOnce(a) ? { once: true } : {}), ...(this.seals && heavy(a) ? { heavy: true } : {}), ...(this.withPeople && a.final ? { final: a.final } : {}), ...(this.shares && canShare(a) ? { same: a.same } : {}), ...(a.site ? { site: { ...a.site.at, project: a.site.project, why: a.site.why, guarded: guarded(a.site.at), here: this.sites !== undefined } } : {}), canOpen: this.canOpen(a.owner, tabs),
         ...(a.message_for ? { to: this.shown({ name: a.message_for.title ?? this.nameOf(lark, a.message_for.chat) }).name, ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.stands(a) } : { text: this.stands(a) }) })),
       ...(this.withPeople && this.deps.outcomes ? { runs: this.deps.outcomes(agreedRuns(lark, this.deps.now())) } : {}),
       chats: this.desks.filter(this.shows).flatMap((d) => this.chats(d, tabs)), crew: this.crew(), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), readings: readings(this.desk, this.deps.now()).map((r) => ({ ...r, ...(r.next ? { next: iso(r.next) } : {}), ...(r.until ? { until: iso(r.until) } : {}), ...(r.last ? { last: iso(r.last) } : {}) })), doubts: doubts(this.desk, this.deps.now()), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : this.withFolks ? { folks: true } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), ...(this.withPeople && this.deps.todos ? { todos: this.deps.todos.view() } : {}), ...(this.withPeople && this.deps.memory ? { memory: {} } : {}), douyin: this.deps.accounts?.view(), ...(this.withPeople && this.deps.wecom ? { wecom: this.deps.wecom.view() } : {}), ...(this.withPeople && this.deps.front ? { front: this.fronted() } : {}),
@@ -2409,8 +2428,9 @@ export class AppSession {
     try {
       const pids = new Map((data.entries as { id?: string; pid?: number }[]).map((e) => [e.id, e.pid]));
       const found = roster(data);
-      if (found) { this.there = found.keys; this.live = found.sessions.map((s) => ({ id: s.id, name: s.name, project: s.project, busy: s.busy, ...(s.silent ? { silent: s.silent } : {}), keys: s.keys, pid: pids.get(s.id) })); }
+      if (found) { this.there = found.keys; this.live = found.sessions.map((s) => ({ id: s.id, name: s.name, project: s.project, busy: s.busy, ...(s.silent ? { silent: s.silent } : {}), keys: s.keys, pid: pids.get(s.id), agent: s.agent, cwd: s.cwd })); }
       this.files.clear();
+      await this.lookAtStarts();
     } catch { /* next look */ }
     await this.lookAtTabs();
   }

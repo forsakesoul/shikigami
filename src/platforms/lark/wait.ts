@@ -1,0 +1,199 @@
+// What a session waits for: whom, for what, and what it does after the answer. One command, on the list that lies outside of
+// every session (board.ts). What waits for the user is a request as well (oncall-ask.ts), with choices to press.
+//
+// Three things keep a matter from being lost while the user is away: a session gets its own list back after its context was
+// compacted, a new session can take over from one that is gone, and with a free hand what can be undone goes on by itself.
+import { claudeMemory } from "../../claude-context.ts";
+import { LETTERS, option, read, type Choice } from "../../choices.ts";
+import { dm } from "../../deliver.ts";
+import { detectLang, localeOf, promptLocale, type Locale } from "../../i18n.ts";
+import { selfTyped } from "../../idle.ts";
+import type { Context } from "../../told.ts";
+import { projectOf } from "../../sessions/history.ts";
+import { reaches } from "../../sessions/put-state.ts";
+import { handBack, backText, sameWords } from "./ask-less.ts";
+import { finish, items, put, sameWho, type Item } from "./board.ts";
+import type { Desk } from "./oncall.ts";
+import { all, ask, openAsks, save, type Ask } from "./oncall-ask.ts";
+import { isGrave } from "./oncall-delegate.ts";
+import { active, FREE, isFree, note } from "./oncall-mandate.ts";
+
+/** next: what the session does after the answer. undo: how to take back what it advises. took: it went ahead with that, as nobody answered. */
+export interface Wait { item: string; next: string; undo?: string; took?: { best: number; at: number }; tries?: number; tried?: number }
+
+/** So long the user has before a session goes ahead with what it advises. Only with a free hand, and only what can be undone. */
+export const AHEAD_MS = 30 * 60_000;
+const AGAIN_MS = 10 * 60_000, LOOK_MS = 60_000, MOST_WHAT = 200, MOST_NEXT = 200, MOST_OPTION = 60, MOST_UNDO = 300, RECENT_MS = 7 * 86_400_000, TOLD = "waits-told";
+
+/** May it go on without an answer? What reads like a risk never does, whatever the session says about undoing it. */
+export const goesAhead = (a: Pick<Ask, "text" | "wait" | "choice">): boolean =>
+  !!a.wait?.undo && a.choice !== undefined && a.choice.best >= 0 && ![a.text, a.wait.next, ...a.choice.options].some(isGrave);
+
+/** The words of an answer as a choice, wherever it was written: "B", "2B" in a list, or a sentence. */
+export function picked(a: Ask, state: Ask["state"], said: string | undefined): { state: Ask["state"]; words?: string; picked?: number } {
+  const c = a.choice;
+  if (!c || state === "expired" || state === "no") return { state, ...(said === undefined ? {} : { words: said }) };
+  if (state === "yes") return c.best < 0 ? { state } : { state, picked: c.best };
+  const r = read(said ?? "", c, 1, 1);
+  if (r === undefined || r === "unclear" || r.kind === "words") return { state: "words", words: said };
+  if (r.kind === "pick") return { state: "words", words: r.text, picked: r.at };
+  return r.kind === "no" ? { state: "no" } : picked(a, "yes", undefined);
+}
+
+const left = (desk: Desk, owner: string, but?: string): Item[] => items(desk).filter((x) => x.id !== but && sameWho(x.owner, owner));
+const line = (x: Item, zh: boolean): string => "- " + x.id + " " + x.what + (x.waits === undefined ? (zh ? "（没在等人）" : " (waits for nobody)") : (zh ? "，在等" : ", waits for ") + (x.waits === "me" ? (zh ? "用户" : "the user") : x.waits)) + (x.next ? (zh ? "。答了以后：" : ". Then: ") + x.next : "");
+const quoted = (text: string) => text.split("\n").map((l) => "> " + l).join("\n");
+
+/** What the session is told of the answer: what to do now, and what else of its own is open. */
+export function waitNote(desk: Desk | undefined, a: Ask, l: Locale): string {
+  const w = a.wait!, c = a.choice, zh = promptLocale(l) === "zh", me = selfTyped(), took = w.took, one = a.picked === undefined ? undefined : option(c!, a.picked);
+  const more = desk ? left(desk, a.owner, w.item) : [], other = took !== undefined && a.picked !== took.best;
+  const undo = took && other && w.undo ? (zh ? "你已经按 " + option(c!, took.best) + " 先做了：先照你写的撤回，「" + w.undo + "」。" : " You went ahead with " + option(c!, took.best) + ": take that back first, as you wrote: " + w.undo + ".") : "";
+  return zh
+    ? "式神：你在等用户定的事（" + w.item + "），" + (a.state === "expired" ? "一直没有答复，不再问了。没答复不等于同意。" : a.state === "no" ? "用户说先别做。" + undo : (one ? "用户" + (a.state === "yes" ? "同意按你建议的来：" : "选了 ") + one + "。" + (a.words && a.words !== one ? "补充的话也照办：\n" + quoted(a.words) + "\n" : "") : a.state === "yes" ? "用户同意，没有另外选。" : "用户回了话，按这句话做：\n" + quoted(a.words ?? "") + "\n") + undo + "你记的下一步：" + w.next + "。")
+      + "办完就划掉：" + me + " oncall wait done " + w.item + "。只对这一件有效，不是对删数据、花钱、给权限这类事的同意，也不解除宿主的权限检查。\n" + quoted(a.text) + (more.length > 0 ? "\n你还记着这几件：\n" + more.map((x) => line(x, true)).join("\n") : "")
+    : "Shikigami: about what you wait for from the user (" + w.item + "): " + (a.state === "expired" ? "there was no answer, and they are not asked any more. No answer is not a yes." : a.state === "no" ? "they said not for now." + undo : (one ? "they " + (a.state === "yes" ? "agreed to what you advised: " : "chose ") + one + "." + (a.words && a.words !== one ? " Do what they added as well:\n" + quoted(a.words) + "\n" : "") : a.state === "yes" ? "they agreed, and chose nothing else." : "they wrote this. Do as it says:\n" + quoted(a.words ?? "") + "\n") + undo + " Your next step: " + w.next + ".")
+      + " Tick it off when it is done: " + me + " oncall wait done " + w.item + ". It holds for this one matter. It is no yes to deleting data, spending or giving access, and lifts no permission check of your host.\n" + quoted(a.text) + (more.length > 0 ? "\nYou also noted:\n" + more.map((x) => line(x, false)).join("\n") : "");
+}
+function aheadNote(a: Ask, l: Locale): string {
+  const one = option(a.choice!, a.choice!.best), w = a.wait!, me = selfTyped();
+  return promptLocale(l) === "zh"
+    ? "式神：你等用户定的事（" + w.item + "），30 分钟没有人答。用户开着「放手做」，这件你写了能撤回，就按你建议的先做：" + one + "。你记的下一步：" + w.next + "。怎么撤回已经替你记下了：" + w.undo + "。动手前再看一眼，如果其实撤不回，就不要做，用 " + me + " oncall ask --final 请示。这不是用户的答复；用户改了主意会再叫醒你，到时先撤回再改。不解除宿主的权限检查。\n" + quoted(a.text)
+    : "Shikigami: nobody answered within 30 minutes what you wait for (" + w.item + "). The user has Free hand on, and you wrote that this can be undone, so go ahead with what you advised: " + one + ". Your next step: " + w.next + ". How to undo it is noted for you: " + w.undo + ". Look once more before you begin: if it cannot be undone after all, do not do it and use " + me + " oncall ask --final. This is not the user's answer. If they choose something else, a message wakes you: undo it then, and change. It lifts no permission check of your host.\n" + quoted(a.text);
+}
+
+/** With a free hand nothing that can be undone stands still: after a while the session goes on with what it advised. */
+export async function ahead(desk: Desk, at = Date.now()): Promise<void> {
+  const waits = openAsks(desk).filter((a) => a.wait && !a.wait.took && !a.later);
+  if (waits.length === 0) return;
+  const free = active(desk, at).find((m) => m.id === FREE);
+  /** Changed only as long as nobody answered it. */
+  const change = (id: string, to: (a: Ask) => Ask): boolean => desk.db.transaction(() => {
+    const now = desk.get<Ask | null>("ask:" + id);
+    if (now?.state !== "open" || !now.wait) return false;
+    save(desk, to(now));
+    return true;
+  }).immediate();
+  for (const a of waits) {
+    if (!free || !goesAhead(a)) {
+      // It was only on the list, since it would go on by itself. Now it will not, so the user is asked like for any other.
+      if (a.calm) change(a.id, ({ calm: _, ...now }) => ({ ...now, pooled: true }));
+      continue;
+    }
+    if (!a.calm) change(a.id, (now) => ({ ...now, calm: true, pooled: false, lark: undefined }));
+    if (at - Math.max(a.at, a.again ?? 0, free.at) < AHEAD_MS || at - (a.wait!.tried ?? 0) < AGAIN_MS) continue;
+    const best = a.choice!.best;
+    // Before the message: an answer that comes meanwhile then knows what is under way.
+    if (!change(a.id, (now) => ({ ...now, wait: { ...now.wait!, took: { best, at } } }))) continue;
+    const out = await dm(desk.exec, a.owner, aheadNote(a, localeOf(desk.get("locale")))).catch(() => null);
+    if (reaches(out, a.owner)) note(desk, a.owner, a.text.slice(0, 300) + " → " + option(a.choice!, best), a.wait!.undo!, FREE, at);
+    else change(a.id, (now) => { const { took: _, ...w } = now.wait!; return { ...now, wait: { ...w, tries: (w.tries ?? 0) + 1, tried: at } }; });
+  }
+}
+
+type Told = Record<string, number>;
+const heard = (desk: Desk, owner: string, at: number): void => { const t = desk.get<Told | null>(TOLD) ?? {}; desk.set(TOLD, Object.fromEntries([...Object.entries(t).filter(([k]) => k !== owner), [owner, at]].slice(-100))); };
+const looked = new WeakMap<Desk, { at: number; tried: Map<string, number> }>();
+/** A session whose context was compacted since it saw its list gets it again, once. */
+export async function bringBack(desk: Desk, at = Date.now(), memory: (owner: string) => Context | null = claudeMemory): Promise<void> {
+  const was = looked.get(desk) ?? { at: 0, tried: new Map<string, number>() };
+  if (at - was.at < LOOK_MS) return;
+  looked.set(desk, { ...was, at });
+  const told = desk.get<Told | null>(TOLD) ?? {}, by = new Map<string, Item[]>();
+  for (const x of items(desk)) if (x.owner.startsWith("claude-")) by.set(x.owner, [...(by.get(x.owner) ?? []), x]);
+  for (const [owner, list] of by) {
+    if (at - (was.tried.get(owner) ?? 0) < AGAIN_MS) continue;
+    let c: Context | null = null;
+    try { c = memory(owner); } catch { /* no transcript to read */ }
+    if (!c || c.compacted <= (told[owner] ?? Math.min(...list.map((x) => x.at)))) continue;
+    was.tried.set(owner, at);
+    const zh = promptLocale(localeOf(desk.get("locale"))) === "zh", me = selfTyped();
+    const out = await dm(desk.exec, owner, (zh ? "式神：你的上下文刚压缩过。你之前记下、还没完的事：\n" : "Shikigami: your context was compacted. What you noted before and have not finished:\n") + list.map((x) => line(x, zh)).join("\n") + (zh ? "\n接着手上的做，在等的不要再问一遍。办完就划掉：" + me + " oncall wait done <编号>" : "\nGo on with what you were doing, and do not ask again for what waits. Tick off what is done: " + me + " oncall wait done <id>")).catch(() => null);
+    if (reaches(out, owner)) heard(desk, owner, at);
+  }
+}
+
+const USAGE = `shikigami oncall wait                          what this session waits for
+shikigami oncall wait "<what>" --for me|<name> --then "<what you do after the answer>" [--chat <id>]
+  for the user, with 2 to 4 choices: --option "<…>" --option "<…>" [--recommend <A-D>] [--undo "<how to take back what you recommend>"]
+shikigami oncall wait done <id>
+shikigami oncall wait take <id>                one that a closed session of this project left`;
+
+/** The sessions that run now, by every address they answer to. null: it cannot be told. */
+export type Live = () => Promise<ReadonlySet<string> | null>;
+const live: Live = async () => { const m = await (await import("../../wake-cli.ts")).liveAddresses(process.env); return m && new Set([...m.keys(), ...[...m.values()].map((x) => x.toLowerCase())]); };
+const runs = (all: ReadonlySet<string>, owner: string): boolean => [...all].some((x) => sameWho(x, owner));
+
+/** `shikigami oncall wait` */
+export async function wait(desk: Desk, args: string[], session: () => string, o: { live?: Live; dir?: string; at?: number } = {}): Promise<void> {
+  const owner = session(), at = o.at ?? Date.now(), dir = o.dir ?? projectOf(process.cwd()).dir, zh = promptLocale(detectLang()) === "zh", opts: Record<string, string> = {}, options: string[] = [], rest: string[] = [];
+  let again = false;
+  for (let i = 0; i < args.length; i++) {
+    const m = /^--(for|then|chat|option|recommend|undo)$/.exec(args[i]!);
+    if (args[i] === "--again") again = true;
+    else if (m) { const v = args[++i]?.replace(/\s+/g, " ").trim(); if (!v) throw Error(USAGE); if (m[1] === "option") options.push(v); else opts[m[1]!] = v; }
+    else if (args[i]!.startsWith("--")) throw Error(USAGE);
+    else rest.push(args[i]!);
+  }
+  /** Its whole list: what stands here need not be sent again after this. */
+  const list = () => { const mine = left(desk, owner); heard(desk, owner, at); return mine.length === 0 ? (zh ? "你没有记着在等的事。" : "You have noted nothing that is open.") : (zh ? "你记着的：\n" : "What you noted:\n") + mine.map((x) => line(x, zh)).join("\n"); };
+  const plain = Object.keys(opts).length === 0 && options.length === 0;
+  if (rest.length === 0) {
+    if (!plain) throw Error(USAGE);
+    console.log(list());
+    // Left by a session of this project that is gone. Never moved by itself: two sessions would do the same.
+    const others = items(desk).filter((x) => x.dir === dir && !sameWho(x.owner, owner)), all = others.length > 0 ? await (o.live ?? live)() : null, over = all ? others.filter((x) => !runs(all, x.owner)) : [];
+    if (over.length > 0) console.log((zh ? "\n这个项目里已经关掉的会话留下的，要接着做就运行 oncall wait take <编号>：\n" : "\nLeft by closed sessions of this project. To go on with one: oncall wait take <id>\n") + over.map((x) => line(x, zh)).join("\n"));
+    return;
+  }
+  if ((rest[0] === "done" || rest[0] === "take") && rest.length === 2 && plain) {
+    const id = rest[1]!, x = items(desk).find((i) => i.id === id);
+    if (!x) throw Error("No such item: " + id);
+    if (rest[0] === "done") {
+      if (!sameWho(x.owner, owner)) throw Error("That one is of another session (" + x.owner + "). If that is closed: oncall wait take " + id);
+      finish(desk, id, at);
+      console.log((zh ? "已划掉。" : "Ticked off. ") + list());
+      return;
+    }
+    if (!sameWho(x.owner, owner)) {
+      const all = await (o.live ?? live)();
+      if (!all) throw Error("Not taken: which sessions run now cannot be told. Try again");
+      if (runs(all, x.owner)) throw Error("Not taken: " + x.owner + " still runs and has it");
+      desk.db.transaction(() => {
+        put(desk, id, { owner }, at);
+        const a = x.ask ? desk.get<Ask | null>("ask:" + x.ask) : null;
+        if (a) save(desk, { ...a, owner }); // the answer comes here from now on
+      }).immediate();
+    }
+    console.log((zh ? "接过来了，以后的答复会送到这里。\n" : "It is yours now, and the answer comes here.\n") + list());
+    return;
+  }
+  const what = rest[0]!.replace(/\s+/g, " ").trim(), whom = opts.for, next = opts.then;
+  if (rest.length !== 1 || !what || !whom || !next || what.length > MOST_WHAT || next.length > MOST_NEXT || (opts.undo?.length ?? 0) > MOST_UNDO) throw Error(USAGE);
+  const best = opts.recommend === undefined ? -1 : LETTERS.indexOf(opts.recommend.toUpperCase());
+  if (options.length === 1 || options.length > LETTERS.length || options.some((x) => x.length > MOST_OPTION) || (opts.recommend !== undefined && (opts.recommend.length !== 1 || best < 0 || best >= options.length)) || (opts.undo !== undefined && best < 0) || (whom !== "me" && options.length > 0)) throw Error(USAGE);
+  const alike = left(desk, owner).find((x) => (x.waits === "me") === (whom === "me") && x.waits !== undefined && sameWords(x.what, what));
+  if (alike && !again) {
+    const h = Math.round((at - alike.since) / 3_600_000);
+    console.log((zh ? "没有再记：这件已经在等了（" + alike.id + "，" + (h > 0 ? h + " 小时" : "不到一小时") + "）：" + alike.what + "。用户看得到，不要再问。确实是另一件，就加 --again。\n" : "Not noted again: this waits already (" + alike.id + ", " + (h > 0 ? h + " h" : "less than an hour") + "): " + alike.what + ". It is in front of them, so do not ask again. If it is another matter, add --again.\n") + list());
+    return;
+  }
+  if (whom !== "me") {
+    const x = put(desk, undefined, { what, owner, waits: whom, next, chat: opts.chat ?? null, dir }, at);
+    console.log((zh ? "记下了（" + x.id + "）。" : "Noted (" + x.id + "). ") + list());
+    return;
+  }
+  const had = again ? undefined : all(desk).filter((a) => a.wait && sameWho(a.owner, owner) && a.state !== "open" && a.state !== "expired" && at - (a.decided ?? 0) < RECENT_MS && sameWords(a.text, what)).at(-1);
+  if (had) { console.log((zh ? "没有再问：用户已经答过。真的要再问，就加 --again。\n" : "Not asked again: the user has answered this. If you must ask again, add --again.\n") + waitNote(undefined, had, detectLang())); return; }
+  const choice: Choice | undefined = options.length > 0 ? { background: "", options, best, otherwise: "" } : undefined;
+  const sure = goesAhead({ text: what, choice, wait: { item: "", next, ...(opts.undo ? { undo: opts.undo } : {}) } }) && isFree(desk, at);
+  // What can be looked up is not for the user. What goes on by itself anyway may stand here.
+  const back = sure ? undefined : handBack(desk, owner, what, at);
+  if (back) throw Error(backText(back, []));
+  const item = put(desk, undefined, { what, owner, waits: "me", next, chat: opts.chat ?? null, dir }, at);
+  let a: Ask;
+  try { a = await ask(desk, owner, what, at, undefined, { wait: { item: item.id, next, ...(opts.undo ? { undo: opts.undo } : {}) }, ...(choice ? { choice } : {}), ...(sure ? { calm: true } : {}) }); }
+  catch (e) { finish(desk, item.id, at); throw e; }
+  put(desk, item.id, { ask: a.id }, at);
+  console.log((zh ? "记下了（" + item.id + "），用户在总览和手机上能点着答，答了会叫醒你。" + (sure ? "用户开着「放手做」，30 分钟没人答就按你建议的先做，到时会叫醒你。" : "没答之前不要做。") + "先做别的；没有别的可做就结束这一轮，不要定时来看。\n" : "Noted (" + item.id + "). The user can answer with one press, on the Mac or the phone, and that wakes you. " + (sure ? "They have Free hand on: without an answer in 30 minutes you are woken to go ahead with what you advise. " : "Do nothing of it before that. ") + "Go on with other work. If there is none, end your turn, and set no timer to look.\n") + list());
+}
