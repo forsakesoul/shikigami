@@ -1,8 +1,12 @@
 package view
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/egoist/mygo/ui"
 
 	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/desk/demo"
@@ -70,6 +74,38 @@ func TestRoundTroubles(t *testing.T) {
 				t.Errorf("%s says nothing to copy for %s", lang, why)
 			}
 		}
+	}
+}
+
+// The notice goes when the user closes it, and an empty page has the button
+// once.
+func TestRoundTroubleGoes(t *testing.T) {
+	b := open(t, demo.Empty, pageMail)
+	x := b.m.snap.Peek()
+	mail, r := *x.Mail, *x.Mail.Round
+	r.Trouble = "no_cli"
+	mail.Round, x.Mail = &r, &mail
+	b.m.snap.Set(x)
+	b.settle()
+	if dir := os.Getenv("SHOTS"); dir != "" {
+		b.tt = ui.NewTester(b.m.Main, 1080, 760)
+		b.settle()
+		shoot(t, filepath.Join(dir, "mail-notice.png"), b.tt.Image())
+	}
+	w := b.m.T.Round
+	b.has(w.Troubles["no_cli"], w.Asks["no_cli"], w.CopyAsk)
+	n := 0
+	for _, s := range b.tt.Texts() {
+		if s == w.Start {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("the button is there %d times", n)
+	}
+	b.click(b.m.T.Update.Close)
+	if b.tt.HasText(w.Asks["no_cli"]) {
+		t.Error("the notice stays")
 	}
 }
 

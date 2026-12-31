@@ -89,7 +89,7 @@ export function stop(env: NodeJS.ProcessEnv, now: number): void {
 export function dismiss(env: NodeJS.ProcessEnv, id: string, now: number): boolean {
   return change(env, now, (s) => { const n = s.items.length; s.items = s.items.filter((x) => x.id !== id); return s.items.length < n; });
 }
-export function trouble(env: NodeJS.ProcessEnv, why: Trouble, now: number): void { change(env, now, (s) => { s.trouble = why; }); }
+export function trouble(env: NodeJS.ProcessEnv, why: Trouble | undefined, now: number): void { change(env, now, (s) => { s.trouble = why; }); }
 
 // ---- reading
 

@@ -46,6 +46,7 @@ export function mailRound(running: () => boolean, env: NodeJS.ProcessEnv = proce
     async act(verb, id, locale, room) {
       const no = (why: Trouble) => { trouble(env, why, now()); return undefined; };
       if (verb === "ml-stop") { stop(env, now()); return undefined; }
+      if (verb === "ml-calm") { trouble(env, undefined, now()); return undefined; }
       if (verb === "ml-dismiss") return dismiss(env, id, now()) ? undefined : "gone";
       if (verb === "ml-shut") { open = undefined; return undefined; }
       if (verb === "ml-work") {
