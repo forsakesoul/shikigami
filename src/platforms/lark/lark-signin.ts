@@ -7,9 +7,13 @@ import { larkCliDirect, larkCliPath } from "./chat.ts";
 
 type Why = "time" | "denied" | "offline" | "failed" | "notes" | "other";
 type Lacks = "download" | "check" | "failed";
-interface Words { twice: string; once: string; again: string; tool: string; intl: string; fetching: string; opening: string; app: string; allow: string; page: string; open: string; finishing: string; done: string; back: string; why: Record<Why, string>; lacks: Record<Lacks, string> }
+/** What the user's calendar is asked for. */
+type Calendar = "read" | "write";
+interface Words { calendar: Record<Calendar, string>; calendarPage: string; granted: string; twice: string; once: string; again: string; tool: string; intl: string; fetching: string; opening: string; app: string; allow: string; page: string; open: string; finishing: string; done: string; back: string; why: Record<Why, string>; lacks: Record<Lacks, string> }
 export const larkWords: Record<Locale, Words> = {
   en: {
+    calendar: { read: "You agree once on Lark's own page: Shikigami can then read your calendar, and when colleagues are busy as far as they show it. It cannot change anything there.", write: "You agree once on Lark's own page: Shikigami can then keep a calendar of its own in your Lark, and puts what it finds there from now on. Only you can see it." },
+    calendarPage: "Let it use your calendar. Open the page in your browser, or scan the code with Lark on your phone. This window goes on by itself.", granted: "Shikigami may use your Lark calendar now",
     twice: "You agree twice on Lark's own pages: first you create a Lark app that only you use, then you let it read and send messages as you. In some companies an admin has to approve a new app.\n\nNobody gets a reply before you choose chats.",
     once: "You agree once on Lark's own page: Shikigami can then read your chats and write in your name.\n\nNobody gets a reply before you choose chats.",
     again: "You agree once on Lark's own page. The chats that are covered and your settings stay as they are.",
@@ -21,6 +25,8 @@ export const larkWords: Record<Locale, Words> = {
     lacks: { download: "Lark's program could not be downloaded. Check the network and try again.", check: "The downloaded file is not the one Lark published, so it was not installed.", failed: "Lark's program could not be installed. Install it from github.com/larksuite/cli and try again." },
   },
   zh: {
+    calendar: { read: "要在飞书官方的页面上点一次同意，之后式神能读你的日历，也能看同事公开的忙闲，不能改任何日程。", write: "要在飞书官方的页面上点一次同意，之后式神在你的飞书里建一个单独的「式神」日历，认出的日程都写进去，只有你看得到。" },
+    calendarPage: "允许它用你的日历。在浏览器里打开页面，或者用手机飞书扫码。做完这里会自动继续。", granted: "飞书的日历权限有了",
     twice: "要在飞书官方的页面上点两次同意：先创建一个只归你用的飞书应用，再允许它用你的账号收发消息。有的公司要管理员批准新应用。\n\n选好对话之前，谁都不回。",
     once: "要在飞书官方的页面上点一次同意，之后式神能读你的聊天，能以你的名义发消息。\n\n选好对话之前，谁都不回。",
     again: "要在飞书官方的页面上点一次同意。接管的对话和设置都不变。",
@@ -32,6 +38,8 @@ export const larkWords: Record<Locale, Words> = {
     lacks: { download: "飞书的程序没有下载成功，检查网络后再试。", check: "下载到的文件和飞书发布的不一致，没有安装。", failed: "飞书的程序没有装上。请从 github.com/larksuite/cli 装好后再试。" },
   },
   ja: {
+    calendar: { read: "Lark 公式のページで 1 回同意すると、式神はあなたのカレンダーと、同僚が公開している空き状況を読めます。予定の変更はできません。", write: "Lark 公式のページで 1 回同意すると、式神は Lark に専用のカレンダーを作り、見つけた予定をそこに書きます。見られるのは自分だけです。" },
+    calendarPage: "カレンダーの利用を許可します。ブラウザーでページを開くか、スマートフォンの Lark でコードを読み取ってください。終わるとここは自動で進みます。", granted: "Lark のカレンダーを使えるようになりました",
     twice: "Lark 公式のページで 2 回同意します。まず自分専用の Lark アプリを作り、次に自分のアカウントでの送受信を許可します。会社によっては、新しいアプリに管理者の承認が必要です。\n\nチャットを選ぶまで、だれにも返信しません。",
     once: "Lark 公式のページで 1 回同意すると、Shikigami はあなたのチャットを読み、あなたの名前で送信できます。\n\nチャットを選ぶまで、だれにも返信しません。",
     again: "Lark 公式のページで 1 回同意します。任せているチャットと設定はそのままです。",
@@ -43,6 +51,8 @@ export const larkWords: Record<Locale, Words> = {
     lacks: { download: "Lark のプログラムをダウンロードできませんでした。ネットワークを確認してください。", check: "ダウンロードしたファイルが Lark の公開したものと異なるため、入れていません。", failed: "Lark のプログラムを入れられませんでした。github.com/larksuite/cli から入れて、もう一度試してください。" },
   },
   es: {
+    calendar: { read: "Aceptas una vez en la página oficial de Lark: después Shikigami puede leer tu calendario y cuándo están ocupados tus compañeros, si lo muestran. No puede cambiar nada.", write: "Aceptas una vez en la página oficial de Lark: después Shikigami crea su propio calendario en tu Lark y escribe allí lo que encuentra. Solo lo ves tú." },
+    calendarPage: "Permite que use tu calendario. Abre la página en el navegador o escanea el código con Lark en el móvil. Esta ventana sigue sola.", granted: "Shikigami ya puede usar tu calendario de Lark",
     twice: "Aceptas dos veces en las páginas oficiales de Lark: primero creas una app de Lark solo para ti y luego le permites leer y enviar mensajes en tu nombre. En algunas empresas un administrador debe aprobar la app nueva.\n\nNadie recibe respuesta hasta que elijas los chats.",
     once: "Aceptas una vez en la página oficial de Lark: después Shikigami puede leer tus chats y escribir en tu nombre.\n\nNadie recibe respuesta hasta que elijas los chats.",
     again: "Aceptas una vez en la página oficial de Lark. Los chats cubiertos y tus ajustes no cambian.",
@@ -58,6 +68,13 @@ export const larkWords: Record<Locale, Words> = {
 /** The page to agree on. Nothing but a page of Lark's own is opened or shown as a code. */
 export const pageIn = (text: string): string | undefined => /https:\/\/(?:[\w-]+\.)+(?:feishu\.cn|larksuite\.com)\/[^\s"'<>]+(?=\s)/.exec(text)?.[0];
 const whyOf = (said: string): Why => (/no such host|dial tcp|unreachable|connection (?:refused|reset)|i\/o timeout|"network"/i.test(said) ? "offline" : /denied|拒绝/i.test(said) ? "denied" : /expired|timed out|过期|超时/i.test(said) ? "time" : "failed");
+
+const READS = ["calendar:calendar:read", "calendar:calendar.event:read", "calendar:calendar.free_busy:read"];
+/** Lark adds them to what was granted before. */
+const SCOPES: Record<Calendar, string> = {
+  read: READS.join(" "),
+  write: [...READS, "calendar:calendar:create", "calendar:calendar:update", "calendar:calendar.event:create", "calendar:calendar.event:update", "calendar:calendar.event:delete"].join(" "),
+};
 
 export interface LarkSignInDeps {
   /** lark-cli is here already. */
@@ -82,6 +99,8 @@ export interface Account {
   ready(): boolean;
   /** Takes the account that is signed in now. Says what is in the way, if something is. */
   take(): Promise<"notes" | "other" | undefined>;
+  /** The calendar may be read now: what was noted of it before does not count. */
+  granted(): void;
 }
 type Now = { at: "fetching" | "opening" | "finishing" } | { at: "app" | "allow" | "page"; url: string } | { at: "done"; again: boolean } | { at: "over"; why: Why } | { at: "lacks"; lacks: Lacks };
 export class LarkSignIn {
@@ -89,6 +108,8 @@ export class LarkSignIn {
   private child?: ChildProcess;
   private round = 0;
   private other = false;
+  /** Set where the user is signed in and only the calendar is asked for. */
+  private calendar?: Calendar;
   constructor(private account: Account, private deps: LarkSignInDeps = larkSignInDeps()) {}
 
   async step(field: string | undefined, l: Locale): Promise<Step> {
@@ -96,9 +117,14 @@ export class LarkSignIn {
     switch (field) {
       case "start": {
         this.stop();
+        this.calendar = undefined;
         const app = this.deps.hasApp();
         return { done: false, next: "agree", text: (this.account.had() ? w.again : app ? w.once : w.twice) + (this.deps.here() ? "" : "\n\n" + w.tool), ...(app ? {} : { also: { label: w.intl, next: "other" } }) };
       }
+      case "calendar": case "calendar-write":
+        this.stop();
+        this.calendar = field === "calendar" ? "read" : "write";
+        return { done: false, next: "agree", text: w.calendar[this.calendar] };
       case "agree": case "other": this.stop(); this.other = field === "other"; void this.begin(l); break;
       case "again": this.stop(); void this.begin(l); break;
       case "wait": case "scan": break;
@@ -107,10 +133,10 @@ export class LarkSignIn {
     const now = this.now;
     if (now === undefined) return { done: false, next: "again", text: w.why.time };
     switch (now.at) {
-      case "done": return { done: true, live: true, text: now.again ? w.back : w.done };
+      case "done": return { done: true, live: true, text: this.calendar ? w.granted : now.again ? w.back : w.done };
       case "over": return { done: false, next: "again", text: w.why[now.why] };
       case "lacks": return { done: false, next: "again", text: w.lacks[now.lacks] };
-      case "app": case "allow": case "page": return { done: false, next: "scan", text: w[now.at], qr: now.url, link: { url: now.url, label: w.open } };
+      case "app": case "allow": case "page": return { done: false, next: "scan", text: this.calendar && now.at === "page" ? w.calendarPage : w[now.at], qr: now.url, link: { url: now.url, label: w.open } };
       default: return { done: false, next: "wait", text: w[now.at] };
     }
   }
@@ -130,7 +156,10 @@ export class LarkSignIn {
         if (lacks !== undefined) { this.now = { at: "lacks", lacks }; return; }
       }
       this.now = { at: "opening" };
-      if (!this.account.ready()) {
+      const calendar = this.calendar;
+      if (calendar) {
+        if (!(await this.run(["auth", "login", "--scope", SCOPES[calendar]], "page", mine))) return;
+      } else if (!this.account.ready()) {
         const fresh = !this.deps.hasApp();
         // What most people with this language use; the other one's site does not know their account.
         if (fresh && !(await this.run(["config", "init", "--new", "--brand", (l === "zh") !== this.other ? "feishu" : "lark"], "app", mine))) return;
@@ -138,6 +167,7 @@ export class LarkSignIn {
       }
       this.now = { at: "finishing" };
       const why = await this.account.take();
+      if (calendar && why === undefined) this.account.granted();
       if (mine()) this.now = why === undefined ? { at: "done", again: had } : { at: "over", why };
     } catch { if (mine()) this.now = { at: "over", why: "failed" }; }
   }

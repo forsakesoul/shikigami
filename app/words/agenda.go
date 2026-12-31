@@ -33,6 +33,8 @@ type Agenda struct {
 	Unseen map[string]string
 	Blank  string
 	More   func(n int) string
+	// Grant is the button that asks for the permission that is missing.
+	Grant string
 }
 
 // Missing says which calendars of the user are not here.
@@ -81,6 +83,7 @@ var agendaZh = Agenda{
 	Unread: map[string]string{"google": "绑到飞书的 Google 日历读不到，这里没有它们的日程", "exchange": "绑到飞书的 Exchange 日历读不到，这里没有它们的日程", "some": "你有的日历刚才没读到，这里可能不全"},
 	Unseen: map[string]string{"left": "已经离职", "hidden": "对方没有对你开放日历", "scope": "飞书登录没有日历权限", "signin": "登录过期了，没读到", "none": "这个软件没有日历可看", "failed": "刚才没读到"},
 	Blank:  "日历上没写安排，不一定有空", More: func(n int) string { return fmt.Sprintf("还有 %d 件", n) },
+	Grant: "去授权",
 }
 
 var agendaEn = Agenda{
@@ -94,6 +97,7 @@ var agendaEn = Agenda{
 	Unread: map[string]string{"google": "Lark does not give out the Google calendars linked to it, so what is in them is not here", "exchange": "Lark does not give out the Exchange calendars linked to it, so what is in them is not here", "some": "Some of your calendars could not be read just now, so something may be missing here"},
 	Unseen: map[string]string{"left": "Has left the company", "hidden": "Their calendar is not open to you", "scope": "Your Lark login may not read calendars", "signin": "Signed out, so it was not read", "none": "That app has no calendar to look at", "failed": "Could not be read just now"},
 	Blank:  "Nothing in their calendar, which does not mean they are free", More: func(n int) string { return fmt.Sprintf("%d more", n) },
+	Grant: "Allow it",
 }
 
 var agendaJa = Agenda{
@@ -107,6 +111,7 @@ var agendaJa = Agenda{
 	Unread: map[string]string{"google": "Lark に連携した Google カレンダーは読み取れないため、その予定はここに出ません", "exchange": "Lark に連携した Exchange カレンダーは読み取れないため、その予定はここに出ません", "some": "読めなかったカレンダーがあるため、抜けている予定があるかもしれません"},
 	Unseen: map[string]string{"left": "退職しています", "hidden": "カレンダーが公開されていません", "scope": "Lark のログインにカレンダーの権限がありません", "signin": "ログインが切れていて読めませんでした", "none": "このアプリには見られるカレンダーがありません", "failed": "読めませんでした"},
 	Blank:  "カレンダーに予定はありませんが、空いているとは限りません", More: func(n int) string { return fmt.Sprintf("ほか %d 件", n) },
+	Grant: "許可する",
 }
 
 var agendaEs = Agenda{
@@ -120,4 +125,5 @@ var agendaEs = Agenda{
 	Unread: map[string]string{"google": "Lark no deja leer los calendarios de Google vinculados, así que lo que hay en ellos no está aquí", "exchange": "Lark no deja leer los calendarios de Exchange vinculados, así que lo que hay en ellos no está aquí", "some": "Algunos de tus calendarios no se pudieron leer ahora; puede que falte algo aquí"},
 	Unseen: map[string]string{"left": "Ya no está en la empresa", "hidden": "No te deja ver su calendario", "scope": "Tu sesión de Lark no puede leer calendarios", "signin": "Sesión cerrada, no se leyó", "none": "Esa aplicación no tiene calendario que ver", "failed": "No se pudo leer ahora"},
 	Blank:  "Su calendario está vacío, pero eso no quiere decir que tenga tiempo", More: func(n int) string { return fmt.Sprintf("%d más", n) },
+	Grant: "Permitirlo",
 }

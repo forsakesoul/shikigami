@@ -8,10 +8,10 @@ import { LarkSignIn, larkWords, pageIn, type Account, type LarkSignInDeps } from
 type Run = { args: string[]; killed: boolean; says(t: string): void; ends(code: number): void };
 const w = larkWords.en, LOGIN = ["auth", "login", "--recommend", "--scope", "im:message.send_as_user"];
 const APP = "https://open.larksuite.com/page/cli?user_code=AAAA-BBBB&from=cli", ALLOW = "https://accounts.larksuite.com/oauth/v1/device/verify?user_code=CCCC";
-let runs: Run[], here: boolean, app: boolean, plan: boolean, signedIn: boolean, taken: number, inTheWay: "notes" | "other" | undefined, d: LarkSignInDeps, account: Account, s: LarkSignIn;
+let runs: Run[], here: boolean, app: boolean, plan: boolean, signedIn: boolean, taken: number, granted: number, inTheWay: "notes" | "other" | undefined, d: LarkSignInDeps, account: Account, s: LarkSignIn;
 beforeEach(() => {
-  runs = []; here = app = true; plan = signedIn = false; taken = 0; inTheWay = undefined;
-  account = { had: () => plan, ready: () => signedIn, take: async () => { taken++; return inTheWay; } };
+  runs = []; here = app = true; plan = signedIn = false; taken = granted = 0; inTheWay = undefined;
+  account = { had: () => plan, ready: () => signedIn, take: async () => { taken++; return inTheWay; }, granted: () => { granted++; } };
   d = { here: () => here, install: async () => { here = true; return undefined; }, hasApp: () => app, start: (args) => {
     const child = Object.assign(new EventEmitter(), { stderr: new PassThrough(), kill: () => { run.killed = true; return true; } }) as unknown as ChildProcess;
     const run: Run = { args, killed: false, says: (t) => { (child.stderr as PassThrough).write(t); }, ends: (code) => { child.emit("close", code); } };
@@ -113,4 +113,40 @@ test("only a page of Lark's own is shown", () => {
   expect(pageIn("see https://evil.example/open.feishu.cn/x \n")).toBeUndefined();
   expect(pageIn("https://feishu.cn.evil.example/x \n")).toBeUndefined();
   expect(pageIn("  https://open.feishu.cn/page/cli?user_code=A-B&x=1\n")).toBe("https://open.feishu.cn/page/cli?user_code=A-B&x=1");
+});
+
+test("for the calendar only that is asked for, also of somebody who is signed in", async () => {
+  plan = signedIn = true;
+  expect(await step("calendar")).toEqual({ done: false, next: "agree", text: w.calendar.read });
+  expect(runs).toHaveLength(0);
+  await step("agree"); await tick();
+  const [auth, login, flag, scopes] = runs[0]!.args;
+  expect([auth, login, flag]).toEqual(["auth", "login", "--scope"]);
+  expect(scopes!.split(" ").every((x) => /^calendar:[\w.:]+:read$/.test(x))).toBeTrue(); // nothing that writes
+  runs[0]!.says(ALLOW + "\n"); await tick();
+  expect(await step("wait")).toMatchObject({ next: "scan", text: w.calendarPage, qr: ALLOW });
+  // Refused, and tried again: still for the calendar.
+  runs[0]!.says("access denied"); runs[0]!.ends(3); await tick();
+  expect(await step("scan")).toMatchObject({ next: "again", text: w.why.denied });
+  expect(granted).toBe(0);
+  await step("again"); await tick();
+  expect(runs[1]!.args).toEqual(runs[0]!.args);
+  runs[1]!.ends(0); await tick();
+  expect(await step("wait")).toEqual({ done: true, live: true, text: w.granted });
+  expect(granted).toBe(1);
+  // To keep one there it has to write, and an ordinary sign-in afterwards is one again.
+  expect((await step("calendar-write")).text).toBe(w.calendar.write);
+  await step("agree"); await tick();
+  expect(runs[2]!.args[3]).toContain("calendar:calendar.event:create");
+  signedIn = false;
+  await step("start"); await step("agree"); await tick();
+  expect(runs[3]!.args).toEqual(LOGIN);
+});
+
+test("agreed with another account: nothing is taken for granted", async () => {
+  plan = signedIn = true; inTheWay = "other";
+  await step("calendar"); await step("agree"); await tick();
+  runs[0]!.ends(0); await tick();
+  expect(await step("wait")).toMatchObject({ next: "again", text: w.why.other });
+  expect(granted).toBe(0);
 });

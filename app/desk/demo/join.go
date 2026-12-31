@@ -43,7 +43,7 @@ func (d *Service) step(app desk.App, field, key string) desk.Joined {
 	defer d.mu.Unlock()
 	d.asked = append(d.asked, field)
 	switch field {
-	case "start", "again", "wide":
+	case "start", "again", "wide", "calendar", "calendar-write":
 		d.scans = 0
 		if field == "again" {
 			d.scans = 3 // this time it works

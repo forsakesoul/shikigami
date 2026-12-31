@@ -5,7 +5,7 @@ import { LOCALES } from "../src/i18n.ts";
 import { SlackApi } from "../src/platforms/oncall-slack.ts";
 import { DingtalkApi } from "../src/platforms/oncall-dingtalk.ts";
 import { setLeave } from "../src/platforms/lark/away.ts";
-import { forget, free, hereNow, lookUp, saysLeave, sayState, stateOf, today, Unseen, type State } from "../src/platforms/lark/free.ts";
+import { forget, forgetUnseen, free, hereNow, lookUp, saysLeave, sayState, stateOf, today, Unseen, type State } from "../src/platforms/lark/free.ts";
 import { setTrait } from "../src/platforms/lark/card.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
@@ -191,4 +191,19 @@ test("a status in Slack counts while it lasts; without one nothing is known", as
   await expect(read()).rejects.toBeInstanceOf(Unseen);
   profile = { status_text: "On vacation", status_expiration: 0 };
   expect(await read()).toMatchObject([{ leave: true, whole: true }]);
+});
+
+test("once the permission is there, a calendar is read again at once", async () => {
+  busy[OWEN] = [[t(30, 11), t(30, 13)]];
+  await at(NOON, OWEN);
+  fail = "missing_scope";
+  expect(await at(NOON)).toEqual({ is: "unseen", why: "scope" });
+  fail = undefined;
+  expect(await at(NOON)).toEqual({ is: "unseen", why: "scope" }); // kept for ten minutes
+  forgetUnseen(desk);
+  const n = calls.length;
+  expect(await at(NOON)).toEqual({ is: "blank" });
+  expect(calls).toHaveLength(n + 1);
+  await at(NOON, OWEN); // what could be read stays
+  expect(calls).toHaveLength(n + 1);
 });
