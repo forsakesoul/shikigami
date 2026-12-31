@@ -28,6 +28,7 @@ import { isMarked, wayToWrite } from "./mark.ts";
 import { APPS, type ChatApp } from "./i18n.ts";
 import { voiceOf } from "./voice.ts";
 import { begins, moveThings, onlyAsked, thingCame, thingSent, thingsIn, tidyThings, typedThere, type Said, type Thing } from "./things.ts";
+import type { Queued } from "./queue.ts";
 import type { Line, Sorted, Verdict } from "./triage.ts";
 import type { Activity, ChatError, ChatPlatform, ChatSource, CliRun, Identity, Message, Reaction } from "./platforms/types.ts";
 
@@ -204,6 +205,8 @@ export interface WakeState {
   senders?: Record<string, Sender>;
   /** The matters that sessions see to in a chat (things.ts). */
   things?: Record<string, Thing>;
+  /** Messages of sessions that wait their turn (queue.ts). */
+  queue?: Queued[];
   /** Messages of ours that no session has noted yet, with the matters they would answer if the user wrote them (things.ts). */
   typed?: Record<string, { at: number; things: Record<string, number> }>;
   /** direct chat → up to where it was read when its last watch ended: late answers are still looked for (late.ts). */

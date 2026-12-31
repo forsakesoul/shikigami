@@ -135,7 +135,7 @@ export async function targetOf(state: WakeState, args: readonly string[], run: L
 export interface Direct { chat: string; peer?: string; name: string; /** Only in the other chat apps: Lark's groups are followed with `party join`. */ group?: true; all?: true; latest: { id: string; position: number | null; thread: string | null } }
 /** Agent party's share of the move (party/party.ts), inside the same change: whose binding it was, and the way back. */
 export type HandParty = (state: WakeState, chat: string, to: string) => { from?: string; back: (state: WakeState) => void };
-export type Undo = { watches: Watch[]; things: Thing[]; sent: Record<string, string>; added?: string; party: (state: WakeState) => void };
+export type Undo = { watches: Watch[]; things: Thing[]; queued: Record<string, string>; sent: Record<string, string>; added?: string; party: (state: WakeState) => void };
 
 /** `to` has the chat from here on, with all that its last session had there, in one change of the state. What other sessions wait for
  * stays theirs. Whom it was taken from, and how to undo it. */
@@ -143,7 +143,7 @@ export function moveChat(env: NodeJS.ProcessEnv, d: Direct, to: string, handPart
   return updateState(env, P, (state) => {
     const here = state.watches.filter((w) => w.chat === d.chat && w.expires > now), bound = handParty(state, d.chat, to);
     const senders = Object.entries(state.senders ?? {}).filter(([, s]) => s.chat === d.chat);
-    const undo: Undo = { watches: structuredClone(here), things: structuredClone(thingsIn(state, d.chat, now)), sent: Object.fromEntries(senders.map(([id, s]) => [id, s.owner])), party: bound.back };
+    const undo: Undo = { watches: structuredClone(here), things: structuredClone(thingsIn(state, d.chat, now)), queued: Object.fromEntries((state.queue ?? []).map((q) => [q.id, q.owner])), sent: Object.fromEntries(senders.map(([id, s]) => [id, s.owner])), party: bound.back };
     const old = here.find((w) => w.sole !== undefined)?.owner, before = [old, bound.from, by].filter((o) => o !== undefined), theirs = (o: string) => o === to || same(o, before.map((x) => x.toLowerCase()));
     const mine = here.filter((w) => theirs(w.owner)), from = [...new Set([...mine.map((w) => w.owner), ...(old !== undefined ? [old] : []), ...(bound.from !== undefined ? [bound.from] : [])])].filter((o) => o !== to);
     // Of another session's watch on the very newest message only the listening is taken: what answers it is still that session's.
@@ -182,6 +182,7 @@ export function moveBack(env: NodeJS.ProcessEnv, chat: string, to: string, undo:
       if (old.sole === undefined) delete w.sole; else w.sole = old.sole;
     }
     for (const [id, owner] of Object.entries(undo.sent)) if (state.senders?.[id] !== undefined) state.senders[id]!.owner = owner;
+    for (const q of state.queue ?? []) q.owner = undo.queued[q.id] ?? q.owner;
     for (const t of undo.things) if (state.things?.[t.id] !== undefined) state.things[t.id] = t;
     if (undo.added !== undefined) state.watches = state.watches.filter((w) => w.id !== undo.added);
     undo.party(state);

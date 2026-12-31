@@ -1,56 +1,19 @@
 // #573: one person deals with the sessions of two projects in one direct chat, and nobody hands the chat to and fro.
-import { afterEach, beforeEach, expect, setSystemTime, spyOn, test } from "bun:test";
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { wakeMessages } from "../src/i18n-wake.ts";
-import type { ChatApp } from "../src/i18n.ts";
-import { chatPlatform } from "../src/platforms/index.ts";
+import { expect, setSystemTime, spyOn, test } from "bun:test";
 import { release } from "../src/platforms/lark/handoff.ts";
 import { gate } from "../src/platforms/oncall-gate.ts";
 import { aimOf, nods } from "../src/platforms/said.ts";
 import { moveHost, moveMatter, type MoveDeps } from "../src/platforms/move.ts";
-import { take, takeCommand, type TakeDeps } from "../src/platforms/take.ts";
+import { take, takeCommand } from "../src/platforms/take.ts";
 import { telegramWake } from "../src/platforms/telegram/cli.ts";
-import type { ChatPlatform, CliRun, Message } from "../src/platforms/types.ts";
-import { answering, chatView, othersLine } from "../src/things.ts";
-import { codeStamp, wakeCommand } from "../src/wake-cli.ts";
-import { pollerPath, pollOnce, readState, registerWatch, updateState, type Delivered } from "../src/wake.ts";
-import { autoCleanupTempDirs, tempDir } from "./tmp";
+import type { CliRun } from "../src/platforms/types.ts";
+import { answering } from "../src/things.ts";
+import { wakeCommand } from "../src/wake-cli.ts";
+import { registerWatch, updateState } from "../src/wake.ts";
+import { autoCleanupTempDirs } from "./tmp";
+import { add, app, APPS, around, as, CHAT, codes, deliver, host, HOUR, KIM, live, ME, MIN, n, no, NOON, onPath, P, poll, QUOTES, rows, send, SHOP, start, state, TIMES, view, woken } from "./two-sessions.ts";
 autoCleanupTempDirs();
-
-const NOON = new Date(2026, 11, 29, 12).getTime(), MIN = 60_000, HOUR = 60 * MIN, ME = "me0001", KIM = "kim0001";
-/** One works on the shop, the other on the timetable. */
-const SHOP = "claude-aaaa0001", TIMES = "claude-bbbb0002";
-const IDS: Record<ChatApp, [string, (n: number) => string]> = {
-  lark: ["oc_direct001", (n) => "om_said" + (1000 + n)], wechat: ["wxid_zhou1", (n) => String(1000000000 + n)], dingtalk: ["cidZhou0123456789==", (n) => "msg000" + (1000 + n)],
-  slack: ["D0123ABCD", (n) => "D0123ABCD/1712345678." + (100000 + n)], telegram: ["700000001", (n) => "700000001/" + n], whatsapp: ["15550100001@s.whatsapp.net", (n) => "15550100001@s.whatsapp.net/3EB0A1" + (1000 + n)],
-};
-const APPS = Object.keys(IDS) as ChatApp[], QUOTES = APPS.filter((a) => a !== "wechat");
-const old = { ...process.env }, no = async (): Promise<never> => { throw Error("The app was called"); };
-let app: ChatApp, CHAT = "", P: ChatPlatform, rows: Message[], n: number, woken: { owner: string; text: string }[], codes: Delivered[];
-beforeEach(() => { setSystemTime(NOON); process.env.OCS_HOME = tempDir("things-ocs-"); process.env.SHIKIGAMI_HOME = tempDir("things-home-"); rows = []; woken = []; codes = []; n = 0; });
-afterEach(() => { setSystemTime(); for (const k of ["OCS_HOME", "SHIKIGAMI_HOME", "PATH"]) if (old[k] === undefined) delete process.env[k]; else process.env[k] = old[k]; });
-function start(which: ChatApp): void {
-  app = which; CHAT = IDS[app][0];
-  P = { ...chatPlatform(app), source: () => ({ lookup: async (_a, ids) => ({ ok: true, value: rows.filter((m) => ids.includes(m.message_id!)) }), chatMode: async () => ({ ok: true, value: "p2p" }),
-    listChat: async (_a, _c, from) => ({ ok: true, value: { messages: rows.filter((m) => m.time! >= Date.parse(from)), hasMore: false } }), listThread: async () => ({ ok: true, value: [] }) }) };
-}
-const add = (by: string, content: string, reply_to: string | null = null) => { const id = IDS[app][1](++n); rows.push({ chat_id: CHAT, message_id: id, msg_type: "text", content, create_time: String(Date.now()), time: Date.now(), message_position: n, sender: { id: by, name: by === KIM ? "Kim" : "Me", sender_type: "user" }, reply_to, thread_id: null }); return id; };
-/** What `send` and `reply` do once the message is out. */
-const send = (owner: string, text: string, work = "", answers?: string) => { const id = add(ME, text, answers ?? null); registerWatch({ id, chat: CHAT, as: "user", owner, ttlMs: 24 * HOUR, chatWide: false, position: n, sent: true, said: { text, work, answers } }, process.env, Date.now(), P); return id; };
-const live = new Map([SHOP, TIMES].map((x) => [x, x])), deliver = async (owner: string, text: string): Promise<Delivered> => { woken.push({ owner, text }); return codes.shift() ?? 0; };
-const NAME = { en: "App", zh: "App", ja: "App", es: "App" }, NONE = { en: "", zh: "", ja: "", es: "" };
-/** One round. Who was woken by it. */
-const poll = async (ms = MIN) => {
-  setSystemTime(Date.now() + ms);
-  const from = woken.length;
-  await pollOnce({ env: process.env, platform: P, run: no, now: Date.now, log: () => {}, selfIds: { user: ME }, deliver, roster: async () => live,
-    text: { ...wakeMessages("en", { id: app, name: NAME, cli: "x", install: NONE, login: NONE, idHint: NONE, passThrough: "" } as never), others: (t: never, id: string) => othersLine(app, t, id, false) } as never });
-  return woken.slice(from).map((w) => w.owner);
-};
-const state = () => readState(process.env, P), view = () => chatView(state(), app, CHAT);
-const as = (me: string): TakeDeps & { said: string[] } => { const said: string[] = []; return { env: process.env, P, lang: "en", run: no, self: async () => [ME], me: me ? [me] : [], live: async () => live, deliver, find: async () => undefined, say: (x) => { said.push(x); }, said }; };
-const host = (owner: string) => take(as(owner), CHAT).then(() => { woken.length = 0; });
+around();
 
 for (const which of APPS) {
   test(which + ": the 29th of December again: two sessions, one person, and no handoff", async () => {
@@ -123,7 +86,7 @@ for (const which of QUOTES.filter((a) => a !== "lark")) test(which + ": a messag
   // Only who has it may give it away. A receiver that is not reached changes nothing.
   await expect(takeCommand(as(TIMES), "pass", [id], { all: false, to: TIMES })).rejects.toThrow("that is this session");
   const before = state();
-  codes = [1];
+  codes.push(1);
   await expect(takeCommand(as(SHOP), "pass", [id], { all: false, to: TIMES })).rejects.toThrow("still yours");
   expect(state().things).toEqual(before.things);
   const d = as(SHOP);
@@ -203,7 +166,7 @@ test("one matter moves to another session and back; the chat stays with its host
   send(TIMES, "Is it 40?", "Lamp shop");
   const ran: string[][] = [], d: MoveDeps = { env: process.env, lang: "en", live: async () => live, deliver, self: async (args) => { ran.push(args); return true; } }, id = view().things[0]!.id, move = (to: string) => moveMatter("telegram", id, to, d);
   const before = state();
-  codes = [1];
+  codes.push(1);
   await expect(move(TIMES)).rejects.toThrow("Everything is as it was");
   expect([state().things, state().senders, state().watches]).toEqual([before.things, before.senders, before.watches]);
   await expect(move("claude-gone0009")).rejects.toThrow("not running");
@@ -234,7 +197,7 @@ test("another host: what the last one had there goes along, the rest stays; a ha
   start("telegram");
   add(KIM, "hello"); await host(SHOP); setSystemTime(NOON + MIN);
   send(SHOP, "Is it 40?", "Lamp shop"); const mine = send(TIMES, "Which week?", "Timetable"), third = "claude-cccc0003", d = { ...as(SHOP), live: async () => new Map([...live, [third, third]]) }, before = state();
-  codes = [1];
+  codes.push(1);
   await expect(take(d, CHAT, { to: third })).rejects.toThrow("back to where it was");
   expect([state().things, state().senders]).toEqual([before.things, before.senders]);
   await take(d, CHAT, { to: third });
@@ -244,14 +207,9 @@ test("another host: what the last one had there goes along, the rest stays; a ha
 });
 
 test("on the command line: what a session sends is noted, and `list` shows whose it is", async () => {
-  const bin = tempDir("ocs-bin-"), ocs = join(bin, "ocs"), now = Math.floor(Date.now() / 1000);
-  writeFileSync(ocs, "#!/bin/sh\n[ \"$1\" = whoami ] && echo '{\"id\":\"" + SHOP + "\",\"name\":\"one\"}'\nexit 0\n"); chmodSync(ocs, 0o755);
-  process.env.PATH = bin + ":" + old.PATH;
-  start("telegram"); P = chatPlatform("telegram");
-  const run: CliRun = async (a) => ({ code: 0, stderr: "", stdout: JSON.stringify(a[0] === "send" ? { chat: CHAT, message: { id: 41, date: now, text: "x", out: true, sender: { id: "700000009" }, reply_to: null, service: false } } : a[0] === "me" ? { id: "700000009" } : { messages: [], more: false }) });
-  // One runs already, as far as the command can see: none is started.
-  mkdirSync(dirname(pollerPath(process.env, "telegram")), { recursive: true });
-  writeFileSync(pollerPath(process.env, "telegram"), JSON.stringify({ pid: process.pid, interval: 5, started: Date.now(), lastPoll: Date.now(), code: codeStamp() }));
+  start("telegram");
+  onPath(SHOP);
+  const run: CliRun = async (a) => ({ code: 0, stderr: "", stdout: JSON.stringify(a[0] === "send" ? { chat: CHAT, message: { id: 41, date: Math.floor(Date.now() / 1000), text: "x", out: true, sender: { id: "700000009" }, reply_to: null, service: false } } : a[0] === "me" ? { id: "700000009" } : { messages: [], more: false }) });
   const cli = { ...telegramWake("en"), binary: () => "telegram", runner: () => run };
   const out: string[] = [], log = spyOn(console, "log").mockImplementation((x) => { out.push(String(x)); }), error = spyOn(console, "error").mockImplementation(() => {});
   try {

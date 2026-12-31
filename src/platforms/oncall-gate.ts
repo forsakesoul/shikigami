@@ -114,9 +114,20 @@ async function writes(g: Gate, chat: string, id: string, since: number): Promise
   return r.ok && r.value.messages.some((m) => m.sender?.id === id && m.deleted !== true && Number((m as { time?: number }).time ?? m.message_position) >= since);
 }
 
-export interface Gate { P: ChatPlatform; lang: Locale; run: CliRun; kind: "send" | "reply"; args: readonly string[]; owner: string; me: () => Promise<readonly string[]>; now?: boolean; /** Why somebody else has to be asked for something. */ need?: string; /** Of two accounts the one that is not the first. */ account?: string; /** The addresses of the session that runs this. */ self?: (env: NodeJS.ProcessEnv) => string[] }
+export interface Gate { P: ChatPlatform; lang: Locale; run: CliRun; kind: "send" | "reply"; args: readonly string[]; owner: string; me: () => Promise<readonly string[]>; now?: boolean; /** Why somebody else has to be asked for something. */ need?: string; /** Of two accounts the one that is not the first. */ account?: string; /** The addresses of the session that runs this. */ self?: (env: NodeJS.ProcessEnv) => string[]; /** Why it has to wait its turn (queue.ts), asked once nothing else is in the way. */ turn?: (to: Goes) => Promise<string | undefined> }
 /** Why this may not go out now; undefined: it may. */
 export async function gate(g: Gate, env: NodeJS.ProcessEnv = process.env, main: () => Desk = () => new Desk(), running: () => boolean = receiverRunning, at = Date.now()): Promise<string | undefined> {
+  const no = await check(g, env, main, running, at);
+  if (typeof no === "string") return no;
+  if (g.turn !== undefined && Object.hasOwn(GOES, g.P.id) && !g.args.includes("--dry-run")) {
+    const { queue, things } = readState(env, g.P);
+    const waits = queue?.length || Object.keys(things ?? {}).length > 0 ? await g.turn(await (await GOES[g.P.id as keyof typeof GOES]())(g.run, g.kind, g.args)) : undefined;
+    if (waits !== undefined) return waits;
+  }
+  // The user's yes counts once, so it is used up only when the message really goes out.
+  return no?.();
+}
+async function check(g: Gate, env: NodeJS.ProcessEnv, main: () => Desk, running: () => boolean, at: number): Promise<string | undefined | (() => Promise<string | undefined>)> {
   const app = g.P.id as keyof typeof GOES, mine = g.account ?? "", dir = join(home(), mine ? app + "~" + mine : app), w = words[g.lang];
   if (!Object.hasOwn(GOES, app) || g.args.includes("--dry-run")) return undefined;
   // Another session answers that message. That holds without on-call too, and also for one sent with --now.
@@ -186,11 +197,15 @@ export async function gate(g: Gate, env: NodeJS.ProcessEnv = process.env, main: 
       // In a trial nothing goes out unseen, also from a session that has the whole chat. One that nobody ever ended or chose does not count.
       if (first.includes(chat) || (desk.trial() && desk.get("untried") !== true && handedTo(readState(env, g.P), chat, at) !== undefined)) {
         if (!running()) return w.off;
-        const got = await hold(main(), g.owner, { chat, title: known.find((t) => t.chat === chat)?.name || to.name || chat, text: to.text }, at);
-        if (got !== "go") return w.held(got.id);
+        const title = known.find((t) => t.chat === chat)?.name || to.name || chat;
+        return async () => {
+          const got = await hold(main(), g.owner, { chat, title, text: to.text }, at);
+          if (got !== "go") return w.held(got.id);
+          noteWrote(env, g.P.id, to.text);
+          return undefined;
+        };
       }
     }
-    noteWrote(env, g.P.id, to.text);
-    return undefined;
+    return async () => { noteWrote(env, g.P.id, to.text); return undefined; };
   } finally { desk.db.close(); }
 }

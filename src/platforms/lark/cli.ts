@@ -88,7 +88,7 @@ const SIZES_MS = 60_000;
 /** A direct chat this long, beside so many other chats, is worth a session of its own. */
 const LONG_TALK = 5, MANY_CHATS = 2;
 
-export const LARK_SPEC = { value: ["from", "allow-peer","external", "to", "for", "as", "interval", "with", "reply-to", "limit", "days", "from-app", "need", "checked", "fix", "brief", "note", "project", "mode", "words"], bool: ["now", "spawn", "direct", "takeover", "dry-run", "json", "wide", "once", "topic", "as-is", "ask", "check", "long", "keep", "mention-only", "all", "bots", "anyway"], minPos: 1, maxPos: null } as const;
+export const LARK_SPEC = { value: ["from", "allow-peer","external", "to", "for", "as", "interval", "with", "reply-to", "limit", "days", "from-app", "need", "checked", "fix", "brief", "note", "project", "mode", "words", "urgent"], bool: ["now", "spawn", "direct", "takeover", "dry-run", "json", "wide", "once", "topic", "as-is", "ask", "check", "long", "keep", "mention-only", "all", "bots", "anyway"], minPos: 1, maxPos: null } as const;
 
 export function larkEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return cleanEnvironment(env, LARK_SENDER);
@@ -96,7 +96,7 @@ export function larkEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 
 /** The flags of each command but `party` and `oncall`, which check their own. */
 export const LARK_FLAGS: Record<string, readonly string[]> = {
-  cover: ["for", "reply-to", "external"], send: ["to", "for", "wide", "once", "check", "need", "anyway"], reply: ["to", "for", "once", "check", "need", "anyway"], watch: ["from", "to", "for", "as", "wide", "once"], unwatch: [], list: ["json"], pass: ["to", "note"], recall: [], handoff: ["to", "spawn", "brief"], desk: ["project", "mode", "all", "brief", "dry-run"],
+  cover: ["for", "reply-to", "external"], send: ["to", "for", "wide", "once", "check", "need", "anyway", "urgent"], reply: ["to", "for", "once", "check", "need", "anyway", "urgent"], watch: ["from", "to", "for", "as", "wide", "once"], unwatch: [], list: ["json"], pass: ["to", "note"], recall: [], handoff: ["to", "spawn", "brief"], desk: ["project", "mode", "all", "brief", "dry-run"],
   migrate: ["json", "dry-run"], start: ["interval"], serve: ["interval", "once"], status: ["json"], stop: [], hook: [], autostart: [], style: ["days", "limit", "direct"],
   party: [],
 };
@@ -576,12 +576,13 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   let args = rest.includes("--as") ? [...rest] : ["--as", "user", ...rest];
   const asIndex = args.indexOf("--as");
   const as = parseAs(args[asIndex + 1], L);
+  const line = W.turn({ env, run, owner, sub: sub as "send" | "reply", flags: parsed.flags, args: rest, answers: flagOf(rest, "--message-id"), free: parsed.flags.has("anyway") });
   if (!args.includes("--dry-run")) {
     const shut = await shutWhy(env, "lark", async () => ({ chat: (await targetOf(readState(env), args, run, Date.now(), true).catch(() => undefined))?.chat, person: flagOf(args, "--user-id") }), lang);
     if (shut !== undefined) { console.error("shikigami lark: " + shut); process.exitCode = 4; return; }
     const now = readState(env), before = party(now).members.flatMap((m) => m.former ?? []);
     const at = await targetOf(now, args, run, Date.now(), before.length > 0 && whoAmI(env).some((x) => before.includes(x)));
-    if (stopped(at.chat, () => { const me = whoAmI(env); return me.length > 0 ? me : [owner.toLowerCase()]; }, at.replyTo)) return;
+    if (stopped(at.chat, () => { const me = line.sends !== undefined ? [] : whoAmI(env); return me.length > 0 ? me : [owner.toLowerCase()]; }, at.replyTo)) return;
     const draft = inlineText(args);
     if (draft) {
       const notes: string[] = [];
@@ -595,6 +596,12 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     if (requests.length > 0) { console.error(partyMessages(lang).partyRequest(requests.map((x) => "· " + x).join("\n"))); process.exitCode = 4; return; }
     const long = as === "user" && !parsed.flags.has("anyway") && mayBeLong(draft ?? "") ? await overLong(draft!, args, at.chat, run, env, lang).catch(() => undefined) : undefined;
     if (long !== undefined) { console.error("shikigami lark: " + long); process.exitCode = 4; return; }
+    if (as === "user") {
+      const open = readState(env), person = flagOf(args, "--user-id"), busy = (open.queue?.length ?? 0) > 0 || Object.keys(open.things ?? {}).length > 0;
+      const chat = at.chat ?? (busy ? (await targetOf(open, args, run, Date.now(), true).catch(() => undefined))?.chat : undefined);
+      const waits = busy ? await line.wait({ ...(chat !== undefined ? { chat } : {}), ...(person !== undefined ? { person } : {}), text: draft || flagOf(args, "--content") || "[" + rest.join(" ") + "]" }) : undefined;
+      if (waits !== undefined) { console.log("shikigami lark: " + waits); await W.reportPoller(L, env); return; }
+    }
   }
   if (as === "user") {
     const at = (name: string) => { const i = args.findIndex((a) => a === name || a.startsWith(name + "=")); return i < 0 ? undefined : args[i]!.includes("=") ? args[i]!.slice(name.length + 1) : args[i + 1]; };
@@ -625,6 +632,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   const sentAs = parsedResult.identity === "bot" || parsedResult.identity === "user" ? parsedResult.identity : as;
   overlap(chat);
   await W.watch({ id, chat, as: sentAs, owner, ttlMs: ttl, chatWide: parsed.flags.has("wide"), once: parsed.flags.has("once"), sent: true, said: { text: inlineText(rest) ?? "", work: workOf(owner), answers: flagOf(rest, "--message-id") } }, L, env);
+  await line.sent();
   await nameAfterChat(run, chat, flag("to"), env, sentAs);
   if (sentAs === "user") await afterAcknowledgment(inlineText(rest), env);
 }

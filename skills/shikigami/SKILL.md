@@ -154,6 +154,8 @@ shikigami lark unwatch <oc_chat>                                       # yours, 
   what was promised, what is open, what it must not do. No secrets.
 - That session is the host of the chat. You have something of your own to ask there? Just `send` it, in every chat app: it is noted
   as your matter, and the answer wakes you. Never take the chat for that. While the host runs you cannot; ask it with `ocs dm`, or the user moves it in the app.
+- The command says that your message waits its turn? It goes out by itself, or you are woken. Do not send it again, and go on with other work.
+  `--urgent '<why>'` before the `--` only if waiting ten minutes does harm; an ordinary question is not urgent.
 - You are the host and the wake names matters of other sessions? If the message is about one, `pass` it on. If one message answers
   two, ask the other session with `ocs` and send one answer for both. The other person should see one person writing.
 - `shikigami lark list <oc_chat>` (or `telegram list <chat>`, …) shows whose each matter is and what it waits for. Settled? `unwatch` your message.
