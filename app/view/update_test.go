@@ -23,6 +23,13 @@ func (f *fakeUpdater) SetAuto(on bool) {
 	f.did = append(f.did, map[bool]string{true: "on", false: "off"}[on])
 }
 
+func (f *fakeUpdater) SetSteady(on bool) {
+	f.did = append(f.did, map[bool]string{true: "steady", false: "at once"}[on])
+}
+func (f *fakeUpdater) SetReopens(on bool) {
+	f.did = append(f.did, map[bool]string{true: "reopens", false: "stays"}[on])
+}
+
 // The settings say which version of both this is, and whether it is the
 // newest, where the app updates itself.
 func TestUpdate(t *testing.T) {
@@ -170,6 +177,76 @@ func TestClosedStaysClosed(t *testing.T) {
 			if b.tt.HasText(title) {
 				t.Errorf("%q is back after step %d", title, at)
 			}
+		}
+	}
+}
+
+// When to update shows only while it does, and what is chosen is said beside
+// the version.
+func TestPace(t *testing.T) {
+	for _, tag := range words.Tags {
+		b, f := open(t, demo.Normal, pageHome), &fakeUpdater{}
+		b.speak(tag)
+		b.m.Updater = f
+		b.tt = ui.NewTester(b.m.Main, 1080, 5000)
+		w, p := b.m.T.Update, b.m.T.Pace
+		news := []desk.Brought{{Version: "0.81.0", Day: "2027-01-01", Text: "Two"}, {Version: "0.80.0", Day: "2026-12-31", Text: "One"}}
+		b.alter(func(x *desk.Snapshot) { x.Version, x.Update = "0.79.0", &desk.Update{Latest: "0.81.0", News: news} })
+		b.m.Updates.Set(Updates{Auto: true})
+		b.turn(setGeneral)
+		b.settle()
+		b.has(p.When, p.Subs[0], p.Reopen, w.Self)
+		b.click(p.Whens[1])
+		b.click(p.Reopen)
+		if !slices.Equal(f.did, []string{"steady", "stays"}) {
+			t.Errorf("%s: did %q", tag, f.did)
+		}
+		b.m.Updates.Set(Updates{Auto: true, Steady: true, Stays: true, Found: "1.3.0"})
+		b.settle()
+		b.has(p.Subs[1], p.Wait)
+		b.click(w.What)
+		b.has(p.Coming, "0.81.0", "Two", "0.80.0", "One", w.This)
+		b.click(w.Close)
+		b.m.Updates.Set(Updates{Steady: true, Stays: true, Found: "1.3.0", Ready: true, Due: true})
+		b.settle()
+		b.has(w.Ready, p.Stay, p.Reopen)
+		if b.tt.HasText(p.When) {
+			t.Errorf("%s: asks when, though it does not update", tag)
+		}
+		if f := b.foreign(tag); tag != "zh-Hans" && len(f) > 0 {
+			t.Errorf("%s: in Chinese: %q", tag, f)
+		}
+	}
+}
+
+// SHOTS=dir draws the settings of a Mac that is behind, and what it misses.
+func TestPaceShots(t *testing.T) {
+	dir := os.Getenv("SHOTS")
+	if dir == "" {
+		t.Skip()
+	}
+	for _, tag := range words.Tags {
+		for _, dark := range []bool{false, true} {
+			b := open(t, demo.Normal, pageHome)
+			b.speak(tag)
+			b.m.Updater, b.m.AppVersion = &fakeUpdater{}, "0.42.0"
+			title := words.For(tag).Update
+			news := []desk.Brought{}
+			for i, v := range []string{"0.100.0", "0.99.0", "0.98.0"} {
+				news = append(news, desk.Brought{Version: v, Text: title.Items([]string{"0.44.0", "0.43.0", "0.42.0"}[i])[0].Text})
+			}
+			b.alter(func(x *desk.Snapshot) { x.Version, x.Update = "0.97.0", &desk.Update{Latest: "0.100.0", News: news} })
+			b.m.Updates.Set(Updates{Auto: true, Steady: true, Found: "0.44.0"})
+			b.tt = ui.NewTester(b.m.Main, 1080, 820)
+			b.tt.SetDark(dark)
+			b.turn(setGeneral)
+			b.tt.Advance(time.Second)
+			end := tag + map[bool]string{true: "-dark"}[dark] + ".png"
+			shoot(t, dir+"/pace-"+end, b.tt.Image())
+			b.m.whatsNew.Set(true)
+			b.settle()
+			b.tt.Advance(time.Second)
+			shoot(t, dir+"/pace-news-"+end, b.tt.Image())
 		}
 	}
 }

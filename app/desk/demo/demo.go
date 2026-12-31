@@ -703,7 +703,7 @@ func (d *Service) apply(a desk.Action) error {
 		s.Awake = &desk.Awake{On: a.Do == desk.StayAwake}
 	case desk.LateSeen:
 		if s.Update != nil {
-			s.Update = &desk.Update{Latest: s.Update.Latest, Checked: s.Update.Checked, Failed: s.Update.Failed}
+			s.Update = &desk.Update{Latest: s.Update.Latest, Checked: s.Update.Checked, Failed: s.Update.Failed, News: s.Update.News}
 		}
 	case desk.Tick:
 		n := len(s.Board)

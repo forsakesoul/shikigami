@@ -2,6 +2,7 @@
 import { expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { changelogFeed, changelogPage, notes, type Release } from "../site/changelog.ts";
+import { URGENT } from "../src/published.ts";
 import { en, zh } from "../site/words.ts";
 
 const text = `# v9.0.0
@@ -42,6 +43,12 @@ test("the newest are open, every version can be linked to, and text is never mar
   const feed = changelogFeed(zh, list, "https://site.test/");
   expect(feed).toContain("<link>https://site.test/changelog/#v9.6.0</link>");
   expect(feed).toContain("&amp;lt;b");
+});
+
+test("the mark of a version that nobody should wait for is not shown, and is written so that it is found", async () => {
+  expect(notes("9.0.0", "Text.\n\n<!-- urgent -->\n\nMore.", "en").body).toBe("Text.\n\nMore.");
+  const root = import.meta.dir + "/../", all = ["app/CHANGELOG.md", ...readdirSync(root + "docs/releases").filter((x) => x.endsWith(".md")).map((x) => "docs/releases/" + x)];
+  for (const f of all) for (const [mark] of (await Bun.file(root + f).text()).matchAll(/<!--[^]*?(?:-->|$)/g)) expect(mark, f).toMatch(URGENT);
 });
 
 test("no released version is empty, and none names what is not to be named yet", async () => {

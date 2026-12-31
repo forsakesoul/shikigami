@@ -123,7 +123,9 @@ func (m *Model) knobs(t *words.Text) (out []knob) {
 	if u := t.Update; here && m.Updater != nil {
 		add(true, setGeneral, "update", u.Title, u.Check, t.AppVersion, t.Version)
 		add(true, setGeneral, "update auto", u.Auto, u.AutoSub)
-		add(true, setGeneral, "update news", u.What)
+		add(m.Updates.Get().Auto, setGeneral, "update when", t.Pace.When, append(t.Pace.Whens[:], t.Pace.Subs[:]...)...)
+		add(true, setGeneral, "update reopen", t.Pace.Reopen, t.Pace.ReopenSub)
+		add(true, setGeneral, "update news", u.What, t.Pace.News)
 		add(m.brewing() != "", setGeneral, "brew", "Homebrew", u.BrewSub)
 	}
 	if n := t.Notify; here && x.Notify != nil {

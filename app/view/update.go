@@ -20,6 +20,9 @@ import (
 type Updates struct {
 	// Auto: new versions are installed without asking, shikigami's too.
 	Auto bool
+	// Steady: only once they have been out for three days. Stays: the app does
+	// not start again by itself for them.
+	Steady, Stays bool
 	// Found is a newer version, and Ready means that it is installed and runs
 	// once the app starts again.
 	Found string
@@ -40,7 +43,8 @@ type Updates struct {
 	// Brewed: it did. Unbrewed: that did not work, and all is as before.
 	Brew, Brewing, Brewed, Unbrewed bool
 	// Fresh is the version that the app has become, or "next", until its news
-	// are read. Lines are those not said before: "0 2".
+	// are read. Lines are those not said before, "0 2", and those of a version
+	// that was skipped: "0.43.0:1".
 	Fresh, Lines string
 	// Undone is a version that did not start, so that the one before is back.
 	Undone string
@@ -80,6 +84,10 @@ type Updater interface {
 	// Restart starts the installed version, on the same page.
 	Restart()
 	SetAuto(on bool)
+	// SetSteady has it wait for versions that have been out for a while, and
+	// SetReopens has the app start again by itself afterwards.
+	SetSteady(on bool)
+	SetReopens(on bool)
 	// Brew leaves the updates to Homebrew.
 	Brew()
 }
@@ -145,22 +153,32 @@ func (m *Model) newer() {
 				m.nextStep(x.why).Style(s.Width(s.Fill))
 			case "found":
 				button(t.Do, nil, primary, m.Updater.Update).Style(s.Width(s.Fill))
+				ui.Show(func() bool { return len(m.coming()) > 0 }, func() {
+					button(m.T.Pace.News, nil, plain, func() { m.whatsNew.Set(true) }).Style(s.Width(s.Fill))
+				})
 			case "undone":
 				ui.Text(t.UndoneSub).Style(small)
 			case "fresh":
 				ui.Column().Style(s.Gap(2)).Children(func() {
-					for _, n := range picked3(t.Items(x.fresh), x.lines) {
+					for _, n := range picked3(&m.T.Update, x.fresh, x.lines) {
 						m.newsRow(n, hush)
 					}
 				})
+				if len(strings.Fields(x.lines)) > 3 {
+					button(m.T.Pace.More, nil, plain, func() { hush(); m.whatsNew.Set(true) }).Style(s.Width(s.Fill))
+				}
 			}
 		})
 	})
 }
 
 // picked3 is at most three of the news: those that were not said before.
-func picked3(all []words.Item, lines string) (out []words.Item) {
+func picked3(t *words.Update, fresh, lines string) (out []words.Item) {
 	for _, n := range strings.Fields(lines) {
+		all := t.Items(fresh)
+		if version, line, ok := strings.Cut(n, ":"); ok {
+			all, n = t.Items(version), line
+		}
 		if i, err := strconv.Atoi(n); err == nil && i < len(all) && len(out) < 3 {
 			out = append(out, all[i])
 		}
@@ -229,6 +247,7 @@ func (m *Model) newsDialog() {
 		})
 		ui.ScrollView().Style(s.MaxHeight(440), s.Margin(0, -8), s.Padding(0, 8)).Children(func() {
 			ui.Column().Style(s.Gap(16)).Children(func() {
+				m.comingNews()
 				for i, v := range t.Versions() {
 					ui.Column().Style(s.Gap(2), s.NoShrink(true)).Children(func() {
 						name := v
@@ -244,6 +263,32 @@ func (m *Model) newsDialog() {
 			})
 		})
 	})
+}
+
+// coming is what the versions bring that are out and not installed.
+func (m *Model) coming() []desk.Brought {
+	if x := m.snap.Get(); x.Update != nil {
+		return x.Update.News
+	}
+	return nil
+}
+
+// comingNews lists them all, from the newest to the one after the installed.
+func (m *Model) comingNews() {
+	all := m.coming()
+	if m.Updater == nil || len(all) == 0 {
+		return
+	}
+	ui.Column().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
+		ui.Text(m.T.Pace.Coming).Style(strong)
+		for _, x := range all {
+			ui.Row().Style(s.Gap(10), s.Align(s.Start)).Children(func() {
+				ui.Text(x.Version).Style(small, digits, s.Width(56), s.NoShrink(true))
+				ui.Text(x.Text).Style(s.FontSize(12), s.LineHeight(1.45), s.Grow(1), s.MinWidth(0))
+			})
+		}
+	})
+	line()
 }
 
 // Unsaved: a restart would lose what the user is in the middle of.
@@ -272,7 +317,10 @@ func (m *Model) updateState() newness {
 		looked = x.Update.Checked
 	}
 	found := newness{t.Is, "", "do"}
-	if u.Auto {
+	switch {
+	case u.Auto && u.Steady:
+		found.sub = m.T.Pace.Wait
+	case u.Auto:
 		found.sub = t.Self
 	}
 	switch {
@@ -280,6 +328,8 @@ func (m *Model) updateState() newness {
 		return newness{t.Checking, t.Loading(u.Percent), "wait"}
 	case u.Busy || x.Behind == desk.Renewing:
 		return newness{t.Checking, "", "wait"}
+	case u.Ready && u.Stays:
+		return newness{t.Ready, m.T.Pace.Stay, "restart"}
 	case u.Ready:
 		return newness{t.Ready, t.ReadySub, "restart"}
 	case u.Failed:
@@ -332,14 +382,52 @@ func (m *Model) updateSection() {
 				ui.Switch(auto, "").Label(t.Auto).OnChange(func() { m.Updater.SetAuto(auto.Peek()) })
 			})
 		})
+		m.pace()
 		line()
 		m.item("update news", func() {
 			ui.Row().Style(row).Children(func() {
-				ui.Text(t.What).Style(strong, s.Grow(1))
+				ui.Text(func() string {
+					if len(m.coming()) > 0 {
+						return m.T.Pace.News
+					}
+					return t.What
+				}).Style(strong, s.Grow(1))
 				button(t.See, nil, plain, func() { m.whatsNew.Set(true) }).Label(t.What)
 			})
 		})
 		m.itemIf("brew", m.brewRow)
+	})
+}
+
+// pace is when new versions are installed, and whether the app starts again for
+// them by itself.
+func (m *Model) pace() {
+	t := m.T.Pace
+	is := func(steady bool) int {
+		if steady {
+			return 1
+		}
+		return 0
+	}
+	ui.Show(func() bool { return m.Updates.Get().Auto }, func() {
+		ui.Column().Style(s.Width(s.Fill)).Children(func() {
+			line()
+			at := ui.NewSignal(is(m.Updates.Peek().Steady))
+			ui.Watch(func() bool { return m.Updates.Get().Steady }, func(on, _ bool) { at.Set(is(on)) })
+			m.item("update when", func() {
+				setting(t.When, func() string { return t.Subs[at.Get()] }, func() {
+					ui.Segmented(at, t.Whens[:]...).Label(t.When).OnChange(func() { m.Updater.SetSteady(at.Peek() == 1) })
+				})
+			})
+		})
+	})
+	line()
+	again := ui.NewSignal(!m.Updates.Peek().Stays)
+	ui.Watch(func() bool { return m.Updates.Get().Stays }, func(stays, _ bool) { again.Set(!stays) })
+	m.item("update reopen", func() {
+		setting(t.Reopen, t.ReopenSub, func() {
+			ui.Switch(again, "").Label(t.Reopen).OnChange(func() { m.Updater.SetReopens(again.Peek()) })
+		})
 	})
 }
 

@@ -353,7 +353,7 @@ test("sent, drafted and the kinds of fault: yes or no for the last day, and noth
   noteFound(env, { fails: 1, error: "secret words" });
   expect(now()).toMatchObject({ sent: true, drafted: true, faults: ["login", "read", "send", "ai", "update"] });
   expect(view(env, T0, admin).next).not.toContain("secret");
-  chooseAuto(false, env);
+  chooseAuto("off", env);
   expect(now().faults).not.toContain("update");
   for (const k of kinds) expect(readFileSync(join(env.HOME!, ".shikigami", "lately", k), "utf8")).toBe("");
 });
