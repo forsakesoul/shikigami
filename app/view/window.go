@@ -45,6 +45,7 @@ func (m *Model) dialogs() {
 	m.rexDialog()
 	m.pairing()
 	m.macDialogs()
+	m.letDialog()
 	m.stepDialog()
 	m.letterDialog()
 	m.countDialog()
@@ -222,7 +223,7 @@ func (m *Model) status() {
 					return "paused"
 				case m.standby() && len(m.root().others.Get()) > 0: // another Mac may be the one
 					return ""
-				case !m.joined(anything):
+				case !m.linked(anything):
 					return ""
 				}
 				return "on"

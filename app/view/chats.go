@@ -108,7 +108,7 @@ func (m *Model) finder(query *ui.Signal[string], scope func() int, in func(desk.
 		if !more() {
 			return nil
 		}
-		out := slices.DeleteFunc(slices.Clone(found.Get()), func(c desk.Chat) bool { return !fits(c) || !m.joined(bond(c.App)) || m.chatOf(c.ID).ID != "" })
+		out := slices.DeleteFunc(slices.Clone(found.Get()), func(c desk.Chat) bool { return !fits(c) || !m.linked(bond(c.App)) || m.chatOf(c.ID).ID != "" })
 		// Who left the company comes last.
 		slices.SortStableFunc(out, func(a, b desk.Chat) int {
 			if x := m.gone(a.Who); x == m.gone(b.Who) {
@@ -267,7 +267,7 @@ func (m *Model) searched() []desk.App {
 		return []desk.App{desk.Lark, desk.WeChat}
 	}
 	return ui.Untrack(func() []desk.App {
-		return slices.DeleteFunc(slices.Clone(desk.Apps), func(a desk.App) bool { return !m.joined(bond(a)) })
+		return slices.DeleteFunc(slices.Clone(desk.Apps), func(a desk.App) bool { return !m.linked(bond(a)) })
 	})
 }
 

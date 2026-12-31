@@ -39,7 +39,7 @@ func (m *Model) direct(app desk.App) (off, on string, ok bool) {
 var windowed = []desk.App{desk.Lark, desk.DingTalk, desk.Slack, desk.Telegram, desk.WhatsApp}
 
 // noLark tells that Lark was never connected here.
-func (m *Model) noLark() bool { return !m.joined(byLark) }
+func (m *Model) noLark() bool { return !m.linked(byLark) }
 
 // works tells that there is something of a company to show: a chat app that is
 // used for work, or what was noted of it already.

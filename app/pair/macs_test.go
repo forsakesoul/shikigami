@@ -77,7 +77,7 @@ func meet(t *testing.T, here, there *Macs) {
 	}
 }
 
-func reaches(t *testing.T, m *Macs, id string) io.Closer {
+func reaches(t *testing.T, m *Macs, id string) io.ReadWriteCloser {
 	t.Helper()
 	c, err := m.Dial(t.Context(), id)
 	if err != nil {

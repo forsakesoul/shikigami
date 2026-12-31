@@ -107,13 +107,13 @@ func (m *Model) switches() {
 			})
 			line()
 		})
-		ui.Show(func() bool { return m.joined(anyChat) }, func() {
+		ui.Show(func() bool { return m.linked(anyChat) }, func() {
 			setting(t.TrialMode, t.TrialModeSub, func() {
 				m.toggle(t.TrialMode, func() bool { return at().Trial }, m.pair(desk.StartTry, desk.GoLive, desk.Lark))
 			})
 			line()
 		})
-		ui.Show(func() bool { return m.joined(anyChat) }, func() {
+		ui.Show(func() bool { return m.linked(anyChat) }, func() {
 			setting(t.SomeChats, func() string { return t.LookingAfter(m.covered()) }, func() {
 				button(t.CoverChat, nil, plain, m.toAll)
 			})
@@ -133,7 +133,7 @@ func (m *Model) hero() {
 				if x.Paused || m.trouble() != nil {
 					return sub
 				}
-				if x.Checked.IsZero() || !m.joined(anything) {
+				if x.Checked.IsZero() || !m.linked(anything) {
 					return sub
 				}
 				return sub + " · " + t.Checked(m.ago(x.Checked)())

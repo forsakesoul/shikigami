@@ -57,6 +57,8 @@ To open a session for a covered chat, run `shikigami open Owen` in your own term
 
 **Replies wake a session** that sent a message with `shikigami lark send`, or follows a group. Install [ocs](https://github.com/leeguooooo/open-cross-session) for it. A program without a window looks for replies. If it crashes, the next message a session sends starts it again, and on-call does so for groups that a session follows. `shikigami lark autostart on` starts it when you sign in to Windows. It was tested with a made-up Lark; DingTalk, Slack and Telegram use the same program, and nobody has tried them on Windows.
 
+For replies on X, install [chrome-use](https://github.com/leeguooooo/chrome-use) and ocs, then run `shikigami x on --browser <browser>` and `shikigami x watch <post-id>` in the session. For email, `shikigami mail watch <gid>` needs ocs and a configured `mail-use.exe` on PATH (or set `OCS_MAIL_CLI`). [mail-use](https://github.com/leeguooooo/mail-use/releases) has no Windows download yet. The Windows tests use stand-ins for both tools and ocs.
+
 Not there yet: the Rex tab, WeChat, and messages to external groups. Of the app there is a [trial to download](../app/README.md#windows). It is not signed, so Windows warns about it, and it can look at on-call and not change it. With Lark, requests of sessions come to you there. Without it, `shikigami oncall answer` shows them, and [your own chat](#without-lark-your-own-chat) reminds you.
 
 ## Linux
@@ -366,6 +368,8 @@ There is no public download of the phone's app yet. The [app's README](../app/RE
 ### Your other Macs
 
 With Shikigami on several Macs, connect them once and look at any of them from the others. On the Mac to connect to, choose Settings > Devices > Show code and link, then Copy link. On the other one, choose Paste link under Settings > Devices. Both show six digits. Allow it on the first Mac, or in your Lark chat, and confirm on the second that the numbers are the same. The first Mac saves the grant when you allow it. The second saves the connection after confirmation. If pairing stops, it tries to revoke the grant. If the first Mac is unreachable, remove the grant there under Devices.
+
+**What the other Mac may do.** Allowed in the window of the app, another Mac may see everything on this one and do all that you can do here, including whom to trust. Connect only Macs of your own, never with a link that somebody sent you: on the Mac where you paste the link, **Same number** lets you look at the other one, and a second question asks whether the other one may do everything here. A yes in Lark is for less, for what a phone may do (above): a session on this Mac could send that one in your name, and Lark cannot tell the two apart. So can Macs that were connected before app 0.43. Under Settings > Devices each Mac says what it may do and since when. **Allow everything…** there lets it do the rest, **Allow less** takes that back and ends its connection at once. The other Mac can ask for it, at most three times an hour, and only your click here answers. The two apps have to be new enough; with an older one on either side it stays at what a phone may.
 
 After that a menu at the top left of the window switches between the Macs. It says for each whether it can be reached, whether it is on call and how much waits for you. While you look at another Mac, a blue line at the top names it: everything you click there happens on that Mac. The menu bar, the island and the notifications stay with the Mac in front of you.
 

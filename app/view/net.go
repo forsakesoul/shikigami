@@ -731,7 +731,7 @@ func (w *webbing) accounts(now func() desk.Known) {
 		// Of the chat apps only those in use; the others are not connected at all.
 		where := ui.Untrack(func() []string {
 			return slices.DeleteFunc([]string{"wechat", "dingtalk", "slack", "telegram", "whatsapp", "douyin", "xiaohongshu", "weibo", "discord", "github", "mail"}, func(x string) bool {
-				return (x == "mail" || slices.Contains(desk.Apps, desk.App(x))) && !w.joined(bond(x))
+				return (x == "mail" || slices.Contains(desk.Apps, desk.App(x))) && !w.linked(bond(x))
 			})
 		})
 		app, name := ui.NewSignal(where[0]), ui.NewSignal("")

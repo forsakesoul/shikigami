@@ -118,16 +118,16 @@ func (m *Model) linkOf(b bond) (on, sure bool) {
 	return c.Connected, x.Apps != nil && c.State != "skipped"
 }
 
-// joined tells whether something is connected. While nobody can say, it is what
+// linked tells whether something is connected. While nobody can say, it is what
 // it was the last time, so that no page comes and goes, and shows where that is
 // not known either.
-func (m *Model) joined(b bond) bool {
+func (m *Model) linked(b bond) bool {
 	switch b {
 	case anything:
-		return m.joined(anyChat) || slices.ContainsFunc(beside, m.joined)
+		return m.linked(anyChat) || slices.ContainsFunc(beside, m.linked)
 	case anyChat:
 		if x := m.snap.Get(); x.Apps != nil && m.phase.Get() == ready {
-			return m.recorded(b, slices.ContainsFunc(x.Apps, func(c desk.Connection) bool { return m.joined(bond(c.App)) }))
+			return m.recorded(b, slices.ContainsFunc(x.Apps, func(c desk.Connection) bool { return m.linked(bond(c.App)) }))
 		}
 	default:
 		if on, sure := m.linkOf(b); on || sure {
@@ -152,7 +152,7 @@ func (m *Model) recorded(b bond, on bool) bool {
 
 // fits tells whether a page or part belongs to what is connected.
 func (m *Model) fits(part string) bool {
-	return len(goesBy[part]) == 0 || slices.ContainsFunc(goesBy[part], m.joined)
+	return len(goesBy[part]) == 0 || slices.ContainsFunc(goesBy[part], m.linked)
 }
 
 // where shows a part only while it fits.
@@ -179,7 +179,7 @@ func (m *Model) placed(page string) bool {
 // connectFirst stands on the overview while nothing is connected.
 func (m *Model) connectFirst() {
 	t := m.T.Fit
-	ui.Show(func() bool { return !m.joined(anything) }, func() {
+	ui.Show(func() bool { return !m.linked(anything) }, func() {
 		ui.Row().Style(card, s.Padding(16, 18), s.Gap(14), s.Align(s.Center), s.Wrap(true)).Children(func() {
 			glyph(icons.Plus, toneAccent, 40)
 			ui.Column().Style(s.Grow(1), s.Basis(300), s.MinWidth(0), s.Gap(2)).Children(func() {
@@ -247,7 +247,7 @@ func (m *Model) joint(b bond, title string, about func() string, trouble func() 
 // asideButton puts the page of what is connected away, and back.
 func (m *Model) asideButton(b bond, name string) {
 	t := m.T.Fit
-	ui.Show(func() bool { return m.snap.Get().Aside != nil && m.joined(b) }, func() {
+	ui.Show(func() bool { return m.snap.Get().Aside != nil && m.linked(b) }, func() {
 		ui.DynamicOn(func() bool { return m.aside(b) }, func(away bool) {
 			label := map[bool]string{true: t.Back, false: t.Away}[away]
 			button(label, nil, bare, func() {
@@ -262,7 +262,7 @@ func (m *Model) asideButton(b bond, name string) {
 func (m *Model) keptOut(app desk.App) string {
 	r := find(m.web().Readings, func(r desk.Reading) bool { return r.App == app })
 	switch {
-	case r.App == "" || m.afar() || !m.joined(bond(app)):
+	case r.App == "" || m.afar() || !m.linked(bond(app)):
 		return ""
 	case r.Why == "hidden":
 		return "off"
@@ -348,11 +348,13 @@ func (m *Model) notesRow() {
 				return t.Doing[x.Doing]
 			case x.State == "old":
 				return t.Old
+			case x.State == "failed": // it is there, and says nothing now
+				return t.Broken
 			case x.State == "local" || x.State == "synced":
 				return t.Count(x.Count)
 			}
 			return m.T.Fit.Notes
-		}, func() bool { x := at(); return x.Trouble != nil || x.State == "old" }, func(on bool) {
+		}, func() bool { x := at(); return x.Trouble != nil || x.State == "old" || x.State == "failed" }, func(on bool) {
 			if on {
 				button(m.T.WeCom.See, nil, plain, func() { m.Go(pageMemory) }).Label(m.T.WeCom.See + " " + t.Title)
 				return

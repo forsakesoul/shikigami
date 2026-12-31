@@ -1,6 +1,7 @@
 package view
 
 import (
+	"cmp"
 	"encoding/json"
 	"strings"
 
@@ -42,6 +43,12 @@ func (m *Model) notes() {
 						button(t.Update, nil, plain, m.press(desk.NotesUpdate, "", "")).Disabled(m.locked)
 					}
 				})
+			case "failed":
+				setting(t.Broken, cmp.Or(x.Said, t.BrokenSub), func() {
+					if x.Doing == "" {
+						button(m.T.AI.Again, nil, plain, m.press(desk.NotesLook, "", "")).Disabled(m.locked)
+					}
+				})
 			case "local", "synced":
 				m.notesHere(x)
 			default:
@@ -62,6 +69,8 @@ func (m *Model) notes() {
 					said := t.Troubles[x.Trouble.What]
 					if why := t.Whys[x.Trouble.Why]; why != "" {
 						said += m.T.Space + why
+					} else if x.Trouble.Said != "" {
+						said += "\n" + x.Trouble.Said
 					}
 					ui.Text(said).Style(normal, s.Grow(1), s.MinWidth(0))
 					button(t.Close, nil, bare, m.press(desk.NotesCalm, "", "")).Disabled(m.locked)

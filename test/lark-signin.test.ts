@@ -86,7 +86,7 @@ test("a no, nobody there, no network and a failed download are told apart", asyn
     runs.at(-1)!.says(ALLOW + "\n"); await tick();
     runs.at(-1)!.says(said); await tick();
     runs.at(-1)!.ends(3); await tick();
-    expect(await step("scan")).toMatchObject({ done: false, next: "again", text: w.why[why] });
+    expect(await step("scan")).toMatchObject({ done: false, next: "again", text: w.why[why] + (why === "failed" ? "\n" + said : "") });
   }
   const n = runs.length;
   here = false; d.install = async () => "check";

@@ -55,7 +55,7 @@ test("an organization that has to agree first, a no, nobody there and no network
   for (const [said, why] of [["授权超时", "time"], ["dial tcp: no such host", "offline"], ["该组织尚未开启CLI数据访问权限", "denied"], ["something else", "failed"]] as const) {
     r = await begun("again");
     r.says(said); await tick(); r.ends(1);
-    expect(await step("wait")).toMatchObject({ done: false, next: "again", text: w.why[why] });
+    expect(await step("wait")).toMatchObject({ done: false, next: "again", text: w.why[why] + (why === "failed" ? "\n" + said : "") });
   }
   // It ends well and nobody is signed in: not taken for connected.
   r = await begun(); r.ends(0);

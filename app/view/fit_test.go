@@ -207,10 +207,14 @@ func TestStaysWhileInTrouble(t *testing.T) {
 	state("in trouble", of(true, "trouble"))
 	state("skipped", of(false, "skipped"))
 	state("mail-use says nothing yet", func(x *desk.Snapshot) { x.Mail = &desk.Mailbox{Round: &desk.Round{}} })
+	b.alter(func(x *desk.Snapshot) { x.Notes = &desk.Notes{State: "failed", Said: "disk I/O error"} })
+	if !b.m.fits(partNotes) {
+		t.Error("the notes are gone because memory-use gave no answer")
+	}
 	for _, p := range []phase{loading, failed} {
 		b.m.phase.Set(p)
 		b.alter(func(x *desk.Snapshot) { *x = desk.Snapshot{Douyin: x.Douyin} })
-		if !b.m.joined("wechat") || !b.m.joined(byMail) || b.m.joined(byLark) || b.m.joined(byDouyin) {
+		if !b.m.linked("wechat") || !b.m.linked(byMail) || b.m.linked(byLark) || b.m.linked(byDouyin) {
 			t.Error("not as it was before shikigami went away")
 		}
 	}

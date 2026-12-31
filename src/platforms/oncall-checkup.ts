@@ -19,7 +19,7 @@ export function appFound(s: Stands): Found | undefined {
 export function aiFound(ais: readonly FoundAi[], env: NodeJS.ProcessEnv = process.env): Found {
   const id = choiceOf(env)?.id ?? firstOf(ais)?.id ?? ais[0]?.id, ai = ais.find((x) => x.id === id);
   if (id === undefined) return { what: "ai", state: "none" };
-  return { what: "ai", name: AI_NAME[id], state: ai?.ready ? "ready" : SERVED[id] ? "asleep" : !ai ? "gone" : ai.why === "key" ? "key" : "signin" };
+  return { what: "ai", name: AI_NAME[id], state: ai?.ready ? "ready" : SERVED[id] ? "asleep" : !ai ? "gone" : ai.why === "key" ? "key" : ai.why === "failed" ? "unclear" : "signin" };
 }
 export async function checkup(say: (f: Found) => void, look: { apps: (told: (s: Stands) => void) => Promise<unknown>; ask: () => Promise<Programs>; updates: () => boolean }): Promise<void> {
   say({ what: "update", state: look.updates() ? "running" : "idle" });
