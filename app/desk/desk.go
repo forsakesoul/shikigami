@@ -539,7 +539,6 @@ type Connection struct {
 	How       string // one line about what is next, in the service's words
 }
 
-// Snapshot is everything that shows, at one moment.
 // ChatVoice is how the user writes in one chat. Text is empty where that is as
 // everywhere again, and Before what it was until the last change.
 type ChatVoice struct {
@@ -554,6 +553,7 @@ const (
 	WishMost  = 500
 )
 
+// Snapshot is everything that shows, at one moment.
 type Snapshot struct {
 	// Usual is what an AI gets on how the user writes, in every chat without a
 	// Voice. Nil: shikigami is too old to say.
