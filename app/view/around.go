@@ -484,6 +484,22 @@ func (m *Model) drawAround(width, height float32, more *ui.Signal[bool]) {
 		}
 	})
 	hot := func(d *drawing, l strand, id string) bool { return spotKey(d.all[l.to].spot) == id }
+	// reason is why something is linked, and where to write it. Where there is no
+	// room near its line, the tip of the thing has it.
+	reason := func(id string) (text string, at berth, near bool) {
+		d := now.Peek()
+		for _, l := range d.lines {
+			if !hot(d, l, id) || l.tie.Why == "recent" {
+				continue
+			}
+			text = ui.Untrack(func() string { return m.because(l.tie) })
+			at = berth{w: min(wideAt(text, labelPt)+22, 280), h: 24}
+			at.x, at.y = reasonAt(l, d.berths, at.w, at.h, width, height)
+			mx, my := along(d.berths[l.from], d.berths[l.to], l.bend, .55)
+			return text, at, math.Hypot(float64(at.x-mx), float64(at.y-my)) < 110
+		}
+		return "", at, false
+	}
 	ground := ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(s.Fill), s.Height(s.Fill))
 	ground.Draw(func(p *ui.Painter, r ui.Rect) {
 		d, id := now.Peek(), over.Peek()
@@ -519,22 +535,22 @@ func (m *Model) drawAround(width, height float32, more *ui.Signal[bool]) {
 		ground.Repaint()
 	})
 	ui.For(func() []*placed { return now.Get().all }, func(p *placed) string { return fmt.Sprint(spotKey(p.spot), p.ring, p.spot.Name, p.w) }, func(p *placed) {
-		m.drawSpot(p.spot, p.ring, p.w, p.h, ui.AnimatedPose{X: p.x, Y: p.y}, over)
+		m.drawSpot(p.spot, p.ring, p.w, p.h, ui.AnimatedPose{X: p.x, Y: p.y}, over, func() string {
+			now.Get()
+			if text, _, near := reason(spotKey(p.spot)); !near {
+				return text
+			}
+			return ""
+		})
 	})
 	ui.DynamicOn(over.Get, func(id string) {
-		d := ui.Untrack(now.Get)
-		for _, l := range d.lines {
-			if !hot(d, l, id) || l.tie.Why == "recent" {
-				continue
-			}
-			text := ui.Untrack(func() string { return m.because(l.tie) })
-			w := min(wideAt(text, labelPt)+22, 280)
-			x, y := reasonAt(l, d.berths, w, 24, width, height)
-			ui.Row().Style(s.Position(s.Absolute), s.Left(float32(int(x-w/2))), s.Top(float32(int(y-12))), s.Width(w), s.Height(24), s.Radius(12), s.Background(accent), s.Align(s.Center), s.Justify(s.Center), s.Padding(0, 8)).Children(func() {
-				ui.Text(text).Style(s.FontSize(labelPt), s.FontWeight(s.Medium), s.TextColor(s.LightDark(s.Hex("#ffffff"), s.Hex("#16181c"))), oneLine)
-			})
+		text, at, near := reason(id)
+		if text == "" || !near {
 			return
 		}
+		ui.Row().Style(s.Position(s.Absolute), s.Left(float32(int(at.x-at.w/2))), s.Top(float32(int(at.y-at.h/2))), s.Width(at.w), s.Height(at.h), s.Radius(12), s.Background(accent), s.Align(s.Center), s.Justify(s.Center), s.Padding(0, 8)).Children(func() {
+			ui.Text(text).Style(s.FontSize(labelPt), s.FontWeight(s.Medium), s.TextColor(s.LightDark(s.Hex("#ffffff"), s.Hex("#16181c"))), oneLine)
+		})
 	})
 	m.way()
 	ui.Show(func() bool { return get().More > 0 }, func() {
@@ -609,7 +625,7 @@ func (m *Model) way() {
 	})
 }
 
-func (m *Model) drawSpot(x desk.Mote, ring int, w, h float32, at ui.AnimatedPose, over *ui.Signal[string]) {
+func (m *Model) drawSpot(x desk.Mote, ring int, w, h float32, at ui.AnimatedPose, over *ui.Signal[string], why func() string) {
 	t, id := m.T.Memory, spotKey(x)
 	name := x.Name
 	b := ui.ButtonBase().Label(name).Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(w), s.Height(h), ui.LivePose(at), s.Align(s.Center), s.Justify(s.Center))
@@ -623,7 +639,12 @@ func (m *Model) drawSpot(x desk.Mote, ring int, w, h float32, at ui.AnimatedPose
 			}
 		})
 		// A name may be cut, and a mark alone does not say what it is.
-		b.Tooltip(dotted(t.Kind[x.Kind], name))
+		b.Tooltip(func() string {
+			if over.Get() != id {
+				return dotted(t.Kind[x.Kind], name)
+			}
+			return dotted(t.Kind[x.Kind], name, why())
+		})
 	}
 	if x.Kind == "person" {
 		d := faceIn[ring]
@@ -725,7 +746,7 @@ func (m *Model) aboutSpot() {
 	word := x.Kind == "word" || x.Kind == "project"
 	naming, name := ui.NewSignal(false), ui.NewSignal("")
 	ui.Column().Style(s.Gap(10)).Children(func() {
-		ui.Row().Style(s.Gap(8)).Children(func() {
+		ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
 			pill(t.Kind[x.Kind], toneAccent)
 			ui.DynamicOn(func() string { return now().State + "\n" + now().Waits }, func(string) {
 				switch x := ui.Untrack(now); {
