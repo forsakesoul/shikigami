@@ -202,6 +202,12 @@ Its **Mail** page lists the mails that [sessions wait for](platforms.md#mail): t
 
 Mails are read with [mail-use](platforms.md#mail), and on-call has to be running. When mail-use is missing, the mailbox login has expired or your AI allowance is used up, the page says so and what to do next. Where a session can help, it gives you a sentence to copy.
 
+**The Dates page of the Mac app** shows a week or a day: your own Lark calendar, what Shikigami will ask for you and how it ended, the dates found in messages, and who is on leave. Without Lark the week has all of that except the calendar.
+
+- **What is dashed with a fox** is a question that Shikigami will ask. Click it to see whom, what and why, to change the time, to skip one of a repeating question or to drop it. Drag it to another hour or day to move it; the note that follows has **Undo**. If it repeats, a new time counts for all later ones, and dragging changes only the hour. Questions on other days are listed below.
+- **What is in your calendar** can be looked at here and not changed. The app reads it when you open the page and every ten minutes, and saves none of it.
+- **Colleagues** adds up to five people. In a week the one you pick has a thin strip beside each day; in a day everybody has a column. It shows only what they let you see, with a title only where they share it. It is there when Lark or DingTalk is connected.
+
 <a id="dates-from-your-messages"></a>
 **Find dates in messages**, on the Dates page, notes the meetings and deadlines that come up in your chats and your mail. It is off until you turn it on. Turning it on names what is read: chats every 10 minutes, and each mailbox every half hour, beginning with the last day. In Lark these are all your chats. In WeChat, DingTalk, Slack, Telegram and WhatsApp they are only the chats that on-call covers, and none while they are paused. An app that you connect later is added when you turn the switch off and on.
 
@@ -583,7 +589,7 @@ An unclear time ("tomorrow at 3") or a name that nobody or several people have i
 
 **Times.** Without a clock time from you, it only sends between 9:00 and 21:00. If the Mac was asleep, it makes up for up to an hour. After that, or when it has become night, it asks you whether to ask now.
 
-The Dates page of the Mac app lists them day by day, for every chat app, with those that ended within a day and why. **Change time** offers a few times or takes your own words, and skips one of a repeating question; **Do not ask** drops it. A paired phone has the list on its Overview. The on-call tab lists them too, with **Change time** and **Cancel**. **Pause everything** and a trial stop them too. Handing chats back does not, since you asked for them separately. They need the on-call service. If it is not installed or not running, the command says so and notes nothing. For agents: `shikigami oncall followup` (`add`, `list`, `move`, `cancel`, `chase`).
+The Dates page of the Mac app has them in the week and the day, for every chat app, with how they ended for as long as they are kept, which is 7 days. A repeating one shows every time to come; how its earlier times went is not kept. Click one to change the time, skip one of a repeating question or drop it, or drag it to another time. A paired phone has the list on its Overview. The on-call tab lists them too, with **Change time** and **Cancel**. **Pause everything** and a trial stop them too. Handing chats back does not, since you asked for them separately. They need the on-call service. If it is not installed or not running, the command says so and notes nothing. For agents: `shikigami oncall followup` (`add`, `list`, `move`, `cancel`, `chase`).
 
 WeChat, DingTalk, Slack, Telegram and WhatsApp work the same once on-call is connected to them: `shikigami wechat|dingtalk|slack|telegram|whatsapp oncall followup`, or "Shikigami tomorrow 9am on DingTalk ask Owen …". Without Lark you need not name the app if only one of them knows the name. The person need not be covered. Their numbers start with a letter: w3 is WeChat, d3 DingTalk, s3 Slack, t3 Telegram, h3 WhatsApp. **Show me first** holds there too, and in a chat that you paused you also see the text first. Tags do not apply.
 
@@ -614,7 +620,7 @@ Ask any session "is Owen free now?", "can I catch Tess at three?" or "when do we
 - **When nobody answers**, the note to you says from when until when they are busy.
 - **Requests that others decide** go first to somebody who is not busy, if there are several.
 - **Leave**: a whole day called "Leave" or "OOO" in a calendar they share counts as leave. Where it differs from what you noted, their calendar counts, and it says where that is from.
-- **In the Mac app**, Dates shows today for you and up to five colleagues beside each other: those you talk to most whose calendar has something in it, or whom you choose. In People, the card of somebody has their day. Titles show only where they share them, only to you, and are never saved.
+- **In the Mac app**, Dates shows up to five colleagues beside your own day or week: those you talk to most whose calendar has something in it, or whom you choose. In People, the card of somebody has their day. Titles show only where they share them, only to you, and are never saved.
 - **On-call** looks too when somebody in a chat asks whether a colleague is there.
 - **Others hear only this much**: colleagues, that somebody is busy and until when; people outside, that they are not here right now. Never with what, where or whom.
 

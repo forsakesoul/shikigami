@@ -713,6 +713,18 @@ func (c *Client) Calendars(ctx context.Context, ids []string, keep bool) (x desk
 	return x, err
 }
 
+func (c *Client) Agenda(ctx context.Context, a desk.AgendaAsk) (x desk.Agenda, err error) {
+	m := map[string]any{"do": "agenda", "from": a.From.Format(time.DateOnly), "days": a.Days, "ids": append([]string{}, a.With...)}
+	if a.Keep != nil {
+		m["keep"] = a.Keep
+	}
+	got, err := c.call(ctx, m)
+	if err == nil {
+		err = json.Unmarshal(got.OK, &x)
+	}
+	return x, err
+}
+
 func (c *Client) Shift(ctx context.Context, s desk.ShiftStep) (r desk.ShiftDone, err error) {
 	m := map[string]any{"do": "shift", "app": s.App, "who": s.Who, "step": s.Do, "shift": s.ID}
 	if s.To != nil {

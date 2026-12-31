@@ -28,6 +28,12 @@ export function why(e: unknown): Shut {
   return new Shut(/scope|permission|9999167[29]/i.test(s) ? "scope" : /login|auth|token|sign/i.test(s) ? "signin" : "failed", e);
 }
 
+/** The ID of the user's own calendar. */
+export async function larkPrimary(desk: Pick<Desk, "api">): Promise<string> {
+  const id = (await desk.api.get("calendar", "calendars", "primary", "--params", "{}"))?.calendars?.[0]?.calendar?.calendar_id;
+  if (typeof id !== "string") throw new Shut("failed");
+  return id;
+}
 export function larkCalendar(desk: Pick<Desk, "api" | "plan">, locale: Locale): Calendar {
   let checked = false;
   const call = async (kind: string, verb: string, params: Row = {}, data?: Row): Promise<Row> => {
