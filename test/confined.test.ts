@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { spent } from "../src/ai-use.ts";
+import { OTHERS } from "../src/confined-others.ts";
 import { findAis, linking } from "../src/ai.ts";
 import { signInLine } from "../src/codex-signin.ts";
 import { chosen, confined, confinedArgs, ownHome, readRun, signInScript, whyNot } from "../src/confined.ts";
@@ -381,4 +382,51 @@ test("for the anonymous count: a draft for somebody, or an AI that did not work,
   expect(noted()).toEqual(["drafted"]);
   writeFileSync(join(log, "err"), "You hit your usage limit"); await go("sort");
   expect(noted()).toEqual(["ai", "drafted"]);
+});
+
+test("pictures go with the prompt as images, and the session gets no tool or folder for them", async () => {
+  // A Codex without -i is not started for pictures.
+  expect(confinedArgs(HELP, FEATURES, { pictures: ["/p/a.png"] })).toBeNull();
+  const WITH = HELP + " -i, --image <FILE>...";
+  const one = confinedArgs(WITH, FEATURES, { pictures: ["/p/a.png", "/p/b.jpg"] })!;
+  expect(one.slice(one.indexOf("-i"), one.indexOf("-i") + 4)).toEqual(["-i", "/p/a.png", "-i", "/p/b.jpg"]);
+  expect(one.at(-1)).toBe("-");
+  const two = confinedArgs(WITH, FEATURES, { session: "thread-0001", pictures: ["/p/a.png"] })!;
+  expect(two.slice(0, 2)).toEqual(["exec", "resume"]);
+  expect(two.indexOf("/p/a.png")).toBeLessThan(two.indexOf("thread-0001"));
+  expect(confinedArgs(WITH, FEATURES)!.some((a) => a === "-i")).toBeFalse();
+  writeFileSync(join(log, "help"), WITH);
+  const run = id();
+  confined("spawn", "/", "--host", "codex", "--via", "headless", "--run-id", run, "--picture", "/p/a.png", "--picture", "/p/b.png", "--", "a text that names no file");
+  expect(await over(run)).toMatchObject({ state: "ended", code: 0 });
+  const s = started()[0]!;
+  expectConfined(s);
+  expect(s.args.filter((a) => a === "-i")).toHaveLength(2);
+  expect(s.args).toContain("/p/a.png");
+  expect(s.args.at(-1)).toBe("-");
+  expect(s.prompt).toBe("a text that names no file");
+});
+
+test("Claude gets pictures in the stream of messages, with no tool; a run that saw them is a success", async () => {
+  const bin = join(root, "bin", "claude"), pic = join(root, "a.png");
+  writeFileSync(pic, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  writeFileSync(bin, '#!/bin/sh\ncase "$1" in --help) printf "%s\\n" "--safe-mode" "--strict-mcp-config" "--disable-slash-commands" "--no-session-persistence" "--no-chrome" "--tools <tools...>" "--output-format" "--input-format <format>"; exit;; esac\n');
+  chmodSync(bin, 0o755);
+  const ai = { id: "claude" } as const, plain = OTHERS.claude.ready(bin, process.env, ai)!;
+  expect(plain.args).toEqual(["-p", "--safe-mode", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence", "--no-chrome", "--tools", "", "--output-format", "stream-json", "--verbose"]);
+  expect(OTHERS.claude.body!("hi", ai)).toBe("hi");
+  const withPic = OTHERS.claude.ready(bin, process.env, ai, [pic])!;
+  expect(withPic.args).toContain("--tools");
+  expect(withPic.args[withPic.args.indexOf("--tools") + 1]).toBe("");
+  expect(withPic.args[withPic.args.indexOf("--input-format") + 1]).toBe("stream-json");
+  expect(withPic.args.some((a) => a === "--add-dir" || a === "Read")).toBeFalse();
+  const sent = JSON.parse(OTHERS.claude.body!("look", ai, [pic]));
+  expect(sent.type).toBe("user");
+  expect(sent.message.content[0]).toEqual({ type: "text", text: "look" });
+  expect(sent.message.content[1].type).toBe("image");
+  expect(sent.message.content[1].source).toEqual({ type: "base64", media_type: "image/png", data: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).toString("base64") });
+  // It says itself what it was given: nothing is a success, any tool is not.
+  const run = (tools: string[]) => OTHERS.claude.read([{ type: "system", subtype: "init", tools, mcp_servers: [] }, { type: "result", is_error: false, subtype: "success", result: '{"reply":"a red mug"}' }].map((x) => JSON.stringify(x)).join("\n") + "\n");
+  expect(run([])).toMatchObject({ done: true, acted: false, reply: '{"reply":"a red mug"}' });
+  for (const tools of [["Bash"], ["Read", "Bash"], ["Read"]]) expect(run(tools).acted).toBeTrue();
 });

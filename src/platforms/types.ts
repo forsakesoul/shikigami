@@ -94,10 +94,15 @@ export interface Message {
   message_app_link?: string;
   /** Emoji reactions people put on this message; at = milliseconds. Filled by `lookup` where ChatPlatform.reactions is set. */
   reacted?: Reaction[];
+  /** A picture of this message that shikigami downloaded (DingTalk): its path. Set by shikigami alone, never read from a text. */
+  picture?: string;
   [key: string]: unknown;
 }
 
 export interface Reaction { by: string; emoji: string; at: number }
+
+/** What a message with a `picture` says in the material given to an AI; the picture itself goes with the prompt, as an image. */
+export const PICTURE_SEEN = "[picture, attached to this prompt as an image]";
 
 /** A logged-in browser profile used to read what the API hides (`browser` in config.json). */
 export type BrowserSettings = { bin: string; profile: string; origin: string };

@@ -11,10 +11,10 @@ import type { Told } from "./confined.ts";
 
 type Env = NodeJS.ProcessEnv;
 export interface Other {
-  /** The arguments and the environment; null when this version cannot be confined. */
-  ready(bin: string, env: Env, ai: Ai): { args: string[]; env: Env } | null;
+  /** The arguments and the environment; null when this version cannot be confined. pictures: files that go with the prompt as images, where it takes them that way; the tool list does not change. */
+  ready(bin: string, env: Env, ai: Ai, pictures?: string[]): { args: string[]; env: Env } | null;
   /** What goes in, when it is not the prompt itself. */
-  body?(prompt: string, ai: Ai): string;
+  body?(prompt: string, ai: Ai, pictures?: string[]): string;
   read(out: string): Told;
 }
 
@@ -40,11 +40,21 @@ export function plainReply(text: string): string {
 const words = (x: unknown): string => (typeof x === "string" ? x : JSON.stringify(x ?? "")).replaceAll("\\", "");
 
 const CLAUDE = ["--safe-mode", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence", "--no-chrome"];
+/** What Claude calls a picture file, by what shikigami named it. */
+const MIME: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" };
 const claude: Other = {
-  ready(bin, env, ai) {
-    const own = bare(env);
-    if (!knows(help(bin, own, "--help"), [...CLAUDE, "--tools", "--output-format"])) return null;
-    return { args: ["-p", ...(ai.light ? ["--model", ai.light] : []), ...CLAUDE, "--tools", "", "--output-format", "stream-json", "--verbose"], env: own };
+  ready(bin, env, ai, pictures) {
+    const own = bare(env), text = help(bin, own, "--help");
+    if (!knows(text, [...CLAUDE, "--tools", "--output-format"])) return null;
+    // With pictures, they go in as messages in a stream; a version without that way in gets none, and says so.
+    const stream = (pictures?.length ?? 0) > 0;
+    if (stream && !knows(text, ["--input-format"])) return null;
+    return { args: ["-p", ...(ai.light ? ["--model", ai.light] : []), ...CLAUDE, "--tools", "", ...(stream ? ["--input-format", "stream-json"] : []), "--output-format", "stream-json", "--verbose"], env: own };
+  },
+  // The prompt as one user message: its text, then the pictures in order.
+  body(prompt, _ai, pictures) {
+    if (!pictures?.length) return prompt;
+    return JSON.stringify({ type: "user", message: { role: "user", content: [{ type: "text", text: prompt }, ...pictures.map((p) => ({ type: "image", source: { type: "base64", media_type: MIME[p.slice(p.lastIndexOf("."))] ?? "image/png", data: readFileSync(p).toString("base64") } }))] } }) + "\n";
   },
   read(out) {
     const t = nothing();

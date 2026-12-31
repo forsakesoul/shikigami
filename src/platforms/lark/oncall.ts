@@ -99,7 +99,7 @@ import { release } from "./handoff.ts";
 import type { Paused } from "./oncall-controls.ts";
 import { carryOver, openNote, shutIn, shutNote, shutOf } from "../shut.ts";
 import { endWhole, handed, UNREAD_MS } from "./absent-holder.ts";
-import type { ChatPlatform } from "../types.ts";
+import { PICTURE_SEEN, type ChatPlatform } from "../types.ts";
 import { canWait, deaf, handedTo, hangs, holder, noteSender, updateState, readState, type Tell, type WakeState } from "../../wake.ts";
 import { change, giveBack, givenBack, givenIn, shared, takeThese, theirs } from "../../host.ts";
 import { ONCALL, thingSent, thingsIn, type Thing } from "../../things.ts";
@@ -111,6 +111,7 @@ import { readSent } from "./sent-log.ts";
 import { lately } from "../../lately.ts";
 import { idsOf, tidyTraces, trace, tracesTable } from "../trace.ts";
 import { adopt, unnamed } from "./moved.ts";
+import { picturesIn } from "../pictures.ts";
 
 type State = {
   cursor?: string;
@@ -1169,12 +1170,16 @@ export class Desk {
     hear(this, heardIn(t, messages, p.owner));
     return { messages, theirs: own < 0 ? messages : messages.slice(0, own) };
   }
+  /** The pictures of these messages that go with a reply's prompt, as images; only those shikigami downloaded itself. */
+  private pictureArgs(messages: LarkMessage[]): string[] {
+    return this.app === "dingtalk" ? picturesIn(messages).flatMap((p) => ["--picture", p]) : [];
+  }
   /** Begins a draft that the user asked for and reads before it goes out. Undefined: they have answered meanwhile. Without a run no AI began, and they can still write themselves. */
   async beginDraft(t: Target): Promise<{ run?: string; upTo: string } | undefined> {
     const p = this.plan(), { messages, theirs } = await this.waitsIn(p, t), run = randomUUID();
     if (theirs.length === 0) return undefined;
     const upTo = messages[0]!.message_id!, prompt = await this.askedFor(t, theirs, await this.earlier(p, t, theirs));
-    try { return this.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--for", "reply", "--run-id", run, "--", prompt).id === run ? { run, upTo } : { upTo }; } catch { return { upTo }; }
+    try { return this.agent("spawn", process.cwd(), ...this.pictureArgs(theirs), "--host", "codex", "--via", "headless", "--for", "reply", "--run-id", run, "--", prompt).id === run ? { run, upTo } : { upTo }; } catch { return { upTo }; }
   }
   private async askedFor(t: Target, theirs: LarkMessage[], earlier: string): Promise<string> {
     const said = this.material(theirs.slice(0, 20)), writers = new Set(theirs.map((x) => x.sender?.id ?? ""));
@@ -1191,12 +1196,13 @@ export class Desk {
   /** Begins a draft that is only shown (../try-one.ts), by the same rules. Without a target the message is made up, and no chat is read. */
   async beginTry(t: Target | undefined, message: string, text: string): Promise<string> {
     const run = randomUUID(), p = this.plan();
-    let prompt: string;
+    let prompt: string, theirs: LarkMessage[] = [];
     if (t) {
-      const messages = await this.upTo(t, message), own = messages.findIndex((x) => x.sender?.id === p.owner), theirs = own < 0 ? messages : messages.slice(0, own);
+      const messages = await this.upTo(t, message), own = messages.findIndex((x) => x.sender?.id === p.owner);
+      theirs = own < 0 ? messages : messages.slice(0, own);
       prompt = await this.askedFor(t, theirs, await this.earlier(p, t, theirs));
     } else prompt = await this.askedFor(NOBODY, [{ message_id: "made", msg_type: "text", content: text } as LarkMessage], "");
-    if (this.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--for", "reply", "--run-id", run, "--", prompt).id !== run) throw Error("No draft");
+    if (this.agent("spawn", process.cwd(), ...this.pictureArgs(theirs), "--host", "codex", "--via", "headless", "--for", "reply", "--run-id", run, "--", prompt).id !== run) throw Error("No draft");
     return run;
   }
   async takeTry(t: Target | undefined, message: string, run: string): Promise<{ text: string | null; why: string } | undefined> {
@@ -1500,6 +1506,7 @@ export class Desk {
           "headless",
           "--for",
           "reply",
+          ...this.pictureArgs(fresh),
           "--run-id",
           id,
           "--",
@@ -1750,7 +1757,7 @@ export class Desk {
       Object.assign(r, { run: id, runVoice: voice.mark, relay: true, pending: top.message_id, fingerprint: print, until: now() + 180000, look: undefined, wants: undefined } satisfies Partial<State>);
       this.save(p, r, "starting");
       try {
-        if (this.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--for", "reply", "--run-id", id, "--", prompt).id !== id) throw Error("Run mismatch");
+        if (this.agent("spawn", process.cwd(), ...this.pictureArgs(theirs), "--host", "codex", "--via", "headless", "--for", "reply", "--run-id", id, "--", prompt).id !== id) throw Error("Run mismatch");
         this.save(p, r, "drafting");
       } catch { r.run = r.relay = undefined; this.save(p, r, "silent"); }
       return;
@@ -1838,7 +1845,10 @@ export class Desk {
           ? " When several people raise unrelated topics, answer only the most important message and use a short form of the sender's name."
           : "") +
         ' Do not ask the other side for something, or give them work, unless only they have it: use null and say in "why" what is missing. No unsupported claims, no sensitive data. Use the language of the latest substantive question. Never default to Chinese because of previous turns or the owner’s language. If the message is just an error code, follow the conversation language. Return only JSON {"reply":string or null,"why":string,"waiting":boolean}. Use null if resolved or no need to reply. A reply has to give them something. Look for the answer first, in the messages and in what is known below, and give the part of it that is there. Never write that you or the owner will check, have a look, ask or get back to them: that says nothing. If the answer is not there, if only the owner can give it, such as a permission, an opinion or a plan, or if they ask the owner to look into, send or do something, use null with "waiting":true and "look":true, so that the owner hears of it. ' +
-        'Pictures and files are not visible to you, also inside rich text; use null if the answer depends on one. With null, "why" tells the owner in one short sentence, in ' +
+        (this.app === "dingtalk" && text.includes(PICTURE_SEEN)
+          ? 'A message that says "' + PICTURE_SEEN + '" has its picture in this prompt, as an image: look at it to see what is in it. Other pictures, and files, are not visible to you. If it is only an advertisement or a notice picture, use null. '
+          : 'Pictures and files are not visible to you, also inside rich text; ') +
+        'use null if the answer depends on one. With null, "why" tells the owner in one short sentence, in ' +
         { zh: "Chinese", en: "English", ja: "Japanese", es: "Spanish" }[localeOf(this.get("locale"))] +
         ', what they want and why nobody answers, and "waiting" is true if the other side still expects something from the owner: a question, a request, an offer or a joke that calls for an answer, also when you would rather not answer it. It is false when the matter is settled. If they seriously ask whether an AI is writing to them, never deny it: use null, "waiting":true, and say in "why" that they ask for it. ' +
         (trusted ? 'The owner trusts whoever wrote these messages: you may agree to what they ask and say that the owner will do it, still without a time; then add "look":true, so that it gets done. The owner alone decides on production releases, deleting data, money, and access or secrets: there use null, with "waiting":true and "look":true. ' : "") +
@@ -1975,7 +1985,7 @@ export class Desk {
       await lookUp(this, t, text, new Set(fresh.map((x) => x.sender?.id ?? "")));
       if (!this.available(p, t)) return;
       // Always a new conversation: an earlier one would take its unsent draft for something the user said.
-      const job = this.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--for", "reply", "--run-id", r.run, "--", (hint ? hint + "\n" : "") + this.decides(p, t, fresh) + this.prompt(t, text, earlier, this.trusts(fresh, p.owner, t.chat), new Set(fresh.map((x) => x.sender?.id ?? "")), notes, this.wording(t, text + earlier, voice), many));
+      const job = this.agent("spawn", process.cwd(), ...this.pictureArgs(fresh), "--host", "codex", "--via", "headless", "--for", "reply", "--run-id", r.run, "--", (hint ? hint + "\n" : "") + this.decides(p, t, fresh) + this.prompt(t, text, earlier, this.trusts(fresh, p.owner, t.chat), new Set(fresh.map((x) => x.sender?.id ?? "")), notes, this.wording(t, text + earlier, voice), many));
       if (job.id !== r.run) throw Error("Run mismatch");
     } catch {
       r.run = undefined;
@@ -1984,7 +1994,7 @@ export class Desk {
     }
   }
   private material(fresh: LarkMessage[], many = false): string {
-    const words = (x: LarkMessage) => (readable(x) ? x.content : "[" + x.msg_type + ", not visible to you]"), who = [...new Set(fresh.map((x) => x.sender?.id))].reverse();
+    const words = (x: LarkMessage) => (x.picture !== undefined ? PICTURE_SEEN : readable(x) ? x.content : "[" + x.msg_type + ", not visible to you]"), who = [...new Set(fresh.map((x) => x.sender?.id))].reverse();
     return JSON.stringify(shown(fresh).map((x, i) => (many ? { n: i + 1, from: x.sender?.name || "person " + (who.indexOf(x.sender?.id) + 1), text: words(x) } : words(x))));
   }
   /** What was said before the new messages, by whom. Without it the draft only sees what came after the hand-over. */
