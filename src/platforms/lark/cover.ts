@@ -5,7 +5,6 @@ import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { invoke } from "../../invoke.ts";
 import { passesChatCheck } from "../../chat-check.ts";
 import { voiceIn } from "../../chat-voice.ts";
 import { draftStyle, draftVoice } from "../../reply-style.ts";
@@ -13,6 +12,7 @@ import { markOf, voiceOf } from "../../voice.ts";
 import { confined } from "../../confined.ts";
 import { commitmentHits } from "./commitment.ts";
 import { isMarked, larkOut, unmark, unmarked } from "./mark.ts";
+import { larkUser, signedIn } from "./login.ts";
 import { deniesAi, wayToWrite } from "../../mark.ts";
 import { holder, readState } from "../../wake.ts";
 import {
@@ -76,10 +76,10 @@ export async function cover(
   const bin = larkCliPath();
   if (!bin) throw Error("lark-cli missing");
   const identity = () => {
-    const user = invoke(bin, ["auth", "status", "--json"]).identities?.user;
-    if (!user?.openId || user.status !== "ready" || user.openId === peer)
+    const user = larkUser(bin);
+    if (!signedIn(user) || user.openId === peer)
       throw Error("Check Lark account");
-    return user.openId as string;
+    return user.openId;
   };
   const owner = identity();
   const home = process.env.SHIKIGAMI_HOME || join(homedir(), ".shikigami");

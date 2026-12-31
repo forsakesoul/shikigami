@@ -262,8 +262,10 @@ type Model struct {
 	// AppVersion is this app's own. Updater brings a newer one; nil where
 	// something else does.
 	AppVersion string
-	Updater    Updater
-	Updates    *ui.Signal[Updates]
+	// Wrong keeps an error that the user is told of in the log of this device.
+	Wrong   func(error)
+	Updater Updater
+	Updates *ui.Signal[Updates]
 	// Counter passes the user's word on the anonymous count to shikigami and says
 	// how it stands; nil where this app has no say. letter: the report shows.
 	Counter func(word string) (desk.Stats, error)
@@ -507,7 +509,7 @@ func (m *Model) confirm(q *desk.Question) {
 			m.sending.Set(false)
 			m.question.Set(nil)
 			if err != nil {
-				if m.words(err) == m.T.Failed {
+				if m.words(err) == m.T.Failed && m.why(err) == "" {
 					err = desk.ErrExpired // most likely, and the same to do
 				}
 				m.fail(err)
@@ -545,7 +547,60 @@ func (m *Model) words(err error) string {
 			return x.text
 		}
 	}
+	var failed *desk.Failed
+	if errors.As(err, &failed) && failed.Maybe {
+		return m.T.Maybe
+	}
 	return m.T.Failed
+}
+
+// why is what stands under the words, small: the reason as it was given.
+func (m *Model) why(err error) string {
+	var failed *desk.Failed
+	if errors.As(err, &failed) && failed.Reason == "" {
+		return map[string]string{"late": m.T.Late, "lost": m.T.Lost}[failed.Code]
+	}
+	var fault desk.Fault
+	if errors.As(err, &fault) {
+		return m.T.Failures[fault].Title
+	}
+	return desk.ReasonOf(err)
+}
+
+// untyped is an error whose reason does not repeat what was typed.
+func untyped(err error, typed []string) error {
+	why := desk.ReasonOf(err)
+	was := why
+	for _, x := range typed {
+		if len(x) > 2 {
+			why = strings.ReplaceAll(why, x, "[…]")
+		}
+	}
+	if why == was {
+		return err
+	}
+	x := desk.Failed{Code: "failed"}
+	var failed *desk.Failed
+	if errors.As(err, &failed) {
+		x = *failed
+	}
+	x.Reason, x.Err = why, nil
+	return &x
+}
+
+// explained is both, for a place with one text. It notes the error as well.
+func (m *Model) explained(err error) string {
+	m.wrong(err)
+	if why := m.why(err); why != "" {
+		return m.words(err) + "\n" + why
+	}
+	return m.words(err)
+}
+
+func (m *Model) wrong(err error) {
+	if m.Wrong != nil {
+		m.Wrong(err)
+	}
 }
 
 func (m *Model) fail(err error) {
@@ -564,7 +619,12 @@ func (m *Model) fail(err error) {
 		m.say(ui.Toast{Title: m.words(err)})
 		return
 	}
-	m.say(ui.Toast{Title: m.words(err), Type: "error"})
+	m.wrong(err)
+	x := ui.Toast{Title: m.words(err), Description: m.why(err), Type: "error"}
+	if x.Description != "" { // there is more to read
+		x.Timeout = 10 * time.Second
+	}
+	m.say(x)
 }
 
 func (m *Model) done(a desk.Action) {

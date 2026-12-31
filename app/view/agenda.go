@@ -223,6 +223,14 @@ func (m *Model) laid(first time.Time, n int, x desk.Agenda) (timed []piece, whol
 			timed = append(timed, p)
 		}
 	}
+	// What has a time and no end is drawn an hour long, but not into the next day.
+	point := func(p piece, at time.Time) {
+		to := at.Add(time.Hour)
+		if next := midnightOf(at).AddDate(0, 0, 1); to.After(next) {
+			to = next
+		}
+		put(p, at, to)
+	}
 	lay := func(b band, day, last string) {
 		if last == "" {
 			last = day
@@ -300,7 +308,7 @@ func (m *Model) laid(first time.Time, n int, x desk.Agenda) (timed []piece, whol
 			if !narrow {
 				sub = dotted(at.Format("15:04"), p.Who)
 			}
-			put(piece{kind: agreed, title: p.Title, sub: sub, plan: p}, at, at.Add(time.Hour))
+			point(piece{kind: agreed, title: p.Title, sub: sub, plan: p}, at)
 		}
 	}
 	for _, p := range m.allFollows(x) {
@@ -326,7 +334,7 @@ func (m *Model) laid(first time.Time, n int, x desk.Agenda) (timed []piece, whol
 			}
 			p.sub = dotted(at.Format("15:04"), p.sub)
 		}
-		put(p, at, at.Add(time.Hour))
+		point(p, at)
 	}
 	most := 0
 	if narrow {

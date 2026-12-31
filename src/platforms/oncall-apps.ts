@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { APPS, detectLang, type ChatApp, type Locale } from "../i18n.ts";
 import type { Desk } from "./lark/oncall.ts";
 import { larkCliPath } from "./lark/chat.ts";
+import { Unreached } from "./lark/login.ts";
 import { setup } from "./lark/oncall-setup.ts";
 import { ownRound, type WithOwn } from "./own-chat.ts";
 import { sideRound } from "./side-deputy.ts";
@@ -81,7 +82,7 @@ export const helping = (main: Desk) => ({
   /** Brings the app that on-call works with to the front. For WeChat never the user's everyday one. */
   async show(app: string, chat = ""): Promise<boolean> {
     const all = main.others.filter((d): d is WechatDesk => d instanceof WechatDesk && d.app === app);
-    return (await (all.find((d) => chat !== "" && d.holds(chat)) ?? all[0])?.api.open(true)) ?? false;
+    return (await (all.find((d) => chat !== "" && d.holds(chat)) ?? (all.length > 1 ? all.find((d) => d.get("failing")) : undefined) ?? all[0])?.api.open(true)) ?? false;
   },
   /** What Terminal has to run to install it and set it up, or to sign in again. */
   setup(app: string, l: Locale, state?: string): string | undefined {
@@ -97,7 +98,11 @@ const report = (app: string, e: unknown) => console.error(new Date().toISOString
 async function larkStanding(main: Desk): Promise<Standing> {
   if (!larkCliPath()) return { state: "missing" };
   const how = setup[detectLang()].login;
-  try { await main.api.signedInAs(); return { state: "ready" }; } catch (e) { if (e instanceof Error && e.message === how) return { state: "signin", how }; throw e; }
+  try { await main.api.signedInAs(); return { state: "ready" }; } catch (e) {
+    if (e instanceof Unreached) return { state: "unclear", how: e.message };
+    if (e instanceof Error && e.message === how) return { state: "signin", how };
+    throw e;
+  }
 }
 
 /** The main desk with those of the other chat apps beside it. One that cannot be opened is left out. later: at once, without

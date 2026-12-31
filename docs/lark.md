@@ -14,6 +14,7 @@ shikigami lark pass om_xxx --to claude-1a2b3c4d --note "…"   # give one messag
 shikigami lark recall om_xxx           # take back a message a session sent, when the user says so
 shikigami lark list [om_xxx|oc_xxx|address]   # who waits for what: everything, or one message, chat or session
 shikigami lark status                  # how much is watched, and what is wrong
+shikigami lark login [--calendar] [--tasks]   # sign in; with a flag, only add that permission
 shikigami lark stop | unwatch om_xxx | autostart on|off
 ```
 
@@ -30,7 +31,7 @@ that `--as user` is added when no `--as` is given and `--format json` is always 
 - In a group, these count as an answer too when they come later: a quote of the message that yours replied to, a reply in the
   topic under it, and a quote of any message by somebody your message @-mentions or answers.
 
-Needs [lark-cli](https://github.com/larksuite/cli) logged in (`lark-cli auth login`). On Windows, Shikigami locates `lark-cli.exe` on PATH or under the official npm installation. Set `OCS_LARK_CLI` to its full executable path for a custom install. Batch wrappers are rejected. Windows reads existing watches, group owners and cursors directly from the same OCS home. `shikigami lark autostart on` starts the poller when you sign in to Windows; earlier Windows builds had no login service to transfer. The macOS on-call login service is separate.
+Needs [lark-cli](https://github.com/larksuite/cli) logged in (`shikigami lark login`). It asks Lark only for what reading and answering chats needs. Calendar and tasks are asked for apart, with `--calendar` and `--tasks`. What you granted before stays. On Windows, Shikigami locates `lark-cli.exe` on PATH or under the official npm installation. Set `OCS_LARK_CLI` to its full executable path for a custom install. Batch wrappers are rejected. Windows reads existing watches, group owners and cursors directly from the same OCS home. `shikigami lark autostart on` starts the poller when you sign in to Windows; earlier Windows builds had no login service to transfer. The macOS on-call login service is separate.
 
 ## Migrate from OCS Lark
 
@@ -295,7 +296,7 @@ is in, needs no @mention and no extra app permission. Messages from the logged-i
 Use task comments to confirm your own actions. This installation runs with user identity only.
 
 When lark-cli reports an authentication problem (an expired user token, say), the owners of the
-watched messages are told once an hour, and polling resumes by itself after `lark-cli auth login`.
+watched messages are told once an hour, and polling resumes by itself after `shikigami lark login`.
 
 ## Files
 

@@ -36,23 +36,34 @@ export function signedIn(value: unknown): Account[] {
 /** Whose chats have the plain ids: who was on call here first, else the first copy. */
 export const firstOf = (list: readonly Account[], owner?: string): Account | undefined => list.find((a) => a.id === owner) ?? list.find((a) => a.bundle === ORIGINAL) ?? list[0];
 
-/** Who on-call was set up for, before there was a second one. */
-export function ownerIn(file: string): string | undefined {
+function noted(file: string, key: string): unknown {
   if (!existsSync(file)) return undefined;
   try {
     const db = new Database(file, { readonly: true });
-    try { const v = (db.query("select v from local where k='plan'").get() as { v: string } | null)?.v, p = v ? JSON.parse(v) as { owner?: unknown } | null : null; return typeof p?.owner === "string" ? p.owner : undefined; } finally { db.close(); }
+    try { const v = (db.query("select v from local where k=?").get(key) as { v: string } | null)?.v; return v ? JSON.parse(v) as unknown : undefined; } finally { db.close(); }
   } catch { return undefined; }
+}
+/** Who on-call was set up for, before there was a second one. */
+export function ownerIn(file: string): string | undefined { const p = noted(file, "plan") as { owner?: unknown } | null | undefined; return typeof p?.owner === "string" ? p.owner : undefined; }
+/** Where on-call notes who is the first, while there are two. */
+export const FIRST = "account-first";
+export function firstIn(file: string): string { const v = noted(file, FIRST); return typeof v === "string" ? v : ""; }
+
+/** The accounts that have to be named. None where there is only one copy of WeChat. With a second copy that nobody signed in to
+ * yet it is the one of the first: wechat-use wants it named from then on. */
+export function toName(value: unknown): Account[] {
+  const list = signedIn(value), rows = (value as { accounts?: unknown } | null)?.accounts;
+  return list.length > 1 || (Array.isArray(rows) && rows.some((x) => typeof (x as Record<string, unknown> | null)?.configured === "boolean")) ? list : [];
 }
 
 const LOOK_MS = 30_000;
 const looks = new WeakMap<CliRun, { at: number; list: Account[] }>();
-/** The accounts on this Mac when there are two or more, else none: then there is nothing to choose. */
+/** The accounts on this Mac that have to be named (toName). */
 export async function several(run: CliRun, now = Date.now()): Promise<Account[]> {
   const last = looks.get(run);
   if (last && now - last.at < LOOK_MS) return last.list;
   let list: Account[] = last?.list ?? [];
-  try { const r = await run(["accounts", "--json"]); if (r.code === 0) { const got = signedIn(JSON.parse(r.stdout)); list = got.length > 1 ? got : []; } } catch { /* as before */ }
+  try { const r = await run(["accounts", "--json"]); if (r.code === 0) list = toName(JSON.parse(r.stdout)); } catch { /* as before */ }
   looks.set(run, { at: now, list });
   return list;
 }

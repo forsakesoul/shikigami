@@ -112,10 +112,12 @@ type Text struct {
 	PauseAll, ResumeAll                            string
 
 	// Loading and failing.
-	Loading                                            string
-	Failures                                           map[desk.Fault]Failure
-	HowTo                                              string
-	Failed, Expired, Blocked, Gone, Unsure, Copied     string
+	Loading                                        string
+	Failures                                       map[desk.Fault]Failure
+	HowTo                                          string
+	Failed, Expired, Blocked, Gone, Unsure, Copied string
+	// Maybe: nobody knows whether it was done. Late and Lost are why.
+	Maybe, Late, Lost                                  string
 	ReadOnly, ReadOnlySub, DemoOpen, CopyCommand       string
 	Behind, BehindNow, BehindSub, BehindWait, BehindDo string
 
