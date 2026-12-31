@@ -806,7 +806,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
             sort: cli.sort && ((x) => cli.sort!(env, x)),
             text,
             deliver,
-            context: (owner) => claudeMemory(owner, env), about: (m, told, w) => cli.about?.(env, m, told, w) ?? called?.(m.content ?? "", told, zh ? "zh" : "en") ?? { lines: [], tells: [] },
+            context: (owner) => claudeMemory(owner, env), about: (m, told, w) => cli.about?.(env, m, told, w) ?? called?.(m.content ?? "", told, zh ? "zh" : "en", w.chat) ?? { lines: [], tells: [] },
             authFailed: async (owners, error) => {
               stamp("auth failure: " + error.type + " " + error.subtype + " " + error.message);
               for (const owner of owners) if (owner !== ONCALL) await runDm(owner, L.authFailed(error.type + (error.subtype ? "/" + error.subtype : "")), clean);

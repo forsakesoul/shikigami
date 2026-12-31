@@ -24,7 +24,7 @@ func (m *Model) heardOne(id string) desk.Heard {
 // hearsay are those only heard about in the circle that shows, and of them
 // those that match what is looked for.
 func (w *webbing) hearsay() []desk.Heard {
-	if w.unsure() {
+	if w.unsure() || w.room.Get() != "" { // nobody has met them in a group
 		return nil
 	}
 	c, q := w.in(), w.query.Get()

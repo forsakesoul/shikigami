@@ -50,7 +50,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 	s.Backup = backup(now)
 	s.AI = &desk.AI{On: "claude", Name: "Claude Code", Small: small["claude"], Saves: true, Sort: "auto", Found: []desk.FoundAI{{ID: "claude", Name: "Claude Code", Ready: true}, {ID: "opencode", Name: "OpenCode"}, {ID: "ollama", Name: "Ollama", Ready: true, Models: []string{"qwen3:14b", "gemma3:12b"}}}}
 	s.AI.Spent = spent()
-	s.Marks, s.Waiting, s.Talk = &desk.Marks{}, []desk.Wait{}, &desk.Assist{}
+	s.Marks, s.Waiting, s.Talk = &desk.Marks{}, []desk.Wait{}, &desk.Assist{Aloud: true}
 	if scene == Empty {
 		s.Healthy, s.Started, s.WeChatReady = 1, ago(4), false
 		return s

@@ -56,7 +56,7 @@ export const zh = {
   daily: ["式神日报", "手上的事", "年终总结"],
   dailyAlt: ["式神日报：等你的排最前面，下面按项目一条条写做成了什么、到哪一步了", "手上的事：三件没做完的事，写着在等谁、下一步做什么", "年终总结的一页：今年一起办的事 87 件，和 23 个人"],
 
-  peopleH: "谁是谁<br>它自己学", peopleP: "谁向谁汇报、谁负责什么、当面怎么叫，它从你打开学习的聊天里认，学错了点一下就改。同事说了哪天休假，那几天会话就不去打扰。",
+  peopleH: "谁是谁<br>它自己学", peopleP: "谁是谁、跟你什么关系、平时怎么称呼，回消息时照着来。它从你打开学习的聊天里认，学错了点一下就改。同事说了哪天休假，那几天会话就不去打扰。",
   peopleTabs: ["人脉", "换个人问"],
   peopleAlt: "人脉页：左边是关系图，右边是林知夏的资料，写着职位、团队、向谁汇报、负责什么",
   sameAsk: "都来问「导出现在什么情况」", note: "示意",
@@ -224,7 +224,7 @@ export const en: typeof zh = {
   daily: ["Daily report", "In hand", "Year in review"],
   dailyAlt: ["Daily report: what waits for you, then what was done in each project and how far it got", "In hand: three open matters, whom they wait for and what comes next", "A page of the year in review: 87 matters with 23 people"],
 
-  peopleH: "It learns<br>who is who", peopleP: "Who reports to whom, who takes care of what, what you call them. It learns from the chats you let it read, and one click corrects it. When colleagues say they are on leave, sessions leave them alone.",
+  peopleH: "It learns<br>who is who", peopleP: "Who is who, what they are to you and what you call them: replies go by it. It learns from the chats you let it read, and one click corrects it. When colleagues say they are on leave, sessions leave them alone.",
   peopleTabs: ["People", "Same question"],
   peopleAlt: "The People page: a graph on the left, and on the right the card of Nora Ellis with her title, her team, whom she reports to and what she takes care of",
   sameAsk: "All of them ask about the export", note: "Illustration",

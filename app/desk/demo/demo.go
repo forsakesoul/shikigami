@@ -730,6 +730,13 @@ func (d *Service) apply(a desk.Action) error {
 		d.over["cut:"+a.ID+a.Tag+a.Text] = true
 	case desk.NameThing:
 		d.called[a.ID] = a.Text
+	case desk.NameWord:
+		d.called["word:"+a.ID] = a.Text
+	case desk.DropWord:
+		d.over["no:"+a.ID] = true
+	case desk.KeepWord:
+		delete(d.called, "word:"+a.ID)
+		delete(d.over, "no:"+a.ID)
 	case desk.DatesOn, desk.DatesOff:
 		s.Dates.On = a.Do == desk.DatesOn
 	case desk.DatePlace:
@@ -801,7 +808,7 @@ func (d *Service) apply(a desk.Action) error {
 			return errGone
 		}
 		s.Decide = slices.Delete(slices.Clone(s.Decide), i, i+1)
-	case desk.Say, desk.SayPick, desk.SayYes, desk.SayNo, desk.SayUndo, desk.SayAgain, desk.SayWork:
+	case desk.Say, desk.Hear, desk.SayPick, desk.SayYes, desk.SayNo, desk.SayUndo, desk.SayAgain, desk.SayWork:
 		return d.talk(a)
 	case desk.NeedsOne:
 		c := d.chat(a.ID)
@@ -810,6 +817,8 @@ func (d *Service) apply(a desk.Action) error {
 		}
 		s.Waiting = slices.DeleteFunc(slices.Clone(s.Waiting), func(w desk.Wait) bool { return w.ID == a.ID })
 		s.Waiting = append(s.Waiting, desk.Wait{ID: c.ID, App: c.App, Scope: c.Scope, Name: c.Name, Peer: c.Who, Text: spoken[d.lang][c.ID], Type: "text", At: c.Last, From: c.Last, Answer: &desk.Answer{ID: "answer-" + c.ID, State: "writing"}})
+	case desk.GreetWrite, desk.GreetSend, desk.GreetStop:
+		return d.greet(a)
 	case desk.WriteFor, desk.SendIt, desk.UndoIt:
 		i := slices.IndexFunc(s.Waiting, func(w desk.Wait) bool { return w.ID == a.ID && w.Idle == "" })
 		if i < 0 {

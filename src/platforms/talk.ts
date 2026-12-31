@@ -18,11 +18,12 @@ export interface Row { kind?: "matter" | "date" | "session" | "docs"; ref?: stri
  * later: it has a time, a condition or an exception, which cannot be done yet. Nothing was changed.
  * state, app: how it stands with one chat, or one app. person: who that is. day: what was done. due: what is asked when.
  * matter, help: text is by an AI, from the rows. which: about whom? missing: nothing by that name, and where that was looked for;
- * date: something to come, as it was understood, to keep or not (draft.ts).
+ * date: something to come, as it was understood, to keep or not (draft.ts). tap: a yes that was only spoken; it has to be tapped.
  * with silent it is not known, since some did not answer. work: a session has it (job.ts); how it goes is added when it is shown. */
 export interface Part {
-  kind: "waiting" | "covered" | "did" | "ask" | "pick" | "nobody" | "already" | "failed" | "unclear" | "page" | "later" | "state" | "app" | "person" | "day" | "due" | "matter" | "help" | "which" | "missing" | "work" | "date";
+  kind: "waiting" | "covered" | "did" | "ask" | "pick" | "nobody" | "already" | "failed" | "unclear" | "page" | "later" | "state" | "app" | "person" | "day" | "due" | "matter" | "help" | "which" | "missing" | "work" | "date" | "tap";
   /** Of several things in one sentence: the user's own words for the ones that this answers. */ of?: string[];
+  /** Of ask: only since it was spoken. */ aloud?: true;
   act?: Act | Look | "matter" | "help"; things?: Thing[]; /** Of a list that shows only its beginning. */ total?: number; /** What the user called it. */ name?: string;
   /** Apps in which everybody is covered; of an answer, those it is about. */ apps?: ChatApp[]; /** Those that did not answer. */ silent?: ChatApp[]; paused?: true; /** Only drafts. */ trial?: true;
   why?: Refusal | "gone" | "failed" | "signin" | "trouble" | "early" | "weak"; detail?: string;
@@ -45,7 +46,7 @@ export type Press = { do: "pick" | "yes" | "no" | "undo" | "again"; part: number
  * queue: others came first. read: what is meant, which is n things. find: a name in an app. matter, help: looked up and put together. give: handed to the session of the chat of that name. */
 export interface Step { do: "queue" | "read" | "find" | "matter" | "help" | "give"; app?: ChatApp; name?: string; n?: number; at: number; /** How long it took. Not there: it is under way. */ ms?: number; /** It did not come to an end. */ late?: true }
 /** lost: the service was not there, or ended while it was at it. Nothing is ever done a second time by itself. */
-export interface Entry { id: string; at: number; from: "mac" | "phone"; said: string; state: "asked" | "working" | "done" | "lost"; since: number; parts: Part[]; press?: Press; steps?: Step[]; /** From the sentence to the last answer. */ took?: number }
+export interface Entry { id: string; at: number; from: "mac" | "phone"; /** Spoken: a yes in it agrees to nothing. */ aloud?: true; said: string; state: "asked" | "working" | "done" | "lost"; since: number; parts: Part[]; press?: Press; steps?: Step[]; /** From the sentence to the last answer. */ took?: number }
 
 const KEY = "talk:", USED = "talk-used", DAY = 86_400_000, KEEP_MS = 7 * DAY, KEEP = 200, ASKED_MS = 60_000, WORK_MS = 180_000, QUEUE = 5;
 /** As long as perform() gives a question. */
@@ -73,7 +74,7 @@ export function change(desk: Desk, id: string, from: Entry["state"], now: number
 /** What the user has had it do, so that the app does not suggest it again: also after the sentence itself is gone. */
 const did = (list: readonly Entry[]): string[] => list.flatMap((e) => e.parts.flatMap((p) => (p.kind === "waiting" || p.kind === "covered" ? [p.kind] : p.act !== undefined && (p.kind === "did" || p.kind === "already") ? [p.act] : [])));
 /** The app made up the id, so that a sentence that it sends again is not done again. */
-export function say(desk: Desk, id: string, said: string, from: Entry["from"], now: number): boolean {
+export function say(desk: Desk, id: string, said: string, from: Entry["from"], now: number, aloud = false): boolean {
   if (!/^[\w-]{8,64}$/.test(id) || said === "" || said.length > MAX_SAID) return false;
   return desk.db.transaction(() => {
     if (desk.get(KEY + id)) return true;
@@ -82,7 +83,7 @@ export function say(desk: Desk, id: string, said: string, from: Entry["from"], n
     const old = all.filter((e, i) => now - e.at > KEEP_MS || all.length - i >= KEEP);
     for (const e of old) desk.db.run("delete from local where k=?", [KEY + e.id]);
     if (old.length > 0) desk.set(USED, [...new Set([...(desk.get<string[] | null>(USED) ?? []), ...did(old)])]);
-    desk.set(KEY + id, { id, at: Math.max(now, (all.at(-1)?.at ?? 0) + 1), from, said, state: "asked", since: now, parts: [] } satisfies Entry);
+    desk.set(KEY + id, { id, at: Math.max(now, (all.at(-1)?.at ?? 0) + 1), from, ...(aloud ? { aloud } : {}), said, state: "asked", since: now, parts: [] } satisfies Entry);
     return true;
   }).immediate();
 }
@@ -104,7 +105,7 @@ export function fitting(p: Part, cards: readonly string[] | undefined, lang: Loc
     case "state": return as(p.is === "off" || p.is === "held" ? "hold" : "cover");
     case "app": return p.is === "some" ? { kind: "covered", things: p.things ?? [], total: p.total ?? 0, ...(p.paused ? { paused: true } : {}), ...of } : as(p.is === "all" ? "cover" : "hold", app ? [{ id: "", app, name: APPS[app][lang] }] : []);
     case "missing": if (p.act !== "matter" && p.act !== "help") return p.silent?.length ? { kind: "failed", why: "failed", ...of } : { kind: "nobody", name: p.name ?? "", ...of }; break;
-    case "which": return { kind: "unclear", ...of };
+    case "which": case "tap": return { kind: "unclear", ...of };
     case "work": return { kind: "page", page: "sessions", ...of };
     case "date": return { kind: "page", page: "dates", ...of };
   }
@@ -112,6 +113,8 @@ export function fitting(p: Part, cards: readonly string[] | undefined, lang: Loc
 }
 /** What the app gets. far: a phone, which hears of a session only that it was one. cards: the kinds that it can show. */
 export const talkView = (desk: Desk, now: number, far = false, cards: readonly string[] | undefined, lang: Locale, work: (id: string) => Partial<Part> = () => ({})) => ({
+  // It takes spoken sentences and tells them from typed ones, which an older one does not.
+  aloud: true,
   ...(desk.get<string[] | null>(USED)?.length ? { used: desk.get<string[]>(USED)! } : {}),
   entries: entries(desk, now).map(({ since: _, press: _p, at, parts, steps, ...e }) => ({
     ...e, at: iso(at), ...(steps?.length ? { steps: steps.map((s) => ({ ...s, at: iso(s.at) })) } : {}),

@@ -55,7 +55,7 @@ export const es: typeof zh = {
   daily: ["Informe diario", "Entre manos", "Resumen del año"],
   dailyAlt: ["Informe diario: el nuevo acceso está en marcha; un pago espera al proveedor", "Entre manos: tres asuntos abiertos, a quién esperan y qué viene después", "Una página del resumen del año: 87 asuntos con 23 personas"],
 
-  peopleH: "Aprende<br>quién es quién", peopleP: "Quién responde ante quién, quién lleva cada cosa y cómo llamas a cada uno. Lo aprende de los chats que le dejas leer, y se corrige con un clic. Si alguien dice que está de vacaciones, las sesiones no le escriben esos días.",
+  peopleH: "Aprende<br>quién es quién", peopleP: "Quién es quién, qué relación tenéis y cómo llamas a cada persona: las respuestas lo tienen en cuenta. Lo aprende de los chats que le dejas leer, y se corrige con un clic. Si alguien dice que está de vacaciones, las sesiones no le escriben esos días.",
   peopleTabs: ["Personas", "La misma pregunta"],
   peopleAlt: "La página Personas: a la izquierda un gráfico, a la derecha la ficha de Elena Vidal con su cargo, su equipo, ante quién responde y qué lleva",
   sameAsk: "Todos preguntan por la exportación", note: "Ilustración",

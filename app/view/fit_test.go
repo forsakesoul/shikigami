@@ -116,7 +116,7 @@ func TestEveryPartSaysWhatItGoesBy(t *testing.T) {
 	// These say themselves whether there is something to show, whatever is connected.
 	always := map[string][]string{
 		"home":        {"hero", "twiceNote", "behind", "late", "connectFirst", "forYou", "loosened", "handing", "whenFree", "board", "stuck", "onlyThere"},
-		"allSettings": {"rulesRow", "lookSection", "macSection", "aboutSection", "twiceNote", "farSection", "onlyThere", "reread", "connections", "receiveSection", "deviceSection", "noticeSection", "permitSection", "trustSection", "allowed", "aiSetting", "updateSection", "backupSection", "problemSection", "putAway"},
+		"allSettings": {"rulesRow", "lookSection", "aloudSection", "macSection", "aboutSection", "twiceNote", "farSection", "onlyThere", "reread", "connections", "receiveSection", "deviceSection", "noticeSection", "permitSection", "trustSection", "allowed", "aiSetting", "updateSection", "backupSection", "problemSection", "putAway"},
 	}
 	for file, fn := range map[string]string{"home.go": "home", "settings.go": "allSettings"} {
 		for _, d := range files[file].Decls {
