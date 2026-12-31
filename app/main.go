@@ -120,6 +120,9 @@ func main() {
 			a.m.Linked()
 			go a.link.Tell()
 		}
+		if dir, err := os.UserConfigDir(); err == nil {
+			a.host.Did = (&record{path: filepath.Join(dir, "Shikigami", "other-macs.jsonl")}).add
+		}
 		a.link.Pairing = a.pairing()
 		a.notices()
 		if runtime.GOOS == "darwin" {

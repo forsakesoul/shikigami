@@ -266,6 +266,7 @@ type phones struct {
 	now      pair.Status
 	m        *Model
 	answered []bool
+	admitted []string
 	closed   int
 	removed  string
 }
@@ -301,6 +302,38 @@ func (p *phones) Answer(_ string, yes bool) error {
 	defer p.mu.Unlock()
 	p.answered = append(p.answered, yes)
 	return nil
+}
+
+func (p *phones) Admit(key string) error {
+	p.mu.Lock()
+	p.admitted = append(p.admitted, key)
+	p.mu.Unlock()
+	return p.Answer(key, true)
+}
+
+func (p *phones) Let(key string, all bool) error {
+	p.mu.Lock()
+	x := p.now
+	x.Wants, x.Phones = "", slices.Clone(x.Phones)
+	for i := range x.Phones {
+		if x.Phones[i].Key == key {
+			x.Phones[i].Scope, x.Phones[i].Agreed = 0, time.Time{}
+			if all {
+				x.Phones[i].Scope, x.Phones[i].Agreed = pair.Everything, time.Now()
+			}
+		}
+	}
+	p.mu.Unlock()
+	p.set(x)
+	return nil
+}
+
+func (p *phones) NotNow(string) {
+	p.mu.Lock()
+	x := p.now
+	x.Wants = ""
+	p.mu.Unlock()
+	p.set(x)
 }
 
 func (p *phones) Rename(name string) error {

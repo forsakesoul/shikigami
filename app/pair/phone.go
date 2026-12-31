@@ -26,6 +26,8 @@ type Mac struct {
 	mu   sync.Mutex
 	// waits is the connection on which an answer is due.
 	waits net.Conn
+	// scope and most are what the last Mac said of them; see verdict.
+	scope, most int
 }
 
 type known struct {
@@ -236,6 +238,7 @@ func (m *Mac) connect(ctx context.Context, k known) (*wire, string, error) {
 		return nil, "", ErrUnpaired
 	}
 	_ = c.SetDeadline(time.Time{})
+	m.scope, m.most = v.Scope, v.Most
 	return &wire{Conn: c, in: in, end: make(chan struct{})}, nameOf(v.Name), nil
 }
 
@@ -252,7 +255,11 @@ func (m *Mac) greet(ctx context.Context, k known, name string) (net.Conn, *bufio
 	stop := context.AfterFunc(ctx, func() { _ = c.Close() })
 	defer stop()
 	_ = c.SetDeadline(time.Now().Add(patience))
-	b, _ := json.Marshal(greeting{Phone: version, Name: name, Mac: m.isMac})
+	hi := greeting{Phone: version, Name: name, Mac: m.isMac}
+	if m.isMac {
+		hi.Scope = Everything
+	}
+	b, _ := json.Marshal(hi)
 	if _, err := c.Write(append(b, '\n')); err != nil {
 		return fail(err)
 	}
