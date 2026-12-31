@@ -2,6 +2,7 @@ package view
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/leeguooooo/shikigami/app/desk"
 )
@@ -90,6 +91,9 @@ func (t ties) shared(id string) []tie {
 	return nil
 }
 
+// fewMates: in a larger group of the company a line to everybody says nothing.
+const fewMates = 12
+
 // mates are those who talk with the user in the same group as somebody, by the
 // group. The names of the groups are in the order of the list.
 func mates(people []desk.Known, id string) (rooms []desk.Room, in map[string][]string) {
@@ -100,6 +104,9 @@ func mates(people []desk.Known, id string) (rooms []desk.Room, in map[string][]s
 			if k.ID != id && slices.ContainsFunc(k.Rooms, func(x desk.Room) bool { return x.Chat == r.Chat }) {
 				in[r.Chat] = append(in[r.Chat], k.ID)
 			}
+		}
+		if strings.HasPrefix(r.Chat, "oc_") && len(in[r.Chat]) > fewMates {
+			delete(in, r.Chat)
 		}
 	}
 	return rooms, in

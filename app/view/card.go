@@ -299,17 +299,29 @@ func (w *webbing) side(id string, now func() desk.Side) {
 	ui.Column().Style(s.NoShrink(true)).Children(func() {
 		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true), s.Margin(12, 0, 0, 0), s.MinHeight(26)).Children(func() {
 			ui.Text(func() string { return w.circleName(circle()) }).Style(s.FontSize(14), s.FontWeight(s.Semibold), s.NoWrap(true))
-			ui.Text(cmp.Or(t.Apps[x.App], x.App)).Style(small, s.Grow(1), s.MinWidth(0), oneLine)
+			ui.Text(cmp.Or(t.Apps[x.App], x.App)).Style(small, s.Grow(1), s.NoShrink(true), s.NoWrap(true))
 			if x.App != "lark" {
-				ui.DynamicOn(circle, func(c desk.Circle) {
+				type where struct {
+					circle desk.Circle
+					placed bool
+				}
+				ui.DynamicOn(func() where { return where{circle(), now().Placed} }, func(at where) {
+					c := at.circle
 					to := func(c desk.Circle, label string) {
 						button(label, nil, bare, func() { w.note(desk.Action{Do: desk.NoteMove, ID: x.Key, Tag: string(c)}) }).Disabled(w.locked)
 					}
 					switch c {
 					case desk.Fans, desk.Unsorted:
 						to(desk.Life, t.ToLife)
+						to(desk.Work, w.T.Hide.ToWork)
 					case desk.Life:
+						to(desk.Work, w.T.Hide.ToWork)
 						to(desk.Unsorted, w.T.Hide.ToNone)
+					case desk.Work:
+						if at.placed {
+							to(desk.Life, t.ToLife)
+							to(desk.Unsorted, w.T.Hide.NotWork)
+						}
 					}
 					if c != desk.Fans && ui.Untrack(func() bool { return w.fans() || len(w.site().Accounts) > 0 }) {
 						to(desk.Fans, t.ToFans)
@@ -317,6 +329,7 @@ func (w *webbing) side(id string, now func() desk.Side) {
 				})
 			}
 		})
+		ui.Show(func() bool { return now().Placed }, func() { ui.Text(w.T.Hide.PlacedWhy).Style(small, s.Margin(2, 0, 4, 0)) })
 		whats, talk := parts(x)
 		of, rows := w.lister(x, now)
 		rows(of(whats, true))
