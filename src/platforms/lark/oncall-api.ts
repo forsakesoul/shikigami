@@ -2,7 +2,6 @@ import { detectLang } from "../../i18n.ts";
 import { setup } from "./oncall-setup.ts";
 import { randomUUID } from "node:crypto";
 import { isAbsolute } from "node:path";
-import { invoke } from "../../invoke.ts";
 import {
   larkCliDirect,
   larkCliPath,
@@ -14,7 +13,7 @@ import {
 } from "./chat.ts";
 import type { Target, Drill } from "./oncall-policy.ts";
 import { larkOut, unmarked } from "./mark.ts";
-import { answered, LOOK_MS } from "../look.ts";
+import { larkUser, larkUserSoon, signedIn, type LarkUser } from "./login.ts";
 import type { Block } from "./free.ts";
 import { heardIn, type Heard } from "../waiting.ts";
 
@@ -22,6 +21,7 @@ import { heardIn, type Heard } from "../waiting.ts";
 export type DeskApi = Omit<OncallApi, "bin" | "run"> & {
   memberId?(id: string): string;
   mention?(chat: string, text: string, wxid: string): Promise<void>;
+  /** Answers one message of a group, and quotes it where others have written since. */ answer?(chat: string, text: string, to: string, wxid?: string): Promise<void>;
   /** Where pictures are, for an app that has no other way to tell. */ pictures?(ids: ReadonlySet<string>): Promise<Map<string, string> | undefined>;
   /** Where reading a chat takes long: the chats that were used since then. */ lately?(since: number): Promise<ReadonlySet<string>>;
   /** What is taken in the calendar of somebody, as far as they let the user see it. Left out where the app has none; Lark's is in free.ts. */ taken?(who: string, name: string, from: number, to: number): Promise<Block[]>;
@@ -36,10 +36,8 @@ export class Kept extends NotSent {}
 /** More than one contact or group has that name. */
 export class Several extends Error {}
 
-const STATUS = ["auth", "status", "--json"];
-function readyUser(status: any): string {
-  const user = status.identities?.user;
-  if (!user?.openId || user.status !== "ready") throw Error(setup[detectLang()].login);
+function readyUser(user: LarkUser | undefined): string {
+  if (!signedIn(user)) throw Error(setup[detectLang()].login);
   return user.openId;
 }
 export class OncallApi {
@@ -75,14 +73,12 @@ export class OncallApi {
   }
   identity(): string {
     this.look();
-    return readyUser(invoke(larkCliDirect(this.bin, STATUS), STATUS));
+    return readyUser(larkUser(larkCliDirect(this.bin, ["auth"])));
   }
   /** The same, while everything else goes on. */
   async signedInAs(): Promise<string> {
     this.look();
-    const r = answered(await larkCliRunner(this.bin, process.env, LOOK_MS)(STATUS), "lark-cli", "lark");
-    if (r.code !== 0) throw Error("lark-cli auth status failed (" + r.code + ")");
-    return readyUser(JSON.parse(r.stdout));
+    return readyUser(await larkUserSoon(this.bin, (ms) => larkCliRunner(this.bin, process.env, ms)));
   }
   async get(...args: string[]): Promise<any> {
     const res = parseLarkJson(

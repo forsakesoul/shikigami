@@ -2,7 +2,7 @@
 // real program; Lark and ocs are made up. Only for a computer that is thrown away afterwards: it adds and removes a start at sign-in.
 // bun test/windows/wake.ts <folder with old.zip's programs, next/shikigami.exe, lark-cli.exe, ocs.exe>
 import { spawnSync } from "node:child_process";
-import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -29,6 +29,9 @@ try {
   copyFileSync(join(built, "ocs" + x), join(bin, "ocs" + x));
   check("a message goes out", run("send", "--", "--chat-id", PEER, "--text", "Is the build up?").status === 0);
   await until("the poller runs", () => poller() !== undefined, 20_000);
+  // It is killed below while ocs is still at work: the session has the message, and the poller has not noted that.
+  const slow = join(state, "slow");
+  writeFileSync(slow, "");
   reply("Yes since ten o'clock");
   await until("the reply wakes the session", () => times("since ten") > 0, 60_000);
   check("the right one, without a window", woken()[0]!.to === OWNER && !woken()[0]!.window, woken());
@@ -37,9 +40,11 @@ try {
   const first = poller()!;
   process.kill(first, "SIGKILL");
   await until("it is gone", () => poller() === undefined, 10_000);
+  unlinkSync(slow);
   reply("And the second one too");
   check("it is started again", run("start").status === 0 && poller() !== undefined && poller() !== first);
   await until("what came meanwhile wakes it", () => times("second one") > 0, 60_000);
+  check("the first one was found where ocs keeps it", read(join(root, "ocs", "lark", "poller.log")).includes("from a previous run: it had arrived"));
 
   if (win) {
     // The number of the old one may be somebody else's by now.

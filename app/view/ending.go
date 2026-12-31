@@ -63,7 +63,7 @@ func (m *Model) failed(why desk.Reason) string {
 // was said is read from the chat now, and again when it goes on.
 func (m *Model) traced(c desk.Chat, now func() desk.Chat) {
 	t := m.T.Talks
-	steps, state := ui.NewSignal(new([]desk.Trace)), ui.NewSignal("reading")
+	steps, state, wrong := ui.NewSignal(new([]desk.Trace)), ui.NewSignal("reading"), ""
 	ctx, stop := context.WithCancel(context.Background())
 	ui.OnCleanup(stop)
 	ui.Watch(func() desk.Ending {
@@ -78,6 +78,7 @@ func (m *Model) traced(c desk.Chat, now func() desk.Chat) {
 				switch {
 				case ctx.Err() != nil:
 				case err != nil:
+					wrong = m.explained(err)
 					state.Set("failed")
 				default:
 					steps.Set(&got)
@@ -89,7 +90,7 @@ func (m *Model) traced(c desk.Chat, now func() desk.Chat) {
 	ui.Column().Style(s.Margin(4, 0, 4, 44), s.Padding(10, 12), s.Radius(9), s.Background(quiet), s.Gap(7)).Children(func() {
 		ui.Show(func() bool { return state.Get() != "" || len(*steps.Get()) == 0 }, func() {
 			ui.Text(func() string {
-				return map[string]string{"reading": t.Reading, "failed": m.T.Failed, "": t.NoSteps}[state.Get()]
+				return map[string]string{"reading": t.Reading, "failed": wrong, "": t.NoSteps}[state.Get()]
 			}).Style(small)
 		})
 		ui.DynamicOn(steps.Get, func(list *[]desk.Trace) {

@@ -99,6 +99,11 @@ const COMMANDS: Record<string, Command> = {
     forms: ["hook install|uninstall"],
     about: ["A reminder for Claude Code and Codex: after a message sent with lark-cli they are told how to wait for the reply.", "给 Claude Code 和 Codex 加一个提醒：用 lark-cli 发了消息后，告诉它们怎么等回复。", "Claude Code と Codex への案内。lark-cli で送ったあと、返信を待つ方法を知らせます。", "Un aviso para Claude Code y Codex: tras enviar con lark-cli les dice cómo esperar la respuesta."],
   },
+  login: {
+    forms: ["login [--calendar] [--tasks]"],
+    about: ["Signs in to Lark with lark-cli. It asks only for what Shikigami needs to read and answer chats. What you granted before stays.", "用 lark-cli 登录飞书。只申请式神读消息、回消息要用的权限，以前给过的都还在。", "lark-cli で Lark にログインします。チャットを読んで返信するのに必要な権限だけを求めます。以前に許可したものは残ります。", "Inicia sesión en Lark con lark-cli. Solo pide lo que Shikigami necesita para leer y responder chats. Lo que ya permitiste se conserva."],
+    flags: { "--calendar": ["only add the calendar: read yours, and keep one of its own", "只补上日历：读你的日历，写式神自己的那个", "カレンダーだけを追加: あなたの予定を読み、専用のカレンダーに書く", "solo añade el calendario: leer el tuyo y llevar uno propio"], "--tasks": ["only add Lark Tasks, for the task worker", "只补上飞书任务，处理任务时要用", "Lark タスクだけを追加。タスクの処理に使う", "solo añade Tareas de Lark, para el trabajo con tareas"] },
+  },
   migrate: {
     forms: ["migrate [--dry-run] [--json]"],
     about: ["Moves what an older OCS watched in Lark to Shikigami.", "把旧版 OCS 在飞书里盯的东西搬到式神。", "古い OCS が Lark で監視していたものを Shikigami に移します。", "Pasa a Shikigami lo que un OCS antiguo vigilaba en Lark."],

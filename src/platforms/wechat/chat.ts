@@ -7,7 +7,7 @@ import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { programPath } from "../../program-path.ts";
 import type { Capabilities, ChatError, ChatPlatform, ChatResult, ChatSource, CliResult, CliRun, Message } from "../types.ts";
-import { ACCOUNT, as, firstOf, joinChat, ownerIn, several, splitChat, told, type Account, lookAgain, unclear } from "./accounts.ts";
+import { ACCOUNT, as, firstIn, firstOf, joinChat, ownerIn, several, splitChat, told, type Account, lookAgain, unclear } from "./accounts.ts";
 import { maintenance, STALLED } from "./hold.ts";
 
 /** With the account in front where it is not the first one (accounts.ts). */
@@ -107,6 +107,8 @@ const sorted = (m: Map<string, Message>) => [...m.values()].sort((a, b) => Numbe
 export const firstDesk = (env: NodeJS.ProcessEnv = process.env): string => join(env.SHIKIGAMI_HOME || join(homedir(), ".shikigami"), "oncall", "wechat", "desk.sqlite");
 /** Who has the plain ids, when there are two. Known once a chat was read. */
 let first: Account | undefined;
+/** The same for a command that is written down for a session, as on-call last saw it. "" with one account. */
+export const firstAccount = (env: NodeJS.ProcessEnv = process.env): string => first?.id ?? firstIn(firstDesk(env));
 /** The accounts, and which is the first. None when there is only one. */
 export async function accountsOf(run: CliRun, env: NodeJS.ProcessEnv = process.env): Promise<{ list: Account[]; first?: Account }> {
   const list = await several(run);
@@ -154,7 +156,7 @@ export const WECHAT_CHAT: ChatPlatform = {
   ids: { message: WECHAT_MESSAGE_RE, chat: WECHAT_CHAT_RE, thread: /^(?!)$/ },
   capabilities: WECHAT_CAPABILITIES,
   positionsMayTie: true,
-  replyCommand: (m) => { const { account, chat } = splitChat(String(m.chat_id)), from = account || first?.id; return "shikigami wechat send -- " + (from ? "--account " + quote(from) + " " : "") + "--recipient " + quote(chat) + " --text '…'"; },
+  replyCommand: (m) => { const { account, chat } = splitChat(String(m.chat_id)), from = account || firstAccount(); return "shikigami wechat send -- " + (from ? "--account " + quote(from) + " " : "") + "--recipient " + quote(chat) + " --text '…'"; },
   source: wechatChatSource,
 };
 

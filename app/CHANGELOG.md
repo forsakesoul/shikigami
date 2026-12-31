@@ -1,8 +1,15 @@
 # Shikigami for Mac
 
-## Next
+## 0.43.0
 
 - **Another of your Macs may do everything on this one,** once you allow it here with one click: a new Mac when you connect it, one connected before under Settings > Devices, or when it asks. Each row there says what that Mac may do and since when, and takes it back, which ends its connection at once. A yes in Lark stays for what a phone may do, since a session could send it in your name. What another Mac changes here is written down on this Mac: which one, when and which step, without any content.
+- **Late in the evening,** a question or a plan stays on its own day. After 23:00 it was shown on the next day too.
+
+## 0.42.0
+
+- **When something does not work,** the app and the phone say why in small print below. If no answer came, they say that it may or may not have been done, no longer that nothing changed. Choosing whom somebody reports to tells apart nobody found, no permission and an error, and also finds colleagues who are not on the page yet. The last errors are kept in `~/.shikigami/oncall/app.log`, without names or chats, and `shikigami doctor` lists when and at what (#727).
+- **When Lark cannot be reached,** the Overview says so and offers Try again, no longer to sign in. Signing in asks only for what chats need; the calendar has its own button on the Dates page (#724).
+- Needs shikigami 0.98.0.
 
 ## 0.41.0
 

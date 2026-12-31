@@ -14,6 +14,7 @@ import { typedHere } from "../typed.ts";
 import { readState, updateState } from "../wake.ts";
 import type { ChatPlatform } from "./types.ts";
 import { splitChat } from "./wechat/accounts.ts";
+import { firstAccount } from "./wechat/chat.ts";
 import { awayLines } from "./lark/away.ts";
 import { contactsOf, contactText, type ContactShown } from "./lark/contact.ts";
 import { cardLine, cardOf, traitsIn, type Card, type Known } from "./lark/card.ts";
@@ -85,7 +86,7 @@ export function findThem(env: NodeJS.ProcessEnv, name: string, app: AppName | un
 function addressOf(desk: Desk, k: string): string | undefined {
   const app = appOf(k), friend = friends(desk).find((f) => f.key === k), own = app === "lark" ? k : k.slice(app.length + 1), id = own.startsWith("@") ? friend?.peer ?? friend?.chat : own;
   if (id === undefined || !isChatApp(app)) return undefined;
-  const { account, chat } = app === "wechat" ? splitChat(id) : { account: "", chat: id }, q = /^[\w@.~+=-]+$/.test(chat) ? chat : "'" + chat.replace(/'/g, "") + "'";
+  const { account: inFront, chat } = app === "wechat" ? splitChat(id) : { account: "", chat: id }, account = inFront || (app === "wechat" ? firstAccount() : ""), q = /^[\w@.~+=-]+$/.test(chat) ? chat : "'" + chat.replace(/'/g, "") + "'";
   const flag: Record<ChatApp, string> = { lark: "--user-id", wechat: "--wxid", dingtalk: chat.startsWith("cid") ? "--group" : "--open-dingtalk-id", slack: /^[UW]/.test(chat) ? "--user" : "--channel", telegram: "--chat", whatsapp: "--chat" };
   return "shikigami " + app + " send -- " + (account ? "--account " + account + " " : "") + flag[app] + " " + q + " --text '…'";
 }

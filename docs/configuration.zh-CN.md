@@ -4,7 +4,7 @@
 
 ## 先验证读取
 
-用 [Bun](https://bun.sh/) 运行源码。下文的 `shikigami` 可以替换为 `bun src/cli.ts`。先安装 [lark-cli](https://github.com/larksuite/cli)，登录自己的账号。无需注册新的飞书应用。
+用 [Bun](https://bun.sh/) 运行源码。下文的 `shikigami` 可以替换为 `bun src/cli.ts`。先安装 [lark-cli](https://github.com/larksuite/cli)，用 `shikigami lark login` 登录自己的账号，再运行 `shikigami lark login --tasks` 给它飞书任务的权限。无需注册新的飞书应用。
 
 ```sh
 lark-cli auth status --json

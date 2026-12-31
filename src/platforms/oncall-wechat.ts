@@ -37,15 +37,16 @@ import { heardIn, type Heard } from "./waiting.ts";
 import type { StyleSource } from "./lark/style.ts";
 import { Desk, home, receiverRunning } from "./lark/oncall.ts";
 import type { Hit } from "./lark/oncall-menu.ts";
+import { cannotQuote, Moved, needsQuote, NotQuoted, QUOTES_FROM, stillThere, withoutMentions } from "./oncall-wechat-quote.ts";
 import { cliRunner } from "./run.ts";
 import type { OwnChat } from "./own-chat.ts";
 import type { CliRun } from "./types.ts";
 import { sayTrouble, stopWaiting, TROUBLE_MS, withoutClosed } from "./side-faults.ts";
-import { ORIGINAL, accountWords, as, firstOf, joinChat, signedIn, splitChat, title, told, type Account, unclear, type Told } from "./wechat/accounts.ts";
+import { FIRST, ORIGINAL, accountWords, as, firstOf, joinChat, toName, splitChat, title, told, type Account, unclear, type Told } from "./wechat/accounts.ts";
 import { later } from "./later.ts";
 import { answered, LOOK_MS, Silent } from "./look.ts";
 import { maintenance, STALLED, UNCONFIRMED } from "./wechat/hold.ts";
-import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, accountsOf, isObject, json, toWechatMessage, wechatCliPath, wechatToMe } from "./wechat/chat.ts";
+import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_MESSAGE_RE, WECHAT_SELF, accountsOf, isObject, json, toWechatMessage, wechatCliPath, wechatToMe } from "./wechat/chat.ts";
 
 /** Accounts that are not a person. */
 const SYSTEM = /^(?:gh_.*|filehelper|weixin|fmessage|medianote|floatbottle|newsapp|notifymessage|qqmail|tmessage)$/;
@@ -100,6 +101,13 @@ const YIELD_MS = 60_000;
 /** Where a message to this chat would go, without sending one. */
 const rehearsal = (chat: string): string[] => ["send", "--text=x", "--wxid", chat, "--dry-run", "--json"];
 const validMember = (id: string) => /^wxid_[A-Za-z0-9_-]{4,40}$/.test(id);
+/** Refusals of a mention or a quote. The second passes by itself. */
+const COMPOSE = ["mention_membership_refused", "compose_lookup_unavailable", "native_compose_unsupported"];
+/** The reason, where wechat-use says for certain that this very request was refused and nothing was submitted. */
+function refusedFor(code: number | null, out: unknown, id: string): string | undefined {
+  return code !== null && code !== 0 && isObject(out) && out.ok !== true && out.status === "send_failed" && out.sent === false && (out.submitted === undefined || out.submitted === false) &&
+    (out.request_id === undefined || out.request_id === id) && (out.submission_state === undefined || out.submission_state === "not_submitted") && typeof out.reason === "string" ? out.reason : undefined;
+}
 export class WechatApi implements DeskApi {
   owner = "";
   private base: CliRun;
@@ -109,8 +117,8 @@ export class WechatApi implements DeskApi {
     /** Given by a test. */
     private rehearse?: (chat: string, pin?: string) => Record<string, unknown>,
     private pause = 2_000,
-    /** Opens an app: behind the other windows, unless the user asked for it. */
-    private launch: (app: string, front: boolean) => boolean = (app, front) => Bun.spawnSync(["/usr/bin/open", ...(front ? [] : ["-g"]), app], { stdout: "ignore", stderr: "ignore" }).exitCode === 0,
+    /** Opens an app, by its path or bundle id: behind the other windows, unless the user asked for it. */
+    private launch: (app: string, front: boolean) => boolean = (app, front) => Bun.spawnSync(["/usr/bin/open", ...(front ? [] : ["-g"]), ...(app.startsWith("/") ? [] : ["-b"]), app], { stdout: "ignore", stderr: "ignore" }).exitCode === 0,
     /** Of two accounts the one that is not the first: it stands in front of its chats' ids (wechat/accounts.ts). */
     readonly account = "") {
     this.pin = account;
@@ -119,6 +127,8 @@ export class WechatApi implements DeskApi {
   }
   /** Which account wechat-use is told to work in. "" while there is only one. */
   pin: string;
+  /** The bundle id of its copy of WeChat, unless that is the first copy. */
+  copy = "";
   private run: CliRun = async (args) => {
     const first = aside.getStore() !== true;
     if (first) this.using++;
@@ -166,6 +176,9 @@ export class WechatApi implements DeskApi {
   }
   /** Opens that WeChat, never the user's main one, and not while wechat-use keeps it closed. */
   async open(front = false): Promise<boolean> {
+    // wechat-use tells the path of the first copy only.
+    if (this.copy) return !maintenance() && this.launch(this.copy, front);
+    if (this.account) return false;
     const r = json(await this.run(["clone", "status", "--json"])), managed = r.ok && isObject(r.value) ? r.value.managed : undefined;
     const app = isObject(managed) ? managed.app_path : undefined;
     return typeof app === "string" && /^\/.+\.app\/?$/.test(app) && !maintenance() && this.launch(app, front);
@@ -342,28 +355,65 @@ export class WechatApi implements DeskApi {
       // A quoted reply is text too; stickers need no answer.
       const to = wechatToMe(row, this.owner);
       const type = m.msg_type === "emoticon" ? "sticker" : isObject(row.refer) ? "text" : m.msg_type;
-      return unmarked([{ ...m, msg_type: type, content: String(m.content).trim(), sender: { ...m.sender, id: own ? this.owner : m.sender?.id && this.id(m.sender.id), sender_type: "user" }, ...(to && !own ? { to_me: true } : {}) } as LarkMessage], this.owner);
+      return unmarked([{ ...m, msg_type: type, content: own ? this.plain(String(m.content).trim()) : String(m.content).trim(), sender: { ...m.sender, id: own ? this.owner : m.sender?.id && this.id(m.sender.id), sender_type: "user" }, ...(to && !own ? { to_me: true } : {}) } as LarkMessage], this.owner);
     });
   }
-  async send(t: Target, _m: LarkMessage, body: string, id: string, guard: () => Promise<void>, mark: () => void, approved = false): Promise<null> {
+  async send(t: Target, m: LarkMessage, body: string, id: string, guard: () => Promise<void>, mark: () => void, approved = false): Promise<null> {
     await guard();
     this.check(t.chat);
+    const seen = await this.apart(t.chat, m?.message_id);
     mark();
-    await this.deliver(t.chat, body, id, approved);
+    try { await this.deliver(t.chat, body, id, approved, undefined, seen && m.message_id); }
+    catch (e) {
+      if (!(e instanceof NotQuoted)) throw e;
+      try { await guard(); } catch { throw new NotSent("Not sent. The chat changed"); }
+      await this.unquoted(t.chat, m.message_id!, seen!, body, approved);
+    }
     // No message id comes back: the receiver finds the reply in the chat before it counts as delivered.
     return null;
+  }
+  /** The messages of a group, when an answer to this one has to quote it. Undefined: it stands right below, or this wechat-use cannot quote. */
+  private async apart(chat: string, id: string | undefined): Promise<LarkMessage[] | undefined> {
+    if (!chat.endsWith("@chatroom") || id === undefined || !WECHAT_MESSAGE_RE.test(id) || BigInt(id) >= 2n ** 63n) return undefined;
+    const { messages } = await this.read({ chat, scope: "group", name: "", since: 0 }, true);
+    return needsQuote(messages, id) && (await this.atLeast(QUOTES_FROM)) ? messages : undefined;
+  }
+  /** WeChat refused the quote and sent nothing. The group is read again: where it is still at that, the answer goes out without
+   * a quote, with a real mention if there can be one. Otherwise it is not sent. */
+  private async unquoted(chat: string, id: string, seen: LarkMessage[], text: string, approved: boolean, wxid?: string): Promise<void> {
+    let messages: LarkMessage[];
+    try { ({ messages } = await this.read({ chat, scope: "group", name: "", since: 0 })); this.check(chat); }
+    catch (e) { throw new NotSent("Not sent. " + (e instanceof Error ? e.message : "The chat could not be read again")); }
+    if (!stillThere(seen, messages, id)) throw new Moved("Not sent. WeChat could not quote that message, and the group has gone on to other things");
+    const from = messages.find((m) => m.message_id === id)?.sender?.id, who = wxid ?? (from && from !== this.owner ? this.memberId(from) : undefined);
+    if (who !== undefined && validMember(who) && (await this.atLeast("1.19.49"))) {
+      // Only a clear refusal leads on to the text alone.
+      try { return await this.deliver(chat, text, randomUUID(), approved, who); } catch (e) { if (!(e instanceof NotSent)) throw e; }
+    }
+    await this.deliver(chat, text, randomUUID(), approved);
+  }
+  async answer(chat: string, text: string, to: string, wxid?: string): Promise<void> {
+    let seen: LarkMessage[] | undefined;
+    try { this.check(chat); seen = await this.apart(chat, to); } catch (e) { throw new NotSent("Not sent. " + (e instanceof Error ? e.message : "WeChat preflight failed")); }
+    if (seen === undefined) return wxid === undefined ? this.say(chat, text) : this.mention(chat, text, wxid);
+    if (wxid !== undefined && !validMember(wxid)) throw new NotSent("Not sent. That is no member's WeChat id");
+    try { await this.deliver(chat, text, randomUUID(), false, wxid, to); }
+    catch (e) { if (!(e instanceof NotQuoted)) throw e; await this.unquoted(chat, to, seen, text, false, wxid); }
+  }
+  /** Is wechat-use a released build of at least this version? Older or private builds may do something else with an option, or not know it. */
+  private async atLeast(version: string): Promise<boolean> {
+    const info = await this.base(["--build-info"]);
+    let build: unknown;
+    try { build = JSON.parse(info.stdout); } catch { /* not one that can tell */ }
+    return info.code === 0 && isObject(build) && build.publicRelease === true && build.sourceDirty === false && build.schema === "wechat-use/build-info/v1" &&
+      typeof build.version === "string" && /^\d+\.\d+\.\d+$/.test(build.version) && Bun.semver.order(build.version, version) >= 0;
   }
   memberId(id: string) { return splitChat(id).chat; }
   async mention(chat: string, text: string, wxid: string): Promise<void> {
     if (!chat.endsWith("@chatroom") || !validMember(wxid)) throw new NotSent("Expected a WeChat group and member wxid");
     try { this.check(chat); } catch (e) { throw new NotSent(e instanceof Error ? e.message : "WeChat preflight failed"); }
     // Older or private builds may replace a mention with a visual prefix.
-    const info = await this.base(["--build-info"]);
-    let build: unknown;
-    try { build = JSON.parse(info.stdout); } catch { /* refuse unknown builds */ }
-    if (info.code !== 0 || !isObject(build) || build.publicRelease !== true || build.sourceDirty !== false ||
-        build.schema !== "wechat-use/build-info/v1" || typeof build.version !== "string" ||
-        !/^\d+\.\d+\.\d+$/.test(build.version) || Bun.semver.order(build.version, "1.19.49") < 0)
+    if (!(await this.atLeast("1.19.49")))
       throw new NotSent("Not sent. WeChat mentions require a public wechat-use build (1.19.49 or newer)");
     await this.deliver(chat, text, randomUUID(), false, wxid);
   }
@@ -388,11 +438,18 @@ export class WechatApi implements DeskApi {
   }
   /** Told of every text before it goes out, so that it is not taken for the user's own words later. */
   wrote: (text: string) => void = () => {};
-  private async deliver(chat: string, text: string, id: string, approved = false, mention?: string): Promise<void> {
+  /** Did this text go out from here? */
+  ours: (text: string) => boolean = () => false;
+  /** One of our own with a real mention reads as it was sent. What the user typed stays as it is. */
+  private plain(text: string): string { const rest = withoutMentions(text).trim(); return rest !== text && this.ours(unmark(rest)) ? rest : text; }
+  private async deliver(chat: string, text: string, id: string, approved = false, mention?: string, quote?: string): Promise<void> {
     this.wrote(unmark(text));
-    const result = await this.run(["send", "--text=" + outgoing(text, { chat, person: chat.endsWith("@chatroom") ? undefined : "wechat:" + chat, approved }), "--wxid", this.raw(chat), ...(mention ? ["--mention", mention] : []), "--request-id", id, "--json"]);
+    const result = await this.run(["send", "--text=" + outgoing(text, { chat, person: chat.endsWith("@chatroom") ? undefined : "wechat:" + chat, approved }), "--wxid", this.raw(chat), ...(mention ? ["--mention", mention] : []), ...(quote ? ["--quote", quote] : []), "--request-id", id, "--json"]);
     let out: unknown;
     try { out = JSON.parse(result.stdout); } catch { /* judged by the exit code */ }
+    const sure = refusedFor(result.code, out, id);
+    if (sure !== undefined && quote && cannotQuote(sure)) throw new NotQuoted("Not sent. WeChat cannot quote that message (" + sure + ")");
+    if (sure !== undefined && (mention || quote) && COMPOSE.includes(sure)) throw new NotSent("Not sent. WeChat refused it before submission (" + sure + "). Request " + id);
     if (mention) {
       const status = isObject(out) && isObject(out.diagnostic) ? out.diagnostic.mention_status : undefined;
       if (isObject(out) && (out.sent === true || out.submitted === true)) {
@@ -474,6 +531,7 @@ export class WechatDesk extends Desk {
     super(api, dir);
     this.acct = api.account;
     api.before = () => this.plan()?.owner ?? "";
+    api.ours = (text) => this.ours().includes(print(text));
     api.wrote = (text) => { this.set("ours", [...this.ours().filter((x) => x !== print(text)), print(text)].slice(-1000)); };
   }
   override holds(chat: string): boolean { return splitChat(chat).account === this.acct; }
@@ -481,9 +539,13 @@ export class WechatDesk extends Desk {
   /** There are two accounts, or one again: which this one is, and what the user calls it. */
   named(list: readonly Account[], first?: Account): void {
     const me = this.acct ? list.find((a) => a.id === this.acct) ?? { id: this.acct, alias: "" } : first;
-    if (!this.acct) this.api.pin = first?.id ?? "";
-    this.label = me ? title(me) : "";
+    if (!this.acct) {
+      this.api.pin = first?.id ?? "";
+      if ((this.get<string | null>(FIRST) ?? "") !== this.api.pin) this.set(FIRST, this.api.pin || null);
+    }
+    this.label = me && (this.acct || list.length > 1) ? title(me) : "";
     this.bundle = list.find(a => a.id === me?.id)?.bundle ?? (this.acct ? undefined : ORIGINAL);
+    this.api.copy = this.bundle === undefined || this.bundle === ORIGINAL ? "" : this.bundle;
   }
   bundle: string | undefined = ORIGINAL;
   front = frontBundle;
@@ -695,9 +757,8 @@ export function wechatDesks(later = false, env: NodeJS.ProcessEnv = process.env)
   if (bin === null) return [];
   const one = new WechatDesk(new WechatApi(bin));
   if (later) return [one];
-  let list: Account[] = [];
-  try { list = signedIn(invoke(bin, ["accounts", "--json"], undefined, undefined, undefined, LOOK_MS)); } catch { /* looked at again while it runs */ }
-  if (list.length < 2) { one.bundle = list[0]?.bundle ?? ORIGINAL; return [one]; }
+  let list: Account[];
+  try { list = toName(invoke(bin, ["accounts", "--json"], undefined, undefined, undefined, LOOK_MS)); } catch { return [one]; } // looked at again while it runs
   const first = firstOf(list, one.plan()?.owner);
   one.named(list, first);
   return [one, ...beside(one, list, first, bin)];
@@ -763,11 +824,13 @@ export async function wechatOncall(given: string[], session?: (explicit?: string
   if (op === "say") {
     const agreed = rest.length > 2 && rest.at(-1) === "--agreed";
     if (agreed) rest.pop();
-    const mention = rest[2] === "--mention" ? rest[3] : undefined;
-    if (rest.length !== 2 && (rest.length !== 4 || !mention || !validMember(mention) || !rest[0]!.endsWith("@chatroom")))
-      throw Error("say <chat> <text> [--mention <wxid>] [--agreed]");
+    const given = new Map<string, string>();
+    for (let i = 2; i < rest.length; i += 2) if (["--mention", "--to"].includes(rest[i]!) && !given.has(rest[i]!)) given.set(rest[i]!, rest[i + 1] ?? ""); else given.set("", "");
+    const mention = given.get("--mention"), to = given.get("--to");
+    if (rest.length < 2 || given.has("") || (mention !== undefined && !validMember(mention)) || (to !== undefined && !WECHAT_MESSAGE_RE.test(to)) || (given.size > 0 && !rest[0]!.endsWith("@chatroom")))
+      throw Error("say <chat> <text> [--to <id of the message it answers>] [--mention <wxid>] [--agreed]");
     await desk.waitBeforeSay(rest[0]!);
-    return say(desk, rest[0]!, rest[1]!, agreed, mention);
+    return say(desk, rest[0]!, rest[1]!, agreed, mention, to);
   }
   if ((!op || op === "status") && desks.length > 1 && given.length === args.length) return console.log(JSON.stringify({ ...desk.checked(), account: desk.api.pin, alias: desk.label, others: desks.filter((d) => d !== desk).map((d) => ({ account: d.acct, alias: d.label, ...d.checked() })) }));
   if (!op || op === "status") return console.log(JSON.stringify(desk.checked()));

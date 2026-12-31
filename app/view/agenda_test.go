@@ -226,6 +226,31 @@ func TestAgendaKnownOnly(t *testing.T) {
 	}
 }
 
+// A question or a plan has no end: late in the evening it stays on its own day.
+func TestLateStaysOnItsDay(t *testing.T) {
+	b := open(t, demo.Normal, pageDates)
+	day := midnightOf(time.Now())
+	late := day.Add(23*time.Hour + 20*time.Minute)
+	b.alter(func(x *desk.Snapshot) {
+		x.Follow = []desk.Follow{{ID: "lark:late", App: desk.Lark, Name: "Lin", What: "late question", State: "ask", Due: late}}
+	})
+	b.settle()
+	p := desk.Agreed{Plan: b.m.dates().Made[2]}
+	p.Title, p.At, p.Day = "late plan", late, ""
+	x := desk.Agenda{Plans: []desk.Agreed{p}}
+	is := func(p piece) bool {
+		return p.title == "late plan" || p.kind != mine && p.follow.What == "late question"
+	}
+	timed, _ := b.m.laid(day, 1, x)
+	if n := len(slices.DeleteFunc(timed, func(p piece) bool { return !is(p) })); n != 2 {
+		t.Errorf("%d on their day", n)
+	}
+	timed, _ = b.m.laid(day.AddDate(0, 0, 1), 1, x)
+	if slices.ContainsFunc(timed, is) {
+		t.Errorf("on the next day too: %+v", timed)
+	}
+}
+
 func TestAbreast(t *testing.T) {
 	at := func(from, to float32) piece { return piece{from: from, to: to} }
 	got := abreastOf([]piece{at(9, 11), at(10, 12), at(11, 12), at(14, 15)}, 1, 2)
