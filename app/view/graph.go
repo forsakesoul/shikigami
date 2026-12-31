@@ -176,9 +176,9 @@ func (w *webbing) graph() {
 	})
 }
 
-// where is all that decides where people stand. When they last talked does
+// places is all that decides where people stand. When they last talked does
 // not: that changes all day.
-func (w *webbing) where() string {
+func (w *webbing) places() string {
 	var b strings.Builder
 	c := w.in()
 	for _, k := range w.drawable() {
@@ -289,8 +289,8 @@ func (w *webbing) drawn(width, height float32) {
 		return &c
 	}
 	now := ui.NewSignal(ui.Untrack(made))
-	drawn := ui.Untrack(w.where)
-	ui.Watch(w.where, func(key, _ string) {
+	drawn := ui.Untrack(w.places)
+	ui.Watch(w.places, func(key, _ string) {
 		if key == drawn {
 			return
 		}
