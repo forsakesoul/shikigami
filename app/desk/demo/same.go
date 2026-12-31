@@ -27,6 +27,9 @@ func (d *Service) Share(ctx context.Context, seen desk.Ask, text string, until t
 	if err := d.wait(ctx); err != nil {
 		return err
 	}
+	if d.Stranger {
+		return desk.ErrNotOwner
+	}
 	if strings.Contains(text, "删") || strings.Contains(strings.ToLower(text), "delete") {
 		return desk.ErrNever
 	}

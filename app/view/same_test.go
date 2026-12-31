@@ -22,6 +22,7 @@ func TestShare(t *testing.T) {
 	b.settle()
 	b.click(w.Give)
 	b.has(w.Title, w.Sub, "星图", w.Now)
+	asks := len(b.m.snap.Peek().Asks)
 	x := b.m.sharing.Peek()
 	if x == nil || x.work.Peek() != "部署测试环境" || x.days.Peek() != 0 {
 		t.Fatalf("%+v", x)
@@ -31,6 +32,14 @@ func TestShare(t *testing.T) {
 	b.settle()
 	b.has(w.Never)
 	x.work.Set("只部署测试环境")
+	b.d.Stranger = true
+	b.click(w.Yes)
+	b.settle()
+	b.has(w.NotYou, w.Now)
+	if len(b.m.snap.Peek().Asks) != asks {
+		t.Fatal("agreed to without proof")
+	}
+	b.d.Stranger = false
 	b.click(w.Yes)
 	b.settle()
 	if b.m.sharing.Peek() != nil || b.tt.HasText(w.Give) {

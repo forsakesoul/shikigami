@@ -53,6 +53,8 @@ type greeting struct {
 	Mac bool `json:"mac,omitempty"`
 	// Scope is the widest that this app knows what to do with.
 	Scope int `json:"scope,omitempty"`
+	// Pack: it can read what comes after the verdict as one zstd stream.
+	Pack bool `json:"pack,omitempty"`
 }
 
 // Everything is the scope of a Mac that the user let see and do all that can be
@@ -74,6 +76,8 @@ type verdict struct {
 	// with an app from before this.
 	Scope int `json:"scope,omitempty"`
 	Most  int `json:"most,omitempty"`
+	// Pack: everything after this line is one zstd stream.
+	Pack bool `json:"pack,omitempty"`
 }
 
 // verbs are the actions a phone may ask for. Left out is what shows something
@@ -90,6 +94,13 @@ var verbs = map[string]bool{
 	"mv-host": true, "mv-thing": true, "mv-now": true, "mv-no": true, // which session answers where
 	"de-pick": true, "de-say": true, "de-drop": true,
 	"tk-say": true, "tk-pick": true, "tk-yes": true, "tk-no": true, "tk-undo": true, "tk-again": true, "tk-work": true,
+}
+
+// MayAct tells whether an action can be asked for from another device. What the
+// user allowed can be taken back from anywhere. A yes to a kind of work is given
+// in the window of the Mac alone.
+func MayAct(do, tag string) bool {
+	return verbs[do] || do == "pp-mark" && tag == "chats" || do == "pm-end" && kinds[tag]
 }
 
 // shift is a step of moving on-call between Macs of the user, written anew, or
@@ -109,6 +120,57 @@ func shift(line []byte) []byte {
 		Cover json.RawMessage `json:"cover,omitempty"`
 	}
 	if json.Unmarshal(line, &m) != nil || m.Do != "shift" || len(m.ID) == 0 {
+		return nil
+	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		return nil
+	}
+	return b
+}
+
+// reads are what a Mac that may do everything asks of the service beside the
+// actions. What is not here is refused, so a new one has to be thought about:
+// see TestEveryRequest.
+var reads = map[string]bool{
+	"find": true, "folk": true, "said": true, "steps": true, "sessions": true, "daily": true, "year": true, "free": true,
+	"agenda": true, "draft": true, "taken": true, "memory": true, "front": true, "confirm": true,
+}
+
+// looks are the actions that change nothing: a page asks for what it shows.
+var looks = map[string]bool{"tl-list": true, "tl-look": true, "me-look": true, "rc-look": true, "mw-look": true}
+
+// MayLook tells whether a Mac that may do everything can ask for an action
+// beyond MayAct.
+func MayLook(do string) bool { return looks[do] }
+
+// wide is a line of a Mac that may do everything, written anew, or nil if it is
+// not for the service in that way. The service is told that nobody sits in
+// front of this Mac, and what is for the one in front of it alone is left out:
+// the pairing of phones, the notifications and the yes to a kind of work.
+func wide(line []byte) []byte {
+	var m map[string]json.RawMessage
+	var do string
+	if json.Unmarshal(line, &m) != nil || json.Unmarshal(m["do"], &do) != nil || len(m["id"]) == 0 {
+		return nil
+	}
+	switch {
+	case do == "hello":
+		delete(m, "phones")
+		delete(m, "notifies")
+		delete(m, "shares")
+		m["people"], m["far"] = json.RawMessage("true"), json.RawMessage("true")
+	case do == "act":
+		var a struct {
+			Do string `json:"do"`
+			ID string `json:"id"`
+		}
+		if json.Unmarshal(m["act"], &a) != nil || !looks[a.Do] {
+			return nil
+		}
+		act, _ := json.Marshal(a)
+		m = map[string]json.RawMessage{"id": m["id"], "do": m["do"], "act": act}
+	case !reads[do]:
 		return nil
 	}
 	b, err := json.Marshal(m)
@@ -182,21 +244,15 @@ func sift(line []byte) (on, answer []byte) {
 	case "act":
 		// The mark of one chat, not that of everybody.
 		mark := m.Act.Do == "pp-mark" && m.Act.Tag == "chats"
-		// What the user allowed can be taken back from anywhere. A yes to a kind
-		// of work is given in the window of the Mac alone.
-		back := m.Act.Do == "pm-end" && kinds[m.Act.Tag]
-		if !verbs[m.Act.Do] && !mark && !back {
+		if !MayAct(m.Act.Do, m.Act.Tag) {
 			return refuse("readonly")
 		}
 		act := map[string]string{"do": m.Act.Do, "id": m.Act.ID, "app": m.Act.App}
 		if mark {
 			act["tag"], act["text"] = "chats", m.Act.Text
 		}
-		if back {
-			act["tag"] = m.Act.Tag
-		}
-		if m.Act.Do == "mv-now" || m.Act.Do == "mv-no" {
-			act["tag"] = m.Act.Tag // a chat, or a matter in one
+		if m.Act.Do == "mv-now" || m.Act.Do == "mv-no" || m.Act.Do == "pm-end" {
+			act["tag"] = m.Act.Tag // a chat, or a matter in one, or the kind of what is allowed
 		}
 		switch m.Act.Do { // the only others with words of the user
 		case "limit", "level", "ch-voice", "ch-wish", "ch-learn", "reply", "de-pick", "de-say", "wt-send", "tk-say", "tk-pick", "mv-host", "mv-thing":

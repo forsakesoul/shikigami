@@ -44,7 +44,9 @@ type Client struct {
 	// ask the user about the phone in Lark.
 	Pairing *Pairing
 	// Passes, when set, keeps what the user agrees to for a kind of work.
-	Passes  Passes
+	Passes Passes
+	// Prove has the user prove that this Mac is theirs, before such a yes.
+	Prove   func(project, work string) error
 	passing sync.Mutex
 	telling sync.Mutex
 	looking sync.Mutex
@@ -628,7 +630,7 @@ func (p *proc) call(ctx context.Context, m map[string]any) (answer, error) {
 		case "unclear":
 			return a, &desk.Unclear{Say: a.Message}
 		}
-		failed := &desk.Failed{Code: a.Error, Maybe: a.Maybe && changes(m)}
+		failed := &desk.Failed{Code: a.Error, Maybe: a.Maybe && desk.Changes(m)}
 		if a.Message != a.Error {
 			failed.Reason = desk.Plain(a.Message)
 		}

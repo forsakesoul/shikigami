@@ -40,6 +40,9 @@ var (
 )
 
 type Service struct {
+	// Stranger: whoever sits there cannot prove that the Mac is theirs.
+	Stranger bool
+
 	// Delay is how long everything takes.
 	Delay time.Duration
 	// Now is the clock; time.Now unless a test sets it.

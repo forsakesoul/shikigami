@@ -108,7 +108,7 @@ func (m *Model) readAgenda(keep []string) {
 	first, n := m.daysNow()
 	c := m.agenda.Peek()
 	ask := desk.AgendaAsk{From: first, Days: n, Keep: keep}
-	if m.afar() { // colleagues are for the page of dates
+	if m.narrow() { // colleagues are for the page of dates
 	} else if c.Day {
 		ask.With = []string{"*"}
 	} else if c.With.ID != "" {
@@ -126,7 +126,7 @@ func (m *Model) readAgenda(keep []string) {
 			switch {
 			case err != nil && keep != nil:
 				m.fail(err)
-			case err != nil && m.afar() && turn == m.agendaAsk: // nothing there is no sign of a free day
+			case err != nil && m.narrow() && turn == m.agendaAsk: // nothing there is no sign of a free day
 				m.agenda.Update(func(c calendar) calendar { c.Got, c.Of = desk.Agenda{Why: "failed"}, first; return c })
 			case err == nil && turn == m.agendaAsk: // else the user went on meanwhile
 				m.agenda.Update(func(c calendar) calendar { c.Got, c.Of = got, first; return c })
@@ -271,7 +271,7 @@ func (m *Model) laid(first time.Time, n int, x desk.Agenda) (timed []piece, whol
 	for _, l := range leaves {
 		lay(band{title: t.Away(l.Name), look: toneWait}, l.Day, l.Last)
 	}
-	if net := m.snap.Get().Net; net != nil && !m.afar() { // the demo on a phone has them, a real one does not
+	if net := m.snap.Get().Net; net != nil && !m.narrow() { // the demo on a phone has them, a real one does not
 		for _, k := range net.People {
 			for _, o := range k.Own {
 				month, date := monthDay(o.Text)
@@ -1006,7 +1006,7 @@ func (m *Model) followMore(p piece, shut func()) {
 	}
 	ui.Row().Style(s.Gap(8), s.Margin(4, 0, 0, 0), s.Wrap(true)).Children(func() {
 		if !over {
-			if f.State == "ask" && !m.afar() {
+			if f.State == "ask" && !m.narrow() {
 				button(w.See, nil, primary, func() { shut(); m.Go(pageHome) }).Label(w.See + " " + f.Name)
 			}
 			button(w.Move, icons.Clock, plain, func() {}).Label(w.Move + " " + f.Name).Disabled(m.locked).PopoverMenuButton(func(menu *ui.Menu) {

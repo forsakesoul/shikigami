@@ -22,5 +22,9 @@ type Pass struct {
 // AgreeSame gives a Pass; see Service.Share.
 const AgreeSame Verb = "sm-give"
 
+// ErrNotOwner: whoever sits there did not prove that it is their computer, with
+// Touch ID or the password. Nothing was agreed to.
+var ErrNotOwner = errors.New("not proved")
+
 // ErrNever: what cannot be undone is agreed to each time.
 var ErrNever = errors.New("never for a kind of work")

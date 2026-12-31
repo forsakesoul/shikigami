@@ -59,6 +59,8 @@ func TestPasses(t *testing.T) {
 	c := New()
 	c.Locate = func() (Command, error) { return Command{Args: []string{self}, Env: env("FAKE", "passes")}, nil }
 	c.Passes = p
+	told, asked := errors.New("canceled"), ""
+	c.Prove = func(project, work string) error { asked = project + ": " + work; return told }
 	c.Start()
 	t.Cleanup(c.Close)
 	for end := time.Now().Add(10 * time.Second); len(p.ids()) > 0 && time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
@@ -68,6 +70,16 @@ func TestPasses(t *testing.T) {
 	}
 	seen := desk.Ask{ID: "a1", Text: "deploy 1.4", Same: desk.Routine{Project: "x", Text: "deploy it"}}
 	until := time.Date(2027, 1, 2, 0, 0, 0, 0, time.UTC)
+	// A click alone is no yes.
+	if err := c.Share(within(t), seen, "deploy", until); !errors.Is(err, told) || asked != "x: deploy" || len(p.ids()) > 0 {
+		t.Fatal(err, asked, p.ids())
+	}
+	prove := c.Prove
+	c.Prove = nil
+	if err := c.Share(within(t), seen, "deploy", until); !errors.Is(err, desk.ErrNotOwner) || len(p.ids()) > 0 {
+		t.Fatal(err)
+	}
+	c.Prove, told = prove, nil
 	if err := c.Share(within(t), seen, "deploy", until); err != nil {
 		t.Fatal(err)
 	}

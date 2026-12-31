@@ -55,7 +55,7 @@ func (m *Model) places() []Place {
 		{pageFront, t.Front.Name, icons.MessagesSquare, 0, 2, has(func(x desk.Snapshot) bool { return x.Front != nil }), m.showsFront},
 		{pageSettings, t.Settings, icons.Settings, ui.KeyComma, 3, always, always},
 	}
-	if m.host != nil {
+	if m.host != nil && m.narrow() {
 		return slices.DeleteFunc(all, func(p Place) bool { return !slices.Contains(farPages, p.ID) })
 	}
 	return all

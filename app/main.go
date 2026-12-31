@@ -26,6 +26,7 @@ import (
 	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/desk/demo"
 	"github.com/leeguooooo/shikigami/app/desk/link"
+	"github.com/leeguooooo/shikigami/app/internal/owner"
 	"github.com/leeguooooo/shikigami/app/internal/screen"
 	"github.com/leeguooooo/shikigami/app/keep"
 	_ "github.com/leeguooooo/shikigami/app/locales" // names the bundle, and says mygo's own texts in Spanish
@@ -123,8 +124,17 @@ func main() {
 		if dir, err := os.UserConfigDir(); err == nil {
 			a.host.Did = (&record{path: filepath.Join(dir, "Shikigami", "other-macs.jsonl")}).add
 		}
+		a.host.Picture = a.link.Picture
 		a.link.Pairing = a.pairing()
-		a.link.Passes = &keep.Passes{Store: keep.Secret("agreed"), Now: time.Now}
+		if owner.Can { // else nobody can prove who they are, and nothing is offered
+			a.link.Passes = &keep.Passes{Store: keep.Secret("agreed"), Now: time.Now}
+			a.link.Prove = func(project, work string) error {
+				return prove(words.For(mygo.App.Locale()).Same.Prove(project, work))
+			}
+			a.host.Prove = func(name string) error {
+				return prove(words.For(mygo.App.Locale()).Macs.Prove(name))
+			}
+		}
 		a.notices()
 		if runtime.GOOS == "darwin" {
 			a.permits()
@@ -413,4 +423,12 @@ func (a *app) scenes() (scenes []*mygo.MenuItem) {
 		scenes = append(scenes, &mygo.MenuItem{Label: a.t.Scenes[string(x)], Type: mygo.MenuItemRadio, Checked: x == a.demo.Scene(), Click: func(*mygo.MenuItem, *mygo.Window) { a.demo.Show(x); a.m.Reload(); a.menu() }})
 	}
 	return scenes
+}
+
+// prove takes Touch ID or the password of this Mac, as a program that may
+// control it can click on everything in our window.
+func prove(what string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	return owner.Prove(ctx, what)
 }

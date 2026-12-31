@@ -69,6 +69,7 @@ func setup(t *testing.T) (*Host, *wires) {
 	t.Helper()
 	ci := tailcat.ConnInfo{ServerPublic: tailcat.NodePublic{NodePublic: key.NewNode().Public()}, RegionID: tailcfg.DERPRegionID(1)}
 	h := NewHost("Studio", &memory{}, echo)
+	h.Prove = func(string) error { return nil }
 	w := &wires{h: h, address: string(ci.Addr())}
 	h.listen = func(context.Context, *Host, *kept) (tunnel, error) { w.closed = false; return w, nil }
 	if err := h.Start(t.Context()); err != nil {

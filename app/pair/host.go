@@ -19,6 +19,8 @@ import (
 	"github.com/tailscale/tailcat"
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/key"
+
+	"github.com/leeguooooo/shikigami/app/desk"
 )
 
 // Store keeps a small secret. Load returns nothing when there is none.
@@ -105,6 +107,13 @@ type Host struct {
 	// Did is told, before it happens, what another Mac changes on this one: the
 	// name of the step and nothing that was written or chosen. Nil keeps none.
 	Did func(p Phone, what string)
+	// Picture is one of the pictures of people that the service names, nil for
+	// none. Only a Mac that may do everything gets them.
+	Picture func(file string) []byte
+
+	// Prove has the user prove that this Mac is theirs, before another one may do
+	// everything on it. Without it none may.
+	Prove func(name string) error
 
 	// listen is replaced in tests.
 	listen func(ctx context.Context, h *Host, k *kept) (tunnel, error)
@@ -325,7 +334,28 @@ func (h *Host) Answer(key string, yes bool) error { return h.answer(key, yes, 0)
 
 // Admit is the yes that was given in the window of this app, where the user read
 // that a Mac may do everything.
-func (h *Host) Admit(key string) error { return h.answer(key, true, Everything) }
+func (h *Host) Admit(key string) error {
+	h.mu.Lock()
+	name, all := "", false
+	if a := h.asking; a != nil && a.Key == key {
+		name, all = a.Name, a.Mac
+	}
+	h.mu.Unlock()
+	if !all { // a phone gets no more than a phone may
+		return h.answer(key, true, 0)
+	}
+	if err := h.prove(name); err != nil {
+		return err
+	}
+	return h.answer(key, true, Everything)
+}
+
+func (h *Host) prove(name string) error {
+	if h.Prove == nil {
+		return desk.ErrNotOwner
+	}
+	return h.Prove(name)
+}
 
 func (h *Host) answer(key string, yes bool, scope int) error {
 	h.mu.Lock()
@@ -357,8 +387,19 @@ func (h *Host) answer(key string, yes bool, scope int) error {
 }
 
 // Let is the user's word, in the window of this app, on whether a paired Mac may
-// do everything. Its connection ends at once, and the next one is as they said.
+// do everything, which takes a proof. Its connection ends at once, and the next
+// one is as they said.
 func (h *Host) Let(key string, all bool) error {
+	if all {
+		for _, p := range h.Status().Phones {
+			if p.Key == key && p.Mac {
+				if err := h.prove(p.Name); err != nil {
+					h.NotNow(key)
+					return err
+				}
+			}
+		}
+	}
 	h.mu.Lock()
 	i := -1
 	if h.kept != nil {
@@ -591,13 +632,31 @@ func (h *Host) own(key string, line []byte) (answer []byte, ours bool) {
 	return answer, true
 }
 
+// picture answers for the picture of somebody. There is always an answer.
+func (h *Host) picture(line []byte) (answer []byte, ours bool) {
+	var m struct {
+		ID       json.RawMessage
+		Do, File string
+	}
+	if json.Unmarshal(line, &m) != nil || m.Do != "picture" || len(m.ID) == 0 {
+		return nil, false
+	}
+	var b []byte
+	if h.Picture != nil {
+		b = h.Picture(m.File)
+	}
+	answer, _ = json.Marshal(map[string]any{"id": m.ID, "ok": map[string]any{"picture": b}})
+	return answer, true
+}
+
 // note passes on to Did what a line from another Mac changes.
 func (h *Host) note(key string, line []byte) {
 	var m struct {
 		Do, Step string
 		Act      struct{ Do string }
 	}
-	if h.Did == nil || json.Unmarshal(line, &m) != nil || m.Do != "act" && m.Do != "shift" {
+	var all map[string]any
+	if h.Did == nil || json.Unmarshal(line, &m) != nil || json.Unmarshal(line, &all) != nil || !desk.Changes(all) || looks[m.Act.Do] {
 		return
 	}
 	h.mu.Lock()
@@ -610,8 +669,11 @@ func (h *Host) note(key string, line []byte) {
 	if i < 0 {
 		return
 	}
-	what := m.Act.Do
-	if m.Do == "shift" {
+	what := m.Do
+	switch m.Do {
+	case "act":
+		what = m.Act.Do
+	case "shift":
 		what = "shift " + m.Step
 	}
 	h.Did(p, what)
@@ -712,10 +774,13 @@ func (h *Host) serve(c net.Conn, key string) {
 	}()
 	yes := verdict{Paired: true}
 	if g.Mac && h.mac(key) {
-		yes.Scope, yes.Most = min(h.scope(key), g.Scope), Everything
+		yes.Scope, yes.Most, yes.Pack = min(h.scope(key), g.Scope), Everything, g.Pack
 	}
-	if say(yes) == nil {
-		h.relay(c, in, key)
+	if say(yes) != nil {
+		return
+	}
+	if to, err := newOut(c, yes.Pack); err == nil {
+		h.relay(c, in, to, key, yes.Scope >= Everything)
 	}
 }
 
@@ -763,21 +828,15 @@ func (h *Host) heard(w *waiter, at time.Time) {
 }
 
 // relay joins a phone with a service of its own, so that a question is only
-// ever answered by the device that it was put to.
-func (h *Host) relay(c net.Conn, in *bufio.Scanner, key string) {
+// ever answered by the device that it was put to. all: it is a Mac that may do
+// everything. When the user changes that, the connection ends.
+func (h *Host) relay(c net.Conn, in *bufio.Scanner, to *out, key string, all bool) {
 	svc, err := h.Service()
 	if err != nil {
 		return
 	}
 	defer svc.Close()
-	var mu sync.Mutex
-	say := func(b []byte) error {
-		mu.Lock()
-		defer mu.Unlock()
-		_ = c.SetWriteDeadline(time.Now().Add(patience))
-		_, err := c.Write(append(b, '\n'))
-		return err
-	}
+	say := to.line
 	go func() {
 		defer c.Close()
 		out := bufio.NewScanner(svc)
@@ -794,8 +853,14 @@ func (h *Host) relay(c net.Conn, in *bufio.Scanner, key string) {
 			return
 		}
 		answer, ours := h.own(key, in.Bytes())
+		if !ours && all {
+			answer, ours = h.picture(in.Bytes())
+		}
 		var on []byte
-		if !ours && h.mac(key) {
+		if !ours && all {
+			on = wide(in.Bytes())
+		}
+		if !ours && on == nil && h.mac(key) {
 			on = shift(in.Bytes())
 		}
 		if !ours && on == nil {

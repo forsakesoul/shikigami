@@ -1,11 +1,14 @@
 package pair
 
 import (
+	"errors"
 	"io"
 	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/leeguooooo/shikigami/app/desk"
 )
 
 // only is the one phone on the list of a Mac.
@@ -64,6 +67,17 @@ func TestEverythingTakesAClick(t *testing.T) {
 		if studio.Host.Status().Wants != "" {
 			t.Error("asks without end")
 		}
+		// A click alone is none: whoever sits there has to prove who they are.
+		told, asked := errors.New("canceled"), ""
+		studio.Host.Prove = func(name string) error { asked = name; return told }
+		if err := studio.Host.Let(key, true); !errors.Is(err, told) || asked != "Laptop" || studio.only(t).All() {
+			t.Fatalf("%v, asked for %q", err, asked)
+		}
+		studio.Host.Prove = nil
+		if err := studio.Host.Let(key, true); !errors.Is(err, desk.ErrNotOwner) || studio.only(t).All() {
+			t.Fatal("let in with no way to prove it: ", err)
+		}
+		studio.Host.Prove = func(string) error { return nil }
 		// The click.
 		if err := studio.Host.Let(key, true); err != nil {
 			t.Fatal(err)
@@ -75,7 +89,8 @@ func TestEverythingTakesAClick(t *testing.T) {
 		if o := laptop.all(t)[0]; o.Scope != Everything || !studio.only(t).All() {
 			t.Errorf("%+v", o)
 		}
-		// Taken back, it is cut off at once.
+		// Taken back, it is cut off at once, and that takes no proof.
+		studio.Host.Prove = nil
 		if err := studio.Host.Let(key, false); err != nil {
 			t.Fatal(err)
 		}
@@ -170,11 +185,12 @@ func TestNoted(t *testing.T) {
 	got := []string{}
 	h.Did = func(p Phone, what string) { got = append(got, p.Name+": "+what) }
 	for _, key := range []string{"mac", "phone"} {
-		for _, line := range []string{`{"id":1,"do":"hello"}`, `{"id":2,"do":"act","act":{"do":"reply","text":"secret"}}`, `{"id":3,"do":"shift","step":"take"}`} {
+		for _, line := range []string{`{"id":1,"do":"hello"}`, `{"id":2,"do":"act","act":{"do":"reply","text":"secret"}}`, `{"id":3,"do":"shift","step":"take"}`,
+			`{"id":4,"do":"free","ids":["x"]}`, `{"id":5,"do":"free","ids":["x"],"keep":true}`, `{"id":6,"do":"agenda","keep":[]}`, `{"id":7,"do":"confirm","question":"x"}`, `{"id":8,"do":"act","act":{"do":"tl-list"}}`} {
 			h.note(key, []byte(line))
 		}
 	}
-	if strings.Join(got, ", ") != "Studio: reply, Studio: shift take" {
+	if strings.Join(got, ", ") != "Studio: reply, Studio: shift take, Studio: free, Studio: agenda, Studio: confirm" {
 		t.Errorf("%q", got)
 	}
 }

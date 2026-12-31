@@ -17,7 +17,7 @@ type sharing struct {
 	ask   desk.Ask
 	work  *ui.Signal[string]
 	days  *ui.Signal[int]
-	never *ui.Signal[bool] // it names what is asked about each time
+	wrong *ui.Signal[string] // why it was not agreed to, and can be tried again
 	busy  *ui.Signal[bool]
 }
 
@@ -25,7 +25,7 @@ type sharing struct {
 func (m *Model) canShare(a desk.Ask) bool { return a.Same.Text != "" && !m.afar() }
 
 func (m *Model) shareThis(a desk.Ask) {
-	m.sharing.Set(&sharing{a, ui.NewSignal(a.Same.Text), ui.NewSignal(0), ui.NewSignal(false), ui.NewSignal(false)})
+	m.sharing.Set(&sharing{a, ui.NewSignal(a.Same.Text), ui.NewSignal(0), ui.NewSignal(""), ui.NewSignal(false)})
 }
 
 // shareUntil is the end of today, or of the third or seventh day.
@@ -50,7 +50,6 @@ func (m *Model) shareDialog() {
 			ui.Column().Style(s.Gap(4)).Children(func() {
 				ui.Text(t.Work).Style(small)
 				ui.TextArea(x.work).Lines(2, 6).Label(t.Work).Style(s.Width(s.Fill), s.MinHeight(0), s.FontSize(13))
-				ui.Show(x.never.Get, func() { ui.Text(t.Never).Style(small, s.TextColor(red)) })
 			})
 			ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
 				ui.Segmented(x.days, t.Days[:]...).Label(t.Title)
@@ -62,6 +61,7 @@ func (m *Model) shareDialog() {
 					ui.Text(x.ask.Text).Style(normal).Selectable()
 				})
 			})
+			ui.Show(func() bool { return x.wrong.Get() != "" }, func() { ui.Text(x.wrong.Get).Style(small, s.TextColor(red)) })
 			ui.Row().Style(s.Gap(8), s.Justify(s.End), s.Margin(4, 0, 0, 0)).Children(func() {
 				// Return never agrees by itself: the yes takes a move first.
 				button(m.T.Cancel, nil, plain, shut).Focus()
@@ -74,13 +74,17 @@ func (m *Model) shareDialog() {
 func (m *Model) share(x *sharing) {
 	work, until := strings.TrimSpace(x.work.Peek()), shareUntil(time.Now(), x.days.Peek())
 	x.busy.Set(true)
-	x.never.Set(false)
+	x.wrong.Set("")
 	go func() {
 		err := m.svc.Share(context.Background(), x.ask, work, until)
 		m.post(func() {
 			x.busy.Set(false)
-			if errors.Is(err, desk.ErrNever) {
-				x.never.Set(true)
+			switch {
+			case errors.Is(err, desk.ErrNever):
+				x.wrong.Set(m.T.Same.Never)
+				return
+			case errors.Is(err, desk.ErrNotOwner):
+				x.wrong.Set(m.T.Same.NotYou)
 				return
 			}
 			m.sharing.Set(nil)

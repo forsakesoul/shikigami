@@ -132,10 +132,27 @@ func ReasonOf(err error) string {
 	if err == nil || errors.As(err, &fault) || errors.As(err, &moved) || errors.As(err, &unclear) || errors.Is(err, context.Canceled) {
 		return ""
 	}
-	for _, known := range []error{ErrExpired, ErrReadOnly, ErrBlocked, ErrGone, ErrUnsure, ErrNoRex, ErrNever, ErrPassword, ErrFile, ErrNewer, ErrKept, ErrHalfway} {
+	for _, known := range []error{ErrExpired, ErrReadOnly, ErrBlocked, ErrGone, ErrUnsure, ErrNoRex, ErrNever, ErrNotOwner, ErrPassword, ErrFile, ErrNewer, ErrKept, ErrHalfway} {
 		if errors.Is(err, known) {
 			return ""
 		}
 	}
 	return Plain(err.Error())
+}
+
+// Changes tells whether what is asked of the service does something. Without an
+// answer nobody knows then whether it was done, and a Mac keeps a record of what
+// another one asked for.
+func Changes(m map[string]any) bool {
+	switch m["do"] {
+	case "act", "confirm", "shift":
+		return true
+	case "join":
+		return m["step"] != "where"
+	case "free":
+		return m["keep"] == true
+	case "agenda":
+		return m["keep"] != nil
+	}
+	return false
 }

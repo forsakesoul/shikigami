@@ -65,7 +65,7 @@ func (m *Model) gives() bool { return m.snap.Get().Crew != nil && !m.locked.Get(
 // pinned ones, those at work and the idle ones.
 func (m *Model) crew() []desk.Hand {
 	out := slices.Clone(m.snap.Get().Crew)
-	if out == nil && !m.afar() { // an older service, or none
+	if out == nil && !m.narrow() { // an older service, or none
 		for _, x := range m.past.Get().Items {
 			if x.State != desk.Closed && x.State != desk.NoSession {
 				out = append(out, desk.Hand{ID: handOf(x), Name: x.Name, Project: x.Project, State: x.State, Asks: cmp.Or(x.Asks, x.Denied)})
@@ -205,7 +205,7 @@ func (m *Model) hear(of []desk.Chat) {
 	if m.hearing != nil {
 		m.hearing()
 	}
-	if m.afar() || m.locked.Peek() || len(of) == 0 {
+	if m.narrow() || m.locked.Peek() || len(of) == 0 {
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -535,7 +535,7 @@ func (m *Model) hands(follow func(carried, ui.Point)) {
 	ui.Column().Style(s.Width(190), s.NoShrink(true), s.Background(pageColor)).Children(func() {
 		ui.Row().DragWindow().Style(s.Height(barHeight), s.NoShrink(true), s.Align(s.Center), s.Padding(0, 10, 0, 18)).Children(func() {
 			ui.Text(m.T.Chats).Style(heading, oneLine, s.Grow(1))
-			if !m.afar() {
+			if !m.narrow() {
 				iconButton(icons.Search, t.FindOld, func() { m.spot.Set(spotPast) })
 			}
 		})
@@ -715,12 +715,14 @@ func (m *Model) talkRow(c desk.Chat) {
 		}
 		return s.Opacity(1)
 	})).ContextMenu(menu).OnHover(func(in bool) { over.Set(in) })
-	if !m.afar() {
+	if !m.narrow() {
 		// One press shows how the last message was dealt with, two open the chat.
-		// The second takes back what the first did.
+		// The second takes back what the first did. With another Mac there is
+		// only the first.
 		opens := func() bool { return ui.Untrack(now).Ending != nil }
 		e.OnClick(func() {
 			switch {
+			case !opens() && m.afar():
 			case !opens():
 				m.about(c, desk.OpenChat)()
 			case m.unrolled.Peek() == chatKey(c):
@@ -729,7 +731,7 @@ func (m *Model) talkRow(c desk.Chat) {
 				m.unrolled.Set(chatKey(c))
 			}
 		}).OnPointer(func(ev ui.PointerEvent) {
-			if ev.Kind == ui.PointerPress && ev.Button == 0 && ev.Clicks == 2 && opens() {
+			if ev.Kind == ui.PointerPress && ev.Button == 0 && ev.Clicks == 2 && opens() && !m.afar() {
 				m.about(c, desk.OpenChat)()
 			}
 		})
@@ -813,7 +815,7 @@ func (m *Model) affair(c desk.Chat, x desk.Affair, chat func() desk.Chat) {
 		}
 		return x
 	}
-	if m.afar() { // words that were typed on that Mac stay there
+	if m.narrow() { // words that were typed on that Mac stay there
 		x.Title = ""
 	}
 	title := cmp.Or(x.Title, t.Matter(1+slices.IndexFunc(ui.Untrack(chat).Things, func(y desk.Affair) bool { return y.ID == x.ID })))
@@ -842,7 +844,7 @@ func (m *Model) affair(c desk.Chat, x desk.Affair, chat func() desk.Chat) {
 			}
 			switch y.Waits {
 			case "them":
-				if m.afar() {
+				if m.narrow() {
 					return t.TheyOwe(c.Name)
 				}
 				return cmp.Or(y.Asked, t.TheyOwe(c.Name))

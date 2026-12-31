@@ -42,6 +42,11 @@ func TestShareShots(t *testing.T) {
 		if x.open {
 			b.click(b.m.T.Same.Give)
 			b.settle()
+			if x.dark {
+				b.d.Stranger = true
+				b.click(b.m.T.Same.Yes)
+				b.settle()
+			}
 		}
 		b.tt.Advance(time.Second)
 		shoot(t, dir+"/"+x.name+".png", b.tt.Image())

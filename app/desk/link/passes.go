@@ -56,6 +56,12 @@ func (c *Client) Share(ctx context.Context, seen desk.Ask, text string, until ti
 	if c.Passes == nil {
 		return desk.ErrReadOnly
 	}
+	if c.Prove == nil {
+		return desk.ErrNotOwner
+	}
+	if err := c.Prove(seen.Same.Project, text); err != nil {
+		return err
+	}
 	got, err := c.call(ctx, map[string]any{"do": "act", "act": map[string]any{"do": desk.AgreeSame, "id": seen.ID, "project": seen.Same.Project, "request": seen.Text, "text": text, "until": until.UTC().Format(time.RFC3339Nano)}})
 	if err != nil {
 		return err
