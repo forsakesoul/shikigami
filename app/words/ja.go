@@ -88,6 +88,7 @@ var ja = Text{
 	Stuck:   stuckJa,
 	Origin:  originJa,
 	Allowed: allowedJa,
+	InForce: inForceJa,
 	Calm:    calmJa, WxNews: weChatJa, Folder: folderJa, Island: islandJa,
 	Daily:  dailyJa,
 	Year:   yearJa,

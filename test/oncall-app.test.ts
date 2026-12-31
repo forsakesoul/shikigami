@@ -445,7 +445,7 @@ test("tags belong to people already known, and rules for tags nobody has yet are
   expect(facts(desk)).toMatchObject([{ who: "ou_lin", name: "小林", text: "客户", state: "yes" }]);
   expect(await act("tag", { id: "ou_stranger", tag: "客户" })).toMatchObject({ error: "gone" });
   await act("rule", { tag: "房东", rule: "all" });
-  expect((s.state() as any).rules).toEqual([{ tag: "客户", people: 1, rule: "off" }, { tag: "房东", people: 0, rule: "all" }]);
+  expect((s.state() as any).rules).toEqual([{ tag: "客户", people: 1, rule: "off" }, { tag: "房东", people: 0, rule: "all", set: true }]);
   setTag(desk, "ou_kim", "Kim", "朋友", true);
   expect((s.state() as any).contacts.map((c: any) => [c.name, c.tags.length])).toEqual(expect.arrayContaining([["小林", 1], ["Kim", 1]]));
 });

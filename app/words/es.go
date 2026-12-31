@@ -93,6 +93,7 @@ var es = Text{
 	Stuck:   stuckEs,
 	Origin:  originEs,
 	Allowed: allowedEs,
+	InForce: inForceEs,
 	Calm:    calmEs, WxNews: weChatEs, Folder: folderEs, Island: islandEs,
 	Daily:  dailyEs,
 	Year:   yearEs,

@@ -2148,8 +2148,8 @@ export class AppSession {
     if (fault === "setup") return { version, fault };
     const s = this.statusOf(lark), tabs = this.tabs(), wechat = this.desks.find((d) => d.app === "wechat"), h = s.health as { observedMinutes: number; healthyMinutes: number };
     const busy = this.desks.filter((d) => this.statusOf(d).coverage.mode !== "standby"), k = s.know;
-    const rules = k?.tags.rules.map((r) => ({ tag: r.tag, people: r.n, rule: r.rule })) ?? [], listed = new Set(rules.map((r) => r.tag.toLowerCase()));
-    for (const [tag, rule] of Object.entries(lark.get<Record<string, Rule> | null>(RULES) ?? {})) if (!listed.has(tag)) rules.push({ tag, people: 0, rule });
+    const rules = k?.tags.rules.map((r) => ({ tag: r.tag, people: r.n, rule: r.rule, ...(r.set ? { set: true } : {}) })) ?? [], listed = new Set(rules.map((r) => r.tag.toLowerCase()));
+    for (const [tag, rule] of Object.entries(lark.get<Record<string, Rule> | null>(RULES) ?? {})) if (!listed.has(tag)) rules.push({ tag, people: 0, rule, set: true });
     const checked = lark.get<number>("lastPoll") ?? 0, marks = shownMarks();
     return {
       version, fault, started: iso(s.started), checked: iso(checked - (checked % 15_000)), // every poll would redraw the window

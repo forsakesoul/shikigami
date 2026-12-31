@@ -78,7 +78,8 @@ type Model struct {
 	// toolOn is the ID of the tool whose page is open, empty for all.
 	toolOn *ui.Signal[string]
 	// madeOn is which page about what Shikigami is made with is open in the
-	// settings, empty for none.
+	// settings, empty for none. The page of the rules in force is one, too:
+	// madeRules, with the place after a colon.
 	madeOn *ui.Signal[string]
 	// madeFind is what is searched among the packages.
 	madeFind  *ui.Signal[string]

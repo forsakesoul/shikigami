@@ -138,10 +138,10 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 	}
 	s.Rules = []desk.TagRule{
 		{Tag: tags[0], People: 1, Rule: desk.RuleAsks},
-		{Tag: tags[3], People: 1, Rule: desk.RuleAll},
+		{Tag: tags[3], People: 1, Rule: desk.RuleAll, Set: true},
 		{Tag: tags[1], People: 2, Rule: desk.RuleOff},
 		{Tag: tags[2], People: 1, Rule: desk.RuleOff},
-		{Tag: tags[4], People: 1, Rule: desk.RuleAsks},
+		{Tag: tags[4], People: 1, Rule: desk.RuleAsks, Set: true},
 		{Tag: tags[5], People: 1, Rule: desk.RuleOff},
 	}
 	s.Free = &desk.FreeHand{On: true, Done: 3}

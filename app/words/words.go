@@ -54,6 +54,7 @@ type Text struct {
 	Calm      Calm
 	Origin    Origin
 	Allowed   Allowed
+	InForce   InForce
 	WxNews    WeChatNews
 	Folder    Folder
 	Away      Away
