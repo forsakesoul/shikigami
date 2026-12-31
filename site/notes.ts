@@ -12,6 +12,7 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
   "When reading stands still, it starts again by itself": { zh: "读消息停住了，会自己重新开始", ja: "読み取りが止まっても、自動で再開します", es: "Si la lectura se para, vuelve a empezar sola", ko: "읽기가 멈추면 스스로 다시 시작합니다" },
   "Chat sessions use the Codex you chose": { zh: "选了 Codex，聊天的会话也用 Codex", ja: "Codex を選べば、チャットのセッションも Codex に", es: "Las sesiones de los chats usan el Codex que elegiste", ko: "Codex를 고르면 채팅 세션도 Codex로" },
   "You hear when a session keeps a message out": { zh: "会话没收下消息，会告诉你", ja: "セッションが受け取らなかったメッセージを知らせます", es: "Te avisa si una sesión no deja entrar un mensaje", ko: "세션이 메시지를 받지 않으면 알려 줍니다" },
+  "People: a graph that keeps up, and more of your private life": { zh: "人脉：关系图不卡了，「生活」里的人也多了", ja: "人間関係：図が軽くなり、「プライベート」の人も増えました", es: "Personas: un gráfico ágil y más de tu vida privada", ko: "인맥: 관계도가 가벼워지고 사생활에 사람이 늘었습니다" },
   "Dates says what is missing in Lark": { zh: "缺日历权限时，日程会说清楚", ja: "カレンダーの権限がないときは、そう表示します", es: "Fechas dice qué falta en Lark", ko: "Lark 캘린더 권한이 없으면 알려 줍니다" },
   "Who answers in each chat, and what became of it": { zh: "每个聊天谁在回、回了没有", ja: "どのチャットに誰が返信し、どうなったか", es: "Quién responde en cada chat y qué pasó", ko: "대화마다 누가 답하고 어떻게 되었는지" },
   "People: everybody you talked with, and how far the reading is": { zh: "人脉：聊过的人都在，读到哪了看得见", ja: "人脈：話した人は全員、進み具合も見えます", es: "Personas: todos con los que hablaste, y por dónde va la lectura", ko: "인맥: 대화한 사람 모두, 그리고 진행 상황" },
@@ -97,6 +98,9 @@ export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
   },
   "You hear when a session keeps a message out": {
     ko: "권한 확인을 건너뛰는 세션 등에서 Claude Code는 메시지를 승인 대기로 두었다가 5분 뒤 버립니다. 전에는 시키가미가 이를 전달된 것으로 여겨 메시지가 사라졌습니다. 이제 한 번 알려 드리고, 버려진 메시지는 당직에게 넘기거나 아무도 보지 않았다고 알려 줍니다.",
+  },
+  "People: a graph that keeps up, and more of your private life": {
+    ko: "사람이 많으면 누군가 말할 때마다 관계도 전체를 다시 그렸습니다. 이제 모두 제자리에 있고 새로 온 사람만 자리를 찾습니다.\n\n사생활에는 가족이나 친구로 확인된 사람만 들어가 거의 비어 있었습니다. 이제 WeChat, WhatsApp, Telegram에서 따로 대화했고 이틀 이상 메시지를 보낸 사람도 들어갑니다. 업무나 거래로 아는 사람은 빠집니다. 그렇다고 친구라고 부르지는 않으며, 직접 옮긴 사람은 그대로 있습니다. 그래도 비어 있으면 한 번 눌러 대화한 사람을 모두 넣을 수 있습니다.",
   },
   "Dates says what is missing in Lark": {
     ko: "Lark 로그인에 캘린더 권한이 없을 때 로그아웃되었다고 잘못 나오던 것을 고쳤습니다. 이제 이유를 알려 주고, 캘린더 권한만 요청하는 버튼이 있습니다. 동의하면 바로 다시 읽습니다.",
