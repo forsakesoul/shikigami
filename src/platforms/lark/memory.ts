@@ -29,6 +29,8 @@ export function notesDir(env: NodeJS.ProcessEnv = process.env, now = Date.now())
   known = { at: now, dir: findNotes(env) };
   return known.dir;
 }
+/** They were set up or moved just now. */
+export const forgetNotesDir = (): void => { known = undefined; };
 export function findNotes(env: NodeJS.ProcessEnv): string | null {
   const bin = [...(env.PATH ?? "").split(delimiter), join(env.HOME || homedir(), ".local", "bin")].filter(Boolean).map((d) => join(d, "memory-use")).find((f) => existsSync(f));
   if (bin === undefined) return null;

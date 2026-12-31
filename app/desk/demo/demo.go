@@ -197,7 +197,7 @@ func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 		c.Mail = &desk.Mailbox{Trouble: c.Mail.Trouble, Items: slices.Clone(c.Mail.Items), Round: cloneRound(c.Mail.Round)}
 	}
 	c.Douyin, c.WeCom, c.Tools = cloneSite(c.Douyin), cloneRelay(c.WeCom), cloneTools(c.Tools)
-	c.Front = cloneFront(c.Front)
+	c.Front, c.Notes = cloneFront(c.Front), cloneNotes(c.Notes)
 	c.Net, c.Dates, c.Handover = cloneNet(c.Net), cloneDates(c.Dates), cloneHandover(c.Handover)
 	c.Todos = cloneTodos(c.Todos)
 	if c.AI != nil {
@@ -272,6 +272,8 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 		return d.awayCard(a), true
 	case desk.ToolAdd, desk.ToolRemove, desk.ToolTry:
 		return d.toolDetail(a), true
+	case desk.NotesStart, desk.NotesNew, desk.NotesConnect:
+		return "", true
 	case desk.DatesOn:
 		return "Lark\n" + mailbox, true
 	case desk.TodoLevel:
@@ -886,6 +888,9 @@ func (d *Service) apply(a desk.Action) error {
 		return d.front(a)
 	case desk.ToolsList, desk.ToolLook, desk.ToolAdd, desk.ToolUpgrade, desk.ToolRemove, desk.ToolFix, desk.ToolTry, desk.ToolEnd, desk.ToolCalm:
 		return d.tool(a)
+	case desk.NotesLook, desk.NotesOpen:
+	case desk.NotesStart, desk.NotesUpdate, desk.NotesSync, desk.NotesRepos, desk.NotesNew, desk.NotesConnect, desk.NotesStop, desk.NotesCalm:
+		return d.notes(a)
 	case desk.NoRex:
 		x := *s.Extras
 		x.Items = slices.Clone(x.Items)

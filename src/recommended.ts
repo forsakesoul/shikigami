@@ -133,10 +133,11 @@ async function inFolder<T>(work: (dir: string) => Promise<T>): Promise<T> {
   try { return await work(dir); } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
-export interface Release { repo: string; program: string; /** The team that signs it for macOS. */ team?: string; file: (version: string, platform: NodeJS.Platform, arch: string) => string; sums: (file: string) => string }
-export const RELEASES: Record<"lark-cli" | "dws" | "stop-slop", Release> = {
+export interface Release { repo: string; program: string; /** The team that signs it for macOS. */ team?: string; file: (version: string, platform: NodeJS.Platform, arch: string) => string; sums: (file: string) => string; /** The folder in it that has the program. */ inside?: (file: string) => string }
+export const RELEASES: Record<"lark-cli" | "dws" | "stop-slop" | "gh", Release> = {
   "lark-cli": { repo: "larksuite/cli", program: "lark-cli", team: "JBRN9C6V7T", sums: () => "checksums.txt", file: (v, p, a) => "lark-cli-" + v + "-" + (p === "win32" ? "windows" : p) + "-" + (a === "x64" ? "amd64" : a) + (p === "win32" ? ".zip" : ".tar.gz") },
   dws: { repo: "DingTalk-Real-AI/dingtalk-workspace-cli", program: "dws", team: "XN6U3EV979", sums: () => "checksums.txt", file: (_, p, a) => "dws-" + (p === "win32" ? "windows" : p) + "-" + (a === "x64" ? "amd64" : a) + (p === "win32" ? ".zip" : ".tar.gz") },
+  gh: { repo: "cli/cli", program: "gh", team: "VEKTX9H2N7", sums: (f) => f.replace(/^(gh_[^_]+)_.*$/, "$1_checksums.txt"), inside: (f) => f.replace(/\.(?:zip|tar\.gz)$/, "") + "/bin", file: (v, p, a) => "gh_" + v + "_" + (p === "win32" ? "windows" : p === "darwin" ? "macOS" : p) + "_" + (a === "x64" ? "amd64" : a) + (p === "linux" ? ".tar.gz" : ".zip") },
   "stop-slop": { repo: "leeguooooo/stop-slop-zh", program: "stop-slop", sums: (f) => f + ".sha256", file: (_, p, a) => "stop-slop-" + (a === "x64" ? "x86_64" : "aarch64") + (p === "win32" ? "-pc-windows-msvc.zip" : "-apple-darwin.tar.gz") },
 };
 /** The checksum of a file in a list of them, or in a list for it alone. */
@@ -154,10 +155,13 @@ async function fromGitHub(r: Release, d: Pick<ExtraDeps, "env" | "platform" | "a
       sum = await download(at + "download/" + tag + "/" + file, join(dir, file), percent);
     } catch { return "download"; }
     if (!want || sum !== want) return "check";
-    const out = join(dir, "out"), got = join(out, name);
+    const out = join(dir, "out"), inside = d.platform === "win32" ? undefined : r.inside?.(file);
+    let got = join(out, ...(inside ? inside.split("/") : []), name);
     mkdirSync(out);
     // Windows has bsdtar, which reads zip files too.
-    if (!ok("tar", ["-xf", join(dir, file), "-C", out]) || !existsSync(got)) return "check";
+    if (!ok("tar", ["-xf", join(dir, file), "-C", out])) return "check";
+    if (!existsSync(got) && r.inside) got = join(out, "bin", name); // gh for Windows has no folder of its own around it
+    if (!existsSync(got)) return "check";
     if (d.platform === "darwin" && r.team && !signedBy(got, r.team)) return "check";
     const to = programsDir(d), part = join(to, "." + name + "." + process.pid + ".part");
     mkdirSync(to, { recursive: true });
@@ -211,15 +215,18 @@ async function byScript(url: string, d: Pick<ExtraDeps, "env" | "platform">): Pr
   });
 }
 /** One of the "use" family, by their own manager. */
-export async function byUse(id: string, env: Env, t: Pick<ToolDeps, "use" | "bring" | "now" | "wait"> = toolDeps(env)): Promise<Fault | undefined> {
+export async function byUse(id: string, env: Env, t: Pick<ToolDeps, "use" | "bring" | "now" | "wait"> = toolDeps(env), what: "install" | "upgrade" = "install"): Promise<Fault | undefined> {
   // One from before its list does not know --agents: a newer one is brought first.
   if ((await t.use(15_000)?.(["catalog", "--help"]))?.code !== 0 && !(await t.bring())) return "download";
   for (const until = t.now() + 10 * 60_000; ; await t.wait(5_000)) {
-    const code = (await t.use(9 * 60_000)?.(["install", id, "--agents", "--json"]))?.code;
+    const code = (await t.use(9 * 60_000)?.(what === "install" ? ["install", id, "--agents", "--json"] : ["upgrade", id, "--json"]))?.code;
     if (code === 0) return undefined;
     if (code !== BUSY || t.now() > until) return "failed";
   }
 }
+
+/** GitHub's own program, for the notes: src/notes.ts. */
+export const getGh = (env: Env): Promise<Fault | undefined> => fromGitHub(RELEASES.gh, { env, platform: process.platform, arch: process.arch }, () => {});
 
 export function extraDeps(env: Env = process.env): ExtraDeps {
   const d = { env, platform: process.platform, arch: process.arch as string }, home = env.HOME || homedir();
