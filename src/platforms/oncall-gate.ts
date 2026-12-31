@@ -5,11 +5,12 @@ import { join } from "node:path";
 import type { ChatApp, Locale } from "../i18n.ts";
 import { deniesAi, unmark } from "../mark.ts";
 import { handedTo, platformDir, readState } from "../wake.ts";
-import { whoAmI } from "../wake-cli.ts";
+import { answersIn, whoAmI } from "../wake-cli.ts";
 import { mayBeLong, tooLong, USUAL_MS, usualTexts } from "./length.ts";
 import { shutWhy } from "./shut.ts";
 import { plainAt, plainAtNow, plainAtWhy } from "./plain-at.ts";
-import { takenBy } from "./take.ts";
+import { answering } from "../things.ts";
+import { takeTexts } from "./take.ts";
 import { commitmentHits } from "./lark/commitment.ts";
 import { hold } from "./lark/oncall-ask.ts";
 import { requestHits } from "./lark/request.ts";
@@ -118,17 +119,18 @@ export interface Gate { P: ChatPlatform; lang: Locale; run: CliRun; kind: "send"
 export async function gate(g: Gate, env: NodeJS.ProcessEnv = process.env, main: () => Desk = () => new Desk(), running: () => boolean = receiverRunning, at = Date.now()): Promise<string | undefined> {
   const app = g.P.id as keyof typeof GOES, mine = g.account ?? "", dir = join(home(), mine ? app + "~" + mine : app), w = words[g.lang];
   if (!Object.hasOwn(GOES, app) || g.args.includes("--dry-run")) return undefined;
-  // Another session has the whole chat. That holds without on-call too, and also for one sent with --now.
+  // Another session answers that message. That holds without on-call too, and also for one sent with --now.
   let where: Goes | undefined;
   // Switched off by the user: nothing gets by that, not --now and not a session that had the chat.
   const shut = await shutWhy(env, app, async () => (where = await (await GOES[app]())(g.run, g.kind, g.args)), g.lang);
   if (shut !== undefined) return shut;
-  if (readState(env, g.P).watches.some((x) => x.sole !== undefined)) {
+  const state = readState(env, g.P), answers = g.kind === "reply" ? answersIn(g.args) : undefined, other = answering(state, answers, at), wholes = state.watches.filter((x) => x.sole !== undefined && x.expires > at);
+  if (other !== undefined && !(g.self ?? whoAmI)(env).includes(other.toLowerCase())) return takeTexts(g.lang).answering(other, answers!);
+  if (wholes.length > 0) {
     where ??= await (await GOES[app]())(g.run, g.kind, g.args);
-    const taken = takenBy(env, g.P, where, () => (g.self ?? whoAmI)(env), g.lang, at);
-    if (taken !== undefined) return taken;
-    // Having the whole chat gives no more rights: what on-call may not say there, its session may not either.
-    if (where.chat !== undefined && handedTo(readState(env, g.P), where.chat, at) !== undefined) {
+    const { chat, person } = where;
+    // Having the whole chat gives no more rights: what on-call may not say there, no session may.
+    if (wholes.some((x) => (chat !== undefined ? x.chat === chat : person !== undefined ? x.sole!.peer === person : x.sole!.group !== true))) {
       if (deniesAi(where.text)) return w.denies;
       const hits = g.now ? [] : commitmentHits(where.text);
       if (hits.length > 0) return w.promise(hits.join(", "));

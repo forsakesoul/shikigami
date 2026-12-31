@@ -117,7 +117,7 @@ test("restarted: a short absence changes nothing, after a longer one the chat is
   expect(s.owners()).toEqual([TAKER, GIVER]);
   await s.round(both);
   expect(holder(readState(s.env), CHAT)!.owner).toBe(TAKER);
-  expect(refused(readState(s.env), CHAT, [GIVER], T)).toContain(TAKER);
+  expect(refused(readState(s.env), CHAT, [GIVER], T, undefined, true)).toContain(TAKER);
   expect(s.owners()).toEqual([TAKER, GIVER, TAKER]);
   expect(s.woken[2]!.text).toContain(missed);
   await s.round(both);

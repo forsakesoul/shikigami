@@ -18,6 +18,7 @@ beforeEach(() => {
   process.env.OCS_HOME = tempDir("oncall-controls-ocs-");
   const api = new OncallApi("ou_me");
   api.identity = () => "ou_me";
+  api.signedInAs = async () => "ou_me";
   desk = new Desk(api, tempDir("oncall-controls-"));
   desk.activeService = true;
   desk.set("plan", plan);

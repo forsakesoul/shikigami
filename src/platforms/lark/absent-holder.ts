@@ -2,6 +2,7 @@
 // As with groups, two looks in a row have to miss it, and nothing is deleted: the chat is nobody's until the session is back.
 // Meanwhile on-call answers if it covers the chat. Else the session that handed it over is told what came.
 import { defaultChatPlatform, handedTo, moveSenders, readState, updateState, type Delivered, type Sole, type WakeState, type Watch } from "../../wake.ts";
+import { dropThings } from "../../things.ts";
 import type { ChatPlatform } from "../types.ts";
 import type { handoffMessages } from "./handoff.ts";
 import { answersDirect, presence } from "./routing.ts";
@@ -15,10 +16,11 @@ type Held = Watch & { sole: Sole };
 
 export const handed = (state: WakeState, now = Date.now()): Held[] => state.watches.filter((w): w is Held => w.sole !== undefined && w.expires > now);
 
-/** The chat is nobody's any more, and its session hears why the next time the poller comes round. */
-export function endWhole(state: WakeState, w: Held, open: readonly string[] = [...(w.sole.sent ?? []), ...(w.sole.waiting ?? [])].filter((x) => x.done !== true).map((x) => x.id)): void {
-  state.watches = state.watches.filter((x) => x.chat !== w.chat);
-  for (const s of Object.values(state.senders ?? {})) if (s.chat === w.chat) s.over = true;
+/** The chat is nobody's any more, and its session hears why the next time the poller comes round. What other sessions wait for there goes on, unless `all`. */
+export function endWhole(state: WakeState, w: Held, open: readonly string[] = [...(w.sole.sent ?? []), ...(w.sole.waiting ?? [])].filter((x) => x.done !== true).map((x) => x.id), all = false): void {
+  state.watches = state.watches.filter((x) => x.chat !== w.chat || (!all && x.owner !== w.owner));
+  for (const s of Object.values(state.senders ?? {})) if (s.chat === w.chat && (all || s.owner === w.owner)) s.over = true;
+  dropThings(state, w.chat, all ? undefined : [w.owner]);
   if (w.sole.gone === undefined) state.tell = [...(state.tell ?? []), { owner: w.owner, chat: w.chat, name: w.sole.name ?? w.chat, what: "back" as const, ids: [...new Set(open)] }].slice(-50);
 }
 

@@ -13,23 +13,29 @@ You can also tell the session: "give the chat with Kim to a session of its own".
 
 ## What happens
 
-- Everything that is waited for in the chat moves to the new session, also what was asked in a topic or with `--once`. Whatever the other person writes from then on wakes only the new session.
+- Everything the session before waited for in the chat moves to the new session, also what was asked in a topic or with `--once`. Whatever the other person writes from then on wakes the new session, except answers to [another session's question](#several-matters-in-one-chat).
 - The new session gets the chat, the commands to read and answer it, and the text of `--brief`. It is told to report to the session that handed over only when the matter is done or stuck, or when it needs a decision.
 - A session that had the chat before is told that it no longer does.
 - If the message to the new session cannot be delivered, the chat stays where it was.
 
-## One session at a time
+## Several matters in one chat
 
-Other sessions cannot write in the chat. Their command says who has it and how to take it back:
+One person often deals with two projects of yours, each with its own session. The session that has the chat is its host. Another session that has a question there just sends it, in every chat app:
 
 ```sh
-shikigami lark handoff oc_example --to <own address>   # take it back
-shikigami lark unwatch oc_example                      # the matter is settled, by the session that has the chat
+shikigami lark send -- --chat-id oc_example --text "Which week does the timetable start?"
 ```
 
-A chat where nobody writes for seven days is free again. You can write there yourself at any time.
+- That question becomes a matter of the session that sent it. Nobody has to register anything, and the chat stays with its host.
+- An answer that quotes a message goes to the session that sent it. Without a quote it goes to the session whose question is the only open one. When several are open, when you wrote there last, or when it is something new, the host gets it. The host is told what the others wait for, with the command to [pass it on](lark.md#pass-on-one-message).
+- Only the session that a message woke, or that it was passed to, can answer that message.
+- While the host is running, no other session can take the chat. The host can give it away, and so can you. Only what the host itself has there goes along; the matters of other sessions stay theirs.
+- `shikigami lark list <oc_chat>` shows the host, and each matter with its session and what it waits for.
+- A matter is put away after a quiet day, when its session ends it with `unwatch <message>`, or when nobody waits in the chat any more. "I'll check" keeps it open. The question, at most 200 characters, is kept in `state.json` on this computer until then. It is in no log, no backup and no statistics.
 
-In a chat that was not handed over, several sessions may still ask something. Only the session that a message woke can answer that message.
+In groups, quotes, `pass` and `list` work the same way. Several people talk there at once, so a message without a quote is never taken for the answer to the only open question.
+
+The host ends it with `shikigami lark unwatch oc_example`. A chat where nobody writes for seven days is free again. You can write there yourself at any time.
 
 ## When the session is closed
 
@@ -52,13 +58,14 @@ Tell a session "take over the chat with Kim in WeChat", and it runs:
 ```sh
 shikigami wechat take <chat|name>                                  # this session has the chat; also a group
 shikigami wechat handoff <chat|name> --to <address> --brief <file> # another session has it
+shikigami wechat pass <message> --to <address> --note "…"          # one message is for another session
 shikigami wechat give-back <chat|name>                             # settled: yours and on-call's again
 ```
 
 `dingtalk`, `slack`, `telegram` and `whatsapp` work alike. A session may do this only when you said so to it. Words passed on by another session do not count. Nothing changes until one of these commands runs. It has been tested with made-up data only, not with real accounts.
 
 - On-call stops in that chat. The session is told which messages still wait. A message that on-call has already begun to answer stays with on-call, and the session is told how that ended.
-- A chat you switched off, "pause everything", leave, a trial you chose and "show me first" hold for the session too. It cannot promise things you have not agreed to.
+- A chat you switched off, "pause everything", leave, a trial you chose and "show me first" hold for every session that writes there. It cannot promise things you have not agreed to.
 - "Take back everything" also takes back the chats that sessions have, and tells them.
 - When the session is closed, the table above applies. If nobody is left to tell, you are notified.
 - After seven quiet days the chat goes back by itself. The session is told a day before.
@@ -83,5 +90,6 @@ To give a group a session of its own, use `take <group> --all`; no script has to
 
 - Direct chats in Lark on this computer. For a group use `shikigami lark party join <oc_chat> --to <address> --takeover`, or `party fresh` to [go on in a fresh session](party.md#go-on-in-a-fresh-session).
 - The chat needs at least one message.
-- The block holds for commands of Shikigami. A session that calls lark-cli directly is not stopped.
+- Matters are noted for commands of Shikigami. What a session sends with lark-cli directly is not.
+- WeChat messages cannot quote through Shikigami, so there only the only open question counts.
 - A brief over about 1800 bytes is kept in `$OCS_HOME/lark/handoff/`, readable only by you, and the new session is told to read it.
