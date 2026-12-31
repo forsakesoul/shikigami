@@ -42,7 +42,22 @@ type Net struct {
 	// is noted any more.
 	Heard    []Heard
 	HeardOff bool
+	// Declined is what the user said no to, so that it is not asked or noted
+	// again.
+	Declined Declined
 }
+
+// Declined has the latest first. Old are so many from before the names were
+// kept: nothing can be shown of them.
+type Declined struct {
+	List []NoMore
+	Old  int
+}
+
+// NoMore is one of them. Kind is two (accounts of two people), gone (somebody
+// from a group), heard (somebody the user only heard about, from Other), boss
+// (Name reports to Other) or nick (whom the nickname Name means).
+type NoMore struct{ ID, Kind, Name, Other string }
 
 // Org is what follows from the little that is known of who reports to whom.
 type Org struct {
@@ -346,6 +361,8 @@ const (
 	NoteMark Verb = "pp-mark"
 	// NoteSkip answers a Doubt with not knowing either: ID and Person, the boss.
 	NoteSkip Verb = "pp-skip"
+	// NoteAgain lets what was declined be asked or noted again: ID is a NoMore's.
+	NoteAgain Verb = "pp-again"
 	// NoteHeir tells who has now what somebody had who left: ID are the duties,
 	// Person who has them. Without one nobody needs to.
 	NoteHeir Verb = "pp-heir"

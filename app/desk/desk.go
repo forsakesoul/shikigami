@@ -735,10 +735,12 @@ type Snapshot struct {
 	Trusts   []Trusted
 	// Except are the colleagues that TrustAll leaves out.
 	Except []Trusted
-	// Allowed is nil when shikigami is too old to say, and on a phone, and so
-	// is Plugins, which is nil too when the list cannot be read.
-	Allowed  []Allowed
-	Plugins  []Plugin
+	// Allowed is nil when shikigami is too old to say, and so is Plugins, which
+	// is nil too on a phone and when the list cannot be read.
+	Allowed []Allowed
+	Plugins []Plugin
+	// Receive is nil when shikigami is too old to say, and on a phone.
+	Receive  *Receive
 	Learning Learning
 
 	// Mail is nil when shikigami is too old to say.

@@ -24,7 +24,7 @@ func TestScopeOf(t *testing.T) {
 // matters take one of their own.
 func TestDelegates(t *testing.T) {
 	b := open(t, demo.Normal, pageSettings)
-	b.tt = ui.NewTester(b.m.Main, 1080, 2700) // it is far down a long page
+	b.tt = ui.NewTester(b.m.Main, 1080, 5000) // it is far down a long page
 	b.settle()
 	if n := b.m.Glance().Asks - len(b.m.snap.Peek().Blocked); n != 3 {
 		t.Errorf("%d requests wait for the user: one is put to somebody else", n)

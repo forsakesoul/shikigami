@@ -35,6 +35,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 	if scene == Empty {
 		s.Apps[1].State = "missing"
 	}
+	s.Receive = receive(s.Apps)
 	s.Mail, s.Delegates, s.Douyin = &desk.Mailbox{Round: round(scene, now, lang)}, []desk.Delegate{}, douyin(scene, now, n)
 	s.WeCom, s.Front, s.Memory = wecom(now), offFront(), &desk.Memory{}
 	s.Notes = kept(scene, now)
@@ -145,7 +146,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 		{Tag: tags[5], People: 1, Rule: desk.RuleOff},
 	}
 	s.Free = &desk.FreeHand{On: true, Done: 3}
-	s.Delegates = []desk.Delegate{{ID: "group:c2", Scope: "group", Name: n["c2"], People: []desk.Decider{{ID: "p1", Name: n["c1"]}, {ID: "p2", Name: n["c4"]}}}}
+	s.Delegates = []desk.Delegate{{ID: "group:c2", Scope: "group", Name: n["c2"], By: n["s1"], At: ago(3 * 24 * 60), People: []desk.Decider{{ID: "p1", Name: n["c1"]}, {ID: "p2", Name: n["c4"]}}}}
 	s.Suggested = []desk.Delegate{{ID: "all", Scope: "all", From: n["s2"], People: []desk.Decider{{ID: "p5", Name: n["p5"]}}}}
 	s.Learning = desk.Learning{On: true, Last: ago(140), Known: 7}
 	leaves(&s, now)
@@ -172,6 +173,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 // withoutLark takes out all that comes from Lark.
 func withoutLark(s *desk.Snapshot) {
 	s.Apps[0] = desk.Connection{App: desk.Lark, State: "ready"}
+	s.Receive = receive(s.Apps)
 	s.Chats = slices.DeleteFunc(s.Chats, func(c desk.Chat) bool { return c.App != desk.WeChat })
 	s.Contacts = slices.DeleteFunc(s.Contacts, func(c desk.Contact) bool { return c.App != desk.WeChat && !c.Me })
 	s.Asks = slices.DeleteFunc(s.Asks, func(a desk.Ask) bool { return a.To != "" || a.WaitsFor != "" })
@@ -185,7 +187,7 @@ func withoutLark(s *desk.Snapshot) {
 	}
 	n := *s.Net
 	n.Asks, n.Nicks, n.Org, n.Gone, n.Web = nil, nil, desk.Org{}, nil, desk.Web{}
-	n.Doubts = nil
+	n.Doubts, n.Declined = nil, desk.Declined{}
 	n.Readings = slices.DeleteFunc(slices.Clone(n.Readings), func(r desk.Reading) bool { return r.App == desk.Lark })
 	n.People = slices.DeleteFunc(slices.Clone(n.People), func(k desk.Known) bool {
 		return !slices.ContainsFunc(k.Sides, func(x desk.Side) bool { return strings.HasPrefix(x.Key, "wechat:") }) || len(k.Sides) > 1

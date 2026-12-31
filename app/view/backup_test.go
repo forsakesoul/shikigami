@@ -18,7 +18,7 @@ import (
 func TestBackup(t *testing.T) {
 	b := open(t, demo.Normal, pageSettings)
 	w := b.m.T.Backup
-	b.tt = ui.NewTester(b.m.Main, 1080, 3400)
+	b.tt = ui.NewTester(b.m.Main, 1080, 5000)
 	b.settle()
 	b.has(w.Title, w.Daily, w.Newest(b.m.ago(b.m.snap.Peek().Backup.List[0].At)()))
 	if b.tt.HasText(w.Goes) {
@@ -59,7 +59,7 @@ func TestBackupFile(t *testing.T) {
 	copyTo = func(_, _, name string) string { return "/Users/nora/" + name }
 	b := open(t, demo.Normal, pageSettings)
 	w := b.m.T.Backup
-	b.tt = ui.NewTester(b.m.Main, 1080, 3400)
+	b.tt = ui.NewTester(b.m.Main, 1080, 5000)
 	b.settle()
 	enter := func(field, text string) {
 		b.click(field)
@@ -115,7 +115,7 @@ func TestBackupShots(t *testing.T) {
 		b.m.Speak(words.For(lang))
 		b.m.unfold("backup")
 		b.settle()
-		b.tt = ui.NewTester(b.m.Main, 1080, 3400)
+		b.tt = ui.NewTester(b.m.Main, 1080, 5000)
 		b.settle()
 		b.tt.Advance(time.Second)
 		shoot(t, filepath.Join(dir, "backup-"+lang+".png"), b.tt.Image())

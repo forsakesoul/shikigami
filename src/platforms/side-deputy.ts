@@ -97,7 +97,7 @@ export async function sideRound(main: Desk, at = Date.now()): Promise<void> {
     if (due(main, a, at)) await lookSide(main, a, at).catch(() => {}); // the next look
     const now = get(a.id);
     if (now?.state !== "open" || !now.to || now.to.posts.at(-1)!.key !== p.key) continue;
-    if (!now.to.posts.at(-1)!.message ? at - p.out > LOST_MS : at - p.out >= REMIND_MS && !asleep(at)) onward(main, now as Out, at);
+    if (!now.to.posts.at(-1)!.message ? at - p.out > LOST_MS : at - p.out >= REMIND_MS && !asleep(at, main)) onward(main, now as Out, at);
   }
 }
 function due(main: Desk, a: Out, at: number): boolean {
@@ -109,7 +109,7 @@ function due(main: Desk, a: Out, at: number): boolean {
 }
 async function send(main: Desk, d: Desk, a: Out, p: Post, at: number): Promise<void> {
   if (at - a.at > DAY) return toUser(main, a.id);
-  if (asleep(at) || off(d) || d.isShut(p.chat!) || at - p.tried < MIN) return;
+  if (asleep(at, main) || off(d) || d.isShut(p.chat!) || at - p.tried < MIN) return;
   // One question at a time: else nothing tells which one an answer is about.
   if (all(main).some((x) => x.id !== a.id && x.state === "open" && x.to?.ref === a.to.ref && x.to!.posts.at(-1)!.out !== undefined && x.to!.posts.at(-1)!.chat === p.chat)) return;
   if (p.tries >= TRIES) return onward(main, a, at);
