@@ -51,6 +51,7 @@ export async function route(run: CliRun, given: readonly string[], lang: Locale 
   }
   const inChat = [...chats][0] ?? "";
   if (list.length === 0) return { run: as(run, inChat), args, account: inChat };
+  if (from === "" && inChat === "" && list.length === 1) from = list[0]!.id; // nobody signed in to the second copy yet
   if (from === "" && inChat === "") {
     // wechat-use knows which of them is signed in.
     const look = ["send", ...args, "--dry-run", "--json"], seen = told(await run(look))?.instances ?? []; // nothing goes out

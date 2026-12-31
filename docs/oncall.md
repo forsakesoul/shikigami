@@ -782,7 +782,10 @@ On a Mac with wechat-use set up (`wechat-use init`) and WeChat open, the on-call
 - The app's **Home** has a switch for each account, and each chat says which account it is in.
 - Sessions choose with `shikigami wechat send -- --account <account or alias> …`; on-call commands take `--account` too. Without it nothing is sent where it is unclear: the session gets the list of both and has to ask you. If the chosen account is signed out, the other one is never used instead.
 - A chat in the second account has the account in front of its id: `<account>~<chat>`.
+- If one is signed out, the other goes on, also with drafts that you send yourself. The app names the one that is out under WeChat, and you get a notice with its name.
 - With two accounts Shikigami does not open a closed WeChat by itself. It only tells you.
+- While the second WeChat is set up and nobody has signed in to it yet, everything goes on in the first.
+- WeCom messages are read in the first account.
 
 Replies go out through your personal WeChat account, with the risk described above. Start with one chat that you can keep an eye on.
 

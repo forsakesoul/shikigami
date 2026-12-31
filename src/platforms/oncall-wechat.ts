@@ -42,7 +42,7 @@ import { cliRunner } from "./run.ts";
 import type { OwnChat } from "./own-chat.ts";
 import type { CliRun } from "./types.ts";
 import { sayTrouble, stopWaiting, TROUBLE_MS, withoutClosed } from "./side-faults.ts";
-import { ORIGINAL, accountWords, as, firstOf, joinChat, signedIn, splitChat, title, told, type Account, unclear, type Told } from "./wechat/accounts.ts";
+import { FIRST, ORIGINAL, accountWords, as, firstOf, joinChat, toName, splitChat, title, told, type Account, unclear, type Told } from "./wechat/accounts.ts";
 import { later } from "./later.ts";
 import { answered, LOOK_MS, Silent } from "./look.ts";
 import { maintenance, STALLED, UNCONFIRMED } from "./wechat/hold.ts";
@@ -117,8 +117,8 @@ export class WechatApi implements DeskApi {
     /** Given by a test. */
     private rehearse?: (chat: string, pin?: string) => Record<string, unknown>,
     private pause = 2_000,
-    /** Opens an app: behind the other windows, unless the user asked for it. */
-    private launch: (app: string, front: boolean) => boolean = (app, front) => Bun.spawnSync(["/usr/bin/open", ...(front ? [] : ["-g"]), app], { stdout: "ignore", stderr: "ignore" }).exitCode === 0,
+    /** Opens an app, by its path or bundle id: behind the other windows, unless the user asked for it. */
+    private launch: (app: string, front: boolean) => boolean = (app, front) => Bun.spawnSync(["/usr/bin/open", ...(front ? [] : ["-g"]), ...(app.startsWith("/") ? [] : ["-b"]), app], { stdout: "ignore", stderr: "ignore" }).exitCode === 0,
     /** Of two accounts the one that is not the first: it stands in front of its chats' ids (wechat/accounts.ts). */
     readonly account = "") {
     this.pin = account;
@@ -127,6 +127,8 @@ export class WechatApi implements DeskApi {
   }
   /** Which account wechat-use is told to work in. "" while there is only one. */
   pin: string;
+  /** The bundle id of its copy of WeChat, unless that is the first copy. */
+  copy = "";
   private run: CliRun = async (args) => {
     const first = aside.getStore() !== true;
     if (first) this.using++;
@@ -174,6 +176,9 @@ export class WechatApi implements DeskApi {
   }
   /** Opens that WeChat, never the user's main one, and not while wechat-use keeps it closed. */
   async open(front = false): Promise<boolean> {
+    // wechat-use tells the path of the first copy only.
+    if (this.copy) return !maintenance() && this.launch(this.copy, front);
+    if (this.account) return false;
     const r = json(await this.run(["clone", "status", "--json"])), managed = r.ok && isObject(r.value) ? r.value.managed : undefined;
     const app = isObject(managed) ? managed.app_path : undefined;
     return typeof app === "string" && /^\/.+\.app\/?$/.test(app) && !maintenance() && this.launch(app, front);
@@ -534,9 +539,13 @@ export class WechatDesk extends Desk {
   /** There are two accounts, or one again: which this one is, and what the user calls it. */
   named(list: readonly Account[], first?: Account): void {
     const me = this.acct ? list.find((a) => a.id === this.acct) ?? { id: this.acct, alias: "" } : first;
-    if (!this.acct) this.api.pin = first?.id ?? "";
-    this.label = me ? title(me) : "";
+    if (!this.acct) {
+      this.api.pin = first?.id ?? "";
+      if ((this.get<string | null>(FIRST) ?? "") !== this.api.pin) this.set(FIRST, this.api.pin || null);
+    }
+    this.label = me && (this.acct || list.length > 1) ? title(me) : "";
     this.bundle = list.find(a => a.id === me?.id)?.bundle ?? (this.acct ? undefined : ORIGINAL);
+    this.api.copy = this.bundle === undefined || this.bundle === ORIGINAL ? "" : this.bundle;
   }
   bundle: string | undefined = ORIGINAL;
   front = frontBundle;
@@ -748,9 +757,8 @@ export function wechatDesks(later = false, env: NodeJS.ProcessEnv = process.env)
   if (bin === null) return [];
   const one = new WechatDesk(new WechatApi(bin));
   if (later) return [one];
-  let list: Account[] = [];
-  try { list = signedIn(invoke(bin, ["accounts", "--json"], undefined, undefined, undefined, LOOK_MS)); } catch { /* looked at again while it runs */ }
-  if (list.length < 2) { one.bundle = list[0]?.bundle ?? ORIGINAL; return [one]; }
+  let list: Account[];
+  try { list = toName(invoke(bin, ["accounts", "--json"], undefined, undefined, undefined, LOOK_MS)); } catch { return [one]; } // looked at again while it runs
   const first = firstOf(list, one.plan()?.owner);
   one.named(list, first);
   return [one, ...beside(one, list, first, bin)];
