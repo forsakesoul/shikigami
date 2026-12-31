@@ -148,6 +148,8 @@ func TestIslandHasWhatWasLeft(t *testing.T) {
 // Every display has the mark, and a card comes up only where the user works.
 func TestIslandOnTwoDisplays(t *testing.T) {
 	b := openIsland(t, demo.Normal, "zh-Hans")
+	b.alter(func(s *desk.Snapshot) { n := *s.Notify; n.Steady = false; s.Notify = &n })
+	b.settle()
 	side := b.x.Another()
 	aside := true
 	side.Where = func() Setting { return Setting{Aside: aside} }

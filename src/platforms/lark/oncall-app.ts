@@ -96,6 +96,7 @@ import { spent } from "../../ai-use.ts";
 import { smallOf } from "../../confined.ts";
 import { LEVELS, levelOf, setLevel } from "../../triage.ts";
 import { Notices } from "./oncall-notices.ts";
+import { pulseOf } from "./oncall-pulse.ts";
 import { atMac, locked } from "../../presence.ts";
 import { ONCALL } from "../../things.ts";
 
@@ -1903,6 +1904,10 @@ export class AppSession {
     this.read = { status: new Map(), rooms: new Map() };
     try { return this.snapshot(); } finally { this.read = undefined; }
   }
+  private pulse(): object {
+    const p = pulseOf(this.desks.filter(this.shows), this.deps.now(), (d, chat) => this.names.get(chat) || this.nameOf(d, chat), (d) => this.roomsOf(d));
+    return { ...p, replied: p.replied.map((x) => ({ ...x, at: iso(x.at) })), busy: this.live.filter((l) => l.busy).length };
+  }
   private snapshot() {
     const lark = this.desk, fault = this.fault();
     if (fault === "setup") return { version, fault };
@@ -1933,6 +1938,7 @@ export class AppSession {
       ...this.leave(), ...(this.withPeople ? { handover: handoverView(this.desk, this.deps.now()) } : {}), decide: s.asking.map((x) => ({ ...x, at: iso(x.at) })), waiting: this.waiting(k?.tags.people ?? []),
       suggested: this.deciders().flatMap((d) => wishes(d, this.deps.now()).map((x) => ({ ...this.decides(d, x), from: this.sessionName(x.by) }))),
       ...(this.withPeople && this.notices ? { notify: this.notices.view() } : {}),
+      ...(this.withPeople ? { pulse: this.pulse() } : {}),
       ...(this.withPeople ? { blocked: this.blocked.map((b) => ({ id: b.id, name: b.title, text: b.text, at: iso(b.at) })), awaits: unasked(this.desk, this.awaits).map((a) => ({ id: a.id, name: a.title, text: a.text, at: iso(a.at) })), board: this.board() } : {}),
       ...(this.withPeople && this.ai() ? { ai: this.ai() } : {}), ...(this.withPeople && this.deps.backup ? { backup: this.deps.backup.view(this.locale ?? localeOf(lark.get("locale"))) } : {}), ...(this.withPeople ? { voice: this.voice() } : {}), ...(this.withPeople && this.deps.tools ? { tools: this.deps.tools.view(this.locale ?? localeOf(lark.get("locale"))) } : {}), ...(this.withPeople && this.deps.extras ? { extras: this.deps.extras.view(this.lang()) } : {}),
       ...(marks ? { marks: { on: marks.on } } : {}), ...(this.withPeople ? { update: updateView(version, this.locale ?? localeOf(lark.get("locale"))) } : {}),
