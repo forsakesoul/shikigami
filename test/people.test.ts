@@ -129,10 +129,10 @@ test("family is never put on a card for work, and a name that several have is no
 test("the user can move an account, but nothing into work", () => {
   expect(circleOf(desk, dy.key)).toBe("fans");
   link(desk, lark, dy, "said", now);
-  people.move(dy.key, "life");
+  people.move([dy.key], "life");
   expect(circleOf(desk, dy.key)).toBe("life");
-  expect(() => people.move(dy.key, "work")).toThrow();
-  expect(() => people.move(GU, "life")).toThrow();
+  expect(() => people.move([dy.key], "work")).toThrow();
+  expect(() => people.move([GU], "life")).toThrow();
 });
 test("a social account goes with the person's other accounts, and makes nobody a fan", () => {
   const dc = { app: "discord" as const, key: "discord:@gu", name: "gu" }, mum = { app: "wechat" as const, key: "wechat:wx_mum", name: "林秋" };
@@ -151,7 +151,7 @@ test("a social account goes with the person's other accounts, and makes nobody a
   setLeave(desk, GU, "顾言", { from: "2026-12-28", to: "2026-12-30" }, "", now);
   const told = () => restingBeside(desk, "wechat", { chat: "wx_mum", peer: "wx_mum" }, new Set(), "顾言在吗", now);
   expect(told()).toBe("");
-  people.move(dc.key, "life");
+  people.move([dc.key], "life");
   expect(told()).toBe("");
 });
 test("tags of the user still count on the work side", () => {

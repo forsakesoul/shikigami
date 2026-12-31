@@ -71,6 +71,15 @@ const dayText = (ms: number): string => { const d = new Date(ms); return [d.getF
 const of = (desk: Desk): Friends => desk.get<Friends | null>("friends") ?? { list: [] };
 export const friends = (desk: Desk): Friend[] => of(desk).list;
 export const friend = (desk: Desk, key: string): Friend | undefined => friends(desk).find((f) => f.key === key);
+/** Read again as before, after the user took back that they did not want it. */
+export function refriend(desk: Desk, f: Friend): void { const s = of(desk); if (!s.list.some((x) => x.key === f.key)) desk.set("friends", { ...s, list: [...s.list, f] } satisfies Friends); }
+/** What the AI reads now in this app is not wanted any more. */
+export function stopFriend(desk: Desk, app: AppName): void {
+  const s = of(desk);
+  if (!s.run || appOf(s.run.key) !== app) return;
+  try { desk.agent("cancel", s.run.id); } catch { /* over already */ }
+  desk.set("friends", { ...s, run: undefined } satisfies Friends);
+}
 /** Whose chat the AI reads now. */
 export const readNow = (desk: Desk): Friend | undefined => { const s = of(desk); return s.run && s.list.find((f) => f.key === s.run!.key); };
 /** Why nobody is read now, while somebody is to be. */

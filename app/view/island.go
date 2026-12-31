@@ -84,6 +84,7 @@ type matter struct {
 	key     string
 	ask     desk.Ask
 	halted  desk.Halted
+	awaits  bool // halted ended its turn by itself, and needs the user
 	stopped bool
 }
 
@@ -96,6 +97,9 @@ type memory struct {
 	forced  map[string]bool
 	last    time.Time
 	times   int
+	began   time.Time
+
+	news
 }
 
 // Island is what the window of the island shows. Each display has one: all have
@@ -122,16 +126,26 @@ type Island struct {
 	trial *ui.Signal[desk.Notice]
 	done  *ui.Signal[bool]
 
-	over bool
-	end  func()
+	// beat moves the dots while an answer is written.
+	beat *ui.Signal[int]
+	// today: the user looks at the numbers of the day although something waits.
+	today *ui.Signal[bool]
+
+	over  bool
+	first bool // the one that keeps the news for all
+	end   func()
 }
 
 func NewIsland(m *Model) *Island {
-	return newIsland(m, &memory{stopped: ui.NewSignal(false), seen: map[string]bool{}, forced: map[string]bool{}})
+	return newIsland(m, &memory{began: time.Now(), news: newNews(), stopped: ui.NewSignal(false), seen: map[string]bool{}, forced: map[string]bool{}})
 }
 
 // Another is the island of one more display.
-func (x *Island) Another() *Island { return newIsland(x.m, x.memory) }
+func (x *Island) Another() *Island {
+	y := newIsland(x.m, x.memory)
+	y.first = false
+	return y
+}
 
 func newIsland(m *Model, all *memory) *Island {
 	return &Island{
@@ -139,6 +153,7 @@ func newIsland(m *Model, all *memory) *Island {
 		set: ui.NewSignal(Setting{}), stage: ui.NewSignal(away), at: ui.NewSignal(""), tall: ui.NewSignal[float32](0),
 		sure: ui.NewSignal[*desk.Question](nil), busy: ui.NewSignal(false), wrong: ui.NewSignal(""),
 		trial: ui.NewSignal(desk.Notice{}), done: ui.NewSignal(false),
+		beat: ui.NewSignal(0), today: ui.NewSignal(false), first: true,
 	}
 }
 
@@ -168,6 +183,9 @@ func (x *Island) matters() (out []matter) {
 			continue
 		}
 		out = append(out, matter{key: "ask:" + a.ID, ask: a})
+	}
+	for _, b := range m.snap.Get().Awaits {
+		out = append(out, matter{key: "awaits:" + b.ID + b.Text, halted: b, awaits: true})
 	}
 	return out
 }
@@ -279,19 +297,25 @@ func (x *Island) look() {
 		return
 	}
 	list := x.now()
-	if len(list) > 0 {
+	if len(list) > 0 || ui.Untrack(x.steady) {
 		x.place()
 	}
 	here := map[string]bool{}
 	var fresh []string
 	for _, y := range list {
 		here[y.key] = true
+		if y.awaits && y.halted.At.Before(x.began) {
+			x.seen[y.key] = true // it came up before the app was started anew
+		}
 		if !x.seen[y.key] {
 			fresh = append(fresh, y.key)
 		}
 	}
 	for _, kept := range []map[string]bool{x.seen, x.forced} {
 		for k := range kept {
+			if strings.HasPrefix(k, "awaits:") {
+				continue // the same words are news once, also when it worked in between
+			}
 			// A notification may come before the request that it is about.
 			if !here[k] && (x.seen[k] || !strings.HasPrefix(k, "ask:")) {
 				delete(kept, k)
@@ -329,7 +353,7 @@ func (x *Island) look() {
 
 // settle goes to the mark or away, unless a card is up.
 func (x *Island) settle() {
-	if x.stage.Peek() >= peek && x.Can() && (len(x.now()) > 0 || x.trial.Peek().ID != "") {
+	if x.stage.Peek() >= peek && x.Can() && (len(x.now()) > 0 || x.trial.Peek().ID != "" || x.stage.Peek() == full && ui.Untrack(x.steady)) {
 		return
 	}
 	x.rest()
@@ -345,8 +369,9 @@ func (x *Island) rest() {
 	x.wrong.Set("")
 	x.trial.Set(desk.Notice{})
 	x.done.Set(false)
+	x.today.Set(false)
 	n := x.set.Peek()
-	if n.Hidden || n.hush() && !n.notched() || len(x.now()) == 0 {
+	if n.Hidden || n.hush() && !n.notched() || len(x.now()) == 0 && (n.Film || !ui.Untrack(x.steady)) {
 		x.stage.Set(away)
 		return
 	}
@@ -377,7 +402,11 @@ func (x *Island) hover(in bool) {
 	x.over = in
 	switch {
 	case in && x.stage.Peek() == mark:
-		x.after(restFor, func() {
+		d := restFor
+		if len(x.now()) == 0 {
+			d = calmRest
+		}
+		x.after(d, func() {
 			if x.over && x.Can() {
 				x.times = max(x.times, 1) // they know of it
 				x.show(full)
@@ -415,6 +444,9 @@ func (x *Island) watch() {
 func (x *Island) remind() {
 	if x.stage.Peek() != mark || !x.Can() || x.set.Peek().Aside || x.set.Peek().Idle || x.quiet() || x.times >= len(again) {
 		return
+	}
+	if !slices.ContainsFunc(x.now(), func(y matter) bool { return !y.awaits }) {
+		return // what a session said is told once
 	}
 	if x.time().Sub(x.last) >= again[x.times] {
 		x.times++
@@ -502,13 +534,23 @@ func (x *Island) size() (w, h float32) {
 	case st == away:
 		return 40, 0
 	case st == mark && n.notched():
-		return n.Notch[0] + 2*wing, n.Notch[1]
-	case st == mark && n.Slim:
+		return n.Notch[0] + 2*x.wing(), n.Notch[1]
+	case st == mark && x.strip():
 		return 56, 5
+	case st == mark && x.sign() == "replied":
+		return textWidth(x.m.T.Island.Replied) + textWidth(x.toldText()) + 56, 22
 	case st == mark:
 		return 60, 22
 	}
-	return cardWidth, max(x.tall.Get(), x.head())
+	return x.wide(), max(x.tall.Get(), x.head())
+}
+
+// wide is the width of the card: small while nothing waits.
+func (x *Island) wide() float32 {
+	if x.calm() {
+		return calmWidth
+	}
+	return cardWidth
 }
 
 // head is the height of a card's first line, which is beside the notch.
@@ -518,6 +560,9 @@ func (x *Island) head() float32 { return max(x.set.Get().Notch[1], 36) }
 // menu bar alone.
 func (x *Island) drop() float32 {
 	if n := x.set.Get(); x.stage.Get() == mark && !n.notched() && !n.Slim {
+		if x.strip() {
+			return n.Bar
+		}
 		if x.frosted() {
 			return n.Bar + 3
 		}
@@ -530,7 +575,7 @@ func (x *Island) drop() float32 {
 // The menu bar's own color cannot be had without the right to record the screen.
 func (x *Island) frosted() bool {
 	n := x.set.Get()
-	return x.stage.Get() == mark && !n.notched() && !n.Slim && x.c.NativeGlassSupported()
+	return x.stage.Get() == mark && !n.notched() && !x.strip() && x.c.NativeGlassSupported()
 }
 
 // parts is where the mouse meets it.
@@ -553,12 +598,14 @@ func (x *Island) View() {
 	x.c.Root().Style(s.Background(s.Transparent))
 	ui.DynamicOn(x.m.spoken.Get, func(string) { x.body() })
 	ui.WatchFunc(x.matters, func(_, _ []matter) { x.look() }, nil)
+	ui.Watch(x.steady, func(_, _ bool) { x.look() })
+	x.pulses()
 	// What is on the screen tells nobody when it changes. It only matters
 	// while something waits.
 	var tick func()
 	tick = func() {
 		x.watch()
-		if x.stage.Peek() != away || len(x.now()) > 0 {
+		if x.stage.Peek() != away || len(x.now()) > 0 || ui.Untrack(x.steady) {
 			x.look()
 			x.remind()
 		}
@@ -620,7 +667,7 @@ func (x *Island) body() {
 				ui.Show(func() bool { return x.stage.Get() >= peek }, func() {
 					var in ui.Element
 					// In the middle while the island grows to both sides.
-					ui.Column().Ref(&in).Style(s.Position(s.Absolute), s.Top(0), s.Left(s.Percent(50)), s.Margin(0, 0, 0, -cardWidth/2), s.Width(cardWidth), comes).Children(x.card)
+					ui.Column().Ref(&in).Style(s.Position(s.Absolute), s.Top(0), s.Left(s.Percent(50)), s.Dynamic(func() s.Attr { w := x.wide(); return s.Of(s.Width(w), s.Margin(0, 0, 0, -w/2)) }), comes).Children(x.card)
 					size := in.Size()
 					ui.Watch(func() float32 { return size.Get().Height }, func(v, _ float32) {
 						if v > 0 {
@@ -629,43 +676,6 @@ func (x *Island) body() {
 					})
 				})
 			})
-		})
-	})
-}
-
-// mark is what stays: the fox and how many wait.
-func (x *Island) mark() {
-	b := ui.ButtonBase().Label(func() string { return x.m.T.Island.Wait(len(x.matters())) }).OnClick(func() { x.show(full) })
-	b.Style(s.Position(s.Absolute), s.Insets(0), s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.Center), s.Gap(6), comes).TabStop(false).Children(func() {
-		fox := func() { ui.Image(icons.Fox).Style(s.Width(16), s.Height(16)) }
-		count := func() {
-			ui.Text(func() string { return itoa(len(x.matters())) }).Style(s.FontSize(12), s.FontWeight(s.Semibold), digits, s.Dynamic(func() s.Attr {
-				if x.frosted() {
-					return s.TextColor(s.Palette.Warning)
-				}
-				return s.TextColor(amber)
-			}))
-		}
-		ui.DynamicOn(func() [2]bool { n := x.set.Get(); return [2]bool{n.notched(), n.Slim} }, func(is [2]bool) {
-			switch {
-			case is[0]:
-				side := func(fn func()) {
-					ui.Box().Style(s.Width(wing), s.Align(s.Center), s.Justify(s.Center)).Children(fn)
-				}
-				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
-					side(fox)
-					ui.Spacer()
-					side(count)
-				})
-			case is[1]:
-				ui.Box().Style(s.Width(36), s.Height(3), s.Radius(2), s.Background(amber))
-			case x.c.NativeGlassSupported():
-				ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(11), s.Align(s.Center), s.Justify(s.Center), s.Gap(6)).
-					NativeGlass(ui.NativeGlassSpec{}).Children(func() { fox(); count() })
-			default:
-				fox()
-				count()
-			}
 		})
 	})
 }
@@ -691,7 +701,13 @@ func (x *Island) card() {
 				})
 				return
 			}
-			x.waiting()
+			ui.DynamicOn(func() bool { return !x.calm() }, func(some bool) {
+				if some {
+					x.waiting()
+					return
+				}
+				x.calmCard()
+			})
 		})
 	})
 }
@@ -722,7 +738,7 @@ func (x *Island) waiting() {
 				case y.stopped:
 					x.stoppedCard()
 				case y.halted.ID != "":
-					x.haltedCard(y.halted)
+					x.haltedCard(y.halted, y.awaits)
 				case y.ask.ID != "":
 					x.askCard(y.ask)
 				}
@@ -732,6 +748,11 @@ func (x *Island) waiting() {
 			})
 		})
 		ui.Show(func() bool { return len(x.matters()) > 1 && x.sure.Get() == nil }, x.others)
+		ui.Show(func() bool { return x.stage.Get() == full && x.sure.Get() == nil && x.m.snap.Get().Pulse != nil }, func() {
+			ui.Row().Style(s.Justify(s.Center), s.Margin(-4, 0, -8, 0)).Children(func() {
+				button(x.m.T.Island.SeeToday, nil, bare, func() { x.today.Set(true) })
+			})
+		})
 	})
 }
 
@@ -846,13 +867,17 @@ func (x *Island) stoppedCard() {
 	})
 }
 
-func (x *Island) haltedCard(b desk.Halted) {
+func (x *Island) haltedCard(b desk.Halted, awaits bool) {
 	t := x.m.T
-	x.top(icons.Hand, toneWait, b.Name, t.Island.Halted, b.At, nil)
-	said(func() { ui.Text(b.Text).Style(normal, s.MaxLines(6)) })
+	icon, what, lines, there := icons.Hand, t.Island.Halted, 6, t.Island.Go
+	if awaits {
+		icon, what, lines, there = icons.SquareTerminal, t.Island.Awaits, 2, t.GoTo
+	}
+	x.top(icon, toneWait, b.Name, what, b.At, nil)
+	said(func() { ui.Text(b.Text).Style(normal, s.MaxLines(lines)) })
 	buttons(func() {
 		// Only their own word in that tab lets it go on.
-		big(t.Island.Go, primary, func() { x.act(desk.Action{Do: desk.Open, ID: b.ID, Name: b.Name}, x.rest) })
+		big(there, primary, func() { x.act(desk.Action{Do: desk.Open, ID: b.ID, Name: b.Name}, x.rest) })
 	})
 }
 

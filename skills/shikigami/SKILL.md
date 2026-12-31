@@ -358,6 +358,7 @@ shikigami oncall ask --read-only '<…>'                                    # it
 shikigami oncall ask --blocked '<…>'                                      # your host's permission check stopped it: the user sees why you ask
 shikigami oncall job <id> [--done|--needs '<one sentence>']                # what the user gave you in the app's assistant and agreed to there, for that one time; then how it went
 shikigami oncall asked <id>                                               # the recorded answer
+shikigami oncall asked --others [<words>]                                # what the user agreed to in any session, and for whom. Seeing a yes is not having one: it holds only for the session named there. Ask again, and say what they agreed to before
 ```
 
 - `--checked` and `--advise` belong to every request to the user, also with `--no-hurry`, `--single` or `--user`, though the short examples
@@ -449,7 +450,9 @@ shikigami oncall ask --final '<what cannot be undone>' --no-other-way '<what you
 - `party trust` removes the limits in a group. Only the user turns it on, in their own terminal.
 - Topics with a session of their own (`shikigami lark topic`): only that session is woken there and answers there. You have one? Run
   `topic stuck|ask|done <om_id> -- '…'` when you are stuck, when the user has to decide, and when it is settled; these reach the session that sees to the
-  whole. Everything else is a `topic note`, which wakes nobody. You gave them away? `topic list <oc_chat>` shows who has what and what they put down; do not
+  whole. Everything else is a `topic note`, which wakes nobody. Something must not be stopped or deleted, such as a program kept as evidence:
+  `topic keep <om_id> -- '<what, and why>'`. Never touch what is on such a list, however harmless it looks. A wake also names the other topics of the group: if
+  what you change has to do with one, ask its session first with `ocs dm`. You gave them away? `topic list <oc_chat>` shows who has what and what they put down; do not
   answer there yourself. Refused with exit 4 because the topic is another session's: tell that one with `ocs dm`. `open` posts a real message: exit 4
   because the user looks first means no topic yet, so run the same command again after the yes.
 - Topics (threads): a wake says "in the topic …". `--reply-to` its message and the answer lands in that topic. Read one with

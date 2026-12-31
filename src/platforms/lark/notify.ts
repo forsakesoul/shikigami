@@ -28,8 +28,8 @@ export type Notice = {
 };
 /** island: at the top of the screen for as long as it waits, for what cannot go on without the user. */
 export type How = "island" | "banner" | "list" | "off";
-export type Choice = Record<Tier, How> & { /** Away from the Mac, requests and faults go to Lark. */ lark: boolean; /** Quiet from this hour to that one; the same twice is never. */ from: number; to: number };
-const USUAL: Choice = { decide: "island", fault: "island", fyi: "list", lark: true, from: 23, to: 8 };
+export type Choice = Record<Tier, How> & { /** The island stays also while nothing waits. */ steady: boolean; /** Away from the Mac, requests and faults go to Lark. */ lark: boolean; /** Quiet from this hour to that one; the same twice is never. */ from: number; to: number };
+const USUAL: Choice = { decide: "island", fault: "island", fyi: "list", steady: true, lark: true, from: 23, to: 8 };
 export const choice = (desk: Desk): Choice => { const c = { ...USUAL, ...desk.get<Partial<Choice> | null>("notify") }; return desk.plan() ? c : { ...c, lark: false }; };
 /** Away from the Mac, does what cannot wait go to a chat? Without Lark that is the user's own chat in another app (own-chat.ts). */
 export const awayOn = (desk: Desk): boolean => desk.get<Partial<Choice> | null>("notify")?.lark !== false;
@@ -37,7 +37,7 @@ export const awayOn = (desk: Desk): boolean => desk.get<Partial<Choice> | null>(
 export function choose(desk: Desk, what: string, value: string): boolean {
   const hour = /^(?:1?\d|2[0-3])$/.test(value) ? Number(value) : undefined;
   const next = (what === "decide" || what === "fault" || what === "fyi") && (value === "banner" || value === "list" || value === "off" || (value === "island" && what !== "fyi")) ? value
-    : what === "lark" && (value === "on" || value === "off") ? value === "on" : what === "from" || what === "to" ? hour : undefined;
+    : (what === "lark" || what === "steady") && (value === "on" || value === "off") ? value === "on" : what === "from" || what === "to" ? hour : undefined;
   if (next === undefined) return false;
   desk.set("notify", { ...desk.get<object | null>("notify"), [what]: next });
   return true;

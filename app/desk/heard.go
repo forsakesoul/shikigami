@@ -1,6 +1,9 @@
 package desk
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // Heard is somebody the user only hears about: others pass on what they said.
 type Heard struct {
@@ -10,6 +13,22 @@ type Heard struct {
 	Via   []Passer
 	Last  time.Time
 	Words []Hearsay
+}
+
+// UnmarshalJSON is as that of Side.
+func (x *Heard) UnmarshalJSON(b []byte) error {
+	type plain Heard
+	var y struct {
+		plain
+		Unsorted bool
+	}
+	if err := json.Unmarshal(b, &y); err != nil {
+		return err
+	}
+	if *x = Heard(y.plain); y.Unsorted {
+		x.Circle = Unsorted
+	}
+	return nil
 }
 
 type Passer struct{ Key, Name string }

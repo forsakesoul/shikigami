@@ -632,6 +632,8 @@ type Snapshot struct {
 	Extras *Extras
 	// Notify is nil when shikigami is too old to say, and on a phone.
 	Notify *Notify
+	// Pulse is nil when shikigami is too old to say, and on a phone.
+	Pulse *Pulse
 	// Net is nil when shikigami is too old to say.
 	Net *Net `json:"people"`
 	// AI is nil when shikigami is too old to say, and on a phone.

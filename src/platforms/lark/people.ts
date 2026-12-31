@@ -31,12 +31,18 @@ export const social = (app: AppName): boolean => ["douyin", "xiaohongshu", "weib
  *  person, with work before private life, so that nothing of a colleague gets into private chats. Alone, one on Douyin is a
  *  fan's: they are known from their comments. */
 export function circleOf(desk: Store, k: string, all?: readonly Person[]): Circle {
-  const moved = desk.get<Record<string, Circle> | null>("circles") ?? {}, own = moved[k] ?? HOME[appOf(k)];
+  const moved = Object.fromEntries(Object.entries(desk.get<Record<string, Circle | "none"> | null>("circles") ?? {}).map(([who, c]) => [who, c === "none" ? "life" as const : c])), own = moved[k] ?? HOME[appOf(k)];
   if (moved[k] || !social(appOf(k))) return own;
   const rest = (personOf(all ?? persons(desk.db), k)?.accounts ?? []).filter((a) => !social(a.app)).map((a) => moved[a.key] ?? HOME[a.app]);
   return rest.includes("work") ? "work" : rest.includes("life") ? "life" : own;
 }
-export function move(desk: Store, k: string, to: Circle): void { desk.set("circles", { ...(desk.get<Record<string, Circle> | null>("circles") ?? {}), [k]: to }); }
+/** none: the user took them out of private life again. Nobody at work gets to know more for it. */
+export function move(desk: Store, k: string, to: Circle | "none"): void { desk.set("circles", { ...(desk.get<Record<string, Circle | "none"> | null>("circles") ?? {}), [k]: to }); }
+
+/** The chat apps whose people the user does not want to see: they are on no page about people, and no chat there is read to know them. What was noted stays. */
+export const HIDDEN = "people-hidden";
+export const hiddenApps = (desk: Store): AppName[] => desk.get<AppName[] | null>(HIDDEN) ?? [];
+export const hiddenApp = (desk: Store, app: AppName): boolean => hiddenApps(desk).includes(app);
 
 export const persons = (db: Database): Person[] => (db.query("select v from local where k glob 'person:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Person);
 export const personOf = (all: readonly Person[], k: string): Person | undefined => all.find((p) => p.accounts.some((a) => a.key === k));
@@ -115,7 +121,7 @@ export function setApart(desk: Store, k: string, name: string, what: ApartWhat, 
 }
 
 /** Who was in the chats that were read: directly, or only among others. */
-export interface Met { who: string; name: string; chats: string[]; direct: boolean; last: number; /** Beside Lark: the names of those groups. */ groups?: Record<string, string>; /** There, on which of the last days the user wrote to them directly. */ days?: string[]; /** The user does not want them noted. */ no?: true }
+export interface Met { who: string; name: string; chats: string[]; direct: boolean; last: number; /** Beside Lark: the names of those groups. */ groups?: Record<string, string>; /** There, on which of the last days the user wrote to them directly. */ days?: string[]; /** And on which they talked with each other in a group. */ among?: string[]; /** The user does not want them noted. */ no?: true }
 /** When the user had everything forgotten: nothing from before is read out of a group again. */
 export const FORGOT = "forgot";
 export function meeting(desk: Store, people: { who: string; name: string }[], chat: string, at: number): void {
@@ -126,19 +132,20 @@ export function meeting(desk: Store, people: { who: string; name: string }[], ch
   }
 }
 /** Those who talk with the user in a group beside Lark (groups.ts). */
-export function metBeside(desk: Store, chat: string, name: string, people: { who: string; name: string; last: number }[]): void {
+export function metBeside(desk: Store, chat: string, name: string, people: { who: string; name: string; last: number; days?: readonly string[] }[]): void {
   for (const p of people) {
     const old = desk.get<Met | null>("met:" + p.who);
     if (old?.no) continue;
     const chats = [...new Set([...(old?.chats ?? []), chat])].slice(-20);
-    desk.set("met:" + p.who, { who: p.who, name: p.name, chats, direct: old?.direct === true, last: Math.max(old?.last ?? 0, p.last), groups: Object.fromEntries(chats.filter((c) => c === chat || old?.groups?.[c] !== undefined).map((c) => [c, c === chat ? name : old?.groups?.[c] ?? ""])), ...(old?.days ? { days: old.days } : {}) } satisfies Met);
+    desk.set("met:" + p.who, { who: p.who, name: p.name, chats, direct: old?.direct === true, last: Math.max(old?.last ?? 0, p.last), groups: Object.fromEntries(chats.filter((c) => c === chat || old?.groups?.[c] !== undefined).map((c) => [c, c === chat ? name : old?.groups?.[c] ?? ""])), ...(old?.days ? { days: old.days } : {}), among: ninety(old?.among, p.days) } satisfies Met);
   }
 }
+const ninety = (a: readonly string[] = [], b: readonly string[] = []): string[] => [...new Set([...a, ...b])].sort().slice(-90);
 /** Somebody the user talks with in a direct chat beside Lark. */
 export function metDirect(desk: Store, p: { who: string; name: string; last: number; days?: readonly string[] }, chat: string): void {
   const old = desk.get<Met | null>("met:" + p.who);
   if (old?.no) return;
-  desk.set("met:" + p.who, { who: p.who, name: p.name, chats: [...new Set([...(old?.chats ?? []), chat])].slice(-20), direct: true, last: Math.max(old?.last ?? 0, p.last), groups: old?.groups ?? {}, days: [...new Set([...(old?.days ?? []), ...(p.days ?? [])])].sort().slice(-90) } satisfies Met);
+  desk.set("met:" + p.who, { who: p.who, name: p.name, chats: [...new Set([...(old?.chats ?? []), chat])].slice(-20), direct: true, last: Math.max(old?.last ?? 0, p.last), groups: old?.groups ?? {}, days: ninety(old?.days, p.days), ...(old?.among ? { among: old.among } : {}) } satisfies Met);
 }
 /** It turned out that only sessions wrote to them in that chat. */
 export function notMet(desk: Store, who: string, chat: string): void {

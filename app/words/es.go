@@ -84,7 +84,7 @@ var es = Text{
 	Leaves:    leaveEs,
 	Seek:      seekEs,
 	Calendars: calendarsEs,
-	Away:      awayEs, Handover: handoverEs, Decide: decideEs, Waits: waitsEs, Talks: talksEs, Prons: pronEs,
+	Away:      awayEs, Handover: handoverEs, Decide: decideEs, Waits: waitsEs, Talks: talksEs, Prons: pronEs, Hide: hideEs,
 	Heard: heardEs,
 	Stuck: stuckEs,
 	Calm:  calmEs, WxNews: weChatEs, Folder: folderEs, Island: islandEs,

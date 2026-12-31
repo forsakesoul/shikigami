@@ -54,6 +54,8 @@ import { joining } from "../oncall-join.ts";
 import { answer, connected, connectHelp, elsewhere, idleText, othersStatus, switchCommand, switchOf } from "../oncall-any.ts";
 import { followMoved } from "./moved.ts";
 import { ownTerminal } from "./own-terminal.ts";
+import { keptFor } from "../../things.ts";
+import { readState } from "../../wake.ts";
 import { askOcs } from "../../wake-cli.ts";
 import { lastWord } from "./unpause.ts";
 import { larkCliPath } from "./chat.ts";
@@ -422,7 +424,8 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     const left = [...rest], value = (flag: string) => { const i = left.indexOf(flag); return i < 0 ? undefined : (left.splice(i, 2)[1] ?? ""); };
     const undo = value("--undo"), under = value("--under");
     if (left.length !== 1 || !session) throw Error("act '<what you do now, and why>' --undo '<how to take it back>' [--under <id>]");
-    const m = noteStep(desk, session(), left[0]!, undo ?? "", under);
+    const m = noteStep(desk, session(), left[0]!, undo ?? "", under), kept = keptFor(readState(process.env), session());
+    if (kept.length > 0) console.log("In the groups where you have a topic, these must not be stopped, changed or deleted. If this touches one, do not do it and ask there first (shikigami lark topic list):\n" + kept.map((k) => "- " + k.text + " (topic \"" + k.title + "\")").join("\n"));
     if (m.id === FREE) return console.log("Noted; the user reads it. They let every session do what can be undone, production included. Go ahead if your undo brings everything back. If it deletes data, spends money, revokes or replaces a key in use, or cannot be undone in another way: do not, use oncall ask --final. Close access that you open once the work is done. Values of secrets never go into chats, logs or notes. The project's own release rules and the checks of your host still hold.");
     return console.log("Noted under " + m.id + ", until " + new Date(m.until).toLocaleString("sv-SE") + ". Go ahead if this is inside the scope below, can be undone, and does not delete data, spend, give access, read or change secrets, or affect normal users. Otherwise do not: oncall ask --single. It lifts no check of your host.\n" + m.text);
   }

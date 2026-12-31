@@ -100,6 +100,8 @@ func (m *Model) goesOn(r desk.Reading) string {
 func (m *Model) whyOff(r desk.Reading) string {
 	l := m.T.Learn
 	switch r.Why {
+	case "hidden":
+		return m.T.Hide.Why
 	case "never":
 		return l.Never
 	case "closed":

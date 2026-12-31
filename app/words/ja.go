@@ -79,7 +79,7 @@ var ja = Text{
 	Leaves:    leaveJa,
 	Seek:      seekJa,
 	Calendars: calendarsJa,
-	Away:      awayJa, Handover: handoverJa, Decide: decideJa, Waits: waitsJa, Talks: talksJa, Prons: pronJa,
+	Away:      awayJa, Handover: handoverJa, Decide: decideJa, Waits: waitsJa, Talks: talksJa, Prons: pronJa, Hide: hideJa,
 	Heard: heardJa,
 	Stuck: stuckJa,
 	Calm:  calmJa, WxNews: weChatJa, Folder: folderJa, Island: islandJa,

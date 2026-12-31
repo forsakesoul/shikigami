@@ -6,7 +6,7 @@ import { larkTime, type LarkMessage } from "./chat.ts";
 import { friends, type FriendReader } from "./friends.ts";
 import { learning } from "./know.ts";
 import type { Desk } from "./oncall.ts";
-import { APPS, appOf, HOME, social, type AppName } from "./people.ts";
+import { APPS, appOf, hiddenApp, HOME, social, type AppName } from "./people.ts";
 import { readSent, type SentLog } from "./sent-log.ts";
 import { readsAsAi } from "./style.ts";
 import { messageTime } from "../../wake.ts";
@@ -36,7 +36,7 @@ function typed(m: Own, log: SentLog): boolean {
 /** One step of the count: a part of the last 90 days, or once a day what is new. True: something changed. */
 export async function countTalk(desk: Desk, now = Date.now(), env: NodeJS.ProcessEnv = process.env): Promise<boolean> {
   const owner = desk.plan()?.owner;
-  if (!owner || !learning(desk).on || (desk.get("paused") ?? null) !== null) return false;
+  if (!owner || !learning(desk).on || hiddenApp(desk, "lark") || (desk.get("paused") ?? null) !== null) return false;
   let t = stored(desk);
   if (!t) {
     t = { id: randomUUID(), owner, upTo: now, left: [], whole: false, at: now, people: {} };

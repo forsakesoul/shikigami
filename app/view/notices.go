@@ -64,6 +64,13 @@ func (m *Model) noticeSection() {
 			kind("decide", t.Decide, t.DecideSub, func(n desk.Notify) desk.How { return n.Decide })
 			kind("fault", t.Fault, t.FaultSub, func(n desk.Notify) desk.How { return n.Fault })
 			kind("fyi", t.FYI, t.FYISub, func(n desk.Notify) desk.How { return n.FYI })
+			// A shikigami that does not know it tells nothing of the day either.
+			ui.Show(func() bool { return !m.NoIsland && m.snap.Get().Pulse != nil }, func() {
+				setting(t.Steady, t.SteadySub, func() {
+					m.toggle(t.Steady, func() bool { return m.notify().Steady }, func(on bool) { set("steady", map[bool]string{true: "on", false: "off"}[on]) })
+				})
+				line()
+			})
 			ui.Show(func() bool { return !m.noLark() }, func() {
 				setting(t.Lark, t.LarkSub, func() {
 					m.toggle(t.Lark, func() bool { return m.notify().Lark }, func(on bool) { set("lark", map[bool]string{true: "on", false: "off"}[on]) })
