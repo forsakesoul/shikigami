@@ -24,6 +24,11 @@ type Hide struct {
 	// apps are listed. Gone and Back tell that it was done.
 	App, Gone, Back         func(app string) string
 	KeepOut, Show, Off, Why string
+	// AllRooms is for no group in particular, and ByRoom what one is picked for.
+	AllRooms, ByRoom string
+	// ToWork puts somebody of a private app with work, NotWork takes them out
+	// again, and PlacedWhy says what that does not change.
+	ToWork, NotWork, PlacedWhy string
 }
 
 var hideZh = Hide{
@@ -32,6 +37,8 @@ var hideZh = Hide{
 	Sort: "归类", ToNone: "移出生活", PickAll: "全选", Fill: "补资料",
 	App: named("不看%s的人"), Gone: named("不看%s的人了，也不再为人脉读那里的聊天"), Back: named("%s的人又显示了"),
 	KeepOut: "不在人脉里显示", Show: "重新显示", Off: "不显示", Why: "人脉里不显示这里的人，也不为人脉读这里的聊天。记下的还在，值班照常",
+	AllRooms: "全部群", ByRoom: "按群看",
+	ToWork: "归到工作", NotWork: "移出工作", PlacedWhy: "只在人脉里归到工作。你们的聊天还是私人的，工作会话看不到。",
 }
 
 var hideEn = Hide{
@@ -40,6 +47,8 @@ var hideEn = Hide{
 	Sort: "Belongs to", ToNone: "Not private life", PickAll: "Select all", Fill: "Add details",
 	App: named("Hide people from %s"), Gone: named("People from %s are hidden, and chats there are no longer read for this page"), Back: named("People from %s show again"),
 	KeepOut: "Hide from People", Show: "Show again", Off: "Hidden", Why: "People from here are hidden, and chats here are not read for this page. Notes are kept, and on-call goes on as before",
+	AllRooms: "All groups", ByRoom: "Show one group",
+	ToWork: "Move to work", NotWork: "Not work", PlacedWhy: "With work on this page only. Your chats stay private, and sessions for work do not see them.",
 }
 
 var hideJa = Hide{
@@ -48,6 +57,8 @@ var hideJa = Hide{
 	Sort: "分類", ToNone: "プライベートから外す", PickAll: "すべて選択", Fill: "情報を足す",
 	App: named("%s の人を表示しない"), Gone: named("%s の人を非表示にしました。人脈のためにそこのチャットを読むこともやめます"), Back: named("%s の人をまた表示します"),
 	KeepOut: "人脈に表示しない", Show: "また表示する", Off: "非表示", Why: "ここの人は人脈に表示せず、人脈のためにチャットを読むこともしません。記録は残り、当番はそのまま続きます",
+	AllRooms: "すべてのグループ", ByRoom: "グループで絞り込む",
+	ToWork: "仕事に移す", NotWork: "仕事から外す", PlacedWhy: "仕事に入れるのはこのページの表示だけです。チャットは私的なままで、仕事のセッションからは見えません。",
 }
 
 var hideEs = Hide{
@@ -56,4 +67,6 @@ var hideEs = Hide{
 	Sort: "Clasificar", ToNone: "Quitar de lo privado", PickAll: "Elegir todo", Fill: "Añadir datos",
 	App: named("Ocultar a la gente de %s"), Gone: named("La gente de %s está oculta y sus chats ya no se leen para esta página"), Back: named("La gente de %s se ve de nuevo"),
 	KeepOut: "No mostrar en Personas", Show: "Mostrar de nuevo", Off: "Oculto", Why: "Aquí no se muestra a nadie ni se leen los chats para esta página. Lo anotado se conserva y la guardia sigue igual",
+	AllRooms: "Todos los grupos", ByRoom: "Ver un grupo",
+	ToWork: "Pasar a trabajo", NotWork: "Quitar del trabajo", PlacedWhy: "Está en trabajo solo en esta página. Vuestros chats siguen siendo privados y las sesiones de trabajo no los ven.",
 }

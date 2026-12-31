@@ -45,7 +45,9 @@ func (m *Model) noLark() bool { return !m.linked(byLark) }
 // used for work, or what was noted of it already.
 func (m *Model) works() bool {
 	return m.fits(partWork) || len(m.web().Me) > 0 ||
-		slices.ContainsFunc(m.web().People, func(k desk.Known) bool { return k.In(desk.Work) })
+		slices.ContainsFunc(m.web().People, func(k desk.Known) bool {
+			return slices.ContainsFunc(k.Sides, func(x desk.Side) bool { return x.Circle == desk.Work && !x.Placed })
+		})
 }
 
 // weChatWaits tells that its setting up began and nothing else is connected. A
