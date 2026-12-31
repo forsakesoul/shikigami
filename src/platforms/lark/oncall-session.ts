@@ -321,7 +321,7 @@ export async function say(desk: Desk, chat: string, text: string, agreed = false
   if ((desk.api.owner = desk.api.identity()) !== desk.plan()?.owner) throw Error(APPS[desk.app].en + " account changed");
   if (desk.app !== "lark") {
     const [{ takenBy }, { CHATS }, { whoAmI }] = await Promise.all([import("../take.ts"), import("../side-faults.ts"), import("../../wake-cli.ts")]);
-    const taken = takenBy(process.env, CHATS[desk.app], { chat }, () => whoAmI(process.env), localeOf(desk.get("locale")));
+    const taken = takenBy(process.env, CHATS[desk.app], chat, () => whoAmI(process.env), localeOf(desk.get("locale")));
     if (taken !== undefined) throw Error(taken);
     const { plainAt, plainAtWhy } = await import("../plain-at.ts"), at = agreed || mention !== undefined || desk.plan().targets[chat]?.scope === "person" ? undefined : plainAt(desk.app, text);
     if (at !== undefined) throw Error(plainAtWhy[localeOf(desk.get("locale"))](at));

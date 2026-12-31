@@ -11,6 +11,8 @@ import { isFree, setFree } from "../src/platforms/lark/oncall-mandate.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { FileTrouble, seal, unseal, type Content } from "../src/backup-file.ts";
 import { backupCommand, backupPage, deskAnyway, fileCommand, GOES_BACK, goBack, movedHere, OWN_RULE, pack, stoppedThere, unpack } from "../src/platforms/oncall-backup.ts";
+import { TELEGRAM_CHAT } from "../src/platforms/telegram/chat.ts";
+import { readState, registerWatch } from "../src/wake.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -51,6 +53,19 @@ test("a copy is whole, for the user only, and made while everything is in use", 
     for (const f of c.files) expect([f, statSync(copyOf(env, c.id, f)).mode & 0o777]).toEqual([f, 0o600]);
   }
   expect(readdirSync(join(home, "backups"))).toEqual([c.id]);
+});
+
+test("what sessions asked somebody stays in the state of the app: in no copy, no file and no log", () => {
+  const env2 = { ...process.env, ...env }, asked = "PRIVATEQUESTION?";
+  registerWatch({ id: "700000001/7", chat: "700000001", as: "user", owner: "claude-aaaa0001", ttlMs: DAY, chatWide: false, sent: true, said: { text: asked } }, env2, NOW, TELEGRAM_CHAT);
+  const state = join(env.OCS_HOME!, "telegram", "state.json");
+  expect(Object.values(readState(env2, TELEGRAM_CHAT).things!)[0]!.asked).toBe(asked);
+  if (process.platform !== "win32") expect(statSync(state).mode & 0o777).toBe(0o600);
+  const c = makeCopy("day", env, NOW)!;
+  const all = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? all(join(dir, f.name)) : [join(dir, f.name)]));
+  expect(c.files.some((f) => f.includes("telegram"))).toBeFalse();
+  expect([...all(join(home, "backups")), ...all(env.OCS_HOME!)].filter((f) => readFileSync(f).includes("PRIVATEQUESTION"))).toEqual([state]);
+  expect(JSON.stringify(pack(env, NOW))).not.toContain("PRIVATEQUESTION");
 });
 
 test("one a day; seven of them, three before updates; one with gaps takes the place of no whole one", () => {

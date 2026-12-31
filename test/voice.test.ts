@@ -18,7 +18,8 @@ import { joinParty, partyBatchNote, partyNote, pollParty } from "../src/platform
 import { workPrompt } from "../src/platforms/mail/round.ts";
 import { chooseVoice, dropVoice, shown, resolveVoice, voiceCandidates, voiceOf, VOICE_DRAFT_MAX, VOICE_FILE_MAX } from "../src/voice.ts";
 import { cmdVoice } from "../src/voice-cli.ts";
-import { pass, passMessages } from "../src/platforms/lark/pass.ts";
+import { LARK_CHAT } from "../src/platforms/lark/chat.ts";
+import { pass, passMessages } from "../src/platforms/pass.ts";
 import { larkWake, senderWaker } from "../src/platforms/lark/cli.ts";
 import { lateRound } from "../src/late.ts";
 import { ChatActivity } from "../src/platforms/lark/activity.ts";
@@ -958,7 +959,7 @@ test("a quote of many short lines gives way below its least, only where a voice 
     const woken: string[] = [], by = { id: "ou_" + "s".repeat(32), name: "送".repeat(40), sender_type: "user" };
     const said = { message_id: id, chat_id: chat, content: blank, message_position: "1", msg_type: "text", reply_to: origin, sender: by };
     await pass(id, "claude-other001", "注".repeat(700), { env: { ...env, OCS_HOME: tempDir("voice-pass-") }, run: async (args) => ({ code: 0, stderr: "", stdout: JSON.stringify({ ok: true, data: { messages: args.includes(origin) ? [{ ...said, message_id: origin, reply_to: undefined, content: "元".repeat(200) }] : [said] } }) }),
-      self: ME, me: [S], live: async () => new Map([["claude-other001", "claude-other001"]]), deliver: async (_, text) => { woken.push(text); return 0; }, say: () => {}, T: passMessages("ja"), follows: () => undefined, forget: () => () => {}, stopped: () => false });
+      P: LARK_CHAT, read: (chat) => "shikigami lark party read " + chat, self: [ME], me: [S], live: async () => new Map([["claude-other001", "claude-other001"]]), deliver: async (_, text) => { woken.push(text); return 0; }, say: () => {}, T: passMessages("ja"), follows: () => undefined, forget: () => () => {}, stopped: () => false });
     return woken[0]!;
   };
   const whole = blank.split("\n").join("\n> ");
@@ -994,7 +995,7 @@ test("a note that hands a message over names the command for all of a shortened 
   const handed = async () => {
     const woken: string[] = [], said = { message_id: id, chat_id: LONG_CHAT, content: "b".repeat(3000), message_position: "1", msg_type: "text", sender: { id: "ou_other", name: "Alice", sender_type: "user" } };
     await pass(id, "claude-other001", undefined, { env: { ...env, OCS_HOME: tempDir("voice-pass-") }, run: async () => ({ code: 0, stderr: "", stdout: JSON.stringify({ ok: true, data: { messages: [said] } }) }),
-      self: ME, me: [S], live: async () => new Map([["claude-other001", "claude-other001"]]), deliver: async (_, text) => { woken.push(text); return 0; }, say: () => {}, T: passMessages("en"), follows: () => undefined, forget: () => () => {}, stopped: () => false });
+      P: LARK_CHAT, read: (chat) => "shikigami lark party read " + chat, self: [ME], me: [S], live: async () => new Map([["claude-other001", "claude-other001"]]), deliver: async (_, text) => { woken.push(text); return 0; }, say: () => {}, T: passMessages("en"), follows: () => undefined, forget: () => () => {}, stopped: () => false });
     return woken[0]!;
   };
   expect(await handed()).not.toContain(read);

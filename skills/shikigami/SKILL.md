@@ -52,7 +52,7 @@ that is not shown here.
 | What a closed session was waiting for ("take over the unseen messages from Alex", "接手 某某 没人看的消息", "take over what claude-… watched") | find its address in `shikigami lark status --json` (`unseen`: name and owner), then `shikigami lark watch --from <its address>`, then read the chats it names: earlier messages wake nobody again |
 | A direct chat given to a session of its own | `shikigami lark handoff <ou_id or oc_chat> --spawn --brief <file>`, or `--to <address>` for an open one; see [below](#handing-a-direct-chat-over) |
 | A whole WeChat, DingTalk, Slack, Telegram or WhatsApp chat taken over by a session ("take over the chat with Kim") | `shikigami wechat take <chat or name>`; see [below](#handing-a-direct-chat-over) |
-| One message given to the session it is for | `shikigami lark pass <om_id> --to <address> --note '<why>'`; the chat stays with you |
+| One message given to the session it is for | `shikigami lark pass <om_id> --to <address> --note '<why>'`, and so in the other chat apps; the chat stays with you |
 | A message you sent taken back ("recall that", 「撤回」) | `shikigami lark recall <om_id>`, only after they said so in this session, never on your own. It works for messages that a session sent, not for theirs |
 | A session just for a group, that brings little and hands work to full sessions | `shikigami lark desk open <oc_chat> --project <dir>`; `--dry-run` shows what it would bring. Use this or `handoff --spawn`: do not make a folder of your own for a chat, and write no script that watches a group. Claude Code asks about a new folder, and the session would wait there while they are away |
 | A group moved to a fresh session, when this one's context got long | `shikigami lark party fresh <oc_chat> --brief <file>`. Write down first what is open, who waits for what, and which sessions work for the group |
@@ -147,14 +147,16 @@ shikigami lark party react <oc_chat> <om_id> <emoji>            # optional; the 
 
 ```sh
 shikigami lark handoff <ou_id|oc_chat> --to <address> --brief <file>   # or --spawn for a new session; --brief - reads stdin
-shikigami lark handoff <oc_chat> --to <your address>                   # take it back
 shikigami lark unwatch <oc_chat>                                       # yours, and settled: stop following it
 ```
 
 - Worth it when you follow several chats and one direct chat goes on for long. A wake suggests it once. In the brief: what it is about,
   what was promised, what is open, what it must not do. No secrets.
-- From then on only that session is woken and may write there. Refused because another session has the chat? Pass on what matters
-  with `ocs dm`. Take it back only if the user wants that or that session is gone. Do not send with lark-cli instead.
+- That session is the host of the chat. You have something of your own to ask there? Just `send` it, in every chat app: it is noted
+  as your matter, and the answer wakes you. Never take the chat for that. While the host runs you cannot; ask it with `ocs dm`, or the user moves it in the app.
+- You are the host and the wake names matters of other sessions? If the message is about one, `pass` it on. If one message answers
+  two, ask the other session with `ocs` and send one answer for both. The other person should see one person writing.
+- `shikigami lark list <oc_chat>` (or `telegram list <chat>`, …) shows whose each matter is and what it waits for. Settled? `unwatch` your message.
 - Told that the session you gave a chat to is gone: read the chat, then answer, take it back or hand it to a new session. Nobody else will.
 - A chat was given to you: read the last messages first. Report to the session that gave it only when it is done or stuck, or
   when you need a decision.
@@ -164,6 +166,7 @@ In WeChat, DingTalk, Slack, Telegram and WhatsApp (beta, not tried with real acc
 ```sh
 shikigami wechat take <chat|name>                                    # you have the whole chat; also a group
 shikigami wechat handoff <chat|name> --to <address> --brief <file>   # another session gets it
+shikigami wechat pass <message> --to <address> --note '<why>'        # one message is for another session
 shikigami wechat give-back <chat|name>                               # settled
 ```
 

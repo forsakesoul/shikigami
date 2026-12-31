@@ -20,6 +20,7 @@ import { setup } from "./lark/oncall-setup.ts";
 import { home } from "./lark/oncall.ts";
 import { AppTrouble, TalkApi, TalkDesk, talkOncall, WHO_MS, type Listen } from "./oncall-side.ts";
 import type { OwnChat } from "./own-chat.ts";
+import { answered, LOOK_MS } from "./look.ts";
 import type { ChatError, CliResult, CliRun } from "./types.ts";
 import { heardIn } from "./waiting.ts";
 
@@ -50,10 +51,12 @@ export class DingtalkApi extends TalkApi {
   protected title = "DingTalk";
   protected override groups = true;
   /** The owner is corpId:userId. Every call names it, so that nothing is read or sent from another account signed in to dws. */
-  constructor(private run: CliRun, /** Reads the accounts on this computer, without the network. */ private accounts: () => CliResult, now?: () => number) { super(now); }
+  constructor(private run: CliRun, /** Reads the accounts on this computer, without the network. */ private accounts: () => CliResult, now?: () => number, /** The same, while everything else goes on. */ private look: () => Promise<CliResult> = async () => accounts()) { super(now); }
 
-  identity(): string {
-    const r = parseDws(this.accounts());
+  identity(): string { return this.current(this.accounts()); }
+  override async signedInAs(): Promise<string> { return this.current(answered(await this.look(), "dws", "dingtalk")); }
+  private current(got: CliResult): string {
+    const r = parseDws(got);
     if (!r.ok) throw trouble(r.error);
     const me = listOf(r.value, ["profiles"]).find((p) => p.isCurrent === true);
     if (typeof me?.corpId !== "string" || typeof me.userId !== "string" || me.corpId === "" || me.userId === "" || me.status === "revoked") throw new DingtalkTrouble((l) => texts[l].login, true);
@@ -320,8 +323,8 @@ export function dingtalkDesk(env: NodeJS.ProcessEnv = process.env): DingtalkDesk
   const bin = dwsPath(env);
   if (bin === null) return null;
   // The whole service waits for this one, Lark and WeChat too: it only reads this computer, and gets little time.
-  const sync = dwsSync(bin, env, 5_000);
-  return new DingtalkDesk(new DingtalkApi(dwsRunner(bin, env), () => sync(["profile", "list", "--format", "json"])), undefined,
+  const sync = dwsSync(bin, env, 5_000), who = ["profile", "list", "--format", "json"];
+  return new DingtalkDesk(new DingtalkApi(dwsRunner(bin, env), () => sync(who), undefined, () => dwsRunner(bin, env, LOOK_MS)(who)), undefined,
     (profile, ring) => listenDingtalk({ bin, env, ring, profile, log: (line) => console.error("dingtalk " + line) }));
 }
 

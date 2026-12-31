@@ -41,7 +41,7 @@ function setup(codes: Delivered[] = []) {
   return { env, chat, thread, woken, said, calls, live, world, deps, poll, watch, round: () => pollOnce(poll) };
 }
 
-test("every watch, the topic, --once, the party binding and later messages go to the new session; the old one is told", async () => {
+test("the watches of the old session, the topic, --once, the party binding and later messages go to the new one; a third keeps its own", async () => {
   const s = setup();
   s.watch("om_said1", 1);
   s.watch("om_asked2", 1, { once: true, owner: "claude-cccc0003" });
@@ -50,16 +50,15 @@ test("every watch, the topic, --once, the party binding and later messages go to
   joinParty({ chat: CHAT, owner: OLD, cursor: 2, tenant: null }, s.env);
   await handoff(KIM, "fresh", "The login fix is out. Walk them through it.", s.deps);
   const state = readState(s.env), here = state.watches.filter((w) => w.chat === CHAT);
-  expect(here.map((w) => [w.owner, w.once])).toEqual([[NEW, undefined], [NEW, undefined], [NEW, undefined]]);
+  expect(here.map((w) => [w.owner, w.once])).toEqual([[NEW, undefined], ["claude-cccc0003", true], [NEW, undefined]]);
   expect(state.watches.find((w) => w.chat === "oc_other0001")!.owner).toBe(OLD);
   expect(party(state).members[0]!.owner).toBe(NEW);
   expect(holder(state, CHAT)!.sole!.peer).toBe(KIM);
   expect(here.filter((w) => w.sole !== undefined)).toHaveLength(1);
-  // The brief first, then the other session that had a watch. The one that ran the command reads the result.
-  expect(s.woken.map((w) => [w.owner, w.later])).toEqual([[NEW, false], ["claude-cccc0003", true]]);
+  // Only the brief: the one that ran the command reads the result, and for the third session nothing changed.
+  expect(s.woken.map((w) => [w.owner, w.later])).toEqual([[NEW, false]]);
   expect(s.woken[0]!.text).toContain("Walk them through it.");
   expect(s.woken[0]!.text).toContain("ocs dm " + OLD);
-  expect(s.woken[1]!.text).toContain("shikigami lark handoff " + CHAT + " --to claude-cccc0003");
   s.woken.length = 0;
   // Message 2 was there before and had woken nobody yet. 3 answers nothing, 4 quotes something else.
   s.chat.push(msg(3), msg(4, { reply_to: "om_unknown01" }), msg(5));
@@ -130,29 +129,31 @@ test("handed over while a round is reading the chat: the new session is woken, n
   expect(s.woken.map((w) => w.owner)).toEqual([NEW]);
 });
 
-test("a message of the old session that was already on its way is answered to the new one", async () => {
+test("a message that is only watched in a chat of another session is that session's", async () => {
   const s = setup();
   await handoff(CHAT, NEW, undefined, s.deps);
   expect(s.watch("om_late0001", 3, { once: true })).toMatchObject({ owner: NEW });
   expect(readState(s.env).watches.find((w) => w.id === "om_late0001")!.once).toBeUndefined();
 });
 
-test("only the session that has the chat may write; the refusal says who has it and how to take it back, and that works", async () => {
+test("another session may write there, but takes the chat only from the session itself or by the user", async () => {
   const s = setup();
   s.watch("om_said1", 1);
   await handoff(CHAT, NEW, undefined, s.deps);
-  const state = readState(s.env), why = refused(state, CHAT, [OLD, "old-name"], T)!;
+  const state = readState(s.env), why = refused(state, CHAT, [OLD, "old-name"], T, undefined, true)!;
   expect(why).toContain(NEW);
-  expect(why).toContain("shikigami lark handoff " + CHAT + " --to " + OLD);
-  expect(refused(state, CHAT, [NEW, "fresh"], T)).toBeUndefined();
-  expect(refused(state, "oc_other0001", [OLD], T)).toBeUndefined();
+  expect(why).toContain("just use shikigami lark send or reply");
+  expect(refused(state, CHAT, [OLD, "old-name"], T)).toBeUndefined();
+  expect(refused(state, CHAT, [NEW, "fresh"], T, undefined, true)).toBeUndefined();
+  expect(refused(state, "oc_other0001", [OLD], T, undefined, true)).toBeUndefined();
+  for (const to of [OLD, "fresh"]) await expect(handoff(CHAT, to, undefined, s.deps)).rejects.toThrow(NEW + " has the whole direct chat");
+  expect(holder(readState(s.env), CHAT)!.owner).toBe(NEW);
   s.woken.length = 0;
   s.said.length = 0;
-  await handoff(CHAT, OLD, undefined, s.deps);
-  expect(refused(readState(s.env), CHAT, [OLD], T)).toBeUndefined();
-  expect(refused(readState(s.env), CHAT, [NEW], T)).toContain(OLD);
-  expect(s.woken.map((w) => w.owner)).toEqual([NEW]);
-  expect(s.said.join("\n")).toContain("yours now");
+  // From the app: no session runs it.
+  await handoff(CHAT, OLD, undefined, { ...s.deps, me: [] });
+  expect(holder(readState(s.env), CHAT)!.owner).toBe(OLD);
+  expect(s.woken.map((w) => w.owner)).toEqual([OLD, NEW]);
 });
 
 test("without a handoff a session may still ask its own question, but not answer the message that woke another one", async () => {
@@ -196,7 +197,7 @@ test("the message to the new session is never cut: a long brief goes into a priv
   for (const lang of ["en", "zh"] as const) {
     const s = setup(), long = "background ".repeat(1000);
     await handoff(CHAT, NEW, "字".repeat(600), { ...s.deps, T: handoffMessages(lang) });
-    await handoff(CHAT, NEW, long, { ...s.deps, T: handoffMessages(lang) });
+    await handoff(CHAT, NEW, long, { ...s.deps, me: [], T: handoffMessages(lang) });
     for (const w of s.woken) expect(Buffer.byteLength(w.text)).toBeLessThan(4096);
     const path = join(s.env.OCS_HOME, "lark", "handoff", CHAT + ".md");
     expect(s.woken[1]!.text).toContain(path);
@@ -263,23 +264,24 @@ test("ocs holds a wake back that is not urgent, and only that", async () => {
   expect(bin.calls().filter((c) => c.startsWith("ocs dm --json"))).toEqual(["ocs dm --json --as lark --as-result -- " + NEW + " a", "ocs dm --json --as lark -- " + NEW + " b"]);
 });
 
-test("the commands of a session that gave the chat away send nothing and change nothing", async () => {
+test("a session that gave the chat away cannot take it back or end it, but can write", async () => {
   const bin = programs(OLD), env = { ...process.env, OCS_HOME: tempDir("handoff-"), PATH: bin.dir + ":/usr/bin:/bin", OCS_LARK_CLI: join(bin.dir, "lark-cli"), SHIKIGAMI_NO_UPDATE_CHECK: "1" };
   const s = setup();
   await handoff(CHAT, NEW, undefined, { ...s.deps, env });
   const before = readState(env);
   const cli = async (...args: string[]) => { const p = Bun.spawn([process.execPath, join(import.meta.dir, "../src/cli.ts"), "lark", ...args], { env, stdin: "ignore", stdout: "pipe", stderr: "pipe" }); const err = await new Response(p.stderr).text(); return { err, out: await new Response(p.stdout).text(), code: await p.exited }; };
-  for (const args of [["send", "--", "--chat-id", CHAT, "--text", "x"], ["send", "--", "--user-id", KIM, "--text", "x"], ["send", "--to", NEW, "--", "--chat-id", CHAT, "--text", "x"], ["reply", "--", "--message-id", "om_said2", "--text", "x"],
-    ["party", "send", CHAT, "--", "x"], ["party", "join", CHAT, "--takeover"], ["unwatch", "om_said2"], ["unwatch", CHAT]]) {
+  for (const args of [["party", "join", CHAT, "--takeover"], ["unwatch", "om_said2"], ["unwatch", CHAT]]) {
     const r = await cli(...args);
-    expect([args.join(" "), r.code, r.err.includes("handed to " + NEW)]).toEqual([args.join(" "), 4, true]);
+    expect([args.join(" "), r.code, r.err.includes(NEW + " has the whole direct chat")]).toEqual([args.join(" "), 4, true]);
   }
   expect(readState(env)).toEqual(before);
   expect(bin.calls().filter((c) => c.startsWith("lark-cli"))).toEqual([]);
+  await cli("send", "--", "--chat-id", CHAT, "--text", "x");
+  expect(bin.calls().some((c) => c.startsWith("lark-cli im +messages-send"))).toBe(true);
   // The one that has it gets as far as lark-cli, keeps the chat when it ends one watch, and can end all of it.
   const mine = programs(NEW);
   Object.assign(env, { PATH: mine.dir + ":/usr/bin:/bin", OCS_LARK_CLI: join(mine.dir, "lark-cli") });
-  expect((await cli("send", "--", "--chat-id", CHAT, "--text", "x")).err).not.toContain("handed to");
+  await cli("send", "--", "--chat-id", CHAT, "--text", "x");
   expect(mine.calls().some((c) => c.startsWith("lark-cli im +messages-send"))).toBe(true);
   expect((await cli("unwatch", "om_said2")).out).toContain("nothing was changed");
   expect(readState(env).watches).toHaveLength(1);
