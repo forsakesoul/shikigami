@@ -40,6 +40,7 @@ func (m *Model) settings() {
 			m.aboutSection()
 			return
 		}
+		m.reread()
 		m.twiceNote()
 		m.lookSection()
 		m.appSection()

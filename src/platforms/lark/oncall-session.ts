@@ -29,6 +29,7 @@ import { clip, MARK_BYTES, WAKE_BYTES, withHabits, within } from "../../wake.ts"
 import { askedRule, below, habits, promptTail, usual, voiceLine } from "../../reply-style.ts";
 import { CHAT_VOICE_MAX, chatVoices, setChatVoice } from "../../chat-voice.ts";
 import { ownTerminal } from "./own-terminal.ts";
+import { setRule, setter } from "./set-by.ts";
 import { dwsCommand } from "../oncall-dws.ts";
 import { sessionAi } from "../../ai.ts";
 import { voiceOf, type Voice } from "../../voice.ts";
@@ -421,10 +422,10 @@ export function chatVoice(desk: Desk, args: string[], session?: (explicit?: stri
   console.log(JSON.stringify({ chat, marked, from: marked ? "none" : own ? "chat" : usual() ? "usual" : "none", voice: marked ? "" : own || usual(), wants: desk.get<string | null>("note:" + chat) ?? "" }, null, 1));
 }
 /** `oncall note <chat> <text>`: how the user wants this chat answered. Empty text removes it. */
-export async function note(desk: Desk, args: string[]): Promise<void> {
+export async function note(desk: Desk, args: string[], session?: (explicit?: string) => string): Promise<void> {
   const [chat, text] = args;
   if (args.length !== 2 || !chat || text!.length > WISH_MAX) throw Error("note <chat> <text of at most " + WISH_MAX + " characters>");
   if (!has(desk, chat)) throw Error("This chat is not covered");
-  setWish(desk, chat, text!);
+  setRule({ rule: "wish", chat, was: desk.get<string | null>("note:" + chat) ?? "", now: text!.trim(), by: setter(session), set: () => { setWish(desk, chat, text!); } });
   console.log(text!.trim() === "" ? "Note removed" : "Noted for the next replies");
 }

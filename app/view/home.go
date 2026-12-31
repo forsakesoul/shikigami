@@ -38,6 +38,7 @@ func (m *Model) home() {
 		if m.afar() { // it has no page of dates
 			m.follows(m.T.Follow.Title, func(desk.Follow) bool { return true })
 		}
+		m.loosened()
 		m.away()
 		m.handing()
 		m.whenFree()

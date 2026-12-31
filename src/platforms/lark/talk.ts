@@ -6,14 +6,19 @@ import { larkTime, type LarkMessage } from "./chat.ts";
 import { friends, type FriendReader } from "./friends.ts";
 import { learning } from "./know.ts";
 import type { Desk } from "./oncall.ts";
-import { APPS, appOf, hiddenApp, HOME, social, type AppName } from "./people.ts";
+import { APPS, appOf, hiddenApp, HOME, metIn, social, type AppName } from "./people.ts";
 import { readSent, type SentLog } from "./sent-log.ts";
 import { readsAsAi } from "./style.ts";
 import { messageTime } from "../../wake.ts";
 
 const DAY = 86_400_000, BACK = 90, SLICE = 5, PAGES = 200, PAGE = 50;
-/** So many days with a direct message of the user's own in the last 30 make the inner ring. */
-export const OFTEN = 8;
+/** So many days with a direct message of the user's own in the last 30 make the inner ring. Who writes to fewer than ENOUGH people so often
+ *  has a lower bar, down to about once a week: the inner ring is for those who are closest to this user, not for the busiest of all users. */
+export const OFTEN = 8, WEEKLY = 4, ENOUGH = 12;
+export function barOf(days: readonly number[]): number {
+  for (let n = OFTEN; n > WEEKLY; n--) if (days.filter((d) => d >= n).length >= ENOUGH) return n;
+  return WEEKLY;
+}
 interface Days { /** Days of direct messages. */ p: string[]; /** Days of answers and mentions in groups. */ g: string[]; name?: string }
 interface Talk { id: string; owner: string; upTo: number; /** What the first count has not looked at yet. */ left: [number, number][]; whole: boolean; at: number; people: Record<string, Days> }
 /** Another app: days for those the user named, and in WeChat for the others when the chat was last used. part: only those named were looked at. */
@@ -115,14 +120,19 @@ function counted(desk: Desk, app: AppName): Private | null {
   return more.length === 0 ? x ?? null : [...(x ? [x] : []), ...more].reduce((a, b) => ({ ...a, people: { ...a.people, ...b.people } }));
 }
 
-export interface Spoken { /** 1 often, 2 at times, 3 never. */ ring: 1 | 2 | 3; /** Days of direct messages in the last 30. */ days: number; /** The last direct one, and the last in a group. */ last?: string; group?: string; }
+export interface Spoken { /** 1 often, 2 at times, 3 never. */ ring: 1 | 2 | 3; /** Days of direct messages in the last 30, and in the last 90. */ days: number; long?: number; /** The last direct one, and the last in a group. */ last?: string; group?: string; }
 /** off: nothing was counted. counting: not all of it yet, so nobody has a ring. */
 export type Counted = { state: "done"; often: number } | { state: "counting" | "off"; often: number };
 export function spoken(desk: Desk, now: number): { counted: Counted; names: Map<string, string>; of(keys: readonly string[], group?: number, direct?: { days: readonly string[]; last: number }): Spoken | undefined } {
   const t = stored(desk), w = new Map(APPS.flatMap((a) => { const x = counted(desk, a); return x ? [[a, x] as const] : []; })), on = learning(desk).on, lark = t?.whole === true && (on || now - t.at < 7 * DAY), whole = lark || (!desk.plan() && [...w.values()].some((x) => now - x.at < 7 * DAY));
   const month = dayOf(now - 30 * DAY), first = dayOf(now - BACK * DAY);
+  const wrote = new Map<string, Set<string>>(), add = (k: string, days: readonly string[]) => { const s = wrote.get(k) ?? new Set(); for (const d of days) if (d > month) s.add(d); wrote.set(k, s); };
+  if (lark) for (const [k, x] of Object.entries(t!.people)) add(k, x.p);
+  for (const x of w.values()) for (const [k, y] of Object.entries(x.people)) add(k, y.p);
+  for (const m of metIn(desk.db)) if (m.direct) add(m.who, m.days ?? []);
+  const often = barOf([...wrote.values()].map((s) => s.size));
   return {
-    counted: { state: whole ? "done" : on && (desk.plan() || w.size > 0) ? "counting" : "off", often: OFTEN },
+    counted: { state: whole ? "done" : on && (desk.plan() || w.size > 0) ? "counting" : "off", often },
     names: new Map(lark ? Object.entries(t!.people).flatMap(([k, x]) => (x.name ? [[k, x.name] as const] : [])) : []),
     /** group: when they last talked with the user in a group beside Lark. direct: in a direct chat there, however long ago. */
     of(keys, met, talks) {
@@ -139,7 +149,7 @@ export function spoken(desk: Desk, now: number): { counted: Counted; names: Map<
       }
       if (!tells) return undefined; // only known by name there
       const direct = [...p].filter((d) => d >= first).sort(), groups = [...g].filter((d) => d >= first).sort(), days = direct.filter((d) => d > month).length, last = [...direct, ...listed, ...(talks ? [dayOf(talks.last)] : [])].sort().at(-1), group = groups.at(-1);
-      return { ring: days >= OFTEN ? 1 : last || group || beyond ? 2 : 3, days, ...(last ? { last } : {}), ...(group ? { group } : {}) };
+      return { ring: days >= often ? 1 : last || group || beyond ? 2 : 3, days, ...(direct.length > 0 ? { long: direct.length } : {}), ...(last ? { last } : {}), ...(group ? { group } : {}) };
     },
   };
 }

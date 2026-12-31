@@ -12,6 +12,7 @@ import { backup, chatPlatform, onCallDoctor, onCallCheckup, openChat, platformCo
 import { Service } from "./service.ts";
 import { beginService, resumeService, serviceStatus } from "./lease.ts";
 import { binaryStamp, cmdAuto, cmdToBrew, cmdUpgrade, tellTwo, upgradeHelp } from "./upgrade.ts";
+import { tellUnanswered } from "./unanswered.ts";
 import { isHook, keepCurrent, maybeNotice, updateCheck, UPDATE_CHECK_COMMAND } from "./auto-update.ts";
 import { cmdPlace, PLACE_COMMAND } from "./bundled.ts";
 import { askHere, cmdStats, explain, keepCounted, sendDaily, STATS_COMMAND } from "./stats.ts";
@@ -93,7 +94,10 @@ async function main() {
   const plugin = () => cmdPlugin(args, { env: process.env, lang: detectLang(), log: console.log, err: console.error, consent: pluginConsent });
   explain([cmd ?? "", ...args]);
   if (!(cmd === "lark" && ["app", "serve", "_refresh"].some((x) => args.includes(x))) && !isHook([cmd ?? "", ...args])) tellTwo(cmd);
-  if (!(cmd === "lark" && args[0] === "investigation")) maybeNotice(version, [cmd, ...args].filter((a) => a !== undefined));
+  if (!(cmd === "lark" && args[0] === "investigation")) {
+    maybeNotice(version, [cmd, ...args].filter((a) => a !== undefined));
+    tellUnanswered([cmd, ...args].filter((a) => a !== undefined));
+  }
   if (cmd === "report") {
     process.exitCode = cmdReport(args, { version, lang: detectLang(), later: () => reportLater() });
     return;

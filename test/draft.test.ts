@@ -28,6 +28,16 @@ test("the time and what it is about are told apart, in four languages", () => {
   for (const [said, want] of cases) expect([said, draft(said, NOW)]).toEqual([said, want as never]);
 });
 
+test("a day that is not understood is never taken for today, and nothing that was written is lost", () => {
+  for (const s of ["next week 3pm sync", "周末下午三点爬山", "30 December 3pm dentist"]) expect([s, draft(s, NOW)]).toMatchObject([s, { doubt: "day" }]);
+  expect(draft("12 月 30 号下午两点半看牙", NOW)).toEqual({ title: "看牙", at: at(30, 14, 30) });
+  expect(draft("明天下午三点到四点过方案", NOW)).toEqual({ title: "过方案 (到四点)", at: at(24, 15) });
+  expect(draft("tomorrow 10:00-11:00 sync", NOW)).toEqual({ title: "sync (–11:00)", at: at(24, 10) });
+  expect(draft("明天下午三点到3楼开会", NOW)).toEqual({ title: "到3楼开会", at: at(24, 15) });
+  expect(draft("明天晚上和小满吃饭", NOW)).toEqual({ title: "晚上和小满吃饭", day: "2026-12-24" });
+  expect(draft("review 3 PRs tomorrow", NOW)).toEqual({ title: "review 3 PRs", day: "2026-12-24" });
+});
+
 test("a bare hour gets the likelier half of the day, and the other one is offered", () => {
   expect(draft("明天三点过方案", NOW)).toEqual({ title: "过方案", at: at(24, 15), other: at(24, 3) });
   expect(draft("明天八点过方案", NOW)).toEqual({ title: "过方案", at: at(24, 8), other: at(24, 20) });

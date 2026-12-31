@@ -121,6 +121,9 @@ type Chat struct {
 	// Limit is how many messages an hour go out there, nil where nobody counts
 	// them or shikigami is too old to say.
 	Limit *Limit
+	// Origins is who set what is not the default here, by the rule: wish, limit
+	// or mark. Nil: shikigami is too old to say.
+	Origins map[string]Origin
 	// Match is the other name that a search found the chat by, and Query what
 	// was looked for, in lower case.
 	Match, Query string
@@ -237,6 +240,23 @@ type Limit struct {
 	Free bool
 	// Until is when the next message can go out, if they are used up.
 	Until time.Time
+}
+
+// Origin is who set a rule for a chat.
+type Origin struct {
+	// By is user or session, and empty where nobody noted it.
+	By, Who string
+	At      time.Time
+}
+
+// Looser is a rule that a session changed so that more goes out, until the user
+// keeps it or takes it back. From and To are a number, empty for no limit, or
+// on and off.
+type Looser struct {
+	Chat, Name          string
+	App                 App
+	Rule, Who, From, To string
+	At                  time.Time
 }
 
 // Seat is one of two accounts that the user has in the same app.
@@ -617,9 +637,10 @@ type Snapshot struct {
 	// to say.
 	Crew []Hand
 
-	Asks    []Ask
-	Runs    []PluginRun // agreed to in the last day; none on a phone
-	Blocked []Halted
+	Loosened []Looser
+	Asks     []Ask
+	Runs     []PluginRun // agreed to in the last day; none on a phone
+	Blocked  []Halted
 	// Awaits are open sessions that said they wait for the user, with what they
 	// need. They go away once the user writes in their tab.
 	Awaits   []Halted
@@ -893,6 +914,10 @@ const (
 	SetVoice  Verb = "ch-voice"
 	SetWish   Verb = "ch-wish"
 	OpenUsual Verb = "ch-usual"
+	// RuleBack takes back what a session set in a chat, and RuleKeep makes it
+	// the user's own. Text is the rule.
+	RuleBack Verb = "ch-back"
+	RuleKeep Verb = "ch-keep"
 	// LearnVoice learns from one chat how the user writes there. Text is empty
 	// to begin, or again, use, stop, or drop and one of the Examples.
 	LearnVoice Verb = "ch-learn"

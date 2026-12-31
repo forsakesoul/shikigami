@@ -1,5 +1,12 @@
 # Shikigami for Mac
 
+## 0.38.0
+
+- **The graph of people no longer holds up the window.** With hundreds of people it is laid out in the background, also while you drag the window larger, and pictures are read there too. With 700 people opening it held everything up for half a second.
+- **Who is close to you stands closer.** People are ordered by the days you talked alone, not by the last word in a group. **Often** follows your own habit: 8 days in the last 30, or fewer if you write to few people so often.
+- **People who only share a large Lark group with you** are in the list and no longer in the graph.
+- Thank you to whoever reported both, with the causes already found in the code.
+
 ## 0.37.0
 
 - **On-call runs in the background** instead of in a tab of Rex that comes back when you close it. It moves by itself once no reply is being written. To look at it, choose **Watch on-call** in the menus. If macOS waits for your permission, on-call goes on as before and the Overview says what to allow.

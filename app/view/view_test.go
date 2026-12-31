@@ -73,6 +73,10 @@ func (b *bench) settle() {
 				b.Logf("not quiet after 5 s: %s", at)
 			}
 			b.tt.Advance(300 * time.Millisecond)
+			// What was drawn just now can have begun something of its own.
+			if (len(b.todo) > 0 || working() != "") && time.Now().Before(until) {
+				continue
+			}
 			return
 		}
 	}

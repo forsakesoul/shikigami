@@ -52,6 +52,7 @@ type Text struct {
 	Tools     Tools
 	Notify    Notify
 	Calm      Calm
+	Origin    Origin
 	WxNews    WeChatNews
 	Folder    Folder
 	Away      Away
