@@ -465,6 +465,20 @@ type Late struct {
 	Can         bool
 }
 
+// Sample is a message somebody wrote to the user, or a made-up one, and the
+// draft for it that is shown and never sent.
+type Sample struct {
+	Name, Text string
+	App        App
+	At         time.Time
+	Made       bool // nobody wrote it
+	// State is look, ready, reading, writing or draft.
+	State      string
+	Slow       bool // reading or writing takes longer than usual
+	Draft, Why string
+	Trouble    string // nothing was written: ai or stopped
+}
+
 // Connection is a chat app and where it stands: ready, missing (its program is
 // not installed), unfit (it does not run on that computer), signin, approval
 // (somebody else has to allow it), unclear, or trouble (connected, but it
@@ -504,6 +518,9 @@ type Snapshot struct {
 	// First is the step of the first use that the user is at: extras, app, ai,
 	// chats or done. Empty for everybody who did not start in this app.
 	First string
+	// Try is the message that a first draft can be written for, at the last of
+	// those steps. Nil for a shikigami that cannot.
+	Try *Sample
 
 	// Crew are the sessions that chats can go to, nil where shikigami is too old
 	// to say.
@@ -862,6 +879,10 @@ const (
 	WeChatSeen Verb = "wx-seen"
 	// LateSeen says that the user read that shikigami is behind.
 	LateSeen Verb = "up-seen"
+	// TryOne has a first draft written that is only shown, TryNext one for
+	// another message.
+	TryOne  Verb = "tr-one"
+	TryNext Verb = "tr-next"
 	// ConfirmFolder opens the tab in which Claude Code asks for it.
 	ConfirmFolder Verb = "tr-open"
 	// Tick finishes what is on the board.

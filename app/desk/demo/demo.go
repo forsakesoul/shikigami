@@ -768,7 +768,19 @@ func (d *Service) apply(a desk.Action) error {
 	case desk.Begin:
 		d.begun, s.First = true, "extras"
 	case desk.GoToStep:
-		s.First = a.Text
+		s.First, s.Try = a.Text, nil
+		if a.Text == "done" {
+			s.Try = d.sample("", "ready")
+		}
+	case desk.TryOne, desk.TryNext:
+		if s.Try == nil {
+			return errGone
+		}
+		if a.Do == desk.TryOne {
+			s.Try = d.sample(s.Try.Name, "draft")
+		} else {
+			s.Try = d.sample(s.Try.Name+"!", "ready")
+		}
 	case desk.Connect:
 		for i := range s.Apps {
 			if s.Apps[i].App == a.App {
@@ -952,4 +964,27 @@ func (d *Service) Sessions(ctx context.Context, query string, all bool) (desk.Hi
 		}
 	}
 	return h, nil
+}
+
+// sample is a message for the first draft: of the chat with that name, or
+// with "!" behind it of another one.
+func (d *Service) sample(name, state string) *desk.Sample {
+	var all []desk.Sample
+	for _, w := range d.s.Waiting {
+		if x := waitDraft[d.lang][w.ID]; w.Text != "" && x.Text != "" {
+			all = append(all, desk.Sample{Name: w.Name, App: w.App, Text: w.Text, At: w.At, State: state, Draft: x.Text})
+		}
+	}
+	if len(all) == 0 {
+		return nil
+	}
+	i := max(0, slices.IndexFunc(all, func(x desk.Sample) bool { return x.Name == strings.TrimSuffix(name, "!") }))
+	if strings.HasSuffix(name, "!") {
+		i = (i + 1) % len(all)
+	}
+	x := all[i]
+	if state != "draft" {
+		x.Draft = ""
+	}
+	return &x
 }
