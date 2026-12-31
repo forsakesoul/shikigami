@@ -303,7 +303,7 @@ const time = (ms: number) => new Date(ms).toISOString();
 const stand = (key: string, s: Standing) => ({ key, state: s.state, ...(s.state !== "done" ? (s.quiet ? { quiet: true, last: time(s.last) } : {}) : s.end ? { ended: time(s.end.at), endedDay: dayAt(s.end.at), endedBy: s.end.by, endedFrom: s.end.source, endedWhy: s.end.why } : {}) });
 const shown = (r: Report, at: ReturnType<typeof standings>) => ({
   headline: r.headline, trouble: r.trouble ?? "", made: time(r.made),
-  matters: r.matters.map((m) => ({ ...m, whole: m.topic !== undefined, ...stand(rootOf(m), at.of(m)), from: time(m.from), to: time(m.to), waits: m.waits ?? "", again: m.first !== undefined, first: undefined, others: m.others.map((o) => o.name) })),
+  matters: r.matters.map((m) => ({ ...m, whole: m.topic !== undefined, words: undefined, ...stand(rootOf(m), at.of(m)), from: time(m.from), to: time(m.to), waits: m.waits ?? "", again: m.first !== undefined, first: undefined, others: m.others.map((o) => o.name) })),
   decided: r.decided.map((x) => ({ ...x, words: x.words ?? "", at: time(x.at) })), open: r.open.map((x) => ({ ...x, ...stand(itemOf(x), at.item(x)), id: undefined, since: time(x.since) })),
 });
 const isSplit = (x: unknown): x is Split => x === "project" || x === "person" || x === "group";

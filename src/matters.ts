@@ -5,15 +5,16 @@ import { Database } from "bun:sqlite";
 import { chmodSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { flat, hash, type Matter, type Report } from "./daily.ts";
+import { chosen, NONE, plain, wordTies, type Choices, type Told, type WordWhy } from "./memory-words.ts";
 import { apart, asked, PAIR, pieces, weigher } from "./pieces.ts";
 import { secretive } from "./secretive.ts";
 
 export { asked, pieces };
 
 export type Circle = "work" | "life";
-export type Kind = "person" | "session" | "chat" | "note" | "date";
+export type Kind = "person" | "session" | "chat" | "note" | "date" | "word" | "project";
 /** Why two things belong together. The app says it in the user's language. */
-export type Why = "with" | "named" | "worked" | "asked" | "cited" | "agreed" | "about";
+export type Why = "with" | "named" | "worked" | "asked" | "cited" | "agreed" | "about" | WordWhy;
 export interface Link { kind: Kind; ref: string; app: string; name: string; at: number; why: Why }
 /** One day of a matter: what came of it then. */
 export interface Step { /** The matter of that day's report. */ id: string; at: number; text: string; where: string; app: string; chat: string; session: string; sessionName: string }
@@ -28,6 +29,8 @@ export interface Sources {
   dates?(): Agreed[];
   /** Matters that the user said are not over, by their ID, and when they said so. */
   kept?(): Map<string, number>;
+  /** What the user calls words, and which they do not want. */
+  choices?(): Choices;
   people(): Folk[];
   notes(): Page[];
   sessions(): Session[];
@@ -51,6 +54,7 @@ export class Matters {
   private handed = new Map<string, string>();
   private kept = new Map<string, number>();
   private asOf = 0;
+  private choices: Choices = NONE;
   constructor(path: string, private from: Sources) {
     if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
     this.db = new Database(path);
@@ -78,7 +82,7 @@ export class Matters {
   /** Takes in what changed since the last look. Nobody waits for an AI, and nothing runs while nobody looks. */
   sync(now = Date.now(), every = 60_000): void {
     if (this.asOf > 0 && now - this.asOf < every) return;
-    const reports = this.from.reports(), people = this.from.people().filter((p) => !secretive(p.name)), notes = this.from.notes().filter((n) => !secretive(n.path + "\n" + n.title)), dates = (this.from.dates?.() ?? []).filter((d) => !secretive(d.title + "\n" + d.line));
+    const reports = this.from.reports(), choices = this.from.choices?.() ?? NONE, people = this.from.people().filter((p) => !secretive(p.name)), notes = this.from.notes().filter((n) => !secretive(n.path + "\n" + n.title)), dates = (this.from.dates?.() ?? []).filter((d) => !secretive(d.title + "\n" + d.line));
     this.db.transaction(() => {
       const changed = this.takeMatters(reports);
       this.takeList("person", people.map((p) => ({ ref: p.key, title: [p.name, ...p.names].join(" "), body: secretive(p.about) ? "" : p.about })));
@@ -87,7 +91,11 @@ export class Matters {
       this.cite(notes, changed, fresh);
       const came = this.takeList("date", dates.map((d) => ({ ref: d.id, title: d.title, body: d.line })));
       if (changed.size > 0 || came.size > 0 || this.mark("agree") !== AGREE) { this.agree(dates, people); this.setMark("agree", AGREE); }
+      // Everybody who has a name is nobody's word.
+      const names = new Set([...people.flatMap((p) => [p.name, ...p.names]), ...reports.flatMap((r) => r.matters.flatMap((m) => [m.group ? "" : m.name, ...m.others.map((o) => o.name)]))].map(plain).filter((n) => n.length > 1)), state = WORDS + hash(JSON.stringify([choices, [...names].sort()]));
+      if (changed.size > 0 || this.mark("tied") !== state) { this.tie(reports, names, choices); this.setMark("tied", state); }
     })();
+    this.choices = choices;
     this.folk = people;
     this.dates = dates;
     this.kept = this.from.kept?.() ?? new Map();
@@ -146,6 +154,21 @@ export class Matters {
     if (changed.size > 0 || Object.keys(had).length !== reports.length) this.setMark("reports", JSON.stringify(now));
     return changed;
   }
+  /** Words are made anew all at once: one that is new may stand in any older matter. */
+  private tie(reports: readonly Report[], names: ReadonlySet<string>, choices: Choices): void {
+    const days = new Map<string, Matter[]>(), before = new Map<string, string>(), after = new Map<string, string>(), cut = new Set((this.db.query("select matter, ref from cut where kind in ('word','project')").all() as { matter: string; ref: string }[]).map((c) => c.matter + "\n" + c.ref));
+    for (const r of reports) for (const m of r.matters) { const id = m.first ?? m.id; if (!this.db.query("select 1 from gone where id=?").get(hash(m.id))) days.set(id, [...(days.get(id) ?? []), m]); }
+    const all: Told[] = this.list().flatMap((t) => { const d = days.get(t.id); return d ? [{ id: t.id, life: t.circle === "life", title: t.title, days: d.sort((a, b) => a.to - b.to) }] : []; });
+    const of = (into: Map<string, string>) => { for (const l of this.db.query("select matter, name from link where kind in ('word','project') order by ref").all() as { matter: string; name: string }[]) into.set(l.matter, (into.get(l.matter) ?? "") + "\n" + l.name); };
+    of(before);
+    this.db.query("delete from link where kind in ('word','project')").run();
+    const ties = wordTies(all, names, choices, (matter, ref) => cut.has(matter + "\n" + ref)), called = new Map<string, { kind: string; name: string }>();
+    for (const [id, list] of ties) for (const w of list) { this.link(id, { ...w, app: "" }); called.set(w.ref, w); }
+    of(after);
+    for (const id of new Set([...before.keys(), ...after.keys()])) if (before.get(id) !== after.get(id)) this.words(id);
+    this.db.query("delete from words where kind in ('word','project')").run();
+    for (const [ref, w] of called) this.index(w.kind, ref, w.name, "");
+  }
   private words(id: string): void {
     const t = this.get(id);
     const old = (this.db.query("select title from matter where id=?").get(id) as { title: string } | null)?.title ?? "";
@@ -201,6 +224,18 @@ export class Matters {
   get(id: string): Thing | undefined { const r = this.db.query("select * from matter where id=?").get(id) as Row | null; return r ? thing(r) : undefined; }
   steps(id: string): Step[] { return (this.db.query("select at, v from step where matter=? order by day").all(id) as { at: number; v: string }[]).map((r) => ({ at: r.at, ...(JSON.parse(r.v) as Omit<Step, "at">) })); }
   links(id: string): Link[] { return this.db.query("select kind, ref, app, name, at, why from link where matter=? order by at desc, rowid").all(id) as Link[]; }
+  everyLink(): (Link & { matter: string })[] { return this.db.query("select * from link order by at desc, rowid").all() as (Link & { matter: string })[]; }
+  /** What something other than a matter is called now, and the line that tells of it. */
+  named(kind: string, ref: string): { ref: string; name: string; line?: string; at?: number } | undefined {
+    if (kind === "person") { const p = this.person(ref); return p && { ref: p.key, name: p.name, line: secretive(p.about) ? "" : p.about }; }
+    if (kind === "note") { const n = this.from.notes().find((x) => x.path === ref); return n && { ref, name: n.title, at: n.at }; }
+    if (kind === "date") { const d = this.dates.find((x) => x.id === ref); return d && { ref, name: d.title, line: d.line, at: d.at }; }
+    if (kind !== "session") return undefined;
+    const s = this.from.sessions().find((x) => x.address === ref || x.id === ref);
+    return s && { ref: s.address, name: s.title, at: s.last };
+  }
+  /** What else is this word now, because the user said so. */
+  also(ref: string): { ref: string; name: string }[] { return Object.entries(this.choices.to).flatMap(([k, x]) => (k !== ref && chosen(this.choices, k, x.was)?.ref === ref ? [{ ref: k, name: x.was }] : [])); }
   /** Newest first; with a key only those of that person, whichever of their accounts it was. */
   list(who?: string): Thing[] {
     if (who === undefined) return (this.db.query("select * from matter order by until desc").all() as Row[]).map(thing);
@@ -248,11 +283,11 @@ export class Matters {
   }
 
   /** The best first. Nothing where only a word or two of the question fit. */
-  search(question: string, most = 12): Hit[] {
+  search(question: string, most = 12, tied = false): Hit[] {
     const q = asked(question).slice(0, MOST);
     if (q.length === 0) return [];
     const quoted = (p: string) => '"' + p.replaceAll('"', "") + '"', need = Math.min(2, q.length);
-    const rows = this.db.query("select kind, ref, title, body, bm25(words,0,0,3,1) s from words where words match ? order by s limit 60").all(q.map(quoted).join(" OR ")) as { kind: Hit["kind"]; ref: string; title: string; body: string; s: number }[];
+    const rows = this.db.query("select kind, ref, title, body, bm25(words,0,0,3,1) s from words where words match ?" + (tied ? "" : " and kind not in ('word','project')") + " order by s limit 60").all(q.map(quoted).join(" OR ")) as { kind: Hit["kind"]; ref: string; title: string; body: string; s: number }[];
     const count = (r: { title: string; body: string }) => { const has = new Set((r.title + " " + r.body).split(" ")), n = q.filter((p) => has.has(p)).length; return { n, called: r.title.split(" ").filter((p) => q.includes(p)).length }; };
     // Somebody or something called by name is found whatever else is asked.
     const close = rows.filter((r) => r.s <= rows[0]!.s * 0.3), sure = close.filter((r) => { const c = count(r); return c.n >= need || c.called > 0 || q.some((p) => p.length >= 4 && r.body.split(" ").includes(p)); });
@@ -262,6 +297,7 @@ export class Matters {
       if (r.kind === "matter") { const t = this.get(r.ref)!; out.push({ kind: "matter", ref: t.id, title: t.title, line: t.outcome, at: t.to }); }
       else if (r.kind === "date") { const d = this.dates.find((x) => x.id === r.ref); if (d) out.push({ kind: "date", ref: d.id, title: d.title, line: d.line, at: d.at }); }
       else if (r.kind === "person") { const p = this.person(r.ref); if (p) out.push({ kind: "person", ref: p.key, title: p.name, line: secretive(p.about) ? "" : flat(p.about, 120), at: 0 }); }
+      else if (r.kind === "word" || r.kind === "project") { const x = this.db.query("select name, max(at) at from link where kind=? and ref=?").get(r.kind, r.ref) as { name: string | null; at: number }; if (x.name) out.push({ kind: r.kind, ref: r.ref, title: x.name, line: "", at: x.at }); }
       else { const n = notes.get(r.ref); if (n) out.push({ kind: "note", ref: n.path, title: n.title, line: bestLine(n.text, q), at: n.at }); }
     }
     if (weak) for (const h of out) h.weak = true;
@@ -277,6 +313,8 @@ const WEEK = 7 * 86_400_000, MONTH = 30 * 86_400_000;
 const AGREE = "2";
 /** How the days of matters are kept: likewise. */
 const STEPS = "2";
+/** How words are found: likewise. */
+const WORDS = "1";
 /** The line of a note that says most of what was asked, never one with a password in it. */
 function bestLine(text: string, q: readonly string[]): string {
   let best = "", most = 0;

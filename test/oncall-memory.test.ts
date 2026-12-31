@@ -112,6 +112,36 @@ test("the app asks before it forgets, and gets nothing for a paired phone or wit
   await call({ do: "confirm", question: q.ask.question });
   expect(await call({ do: "memory", matter: "a1" })).toMatchObject({ error: "gone" });
 });
+test("the map: around one thing, its words renamed and dropped, and nothing of it for a paired phone", async () => {
+  const l = new Ledger(dailyPath(env)), r = l.report("2026-12-28")!;
+  l.put({ ...r, matters: [{ ...r.matters[0]!, topic: "支付", words: ["网关"] }, { ...r.matters[0]!, id: "b2", title: "网关换域名", who: "", name: "", chat: "", session: "" }] });
+  l.close();
+  const s = new AppSession(desk, { now: () => T, mayAct: async () => true, run: async () => null, running: () => true, touched: () => {}, tabs: () => new Map(), hasRex: () => false, sessions: () => ({}) as never, doing: () => undefined, names: () => new Map(), memory: page } as never), call = (m: object) => s.handle(JSON.stringify({ id: 1, ...m })) as Promise<any>;
+  await call({ do: "hello", protocol: 1, locale: "zh" });
+  expect(await call({ do: "memory", around: { kind: "", ref: "" } })).toMatchObject({ error: "unknown" });
+  expect(await call({ do: "act", act: { do: "mm-drop", id: "work:网关" } })).toMatchObject({ error: expect.anything() });
+  await call({ do: "hello", protocol: 1, locale: "zh", people: true });
+  const at = async (kind: string, ref: string) => (await call({ do: "memory", around: { kind, ref } })).ok, names = (x: any) => x.near.map((n: { name: string }) => n.name).sort();
+  expect(names(await at("", ""))).toEqual(["网关换域名", "退款超时"]);
+  const one = await at("matter", "a1");
+  expect(names(one)).toEqual(["支付", "网关", "退款接口", "看一下退款接口的重试 0", "顾言", "顾言"].sort());
+  expect(one.near.find((n: { kind: string }) => n.kind === "session")).toMatchObject({ id: CLAUDE, ref: "claude-aaaaaaaa", tie: { why: "worked" } });
+  // From a hit, which has the ID of a session.
+  expect((await at("session", CLAUDE)).near.length).toBeGreaterThan(0);
+  // An app without the map gets none of it.
+  expect(JSON.stringify([(await call({ do: "memory", query: "网关" })).ok.hits, (await call({ do: "memory", matter: "a1" })).ok.links])).not.toContain('"word"');
+  expect((await call({ do: "memory", query: "网关", map: true })).ok.hits[0]).toMatchObject({ kind: "word", ref: "work:网关" });
+  expect((await call({ do: "memory", matter: "a1" })).ok.words).toMatchObject([{ name: "支付", why: "topic" }, { name: "网关", why: "given" }]);
+  expect(await call({ do: "act", act: { do: "mm-word", id: "work:网关", text: "支付网关" } })).toMatchObject({ ok: {} });
+  expect((await at("word", "work:支付网关")).centre).toMatchObject({ name: "支付网关", also: [{ ref: "work:网关", name: "网关" }] });
+  expect(await call({ do: "act", act: { do: "mm-word", id: "work:支付网关", text: "13800001111" } })).toMatchObject({ error: "gone" });
+  expect(await call({ do: "act", act: { do: "mm-drop", id: "work:支付网关" } })).toMatchObject({ ok: {} });
+  expect(await call({ do: "memory", around: { kind: "word", ref: "work:支付网关" } })).toMatchObject({ error: "gone" });
+  expect((await at("", "")).dropped).toEqual([{ ref: "work:支付网关", name: "支付网关" }]);
+  expect(await call({ do: "act", act: { do: "mm-keep", id: "work:支付网关" } })).toMatchObject({ ok: {} });
+  expect(await call({ do: "act", act: { do: "mm-keep", id: "work:网关" } })).toMatchObject({ ok: {} });
+  expect((await at("word", "work:网关")).near.length).toBe(2);
+});
 test("shikigami recall: lists, finds, shows, and says what it changed, in four languages", () => {
   const out: string[] = [], path = join(tempDir("recall-"), "m.sqlite"), run = (lang: "zh" | "en" | "ja" | "es", ...a: string[]) => { out.length = 0; return recall(a, lang, () => new Matters(path, sourcesOf(() => desk, env, () => history, () => notes)), (s) => { out.push(s); }); };
   expect([run("zh"), out.join()]).toEqual([0, expect.stringContaining("退款超时: 超时改成 30 秒") as never]);
