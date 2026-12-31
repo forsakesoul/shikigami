@@ -23,7 +23,7 @@ export const FRESH_MS = 12 * 3_600_000, LONGEST = 200;
 
 /** What a yes may be about. The grave ones have to be in their words, each of them. */
 const KINDS: Record<string, { is: RegExp; grave?: true }> = {
-  release: { grave: true, is: /发(?:版|布|车|生产|正式|线上|到(?:生产|正式|线上)|上去|出去)|(?:可以|能|就|直接|先|现在|马上)发(?:了|吧|$|[\s，。,.!！])|(?<!\p{L})发(?:了|吧)|上(?:线|生产|正式)|部署|推(?:到|上)?(?:生产|正式|线上)|\b(?:releas\w*|ship\w*|deploy\w*|publish\w*|go(?:es)? live)\b|本番|リリース|デプロイ|公開|(?<!\p{L})(?:publi[cq]\p{L}+|despl[ie]\p{L}+|lan[zc]\p{L}+)/iu },
+  release: { grave: true, is: /发(?:版|布|车|生产|正式|线上|到(?:生产|正式|线上)|上去|出去)|(?:可以|能|就|直接|先|现在|马上)发(?:了|吧|$|[\s，。,.!！])|(?<!\p{L})发(?:了|吧|(?=[\s。.!！]*$))|上(?:线|生产|正式)|部署|推(?:到|上)?(?:生产|正式|线上)|\b(?:releas\w*|ship\w*|deploy\w*|publish\w*|go(?:es)? live)\b|本番|リリース|デプロイ|公開|(?<!\p{L})(?:publi[cq]\p{L}+|despl[ie]\p{L}+|lan[zc]\p{L}+)/iu },
   rollback: { grave: true, is: /回滚|回退|\b(?:roll(?:ed|ing)? ?back|revert\w*)\b|切り戻|巻き戻|ロールバック|(?<!\p{L})revi?ert\p{L}+/iu },
   delete: { grave: true, is: /删|清(?:空|掉|库|表|理)|销毁|\b(?:delet\w*|remov\w*|drop\w*|purg\w*|wip(?:e|es|ed|ing)|truncat\w*)\b|削除|消去|破棄|(?<!\p{L})(?:borr\p{L}+|elimin\p{L}+|vaci\p{L}+)/iu },
   pay: { grave: true, is: /付(?:款|费|钱)|花钱|买|采购|充值|续费|订阅|转账|打款|退款|\b(?:pay\w*|buy\w*|purchas\w*|spend\w*|renew\w*|refund\w*|subscri\w*)\b|支払|購入|課金|決済|返金|(?<!\p{L})(?:pag(?:ar|o|a|ue)|compr(?:ar|a|e)|gast\p{L}+|reembols\p{L}+)(?!\p{L})/iu },

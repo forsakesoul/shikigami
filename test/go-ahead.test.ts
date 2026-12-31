@@ -18,7 +18,7 @@ autoCleanupTempDirs();
 const SHIP = "把 2.4 发到生产", SHIP_EN = "Release 2.4 to production";
 test("a plain yes that names the work", () => {
   for (const [said, what] of [
-    ["小林啊可以发版", SHIP], ["可以发版了", SHIP], ["发吧", SHIP], ["2.4 可以上线", SHIP], ["没问题，直接发生产", SHIP], ["好的，发版吧", SHIP], ["不用等我，发吧", SHIP], ["可以合并了", "合并登录页的改动"], ["测试页可以重启", "重启测试页的服务"],
+    ["小林啊可以发版", SHIP], ["可以发版了", SHIP], ["发吧", SHIP], ["2.4 可以上线", SHIP], ["没问题，直接发生产", SHIP], ["好的，发版吧", SHIP], ["不用等我，发吧", SHIP], ["行，发", SHIP], ["可以合并了", "合并登录页的改动"], ["测试页可以重启", "重启测试页的服务"],
     ["You can release 2.4 now", SHIP_EN], ["go ahead and ship it", SHIP_EN], ["ok, deploy", SHIP_EN], ["Ship it", SHIP_EN], ["Sure, merge it", "Merge the login page change"],
     ["リリースしていいです", "2.4 を本番にリリース"], ["デプロイお願いします", "2.4 を本番にデプロイ"], ["Puedes publicar la 2.4", "Publicar la 2.4 en producción"], ["Adelante, publica", "Publicar la 2.4 en producción"],
   ] as const) expect([said, unfit(said, what)]).toEqual([said, []]);
@@ -139,7 +139,7 @@ test("a condition counts once the session says how it was met; what cannot be un
 });
 test("not while another thing of that kind waits there, and not after somebody objected", async () => {
   await set({ chat: G }, [KIT, UMA]);
-  const { ask } = await askThem(desk, "claude-bbbb0002", "2.5 现在发生产行吗", { chat: G }, {}, "zh");
+  const { ask } = await askThem(desk, "claude-bbbb0002", "Shall we release 2.5 to production now?", { chat: G }, {}, "en");
   expect(ask.to).toBeDefined();
   const id = write(KIT, "可以发版");
   expect(await go(id)).toMatchObject({ unclear: ["several"] });
@@ -166,7 +166,7 @@ test("at night: whoever writes there now is asked at once, others in the morning
   await set({ chat: G }, [KIT]);
   setSystemTime(new Date(2026, 11, 25, 1));
   const sent = () => chat.filter((m) => m.sender.id === ME).length;
-  await askThem(desk, S, "现在就发，还是等测试完", { chat: G }, { what: SHIP }, "zh");
+  await askThem(desk, S, "Now, or after the tests?", { chat: G }, { what: SHIP }, "en");
   expect(sent()).toBe(0);
   write(UMA, "还没睡"); later(2 * MIN);
   await pollDelegates(desk);
@@ -178,7 +178,7 @@ test("at night: whoever writes there now is asked at once, others in the morning
   await pollDelegates(desk);
   expect(sent()).toBe(1); // no reminder at night
   write(KIT, "发版的事现在能说");
-  const { ask } = await askThem(desk, S, "旧的入口也一起关吗", { chat: G }, { what: SHIP }, "zh");
+  const { ask } = await askThem(desk, S, "Shall the old entry go too?", { chat: G }, { what: SHIP }, "en");
   expect([sent(), ask.to!.grave]).toEqual([2, true]);
 });
 test("a leave: high-risk matters only where the user said so, and the card says what that is", async () => {
@@ -218,7 +218,7 @@ test("the command: all of it is needed, a plain yes says what comes next, and an
   console.log = (x: string) => out.push(x);
   const lock = new Database(join(home, "oncall", "service.sqlite"));
   lock.exec("begin exclusive");
-  const run = (...args: string[]) => oncall(["ask", ...args], undefined, () => S), id = write(KIT, "可以发版"), full = ["--said", id, "--undo", UNDO, "--back", "现在就发，还是等测试完"];
+  const run = (...args: string[]) => oncall(["ask", ...args], undefined, () => S), id = write(KIT, "可以发版"), full = ["--said", id, "--undo", UNDO, "--back", "Now, or after the tests?"];
   try {
     for (const args of [["--said", id, SHIP], ["--said", id, "--undo", UNDO, SHIP], ["--said", id, "--back", "现在发吗", SHIP], full, [...full, "--final", "回不来", SHIP], [...full, "--chat", G, SHIP], [...full, "--user", SHIP], ["--met", "都过了", SHIP], ["--back", "现在发吗", SHIP]]) await expect(run(...args)).rejects.toThrow();
     await run(...full, SHIP);
@@ -234,7 +234,7 @@ test("the command: all of it is needed, a plain yes says what comes next, and an
     await run("--said", two, ...full.slice(2), SHIP);
     expect(out.at(-1)).toContain("--met");
     expect(chat.at(-1)).toMatchObject({ sender: { id: ME }, reply_to: two });
-    expect(chat.at(-1)!.content).toContain("现在就发，还是等测试完");
+    expect(chat.at(-1)!.content).toContain("Now, or after the tests?");
     await expect(run("--said", write(UMA, "可以发版"), ...full.slice(2), SHIP)).rejects.toThrow("Ask the user as usual");
   } finally { console.log = print; Object.assign(proto, was); lock.exec("rollback"); lock.close(); if (old === undefined) delete process.env.SHIKIGAMI_HOME; else process.env.SHIKIGAMI_HOME = old; }
 });
