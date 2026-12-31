@@ -111,6 +111,7 @@ func (m *Model) tuneAll(c desk.Chat, now func() desk.Chat, fine, speaking *ui.Si
 				m.setBy(c, now, "mark")
 			})
 		})
+		ui.Show(func() bool { return now().Follow != nil }, func() { m.followRules(c, now) })
 		if len(c.Levels) > 0 && c.Limit != nil {
 			ui.Row().Style(s.Margin(0, 0, 0, -8)).Children(func() {
 				ui.DynamicOn(fine.Get, func(open bool) {

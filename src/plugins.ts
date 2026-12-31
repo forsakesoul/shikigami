@@ -472,6 +472,21 @@ async function command(args: string[], deps: PluginDeps): Promise<number> {
   return report(run);
 }
 
+export interface Known { name: string; description: string; when: string; /** Its files are the ones that the user agreed to. */ ready: boolean; added: string }
+/** The plugins the user added, for the app. Undefined when the list cannot be read. */
+export function knownPlugins(env: Env = process.env): Known[] | undefined {
+  try {
+    return Object.entries(readRegistry(env)).sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, at]) => {
+      const p = checkPlugin(env, name), m = typeof p === "string" ? undefined : p.manifest;
+      return { name, description: clean(m?.description, MAX_WHEN), when: clean(m?.when, MAX_WHEN), ready: m !== undefined, added: stamp(at.added) };
+    });
+  } catch { return undefined; }
+}
+/** Takes one off the list, after the user's yes in the app. Its files stay. */
+export function dropPlugin(name: string, env: Env = process.env): boolean {
+  return locked(env, () => { const { [name]: at, ...rest } = readRegistry(env); if (at === undefined) return false; writeRegistry(env, rest); return true; });
+}
+
 export interface Outcome { id: string; plugin: string; title: string; state: RunState; at: string }
 /** A record may hold any number, and the app throws away all it is told with a time past the year 9999. */
 const stamp = (ms: number) => new Date(ms >= 0 && ms < Date.UTC(10_000, 0) ? ms : 0).toISOString();

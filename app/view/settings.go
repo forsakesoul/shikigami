@@ -65,8 +65,10 @@ func (m *Model) settings() {
 				})
 				line()
 			})
+			m.exceptions()
 			m.trustedList()
 		})
+		m.allowed()
 		ui.Show(func() bool { return at().Marks != nil }, m.markSection)
 		m.delegateSection()
 		section(t.LearnSection, func() {

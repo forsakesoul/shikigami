@@ -444,6 +444,14 @@ export class Desk {
     this.set(TRUSTED, { ...t, people, except } satisfies Trusted);
     this.event("", name === null ? "distrust" : "trust");
   }
+  /** One who was left out of "everybody" is covered by it again. */
+  include(id: string): boolean {
+    const t = this.trust(), { [id]: out, ...except } = t.except ?? {};
+    if (!t.all || out === undefined) return false;
+    this.set(TRUSTED, { ...t, except } satisfies Trusted);
+    this.event("", "trust");
+    return true;
+  }
   /** Everybody of the user's own organisation, told by the user's own messages. Lark only. */
   async setTrustAll(on: boolean) {
     const { all: _all, except: _except, ...t } = this.trust();

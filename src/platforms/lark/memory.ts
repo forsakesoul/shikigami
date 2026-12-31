@@ -98,6 +98,8 @@ export function sections(path: string, text: string): Section[] {
 
 export const releases = (desk: Desk): Release[] => (desk.db.query("select v from local where k glob 'memo:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Release).sort((a, b) => a.at - b.at);
 const drop = (desk: Desk, id: string) => desk.db.run("delete from local where k=?", ["memo:" + id]);
+/** The user takes it back: nothing of it is told any more. */
+export const unrelease = (desk: Desk, id: string): void => { drop(desk, id); };
 /** Takes in the user's answers. The requests are always in the Lark desk. */
 export function settleReleases(main: Desk, desk: Desk): void {
   for (const r of releases(desk)) {
@@ -215,7 +217,7 @@ const words: Record<Locale, { text: (note: string, to: string) => string; collea
   es: { text: (n, to) => "Desde ahora la guardia podrá responder con esta nota cuando pregunte " + to + ":\n" + n + "\nSi cambias la nota, vale el texto nuevo. Deshacer: di a cualquier sesión que no comparta más esta nota. Lo ya dicho no se puede retirar.", colleagues: "cualquiera de tu empresa (chats directos y grupos internos)", person: (n) => "«" + n + "» (chat directo)", group: (n) => "el grupo «" + n + "»", outside: ", fuera de tu empresa", without: (n) => "\nQuedan fuera " + n + (n === 1 ? " sección" : " secciones") + " sobre secretos, familia, salud, dinero, direcciones o documentos de identidad." },
 };
 const usage = "memory | memory allow <note.md[#heading]> colleagues|person <name>|group <name> | memory try '<question>' colleagues|person <name>|group <name> | memory stop <id>";
-const named = (r: Pick<Release, "path" | "heading">) => r.path + (r.heading === undefined ? "" : "#" + r.heading);
+export const named = (r: Pick<Release, "path" | "heading">) => r.path + (r.heading === undefined ? "" : "#" + r.heading);
 async function audience(desk: Desk, [kind, name, ...more]: string[]): Promise<Audience> {
   if (kind === "colleagues" && name === undefined) {
     if (desk.app !== "lark") throw Error("In " + APPS[desk.app].en + " a note is released for one person or group, not for everybody");
