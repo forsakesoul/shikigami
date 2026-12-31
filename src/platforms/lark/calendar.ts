@@ -28,6 +28,27 @@ export function why(e: unknown): Shut {
   return new Shut(/scope|permission|9999167[29]/i.test(s) ? "scope" : /login|auth|token|sign/i.test(s) ? "signin" : "failed", e);
 }
 
+/** The ID of the user's own calendar. */
+export async function larkPrimary(desk: Pick<Desk, "api">): Promise<string> {
+  const id = (await desk.api.get("calendar", "calendars", "primary", "--params", "{}"))?.calendars?.[0]?.calendar?.calendar_id;
+  if (typeof id !== "string") throw new Shut("failed");
+  return id;
+}
+export interface Books { main?: string; more: string[]; /** Kinds of their calendars that Lark shows but does not give out: google, exchange. */ shut: string[] }
+/** The calendars that are the user's own. */
+export async function larkBooks(desk: Pick<Desk, "api">): Promise<Books> {
+  const all: Row[] = [];
+  let token = "";
+  for (let page = 0; page < 10; page++) {
+    const r = await desk.api.get("calendar", "calendars", "list", "--params", JSON.stringify({ page_size: 500, ...(token ? { page_token: token } : {}) }));
+    if (!Array.isArray(r?.calendar_list)) throw new Shut("failed");
+    all.push(...r.calendar_list);
+    if (!r.has_more || !r.page_token) break;
+    token = r.page_token;
+  }
+  const mine = all.filter((c) => c.role === "owner" && !c.is_deleted && typeof c.calendar_id === "string"), of = (type: string) => mine.filter((c) => c.type === type).map((c) => c.calendar_id as string);
+  return { main: of("primary")[0], more: of("shared"), shut: ["google", "exchange"].filter((x) => of(x).length > 0) };
+}
 export function larkCalendar(desk: Pick<Desk, "api" | "plan">, locale: Locale): Calendar {
   let checked = false;
   const call = async (kind: string, verb: string, params: Row = {}, data?: Row): Promise<Row> => {

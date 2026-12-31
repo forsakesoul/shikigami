@@ -35,7 +35,7 @@ func (m *Model) home() {
 		m.waitLine()
 		m.forYou()
 		if m.afar() { // it has no page of dates
-			m.follows(false)
+			m.follows(m.T.Follow.Title, func(desk.Follow) bool { return true })
 		}
 		m.away()
 		m.handing()

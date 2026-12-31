@@ -85,7 +85,7 @@ func samples(f reflect.Type) (calls [][]reflect.Value) {
 }
 
 // same are words that Japanese writes as Chinese does.
-var same = map[string]bool{"式神": true, "人": true, "件": true, "秒前": true, "月8日": true, "通知": true}
+var same = map[string]bool{"式神": true, "人": true, "件": true, "秒前": true, "月8日": true, "月8日 – 9月8日": true, "日": true, "通知": true}
 
 // TestComplete finds what a language does not say, and what it says in Chinese.
 func TestComplete(t *testing.T) {

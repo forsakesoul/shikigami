@@ -10,106 +10,10 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/leeguooooo/shikigami/app/desk"
-	"github.com/leeguooooo/shikigami/app/icons"
 )
 
 // The hours that a day is drawn with.
 const dawn, dusk = 8, 20
-
-// readBeside gets the days beside each other. With keep they are those of ids
-// from now on.
-func (m *Model) readBeside(ids []string, keep bool) {
-	go func() {
-		got, err := m.svc.Calendars(context.Background(), ids, keep)
-		m.post(func() {
-			switch {
-			case err == nil:
-				m.beside.Set(got.People)
-			case keep: // an older service does not know it, and then nothing is offered
-				m.fail(err)
-			}
-		})
-	}()
-}
-
-// besides are today's calendars of the user and the colleagues they work with
-// most, or have chosen.
-func (m *Model) besides() {
-	t := m.T.Calendars
-	m.readBeside(nil, false)
-	// What is taken changes during the day.
-	ui.Watch(func() int64 { return m.now.Get().Unix() / 600 }, func(int64, int64) { m.readBeside(nil, false) })
-	others := func(all []desk.Calendar) (ids []string) {
-		for _, x := range all {
-			if x.ID != "me" {
-				ids = append(ids, x.ID)
-			}
-		}
-		return ids
-	}
-	ui.Show(func() bool { return len(m.beside.Get()) > 0 }, func() {
-		section(t.Title, func() {
-			ui.Row().Style(row).Children(func() { ui.Text(t.Sub).Style(small) })
-			// One scale for all of them, over the strips.
-			ui.Row().Style(row, s.Padding(0, 16, 6, 16), s.MinHeight(0)).Children(func() {
-				ui.Box().Style(s.Width(32), s.NoShrink(true))
-				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(hours)
-				ui.Box().Style(s.Width(28), s.NoShrink(true))
-			})
-			line()
-			rows(m.beside.Get, func(x desk.Calendar) {
-				m.oneDay(x, func() {
-					m.readBeside(slices.DeleteFunc(others(m.beside.Peek()), func(id string) bool { return id == x.ID }), true)
-				})
-			})
-			ui.Show(func() bool { return len(others(m.beside.Get())) == 0 }, func() {
-				line()
-				ui.Row().Style(row).Children(func() { ui.Text(t.Nobody).Style(small) })
-			})
-			ui.Show(func() bool { return len(others(m.beside.Get())) < desk.MostCalendars }, func() {
-				line()
-				ui.Row().Style(row).Children(func() {
-					who := ui.NewSignal("")
-					all := m.folk(func(c desk.Contact) bool { return c.App == desk.Lark || c.App == desk.DingTalk })
-					ui.Combobox(who, all.names).Placeholder(t.Add).Label(t.Add).Style(s.Width(240)).Disabled(m.locked)
-					ui.Watch(who.Get, func(name, _ string) {
-						if key := all.keys[name]; key != "" {
-							who.Set("")
-							m.readBeside(append(others(m.beside.Peek()), key), true)
-						}
-					})
-				})
-			})
-		})
-	})
-}
-
-// oneDay is a row: who, what it comes to, and the day as a strip.
-func (m *Model) oneDay(x desk.Calendar, drop func()) {
-	t, name := m.T.Calendars, x.Name
-	if x.ID == "me" {
-		name = m.T.Net.Me
-	}
-	ui.Row().Style(row).Children(func() {
-		m.portrait(x.ID, name, false, 32)
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
-			ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
-				ui.Text(name).Style(strong, oneLine, s.NoShrink(true))
-				if x.ID != "me" { // it speaks of somebody else
-					ui.Text(x.Line).Style(small, s.Grow(1), s.MinWidth(0))
-				}
-			})
-			if x.State != "blank" && x.State != "unseen" {
-				m.strip(x)
-			}
-		})
-		if x.ID == "me" {
-			ui.Box().Style(s.Width(28), s.NoShrink(true))
-		} else {
-			iconButton(icons.X, t.Drop+" "+name, drop).Disabled(m.locked)
-		}
-	})
-}
 
 // slotText is a time with what they show of it.
 func (m *Model) slotText(x desk.Slot) string {

@@ -204,7 +204,7 @@ function written(env: NodeJS.ProcessEnv, id: string, words: string, now: number)
 const placeWords: Record<Locale, { mail: string; covered: string; short: string }> = {
   zh: { mail: "邮件", covered: "只看式神接管的聊天", short: "（只看接管的）" }, en: { mail: "Mail", covered: "only chats that Shikigami covers", short: " (covered chats only)" }, ja: { mail: "メール", covered: "式神が担当するチャットだけ", short: "（担当するチャットのみ）" }, es: { mail: "Correo", covered: "solo los chats que cubre Shikigami", short: " (solo los chats que cubre)" },
 };
-const SHOWN = 8;
+const SHOWN = 8, HOUR = 3_600_000, midnightOf = (day: string): number => new Date(day + "T00:00").getTime();
 const told = (t?: Time) => (t === undefined ? {} : "day" in t ? { day: t.day, ...(t.to ? { to: t.to } : {}) } : { at: new Date(t.at).toISOString() });
 const shownIn = (s: Dates) => (p: Plan) => ({ id: p.id, title: p.title, where: p.where, ...told(p.time), moved: p.was !== undefined, yours: p.hands === true, waiting: p.due === true && !(p.leave && s.place !== "far"), ...(p.invited && !p.due ? { invited: true } : {}), who: p.from.who, quote: p.from.quote, said: new Date(p.from.at).toISOString() });
 /** The app's part of it. Whether the app may press the buttons was checked before. */
@@ -227,6 +227,10 @@ export function datesPage(env: NodeJS.ProcessEnv = process.env, mail: () => CliR
           made: s.plans.filter((p) => p.state === "on" && ends(p) >= today).sort((a, b) => ends(a) - ends(b)).slice(0, SHOWN).map(shown),
         };
       } catch (e) { console.error(e instanceof Error ? e.message : e); return undefined; }
+    },
+    within(from, to) {
+      const s = look(env, now()), has = (t: Time) => ("at" in t ? t.at < to && t.at + HOUR > from : midnightOf(t.day) < to && midnightOf(t.to ?? t.day) + DAY > from);
+      return { plans: s.plans.filter((p) => p.state === "on" && p.time !== undefined && has(p.time)).map((p) => ({ ...shownIn(s)(p), ...(p.leave ? { leave: true } : {}) })), ...(s.place === "far" && s.book !== undefined ? { book: s.book } : {}) };
     },
     async act(verb, id, words, locale, apps = []) {
       if (verb === "dt-off") { turnOff(env, now()); return undefined; }
