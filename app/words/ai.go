@@ -30,6 +30,11 @@ type AI struct {
 	// Small has a smaller model sort and find.
 	Small    string
 	SmallSub func(model string) string
+	// Spare is the second AI, for while the allowance of the first is used up,
+	// SpareOff none, SpareNow that it writes just now. SpareChat lets it write in
+	// one chat, and SpareChatSub says what it means not to.
+	Spare, SpareOff, SpareSub         string
+	SpareNow, SpareChat, SpareChatSub func(name string) string
 	// Sort is whom a message goes to where no rule says it; Sorts are its
 	// choices: given to that session, only said, not asked.
 	Sort, SortSub string
@@ -141,6 +146,11 @@ var aiZh = AI{
 	Small: "整理的活用小模型", SmallSub: func(m string) string {
 		return "日报、认日程和看邮件用 " + m + "，省额度，偶尔会把「等对方回」记成「还在做」。替你回聊天的模型不变"
 	},
+	Spare: "额度用完时换用", SpareOff: "不换", SpareSub: "上面那家的额度用完后，由这里选的 AI 接着写回复，恢复了自动换回来，每次换都通知你。那段时间的聊天内容会交给它。选「不换」就等额度恢复",
+	SpareNow: func(n string) string { return "正在由 " + n + " 写回复" }, SpareChat: func(n string) string { return "额度用完时让 " + n + " 回" },
+	SpareChatSub: func(n string) string {
+		return "关掉后，这个对话的内容不会交给 " + n + "，额度恢复了再回"
+	},
 	Sort: "消息交给哪个会话", SortSub: "飞书私聊里，规则定不了的消息让 AI 看是哪个会话的事。私人聊天不会交给工作会话",
 	Sorts: [3]string{"自动送", "只提示", "关"},
 	Old:   old("（现在 %s）", "（现在 %s，最低 %s）"),
@@ -173,6 +183,11 @@ var aiEn = AI{
 	HowTo: "Go to Settings",
 	Small: "Small model for sorting", SmallSub: func(m string) string {
 		return "The daily report, dates and mail use " + m + ". It saves allowance, and now and then notes “waiting for them” as “still going on”. Chat replies keep your model"
+	},
+	Spare: "When the allowance is used up", SpareOff: "Wait", SpareSub: "This one then writes the replies until the allowance is back, and you are told of each change. What is said in the chats goes to it too. With Wait, replies wait for the allowance",
+	SpareNow: func(n string) string { return n + " writes the replies now" }, SpareChat: func(n string) string { return "Let " + n + " reply when the allowance is used up" },
+	SpareChatSub: func(n string) string {
+		return "When off, nothing of this chat goes to " + n + ". Replies wait until the allowance is back"
 	},
 	Sort: "Whose message it is", SortSub: "Where no rule says which session a direct Lark message is for, the AI does. Private chats never go to a work session",
 	Sorts: [3]string{"Hand over", "Only say", "Off"},
@@ -207,6 +222,11 @@ var aiJa = AI{
 	Small: "整理は小さいモデルで", SmallSub: func(m string) string {
 		return "日報、予定の検出、メールの確認に " + m + " を使います。利用枠を節約できますが、「相手の返事待ち」を「進行中」とすることがあります。チャットの返信のモデルは変わりません"
 	},
+	Spare: "利用枠を使い切ったとき", SpareOff: "待つ", SpareSub: "枠が回復するまで、ここで選んだ AI が返信を書きます。切り替わるたびにお知らせします。その間、チャットの内容はこの AI にも渡ります。「待つ」なら回復まで返信しません",
+	SpareNow: func(n string) string { return "いまは " + n + " が返信を書いています" }, SpareChat: func(n string) string { return "枠を使い切ったら " + n + " が返信" },
+	SpareChatSub: func(n string) string {
+		return "オフにすると、このチャットの内容は " + n + " に渡りません。枠が回復してから返信します"
+	},
 	Sort: "メッセージの担当", SortSub: "Lark の個人チャットでルールでは決まらないとき、どのセッションの件か AI が判断します。私的なチャットは仕事のセッションに渡しません",
 	Sorts: [3]string{"自動で渡す", "知らせる", "オフ"},
 	Old:   old("（今は %s）", "（今は %s、%s 以降が必要）"),
@@ -239,6 +259,11 @@ var aiEs = AI{
 	HowTo: "Ir a Ajustes",
 	Small: "Modelo pequeño para ordenar", SmallSub: func(m string) string {
 		return "El informe diario, las fechas y el correo usan " + m + ". Ahorra cuota; a veces anota «a la espera de respuesta» como «en curso». Las respuestas de chat siguen con tu modelo"
+	},
+	Spare: "Cuando se agote el cupo", SpareOff: "Esperar", SpareSub: "Esta IA escribe entonces las respuestas hasta que vuelva el cupo, y se te avisa de cada cambio. Lo que se dice en los chats le llega también a ella. Con «Esperar», las respuestas esperan al cupo",
+	SpareNow: func(n string) string { return "Ahora " + n + " escribe las respuestas" }, SpareChat: func(n string) string { return "Que responda " + n + " si se agota el cupo" },
+	SpareChatSub: func(n string) string {
+		return "Si lo desactivas, nada de este chat llega a " + n + ". Se responde cuando vuelva el cupo"
 	},
 	Sort: "De quién es el mensaje", SortSub: "Si ninguna regla dice a qué sesión toca un mensaje directo de Lark, lo decide la IA. Los chats privados nunca van a una sesión de trabajo",
 	Sorts: [3]string{"Entregar", "Avisar", "No"},

@@ -37,7 +37,7 @@ func TestChooseAI(t *testing.T) {
 // What keeps the AI in use from working is said with what helps, in all
 // languages, and the variable is named.
 func TestLackingAI(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setAI)
 	w := b.m.T.AI
 	is := func(x desk.FoundAI) {
 		b.alter(func(s *desk.Snapshot) {
@@ -78,7 +78,7 @@ func TestLackingAI(t *testing.T) {
 // What the background took is one line, and by feature once it is pressed. What
 // an AI does not tell is not guessed.
 func TestAISpent(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setAI)
 	b.has("今天用了多少", "约 12 万 token，最多的是写回复")
 	if b.tt.HasText("最近 7 天") {
 		t.Error("unfolded from the start")
@@ -143,7 +143,7 @@ func TestChooseAIForWeChat(t *testing.T) {
 
 // The small model sorts and finds until the user wants their own for it.
 func TestSmallAI(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setAI)
 	b.tt = ui.NewTester(b.m.Main, 1080, 4000)
 	b.settle()
 	b.has(b.m.T.AI.Small, b.m.T.AI.SmallSub("Haiku"))
@@ -162,10 +162,54 @@ func TestSmallAI(t *testing.T) {
 	}
 }
 
+// Nobody writes in the place of the AI in use until the user names one, and a
+// chat can be kept out of it.
+func TestSpareAI(t *testing.T) {
+	b := within(t, demo.Normal, setAI)
+	b.tt = ui.NewTester(b.m.Main, 1080, 4000)
+	b.settle()
+	w := b.m.T.AI
+	b.has(w.Spare, w.SpareSub, w.SpareOff)
+	if dir := os.Getenv("SHOTS"); dir != "" {
+		shoot(t, filepath.Join(dir, "spare.png"), b.tt.Image())
+	}
+	b.m.Do(desk.Action{Do: desk.UseSpare, ID: "ollama", Text: "a"})
+	b.settle()
+	x := b.m.snap.Peek()
+	if x.AI.Spare == nil || x.AI.Spare.Name != "Ollama" {
+		t.Fatal(x.AI.Spare)
+	}
+	b.alter(func(x *desk.Snapshot) { y := *x.AI; z := *y.Spare; z.Since = time.Now(); y.Spare = &z; x.AI = &y })
+	b.settle()
+	b.has(w.SpareNow("Ollama") + "\n" + w.SpareSub)
+	c := find(x.Chats, func(c desk.Chat) bool { return c.Spare == "on" && len(c.Levels) > 0 })
+	b.m.tuning.Set(&c)
+	b.settle()
+	b.has(w.SpareChat("Ollama"), w.SpareChatSub("Ollama"))
+	if dir := os.Getenv("SHOTS"); dir != "" {
+		shoot(t, filepath.Join(dir, "sparechat.png"), b.tt.Image())
+	}
+	b.click(w.SpareChat("Ollama"))
+	if got := b.m.chatOf(c.ID).Spare; got != "off" {
+		t.Errorf("still %q", got)
+	}
+	b.m.tuning.Set(nil)
+	b.m.Do(desk.Action{Do: desk.UseSpare})
+	b.settle()
+	if b.m.snap.Peek().AI.Spare != nil {
+		t.Error("cannot be taken back")
+	}
+	b.alter(func(x *desk.Snapshot) { y := *x.AI; y.Found = y.Found[:1]; x.AI = &y })
+	b.settle()
+	if b.tt.HasText(w.Spare) {
+		t.Error("offered with nothing to choose")
+	}
+}
+
 // What becomes of a message that a model finds a session for is the user's
 // choice.
 func TestSortBy(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setAI)
 	b.tt = ui.NewTester(b.m.Main, 1080, 4000)
 	b.settle()
 	w := b.m.T.AI
@@ -242,20 +286,20 @@ func TestAIShots(t *testing.T) {
 		{"ai-lark", "zh-Hans", pageHome, false, func(b *bench) { b.m.Do(desk.Action{Do: desk.Learn, App: desk.Lark}) }},
 		{"ai-wechat", "zh-Hans", pagePeople, true, func(b *bench) { b.m.learnWith(desk.Action{Do: desk.NoteLearn, ID: "x", Text: "on"}) }},
 		{"ai-es", "es", pageHome, false, func(b *bench) { b.m.Do(desk.Action{Do: desk.Learn, App: desk.Lark}) }},
-		{"ai-settings", "zh-Hans", pageSettings, false, func(b *bench) { b.m.unfold("ai spent") }},
-		{"ai-no-key", "zh-Hans", pageSettings, false, func(b *bench) {
+		{"ai-settings", "zh-Hans", setAI, false, func(b *bench) { b.m.unfold("ai spent") }},
+		{"ai-no-key", "zh-Hans", setAI, false, func(b *bench) {
 			b.alter(func(s *desk.Snapshot) {
 				s.AI.On, s.AI.Name, s.AI.Found = "codex", "Codex", append(s.AI.Found, desk.FoundAI{ID: "codex", Name: "Codex", Why: "key", Lacks: "RELAY_KEY"})
 			})
 		}},
-		{"ai-keychain-es", "es", pageSettings, false, func(b *bench) {
+		{"ai-keychain-es", "es", setAI, false, func(b *bench) {
 			b.alter(func(s *desk.Snapshot) {
 				s.AI.On, s.AI.Name, s.AI.Found = "codex", "Codex", append(s.AI.Found, desk.FoundAI{ID: "codex", Name: "Codex", Why: "keychain"})
 			})
 		}},
-		{"ai-settings-es", "es", pageSettings, false, func(b *bench) { b.m.unfold("ai spent") }},
+		{"ai-settings-es", "es", setAI, false, func(b *bench) { b.m.unfold("ai spent") }},
 	} {
-		b := open(t, demo.Normal, x.page)
+		b := within(t, demo.Normal, x.page)
 		b.d.Speak(x.lang)
 		b.m.Speak(words.For(x.lang))
 		b.settle()
@@ -266,7 +310,7 @@ func TestAIShots(t *testing.T) {
 		if x.name == "ai-lark" {
 			b.click("Ollama")
 		}
-		if x.page == pageSettings {
+		if x.page == setAI {
 			b.tt = ui.NewTester(b.m.Main, 1080, 5000)
 		}
 		b.tt.Advance(time.Second)

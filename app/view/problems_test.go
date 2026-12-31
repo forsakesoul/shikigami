@@ -45,7 +45,7 @@ func noted() desk.Problems {
 }
 
 func reportsOn(t *testing.T, page string, x desk.Problems) (*bench, *fakeReports) {
-	b, f := open(t, demo.Normal, page), &fakeReports{now: x}
+	b, f := within(t, demo.Normal, page), &fakeReports{now: x}
 	b.tt = ui.NewTester(b.m.Main, 1080, 5000) // the settings are long
 	b.m.Reporter = f.say
 	b.m.ReadProblems()
@@ -54,7 +54,7 @@ func reportsOn(t *testing.T, page string, x desk.Problems) (*bench, *fakeReports
 }
 
 func TestProblemsInSettings(t *testing.T) {
-	b, f := reportsOn(t, pageSettings, noted())
+	b, f := reportsOn(t, setProblems, noted())
 	w := b.m.T.Problems
 	if !b.tt.HasText(w.Waiting(2)) || !b.tt.HasText("party read stops at 50") || !b.tt.HasText(w.About(3, 12)) || !b.tt.HasText(w.Private) {
 		t.Fatal("does not show what waits")
@@ -80,7 +80,7 @@ func TestProblemsInSettings(t *testing.T) {
 }
 
 func TestProblemsOpenInTheBrowser(t *testing.T) {
-	b, f := reportsOn(t, pageSettings, noted())
+	b, f := reportsOn(t, setProblems, noted())
 	var pages []string
 	b.m.Browse = func(p string) error { pages = append(pages, p); return nil }
 	f.now.Open = []string{"https://example.com/new"}
@@ -143,7 +143,7 @@ func TestReread(t *testing.T) {
 			t.Errorf("%s: asked %d times", page, asked)
 		}
 		if w := b.m.T.Problems; page == pageSettings {
-			b.has(w.Waiting(2))
+			b.has(w.Waiting(2)) // on the first page already
 		} else {
 			b.has(w.Daily(2))
 		}
@@ -152,7 +152,7 @@ func TestReread(t *testing.T) {
 
 // An answer from before a click comes after the one of the click.
 func TestALateAnswerUndoesNoClick(t *testing.T) {
-	b, _ := reportsOn(t, pageSettings, noted())
+	b, _ := reportsOn(t, setProblems, noted())
 	late := make(chan struct{})
 	b.m.Reporter = func(words ...string) (desk.Problems, error) {
 		x := noted()
@@ -190,7 +190,7 @@ func TestALateAnswerUndoesNoClick(t *testing.T) {
 }
 
 func TestAnOlderShikigamiHasNoProblems(t *testing.T) {
-	b, f := open(t, demo.Normal, pageSettings), &fakeReports{err: errors.New("usage")}
+	b, f := within(t, demo.Normal, setAbout), &fakeReports{err: errors.New("usage")}
 	b.m.Reporter = f.say
 	b.m.ReadProblems()
 	b.settle()
@@ -201,7 +201,7 @@ func TestAnOlderShikigamiHasNoProblems(t *testing.T) {
 
 func TestProblemsInEveryLanguage(t *testing.T) {
 	for _, tag := range words.Tags {
-		b, _ := reportsOn(t, pageSettings, noted())
+		b, _ := reportsOn(t, setProblems, noted())
 		b.speak(tag)
 		w := b.m.T.Problems
 		b.has(w.Title, w.Waiting(2), w.Public, w.SendAll)
@@ -216,12 +216,12 @@ func TestProblemShots(t *testing.T) {
 	if dir == "" {
 		t.Skip("SHOTS is not set")
 	}
-	for name, x := range map[string]struct{ lang, page string }{"problems-zh": {"zh-Hans", pageSettings}, "problems-es": {"es", pageSettings}, "problems-daily": {"zh-Hans", pageDaily}} {
+	for name, x := range map[string]struct{ lang, page string }{"problems-zh": {"zh-Hans", setProblems}, "problems-es": {"es", setProblems}, "problems-daily": {"zh-Hans", pageDaily}} {
 		b, _ := reportsOn(t, x.page, noted())
 		b.d.Speak(x.lang)
 		b.m.Speak(words.For(x.lang))
 		b.settle()
-		if x.page == pageSettings {
+		if x.page == setProblems {
 			b.click(b.m.T.Problems.Look + " party read stops at 50")
 		} else {
 			b.tt = ui.NewTester(b.m.Main, 1080, 500)

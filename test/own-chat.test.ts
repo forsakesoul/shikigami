@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ChatApp } from "../src/i18n.ts";
 import { all, ask, decide, hold, type Ask } from "../src/platforms/lark/oncall-ask.ts";
-import { choose, notices, tell } from "../src/platforms/lark/notify.ts";
+import { carry, choose, notices, tell } from "../src/platforms/lark/notify.ts";
 import { Notices } from "../src/platforms/lark/oncall-notices.ts";
 import { endOwn, leaveNow } from "../src/platforms/lark/own-leave.ts";
 import { textHash } from "../src/platforms/lark/sent-log.ts";
@@ -243,6 +243,29 @@ for (const app of APPS) {
     await pass(); await pass();
     expect(rows.map((r) => r.text)).toEqual([expect.stringContaining("The service stopped")]);
     expect(notices(main)[0]!.larked).toBeNumber();
+  });
+  test(app + ": with Lark signed out, what broke goes there once Lark has not taken it; everything else stays with Lark", async () => {
+    use(app);
+    main.set("plan", { owner: "ou_me", epoch: "e", allSince: 0, targets: {}, excluded: [] });
+    let lark = false, tried = 0;
+    main.api.identity = () => { if (!lark) throw Error("signed out"); return "ou_me"; };
+    main.api.get = async () => { tried++; return { message_id: "om_1" }; };
+    const round = async () => { await pass(); await carry(main); };
+    await tell(main, "Lark is signed out", { id: "lark", tier: "fault", title: "Lark" });
+    await ask(main, OWNER, "Rename the draft page", Date.now()).catch(() => {});
+    await ownRound(main);
+    expect(rows).toEqual([]); // Lark is tried first
+    for (let i = 0; i < 6; i++) await round();
+    expect(rows.map((r) => r.text)).toEqual([expect.stringContaining("Lark is signed out")]);
+    lark = true;
+    await tell(main, "The mail account stopped", { id: "f2", tier: "fault", title: "Mail" });
+    for (let i = 0; i < 3; i++) await round();
+    expect([rows.length, tried]).toEqual([1, 1]);
+    // Turned off, it stays on the Mac.
+    lark = false; choose(main, "lark", "off");
+    await tell(main, "Another one", { id: "f3", tier: "fault", title: "Other" });
+    for (let i = 0; i < 6; i++) await round();
+    expect(rows).toHaveLength(1);
   });
   test(app + ": a send that certainly failed is tried again, and an app that is not in use is left alone", async () => {
     use(app);

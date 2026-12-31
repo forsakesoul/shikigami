@@ -31,6 +31,7 @@ func (m *Model) home() {
 		m.where(partNews, m.weChatNews)
 		m.where(partFolder, m.folderCard)
 		m.where(partNotices, m.noNotices)
+		m.where(partAwake, m.offerAwake)
 		m.where(partCount, m.counting)
 		m.where(partRex, m.offerRex)
 		m.where(partMeet, m.meet)

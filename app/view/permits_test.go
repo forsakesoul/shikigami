@@ -16,7 +16,7 @@ func TestPermits(t *testing.T) {
 	looked, asked := 0, []string{}
 	b.m.LookPermits = func() { looked++ }
 	b.m.Allow = func(what string) { asked = append(asked, what) }
-	b.m.Go(pageSettings)
+	b.turn(setPermits)
 	b.settle()
 	if looked != 1 || b.tt.HasText(w.About[Notices]) {
 		t.Fatalf("looked %d times, or shows what is not known", looked)

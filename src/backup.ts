@@ -17,7 +17,7 @@ const KEEP: Record<Why, number> = { day: 7, update: 3, back: 3 };
 const DAY = 864e5;
 
 /** Choices: they go back with the copy. */
-export const CHOICES = ["home/oncall/ai.json", "home/oncall/sorting.json", "home/voice.json", "ocs/ai-mark.json", "ocs/chat-voice.json", "ocs/rule-origins.json"];
+export const CHOICES = ["home/oncall/ai.json", "home/oncall/ai-spare.json", "home/oncall/sorting.json", "home/voice.json", "ocs/ai-mark.json", "ocs/chat-voice.json", "ocs/rule-origins.json"];
 /** What is only added to. The one there now knows all that a copy knows and more, so a copy of it is for when it is gone or broken. */
 export const RECORDS = ["home/oncall/daily.sqlite", "home/oncall/memory.sqlite", "ocs/dates/plans.json", "ocs/todos/todos.json", "ocs/mail/round.json", "ocs/front/desk.json", "ocs/wecom/waiting.json", "ocs/douyin/accounts.json"];
 

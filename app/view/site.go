@@ -125,11 +125,11 @@ func (m *Model) enterRow(x *entering, yes string) {
 	ui.Show(func() bool { return x.wrong.Get() != "" }, func() { ui.Text(x.wrong.Get).Style(small, s.TextColor(red)) })
 	ui.Row().Style(s.Gap(8), s.Justify(s.End), s.Margin(4, 0, 0, 0)).Children(func() {
 		button(m.T.Cancel, nil, plain, func() { m.entering.Set(nil) }).Focus()
-		button(yes, nil, primary, func() { m.enter(x) }).Disabled(func() bool { return x.busy.Get() })
+		button(yes, nil, primary, func() { m.letIn(x) }).Disabled(func() bool { return x.busy.Get() })
 	})
 }
 
-func (m *Model) enter(x *entering) {
+func (m *Model) letIn(x *entering) {
 	choice, until := siteChoices[x.choice.Peek()], shareUntil(time.Now(), 0)
 	x.busy.Set(true)
 	x.wrong.Set("")

@@ -4,7 +4,7 @@ import { backgroundName } from "../../background-name.ts";
 import { setup } from "./oncall-setup.ts";
 import { rexApp } from "./tabs.ts";
 import { BY_APP, rexInstead } from "./rex-later.ts";
-import { BY, holdApp, startByApp, usableApp, watchApp, watchHeld } from "./by-app.ts";
+import { BY, holdApp, noteByApp, startByApp, usableApp, watchApp, watchHeld } from "./by-app.ts";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   unlinkSync,
@@ -259,7 +259,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
         await Bun.sleep(1000);
         continue; // the tab, or without either
       }
-      if (running && desk.get("by") === "app") tries = 0;
+      if (running && desk.get("by") === "app") { tries = 0; noteByApp(desk); }
       // Its launcher ended without it: macOS no longer knows for whom it reads.
       const alone = started !== null && started.ended() !== undefined;
       if (alone) started = null;

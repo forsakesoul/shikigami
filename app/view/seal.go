@@ -177,15 +177,17 @@ func (m *Model) sealSection() {
 			}
 		})
 	}()
-	ui.Column().Style(card).Children(func() {
-		setting(t.Row, func() string {
-			if m.sealOn.Get() == "on" {
-				return t.On
-			}
-			return t.Off
-		}, func() {
-			ui.Show(func() bool { return m.sealOn.Get() == "off" }, func() {
-				button(t.Start, nil, plain, func() { m.sealing.Set(&sealing{over: make(chan struct{})}) }).Disabled(m.locked)
+	plate(func() {
+		m.item("seal", func() {
+			setting(t.Row, func() string {
+				if m.sealOn.Get() == "on" {
+					return t.On
+				}
+				return t.Off
+			}, func() {
+				ui.Show(func() bool { return m.sealOn.Get() == "off" }, func() {
+					button(t.Start, nil, plain, func() { m.sealing.Set(&sealing{over: make(chan struct{})}) }).Disabled(m.locked)
+				})
 			})
 		})
 	})

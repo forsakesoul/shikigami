@@ -64,7 +64,7 @@ function aiLine(ais: readonly FoundAi[], l: Locale, env: NodeJS.ProcessEnv, wind
   if (SERVED[id]) return line(w.asleep, {});
   if (!ai) return line(w.gone, { how: w.getAi });
   if (ai.why === "failed") return line(w.unclear, { how: w.later });
-  if (id === "agy") return line(w.aiSignin, { how: { zh: "在式神的「设置 → 用哪个 AI」中登录 Antigravity CLI", en: "Sign in to Antigravity CLI in Settings → Which AI", ja: "設定で Antigravity CLI にログインしてください", es: "Inicia sesión en Antigravity CLI en Ajustes" }[l] });
+  if (id === "agy") return line(w.aiSignin, { how: { zh: "在式神的「设置 > AI 和回复」中登录 Antigravity CLI", en: "Sign in to Antigravity CLI in Settings > AI and replies", ja: "設定で Antigravity CLI にログインしてください", es: "Inicia sesión en Antigravity CLI en Ajustes" }[l] });
   return ai.why === "key" ? line(w.key, {}) : line(w.aiSignin, { run: windows && id === "codex" ? "shikigami oncall prepare" /* opens a window to sign in */ : ai.why === "keychain" ? OWN_CODEX : AI_SIGN_IN[id] });
 }
 

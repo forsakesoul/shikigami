@@ -163,9 +163,59 @@ test("no answer from dws: the history decides, and nothing is sent again", async
   onSend = () => ({ code: null, stdout: "", stderr: "" });
   answer = { reply: "The export is next", why: "" };
   add("And the export?");
+  await rounds(8);
+  expect(room()!.status).toBe("sending"); // still being looked for, nobody is asked yet
   await rounds(9);
   expect(sends()).toHaveLength(2);
   expect(room()).toMatchObject({ status: "review", why: "sent" });
+});
+
+/** Something went out or not, nobody knows, and the user was asked. */
+const doubtful = async () => {
+  await live();
+  onSend = () => ({ code: null, stdout: "", stderr: "" });
+  add("Is login back?");
+  await rounds(17);
+  expect(room()).toMatchObject({ status: "review", why: "sent" });
+  expect(sends()).toHaveLength(1);
+  onSend = (args) => ok({ openMessageId: add(args.find((a) => a.startsWith("--text="))!.slice(7), OPEN) });
+};
+
+test("it turns up in the chat after the user was asked: on-call goes on by itself, and it does not go out again", async () => {
+  await doubtful();
+  add("Yes, it is back", OPEN);
+  await rounds(8);
+  expect(room()!.status).toBe("delivered");
+  expect(sends()).toHaveLength(1);
+  answer = { reply: "The export is next", why: "" };
+  add("And the export?");
+  await rounds(6);
+  expect(sends()).toHaveLength(2);
+});
+
+test("the user answers there themselves: the chat is not stopped any more, and rests as after any word of theirs", async () => {
+  await doubtful();
+  add("it is, sorry for the wait", OPEN);
+  await rounds(8);
+  expect(room()!.status).toBe("handoff");
+  await rounds(40);
+  answer = { reply: "The export is next", why: "" };
+  add("And the export?");
+  await rounds(6);
+  expect(sends()).toHaveLength(2);
+});
+
+test("not found, and they write again: it stays with the user, and nothing goes out", async () => {
+  await doubtful();
+  add("hello?");
+  await rounds(20);
+  expect(room()).toMatchObject({ status: "review", why: "sent" });
+  expect(sends()).toHaveLength(1);
+  // Read once a minute, and after half an hour not any more.
+  setSystemTime(Date.now() + 31 * 60_000);
+  const read = of("+chat-messages").length;
+  await rounds(12);
+  expect(of("+chat-messages").length).toBe(read);
 });
 
 test("a message that dws refused is tried again", async () => {

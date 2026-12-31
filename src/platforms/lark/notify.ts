@@ -108,6 +108,8 @@ export async function tell(desk: Desk, text: string, about: Say, at = Date.now()
   else await carry(desk, at);
 }
 
+/** Lark did not take it, as with an expired sign-in: another app may (own-chat.ts). */
+export const pastLark = (n: Notice): boolean => n.larked === undefined && (n.tries ?? 0) >= TRIES;
 /** One look of the service: what the Mac did not show goes to Lark, and the other way round. */
 export async function carry(desk: Desk, at = Date.now()): Promise<void> {
   const how = choice(desk);

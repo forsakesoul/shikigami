@@ -94,6 +94,7 @@ var verbs = map[string]bool{
 	"mv-host": true, "mv-thing": true, "mv-now": true, "mv-no": true, // which session answers where
 	"de-pick": true, "de-say": true, "de-drop": true,
 	"tk-say": true, "tk-hear": true, "tk-pick": true, "tk-yes": true, "tk-no": true, "tk-undo": true, "tk-again": true, "tk-work": true,
+	"aw-say": true, "aw-seen": true, // what a session stopped with, but for permission checks
 }
 
 // MayAct tells whether an action can be asked for from another device. What the
@@ -160,8 +161,9 @@ var acts = map[string]bool{
 	"fd-cover": true, "fd-uncover": true, "fd-level": true, "fd-unfile": true, "fd-repo": true, "fd-issue": true, "fd-noissue": true, "fd-direct": true, "fd-fixer": true, "fd-again": true, "fd-done": true, "fd-send": true, "fd-back": true,
 	"pp-set": true, "pp-link": true, "pp-part": true, "pp-unlink": true, "pp-move": true, "pp-undo": true, "pp-say": true, "pp-hand": true, "pp-learn": true, "pp-rewrite": true, "pp-settle": true, "pp-nick": true, "pp-mark": true, "pp-heir": true, "pp-drop": true, "pp-hide": true, "cn-aside": true, "pp-heard": true, "pp-skip": true, "pp-again": true,
 	"in-auto": true, "in-hook": true, "in-x": true, "mm-name": true, "mm-cut": true, "mm-forget": true, "mm-same": true, "mm-two": true, "mm-split": true, "mm-word": true, "mm-drop": true, "mm-keep": true,
-	"nt-set": true, "ai-look": true, "ai-set": true, "ai-small": true, "ai-sort": true, "rc-install": true, "rc-no": true, "bk-back": true, "pa-on": true, "pa-off": true,
-	"wx-seen": true, "up-seen": true, "tr-one": true, "tr-next": true, "bd-done": true, "aw-seen": true, "wt-need": true, "bg-again": true,
+	"nt-set": true, "ai-look": true, "ai-set": true, "ai-spare": true, "ch-spare": true, "ai-small": true, "ai-sort": true, "rc-install": true, "rc-no": true, "bk-back": true, "pa-on": true, "pa-off": true,
+	"wk-on": true, "wk-off": true,
+	"wx-seen": true, "up-seen": true, "tr-one": true, "tr-next": true, "bd-done": true, "wt-need": true, "bg-again": true,
 	"tl-install": true, "tl-upgrade": true, "tl-remove": true, "tl-fix": true, "tl-guard": true, "tl-try": true, "tl-end": true, "tl-calm": true,
 	"me-update": true, "me-sync": true, "me-stop": true, "me-calm": true, "me-in-look": true, "me-in-shut": true, "me-in-back": true, "me-in-from": true, "me-in-paste": true, "me-in-read": true, "me-in-open": true, "me-in-all": true, "me-in-group": true, "me-in-one": true, "me-in-pick": true, "me-in-take": true, "me-in-undo": true,
 }
@@ -289,11 +291,11 @@ func sift(line []byte) (on, answer []byte) {
 		if mark {
 			act["tag"], act["text"] = "chats", m.Act.Text
 		}
-		if m.Act.Do == "mv-now" || m.Act.Do == "mv-no" || m.Act.Do == "pm-end" {
-			act["tag"] = m.Act.Tag // a chat, or a matter in one, or the kind of what is allowed
+		if m.Act.Do == "mv-now" || m.Act.Do == "mv-no" || m.Act.Do == "pm-end" || m.Act.Do == "aw-say" {
+			act["tag"] = m.Act.Tag // when it asked, a chat, or a matter in one, or the kind of what is allowed
 		}
 		switch m.Act.Do { // the only others with words of the user
-		case "limit", "level", "ch-voice", "ch-wish", "ch-learn", "reply", "de-pick", "de-say", "wt-send", "gr-write", "gr-send", "tk-say", "tk-hear", "tk-pick", "mv-host", "mv-thing":
+		case "limit", "level", "ch-voice", "ch-wish", "ch-learn", "reply", "de-pick", "de-say", "wt-send", "gr-write", "gr-send", "tk-say", "tk-hear", "tk-pick", "mv-host", "mv-thing", "aw-say":
 			act["text"] = m.Act.Text
 		}
 		out["act"] = act

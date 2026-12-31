@@ -34,7 +34,7 @@ func (m *Model) folderCard() {
 // a group always starts in that folder.
 func (m *Model) folderSetting() {
 	ui.Show(func() bool { return m.snap.Get().Folder != "" }, func() {
-		setting(m.T.Folder.Title, m.T.Folder.Text, m.confirmFolder)
+		m.item("folder", func() { setting(m.T.Folder.Title, m.T.Folder.Text, m.confirmFolder) })
 		line()
 	})
 }

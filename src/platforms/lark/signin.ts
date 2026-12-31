@@ -15,25 +15,25 @@ const WHY = 200, FLAG: Record<Manager, string> = { bitwarden: "--bwu", "1passwor
 /** What the user reads. The host first, as that is what they go by. */
 export const siteWords: Record<Locale, { text: (s: Site, project: string, why: string) => string; title: string; how: string; money: string; first: (host: string) => string; undo: string }> = {
   zh: {
-    first: (h) => "第一次登录 " + h, undo: "在「设置 > 正在生效的许可」里收回",
+    first: (h) => "第一次登录 " + h, undo: "在「设置 > 信任和规则 > 正在生效的许可」里收回",
     title: "🔑 会话想登录一个网站", how: "在 Mac 的式神 App 里打开这条，用触控 ID 或密码同意。在聊天里回复不算同意，回 👎 算不同意。",
     text: (s, p, why) => "登录 " + s.host + (s.frame ? "（登录框在 " + s.frame + "）" : "") + "\n项目：" + (p || "没有") + "\n账号：" + s.name + "（" + CALLED[s.manager] + "）\n会话说：" + why,
     money: "跟钱或密码有关的网站，每次都要问你。",
   },
   en: {
-    first: (h) => "Signed in to " + h + " for the first time", undo: "take it back under Settings > In force now",
+    first: (h) => "Signed in to " + h + " for the first time", undo: "take it back under Settings > Trust and rules > In force now",
     title: "🔑 A session wants to sign in to a website", how: "Open this in the Shikigami app on your Mac and agree with Touch ID or your password. A reply here is no yes; 👎 is a no.",
     text: (s, p, why) => "Sign in to " + s.host + (s.frame ? " (the form is on " + s.frame + ")" : "") + "\nProject: " + (p || "none") + "\nAccount: " + s.name + " (" + CALLED[s.manager] + ")\nThe session says: " + why,
     money: "You are asked each time for sites with money or passwords.",
   },
   ja: {
-    first: (h) => h + " に初めてログイン", undo: "「設定 > 有効な許可」で取り消せます",
+    first: (h) => h + " に初めてログイン", undo: "「設定 > 信頼とルール > 有効な許可」で取り消せます",
     title: "🔑 セッションがウェブサイトにログインしようとしています", how: "Mac の Shikigami アプリで開き、Touch ID かパスワードで承認してください。ここへの返信は承認になりません。👎 は却下です。",
     text: (s, p, why) => s.host + " にログイン" + (s.frame ? "（フォームは " + s.frame + "）" : "") + "\nプロジェクト：" + (p || "なし") + "\nアカウント：" + s.name + "（" + CALLED[s.manager] + "）\nセッションの説明：" + why,
     money: "お金やパスワードに関わるサイトは毎回確認します。",
   },
   es: {
-    first: (h) => "Primer inicio de sesión en " + h, undo: "retíralo en Ajustes > Permisos en vigor",
+    first: (h) => "Primer inicio de sesión en " + h, undo: "retíralo en Ajustes > Confianza y reglas > Permisos en vigor",
     title: "🔑 Una sesión quiere iniciar sesión en un sitio web", how: "Ábrelo en la app Shikigami del Mac y acepta con Touch ID o la contraseña. Responder aquí no vale como sí; 👎 es un no.",
     text: (s, p, why) => "Iniciar sesión en " + s.host + (s.frame ? " (el formulario está en " + s.frame + ")" : "") + "\nProyecto: " + (p || "ninguno") + "\nCuenta: " + s.name + " (" + CALLED[s.manager] + ")\nLa sesión dice: " + why,
     money: "En sitios con dinero o contraseñas se te pregunta cada vez.",
@@ -49,6 +49,8 @@ export async function look(run: CliRun, session: string, manager: Manager, item?
   const r = await run(["--session", session, "--json", "auth", "login", FLAG[manager], "--check", ...(item ? ["--item", item] : [])]);
   if (r.code === 127) return { state: "failed", why: "chrome-use is not installed" };
   const got = answer(r), d = got.data;
+  // Before 1.7.13 it does not know --check, refuses it and has not touched the page.
+  if (got.success !== true && text(got.error, 300).includes("'--check'")) return { state: "failed", why: "chrome-use on this Mac is too old for this. Tell the user: update it on the Tools page of Shikigami, then this works. Everything else they agree to does not need it" };
   if (got.success !== true || !isObject(d)) return { state: "failed", why: text(got.error, 300) || "chrome-use cannot look at the sign-in page. It may need an update" };
   if (d.alreadySignedIn === true) return { state: "in" };
   if (Array.isArray(d.candidates)) return { state: "several", items: d.candidates.filter(isObject).map((c: Json) => ({ id: text(c.id, 100), name: text(c.name, 80) })).filter((c) => c.id !== "").slice(0, 20) };

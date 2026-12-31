@@ -22,7 +22,7 @@ export function notes(version: string, text: string, lang: string): { body: stri
   const whole = VERSIONS[version]?.[lang];
   if (whole !== undefined) return { body: whole, own: true };
   // Paragraphs, with a block of code in one piece.
-  const parts = text.replace(/\r/g, "").split(/\n\s*\n(?=(?:[^`]|`(?!``)|```[\s\S]*?```)*$)/).map((p) => p.trim()).filter((p) => p !== "" && !/^# /.test(p));
+  const parts = text.replace(/\r/g, "").replace(/<!--[^]*?-->/g, "").split(/\n\s*\n(?=(?:[^`]|`(?!``)|```[\s\S]*?```)*$)/).map((p) => p.trim()).filter((p) => p !== "" && !/^# /.test(p));
   const sections: { title: string; own: Map<string, string[]>; en: string[] }[] = [{ title: "", own: new Map(), en: [] }];
   for (const part of parts) {
     const at = sections[sections.length - 1]!, head = /^##+ (.*)/.exec(part), tongue = TONGUE.exec(part);

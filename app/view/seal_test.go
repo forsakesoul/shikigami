@@ -96,7 +96,7 @@ func TestSealOnMac(t *testing.T) {
 	if b.m.sealAsk.Peek().code != "" || p.Status().Phones[0].Seal == "" {
 		t.Error("not taken")
 	}
-	b.m.Go(pageSettings)
+	b.turn(setDevices)
 	b.tt = tester(b)
 	b.settle()
 	b.has(w.Back)

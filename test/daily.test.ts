@@ -104,7 +104,7 @@ test("a session's own work has nobody to it", async () => {
 
 test("without an AI the numbers stay, and it is tried again, but not for ever", async () => {
   const words = [word("a"), ai("b")];
-  expect((await run(day(words), () => ({ ok: false, why: "quota" })))!).toMatchObject({ trouble: "quota", matters: [], tries: 1 });
+  expect((await run(day(words), () => ({ ok: false, why: "slow" })))!).toMatchObject({ trouble: "slow", matters: [], tries: 1 });
   expect(ledger.counts(DAY).sent).toBe(1);
   expect(due(ledger, DAY, now)).toBeUndefined();
   now += 2 * 3_600_000;
@@ -115,8 +115,11 @@ test("without an AI the numbers stay, and it is tried again, but not for ever", 
   now += 2 * 3_600_000;
   expect(due(ledger, DAY, now)).toBeUndefined();
 });
-test("an AI without a key: the day waits until the user has put it right", async () => {
-  for (let i = 0; i < 5; i++) { expect((await run(day([word("a"), ai("b")]), () => ({ ok: false, why: "key" })))!.trouble).toBe("key"); now += 2 * 3_600_000; }
+for (const why of ["key", "quota"] as const) test("an AI without a key, or with its allowance used up: the day waits until that is over: " + why, async () => {
+  for (let i = 0; i < 5; i++) { expect((await run(day([word("a"), ai("b")]), () => ({ ok: false, why })))!.trouble).toBe(why); now += 2 * 3_600_000; }
+  expect(due(ledger, DAY, now)).toBe(DAY);
+  // Given up by an earlier version.
+  ledger.put({ ...ledger.report(DAY)!, tries: 3 });
   expect(due(ledger, DAY, now)).toBe(DAY);
 });
 

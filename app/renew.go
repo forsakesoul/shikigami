@@ -22,6 +22,7 @@ import (
 	"github.com/egoist/mygo/netproxy"
 	"github.com/egoist/mygo/plugins/updater"
 
+	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/keep"
 	"github.com/leeguooooo/shikigami/app/view"
 	"github.com/leeguooooo/shikigami/app/words"
@@ -95,6 +96,7 @@ type updates struct {
 	turn   keep.Turn
 	nudge  chan struct{}
 	rest   *resume
+	web    *http.Client
 
 	// looking is held by whoever looks or installs.
 	looking sync.Mutex
@@ -112,11 +114,12 @@ func (a *app) keepCurrent(dir string, first bool) {
 		cache = os.TempDir()
 	}
 	u.rest = newResume(netproxy.Transport().Clone(), filepath.Join(cache, "Shikigami", "update"))
-	updater.SetHTTPClient(&http.Client{Transport: u.rest})
+	u.web = &http.Client{Transport: u.rest}
+	updater.SetHTTPClient(u.web)
 	a.m.Updater = u
-	noteVersion(filepath.Join(dir, "version"), a.m.AppVersion)
-	now := view.Updates{Auto: u.choice.On(), Undone: mygo.Updater.RolledBack()}
-	now.Fresh, now.Lines, u.said = unsaid(filepath.Join(dir, "news.json"), a.m.AppVersion, first)
+	was := noteVersion(filepath.Join(dir, "version"), a.m.AppVersion)
+	now := view.Updates{Auto: u.choice.On(), Steady: u.choice.Steady(), Stays: !u.choice.Reopens(), Undone: mygo.Updater.RolledBack()}
+	now.Fresh, now.Lines, u.said = unsaid(filepath.Join(dir, "news.json"), was, a.m.AppVersion, first)
 	a.m.Updates.Set(now)
 	a.link.Renews = u.choice.On
 	go func() {
@@ -128,34 +131,56 @@ func (a *app) keepCurrent(dir string, first bool) {
 	go u.keep()
 }
 
-// noteVersion leaves a mark that the app was here, see keepIn.
-func noteVersion(file, now string) {
+// noteVersion leaves a mark that the app was here, see keepIn, and tells which
+// version was here before, "" for none.
+func noteVersion(file, now string) (was string) {
+	if b, err := os.ReadFile(file); err == nil {
+		was = strings.TrimSpace(string(b))
+	}
 	if err := os.WriteFile(file, []byte(now+"\n"), 0o644); err != nil {
 		log.Println("update:", err)
 	}
+	return was
 }
 
-// unsaid is what this version brought and was not said yet: where that stands
-// in words.Update.News, and which lines of it. said notes them as seen, for
-// good. To somebody who has the app since today all of it is new and nothing
-// is said.
-func unsaid(file, version string, first bool) (about, lines string, said func()) {
+// unsaid is what the versions after was, up to this one, brought and was not
+// said yet: where that of this version stands in words.Update.News, and which
+// lines, as "0.44.0:1". said notes them as seen, for good. To somebody who has
+// the app since today all of it is new and nothing is said.
+func unsaid(file, was, version string, first bool) (about, lines string, said func()) {
 	news := words.For("en").Update
 	about = news.About(version)
 	seen := []string{}
 	if b, err := os.ReadFile(file); err == nil {
 		_ = json.Unmarshal(b, &seen)
 	}
+	// Until they were seen it is known since which version, also when the app
+	// starts again meanwhile.
+	since := file + ".since"
+	if b, err := os.ReadFile(since); err == nil {
+		was = strings.TrimSpace(string(b))
+	} else if desk.Older(was, version) && !first {
+		if err := os.WriteFile(since, []byte(was+"\n"), 0o644); err != nil {
+			log.Println("update:", err)
+		}
+	}
 	var open []string
-	for i, x := range news.Items(about) {
-		if !slices.Contains(seen, x.Text) {
-			open, seen = append(open, strconv.Itoa(i)), append(seen, x.Text)
+	for _, v := range news.Versions() { // the newest first
+		if v != about && (was == "" || v == "next" || !desk.Older(was, v) || !desk.Older(v, version)) {
+			continue
+		}
+		for i, x := range news.Items(v) {
+			if !slices.Contains(seen, x.Text) {
+				open, seen = append(open, v+":"+strconv.Itoa(i)), append(seen, x.Text)
+			}
 		}
 	}
 	if len(open) == 0 {
+		_ = os.Remove(since)
 		return "", "", nil
 	}
 	said = func() {
+		_ = os.Remove(since)
 		b, err := json.Marshal(seen)
 		if err == nil {
 			err = os.WriteFile(file, b, 0o644)
@@ -266,7 +291,8 @@ func withdrawn(ctx context.Context, page string) bool {
 const releasePage = "https://github.com/leeguooooo/shikigami/releases/tag/app-v"
 
 // look looks for a new version of the app, and installs it: at once when the
-// user asked, and else when it is this computer's turn.
+// user asked, and else when it is this computer's turn, or when it has been out
+// for long enough.
 func (u *updates) look(install, asked bool) error {
 	u.looking.Lock()
 	defer u.looking.Unlock()
@@ -275,23 +301,46 @@ func (u *updates) look(install, asked bool) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Hour) // on a slow network
 	defer cancel()
+	now, newest := time.Now(), ""
+	u.due = time.Time{}
+	taken := func() bool { return withdrawn(ctx, releasePage+u.a.m.AppVersion) }
+	steady := install && !asked && u.choice.Steady() && !taken()
+	if steady {
+		all, err := published(ctx, u.web, listOfAll, now)
+		if err != nil {
+			return err
+		}
+		var to *out
+		newest, to, u.due = ripe(all, u.a.m.AppVersion, now)
+		if to == nil {
+			u.show(func(x *view.Updates) { x.Found, x.Checked, x.Failed = newest, now, false })
+			return nil
+		}
+		mygo.Updater.SetSource(one{u.web, to.manifest})
+		defer mygo.Updater.SetSource(nil)
+	}
 	up, err := mygo.Updater.Check(ctx)
 	if err != nil {
 		return err
 	}
-	now := time.Now()
-	u.due = time.Time{}
+	if up == nil && newest != "" { // that one did not start here, and was put back
+		u.show(func(x *view.Updates) { x.Found, x.Checked, x.Failed = newest, now, false })
+		return nil
+	}
 	if up == nil {
 		u.turn.Over()
 		u.show(func(x *view.Updates) { x.Found, x.Checked, x.Failed = "", now, false })
 		return nil
 	}
-	u.show(func(x *view.Updates) { x.Found, x.Checked = up.Version, now })
+	if newest == "" {
+		newest = up.Version
+	}
+	u.show(func(x *view.Updates) { x.Found, x.Checked = newest, now })
 	if !install {
 		return nil
 	}
-	if !asked {
-		if due := u.turn.Due(up.Version, now); now.Before(due) && !withdrawn(ctx, releasePage+u.a.m.AppVersion) {
+	if !asked && !steady && !urgent.MatchString(up.Notes) {
+		if due := u.turn.Due(up.Version, now); now.Before(due) && !taken() {
 			u.due = due
 			u.show(func(x *view.Updates) { x.Failed = false })
 			return nil
@@ -310,7 +359,8 @@ func (u *updates) look(install, asked bool) error {
 	}
 	u.found = up.Version
 	u.turn.Over()
-	u.show(func(x *view.Updates) { x.Ready, x.Failed = true, false })
+	stays := !u.choice.Reopens()
+	u.show(func(x *view.Updates) { x.Found, x.Ready, x.Failed, x.Due = up.Version, true, false, x.Due || stays })
 	go u.wait()
 	return nil
 }
@@ -353,6 +403,26 @@ func (u *updates) SetAuto(on bool) {
 	}
 }
 
+// SetSteady chooses when: as versions come out, or once they have been out for
+// a while.
+func (u *updates) SetSteady(on bool) {
+	if err := u.choice.SetSteady(on); err != nil {
+		log.Println("update:", err)
+		u.a.m.Fail(err)
+	}
+	u.follow()
+	u.soon()
+}
+
+// SetReopens chooses whether the app starts again by itself after an update.
+func (u *updates) SetReopens(on bool) {
+	if err := u.choice.SetReopens(on); err != nil {
+		log.Println("update:", err)
+		u.a.m.Fail(err)
+	}
+	u.follow()
+}
+
 // Brew is the user's word to leave the updates to Homebrew.
 func (u *updates) Brew() {
 	if u.a.m.Updates.Peek().Brewing {
@@ -376,9 +446,13 @@ func (u *updates) follow() {
 		u.said()
 		u.said = nil
 	}
-	on := u.choice.On()
-	if u.a.m.Updates.Peek().Auto != on {
-		u.a.m.Updates.Update(func(x view.Updates) view.Updates { x.Auto = on; return x })
+	on, steady, stays := u.choice.On(), u.choice.Steady(), !u.choice.Reopens()
+	if x := u.a.m.Updates.Peek(); x.Auto != on || x.Steady != steady || x.Stays != stays {
+		u.a.m.Updates.Update(func(x view.Updates) view.Updates {
+			x.Auto, x.Steady, x.Stays = on, steady, stays
+			x.Due = x.Due || x.Ready && stays
+			return x
+		})
 	}
 }
 
@@ -387,7 +461,8 @@ func (u *updates) Restart() {
 	mygo.App.Relaunch(renewArgs(u.a.m.Page(), backFront)...)
 }
 
-// wait starts the installed version in a moment when nobody uses the app.
+// wait starts the installed version in a moment when nobody uses the app,
+// unless the user wants to do that.
 func (u *updates) wait() {
 	since := time.Now()
 	for range time.Tick(30 * time.Second) {
@@ -409,7 +484,7 @@ func (u *updates) wait() {
 			if a.host != nil {
 				now.pairing = a.host.Status().Asking != nil
 			}
-			if now.mayRenew() {
+			if now.mayRenew() && u.choice.Reopens() {
 				log.Println("update: starting the new version")
 				back := backClosed
 				if now.window {

@@ -101,7 +101,15 @@ func (m *Model) replied(p desk.Outcome, shut func() bool, press func(do desk.Ver
 		case "unlinked":
 			say(t.NotLinked(app))
 			if !onPhone {
-				ui.Row().Children(func() { button(t.Connect, nil, plain, func() { m.Go(pageSettings) }) })
+				ui.Row().Children(func() {
+					button(t.Connect, nil, plain, func() {
+						if len(p.Apps) == 1 {
+							m.toSetting("app " + string(p.Apps[0]))
+							return
+						}
+						m.toSetting(setLinks)
+					})
+				})
 			}
 			return
 		case "none":

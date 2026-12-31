@@ -35,7 +35,7 @@ func (f *fakeCount) say(word string) (desk.Stats, error) {
 }
 
 func countedAs(t *testing.T, page string, x desk.Stats) (*bench, *fakeCount) {
-	b, f := open(t, demo.Normal, page), &fakeCount{now: x}
+	b, f := within(t, demo.Normal, page), &fakeCount{now: x}
 	b.m.Counter = f.say
 	b.m.ReadStats()
 	b.settle()
@@ -157,7 +157,7 @@ func TestCountAgain(t *testing.T) {
 			t.Errorf("%s: %q", tag, f.told)
 		}
 		x.Pop = false
-		b, f = countedAs(t, pageSettings, x)
+		b, f = countedAs(t, setAbout, x)
 		b.speak(tag)
 		b.has(w.Kept)
 		b.click(w.Setting) // it was on
@@ -197,7 +197,7 @@ func TestCountRefused(t *testing.T) {
 }
 
 func TestCountSetting(t *testing.T) {
-	b, f := countedAs(t, pageSettings, desk.Stats{State: desk.StatsOn, Counted: true, At: time.Now(), Next: "{letter}"})
+	b, f := countedAs(t, setAbout, desk.Stats{State: desk.StatsOn, Counted: true, At: time.Now(), Next: "{letter}"})
 	w := b.m.T.Stats
 	b.has(w.Setting, w.On)
 	b.click(w.What)
@@ -214,7 +214,7 @@ func TestCountSetting(t *testing.T) {
 		t.Errorf("told %q", f.told)
 	}
 	for by, says := range map[string]string{"admin": w.ByAdmin, "file": w.Banned, "environment": w.Banned} {
-		b, f := countedAs(t, pageSettings, desk.Stats{State: desk.StatsBanned, By: by, Path: "/x/no-stats", Counted: true})
+		b, f := countedAs(t, setAbout, desk.Stats{State: desk.StatsBanned, By: by, Path: "/x/no-stats", Counted: true})
 		b.has(says)
 		_ = b.tt.Click(w.Setting)
 		b.settle()

@@ -275,3 +275,27 @@ test("a look that found hardly anything new says so", async () => {
   await round(T0 + 2 * HOUR);
   expect([prompts.length, knowStatus(desk).nothing]).toEqual([1, true]);
 });
+
+test("older messages that could not be read are read later, also after a pause; a chat that is gone is let go", async () => {
+  start(desk);
+  await round(T0 + HOUR);
+  const job = { chat: "oc_old", name: "Old", since: T0 - 60 * 24 * HOUR, to: T0 - 30 * 24 * HOUR }, queue = () => desk.get<{ queue: { chat: string; failed?: number }[] }>("past")!.queue;
+  const put = () => desk.set("past", { from: 0, to: 0, queue: [job], day: "", used: 0 });
+  let tried = 0, during = () => {};
+  const away: Reader = { ...reader, read: async () => { tried++; during(); throw Error("offline"); } };
+  put();
+  const from = T0 + 2 * HOUR;
+  await learn(desk, away, from);
+  expect(queue()).toMatchObject([{ chat: "oc_old", failed: 1 }]);
+  await learn(desk, away, from + 60_000); // not at once again
+  expect(tried).toBe(1);
+  const l = learning(desk);
+  for (let i = 1; i < 12; i++) { desk.set("know", { ...l, at: from + i * HOUR }); await learn(desk, away, from + i * HOUR); }
+  expect([tried, queue().length]).toEqual([12, 0]);
+  // Stopped while it was being read.
+  put();
+  during = () => stop(desk);
+  desk.set("know", { ...learning(desk), at: from + 20 * HOUR });
+  await learn(desk, away, from + 20 * HOUR);
+  expect(queue()).toEqual([job]);
+});
