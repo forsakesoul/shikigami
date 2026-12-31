@@ -116,6 +116,31 @@ func (m *Model) whyOff(r desk.Reading) string {
 	return m.ai(m.T.Net.Troubles[r.Why])
 }
 
+// stillToRead is what more can be read about at once, if the user wants that.
+func (m *Model) stillToRead(r desk.Reading) string {
+	switch {
+	case r.Asks > 0:
+		return m.T.Learn.MoreToday(r.Asks)
+	case r.More > 0:
+		return m.T.Learn.Rest(r.More)
+	}
+	return ""
+}
+
+// takes is how much of the AI that uses, and how much there is.
+func (m *Model) takes(r desk.Reading) string {
+	l := m.T.Learn
+	switch {
+	case r.First == 0 && r.Asks > 0:
+		return l.MoreSub(r.Asks)
+	case r.First == 0:
+		return ""
+	case r.Until.IsZero():
+		return l.Takes(r.First)
+	}
+	return dotted(l.Takes(r.First), l.Spare(r.Spare, m.at(r.Until)))
+}
+
 // readsNow is whom the AI reads about.
 func (m *Model) readsNow(r desk.Reading) string {
 	if r.Now == "" {
@@ -126,6 +151,10 @@ func (m *Model) readsNow(r desk.Reading) string {
 
 // readingText is the sentence below the name of an app.
 func (m *Model) readingText(r desk.Reading) string {
+	if n := r.Lost; n > 0 && r.State != "off" {
+		r.Lost = 0
+		return dotted(m.readingText(r), m.T.Learn.Lost(n))
+	}
 	l := m.T.Learn
 	switch r.State {
 	case "read":

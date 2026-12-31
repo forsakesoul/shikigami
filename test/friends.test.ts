@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { background, forget } from "../src/platforms/lark/know.ts";
-import { befriend, befriended, friend, friendPrompt, friendsAgain, friendTrouble, friends, privately } from "../src/platforms/lark/friends.ts";
+import { befriend, befriended, friend, friendPrompt, friendsAgain, friendTrouble, friends, privately, unreadable } from "../src/platforms/lark/friends.ts";
 import { apart, move, setApart } from "../src/platforms/lark/people.ts";
 import { setLeave } from "../src/platforms/lark/away.ts";
 import { People, peopleView } from "../src/platforms/lark/people-view.ts";
@@ -88,10 +88,13 @@ test("switched off, nothing is read, also when WeChat was just being read; what 
   expect([friends(desk), apart(desk.db)]).toEqual([[], []]);
 });
 
-test("a chat that cannot be read waits an hour", async () => {
+test("a chat that cannot be read is tried again in a few minutes, and an app that cannot be read is nobody's fault", async () => {
   befriend(desk, he, true, now);
-  await befriended(desk, { ...reader, past: async () => { throw Error("closed"); } }, now);
-  expect(friend(desk, HE)!.wait).toBe(now + 3_600_000);
+  await befriended(desk, { ...reader, past: async () => { throw Error("exit 1"); } }, now);
+  expect(friend(desk, HE)!.fail).toMatchObject({ n: 1, why: "unread", until: now + 5 * 60_000 });
+  befriend(desk, he, false, now); befriend(desk, he, true, now);
+  await befriended(desk, { ...reader, past: async () => { throw Object.assign(Error("x"), { closed: true }); } }, now);
+  expect([friend(desk, HE)!.fail, unreadable(desk, "wechat", now + 1)]).toEqual([undefined, now + 3 * 60_000]);
 });
 
 test("WeChat knows who is on leave there, and hears of colleagues only in chats of work", () => {

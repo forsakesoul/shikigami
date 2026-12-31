@@ -127,10 +127,17 @@ func TestReachesBack(t *testing.T) {
 	if b.tt.HasText(l.Rest(12)) {
 		t.Error("two offers at once")
 	}
-	// More people than was agreed to: asked first.
-	put(desk.Reading{State: "done", Known: 40, More: 12})
+	// More people than was agreed to: what it takes stands beside the button, and
+	// pressing it is the answer.
+	put(desk.Reading{State: "done", Known: 40, More: 12, First: 14, Spare: 12, Until: time.Now().Add(50 * time.Hour)})
+	b.has(b.m.takes(b.m.web().Readings[0]))
+	if x := b.m.takes(b.m.web().Readings[0]); !strings.Contains(x, l.Takes(14)) || !strings.Contains(x, "12%") {
+		t.Error(x)
+	}
 	b.click(l.Rest(12))
-	b.has(b.m.T.Ask[desk.LearnAll].Body(desk.WeChat))
+	if b.m.question.Peek() != nil {
+		t.Error("asks once more")
+	}
 }
 
 // Only what decides something is asked. The rest is in use, and listed.
