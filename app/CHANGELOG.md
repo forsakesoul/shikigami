@@ -1,7 +1,12 @@
 # Shikigami for Mac
 
-## Next
+## 0.36.0
 
+- **Chats shows who answers.** Sessions are on the left, chats on the right, and each row says what became of the last message: answered, not answered and why, or that it needs you. Press it for the steps, press twice to open the chat. Drag a chat to another session, and undo it.
+- **The island stays all day.** A small mark says whom an answer went to, that one is being written, or how many chats wait. Point at it for the numbers of the day. A session that stopped to wait for you comes up there once. Switch it off under Notifications.
+- **The assistant shows its steps,** answers sooner, and hands work to a session: "look at what nobody answered in that group and answer once".
+- **The set-up ends with a first draft** for a message that is there already. It is only shown.
+- **No connection** names the chat app it got stuck at, and lets you skip it.
 - **The anonymous count asks first, in a window of its own.** It lists every item, says that everything works without it, and has two equal answers. After a no it does not ask again. Four items are new: how far the setup got, whether anything was sent or drafted that day, which kinds of fault there were, and Claude or Codex. Whoever agreed before is asked for those: until then it reports what it did before, and a no ends all of it.
 - **People appear as soon as their chat is counted.** Counting no longer waits for a busy Mac, goes back as far as this computer has chats, and it is enough that both sides wrote. What an earlier version had counted is kept.
 - **The AI goes on after the 40 you talk with most,** still with at most 20 questions a day. If you agreed to 40 in an older version, it asks you first. "Read 20 more today" goes on when the day's questions are used up.
@@ -11,6 +16,7 @@
 - **People you hardly know stay out of the graph:** never talked with alone, and in groups on fewer than 3 of the last 90 days. The list has them.
 - **A shorter card.** "Do not note this person" is at the top, and what is not known yet is behind "Add details".
 - **The graph stays readable with hundreds of people.** Those you talk to often come first, then the latest. "N more people" opens the list.
+- Needs shikigami 0.92.0.
 
 ## 0.35.0
 

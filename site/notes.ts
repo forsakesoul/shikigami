@@ -4,6 +4,13 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "Who answers in each chat, and what became of it": { zh: "每个聊天谁在回、回了没有", ja: "どのチャットに誰が返信し、どうなったか", es: "Quién responde en cada chat y qué pasó", ko: "대화마다 누가 답하고 어떻게 되었는지" },
+  "People: everybody you talked with, and how far the reading is": { zh: "人脉：聊过的人都在，读到哪了看得见", ja: "人脈：話した人は全員、進み具合も見えます", es: "Personas: todos con los que hablaste, y por dónde va la lectura", ko: "인맥: 대화한 사람 모두, 그리고 진행 상황" },
+  "The assistant shows its steps and has work done": { zh: "助手看得到在做什么，也能把事办了", ja: "アシスタントの手順が見え、作業も任せられます", es: "El asistente muestra sus pasos y encarga trabajo", ko: "어시스턴트가 과정을 보여 주고 일도 맡깁니다" },
+  "The island is there all day": { zh: "灵动岛平时也在", ja: "アイランドがいつも出ています", es: "La isla está todo el día", ko: "아일랜드가 하루 종일 보입니다" },
+  "Several matters in one chat no longer get mixed up": { zh: "一个聊天里几件事不再搅在一起", ja: "1 つのチャットの複数の件が混ざらなくなりました", es: "Varios asuntos en un chat ya no se mezclan", ko: "한 대화의 여러 일이 섞이지 않습니다" },
+  "When something is stuck or old, it says so": { zh: "卡住了、版本旧了，会直接告诉你", ja: "止まったときも古いときも、はっきり伝えます", es: "Si algo se atasca o es antiguo, lo dice", ko: "멈췄거나 오래되면 알려 줍니다" },
+  "The first minutes, and the anonymous count": { zh: "刚装好的几分钟，和匿名统计", ja: "最初の数分と、匿名の集計", es: "Los primeros minutos y el recuento anónimo", ko: "처음 몇 분, 그리고 익명 집계" },
   "A daily report you can read from top to bottom": { zh: "日报能从头读到尾了", ja: "日報を上から順に読めるようになりました", es: "Un informe diario que se lee de arriba abajo", ko: "처음부터 끝까지 읽히는 일일 보고" },
   "The assistant answers questions": { zh: "助手能答问题了", ja: "アシスタントが質問に答えます", es: "El asistente responde preguntas", ko: "어시스턴트가 질문에 답합니다" },
   "Sessions that wait for you are listed": { zh: "停下来等你的会话会列出来", ja: "あなたを待っているセッションが並びます", es: "Se listan las sesiones que te esperan", ko: "나를 기다리는 세션이 목록에 나옵니다" },
@@ -58,6 +65,27 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "Who answers in each chat, and what became of it": {
+    ko: "Chats 화면은 왼쪽에 세션, 오른쪽에 대화를 보여 줍니다.\n\n- 줄마다 답했는지, 답하지 않은 이유, 나를 기다리는지 나옵니다. 한 번 누르면 과정이 보이고 두 번 누르면 대화가 열립니다.\n- 대화를 다른 세션으로 끌어다 놓으면 담당이 바뀌고, 되돌릴 수도 있습니다.\n- 다른 사람의 글은 화면을 열 때 읽고 저장하지 않습니다. 번호, 시각, 이유는 일주일 동안 보관합니다.\n\n실제 Slack, Telegram, WhatsApp, DingTalk 계정으로는 아직 시험하지 않았습니다.",
+  },
+  "People: everybody you talked with, and how far the reading is": {
+    ko: "개인 대화에서 서로 글을 썼다면 얼마나 오래되었든 인맥에 나옵니다. Mac이 AI 없이 1분에 여러 개씩 세고, 찾은 사람은 바로 보입니다.\n\n- 앱마다 한 줄씩 있어 몇 번째인지, 모두 몇 개인지, 왜 멈췄는지 알 수 있습니다.\n- AI는 가장 자주 대화하는 40명부터 읽고 나머지를 이어서 읽습니다. 하루 질문은 20번까지이고, 원하면 20명을 더 읽게 할 수 있습니다.\n- 보고 싶지 않은 앱의 사람들은 카드나 읽기 화면에서 한 번에 뺄 수 있고, 언제든 되돌릴 수 있습니다.\n- 사생활에는 가족, 친구, 직접 넣은 사람만 들어갑니다. 거의 모르는 사람은 목록에만 있습니다.\n- Douyin에 댓글만 단 사람은 더는 인맥에 넣지 않습니다.\n\n컴퓨터의 WeChat에는 그 컴퓨터가 받은 기록만 있습니다.",
+  },
+  "The assistant shows its steps and has work done": {
+    ko: "첫 답이 33초 대신 약 6초 만에 나옵니다(Lark와 WeChat을 연결하고 한 문장으로 세 가지를 물은 경우). 아래에 지금 하는 일이 나오고, 일마다 카드가 따로 있습니다.\n\n그룹에서 답이 없는 것을 보고 한 번 답해 달라고 하면 그 대화를 맡은 세션에 넘깁니다. 없으면 버튼으로 새로 엽니다. 그 일을 하는 동안에만 그룹을 읽습니다.\n\n설치된 앱에서 이 버튼을 실제로 눌러 보는 것은 아직 시험하지 않았습니다.",
+  },
+  "The island is there all day": {
+    ko: "기다리는 일이 없을 때도 화면 위에 작은 표시가 남습니다.\n\n- 방금 누구에게 답했는지, 답을 쓰는 중인지, 몇 개의 대화가 기다리는지, 멈췄는지 한 가지만 보여 줍니다.\n- 포인터를 올리면 오늘 보낸 답, 기다리는 대화, 일하는 세션이 보이고 모두 멈출 수도 있습니다.\n- 나를 기다리며 멈춘 세션도 한 번 나타납니다.\n- 화면을 잠그거나 전체 화면 영상을 볼 때는 나오지 않고, 화면을 공유할 때는 이름이 나오지 않습니다. 설정의 알림에서 끌 수 있습니다.\n\n서명된 앱과 화면 두 대로는 아직 시험하지 않았습니다.",
+  },
+  "Several matters in one chat no longer get mixed up": {
+    ko: "- 두 세션이 같은 사람에게 물을 때, 한 가지 이야기가 끝나거나 대화가 10분 동안 조용해질 때까지 다른 세션의 메시지는 기다립니다.\n- Lark 그룹의 주제 하나를 세션 하나에 맡길 수 있습니다. 그 주제는 맡은 세션만 깨웁니다.\n- 확실히 전달된 메시지로 다시 깨우지 않습니다.\n- 멈추거나 지우면 안 되는 것을 주제에 적어 두면 그룹의 다른 세션과 이어받는 세션이 알게 됩니다.\n- 맡긴 개인 대화에서 세션이 답을 기다리는 동안 다른 새 이야기가 나오면 당번이 답합니다.\n\n지어낸 대화로만 시험했고 실제 Lark 주제로는 아직입니다.",
+  },
+  "When something is stuck or old, it says so": {
+    ko: "- 연결되지 않으면 어느 채팅 앱에서 멈췄는지 알려 주고, 그 앱만 건너뛸 수 있습니다.\n- 버전이 뒤처지면 며칠 늦었는지, 새 버전에 무엇이 있는지 알려 줍니다. 확인하지 못했을 때 최신이라고 하지 않습니다.\n- 웹사이트에 자주 생기는 문제를 모은 페이지가 생겼습니다: https://shikigami.leeguoo.com/ko/help/\n\n0.79.0 이전 버전은 스스로 업데이트하지 않습니다. 설치 스크립트를 한 번 실행하세요.",
+  },
+  "The first minutes, and the anonymous count": {
+    ko: "- 설정의 마지막 단계에서 이미 받은 메시지로 초안을 하나 써 봅니다. 보여 주기만 하고 보내지 않습니다.\n- 익명 집계는 먼저 물어보고, 보낼 항목을 모두 보여 줍니다. 거절해도 모든 기능을 쓸 수 있습니다.\n- 웹사이트에 Mac용 다운로드 버튼이 생겼습니다.",
+  },
   "A daily report you can read from top to bottom": {
     ko: "나를 기다리는 일이 맨 위에 있고, 그 아래는 프로젝트별로 나뉩니다. 일마다 한 문장으로 무엇이 달라졌고 어디까지 왔는지 씁니다.\n\n- 세션이 매 차례 끝에 남긴 말과, 이 Mac의 저장소에 있는 그날의 내 커밋, 병합, 태그를 사용합니다. 네트워크로 가져오지 않습니다.\n- 상태는 하나만 씁니다. 병합은 출시로 치지 않습니다.\n- 최근 7일이나 지난 어느 주든 한 주로 볼 수 있습니다.\n- 텍스트로 복사할 때 보안 취약점에 관한 항목은 빼고 몇 개인지 알려 줍니다. 전달하기 전에 한 번 더 확인하세요.\n\n최근 7일은 백그라운드에서 한 번 다시 씁니다. 바쁜 날은 약 11만 토큰(이전 6.3만)을 씁니다. 실제 휴대폰에서는 아직 열어 보지 않았습니다.",
   },

@@ -4,11 +4,11 @@
 import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
-  next: {
-    en: "Something works badly or is missing: run `shikigami upgrade --check` first. It now lists what a newer version brings; tell the user",
-    zh: "用户说哪里不好用、缺什么功能时，先运行 `shikigami upgrade --check`：现在会列出新版多了什么，直接告诉用户，别让用户自己查",
-    ja: "不具合や足りない機能の話が出たら、まず `shikigami upgrade --check` を実行してください。新しい版の内容が出るので、そのまま伝えてください",
-    es: "Si algo va mal o falta, ejecuta primero `shikigami upgrade --check`: ahora dice qué trae la versión nueva. Cuéntaselo al usuario",
+  "0.92.0": {
+    en: "Something works badly or is missing: run `shikigami upgrade --check`, it lists what is new. In a Lark group, `topic open` gives one topic to one session",
+    zh: "用户说哪里不好用、缺什么，先运行 `shikigami upgrade --check` 看新版多了什么。飞书群里几件事同时推进，用 `shikigami lark topic open` 把一个话题交给一个会话",
+    ja: "不具合や足りない機能の話が出たら `shikigami upgrade --check` で新しい内容を確認。Lark グループでは `topic open` で 1 トピックを 1 セッションに任せられます",
+    es: "Si algo va mal o falta, ejecuta `shikigami upgrade --check`: dice qué hay de nuevo. En un grupo de Lark, `topic open` da un tema a una sesión",
   },
   "0.91.0": {
     en: "End a turn that needs the user with [ocs-status: needs-user] and what you need: the app lists it. Its assistant now answers how to use Shikigami",
