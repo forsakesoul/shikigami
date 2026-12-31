@@ -251,20 +251,26 @@ func (m *Model) Mend(open func()) {
 		m.Go(x.page)
 		return
 	}
+	m.take(x.do, open)
+}
+
+// take does what a menu asks for. open brings up the window to say why it did
+// not work.
+func (m *Model) take(do desk.Action, open func()) {
 	if m.locked.Peek() {
 		open()
 		m.fail(desk.ErrReadOnly)
 		return
 	}
 	go func() {
-		_, err := m.svc.Do(context.Background(), x.do)
+		_, err := m.svc.Do(context.Background(), do)
 		m.post(func() {
 			if err != nil {
 				open()
 				m.fail(err)
 				return
 			}
-			m.done(x.do)
+			m.done(do)
 		})
 	}()
 }
@@ -292,12 +298,15 @@ type Glance struct {
 	Installed bool
 	// Leave is what the menus say of the user's own leave.
 	Leave string
+	// Watch is what they say for looking at on-call.
+	Watch string
 }
 
 func (m *Model) Glance() Glance {
 	m.spoken.Get() // the words are part of it
 	x, t := m.snap.Get(), m.T
 	g := Glance{Ready: m.phase.Get() == ready, Paused: x.Paused}
+	g.Watch, _ = m.WatchItem(nil)
 	switch m.phase.Get() {
 	case loading:
 		g.Title, g.Icon = t.Loading, icons.DutyNone

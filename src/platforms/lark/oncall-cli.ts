@@ -4,7 +4,7 @@ import { backgroundName } from "../../background-name.ts";
 import { setup } from "./oncall-setup.ts";
 import { rexApp } from "./tabs.ts";
 import { BY_APP, rexInstead } from "./rex-later.ts";
-import { BY, startByApp, usableApp, watchApp } from "./by-app.ts";
+import { BY, holdApp, startByApp, usableApp, watchApp, watchHeld } from "./by-app.ts";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   unlinkSync,
@@ -229,14 +229,27 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       "serve",
     ];
     const changed = watchBar(desk), is = watchProgram();
-    const byApp = watchApp(desk);
+    const byApp = watchApp(desk), held = watchHeld(desk);
     let tabs = 0, tries = 0, started: Awaited<ReturnType<typeof startByApp>> = null;
     while (true) {
       changed();
       if (is() === "gone" && !receiverRunning()) await packUp(desk); // a receiver that runs does it
       if (!startable()) { await Bun.sleep(5000); continue; }
       const state = desk.status();
-      const running = receiverRunning(), app = running ? null : usableApp(desk);
+      const running = receiverRunning();
+      /** Started by the app, and not there yet. */
+      const coming: boolean = !running && started !== null && started.ended() === undefined;
+      const app: string | null = running || coming ? null : usableApp(desk);
+      if (held(running || coming)) {
+        const pid = desk.get<number>("pid") ?? 0;
+        started?.stop();
+        // It waits inside macOS and hears nothing.
+        if (receiverRunning() && pid > 1) try { process.kill(pid, "SIGKILL"); } catch { /* it ended */ }
+        started = null;
+        holdApp(desk);
+        await Bun.sleep(1000);
+        continue; // the tab, or without either
+      }
       if (running && desk.get("by") === "app") tries = 0;
       // Its launcher ended without it: macOS no longer knows for whom it reads.
       const alone = started !== null && started.ended() !== undefined;
@@ -246,7 +259,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
         started = ++tries > 3 ? null : await startByApp(desk, app, join(home(), "error.log"));
         if (started === null) { tries = 0; desk.set("appFailed", Date.now()); continue; } // the tab, or without either
         await Bun.sleep(12_000);
-      } else if (!running) {
+      } else if (!running && !coming) {
         if (!hasRex) throw Error(t.rex);
         // It worked without Rex before, and does so again after the next start.
         if (moved !== null && ++tabs > 3) throw Error(t.rexTab);
@@ -260,7 +273,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
         if (result.code !== 0) throw Error(t.rexTab);
         await Bun.sleep(12000);
       } else if (moved !== null && desk.get("rexFailed")) { tabs = 0; desk.set("rexFailed", null); }
-      else if (!state.online && !state.deaf && !state.error) desk.set("error", desk.standsStill() ? NO_ROUND : OVERDUE);
+      else if (running && !state.online && !state.deaf && !state.error) desk.set("error", desk.standsStill() ? NO_ROUND : OVERDUE);
       await Bun.sleep(5000);
     }
   }

@@ -2,7 +2,7 @@
 
 ## Next
 
-- **On-call runs in the background** instead of in a tab of Rex that comes back when you close it. It moves by itself once no reply is being written. To look at it: `shikigami oncall watch`. Needs the next version of shikigami.
+- **On-call runs in the background** instead of in a tab of Rex that comes back when you close it. It moves by itself once no reply is being written. To look at it, choose **Watch on-call** in the menus. If macOS waits for your permission, on-call goes on as before and the Overview says what to allow. Needs the next version of shikigami.
 
 ## 0.36.0
 

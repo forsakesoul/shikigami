@@ -6,6 +6,7 @@ import { keepCurrent, overdue } from "../../auto-update.ts";
 import { keepCounted } from "../../stats.ts";
 import { follow as followProgram, watchProgram } from "../../brew-watch.ts";
 import { rexArrived } from "./rex-later.ts";
+import { sayHeld } from "./by-app.ts";
 import { ID as UNINSTALLED, packUp } from "./pack-up.ts";
 import { setup } from "./oncall-setup.ts";
 import { textHash } from "./sent-log.ts";
@@ -2448,6 +2449,7 @@ export class Desk {
           else if (cut === CUT_OFF) await tell(this, w.cutOff + "\n" + w.cutOffHow, { id: "lark", tier: "fault", title: w.cutOff, body: w.cutOffHow });
           const late = overdue(version, localeOf(this.get("locale")));
           if (late) await tell(this, late.title + "\n" + late.text, { tier: "fyi", title: late.title, body: late.text });
+          await sayHeld(this);
           await carry(this);
         } catch { /* the next look */ }
         this.db.run("delete from events where at<?", [now() - 7 * 86400000]);
@@ -2487,6 +2489,7 @@ export class Desk {
         this.account = undefined;
         this.set("error", report(e));
       }
+      if (!this.get("round")) this.set("round", now());
       this.progress.at("rest");
       await Bun.sleep(
         errors

@@ -163,6 +163,18 @@ test("the app says that the folder is to be confirmed, opens the tab for it, and
   expect(existsSync(OURS)).toBe(true);
   trust(dir, OURS);
   expect(state()).toBeUndefined();
+  if (process.platform === "darwin") {
+    const held = () => (s.state() as { held?: string }).held;
+    expect([(s.state() as { screen?: boolean }).screen, held()]).toEqual([true, undefined]);
+    desk.set("appStuck", { at: Date.now(), n: 1 });
+    expect(held()).toBeDefined();
+    expect((await act("bg-again")).ok).toBeDefined();
+    expect(held()).toBeUndefined();
+    desk.set("block", "block:7"); // the tab that shows on-call
+    ran.length = 0;
+    expect((await act("bg-show")).ok).toBeDefined();
+    expect([ran[0]!.includes("block:7"), ran.at(-1)]).toEqual([true, ["open", "-a", "Rex"]]);
+  }
   raise(desk, { id: "door:b", tier: "fault", at: Date.now(), title: "t", text: "t", open: { block: "block:9" } });
   ran.length = 0;
   expect((await act("nt-open", "door:b")).ok).toEqual({});

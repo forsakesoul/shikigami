@@ -65,6 +65,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 		{ID: "7c1d20aa", Plugin: "crew", Title: n["run1"], State: "accepted", At: ago(12)},
 		{ID: "5e0b93f1", Plugin: "crew", Title: n["run2"], State: "completed", At: ago(95)},
 	}
+	s.Screen = true
 	s.Blocked = []desk.Halted{{ID: "s3", Name: n["s3"], Text: n["bdt"], At: ago(12)}}
 	s.Board = []desk.Pending{
 		{ID: "0b1e", What: n["bd1"], Session: "s1", From: n["s1"], Waits: n["c1"], Since: ago(26 * 60), Next: n["bdn"]},

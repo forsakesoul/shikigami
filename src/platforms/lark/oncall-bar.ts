@@ -116,17 +116,20 @@ export function touchBar(home = homedir()): void {
   try { if (existsSync(barDir(home))) writeFileSync(join(barDir(home), "shikigami.dirty"), ""); } catch { /* it looks again by itself */ }
 }
 
+/** Brings up the tab of Rex that shows on-call, or opens one to look at it. */
+export async function showOnCall(desk: Desk, run: Exec = exec): Promise<boolean> {
+  const block = desk.get<string | null>("block");
+  if (block && (await jump({ kind: "pane", block }, async () => null, run)) !== "gone") return true;
+  const vars = ["PATH", "SHIKIGAMI_HOME"].filter((k) => process.env[k]).flatMap((k) => ["--env", k]);
+  const out = await run("rex", "run", "--json", "--shell", "none", ...vars, "--cwd", homedir(), "--", ...selfCommand(), "lark", "oncall", "watch");
+  if (out === null) return false;
+  const made = (JSON.parse(out) as { block_ids?: string[] }).block_ids?.[0];
+  return made !== undefined && (await jump({ kind: "pane", block: made }, async () => null, run)) !== "gone";
+}
+
 /** Run a clicked link. False: unknown, or made for a state that is over. `wechat` brings the one that on-call works with to the front. */
 export async function openLink(desk: Desk, url: string, run: Exec = exec, wechat: (chat: string) => Promise<boolean> = async () => false): Promise<boolean> {
-  if (url === "shikigami://oncall/open") {
-    const block = desk.get<string | null>("block");
-    if (block && (await jump({ kind: "pane", block }, async () => null, run)) !== "gone") return true;
-    const vars = ["PATH", "SHIKIGAMI_HOME"].filter((k) => process.env[k]).flatMap((k) => ["--env", k]);
-    const out = await run("rex", "run", "--json", "--shell", "none", ...vars, "--cwd", homedir(), "--", ...selfCommand(), "lark", "oncall", "watch");
-    if (out === null) return false;
-    const made = (JSON.parse(out) as { block_ids?: string[] }).block_ids?.[0];
-    return made !== undefined && (await jump({ kind: "pane", block: made }, async () => null, run)) === "ok";
-  }
+  if (url === "shikigami://oncall/open") return showOnCall(desk, run);
   const wanted = /^shikigami:\/\/oncall\/chat\?t=([A-Za-z0-9_-]{32})$/.exec(url)?.[1];
   if (wanted !== undefined) {
     const x = desk.isSetUp() ? held(desk).find((x) => chatCode(desk, x) === wanted) : undefined;

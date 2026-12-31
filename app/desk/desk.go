@@ -549,6 +549,11 @@ type Snapshot struct {
 	// Folder is set while the folder for sessions of chats is not confirmed yet:
 	// "needed" when the next one would wait for that, else "open".
 	Folder string
+	// Screen: on-call can be looked at in a tab.
+	Screen bool
+	// Held is since when macOS most likely waits for the user to allow something
+	// before on-call can run in the background; zero for no such thing.
+	Held time.Time
 	// Rex is installed.
 	Rex bool
 	// Accounts is empty while there is only one in each app.
@@ -934,6 +939,10 @@ const (
 	TryNext Verb = "tr-next"
 	// ConfirmFolder opens the tab in which Claude Code asks for it.
 	ConfirmFolder Verb = "tr-open"
+	// ShowOnCall opens the tab to look at on-call, MoveAgain has it try the
+	// background once more.
+	ShowOnCall Verb = "bg-show"
+	MoveAgain  Verb = "bg-again"
 	// Tick finishes what is on the board.
 	Tick Verb = "bd-done"
 	// MarkDone says that something in a daily report is over, MarkOpen that it

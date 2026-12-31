@@ -2,7 +2,7 @@
 import { beforeEach, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type AppDeps, launcher, startByApp, usableApp, watchApp } from "../src/platforms/lark/by-app.ts";
+import { type AppDeps, heldSince, holdApp, launcher, startByApp, tryAppAgain, usableApp, watchApp, watchHeld } from "../src/platforms/lark/by-app.ts";
 import { rexArgs } from "../src/platforms/lark/oncall-jump.ts";
 import { BY_APP, rexInstead } from "../src/platforms/lark/rex-later.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp.ts";
@@ -78,4 +78,23 @@ test("looking for a tab does not start Rex, opening one may", () => {
   expect(rexArgs(["block", "inspect", "b", "--json"])).toEqual(["block", "inspect", "b", "--json", "--autostart=false"]);
   expect(rexArgs(["window", "rename", "w", "--", "a name"])).toEqual(["window", "rename", "w", "--autostart=false", "--", "a name"]);
   expect(rexArgs(["run", "--json", "--", "claude"])).toEqual(["run", "--json", "--", "claude"]);
+});
+
+test("on-call that stands still with the app goes on without it, and the app is tried again later and later", () => {
+  notes.set("by", "app"); notes.set("round", null);
+  const held = watchHeld(desk, 3);
+  expect([held(true), held(true), held(true), held(true)]).toEqual([false, false, false, true]); // no first round
+  notes.set("round", 1);
+  for (let beat = 0; beat < 9; beat++) { notes.set("heartbeat", beat); expect(held(true)).toBe(false); }
+  expect([held(true), held(true), held(true)]).toEqual([false, false, true]); // its heart stopped
+  expect([held(false), held(true), held(true)]).toEqual([false, false, false]); // it ended by itself
+  for (const hours of [1, 6, 24, 24]) {
+    holdApp(desk, at);
+    expect([usableApp(desk, d), notes.get("by"), heldSince(desk)]).toEqual([null, null, at]);
+    at += (hours * 60 - 1) * MIN; expect(usableApp(desk, d)).toBeNull();
+    at += 2 * MIN; expect(usableApp(desk, d)).toBe("/x/Shikigami");
+  }
+  expect([held(true), held(true), held(true), held(true)]).toEqual([false, false, false, false]); // in its tab this is not looked at
+  holdApp(desk, at); tryAppAgain(desk); // the user has allowed it
+  expect([usableApp(desk, d), heldSince(desk)]).toEqual(["/x/Shikigami", undefined]);
 });

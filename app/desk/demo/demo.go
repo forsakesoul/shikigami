@@ -516,6 +516,9 @@ func (d *Service) apply(a desk.Action) error {
 		}
 	case desk.ConfirmFolder:
 		s.Folder = ""
+	case desk.ShowOnCall:
+	case desk.MoveAgain:
+		s.Held = time.Time{}
 	case desk.WeChatSeen:
 		s.WeChatNews = false
 	case desk.LateSeen:
