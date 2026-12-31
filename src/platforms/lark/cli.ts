@@ -46,7 +46,7 @@ import {
 // Agent party (./party/) hooks in at three points: the `party` subcommand, one pollParty per poller round, and status lines.
 import { forgetAnswer, handParty, movedOn, moveGroup, setDesk, partyTitle, leaveParty, transferParty, LOOP_LIMIT, party, pollParty, sendCount, sendLimit, setLimit, hourlyOf, looping, skipsAck, wakesUs, wantsAnswer, type PartyPollDeps } from "./party/party.ts";
 import { autostarts, groupUsers, memberLine, partyCommand, partyNoteText, type PartyCore } from "./party/cli.ts";
-import { listTopics, openTopic, pollHanded, reportTopic, topicFor, topicForUser, topicRefused, topicTexts, type TopicDeps } from "./party/topics.ts";
+import { keepTopic, listTopics, openTopic, pollHanded, reportTopic, topicFor, topicForUser, topicRefused, topicTexts, type TopicDeps } from "./party/topics.ts";
 import { topicOn, topicsOn } from "../../things.ts";
 import { asks, TROUBLE } from "../urgent.ts";
 import { handed, lookAtHolders, moveHolder, passOn } from "./absent-holder.ts";
@@ -89,7 +89,7 @@ const SIZES_MS = 60_000;
 /** A direct chat this long, beside so many other chats, is worth a session of its own. */
 const LONG_TALK = 5, MANY_CHATS = 2;
 
-export const LARK_SPEC = { value: ["from", "allow-peer","external", "to", "for", "as", "interval", "with", "reply-to", "limit", "days", "from-app", "need", "checked", "fix", "brief", "note", "project", "mode", "words", "urgent", "title"], bool: ["now", "spawn", "direct", "takeover", "dry-run", "json", "wide", "once", "topic", "as-is", "ask", "check", "long", "keep", "mention-only", "all", "bots", "anyway"], minPos: 1, maxPos: null } as const;
+export const LARK_SPEC = { value: ["from", "allow-peer","external", "to", "for", "as", "interval", "with", "reply-to", "limit", "days", "from-app", "need", "checked", "fix", "brief", "note", "project", "mode", "words", "urgent", "title", "drop"], bool: ["now", "spawn", "direct", "takeover", "dry-run", "json", "wide", "once", "topic", "as-is", "ask", "check", "long", "keep", "mention-only", "all", "bots", "anyway"], minPos: 1, maxPos: null } as const;
 
 export function larkEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return cleanEnvironment(env, LARK_SENDER);
@@ -97,7 +97,7 @@ export function larkEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 
 /** The flags of each command but `party` and `oncall`, which check their own. */
 export const LARK_FLAGS: Record<string, readonly string[]> = {
-  cover: ["for", "reply-to", "external"], send: ["to", "for", "wide", "once", "check", "need", "anyway", "urgent"], reply: ["to", "for", "once", "check", "need", "anyway", "urgent"], watch: ["from", "to", "for", "as", "wide", "once"], unwatch: [], list: ["json"], pass: ["to", "note"], recall: [], handoff: ["to", "spawn", "brief"], topic: ["to", "spawn", "title", "brief", "need", "checked", "long", "anyway", "json"], desk: ["project", "mode", "all", "brief", "dry-run"],
+  cover: ["for", "reply-to", "external"], send: ["to", "for", "wide", "once", "check", "need", "anyway", "urgent"], reply: ["to", "for", "once", "check", "need", "anyway", "urgent"], watch: ["from", "to", "for", "as", "wide", "once"], unwatch: [], list: ["json"], pass: ["to", "note"], recall: [], handoff: ["to", "spawn", "brief"], topic: ["to", "spawn", "title", "brief", "drop", "need", "checked", "long", "anyway", "json"], desk: ["project", "mode", "all", "brief", "dry-run"],
   migrate: ["json", "dry-run"], start: ["interval"], serve: ["interval", "once"], status: ["json"], stop: [], hook: [], autostart: [], style: ["days", "limit", "direct"],
   party: [],
 };
@@ -548,8 +548,13 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
       if (id === undefined || !MESSAGE_ID_RE.test(id) || given.length > 0 || (text === "" && word !== "done")) throw new Error(use);
       return reportTopic(word, id, text, deps);
     }
+    if (word === "keep") {
+      const text = words.join(" ").trim(), drop = flag("drop");
+      if (id === undefined || !MESSAGE_ID_RE.test(id) || given.some((k) => k !== "drop") || (drop === undefined) === (text === "")) throw new Error(use);
+      return keepTopic(id, text, drop, deps);
+    }
     const to = flag("to"), root = MESSAGE_ID_RE.test(words[0] ?? "") ? words.shift() : undefined, text = words.join(" ").trim();
-    if (word !== "open" || id === undefined || !CHAT_ID_RE.test(id) || (to === undefined) !== parsed.flags.has("spawn") || parsed.flags.has("json") || (root === undefined) === (text === "")) throw new Error(use);
+    if (word !== "open" || id === undefined || !CHAT_ID_RE.test(id) || (to === undefined) !== parsed.flags.has("spawn") || parsed.flags.has("json") || parsed.flags.has("drop") || (root === undefined) === (text === "")) throw new Error(use);
     if (to !== undefined) W.resolveOwner(to, L, env); // a well-formed address
     if (barred({ chat: id })) return;
     let posted: string | undefined;

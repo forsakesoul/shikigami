@@ -19,14 +19,16 @@ import (
 // The colors of the circles. Their names are always beside them.
 var (
 	circleInk = map[desk.Circle]tone{
-		desk.Work: {accent, s.LightDark(s.Hex("#e5ebfb"), s.Hex("#2a3354"))},
-		desk.Life: {s.LightDark(s.Hex("#b0476b"), s.Hex("#f2a3bf")), s.LightDark(s.Hex("#f9e4ec"), s.Hex("#4a2938"))},
-		desk.Fans: {s.LightDark(s.Hex("#1c7a68"), s.Hex("#7fd6c2")), s.LightDark(s.Hex("#dcf2ec"), s.Hex("#1f3f3a"))},
+		desk.Unsorted: {s.LightDark(s.Hex("#5f6672"), s.Hex("#b9bec8")), s.LightDark(s.Hex("#eceef1"), s.Hex("#34373e"))},
+		desk.Work:     {accent, s.LightDark(s.Hex("#e5ebfb"), s.Hex("#2a3354"))},
+		desk.Life:     {s.LightDark(s.Hex("#b0476b"), s.Hex("#f2a3bf")), s.LightDark(s.Hex("#f9e4ec"), s.Hex("#4a2938"))},
+		desk.Fans:     {s.LightDark(s.Hex("#1c7a68"), s.Hex("#7fd6c2")), s.LightDark(s.Hex("#dcf2ec"), s.Hex("#1f3f3a"))},
 	}
 	circleGround = map[desk.Circle]s.Color{
-		desk.Work: s.LightDark(s.Hex("#f4f7fe"), s.Hex("#1e212c")),
-		desk.Life: s.LightDark(s.Hex("#fef6f8"), s.Hex("#271f24")),
-		desk.Fans: s.LightDark(s.Hex("#f4fbf9"), s.Hex("#1d2624")),
+		desk.Unsorted: s.LightDark(s.Hex("#f8f8f9"), s.Hex("#212226")),
+		desk.Work:     s.LightDark(s.Hex("#f4f7fe"), s.Hex("#1e212c")),
+		desk.Life:     s.LightDark(s.Hex("#fef6f8"), s.Hex("#271f24")),
+		desk.Fans:     s.LightDark(s.Hex("#f4fbf9"), s.Hex("#1d2624")),
 	}
 	// The page of people is one sheet of paper with a pane beside it.
 	paper    = s.LightDark(s.Hex("#ffffff"), s.Hex("#1b1c20"))
@@ -34,6 +36,9 @@ var (
 	orbitInk = s.LightDark(s.Hex("#e3e6eb"), s.Hex("#33363d"))
 )
 var circles = []desk.Circle{"", desk.Work, desk.Life, desk.Fans}
+
+// sorts are all that somebody can be in.
+var sorts = []desk.Circle{desk.Work, desk.Life, desk.Fans, desk.Unsorted}
 
 // webbing is what the page of people keeps while it shows.
 type webbing struct {
@@ -50,6 +55,8 @@ type webbing struct {
 	// card was opened though they are not on the page.
 	sought *ui.Signal[sought]
 	guest  *ui.Signal[desk.Known]
+	// toUnsorted: the list opens at who is in no circle yet.
+	toUnsorted bool
 }
 
 // told is the last change, as the page of people says it.
@@ -61,7 +68,7 @@ type told struct {
 }
 
 func (m *Model) net() {
-	w := &webbing{m, ui.NewSignal(0), ui.NewSignal(""), ui.NewSignal(m.openCard), ui.NewSignalFunc(map[string]bool{}, nil), ui.NewSignal(""), ui.NewSignal(ui.Untrack(m.busiest)), ui.NewSignal(0), false, nil, ui.NewSignalFunc(desk.Known{}, nil)}
+	w := &webbing{m, ui.NewSignal(0), ui.NewSignal(""), ui.NewSignal(m.openCard), ui.NewSignalFunc(map[string]bool{}, nil), ui.NewSignal(""), ui.NewSignal(ui.Untrack(m.busiest)), ui.NewSignal(0), false, nil, ui.NewSignalFunc(desk.Known{}, nil), false}
 	apps := w.directories()
 	if onPhone {
 		apps = nil
@@ -116,7 +123,7 @@ func (m *Model) net() {
 					case 2:
 						ui.Show(func() bool { return len(w.shown()) > 0 }, w.org, none)
 					default:
-						ui.Show(func() bool { return len(w.drawable())+w.leavers() > 0 }, w.graph, none)
+						ui.Show(func() bool { return len(w.drawable())+w.leavers() > 0 }, w.graph, func() { w.undrawn(none) })
 					}
 				})
 				w.speak()
@@ -268,7 +275,7 @@ func (w *webbing) shown() []desk.Known {
 
 // beyond are those the apps found who are not on the page yet.
 func (w *webbing) beyond() []desk.Found {
-	out := slices.DeleteFunc(slices.Clone(w.sought.Get().found), func(p desk.Found) bool { return w.Model.owner(p.Key).ID != "" })
+	out := slices.DeleteFunc(slices.Clone(w.sought.Get().found), func(p desk.Found) bool { return w.Model.owner(p.Key).ID != "" || w.hides(p.App) })
 	return out[:min(len(out), 6)]
 }
 
@@ -301,7 +308,7 @@ func (w *webbing) others(apps []desk.App) {
 func guestOf(p desk.Found) desk.Known {
 	circle := desk.Work
 	if slices.Contains([]desk.App{desk.WeChat, desk.Telegram, desk.WhatsApp}, p.App) {
-		circle = desk.Life
+		circle = desk.Unsorted
 	}
 	x := desk.Side{Circle: circle, App: string(p.App), Key: p.Key, Name: p.Name}
 	if p.Team != "" {
@@ -361,6 +368,10 @@ func (m *Model) note(a desk.Action) {
 				title = t.MarkSet
 			case a.Do == desk.NoteDrop:
 				title = t.Dropped
+			case a.Do == desk.NoteHide && a.Text == "off":
+				title = m.T.Hide.Back(t.Apps[a.Tag])
+			case a.Do == desk.NoteHide:
+				title = m.T.Hide.Gone(t.Apps[a.Tag])
 			case len(got.Unclear) > 0 && len(got.Noted) == 0:
 				title = t.Unclear(strings.Join(got.Unclear, " / "))
 			case len(got.Noted) > 0:
@@ -637,7 +648,12 @@ func (w *webbing) ringName(ring int, n desk.Net) string {
 }
 
 func (w *webbing) circleName(c desk.Circle) string {
-	return map[desk.Circle]string{"": w.T.Net.All, desk.Work: w.T.Net.Work, desk.Life: w.T.Net.Life, desk.Fans: w.T.Net.Fans}[c]
+	return map[desk.Circle]string{"": w.T.Net.All, desk.Work: w.T.Net.Work, desk.Life: w.T.Net.Life, desk.Fans: w.T.Net.Fans, desk.Unsorted: w.T.Hide.Unsorted}[c]
+}
+
+// hides tells whether the people of an app are left out.
+func (m *Model) hides(a desk.App) bool {
+	return slices.ContainsFunc(m.web().Readings, func(r desk.Reading) bool { return r.App == a && r.Why == "hidden" })
 }
 
 func (w *webbing) choose(id string) {

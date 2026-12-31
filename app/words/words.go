@@ -62,6 +62,7 @@ type Text struct {
 	Waits     Waits
 	Talks     Talks
 	Prons     Pron
+	Hide      Hide
 	Island    Island
 	Daily     Daily
 	Year      Year

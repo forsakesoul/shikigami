@@ -36,6 +36,9 @@ const (
 // Notify is what the user chose about notifications.
 type Notify struct {
 	Decide, Fault, FYI How
+	// Steady: the island stays also while nothing waits. An older shikigami does
+	// not know it, and it is off there.
+	Steady bool
 	// Lark: away from the Mac, what cannot wait goes there.
 	Lark bool
 	// App is the chat app that stands in for Lark, by its name; empty with Lark
@@ -69,6 +72,8 @@ func (n *Notify) Set(what, value string) error {
 		n.FYI = How(value)
 	case "lark":
 		n.Lark = value == "on"
+	case "steady":
+		n.Steady = value == "on"
 	case "from", "to":
 		if err != nil || hour < 0 || hour > 23 {
 			return ErrGone

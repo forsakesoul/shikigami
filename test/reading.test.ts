@@ -22,6 +22,14 @@ test("only connected apps have a row, also without Lark", () => {
   connect("wechat"); connect("telegram");
   expect(readings(main, NOW).map((r) => [r.app, r.state, r.why])).toEqual([["wechat", "off", "never"], ["telegram", "off", "never"]]);
 });
+test("a hidden app says so, also once it is not connected any more, and has no questions", () => {
+  connect("telegram");
+  sweep(main, true, NOW, "telegram");
+  main.set("people-hidden", ["telegram", "slack"]);
+  expect(readings(main, NOW)).toEqual([{ app: "telegram", on: false, state: "off", why: "hidden" }, { app: "slack", on: false, state: "off", why: "hidden" }]);
+  main.set("people-hidden", []);
+  expect(readings(main, NOW).map((r) => [r.app, r.on])).toEqual([["telegram", true]]);
+});
 test("Lark: reading, waiting with the time, paused, done", () => {
   main.set("plan", plan("ou_me"));
   expect(row("lark")).toMatchObject({ state: "off", why: "never", on: false });

@@ -2,7 +2,7 @@
 // only the chats with those go to the AI. WeChat tells all its chats, the other apps the latest of them. One chat at a time, beside the answers, and it goes on where it stopped. Groups count too, also
 // those nobody handed over: by who talks with the user there, not by who talks most.
 import type { LarkMessage } from "./chat.ts";
-import { asksAgain, befriend, byRemark, friends, mayAsk, readNow, sweepKey, typedBy } from "./friends.ts";
+import { asksAgain, befriend, byRemark, friends, mayAsk, readNow, stopFriend, sweepKey, typedBy } from "./friends.ts";
 import { groupStudied, stopGroupStudy, studiedChat, studyGroup, studying } from "./group-study.ts";
 import { partners, type GroupReader } from "./groups.ts";
 import { minutes, paused, tick } from "./know.ts";
@@ -51,6 +51,8 @@ export function sweep(main: Desk, on: boolean, now = Date.now(), app: SideApp = 
   const s = of(main, app);
   if (on) main.set(sweepKey(app), s ? { ...s, on, wait: undefined, rest: undefined, ticks: undefined, ...agree(s) } : { ...fresh(now), wide: true }); else if (s) { if (ofApp(main, app)) stopGroupStudy(main); main.set(sweepKey(app), { ...s, on }); }
 }
+/** Nothing in that app is asked about any more, for as long as its people are hidden. The switch stays as it is. */
+export function rest(main: Desk, app: SideApp): void { if (ofApp(main, app)) stopGroupStudy(main); stopFriend(main, app); }
 /** The yes is for everybody worth it. Those left out until now are found by counting again, which takes no AI. */
 const agree = (s: Sweep): Partial<Sweep> => (s.wide ? {} : { wide: true, more: undefined, ...(s.top && !s.left && s.more ? { again: true } : {}) });
 /** The user has more chats on this computer now, such as those moved over from the phone. */
@@ -138,7 +140,7 @@ async function look(app: SideApp, room: Room, reader: GroupReader, now: number):
 /** Whoever was found in a chat is on the page of people at once. */
 function show(main: Desk, app: SideApp, room: Pick<Room, "chat" | "name" | "group">, found: readonly { who: string; seen: Omit<Seen, "rooms"> }[]): void {
   const at = keyOf(app, room.chat);
-  if (room.group) metBeside(main, at, room.name, found.map(({ who, seen }) => ({ who, name: seen.name, last: seen.last })));
+  if (room.group) metBeside(main, at, room.name, found.map(({ who, seen }) => ({ who, name: seen.name, last: seen.last, days: seen.days })));
   else for (const { who, seen } of found) metDirect(main, { who, name: seen.name, last: seen.last, days: seen.days }, at);
 }
 const met = (main: Desk, app: SideApp): Met[] => (main.db.query("select v from local where k glob ?").all("met:" + app + ":*") as { v: string }[]).map((r) => JSON.parse(r.v) as Met);

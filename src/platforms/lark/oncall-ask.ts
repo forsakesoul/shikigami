@@ -701,9 +701,24 @@ export function instead(desk: Desk, owner: string, text: string, flags: { calm?:
   return undefined;
 }
 
+/** Said with every list: seeing a yes is not having one. */
+const NOT_YOURS = "For information only. Each yes holds for the session it was given to (and those named in a mandate), for that request, and is used up by it. It allows no other session anything: to do the same or more, ask the user again with oncall ask, and say there what they agreed to before.";
+/** `oncall asked --others [<words>]`: what the user agreed to in any session, so that a question can build on it. */
+function agreed(desk: Desk, words: string): void {
+  const wants = words.toLowerCase().split(/\s+/).filter(Boolean), day = (n: number) => new Date(n).toISOString();
+  // The user's own yes to a session's question. Not a yes to one chat message or a phone, nor one given by somebody else or by a standing rule.
+  const list = all(desk).filter((a) => a.state === "yes" && a.via !== "standing" && (a.by === undefined || a.by.who === "user") && !a.message_for && !a.run_for && !a.follow && !a.reply && !a.phone && !a.leave)
+    .filter((a) => { const text = (a.text + "\n" + (a.short ?? "")).toLowerCase(); return wants.every((w) => text.includes(w)); }).sort((a, b) => (b.decided ?? b.at) - (a.decided ?? a.at)).slice(0, 30);
+  console.log(JSON.stringify({ note: NOT_YOURS, agreed: list.map((a) => {
+    const m = a.mandate ? active(desk).find((x) => x.id === a.id) : undefined;
+    return { id: a.id, onlyFor: [a.owner, ...(a.mandate?.with ?? [])], agreedAt: day(a.decided ?? a.at), request: a.text, ...(a.readOnly ? { readOnly: true } : {}), ...(a.final ? { cannotBeUndone: a.final } : {}), ...(a.mandate ? { mandateHours: a.mandate.hours, ...(m ? { until: day(m.until) } : { over: true }) } : {}) };
+  }) }));
+}
+
 /** `oncall asked [<id>]`: what the user said, for the session that asked. */
 export function asked(desk: Desk, args: string[]): void {
-  if (args.length > 1) throw Error("asked [<id>]");
+  if (args[0] === "--others") return agreed(desk, args.slice(1).join(" "));
+  if (args.length > 1) throw Error("asked [<id> | --others [<words>]]");
   const person = (b: By) => ({ who: b.who, openId: b.id, ...(b.name ? { name: b.name } : {}) });
   const rule = (to: Asked) => ({ scope: to.scope.kind, ...(to.scope.kind === "group" ? { chat: to.scope.chat, ...(to.scope.direct ? { directChatWith: to.scope.title } : { group: to.scope.title, counts: ONLY }) } : to.scope.kind === "project" ? { project: to.scope.project } : {}), people: to.people.map((p) => p.name), highRisk: to.grave === true, since: new Date(to.set).toISOString() });
   const show = (a: Ask) => ({ id: a.id, session: a.owner, answer: a.state === "open" ? null : a.state, words: a.words, via: a.via, ...(a.by ? { answeredBy: person(a.by) } : {}), ...(a.by?.who === "delegate" ? { under: rule(a.to!) } : {}), ...(a.begun ? { begun: new Date(a.begun).toISOString() } : {}),

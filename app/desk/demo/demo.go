@@ -61,6 +61,7 @@ type Service struct {
 	questions map[string]asked
 	before    map[string]*desk.Net // by what takes a change back
 	marked    map[string]marked
+	whole     []desk.Known      // the people before an app was left out
 	split     string            // how a report is put together
 	over      map[string]bool   // what the user said of a matter in a report
 	called    map[string]string // and what they call one

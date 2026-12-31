@@ -344,6 +344,10 @@ test("the app: a click opens what it is about, and only our app gets to act", as
   expect((await act("nt-open", { id: "long gone" })).ok).toEqual({ page: "home" });
   expect((await act("nt-set", { id: "fyi", text: "off" })).ok).toEqual({});
   expect((s.state() as { notify: object }).notify).toMatchObject({ fyi: "off", allowed: true });
+  expect((s.state() as { notify: object }).notify).toMatchObject({ steady: true });
+  expect((await act("nt-set", { id: "steady", text: "off" })).ok).toEqual({});
+  expect((s.state() as { notify: object }).notify).toMatchObject({ steady: false, fyi: "off" });
+  expect(await act("nt-set", { id: "steady", text: "island" })).toMatchObject({ error: "unknown" });
   expect(await act("nt-set", { id: "fyi", text: "loud" })).toMatchObject({ error: "unknown" });
   may = false;
   for (const v of ["nt-open", "nt-yes", "nt-no", "nt-set", "nt-test"]) expect(await act(v, { id: "ask:" + a.id, text: "off" })).toMatchObject({ error: "readonly" });

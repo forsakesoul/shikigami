@@ -84,6 +84,7 @@ func TestRelation(t *testing.T) {
 	b.settle()
 	n := b.m.T.Net
 	at := b.known("wechat:o8").Sides[0].Of("relation")
+	b.click(n.List) // hardly known, and so not in the graph
 	b.click("阿澈")
 	b.has(dotted(b.m.T.Guess, at.Why.Days[0][5:], n.Signs["hobby"]+n.And+n.Signs["daily"]))
 	b.click(n.Confirm + " " + n.Parts["relation"])
@@ -472,6 +473,14 @@ func TestLeftFriend(t *testing.T) {
 func TestPeopleOfAGroup(t *testing.T) {
 	b := open(t, demo.Normal, pagePeople)
 	w := b.m.T.Net
+	b.alter(func(s *desk.Snapshot) {
+		x := *s.Net
+		x.People = slices.Clone(x.People)
+		for i := range x.People {
+			x.People[i].Seldom = false
+		}
+		s.Net = &x
+	})
 	if b.tt.HasExactText("周末徒步") {
 		t.Error("the group shows before anybody is chosen")
 	}
