@@ -275,10 +275,10 @@ export class Progress {
 }
 /** Said by the supervisor about a receiver that says nothing itself. */
 export const OVERDUE = "Heartbeat overdue", NO_ROUND = "No round finished";
-/** On-call cannot go on in this chat without the user. */
 /** Marked by the draft as an answer to a joke, where those get none. */
 const isBanter = (x: unknown): boolean => (x as { kind?: unknown } | null)?.kind === "banter";
 const banters = (replies: unknown): boolean => Array.isArray(replies) && replies.some(isBanter);
+/** On-call cannot go on in this chat without the user. */
 const needsUser = (status: string, why: Reason | undefined, scope: Target["scope"]): boolean => status === "review" || why === "open" || why === "look" || why === "request" || (status === "unread" && scope === "person");
 /** So many looks without Lark, some two minutes, before the user hears of it. */
 const CUT_OFF = 27;

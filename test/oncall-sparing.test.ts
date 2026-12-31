@@ -6,6 +6,7 @@ import { calmMs, hourlyMost, mannerOf, onlyNoise, restMs, rushes, setManner } fr
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import type { Plan, Target } from "../src/platforms/lark/oncall-policy.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
+import { GOES_BACK } from "../src/platforms/oncall-backup.ts";
 import { countShare, shareOf } from "../src/platforms/lark/share.ts";
 import { endings } from "../src/platforms/trace.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -155,6 +156,7 @@ test("the level: one at a time, five minutes and ten an hour as usual", () => {
   setManner(desk, G, "casual"); expect([mannerOf(desk, G), desk.get("sparing")]).toEqual(["casual", []]);
   setManner(desk, G, "sparing"); expect([mannerOf(desk, G), desk.get("casual")]).toEqual(["sparing", []]);
   setManner(desk, G, "careful"); expect([mannerOf(desk, G), desk.get("sparing")]).toEqual(["careful", []]);
+  expect(GOES_BACK).toContain("sparing"); // a backup brings the choice back
   expect([calmMs(0, 0), calmMs(0, 1), calmMs(9, 0), calmMs(9, 1)]).toEqual([MIN, 2 * MIN, 5 * MIN, 10 * MIN]);
   for (const x of ["哈哈哈", "😂😂", "[强][强]", "@Leo 666", "lol!!", "👍🏻", "hahaha", "。。。"]) expect([x, onlyNoise(x)]).toEqual([x, true]);
   for (const x of ["?", "？？", "好", "1", "几点", "ok", "哈哈那几点走", "报错了"]) expect([x, onlyNoise(x)]).toEqual([x, false]);

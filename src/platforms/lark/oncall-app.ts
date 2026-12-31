@@ -137,10 +137,10 @@ const rewriteWords: Record<Locale, (card: string) => string> = {
   ja: (c) => "これは送らないでください。次の情報に合わせて書き直し、同じ方法でもう一度見せてください。" + (c || "この人の記録は消したので、よく知らない相手として書いてください。"),
   es: (c) => "No envíes este. Escríbelo de nuevo según estas notas y enséñamelo igual. " + (c || "Borré las notas de esta persona: escribe como a alguien que no conoces."),
 };
-/** learnt: from so many messages, while the text is as it was learnt. */
 /** `sparing` stands apart from the levels: a phone with an older app takes a level that it does not know for the careful one. */
 const levelsShown = (levels: readonly Manner[], now: Manner) => ({
   level: levels.includes(now) && now !== "sparing" ? now : "normal", levels: levels.filter((x) => x !== "sparing"), ...(levels.includes("sparing") ? { sparing: now === "sparing" } : {}) });
+/** learnt: from so many messages, while the text is as it was learnt. */
 const voiced = (v: ChatVoice | undefined, here: boolean) => {
   if (!v) return {};
   // Examples that were learnt have the words of others in them: a phone gets to know how many there are, and does not go back to a text with some.
