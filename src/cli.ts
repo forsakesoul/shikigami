@@ -154,8 +154,7 @@ async function main() {
   if (!existsSync(join(home, "config.json"))) {
     // Without the task worker the question is why on-call does not answer.
     if (cmd !== "doctor") throw Error(text[detectLang()].none);
-    if (!(await onCallDoctor(detectLang()))) process.exitCode = 2;
-    return;
+    process.exit((await onCallDoctor(detectLang())) ? 0 : 2); // the connection to Telegram would keep it from ending
   }
   const cfg = JSON.parse(readFileSync(join(home, "config.json"), "utf8"));
   const needsRouting = ["doctor", "serve", "once"].includes(cmd);
