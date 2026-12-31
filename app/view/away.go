@@ -28,6 +28,7 @@ func (m *Model) away() {
 			m.afterLeave(x)
 		}
 	})
+	m.settledLately()
 }
 
 // settledLately is what others decided for the user while they were not on leave.
