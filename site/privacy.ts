@@ -3,7 +3,7 @@ const GH = "https://github.com/leeguooooo/shikigami";
 type Policy = { title: string; description: string; home: string; date: string; lead: string; parts: [string, string[]][] };
 
 export const privacyZh: Policy = {
-  title: "隐私政策 · 式神", description: "式神的 iPhone、Android 和 Mac App 会碰到哪些数据、存在哪里、经过谁。", home: "回首页", date: "2026 年 12 月 31 日起生效",
+  title: "隐私政策 · 式神", description: "式神的 iPhone、Android 和 Mac App 会碰到哪些数据、存在哪里、经过谁。", home: "回首页", date: "2027 年 1 月 1 日起生效",
   lead: "式神不用注册账号，你的消息和联系人不经过我们的服务器，开发者也看不到。App 里没有广告，也不跟踪你。式神只收一份匿名统计，用来知道有多少台电脑在用。你愿意才开始，不愿意也什么都能用，随时能关。这个网站也数访问，同样不知道是谁。",
   parts: [
     ["匿名统计", [
@@ -20,6 +20,7 @@ export const privacyZh: Policy = {
     ]],
     ["手机 App", [
       "它显示你自己那台 Mac 上的内容：对话的名字和状态、会话发来的请示，还有某一天的安排：你的飞书日历、从消息里找到或你记下的日期、同事休假。Mac 日历里的安排不会传过来。除了日报、「等你回」的列表和你跟助手的对话，这些内容不存在手机上，断开就没有了。",
+      "你在手机上打开「人脉」时，手机按页向 Mac 要名单，点开谁才要谁的卡片：名字、称呼、职位、团队、上级、城市、负责什么、跟你的关系、聊得多不多、写消息的语气，还有对方说过的习惯和所在时区。印象、手机号、邮箱、生日、公司、头像和聊天原话不会传到手机。这些手机都不存。",
       "手机上只存连接 Mac 用的密钥、那台 Mac 的名字、你选的语言，还有最近看过的 14 份日报、「等你回」的列表和你跟助手最近的对话。密钥在 iPhone 上放在钥匙串里，在 Android 上用系统密钥库加密，不会同步到别的设备。日报、列表和对话是加密的，解除配对时删掉。",
       "Android 如果开着系统备份，可能会把 App 的文件一起备份到你的 Google 账号。里面的密钥、日报、列表和对话都是加密的，能解开它们的密钥只留在手机上。",
       "离开 App 以后，iPhone 的锁屏和灵动岛、Android 的通知会显示有几件事等你。锁屏和通知里只有件数，没有名字和内容；会话的名字只在按住灵动岛时显示。提醒过哪几件，手机上只记编号。App 没开着时，系统会隔一阵让它连一次你的 Mac 更新件数。这些由手机自己显示，不经过苹果或 Google 的推送服务器。",
@@ -69,7 +70,7 @@ export const privacyZh: Policy = {
 };
 
 export const privacyEn: Policy = {
-  title: "Privacy policy · Shikigami", description: "What the Shikigami apps for iPhone, Android and Mac handle, where it is kept, and whom it passes through.", home: "Home", date: "In effect since December 31, 2026",
+  title: "Privacy policy · Shikigami", description: "What the Shikigami apps for iPhone, Android and Mac handle, where it is kept, and whom it passes through.", home: "Home", date: "In effect since January 1, 2027",
   lead: "Shikigami needs no account. Your messages and contacts do not pass through a server of ours, and its developer cannot see them. The apps have no ads and do not track you. All that Shikigami collects is an anonymous count, to know how many computers use it. It starts only after you said yes, everything works without it, and you can turn it off at any time. This website counts visits too, without knowing whose.",
   parts: [
     ["The anonymous count", [
@@ -86,6 +87,7 @@ export const privacyEn: Policy = {
     ]],
     ["The phone app", [
       "It shows what is on your own Mac: the names and states of chats, requests from your sessions, and what a day holds: your Lark calendar, dates found in messages or noted by you, and colleagues on leave. Your Mac calendars are not sent to it. Except for the daily reports, the list of who waits and what you said to the assistant, none of that is stored on the phone, and it is gone once you disconnect.",
+      "When you open the people you know, the phone asks your Mac for a page of the list, and for a card only when you press it: name, nicknames, title, team, manager, city, duties, how you know each other, how much you talk, the tone you write in, how they want to be written to, and their time zone. Impressions, phone numbers, mail addresses, birthdays, companies, pictures and lines of a chat are not sent to the phone. It stores none of this.",
       "The phone keeps only the key that connects it to your Mac, the name of that Mac, the language you chose, the 14 daily reports you looked at last, the last list of who waits for your answer, and your last conversation with the assistant. The key is in the keychain on an iPhone and encrypted with the system's keystore on Android, and is not synced to other devices. The reports, the list and the conversation are encrypted, and deleted when you unpair.",
       "If backup is on in Android, it may copy the app's files to your Google account. The key, the reports, the list and the conversation are encrypted in it, and what decrypts them stays on the phone.",
       "After you leave the app, the lock screen and the Dynamic Island of an iPhone, or a notification on Android, show how many things wait for you. The lock screen and the notification have the number only, no names and nothing of what it is about; names of sessions show only while you hold the Dynamic Island. To know what it told you of already, the phone keeps ids and nothing else. While the app is closed, the system lets it connect to your Mac now and then to bring the number up to date. The phone itself shows all this, without the push servers of Apple or Google.",
@@ -135,7 +137,7 @@ export const privacyEn: Policy = {
 };
 
 export const privacyJa: Policy = {
-  title: "プライバシーポリシー · 式神", description: "式神の iPhone・Android・Mac アプリが扱うデータ、保存場所、経由するもの。", home: "ホーム", date: "2026 年 12 月 31 日から有効",
+  title: "プライバシーポリシー · 式神", description: "式神の iPhone・Android・Mac アプリが扱うデータ、保存場所、経由するもの。", home: "ホーム", date: "2027 年 1 月 1 日から有効",
   lead: "式神にアカウント登録は要りません。メッセージや連絡先が当方のサーバーを通ることはなく、開発者にも見えません。アプリに広告はなく、あなたを追跡しません。集めるのは、何台で使われているかを知るための匿名の集計だけです。同意したあとにだけ始まります。断ってもすべて使え、いつでもオフにできます。このサイトも訪問を数えますが、誰の訪問かは分かりません。",
   parts: [
     ["匿名の集計", [
@@ -152,6 +154,7 @@ export const privacyJa: Policy = {
     ]],
     ["スマホのアプリ", [
       "自分の Mac にある内容を表示します。会話の名前と状態、セッションからの依頼、そしてその日の予定（Lark のカレンダー、メッセージから見つけた日付や自分で記録した日付、同僚の休暇）です。Mac のカレンダーの予定は送りません。日報、「返信待ち」の一覧、アシスタントとの会話を除いてスマホには保存せず、接続が切れると消えます。",
+      "「人脈」を開くと、スマホは一覧を 1 ページずつ Mac に求め、カードは押したときにその人の分だけ求めます。名前、呼び名、役職、チーム、上司、都市、担当、あなたとの関係、やり取りの多さ、書くときの口調、本人が伝えた連絡の希望、タイムゾーンです。印象、電話番号、メールアドレス、誕生日、会社、写真、チャットの原文はスマホに送りません。どれもスマホには保存しません。",
       "スマホに残るのは、Mac につなぐための鍵、その Mac の名前、選んだ言語、最近見た日報 14 件、最後に見た「返信待ち」の一覧、アシスタントとの最近の会話だけです。鍵は iPhone ではキーチェーンに置き、Android ではシステムのキーストアで暗号化し、ほかのデバイスには同期しません。日報、一覧、会話は暗号化し、ペアリングを解除すると削除します。",
       "Android でバックアップをオンにしていると、アプリのファイルが自分の Google アカウントにコピーされることがあります。鍵、日報、一覧、会話は暗号化されたままで、復号に使う鍵はスマホから出ません。",
       "アプリを離れると、iPhone ではロック画面と Dynamic Island に、Android では通知に、返事を待っている件数が出ます。ロック画面と通知に出るのは件数だけで、名前や内容は出ません。セッションの名前が出るのは、Dynamic Island を長押ししたときだけです。どれを知らせたかは、番号だけをスマホに残します。アプリを閉じている間も、システムがときどき Mac に接続させて件数を更新します。表示はスマホ自身が行い、Apple や Google のプッシュサーバーは通りません。",
@@ -201,7 +204,7 @@ export const privacyJa: Policy = {
 };
 
 export const privacyEs: Policy = {
-  title: "Política de privacidad · Shikigami", description: "Qué datos manejan las apps de Shikigami para iPhone, Android y Mac, dónde se guardan y por dónde pasan.", home: "Inicio", date: "En vigor desde el 31 de diciembre de 2026",
+  title: "Política de privacidad · Shikigami", description: "Qué datos manejan las apps de Shikigami para iPhone, Android y Mac, dónde se guardan y por dónde pasan.", home: "Inicio", date: "En vigor desde el 1 de enero de 2027",
   lead: "Shikigami no necesita ninguna cuenta. Tus mensajes y contactos no pasan por ningún servidor nuestro, y su desarrollador no puede verlos. Las apps no tienen anuncios y no te rastrean. Solo recogemos un recuento anónimo, para saber en cuántos ordenadores se usa. Empieza solo si aceptas, todo funciona igual si prefieres que no, y puedes desactivarlo cuando quieras. Esta web también cuenta visitas, sin saber de quién.",
   parts: [
     ["El recuento anónimo", [
@@ -218,6 +221,7 @@ export const privacyEs: Policy = {
     ]],
     ["La app del teléfono", [
       "Muestra lo que hay en tu propio Mac: los nombres y estados de los chats, las peticiones de tus sesiones y lo que hay en un día: tu calendario de Lark, las fechas encontradas en mensajes o anotadas por ti y las vacaciones de tus compañeros. Los calendarios del Mac no se envían. Salvo los informes diarios, la lista de quién espera y lo que hablaste con el asistente, nada de eso se guarda en el teléfono, y desaparece al desconectar.",
+      "Cuando abres Conocidos, el teléfono pide a tu Mac una página de la lista, y una ficha solo cuando la pulsas: nombre, apodos, cargo, equipo, responsable, ciudad, de qué se encarga, vuestra relación, cuánto habláis, el tono con que escribes, cómo prefiere que le escriban y su zona horaria. Las impresiones, los teléfonos, los correos, los cumpleaños, las empresas, las fotos y las líneas de los chats no se envían al teléfono. No guarda nada de esto.",
       "El teléfono guarda solo la clave que lo conecta con tu Mac, el nombre de ese Mac, el idioma elegido, los 14 últimos informes diarios que viste, la última lista de quién espera tu respuesta y tu última conversación con el asistente. En un iPhone la clave está en el llavero; en Android va cifrada con el almacén de claves del sistema. No se sincroniza con otros dispositivos. Los informes, la lista y la conversación están cifrados y se borran al desvincular.",
       "Si tienes activada la copia de seguridad de Android, puede copiar los archivos de la app a tu cuenta de Google. La clave, los informes, la lista y la conversación van cifrados, y lo que los descifra no sale del teléfono.",
       "Al salir de la app, la pantalla de bloqueo y la Dynamic Island del iPhone, o una notificación en Android, muestran cuántos asuntos te esperan. En la pantalla de bloqueo y en la notificación solo está el número, sin nombres ni contenido; los nombres de las sesiones solo se ven al mantener pulsada la Dynamic Island. Para saber de qué te avisó ya, el teléfono guarda solo identificadores. Con la app cerrada, el sistema la deja conectarse a tu Mac de vez en cuando para actualizar el número. Todo esto lo muestra el propio teléfono, sin pasar por los servidores push de Apple ni de Google.",
@@ -268,7 +272,7 @@ export const privacyEs: Policy = {
 
 /** In every language of the app. tongues: the links to the others. */
 export const privacyKo: Policy = {
-  title: "개인정보 처리방침 · 시키가미", description: "시키가미의 iPhone, Android, Mac 앱이 어떤 데이터를 다루고, 어디에 보관하며, 어디를 거치는지.", home: "홈으로", date: "2026년 12월 31일부터 적용",
+  title: "개인정보 처리방침 · 시키가미", description: "시키가미의 iPhone, Android, Mac 앱이 어떤 데이터를 다루고, 어디에 보관하며, 어디를 거치는지.", home: "홈으로", date: "2027년 1월 1일부터 적용",
   lead: "시키가미는 계정이 필요 없습니다. 메시지와 연락처는 저희 서버를 거치지 않으며 개발자는 볼 수 없습니다. 앱에는 광고가 없고 사용자를 추적하지 않습니다. 시키가미가 모으는 것은 몇 대의 컴퓨터에서 쓰이는지 알기 위한 익명 집계뿐입니다. 동의한 뒤에만 시작하고, 거절해도 모든 기능을 쓸 수 있으며, 언제든 끌 수 있습니다. 이 웹사이트도 누구인지 모르는 채로 방문 수를 셉니다.",
   parts: [
     ["익명 집계", [
@@ -285,6 +289,7 @@ export const privacyKo: Policy = {
     ]],
     ["휴대폰 앱", [
       "내 Mac에 있는 내용, 곧 대화의 이름과 상태, 세션이 보낸 요청, 그리고 하루 일정(Lark 캘린더, 메시지에서 찾았거나 직접 적어 둔 날짜, 동료의 휴가)을 보여 줍니다. Mac 캘린더의 일정은 보내지 않습니다. 일일 보고서, 답장 대기 목록, 어시스턴트와 나눈 대화를 빼면 휴대폰에 저장하지 않으며, 연결을 끊으면 사라집니다.",
+      "휴대폰에서 아는 사람 목록을 열면 목록을 한 페이지씩 Mac에 요청하고, 카드는 누른 사람 것만 요청합니다. 이름, 부르는 이름, 직함, 팀, 상사, 도시, 맡은 일, 나와의 관계, 얼마나 자주 이야기하는지, 메시지를 쓰는 말투, 본인이 밝힌 연락 방식, 시간대입니다. 인상, 전화번호, 메일 주소, 생일, 회사, 사진, 대화 원문은 휴대폰으로 보내지 않습니다. 휴대폰에는 아무것도 저장하지 않습니다.",
       "휴대폰에는 Mac에 연결하는 키, 그 Mac의 이름, 고른 언어, 최근에 본 일일 보고서 14개, 마지막으로 본 답장 대기 목록, 어시스턴트와 나눈 최근 대화만 보관합니다. 키는 iPhone에서는 키체인에 있고 Android에서는 시스템 키 저장소로 암호화되며, 다른 기기와 동기화되지 않습니다. 보고서, 목록, 대화는 암호화되며 페어링을 해제하면 지워집니다.",
       "Android에서 백업을 켜 두었다면 앱의 파일이 내 Google 계정에 복사될 수 있습니다. 키, 보고서, 목록, 대화는 암호화된 상태이며, 이를 푸는 키는 휴대폰 밖으로 나가지 않습니다.",
       "앱을 벗어나면 iPhone의 잠금 화면과 Dynamic Island, Android의 알림에 나를 기다리는 일이 몇 건인지 표시됩니다. 잠금 화면과 알림에는 건수만 있고 이름이나 내용은 없습니다. 세션 이름은 Dynamic Island를 길게 누를 때만 보입니다. 무엇을 알렸는지는 번호만 휴대폰에 남깁니다. 앱이 닫혀 있을 때도 시스템이 가끔 Mac에 연결하게 해 건수를 새로 고칩니다. 모두 휴대폰이 직접 표시하며 Apple이나 Google의 푸시 서버를 거치지 않습니다.",

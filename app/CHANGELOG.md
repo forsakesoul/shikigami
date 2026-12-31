@@ -4,6 +4,7 @@
 
 - **When another program fails,** the app says what that program said, no longer that it is missing, too old or signed out. This is so when connecting a mailbox, on the Mail page, for the notes of memory-use, for the AI and for signing in to Slack, DingTalk and Lark (#734).
 - **Late in the evening,** a question or a plan stays on its own day. After 23:00 it was shown on the next day too.
+- **People on the phone:** at the top of Chats, a list to search and to narrow to work or private life, and a card for each person. It is there to read. Impressions, phone numbers, mail addresses, birthdays, companies and pictures stay on the Mac. Needs a newer shikigami than 0.98.0.
 - **On Windows,** a session can wait for replies on X with chrome-use, or by email with a compatible mail-use executable. There is no official Windows download of mail-use yet (#220).
 
 ## 0.42.0
