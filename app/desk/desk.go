@@ -114,6 +114,9 @@ type Chat struct {
 	// Share is how much of what was said in this group today an AI wrote for the
 	// user, nil where nobody counted.
 	Share *Share
+	// Spare tells whether the second AI may write here, "on" or "off"; empty
+	// where there is none.
+	Spare string
 	Last  time.Time
 	// Until is when a chat that is Yours goes on by itself.
 	Until time.Time

@@ -1237,6 +1237,24 @@ test("the user chooses among the AIs that are there, and what rested goes on", a
     expect(ai()).toMatchObject({ on: "claude", chosen: true, saves: false });
     expect(await act("ai-small", { text: "on" })).toEqual({ id: 1, ok: {} });
     expect(ai().saves).toBeTrue();
+    // A second one for when the allowance is used up: only one that is ready, and never the first itself.
+    expect(ai().spare).toBeUndefined();
+    for (const id of ["pi", "claude", "codex"]) expect(await act("ai-spare", { id })).toMatchObject({ error: "gone" });
+    expect(await act("ai-spare", { id: "ollama", text: "b" })).toEqual({ id: 1, ok: {} });
+    expect(ai().spare).toEqual({ id: "ollama", name: "Ollama", model: "b" });
+    // A chat can be kept to the first one; a phone is not told of any of it.
+    const inGroup = () => (s.state() as any).chats.filter((c: any) => c.spare !== undefined);
+    const one = inGroup()[0];
+    if (one) {
+      expect(one.spare).toBe("on");
+      expect(await act("ch-spare", { id: one.id, app: one.app, text: "maybe" })).toMatchObject({ error: "unknown" });
+      expect(await act("ch-spare", { id: one.id, app: one.app, text: "off" })).toEqual({ id: 1, ok: {} });
+      expect(inGroup().find((c: any) => c.id === one.id).spare).toBe("off");
+    }
+    expect(one).toBeDefined();
+    expect(await act("ai-spare", { id: "" })).toEqual({ id: 1, ok: {} });
+    expect(inGroup()).toEqual([]);
+    expect(ai().spare).toBeUndefined();
     expect(ai().sort).toBe("hint"); // whose a message is: nothing is set at first
     expect(await act("ai-sort", { text: "maybe" })).toMatchObject({ error: "unknown" });
     for (const to of ["off", "auto", "hint"]) { expect(await act("ai-sort", { text: to })).toEqual({ id: 1, ok: {} }); expect(ai().sort).toBe(to); }

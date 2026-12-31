@@ -375,6 +375,7 @@ func (m *Model) aiSetting() {
 		})
 		line()
 	})
+	m.spareSetting()
 	m.aiSpent()
 	// So far only for the sessions in direct chats of Lark.
 	ui.Show(func() bool { x := m.snap.Get().AI; return x != nil && x.On != "" && x.Sort != "" && !m.noLark() }, func() {
@@ -385,6 +386,67 @@ func (m *Model) aiSetting() {
 				}
 				return 0
 			}, func(i int) { m.Do(desk.Action{Do: desk.SortBy, Text: sortLevels[i]}) }, t.Sorts[:]...)
+		})
+		line()
+	})
+}
+
+// spareSetting names the AI that replies while the allowance is used up.
+func (m *Model) spareSetting() {
+	t := m.T.AI
+	ready := func(x *desk.AI) (ids []string) {
+		if x == nil || x.On == "" {
+			return nil
+		}
+		for _, y := range x.Found {
+			if y.Ready && y.ID != x.On || x.Spare != nil && y.ID == x.Spare.ID {
+				ids = append(ids, y.ID)
+			}
+		}
+		if x.Spare != nil && !slices.Contains(ids, x.Spare.ID) {
+			ids = append(ids, x.Spare.ID)
+		}
+		return ids
+	}
+	ui.Show(func() bool { return len(ready(m.snap.Get().AI)) > 0 }, func() {
+		setting(t.Spare, func() string {
+			if x := m.snap.Get().AI; x != nil && x.Spare != nil && !x.Spare.Since.IsZero() {
+				return t.SpareNow(x.Spare.Name) + "\n" + t.SpareSub
+			}
+			return t.SpareSub
+		}, func() {
+			ui.DynamicOn(func() string {
+				x := m.snap.Get().AI
+				key := strings.Join(ready(x), " ")
+				if x != nil && x.Spare != nil {
+					key += "/" + x.Spare.ID + "/" + x.Spare.Model
+				}
+				return key
+			}, func(string) {
+				x := ui.Untrack(m.snap.Get).AI
+				if x == nil {
+					return
+				}
+				on, model := "", ""
+				if x.Spare != nil {
+					on, model = x.Spare.ID, x.Spare.Model
+				}
+				set := func(id, model string) { m.Do(desk.Action{Do: desk.UseSpare, ID: id, Text: model}) }
+				ui.Row().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
+					if now, _ := x.Of(on); len(now.Models) > 0 {
+						m.pick(t.Spare+" "+t.Model, now.Models, 200, func() string { return model }, func(v string) string { return v }, func(v string) { set(on, v) })
+					}
+					m.pick(t.Spare, append([]string{""}, ready(x)...), 140, func() string { return on }, func(id string) string {
+						if y, ok := x.Of(id); ok {
+							return y.Name
+						}
+						if id != "" && x.Spare != nil {
+							return x.Spare.Name
+						}
+						return t.SpareOff
+					}, func(id string) { y, _ := x.Of(id); set(id, first(y.Models)) })
+				})
+			})
 		})
 		line()
 	})
