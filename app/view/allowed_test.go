@@ -15,7 +15,7 @@ import (
 
 // What the user allowed is in the settings, and can be taken back there.
 func TestAllowed(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setTrust)
 	b.tt = ui.NewTester(b.m.Main, 1080, 4800)
 	b.settle()
 	w := b.m.T.Allowed
@@ -24,7 +24,9 @@ func TestAllowed(t *testing.T) {
 	}
 	b.d.Allow("c2", "对账脚本", "改测试环境", "net.md#VPN", "只报结论")
 	b.settle()
-	b.has(w.Title, w.Mandate, "改测试环境", w.Reads, w.Note("net.md#VPN"), w.NoteTo(""), w.Inbound, w.Sub, w.Plugins, "crew", w.Changed, w.Except)
+	b.has(w.Title, w.Except)
+	b.turn(setAllowed)
+	b.has(w.Title, w.Mandate, "改测试环境", w.Reads, w.Note("net.md#VPN"), w.NoteTo(""), w.Inbound, w.Plugins, "crew", w.Changed)
 	for _, x := range []string{w.Mandate, w.Reads, w.Note("net.md#VPN"), w.Inbound} {
 		b.click(w.End + " " + x)
 		b.settle()
@@ -41,10 +43,12 @@ func TestAllowed(t *testing.T) {
 	if len(b.m.snap.Peek().Plugins) != 1 {
 		t.Error("not removed")
 	}
+	b.turn(setExcept)
 	b.click(w.Include("对账脚本"))
 	b.settle()
 	b.click(b.m.T.Ask[desk.Include].Yes)
 	b.settle()
+	b.turn(setTrust)
 	if b.tt.HasText(w.Except) {
 		t.Error("still left out")
 	}
@@ -99,8 +103,8 @@ func TestAllowedShots(t *testing.T) {
 	for _, x := range []struct {
 		name, lang, page string
 		dark             bool
-	}{{"allowed-set", "zh-Hans", pageSettings, false}, {"allowed-set-dark", "zh-Hans", pageSettings, true}, {"allowed-set-es", "es", pageSettings, false}, {"allowed-chat", "zh-Hans", pageChats, false}, {"allowed-chat-en", "en", pageChats, false}} {
-		b := open(t, demo.Normal, x.page)
+	}{{"allowed-set", "zh-Hans", setAllowed, false}, {"allowed-set-dark", "zh-Hans", setAllowed, true}, {"allowed-set-es", "es", setAllowed, false}, {"allowed-chat", "zh-Hans", pageChats, false}, {"allowed-chat-en", "en", pageChats, false}} {
+		b := within(t, demo.Normal, x.page)
 		b.d.Speak(x.lang)
 		b.m.Speak(words.For(x.lang))
 		b.settle()

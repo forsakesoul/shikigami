@@ -37,10 +37,11 @@ type Update struct {
 	News map[string]string
 }
 
-// Item is one thing that a version brought. Page is where to try it, or "".
+// Item is one thing that a version brought. Page is where to try it, or "":
+// "settings.links" is that page of the settings.
 type Item struct{ Page, Text string }
 
-var onPage = regexp.MustCompile(`^([a-z]+): +(.+)$`)
+var onPage = regexp.MustCompile(`^([a-z]+(?:\.[a-z]+)?): +(.+)$`)
 
 // Items are the news of a version, those of an old paragraph sentence by
 // sentence.

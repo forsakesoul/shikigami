@@ -46,7 +46,7 @@ One that Claude Code's own permission check stopped is marked as waiting for you
 
 ## Put away
 
-A session that only waits for a message keeps its memory. Shikigami can close such a session and open it again when a message comes. This is off at first. Switch it on in the app under Settings, ask any agent session, or run:
+A session that only waits for a message keeps its memory. Shikigami can close such a session and open it again when a message comes. This is off at first. Switch it on in the app under Settings > About and help, ask any agent session, or run:
 
 ```sh
 shikigami put-away on               # after an hour without work; --after 90m for another time

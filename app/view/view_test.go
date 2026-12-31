@@ -39,6 +39,24 @@ func open(t *testing.T, scene demo.Scene, page string) *bench {
 	return b
 }
 
+// within opens a page, or one of the settings.
+func within(t *testing.T, scene demo.Scene, page string) *bench {
+	if shelfOf(page).id == "" {
+		return open(t, scene, page)
+	}
+	b := open(t, scene, pageSettings)
+	b.turn(page)
+	return b
+}
+
+// turn goes to a page of the settings.
+func (b *bench) turn(page string) {
+	b.Helper()
+	b.m.Go(pageSettings)
+	b.m.enter(page)
+	b.settle()
+}
+
 // shoot writes a picture to look at.
 func shoot(t *testing.T, path string, img image.Image) {
 	t.Helper()

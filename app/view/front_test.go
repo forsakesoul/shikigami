@@ -22,7 +22,7 @@ func (b *bench) fronted() {
 }
 
 func TestFront(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setLinks)
 	w := b.m.T.Front
 	b.has(w.Bot+b.m.T.Apps.Beta, w.RowOff)
 	b.click(w.Connect + " " + w.Bot)
@@ -84,7 +84,7 @@ func TestFrontOwnWords(t *testing.T) {
 
 // An older shikigami does not know it: nothing of it shows.
 func TestFrontUnknown(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setLinks)
 	b.alter(func(s *desk.Snapshot) { s.Front = nil })
 	b.settle()
 	if slices.Contains(b.tt.Texts(), b.m.T.Front.Bot+b.m.T.Apps.Beta) {

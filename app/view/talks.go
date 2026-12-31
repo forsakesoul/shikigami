@@ -509,7 +509,7 @@ func (m *Model) hands(follow func(carried, ui.Point)) {
 		m.spotRow(spot, to, picture(icon), func() string { return name }, nil, nil, count, follow, func() { m.spot.Set(spot) })
 	}
 	idle := func(h desk.Hand) bool {
-		return h.State != desk.Waiting && h.State != desk.Working && m.countIn(h.ID) == 0 && !m.threadOf(h.ID).Pinned && m.spot.Get() != h.ID
+		return h.State != desk.Waiting && h.State != desk.Working && m.countIn(h.ID) == 0 && !m.threadOf(h.ID).Pinned
 	}
 	part := func(folded bool) func() []desk.Hand {
 		return func() []desk.Hand {

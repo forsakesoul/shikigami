@@ -11,7 +11,7 @@ import (
 
 // A direct chat is named as one, and a group says that it is no more than that.
 func TestScopeOf(t *testing.T) {
-	m := open(t, demo.Normal, pageSettings).m
+	m := within(t, demo.Normal, setDelegates).m
 	if got := m.scopeOf(desk.Delegate{Scope: "group", Name: "林知夏", Direct: true}); got != "和 林知夏 的私聊" {
 		t.Error(got)
 	}
@@ -23,7 +23,7 @@ func TestScopeOf(t *testing.T) {
 // Nobody decides for the user before a yes to the whole question, and high-risk
 // matters take one of their own.
 func TestDelegates(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setDelegates)
 	b.tt = ui.NewTester(b.m.Main, 1080, 5000) // it is far down a long page
 	b.settle()
 	if n := b.m.Glance().Asks - len(b.m.snap.Peek().Blocked); n != 3 {

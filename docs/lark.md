@@ -120,7 +120,7 @@ something you typed and the third step found nobody, or it quotes nothing and an
   none or cannot tell, the fourth step applies. So it does after 8 seconds; a later answer is one more line to the session that got the message.
 - A private chat, one with somebody you moved out of work, is only for sessions that follow it or wrote there. That holds for the third step as well.
 - A session that passes on what it was given this way is not named again in that chat for a day, until it writes there itself.
-- **Whose message it is** in the settings of the app says what becomes of the answer: the message goes there, its session is only told, or
+- **Whose message it is** in the app under Settings > AI and replies says what becomes of the answer: the message goes there, its session is only told, or
   nothing is asked. As long as you have not chosen, its session is only told.
 
 In a direct chat, a message that quotes nothing goes to the session whose question there is the only open one, if the last word before it was a session's. That comes after the third step.

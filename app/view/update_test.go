@@ -31,8 +31,7 @@ func TestUpdate(t *testing.T) {
 		b.speak(tag)
 		b.m.AppVersion = "1.2.3"
 		b.tt = ui.NewTester(b.m.Main, 1080, 5000) // it is near the end of a long page
-		b.m.page.Set(pageSettings)
-		b.settle()
+		b.turn(setAbout)                          // with nothing to update it only stands there
 		w := b.m.T.Update
 		if !b.tt.HasText("1.2.3") || b.tt.HasText(w.Check) {
 			t.Errorf("%s: a build that does not update: %q", tag, b.tt.Texts())
@@ -43,7 +42,7 @@ func TestUpdate(t *testing.T) {
 		b.alter(func(x *desk.Snapshot) { x.Version, x.Update = "0.79.0", &desk.Update{Latest: "0.79.0"} })
 		b.m.page.Set(pageHome)
 		b.settle()
-		b.m.page.Set(pageSettings)
+		b.turn(setGeneral)
 		b.settle()
 		b.has(w.Latest, "App 1.2.3 · "+b.m.T.AppName+" 0.79.0")
 		b.click(w.Check)
@@ -186,7 +185,7 @@ func TestBrew(t *testing.T) {
 			b.m.page.Set(pageHome)
 			b.settle()
 			b.m.Updates.Set(u)
-			b.m.page.Set(pageSettings)
+			b.turn(setGeneral)
 			b.settle()
 		}
 		w := b.m.T.Update
@@ -283,7 +282,7 @@ func TestUpdateShots(t *testing.T) {
 					b.m.whatsNew.Set(false)
 				}
 				if name == "ready" {
-					b.m.page.Set(pageSettings)
+					b.turn(setGeneral)
 					draw("settings", 1080, 2600, b.m.Main)
 				}
 			}

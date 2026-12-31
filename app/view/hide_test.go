@@ -55,7 +55,7 @@ func TestHideAppOnCard(t *testing.T) {
 func TestHideAppWhereItIsConnected(t *testing.T) {
 	b := tall(t)
 	w := b.m.T
-	b.m.Go(pageSettings)
+	b.turn(setLinks)
 	b.settle()
 	b.click(w.Hide.App(w.Net.Apps["wechat"]))
 	b.has(w.Hide.Why)
