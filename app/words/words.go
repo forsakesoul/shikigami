@@ -75,6 +75,7 @@ type Text struct {
 	Hide      Hide
 	Fit       Fit
 	Shelves   Shelves
+	Pace      Pace
 	Support   Support
 	Recall    Recall
 	Island    Island

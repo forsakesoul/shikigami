@@ -202,7 +202,7 @@ const place = () => { const HOME = tempDir("tools-home-"); mkdirSync(HOME, { rec
 
 test("the tools are upgraded once a day with Shikigami, which is not asked to upgrade itself", async () => {
   const env = place(), k = kept({}, env);
-  chooseAuto(true, env);
+  chooseAuto("on", env);
   expect(await k.go()).toBe("done");
   expect(k.calls).toContainEqual(["upgrade", "mail-use", "--json"]);
   expect(await k.go(1e12 + 3_600_000)).toBe("rests");
@@ -210,20 +210,20 @@ test("the tools are upgraded once a day with Shikigami, which is not asked to up
 });
 test("off holds for the tools too, and is only taken back when it was set here", async () => {
   const env = place(), k = kept({}, env);
-  chooseAuto(false, env);
+  chooseAuto("off", env);
   expect(await k.go()).toBe("off");
   expect(k.state.members).toBe(false);
-  chooseAuto(true, env);
+  chooseAuto("on", env);
   expect(await k.go()).toBe("done");
   expect(k.state.members).toBe(true);
   const own = place(), theirs = kept({ members: false }, own);
-  chooseAuto(true, own);
+  chooseAuto("on", own);
   expect(await theirs.go()).toBe("off"); // turned off by hand
   expect(theirs.calls.length).toBe(1);
 });
 test("the user's own schedule is left alone", async () => {
   const env = place(), k = kept({ config: { enabled: true } }, env);
-  chooseAuto(false, env);
+  chooseAuto("off", env);
   expect(await k.go()).toBe("theirs");
   expect(k.calls).toEqual([["auto", "status", "--json"]]);
   expect(await keepTools({ ...env, CI: "1" }, { use: () => null, now: () => 0 })).toBe("none");

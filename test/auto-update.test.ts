@@ -7,7 +7,8 @@ import { join } from "node:path";
 import { keepCurrent, maybeNotice, newsFor, overdue, readLate, stuck, updateCheck, updateView, working } from "../src/auto-update.ts";
 import { news } from "../src/news.ts";
 import { cmdAuto, cmdUpgrade, fetchLatest, upgradeHelp } from "../src/upgrade.ts";
-import { alone, autoUpdates, goesFirst, installing, noteFound, readFound, type Env } from "../src/update-state.ts";
+import { alone, autoUpdates, chooseAuto, goesFirst, installing, noteFound, readFound, steadyUpdates, type Env } from "../src/update-state.ts";
+import { LIST_ENV, published, ripe, type Out } from "../src/published.ts";
 import { brings, kept, understood } from "../src/whats-new.ts";
 import { newest, versions } from "../site/latest.ts";
 import website from "../site/worker.ts";
@@ -92,6 +93,100 @@ test("the computer that goes first does not wait, whatever the app writes about 
   expect(cmdAuto("on", { env, log: () => {} })).toBe(0);
   expect(goesFirst(env)).toBe(false);
   for (const lang of ["en", "zh", "ja", "es"] as const) expect(upgradeHelp(lang)).toContain("--auto first");
+});
+
+// ---- when ------------------------------------------------------------------------------------------------------
+
+const H = 3600, out = (version: string, hours: number, urgent = false): Out => ({ version, at: NOW - hours * H, urgent });
+/** Has GitHub list these while it runs. */
+async function listed<T>(list: () => object[] | null, run: (e: Env) => Promise<T>): Promise<T> {
+  const s = Bun.serve({ port: 0, fetch: () => { const all = list(); return all ? Response.json(all) : new Response("", { status: 403 }); } });
+  try { return await run({ ...env, [LIST_ENV]: s.url.href }); } finally { s.stop(true); }
+}
+const release = (x: Out) => ({ tag_name: "v" + x.version, published_at: new Date(x.at * 1000).toISOString(), body: x.urgent ? "Text\n\n<!-- urgent -->\n" : "This is urgent" });
+
+test("whoever waits gets the newest version that has been out for three days, also with a release every day", () => {
+  const often = [out("0.10.0", 2), out("0.9.0", 30), out("0.8.0", 71), out("0.7.0", 73), out("0.6.0", 90)];
+  expect(ripe(often, "0.5.0", NOW)).toEqual({ to: "0.7.0", next: NOW + H });
+  expect(ripe(often, "0.7.0", NOW)).toEqual({ to: null, next: NOW + H });
+  expect(ripe(often.filter((x) => x.version !== "0.7.0"), "0.5.0", NOW).to).toBe("0.6.0"); // taken back
+  const fixed = [out("0.9.1", 1, true), ...often];
+  expect([ripe(fixed, "0.7.0", NOW).to, ripe(fixed, "0.9.1", NOW).to]).toEqual(["0.9.1", null]);
+  // Homebrew has the newest only.
+  expect(ripe(often, "0.5.0", NOW, NOW - 90 * H)).toEqual({ to: null, next: NOW + 70 * H });
+  expect(ripe(often, "0.5.0", NOW, NOW - 7 * 24 * H).to).toBe("0.10.0");
+  expect([ripe(fixed, "0.7.0", NOW, NOW).to, ripe([out("0.10.0", 72)], "0.7.0", NOW, NOW).to]).toEqual(["0.10.0", "0.10.0"]);
+});
+
+test("the list has the versions of the command, and names what is urgent", async () => {
+  const odd = [release(out("0.4.0", 1, true)), { ...release(out("0.3.9", 2)), prerelease: true }, { ...release(out("0.3.8", 2)), tag_name: "app-v0.3.8" }, release(out("0.3.1", 80)), {}];
+  expect(await listed(() => odd, (e) => published(e, NOW))).toEqual([out("0.4.0", 1, true), out("0.3.1", 80)]);
+  expect(await listed(() => null, (e) => published(e, NOW))).toEqual({ error: "HTTP 403" });
+  expect(await published(env, NOW)).toEqual({ error: "no list of releases" });
+});
+
+test("steady: that version is installed, not the newest, and until then nothing is wrong", async () => {
+  expect(cmdAuto("steady", { env, log: () => {} })).toBe(0);
+  expect([autoUpdates(env), steadyUpdates(env), goesFirst(env)]).toEqual([true, true, false]);
+  tag = "v0.6.0";
+  let all: Out[] | null = [out("0.6.0", 2), out("0.5.0", 70)];
+  await listed(() => all && all.map(release), async (e) => {
+    expect(await look({ env: e })).toBe("later");
+    expect(readFound(env)).toMatchObject({ latest: "0.6.0", next_at: NOW + H });
+    all = null; // GitHub does not say
+    expect(await look({ env: e })).toBe("failed");
+    expect(readFound(env)).toMatchObject({ misses: 1, unsure: "HTTP 403" });
+    expect(await look({ env: e })).toBe("failed");
+    expect(readFound(env)).toMatchObject({ misses: 2 });
+    expect(readFound(env).fails ?? 0).toBe(0);
+    all = [out("0.6.0", 2), out("0.5.0", 73), out("0.4.0", 100)];
+    expect(await look({ env: e })).toBe("done");
+    expect(readFileSync(bin, "utf8")).toContain("0.5.0");
+    expect(readFound(env)).toMatchObject({ latest: "0.6.0", misses: 0, unsure: "" });
+    expect(await look({ env: e, now: () => NOW })).toBe("done"); // the program on disk has it already
+    expect(installs()).toBe(1);
+  });
+});
+
+test("steady: taken back while it is fetched is no failure", async () => {
+  chooseAuto("steady", env);
+  installer("exit 22"); tag = "v0.6.0";
+  let asks = 0;
+  const said: string[] = [];
+  expect(await listed(() => (asks++ ? [out("0.6.0", 2)] : [out("0.6.0", 2), out("0.5.0", 73)]).map(release), (e) => look({ env: e, lang: "en", err: (s: string) => said.push(s) }))).toBe("waits");
+  expect(said).toEqual(["shikigami: 0.5.0 was taken back; nothing was changed"]);
+});
+
+test("what repairs something serious waits for nobody's turn, and the notes are read once", async () => {
+  let asks = 0, urgent = false;
+  tag = "v0.5.0";
+  await listed(() => { asks++; return [out("0.5.0", 0), out("0.4.0", 1, urgent)].map(release); }, async (e) => {
+    expect([await look({ env: e, place: 1 }), await look({ env: e, place: 1 }), asks]).toEqual(["later", "later", 1]);
+    urgent = true; tag = "v0.5.1";
+    expect(await look({ env: e, place: 1 })).toBe("done");
+  });
+  expect(readFileSync(bin, "utf8")).toContain("0.5.1");
+});
+
+test("the choice is kept beside those of the app, and off keeps when", () => {
+  const file = join(home, ".shikigami", "update.json"), is = () => JSON.parse(readFileSync(file, "utf8"));
+  mkdirSync(join(home, ".shikigami"), { recursive: true });
+  writeFileSync(file, JSON.stringify({ auto: true, reopen: false }));
+  chooseAuto("steady", env);
+  expect(is()).toEqual({ auto: true, reopen: false, steady: true });
+  chooseAuto("off", env);
+  expect(is()).toEqual({ auto: false, reopen: false, steady: true });
+  chooseAuto("on", env);
+  expect(is()).toEqual({ auto: true, reopen: false, steady: false });
+});
+
+test("the app gets every version after the installed one, the newest first", async () => {
+  tag = "v0.7.1";
+  await told(page(), async (e) => { await cmdUpgrade("0.5.0", { check: true, json: true }, { env: e, execPath: bin, log: () => {} }); });
+  noteFound(env, { latest: "0.7.1" });
+  expect((updateView("0.5.0", "en", env, NOW) as { news?: object[] }).news).toEqual([
+    { version: "0.7.1", day: "2026-12-15", text: "T0.7.1" }, { version: "0.7.0", day: "2026-12-14", text: "T0.7.0" }, { version: "0.6.0", day: "2026-12-13", text: "T0.6.0" }]);
+  expect(updateView("0.7.1", "en", env, NOW)).not.toHaveProperty("news");
 });
 
 test("taken back while it is fetched: no failure, and nothing was changed", async () => {
@@ -262,7 +357,7 @@ test("many versions behind: how long, and only the three most important", async 
   const x = brings(understood(page()), "0.3.0", "0.7.1", NOW);
   expect([x.days, x.titles.map((t) => t.en), x.news.map((n) => n.version)]).toEqual([19, ["T0.7.0", "T0.6.0", "T0.5.0"], ["0.7.1", "0.7.0", "0.6.0", "0.5.0", "0.4.1", "0.4.0"]]);
   expect(brings(understood(page()), "0.7.0", "0.7.1", NOW).titles.map((t) => t.en)).toEqual(["T0.7.1"]);
-  expect(brings({ versions: {} }, "0.3.0", "0.7.1", NOW)).toEqual({ days: 0, titles: [], news: [] });
+  expect(brings({ versions: {} }, "0.3.0", "0.7.1", NOW)).toEqual({ days: 0, titles: [], all: [], news: [] });
   tag = "v0.7.1"; installer("exit 1");
   await told(page(), async (e) => { for (let i = 0; i < 3; i++) expect(await look({ env: e })).toBe("failed"); });
   const line = stuck("0.3.0", env, NOW, "zh")!.line;
@@ -298,7 +393,7 @@ test("--check says what is new, for the user and with --json for an agent too", 
   const out: string[] = [], check = (json: boolean) => told(page(), (e) => cmdUpgrade("0.6.0", { check: true, json }, { env: e, execPath: bin, lang: "en", log: (s) => out.push(s), err: () => {} }));
   expect([await check(false), await check(true)]).toEqual([0, 0]);
   expect(out[0]).toMatch(/^shikigami 0\.6\.0 -> 0\.7\.1 \(\d+ days behind\)$/);
-  expect(out.slice(1, 4)).toEqual(["- T0.7.0", "- T0.7.1", "all changes: https://shikigami.leeguoo.com/changelog/"]);
+  expect(out.slice(1, 4)).toEqual(["- 0.7.1  T0.7.1", "- 0.7.0  T0.7.0", "all changes: https://shikigami.leeguoo.com/changelog/"]);
   expect(JSON.parse(out[4]!)).toMatchObject({ latest: "0.7.1", update_available: true, brings: ["T0.7.0", "T0.7.1"], news: [{ version: "0.7.1", text: "N0.7.1" }, { version: "0.7.0", text: "N0.7.0" }] });
   expect(kept(env).versions["0.7.0"]?.day).toBe("2026-12-14");
 });

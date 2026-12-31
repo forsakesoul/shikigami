@@ -35,3 +35,29 @@ func TestAuto(t *testing.T) {
 	write(a.Old, "{}")
 	is(true, "turned on by the command")
 }
+
+// Each choice leaves the others, and what a newer shikigami keeps there.
+func TestPace(t *testing.T) {
+	dir := t.TempDir()
+	a := Auto{Home: dir, Old: filepath.Join(dir, "updater.json")}
+	if a.Steady() || !a.Reopens() || !a.On() {
+		t.Error("not as before for whoever never chose")
+	}
+	first := filepath.Join(dir, "update-first")
+	for path, text := range map[string]string{a.path(): `{"auto":true,"later":"x"}`, first: ""} {
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, err := range []error{a.SetSteady(true), a.SetReopens(false), a.Set(false)} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !a.Steady() || a.Reopens() || a.On() || a.all()["later"] != "x" {
+		t.Error(a.all())
+	}
+	if _, err := os.Stat(first); err == nil {
+		t.Error("still goes first")
+	}
+}

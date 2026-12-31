@@ -627,9 +627,15 @@ type Update struct {
 	Latest  string
 	Checked time.Time
 	Failed  bool // several times in a row
+	// News is the main thing in each version after the installed one, the newest
+	// first, in the user's language.
+	News []Brought
 	// Late is said once, on the overview: it is far behind, or cannot look.
 	Late *Late
 }
+
+// Brought is what one version of shikigami brings. Day is when it came out.
+type Brought struct{ Version, Day, Text string }
 
 // Late is in the user's language already. Can: the button for it helps.
 type Late struct {

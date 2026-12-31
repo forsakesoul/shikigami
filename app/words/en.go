@@ -97,6 +97,7 @@ var en = Text{
 	Leaves:    leaveEn,
 	Seek:      seekEn,
 	Calendars: calendarsEn,
+	Pace:      paceEn,
 	Away:      awayEn, Handover: handoverEn, Decide: decideEn, Waits: waitsEn, Greet: greetEn, Talks: talksEn, Prons: pronEn, Hide: hideEn, Fit: fitEn, Shelves: shelvesEn, Support: supportEn, Recall: recallEn,
 	Heard:   heardEn,
 	Stuck:   stuckEn,

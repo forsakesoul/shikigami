@@ -10,10 +10,12 @@ import { spawnDetached } from "./detach.ts";
 import { CHAT_APPS, detectLang, type Locale } from "./i18n.ts";
 import { selfCommand } from "./idle.ts";
 import { day as built } from "./built.ts" with { type: "macro" };
+import { brewed } from "./brew.ts";
 import { news } from "./news.ts";
+import { published, ripe, urgentAfter } from "./published.ts";
 import { skillPlaces } from "./skill.ts";
 import { keepCounted } from "./stats.ts";
-import { autoUpdates, cacheDir, goesFirst, noteFound, readFound, shikigamiHome, TELL_AFTER, type Env } from "./update-state.ts";
+import { autoUpdates, cacheDir, goesFirst, noteFound, readFound, shikigamiHome, steadyUpdates, TELL_AFTER, type Env } from "./update-state.ts";
 import { cmdUpgrade, compareVersions, fetchLatest, installedBinary, NAME, OTHER_RUNS, parseVersion, type UpgradeDeps } from "./upgrade.ts";
 import { ask, brings, kept } from "./whats-new.ts";
 
@@ -120,33 +122,53 @@ export interface Around extends UpgradeDeps { now?: () => number; working?: () =
 export async function updateCheck(current: string, around: Around = {}): Promise<"current" | "off" | "later" | "waits" | "done" | "failed"> {
   const env = around.env ?? process.env, now = around.now ?? (() => Date.now() / 1000), later = (s: number) => ({ next_at: Math.floor(now() + s) });
   forget(env);
-  const latest = await fetchLatest(env);
-  if ("error" in latest) { // offline, mostly: no failure of the update
+  const no = (why: string) => { // offline, mostly: no failure of the update
     const had = readFound(env);
-    noteFound(env, { unsure_at: had.unsure_at || Math.floor(now()), misses: (had.misses ?? 0) + 1, unsure: latest.error.slice(0, 200), ...later(10 * MINUTE) });
-    console.error(latest.error);
-    return "failed";
-  }
+    noteFound(env, { unsure_at: had.unsure_at || Math.floor(now()), misses: (had.misses ?? 0) + 1, unsure: why.slice(0, 200), ...later(10 * MINUTE) });
+    console.error(why);
+    return "failed" as const;
+  };
+  const latest = await fetchLatest(env);
+  if ("error" in latest) return no(latest.error);
   const v = latest.tag.replace(/^v/, "");
-  noteFound(env, { checked_at: Math.floor(now()), latest: v, unsure_at: 0, misses: 0, unsure: "", ...later(HOUR) });
+  const asked = { unsure_at: 0, misses: 0, unsure: "" }, waits = autoUpdates(env) && steadyUpdates(env);
+  noteFound(env, { checked_at: Math.floor(now()), latest: v, ...(waits && older(current, v) ? {} : asked), ...later(HOUR) });
   if (!older(current, v)) { noteFound(env, { fails: 0, error: "", waits: 0, first: "", behind_at: 0, pinned: "", ...(older(v, current) ? { withdrawn: current } : {}) }); return "current"; }
   const had = readFound(env), at = now(), past = (t: number | undefined) => (t && t <= at ? t : at);
   // Whoever stays behind is told what they miss.
   const learn = async () => { if (!kept(env).versions[v]) await ask(env); };
   if (muted(env) || !autoUpdates(env) || !installedBinary(around.execPath)) { noteFound(env, { behind_at: Math.floor(past(had.behind_at)) }); await learn(); return "off"; }
   const first = had.first === v ? past(had.first_at) : at, behind = past(had.behind_at);
-  // Whoever has a version that was taken back gets the next one at once.
-  const due = had.withdrawn === current ? 0 : Math.min(first + (around.place ?? (goesFirst(env) ? 0 : place(env))) * SPREAD, behind + BEHIND);
   noteFound(env, { first: v, first_at: Math.floor(first), behind_at: Math.floor(behind) });
-  if (at < due) { noteFound(env, { next_at: Math.ceil(Math.min(due, at + HOUR)) }); return "later"; }
+  // Whoever has a version that was taken back gets the next one at once.
+  const taken = had.withdrawn === current;
+  if (taken) noteFound(env, asked);
+  let to: string | undefined;
+  if (waits && !taken) {
+    const list = await published(env, at);
+    if ("error" in list) return no(list.error);
+    noteFound(env, asked);
+    const x = ripe(list, current, at, brewed(around.execPath) ? behind : undefined);
+    if (!x.to) { noteFound(env, { next_at: Math.ceil(Math.min(x.next, at + HOUR)) }); await learn(); return "later"; }
+    if (x.to !== v) to = x.to;
+  } else if (!taken) {
+    const due = Math.min(first + (around.place ?? (goesFirst(env) ? 0 : place(env))) * SPREAD, behind + BEHIND);
+    if (at < due) {
+      // What repairs something serious waits for no turn. The notes of a version are read once.
+      const list = had.read === v ? [] : await published(env, at);
+      if (Array.isArray(list)) noteFound(env, { read: v });
+      if (!Array.isArray(list) || !urgentAfter(list, current)) { noteFound(env, { next_at: Math.ceil(Math.min(due, at + HOUR)) }); await learn(); return "later"; }
+    }
+  }
   const busy = around.working ?? (() => working(env)), since = readFound(env).waits || now(), until = Date.now() + (around.quiet ?? 5 * 60_000);
   while (busy() && now() - since < PATIENCE) {
     if (Date.now() >= until) { noteFound(env, { waits: Math.floor(since), ...later(5 * MINUTE) }); return "waits"; }
     await Bun.sleep(around.pause ?? 2000);
   }
   if (!autoUpdates(env)) return "off"; // turned off in the meantime
+  if (steadyUpdates(env) !== waits) { noteFound(env, later(MINUTE)); return "later"; }
   let why = "";
-  const code = await cmdUpgrade(current, { check: false, json: false }, { wait: 0, ...around, env, err: (s) => { why = s.replace(NAME + ": ", ""); (around.err ?? console.error)(s); } });
+  const code = await cmdUpgrade(current, { check: false, json: false }, { wait: 0, ...around, env, ...(to ? { to } : {}), err: (s) => { why = s.replace(NAME + ": ", ""); (around.err ?? console.error)(s); } });
   if (code === 0) { noteFound(env, later(HOUR)); if (readFound(env).pinned) await learn(); return "done"; }
   if (code === OTHER_RUNS) { noteFound(env, later(10 * MINUTE)); return "waits"; }
   const fails = (readFound(env).fails ?? 0) + 1;
@@ -189,7 +211,7 @@ export function readLate(current: string, env: Env = process.env): void { const 
 /** What the app shows about it. */
 export function updateView(current: string, lang?: Locale, env: Env = process.env, now = Date.now() / 1000) {
   const f = readFound(env), x = f.rang && f.rang !== f.closed ? stuck(current, env, now, lang) : null;
-  return { ...(x && x.key === f.rang ? { late: { title: x.title, text: x.text, ...(x.why === "off" || x.why === "failed" ? { can: true } : {}) } } : {}), latest: f.latest ?? "", ...(f.checked_at > 0 ? { checked: new Date(f.checked_at * 1000).toISOString() } : {}), ...((f.fails ?? 0) >= TELL_AFTER ? { failed: true } : {}) };
+  return { ...(x && x.key === f.rang ? { late: { title: x.title, text: x.text, ...(x.why === "off" || x.why === "failed" ? { can: true } : {}) } } : {}), latest: f.latest ?? "", ...(older(current, f.latest) ? { news: brings(kept(env), current, f.latest!, now).all.slice(0, 100).map((n) => ({ version: n.version, day: n.day, text: n.title[lang ?? detectLang()] })) } : {}), ...(f.checked_at > 0 ? { checked: new Date(f.checked_at * 1000).toISOString() } : {}), ...((f.fails ?? 0) >= TELL_AFTER ? { failed: true } : {}) };
 }
 
 // ---- what a session is told -----------------------------------------------------------------------------------
