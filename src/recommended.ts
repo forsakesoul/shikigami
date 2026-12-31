@@ -7,12 +7,17 @@ import { chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, rea
 import { homedir, release, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { findAis, type FoundAi } from "./ai.ts";
-import { detectLang, type Locale } from "./i18n.ts";
-import { BUSY, toolDeps, toolEnv, type ToolDeps } from "./tools.ts";
+import { detectLang, type Locale } from "./i18n.ts";import { BUSY, toolDeps, toolEnv, type ToolDeps } from "./tools.ts";
 import { installWacli, noWacli, usableWacli } from "./platforms/index.ts";
 
 type Env = NodeJS.ProcessEnv;
 type Text = Record<Locale, string>;
+/** What only the programs themselves can tell. */
+export interface Programs { ais: FoundAi[]; wacli: boolean }
+/** Waits for each of them. */
+export const askPrograms = (env: Env = process.env): Programs => ({ ais: findAis(env), wacli: usableWacli(env) !== null });
+/** The hidden command that prints it. */
+export const ASK_COMMAND = "_programs";
 export type ExtraId = "rex" | "codex" | "claude" | "lark-cli" | "dws" | "wacli" | "wechat-use" | "stop-slop" | "chrome-use" | "ocs" | "reminders-use";
 /** Why one was not installed. */
 export type Fault = "download" | "check" | "failed";
@@ -247,9 +252,9 @@ export class Recommended {
   constructor(private deps: ExtraDeps = extraDeps()) {}
 
   /** Looks at what is on this computer. What was installed here stays on the list, so that the user sees it done. */
-  look(l: Locale): void {
+  look(l: Locale, asked?: Programs): void {
     if (this.busy) return;
-    const ais = this.deps.ais(), d = { ...this.deps, ais: () => ais };
+    const ais = asked?.ais ?? this.deps.ais(), d = { ...this.deps, ais: () => ais, has: (name: string) => (asked && name === "wacli" ? asked.wacli : this.deps.has(name)) };
     for (const x of EXTRAS) {
       const was = this.rows.get(x.id);
       if (x.here(d)) { if (was) this.rows.set(x.id, { state: "here" }); }

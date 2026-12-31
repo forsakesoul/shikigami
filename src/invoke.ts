@@ -5,12 +5,12 @@ import { spawnSync } from "node:child_process";
  * A non-zero exit throws; `onFailure` sees stdout and stderr first, so a caller can turn a known
  * failure payload into its own error (a platform's "task not found", say).
  */
-export function invoke(bin: string, args: string[], input?: string, onFailure?: (outputs: string[]) => void, env?: NodeJS.ProcessEnv) {
+export function invoke(bin: string, args: string[], input?: string, onFailure?: (outputs: string[]) => void, env?: NodeJS.ProcessEnv, timeout = 45000) {
   const r = spawnSync(bin, args, {
     input,
     encoding: "utf8",
     ...(env ? { env } : {}),
-    timeout: 45000,
+    timeout,
     maxBuffer: 8 * 1024 * 1024,
     stdio: ["pipe", "pipe", "pipe"],
   });
