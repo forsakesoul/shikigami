@@ -96,6 +96,9 @@ func (m *Model) followNote(f desk.Follow) string {
 	case !f.Before.IsZero():
 		note = t.Before(when(f.Before))
 	}
+	if f.State == "set" {
+		return dotted(note, m.night(f))
+	}
 	return note
 }
 

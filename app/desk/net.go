@@ -142,6 +142,10 @@ type Known struct {
 	// Own is what they said about themselves: a birthday, a company, and habits,
 	// how they want to be written to.
 	Own []Number
+	// Zone is the time zone of the city they live in, as "Europe/London". Empty:
+	// not known. ZoneGuess: the city was read in a chat.
+	Zone      string
+	ZoneGuess bool
 	// Seldom: never talked with alone, and only now and then in a group. They
 	// are in the list, and not in the graph.
 	Seldom bool
