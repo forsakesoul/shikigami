@@ -46,12 +46,14 @@ type Text struct {
 	Board     Board
 	Dates     Dates
 	Agenda    Agenda
+	Draft     Draft
 	Follow    Follow
 	Todos     Todos
 	Tools     Tools
 	Notify    Notify
 	Calm      Calm
 	Origin    Origin
+	Allowed   Allowed
 	WxNews    WeChatNews
 	Folder    Folder
 	Away      Away
@@ -78,6 +80,7 @@ type Text struct {
 	WeCom     WeCom
 	Front     Front
 	Memory    Memory
+	Notes     Notes
 	Net       Net
 	Tune      Tune
 	AI        AI
@@ -86,6 +89,7 @@ type Text struct {
 	Backup    Backup
 	Learn     Learn
 	Problems  Problems
+	Made      Made
 	Stuck     Stuck
 	Heard     Heard
 	Permits   Permits

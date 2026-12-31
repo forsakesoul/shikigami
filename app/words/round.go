@@ -10,6 +10,7 @@ import (
 // Round is what the page of the mails says of the AI going through them.
 type Round struct {
 	Start, Again, Stop, Starting          string
+	Connect, JoinFirst, JoinSub           string
 	Never, NeverSub, Clear, ClearSub      string
 	Title, Sub                            string
 	Going                                 func(done, total int) string
@@ -56,6 +57,7 @@ var roundZh = Round{
 	Work: "开会话处理", GoTo: "去会话", Tick: "选上", Untick: "取消选择", Alone: "单独的", Opening: "正在开会话，要几秒", Together: func(n int) string { return fmt.Sprintf("%d 封一起开会话", n) },
 	Look: "看信", Shut: "收起", Gmail: "在 Gmail 里打开", Note: "记提醒", Noted: "已记进日程", Empty: "这封信没有文字内容",
 	Start: "让 AI 过一遍", Again: "再过一遍", Stop: "停下", Starting: "正在读信…",
+	Connect: "接上邮箱", JoinFirst: "先接上一个邮箱", JoinSub: "QQ、163、Gmail、iCloud 和多数公司邮箱都可以。微软的邮箱现在还接不上",
 	Never: "让 AI 替你看一遍邮件", NeverSub: "读最近 7 天的信，挑出谁在等你回、哪件事有期限、哪封像是漏看了。\n不发送，也不改邮箱里的任何东西",
 	Clear: "没有要你处理的信", ClearSub: "有新信以后，可以再过一遍",
 	Title: "要你处理的", Sub: "草稿不会自己发出去。邮箱里的信没有动过，也没有标成已读。",
@@ -86,6 +88,7 @@ var roundEn = Round{
 	Work: "Open a session", GoTo: "Go to the session", Tick: "Select", Untick: "Clear selection", Alone: "On their own", Opening: "Opening the session, this takes a few seconds", Together: oneOrMany("Open a session for 1", "One session for all %d"),
 	Look: "Read it", Shut: "Close it", Gmail: "Open in Gmail", Note: "Remind me", Noted: "Noted in Dates", Empty: "This mail has no text",
 	Start: "Have AI go through it", Again: "Go through it again", Stop: "Stop", Starting: "Reading your mail…",
+	Connect: "Connect a mailbox", JoinFirst: "Connect a mailbox first", JoinSub: "Gmail, iCloud, Yahoo, QQ, 163 and most company mail work.\nMicrosoft mailboxes cannot be connected yet",
 	Never: "Have AI go through your mail", NeverSub: "It reads the last 7 days and picks out who waits for you, what has a deadline\nand what you may have missed. It sends nothing and changes nothing in your mailbox",
 	Clear: "No mail needs you", ClearSub: "Go through it again once there is new mail",
 	Title: "Needs you", Sub: "Drafts are never sent by themselves. Nothing in your mailbox was changed or marked as read.",
@@ -116,6 +119,7 @@ var roundJa = Round{
 	Work: "セッションで対応", GoTo: "セッションへ", Tick: "選択", Untick: "選択を解除", Alone: "個別のメール", Opening: "セッションを開いています。数秒かかります", Together: func(n int) string { return fmt.Sprintf("%d 通を 1 つのセッションで", n) },
 	Look: "メールを読む", Shut: "閉じる", Gmail: "Gmail で開く", Note: "リマインドする", Noted: "予定に記録済み", Empty: "このメールに本文はありません",
 	Start: "AI に目を通してもらう", Again: "もう一度目を通す", Stop: "止める", Starting: "メールを読んでいます…",
+	Connect: "メールを接続", JoinFirst: "まずメールを接続してください", JoinSub: "Gmail、iCloud、Yahoo、QQ、163 と、多くの会社のメールに対応しています。\nMicrosoft のメールはまだ接続できません",
 	Never: "AI にメールへ目を通してもらう", NeverSub: "直近 7 日分を読み、返信待ちの相手、期限のある用件、見落としていそうなメールを選び出します。\n送信はせず、メールボックスも変更しません",
 	Clear: "対応が必要なメールはありません", ClearSub: "新しいメールが届いたら、もう一度目を通せます",
 	Title: "対応が必要", Sub: "下書きが勝手に送られることはありません。メールボックスは変更せず、既読にもしていません。",
@@ -148,6 +152,7 @@ var roundEs = Round{
 	Work: "Abrir una sesión", GoTo: "Ir a la sesión", Tick: "Elegir", Untick: "Quitar selección", Alone: "Por separado", Opening: "Abriendo la sesión, tarda unos segundos", Together: oneOrMany("Una sesión para 1", "Una sesión para los %d"),
 	Look: "Leer", Shut: "Cerrar", Gmail: "Abrir en Gmail", Note: "Recordármelo", Noted: "Anotado en Fechas", Empty: "Este correo no tiene texto",
 	Start: "Que la IA lo revise", Again: "Revisar otra vez", Stop: "Parar", Starting: "Leyendo el correo…",
+	Connect: "Conectar un buzón", JoinFirst: "Conecta primero un buzón", JoinSub: "Funcionan Gmail, iCloud, Yahoo, QQ, 163 y la mayoría del correo de empresa.\nLos buzones de Microsoft aún no se pueden conectar",
 	Never: "Que la IA revise tu correo", NeverSub: "Lee los últimos 7 días y señala quién espera tu respuesta, qué tiene plazo\ny qué se te pudo pasar. No envía nada ni cambia nada en tu buzón",
 	Clear: "Ningún correo te necesita", ClearSub: "Cuando llegue correo nuevo, puedes revisarlo otra vez",
 	Title: "Te necesitan", Sub: "Los borradores nunca se envían solos. No se cambió nada en tu buzón ni se marcó como leído.",

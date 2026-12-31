@@ -923,6 +923,59 @@ test("how many messages an hour: on-call's own number, or that of the group a se
   expect(limit("oc_g")).toEqual({ most: 0, free: true });
 });
 
+test("what is allowed, the plugins and who is left out are listed on the Mac and can be taken back", async () => {
+  let open = true, list = [{ name: "crew", description: "d", when: "w", ready: true, added: "2026-12-01T00:00:00.000Z" }];
+  s = new AppSession(desk, { ...deps, inbound: { on: () => open, off: () => { open = false; return true; } }, plugins: { list: () => list, drop: (n) => { list = list.filter((p) => p.name !== n); return true; } } });
+  expect((s.state() as any).allowed).toBeUndefined(); // a phone
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  const until = now + 3_600_000;
+  desk.set("mandate:m1", { id: "m1", owner: "claude-a", with: ["claude-b"], text: "改测试环境", by: desk.me(), at: now, until, did: [{ at: now, by: "claude-a", what: "x", undo: "y" }] });
+  desk.set("mandate:free", { id: "free", owner: "*", with: [], text: "", by: desk.me(), at: now, until, did: [] }); // a setting of its own
+  desk.set("reads:claude-a", { owner: "claude-a", by: desk.me(), at: now, until });
+  desk.set("memo:n1", { id: "n1", path: "net.md", heading: "VPN", to: "colleagues", state: "on", ask: "q", at: now });
+  desk.set("memo:n2", { id: "n2", path: "net.md", to: "colleagues", state: "asked", ask: "q2", at: now });
+  desk.set("trusted", { owner: desk.me(), people: {}, all: { tenant: "t", at: now }, except: { ou_x: { name: "某人", at: now } } });
+  const seen = () => s.state() as any;
+  expect(seen().allowed.map((p: any) => [p.kind, p.id, p.text])).toEqual([["mandate", "m1", "改测试环境"], ["reads", "claude-a", ""], ["note", "n1", "net.md#VPN"], ["inbound", "claude", ""]]);
+  expect(seen().allowed[0]).toMatchObject({ count: 1, until: new Date(until).toISOString() });
+  for (const [tag, id] of [["mandate", "m1"], ["reads", "claude-a"], ["note", "n1"], ["inbound", "claude"]]) {
+    expect(await act("pm-end", { id, tag })).toEqual({ id: 1, ok: {} });
+    expect(await act("pm-end", { id, tag })).toMatchObject({ error: "gone" });
+  }
+  expect(seen().allowed).toEqual([]);
+  expect(await act("pm-end", { id: "free", tag: "mandate" })).toMatchObject({ error: "gone" });
+  expect(seen().free.on).toBeTrue();
+
+  const q = await act("pl-drop", { id: "crew" });
+  expect(seen().plugins).toHaveLength(1); // asked first
+  await confirm(q.ask!.question);
+  expect(seen().plugins).toEqual([]);
+
+  expect(seen().except).toEqual([{ id: "ou_x", name: "某人", app: "lark" }]);
+  await confirm((await act("unexcept", { id: "ou_x" })).ask!.question);
+  expect(seen().except).toEqual([]);
+  expect(desk.trusted()).toEqual({}); // covered as a colleague, not named
+});
+
+test("the rules that a session follows a group by have an origin and go back to the usual", async () => {
+  const { noteOrigin } = await import("../src/origin.ts"), { party, setAcks, setHold, setTrusted } = await import("../src/platforms/lark/party/party.ts");
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  const g = () => chat("oc_g") as any;
+  updateState(process.env, (x) => { party(x).members = [{ chat: "oc_g", owner: "claude-a", title: "联调群", joined: 1, active: now, tenant: null }]; });
+  expect(g().follow).toMatchObject({ wakes: "mine", acks: false, results: 0, trusted: false, wish: "" });
+  expect(g().origins).toEqual({});
+  setAcks("oc_g", true, process.env); setHold("oc_g", 5, process.env); setTrusted("oc_g", true, process.env);
+  noteOrigin({ rule: "results", chat: "oc_g", was: null, now: 5, by: "session", who: "claude-a" });
+  expect([g().origins.acks.by, g().origins.results.by, g().origins.trust.by]).toEqual(["", "session", ""]);
+  await act("ch-back", { id: "oc_g", app: "lark", text: "results" });
+  expect(g().follow.results).toBe(0);
+  for (const text of ["acks", "trust"]) expect(await act("ch-plain", { id: "oc_g", app: "lark", text })).toEqual({ id: 1, ok: {} });
+  expect(await act("ch-plain", { id: "oc_g", app: "lark", text: "trust" })).toMatchObject({ error: "gone" });
+  expect(await act("ch-plain", { id: "oc_g", app: "lark", text: "limit" })).toMatchObject({ error: "gone" });
+  expect(g().follow).toMatchObject({ acks: false, trusted: false });
+  expect(g().origins).toEqual({});
+});
+
 test("who set a rule: the user or a session, which can be taken back or kept", async () => {
   const { note } = await import("../src/platforms/lark/oncall-session.ts"), of = (id: string) => (chat(id) as any).origins;
   expect(of("oc_lin")).toEqual({});
@@ -1334,6 +1387,17 @@ test("the days of colleagues beside each other: who the user talks to, or whom t
   may = true;
   expect((await ask({ ids: [], keep: true })).map((p) => p.id)).toEqual(["me"]);
   expect((await ask({ ids: [] })).map((p) => p.id)).toEqual(["me"]); // chosen: nobody
+});
+
+test("a sentence is read and nothing is kept, for the Mac alone", async () => {
+  await send({ id: 1, do: "hello", protocol: PROTOCOL });
+  expect(await send({ id: 2, do: "draft", text: "明天下午三点过方案" })).toMatchObject({ error: "unknown" }); // a phone
+  expect(await send({ id: 2, do: "taken", at: "2026-12-30T10:00:00Z" })).toMatchObject({ error: "unknown" });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  expect((await send({ id: 2, do: "draft", text: "过方案" })).ok).toEqual({ title: "过方案", doubt: "time" });
+  expect((await send({ id: 2, do: "draft", text: "过方案", at: "2099-12-30T10:00:00Z" })).ok).toEqual({ title: "过方案", at: "2099-12-30T10:00:00.000Z" });
+  expect((await send({ id: 2, do: "taken", at: "2099-12-30T10:00:00Z" })).ok).toEqual({ titles: [] }); // the calendar cannot be read here
+  expect(await send({ id: 2, do: "taken", at: "soon" })).toMatchObject({ error: "unknown" });
 });
 
 test("the days of the page: whom to show beside them, for the Mac alone", async () => {

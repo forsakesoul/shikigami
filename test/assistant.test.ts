@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bu
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Answer } from "../src/confined.ts";
+import { look as dates } from "../src/dates.ts";
 import { Assistant, later, plain, question, readWants, VERB } from "../src/platforms/assistant.ts";
 import { job, jobCommand, over } from "../src/platforms/job.ts";
 import { answers, answerView, askAnswer, goAnswer, pressAnswer } from "../src/platforms/answer.ts";
@@ -64,6 +65,22 @@ for (const only of [false, true]) describe(only ? "WeChat alone" : "Lark and WeC
     expect(await said("谁在等我？")).toEqual([{ kind: "waiting", things: [{ id: LIN, app, name: "林小雨" }, { id: SU, app: "wechat", name: "小苏" }], total: 2 }]);
     expect(await said("接管了谁")).toMatchObject([{ kind: "covered", total: 2, things: expect.arrayContaining([{ id: SU, app: "wechat", name: "小苏" }]) }]);
     expect(prompts).toEqual([]);
+  });
+
+  test("a date is shown first and kept with a yes", async () => {
+    const at = (h: number) => new Date(2026, 11, 31, h).toISOString(), plans = () => dates(process.env, Date.now()).plans;
+    // Plain enough for the rules, and without an AI they read any time.
+    expect(await said("明天下午三点提醒我给小满打电话")).toEqual([{ kind: "date", state: "open", draft: { title: "给小满打电话", at: at(15), remind: true } }]);
+    expect(prompts).toEqual([]);
+    expect(await said("明天三点过方案")).toEqual([{ kind: "date", state: "open", draft: { title: "过方案", at: at(15), other: at(3) } }]);
+    expect(plans()).toEqual([]);
+    expect(await pressed("sentence-2", { do: "yes", part: 0, words: JSON.stringify({ title: "过方案", at: at(3), remind: false }) })).toEqual([{ kind: "date", state: "yes", draft: { title: "过方案", at: at(3) } }]);
+    expect(plans()).toMatchObject([{ title: "过方案", own: true, time: { at: Date.parse(at(3)) } }]);
+    expect(await pressed("sentence-1", { do: "no", part: 0 })).toMatchObject([{ kind: "date", state: "no" }]);
+    expect(plans()).toHaveLength(1);
+    // One of two things in a sentence: only the words for it are read.
+    reply = { ok: true, text: JSON.stringify({ do: [{ act: "waiting", who: "", nth: 0, app: "", day: "", page: "", words: "谁在等我" }, { act: "date", who: "", nth: 0, app: "", day: "", page: "", words: "周五上午十点和小满吃饭" }], unclear: false }) };
+    expect(await said("看看谁在等我，周五上午十点和小满吃饭")).toMatchObject([{ kind: "waiting" }, { kind: "date", draft: { title: "和小满吃饭" } }]);
   });
 
   test("stopped for good, and taken back exactly as it was", async () => {

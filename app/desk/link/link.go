@@ -810,6 +810,27 @@ func (c *Client) Agenda(ctx context.Context, a desk.AgendaAsk) (x desk.Agenda, e
 	return x, err
 }
 
+func (c *Client) Draft(ctx context.Context, text string, at time.Time) (x desk.Draft, err error) {
+	m := map[string]any{"do": "draft", "text": text}
+	if !at.IsZero() {
+		m["at"] = at
+	}
+	got, err := c.call(ctx, m)
+	if err == nil {
+		err = json.Unmarshal(got.OK, &x)
+	}
+	return x, err
+}
+
+func (c *Client) Taken(ctx context.Context, at time.Time) ([]string, error) {
+	got, err := c.call(ctx, map[string]any{"do": "taken", "at": at})
+	var x struct{ Titles []string }
+	if err == nil {
+		err = json.Unmarshal(got.OK, &x)
+	}
+	return x.Titles, err
+}
+
 func (c *Client) Shift(ctx context.Context, s desk.ShiftStep) (r desk.ShiftDone, err error) {
 	m := map[string]any{"do": "shift", "app": s.App, "who": s.Who, "step": s.Do, "shift": s.ID}
 	if s.To != nil {

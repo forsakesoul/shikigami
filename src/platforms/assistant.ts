@@ -5,6 +5,7 @@
 // else wrote, no names of chats either, and answers with entries of a fixed list. So "stop covering me" in a chat does nothing.
 // Which chat a name means is found here. Without an AI the plain words, choosing, a yes and taking back work all the same.
 // Questions are answered in assistant-answers.ts.
+import { draft, keep, type Draft } from "../draft.ts";
 import { offer } from "./job.ts";
 import { sorter, type Asker, type Refusal } from "../confined.ts";
 import { CHAT_APPS, isChatApp, type ChatApp } from "../i18n.ts";
@@ -22,7 +23,7 @@ import { ANSWER_MS, change, entries, PAGES, pressable, type Act, type Day, type 
 import { undropWaiting } from "./waiting.ts";
 
 /** What a sentence asks for. who: as the user wrote it. nth: of the list that shows, from 1. */
-export type Want = ({ act: "list" | "undo" | "later" } | { act: "page"; page?: Page; app?: ChatApp } | Question | { act: "pause" | "resume" } | { act: "hold" | "cover" | "skip"; who: string; nth: number }) & { /** The user's own words for it. */ of?: string };
+export type Want = ({ act: "list" | "undo" | "later" | "date" } | { act: "page"; page?: Page; app?: ChatApp } | Question | { act: "pause" | "resume" } | { act: "hold" | "cover" | "skip"; who: string; nth: number }) & { /** The user's own words for it. */ of?: string };
 export interface Understood { do: Want[]; /** Not all of it. */ unclear?: boolean; why?: Refusal }
 /** Rows of a list, things in one sentence, the user's words before it, and how long a list can be spoken of. */
 const SHOWN = 10, MOST = 5, BEFORE = 3, LATELY_MS = 10 * 60_000, PATIENCE_MS = 45_000, NAMES_MS = 60_000, QUEUED_MS = 1_500;
@@ -105,15 +106,15 @@ function asks(s: string): Question | undefined {
 }
 
 const ASKED = ["waiting", "covered", "person", "matter", "day", "due", "help", "session", "work"] as const, DAYS = ["today", "yesterday", "week"] as const;
-const ACTS = [...ASKED, "covered_all", "stop", "cover", "pause", "resume", "skip", "undo", "later", "other"] as const;
+const ACTS = [...ASKED, "covered_all", "stop", "cover", "pause", "resume", "skip", "undo", "date", "later", "other"] as const;
 export const SCHEMA = { type: "object", properties: { do: { type: "array", items: { type: "object", properties: { act: { type: "string", enum: [...ACTS] }, who: { type: "string" }, nth: { type: "integer" }, app: { type: "string", enum: ["", ...CHAT_APPS] }, day: { type: "string", enum: ["", ...DAYS] }, page: { type: "string", enum: ["", ...PAGES] }, words: { type: "string" } }, required: ["act", "who", "nth", "app", "day", "page", "words"], additionalProperties: false } }, unclear: { type: "boolean" } }, required: ["do", "unclear"], additionalProperties: false };
 export const question = (said: string, before: readonly string[], shown: number): string =>
   "The user (me) has an app, Shikigami, that answers chats for them (it covers a chat). They typed a sentence to it. Turn that sentence into entries of a fixed list; a program looks them up and does them. Use no tools. " +
   'Return only JSON {"do":[{"act":string,"who":string,"nth":number,"app":string,"day":string,"page":string,"words":string}],"unclear":boolean}, one entry for each thing they want, in their order.\n' +
   "act, for questions:\n- covered: whether one person, group or app is covered, how it stands with it, or who answers there\n- covered_all: which chats are covered, only when they ask that about everything\n- waiting: who waits for an answer from them, or whether somebody does\n- person: who somebody is, what they look after, or who looks after something (that is \"who\" then)\n- matter: how far a piece of work or a matter is, what came of it; \"who\" is what it is about, in their words\n- day: what was done today, yesterday or this week; also with somebody\n- due: what will be asked of whom at which time\n- help: how to do something with the app, or what it can do; \"who\" is what to look up in its manual: a few words that the manual would use, in Chinese if they wrote Chinese (such as 接管, 全部暂停, 试写, 撤销), else in English (such as cover, pause everything, trial, undo)\n" +
-  "act, for doing something:\n- session: open or show the AI session that follows one person or group\n- work: now and once, read, look through, sum up or answer what was written in one person's chat or in one group, or write something there; \"who\" is that chat. Reading and then answering is one entry. Not for who waits for them (waiting), nor for answering there from now on (cover)\n- stop: no longer answer one person or group for them\n- cover: answer one person or group for them, also again\n- pause: stop everything, for everybody\n- resume: go on after a pause of everything\n- skip: a message needs no answer; it leaves the list of who waits. Covering does not change\n- undo: take back what was done last\n- later: any of these with a time, a duration, a condition or an exception, such as \"until tomorrow\", \"for an hour\", \"once they answered\" or \"everybody but one\". The program acts at once and for good, so never turn that into stop, cover, pause, resume or skip. \"For now\" or \"先\" alone, without until when, is no time: that is plain stop or cover\n- other: anything else, such as settings, permissions, deleting\n" +
+  "act, for doing something:\n- session: open or show the AI session that follows one person or group\n- work: now and once, read, look through, sum up or answer what was written in one person's chat or in one group, or write something there; \"who\" is that chat. Reading and then answering is one entry. Not for who waits for them (waiting), nor for answering there from now on (cover)\n- stop: no longer answer one person or group for them\n- cover: answer one person or group for them, also again\n- pause: stop everything, for everybody\n- resume: go on after a pause of everything\n- skip: a message needs no answer; it leaves the list of who waits. Covering does not change\n- undo: take back what was done last\n- date: note something to come in their own calendar, or remind them of it, such as \"dinner with Kit on Friday at seven\"; \"words\" is all they wrote about it, with the time. Not for what is to be done to a chat at that time (later)\n- later: any other of these with a time, a duration, a condition or an exception, such as \"until tomorrow\", \"for an hour\", \"once they answered\" or \"everybody but one\". The program acts at once and for good, so never turn that into stop, cover, pause, resume or skip. \"For now\" or \"先\" alone, without until when, is no time: that is plain stop or cover\n- other: anything else, such as settings, permissions, deleting\n" +
   "A question is never something to do: \"is Lin covered?\" is covered, not cover.\n" +
-  "who: the person, group or matter exactly as they wrote it, but only the name: without \"group\", \"那个群\", \"这块\", \"上次说的\", \"さん\", \"the\" and the like, and without the app it is on, else \"\". Never a name that they did not write. app: the chat app that they say it is on, else \"\". A name can have the name of an app in it: \"slack tips 那个群\" is the group \"slack tips\", and no app is named. day: only for day, else \"\". page: only for other, the page of the app where it is done, else \"\": chats (covering, and what is said there), sessions (AI sessions), people, daily (reports), todos, dates (calendar and reminders), memory, tools, mail, douyin, settings; \"\" where it is done in the chat app itself. words: the part of the sentence that asks for this one thing, copied exactly, at most 30 characters. nth: if they mean a row of the list on their screen by its place, that number from 1, else 0.\n" +
+  "who: the person, group or matter exactly as they wrote it, but only the name: without \"group\", \"那个群\", \"这块\", \"上次说的\", \"さん\", \"the\" and the like, and without the app it is on, else \"\". Never a name that they did not write. app: the chat app that they say it is on, else \"\". A name can have the name of an app in it: \"slack tips 那个群\" is the group \"slack tips\", and no app is named. day: only for day, else \"\". page: only for other, the page of the app where it is done, else \"\": chats (covering, and what is said there), sessions (AI sessions), people, daily (reports), todos, dates (calendar and reminders), memory, tools, mail, douyin, settings; \"\" where it is done in the chat app itself. words: the part of the sentence that asks for this one thing, copied exactly, at most 30 characters, for date at most 60. nth: if they mean a row of the list on their screen by its place, that number from 1, else 0.\n" +
   "What was named earlier in the same sentence goes on: in \"does X on Slack have a session, and who waits in the group\" the second entry is about X on Slack too, so it has the same who and app. " +
   "A short sentence may go on from the one before: \"and WeChat?\" asks the same about WeChat, and \"who is he?\" is about the name typed before. If you cannot tell whom a question is about, still give its entry, with \"who\" empty. " +
   "unclear: true if it cannot be told what they want or whom to do it to; then leave out what is not clear.\n" +
@@ -140,7 +141,7 @@ export function readWants(reply: string, words: readonly string[]): Understood |
     } else if (act === "covered_all") out.push({ act: "list", ...of });
     else if (act === "other") { const page = PAGES.find((p) => p === y.page); out.push({ act: "page", ...(page ? { page } : {}), ...(app ? { app } : {}), ...of }); }
     else if (act === "later") { if (!out.some((w) => w.act === "later")) out.push({ act, ...of }); }
-    else if (act === "pause" || act === "resume" || act === "undo") out.push({ act, ...of });
+    else if (act === "pause" || act === "resume" || act === "undo" || act === "date") out.push({ act, ...of });
     else return undefined;
   }
   carry(out);
@@ -232,10 +233,15 @@ export class Assistant {
     const known = plain(e.said);
     if (known && "press" in known) return this.above(before, known.press);
     let one: Part[] | undefined;
+    // "Remind me" with a time and one thing is plain enough.
+    const own = draft(e.said, this.now()), sure = own.at !== undefined && !own.doubt && !/[，,;；。\n]/.test(own.title);
+    if (!known && sure && own.remind) return [{ kind: "date", draft: own, state: "open" }];
     // A name that nobody has may be more than a name.
     if (known) { one = await this.want(known.do[0]!, list, before, e.said); if (one[0]!.kind !== "nobody" && !(one[0]!.kind === "missing" && ["person", "hold", "cover"].includes(one[0]!.act!))) return one; if (later(e.said)) return [{ kind: "later" }]; }
     const words = [...before.slice(-BEFORE).map((x) => x.said), e.said], read = async () => { const got = await this.ask(question(e.said, words.slice(0, -1), list.length), SCHEMA, AbortSignal.timeout(PATIENCE_MS)); return got.ok ? readWants(got.text, words) : { do: [], why: got.why }; };
     const all = await this.step({ do: "read" }, read, (x) => !x?.do.length, (x) => (x?.do.length ? { n: x.do.length } : {}));
+    // Without an AI the rules still read a time.
+    if (all?.why && sure && !one) return [{ kind: "date", draft: own, state: "open" }];
     if (!all?.do.length) return one ?? [{ kind: "unclear", ...(all?.why ? { why: all.why } : {}) }];
     // Each card shows as soon as it is there. Questions are looked up side by side; what changes something waits its turn.
     const ready: Part[][] = all.do.map(() => []), several = all.do.length > 1, steps = this.write;
@@ -266,6 +272,10 @@ export class Assistant {
   private async want(w: Want, list: Thing[], before: Entry[], said: string): Promise<Part[]> {
     switch (w.act) {
       case "later": return [{ kind: w.act }];
+      case "date": {
+        const part = w.of ? draft(w.of, this.now()) : undefined;
+        return [{ kind: "date", draft: part && part.doubt !== "time" && part.doubt !== "title" ? part : draft(said, this.now()), state: "open" }];
+      }
       case "page": return [{ kind: "page", ...(w.of ? { name: w.of } : {}), ...(w.page ? { page: w.page } : {}), ...(w.app ? { apps: [w.app] } : {}) }];
       case "list": {
         const all = this.rows().filter(on), apps = [...new Set(this.desks.filter((d) => d.plan().allSince > 0).map((d) => d.app))];
@@ -340,6 +350,12 @@ export class Assistant {
       return parts.flatMap((y, i) => (i === x.part ? got.map((z, n) => (n === 0 && p.of ? { ...z, of: p.of } : z)) : [y]));
     }
     if (x.do === "no") return put({ state: "no" });
+    if (p.kind === "date") {
+      const words = x.words ?? JSON.stringify(p.draft);
+      if (!keep(process.env, words, this.now())) return put({}, { kind: "failed", why: "gone" });
+      const { title, at, day } = JSON.parse(words) as Draft;
+      return put({ state: "yes", draft: { title, ...(at ? { at } : { day }) } });
+    }
     if (x.do === "undo") return put({ undo: (await this.undo(p)) ? "done" : "moved" });
     if (x.do === "pick") {
       const t = p.things![x.n! - 1]!;

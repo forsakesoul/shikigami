@@ -64,6 +64,7 @@ import { larkCliPath } from "./chat.ts";
 import { douyinAccounts, followDouyin } from "../oncall-douyin.ts";
 import { followWecom, wecomPage } from "../oncall-wecom.ts";
 import { followFront, frontPage } from "../oncall-front.ts";
+import { notesPage } from "../oncall-notes.ts";
 import { toolsPage } from "../oncall-tools.ts";
 import { followMail, mailRound } from "../oncall-mail.ts";
 import { datesPage, followDates } from "../oncall-dates.ts";
@@ -174,7 +175,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     return;
   }
   const skip = args[0] === "app" && args[1] === "skip" /* a word: an older one ends at a flag that it does not know */ ? (args[2] ?? "").split(",") : [];
-  if (args[0] === "app") return app((at) => withApps(new Desk(undefined, undefined, party), undefined, true, at, skip), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), (desk, told) => standings(desk, asks(skip), told), (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage(), helping, frontPage(), todosPage(), (desk) => memoryPage(() => desk), (desk) => backupPage(() => desk), skip);
+  if (args[0] === "app") return app((at) => withApps(new Desk(undefined, undefined, party), undefined, true, at, skip), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), (desk, told) => standings(desk, asks(skip), told), (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage(), helping, frontPage(), todosPage(), (desk) => memoryPage(() => desk), (desk) => backupPage(() => desk), skip, (desk) => notesPage(desk));
   if (args[0] === "recall") { process.exitCode = recallCommand(args.slice(1), detectLang(), () => withApps(new Desk(undefined, undefined, party))); return; }
   const desk = withApps(new Desk(undefined, undefined, party));
   const moved = args[0] === "serve" ? await rexInstead(desk) : null;

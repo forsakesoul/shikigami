@@ -4,6 +4,12 @@
 import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
+  "0.94.0": {
+    en: "The user typed a wish for somebody's number or mail: `shikigami who <name> --contact`. Limits you set now carry your name, and the user can undo them",
+    zh: "用户亲手打字问某人的电话或邮箱，用 `shikigami who <名字> --contact`。你给聊天定的要求和限制，会写明是你定的，用户能撤掉，撤掉的不要再设回去",
+    ja: "本人が打って連絡先を尋ねたら `shikigami who <名前> --contact`。あなたが決めた要望や制限はその旨が表示され、ユーザーが取り消せます。再設定しないこと",
+    es: "Si el usuario escribe que quiere un teléfono o correo: `shikigami who <nombre> --contact`. Lo que fijes en un chat lleva tu nombre y él puede deshacerlo",
+  },
   "0.93.0": {
     en: "Before you write to somebody for the user, run `shikigami who <name>`: who it is and how they talk. In a direct chat every message now wakes you at once",
     zh: "用户让你给某个人发消息时，先运行 `shikigami who <名字>`，看对方是谁、用户平时怎么跟对方说话。你接管的私聊，对方每发一条都会马上叫醒你",

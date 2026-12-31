@@ -11,6 +11,13 @@
 - **Birthday, company and how somebody wants to be written to,** as they said it themselves in a chat. Birthdays also stand in Dates. "Write, no voice messages" is shown to sessions before they write to that person, with the day it was said, and you can change or delete it. Every one of them can be filled in by hand.
 - **The card is shorter.** What you look for most stands at the top, and the rest is folded.
 - **Names of groups in the graph** no longer cover a picture or a name.
+- **What you allowed is listed** under Settings, with who has it, until when and how often it was used. One press takes it back. "How to reply…" shows how a session follows a group, and who set each wish, limit or mark.
+- **One side answers in a group.** When on-call and a session both keep answering there, you are asked once who should. The question before a trial ends lists such groups.
+- **A new date from one sentence,** under Dates or said to the assistant, with a reminder if you want one. The calendars of this Mac can show there too, once you turn it on.
+- **Connect a mailbox under Mail, start your notes under Memory.** Both install what they need after asking.
+- **What it is made with,** under Settings, About: the tools and every package inside, with their licences.
+- **What you closed stays closed:** the card about an update and the notice on the mail page. Settings and the daily report are read anew when they open.
+- Needs shikigami 0.94.0.
 
 ## 0.37.0
 

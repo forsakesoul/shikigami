@@ -21,6 +21,10 @@ const (
 	Slack    App = "slack"
 	Telegram App = "telegram"
 	WhatsApp App = "whatsapp"
+
+	// MailApp is the mailboxes. They are connected in the same window, and are
+	// not among the chat apps.
+	MailApp App = "mail"
 )
 
 // Apps are those this app can show. The service leaves out any other.
@@ -124,6 +128,9 @@ type Chat struct {
 	// Origins is who set what is not the default here, by the rule: wish, limit
 	// or mark. Nil: shikigami is too old to say.
 	Origins map[string]Origin
+	// Follow is how a session follows a group in Lark. Nil: none does,
+	// shikigami is too old to say, and on a phone.
+	Follow *Following
 	// Match is the other name that a search found the chat by, and Query what
 	// was looked for, in lower case.
 	Match, Query string
@@ -247,6 +254,37 @@ type Origin struct {
 	// By is user or session, and empty where nobody noted it.
 	By, Who string
 	At      time.Time
+}
+
+// Following is how a session follows a chat: what wakes it, and what it is told.
+type Following struct {
+	Wakes   string   // all, or mine for what is addressed to the user
+	Words   []string // these wake it too
+	Bots    string   // empty for none, all, or how many
+	Keep    bool     // not only until a week goes by without a message
+	Acks    bool     // "got it" wakes nobody
+	Results int      // for so many minutes mere results are collected
+	Trusted bool
+	Told    string // what it reads with a message
+	Wish    string // what the user wants there; it got that with the chat
+}
+
+// Allowed is something the user allowed that is in force now and is no setting
+// of its own. Kind is mandate, reads, note or inbound. Who are the sessions,
+// Text the scope or the note, and To who may be told of a note, empty for every
+// colleague. At, Until and Last are zero where nobody knows or there is none.
+type Allowed struct {
+	Kind, ID, Who, Text, To string
+	At, Until, Last         time.Time
+	Count                   int
+}
+
+// Plugin is a program of the user's that sessions can hand a job to. It is not
+// Ready when its files are no longer the ones the user agreed to.
+type Plugin struct {
+	Name, Description, When string
+	Ready                   bool
+	Added                   time.Time
 }
 
 // Looser is a rule that a session changed so that more goes out, until the user
@@ -678,6 +716,12 @@ type Snapshot struct {
 	Talk     *Assist
 	TrustAll bool
 	Trusts   []Trusted
+	// Except are the colleagues that TrustAll leaves out.
+	Except []Trusted
+	// Allowed is nil when shikigami is too old to say, and on a phone, and so
+	// is Plugins, which is nil too when the list cannot be read.
+	Allowed  []Allowed
+	Plugins  []Plugin
 	Learning Learning
 
 	// Mail is nil when shikigami is too old to say.
@@ -697,10 +741,15 @@ type Snapshot struct {
 	Todos *Todos
 	// Memory is nil when shikigami is too old to have one, and on a phone.
 	Memory *Memory
+	// Notes is nil when shikigami is too old to say, on a phone, and where
+	// memory-use does not run.
+	Notes *Notes
 	// Tools is nil when shikigami is too old to say, and on a phone.
 	Tools *Toolbox
 	// Extras is nil when shikigami is too old to say, and on a phone.
 	Extras *Extras
+	// Made is nil when shikigami is too old to say.
+	Made *Made
 	// Notify is nil when shikigami is too old to say, and on a phone.
 	Notify *Notify
 	// Pulse is nil when shikigami is too old to say, and on a phone.
@@ -778,6 +827,7 @@ type Outcome struct {
 	Day, Ref  string   // today, yesterday or week, and the report to open
 	Of        []string // of several things in one sentence, the user's words for those that this answers
 	Page      string   // where the app does what the assistant cannot
+	Draft     *Draft   // of a date to keep
 	// Of a chat: Session is that one can be shown, and Job that a session can be
 	// opened to do what was asked, which then reads what Reads says, group or
 	// person. Open is want, done or no, where its session was asked for.
@@ -793,7 +843,7 @@ type Outcome struct {
 // greeting, so that a newer service answers with none that it would not know.
 var Cards = []string{
 	"waiting", "covered", "did", "ask", "pick", "nobody", "already", "failed", "unclear", "page", "later",
-	"state", "app", "person", "day", "due", "matter", "help", "which", "missing", "work",
+	"state", "app", "person", "day", "due", "matter", "help", "which", "missing", "work", "date",
 }
 
 // Row is a line of an answer. Kind and Ref are what it is from: a matter, date,
@@ -921,6 +971,15 @@ const (
 	// the user's own. Text is the rule.
 	RuleBack Verb = "ch-back"
 	RuleKeep Verb = "ch-keep"
+	// RulePlain sets trust, acks or results of a chat that a session follows
+	// back to the default. Text is the rule.
+	RulePlain Verb = "ch-plain"
+	// Disallow takes back what is Allowed: its Kind is the Tag.
+	Disallow Verb = "pm-end"
+	// DropPlugin takes a Plugin off the list, by its name in ID.
+	DropPlugin Verb = "pl-drop"
+	// Include ends that a colleague is left out of TrustAll.
+	Include Verb = "unexcept"
 	// LearnVoice learns from one chat how the user writes there. Text is empty
 	// to begin, or again, use, stop, or drop and one of the Examples.
 	LearnVoice Verb = "ch-learn"
@@ -1134,6 +1193,11 @@ type Service interface {
 	Calendars(ctx context.Context, ids []string, keep bool) (Calendars, error)
 	// Agenda is a day or a week of the user and of colleagues.
 	Agenda(ctx context.Context, a AgendaAsk) (Agenda, error)
+	// Draft reads a sentence about something to come and keeps nothing. at is the
+	// time that the user pointed at, for a sentence that names none.
+	Draft(ctx context.Context, text string, at time.Time) (Draft, error)
+	// Taken are the titles of what the user has in the hour from then on.
+	Taken(ctx context.Context, at time.Time) ([]string, error)
 	// Note changes what is noted about people. It needs no question: each
 	// change can be taken back.
 	Note(ctx context.Context, a Action) (Noted, error)
@@ -1174,6 +1238,10 @@ type Joined struct {
 
 	Button string  // what the button says that sends Next, where not the usual
 	Also   *Choice // another way to go on
+
+	// Pick is what can be clicked instead of typing: a click sends its Next as
+	// if it had been typed. A second line of the label says where it is from.
+	Pick []Choice
 }
 
 // Blank is a field for the user to fill in.

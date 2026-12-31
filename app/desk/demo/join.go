@@ -3,6 +3,7 @@ package demo
 import (
 	"cmp"
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/leeguooooo/shikigami/app/desk"
@@ -42,6 +43,17 @@ func (d *Service) step(app desk.App, field, key string) desk.Joined {
 	}
 	defer d.mu.Unlock()
 	d.asked = append(d.asked, field)
+	if app == desk.MailApp && field == "start" {
+		return desk.Joined{Next: "done", Text: x.Round.JoinSub, Ask: []desk.Blank{{Label: x.Net.Apps["mail"]}}, Pick: []desk.Choice{{Label: "work@example.com\nMail", Next: "work@example.com"}}}
+	}
+	if app == desk.MailApp && field == "done" {
+		d.fill()
+		if r := d.s.Mail.Round; !slices.Contains(r.Boxes, key) {
+			r.Boxes = append(slices.Clone(r.Boxes), key)
+		}
+		go d.changed()
+		return desk.Joined{Done: true, Text: x.Apps.On}
+	}
 	switch field {
 	case "start", "again", "wide", "calendar", "calendar-write":
 		d.scans = 0
