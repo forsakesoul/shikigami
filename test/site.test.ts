@@ -1,5 +1,6 @@
 // The bare address of the website is Chinese. Others are sent to their own language or English, crawlers are not, and a choice stays.
 import { expect, test } from "bun:test";
+import { guidePage, guidesZh } from "../site/guide.ts";
 import { helpEn, helpEs, helpJa, helpKo, helpZh } from "../site/help.ts";
 import site, { mac, wanted } from "../site/worker.ts";
 
@@ -36,6 +37,15 @@ test("the button for a Mac leads to the newest app, or to the list", async () =>
   expect(await mac(async () => new Response('version "0.35.0"', { status: 404 }))).toBe(list);
   expect(await mac(async () => new Response('version "../x"'))).toBe(list);
   expect(await mac(async () => { throw new Error("offline"); })).toBe(list);
+});
+
+test("each guide has its own title and description, and data that can be read", () => {
+  for (const of of ["slug", "title", "h1", "description"] as const) expect(new Set(guidesZh.map((g) => g[of])).size).toBe(guidesZh.length);
+  for (const g of guidesZh) {
+    const html = guidePage(g, "zh-CN", "式神", "https://site.test/", ""), data = JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/s.exec(html)![1]!) as { "@graph": { "@type": string }[] };
+    expect(data["@graph"].map((x) => x["@type"])).toEqual(["BreadcrumbList", "FAQPage"]);
+    expect(html).toContain(`<link rel="canonical" href="https://site.test/guide/${g.slug}/">`);
+  }
 });
 
 test("the help page says the same in every language", () => {

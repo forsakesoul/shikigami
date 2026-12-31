@@ -40,7 +40,8 @@ The same Worker takes them at `/site` and puts them into a table of their own. `
   part reached, which buttons were pressed (each once), and one of four lengths of time. What happens after coming back to the tab is not counted.
 - No cookie, nothing stored in the browser, no number for a visitor, no full address of where somebody came from. Whoever comes twice is two visits.
 - The line becomes sums of the day and is not stored. Only the source, the device and the lowest part are kept together with whether somebody
-  pressed an install command or the releases.
+  pressed an install command or the releases. Of a guide (`../site/guide.ts`) only two sums are kept: how often it was left, and how often
+  somebody wanted to install from there. `summary()` has them under `pages`.
 - Nothing is sent with Do Not Track or Global Privacy Control, by programs that say what they are, or from any address but the real one. The page
   looks at the User-Agent for that and does not send it.
 - **Our own visits** to the real address count, as nothing is stored that could tell them apart. `?nocount` in the address leaves out that one page view.
