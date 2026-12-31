@@ -72,6 +72,13 @@ func (m *Model) datesSet() {
 		ui.Show(func() bool { return at().Reach && (at().On || at().Place == "far") }, func() {
 			line()
 			setting(t.Place, m.placeSub, func() {
+				ui.DynamicOn(func() string { return at().Stuck }, func(why string) {
+					var then func()
+					if why == "scope" { // it had to go elsewhere
+						then = func() { m.Do(desk.Action{Do: desk.DatePlace, Text: "far"}) }
+					}
+					m.larkButton(why, writeCalendar, then)
+				})
 				m.options(t.Place, func() int { return map[bool]int{true: 1}[at().Place == "mac"] }, func(i int) {
 					m.Do(desk.Action{Do: desk.DatePlace, Text: []string{"far", "mac"}[i]})
 				}, t.Far, t.Mac)

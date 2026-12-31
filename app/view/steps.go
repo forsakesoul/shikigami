@@ -26,6 +26,7 @@ type stepped struct {
 	over  bool   // nothing is left to stop
 	went  bool   // the user opened a page from here
 	first string // the step to begin with, where it is another
+	then  func() // once it is done
 }
 
 // connect opens the window for a chat app.
@@ -44,6 +45,31 @@ func (m *Model) connect(app desk.App) {
 			m.steps.Set(&stepped{app: app, place: p, on: c.Connected && c.State != "signin", had: c.Connected})
 		})
 	}()
+}
+
+// The steps that sign in to Lark, and those that ask it for the calendar only.
+const (
+	signIn        = "start"
+	readCalendar  = "calendar"
+	writeCalendar = "calendar-write"
+)
+
+// larkButton is what helps where the calendar in Lark is out of reach. It is
+// signed in to on the Mac.
+func (m *Model) larkButton(why, step string, then func()) {
+	if m.afar() {
+		return
+	}
+	// The chats may work all the same, so it goes by what the calendar said.
+	open := func(first string) func() {
+		return func() { m.steps.Set(&stepped{app: desk.Lark, first: first, then: then}) }
+	}
+	switch why {
+	case "signin":
+		button(m.T.Apps.SignIn, nil, plain, open(signIn)).Label(m.T.Apps.SignIn + " " + m.T.Net.Apps[string(desk.Lark)]).Disabled(m.locked)
+	case "scope":
+		button(m.T.Agenda.Grant, nil, plain, open(step)).Disabled(m.locked)
+	}
 }
 
 // opens tells whether a step may open this: a page, or the app of Slack.
@@ -104,6 +130,9 @@ func (m *Model) stepDialog() {
 				j.over = true
 				shut()
 				m.say(ui.Toast{Title: x.Text})
+				if j.then != nil {
+					j.then()
+				}
 				return
 			}
 			wrong.Set(x.Wrong)

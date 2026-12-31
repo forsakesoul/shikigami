@@ -4,6 +4,12 @@
 import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
+  "0.93.0": {
+    en: "Before you write to somebody for the user, run `shikigami who <name>`: who it is and how they talk. In a direct chat every message now wakes you at once",
+    zh: "用户让你给某个人发消息时，先运行 `shikigami who <名字>`，看对方是谁、用户平时怎么跟对方说话。你接管的私聊，对方每发一条都会马上叫醒你",
+    ja: "だれかに書くよう頼まれたら、先に `shikigami who <名前>` で相手とふだんの口調を確認してください。個人チャットは 1 件ごとにすぐ起こされます",
+    es: "Si el usuario te pide escribir a alguien, ejecuta antes `shikigami who <nombre>`: quién es y cómo le habla. En un chat directo, cada mensaje te despierta ya",
+  },
   "0.92.0": {
     en: "Something works badly or is missing: run `shikigami upgrade --check`, it lists what is new. In a Lark group, `topic open` gives one topic to one session",
     zh: "用户说哪里不好用、缺什么，先运行 `shikigami upgrade --check` 看新版多了什么。飞书群里几件事同时推进，用 `shikigami lark topic open` 把一个话题交给一个会话",

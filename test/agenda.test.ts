@@ -170,3 +170,12 @@ test("questions: those that ended before yesterday, and every later time of a re
   expect(days(t(11), t(18))).toEqual([11, 12]);
   expect(days(t(18), t(25))).toEqual([]);
 });
+
+test("a permission that was never given is not a sign-in that ended (#629)", async () => {
+  // As lark-cli 1.0.100 refuses it before Lark is asked: without a code.
+  const says = (type: string, subtype: string) => { const api = new OncallApi(); api.identity = () => ME; api.run = async () => ({ code: 3, stdout: "", stderr: JSON.stringify({ ok: false, error: { type, subtype, message: "unauthorized: user authorization does not cover the required scope(s): calendar:calendar:read" } }) }); desk.api.get = (...a: string[]) => api.get(...a); };
+  says("authorization", "missing_scope");
+  expect(await get({ with: [lin] })).toMatchObject({ why: "scope", events: [], people: [{ why: "scope" }] });
+  says("authentication", "token_expired");
+  expect(await get({ with: [owen] })).toMatchObject({ why: "signin", people: [{ why: "signin" }] });
+});

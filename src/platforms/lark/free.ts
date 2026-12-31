@@ -76,6 +76,8 @@ export const block = (at: number, end: number): Block => ({ at, end, ...(end - a
 const deskFor = (main: Desk, app: string): Desk | undefined => (app === "lark" ? main : main.others.find((d) => d.app === app));
 /** Nothing of it is kept longer than it is good for. */
 export const forget = (main: Desk, now = Date.now()): void => { main.db.run("delete from local where k glob 'free:*' and (json_extract(v,'$.read')<=? or json_extract(v,'$.read')>?)", [now - KEEP, now]); };
+/** A calendar that could not be read is asked for again at once. */
+export const forgetUnseen = (main: Desk): void => { main.db.run("delete from local where k glob 'free:*' and json_extract(v,'$.why') is not null"); };
 async function blocksOf(main: Desk, who: string, name: string, from: number, to: number): Promise<Block[]> {
   const app = appOf(who), desk = deskFor(main, app), id = app === "lark" ? who : who.slice(app.length + 1);
   if (app === "lark" && leftIn(main.db).has(who)) throw new Unseen("left");
