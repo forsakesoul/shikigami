@@ -67,10 +67,11 @@ import { alone, back, callOff, done, followed, give, handed, macId, NoShift, rea
 import { exec, jump, openChat, type Exec } from "./oncall-jump.ts";
 import type { Target } from "./oncall-policy.ts";
 import { copy, type Locale } from "./oncall-view.ts";
-import { agent, howIn, project, sessionFor, sessionInTerminal, sessionWith, setWish, WISH_MAX, workCommand } from "./oncall-session.ts";
+import { agent, goesOn, howIn, project, sessionFor, sessionInTerminal, sessionWith, setWish, talkOf, WISH_MAX, workCommand } from "./oncall-session.ts";
 import { confirmCommand, noProject, unconfirmed } from "./room.ts";
 import { deskDir } from "./desk.ts";
-import { addressOf, reopenable, transcript } from "./reopen.ts";
+import { addressOf, reopenable } from "./reopen.ts";
+import { keptAddress, type ChatSession } from "../../sessions/address.ts";
 import { binding } from "./routing.ts";
 import { readTabs, rexBlockOf, type Tabs } from "./tabs.ts";
 import { EVERYBODY } from "./trust.ts";
@@ -95,7 +96,7 @@ import { facesDir, facesOf, lookAtFaces, type Want } from "./faces.ts";
 import { choose } from "./notify.ts";
 import { ASK_COMMAND, Recommended, type Programs } from "../../recommended.ts";
 import { outcomes, type Outcome } from "../../plugins.ts";
-import { AI_NAME, choiceOf, choose as chooseAi, firstOf, programOf, type FoundAi } from "../../ai.ts";
+import { AI_NAME, choiceOf, choose as chooseAi, firstOf, programOf, sessionAi, type FoundAi } from "../../ai.ts";
 import { spent } from "../../ai-use.ts";
 import { smallOf } from "../../confined.ts";
 import { LEVELS, levelOf, setLevel } from "../../triage.ts";
@@ -995,8 +996,8 @@ export class AppSession {
     return x !== undefined && x.state !== "here" && x.declined !== true;
   }
   private async chatInTerminal(d: Desk, chat: string): Promise<Asked | { app: string; tty: string } | undefined> {
-    const id = d.get<{ id?: string } | null>("session:" + chat)?.id;
-    if (id && (this.live.some((l) => l.id === addressOf(id)) || this.file(id))) return this.resume(addressOf(id));
+    const kept = d.get<ChatSession | null>("session:" + chat), address = keptAddress(kept);
+    if (kept && address && (this.live.some((l) => l.id === address) || (goesOn(kept) && this.file(kept)))) return this.resume(address);
     if (!(await sessionInTerminal(d, chat, this.nameOf(d, chat), (...a) => this.deps.sessions().start(...a)))) throw new Refused("failed");
     return undefined;
   }
@@ -1504,8 +1505,8 @@ export class AppSession {
       return undefined;
     }
     const d = this.desks.find((x) => x.app === w.app && x.holds(w.id)), member = d && this.member(d, w.id), ask = sessionAsks(this.desk).find((a) => a.id === w.id);
-    const own = d && !member && this.target(d, w.id) !== undefined, kept = own ? d.get<{ block: string; id?: string } | null>("session:" + w.id) : null;
-    const address = member?.owner ?? ask?.owner ?? w.id, tab = tabs[address], runs = owner(kept?.id ? addressOf(kept.id) : address);
+    const own = d && !member && this.target(d, w.id) !== undefined, kept = own ? d.get<ChatSession & { block: string } | null>("session:" + w.id) : null;
+    const address = member?.owner ?? ask?.owner ?? w.id, tab = tabs[address], runs = owner(keptAddress(kept) ?? address);
     // Only what a new tab would answer is worth installing it for. What runs is shown where it is.
     if (!this.deps.hasRex()) {
       if (runs && this.withPeople) { await this.allowed(); return this.resume(runs.id); }
@@ -1570,7 +1571,7 @@ export class AppSession {
   /** Whether a folder is still to be confirmed: "needed" when it is the one in which the next session for a chat would start. */
   private folder(): "needed" | "open" | undefined {
     const dir = project(this.desk), next = unconfirmed(dir);
-    return next === undefined || agent() !== "claude" ? undefined : next === dir || noProject(dir) ? "needed" : "open";
+    return next === undefined || (sessionAi(process.env) ?? agent()) !== "claude" ? undefined : next === dir || noProject(dir) ? "needed" : "open";
   }
   /** Claude Code asks there, the user answers, and the tab closes by itself. */
   private async confirmFolder(): Promise<undefined> {
@@ -1780,13 +1781,13 @@ export class AppSession {
   }
   /** The session the service opened for a covered chat. */
   private chatSession(d: Desk, chat: string): string {
-    const s = d.get<{ id?: string } | null>("session:" + chat);
-    if (!s?.id) return "";
-    const live = this.live.find((l) => l.id === "claude-" + s.id!.slice(0, 8));
-    return live ? (live.busy ? "working" : "idle") : this.file(s.id) ? "closed" : "";
+    const s = d.get<ChatSession | null>("session:" + chat), address = keptAddress(s);
+    if (!s || !address) return "";
+    const live = this.live.find((l) => l.id === address);
+    return live ? (live.busy ? "working" : "idle") : this.file(s) ? "closed" : "";
   }
-  private file(id: string): string | null {
-    if (!this.files.has(id)) this.files.set(id, transcript(id));
+  private file({ id = "", agent }: ChatSession): string | null {
+    if (!this.files.has(id)) this.files.set(id, talkOf(id, agent));
     return this.files.get(id)!;
   }
 
@@ -1852,8 +1853,8 @@ export class AppSession {
   follower(app: Desk["app"], chat: string): { owner: string; whole: boolean } | undefined {
     const d = this.desks.find((x) => x.app === app && x.holds(chat));
     if (!d) return undefined;
-    const owner = this.member(d, chat)?.owner, own = d.get<{ id?: string } | null>("session:" + chat)?.id;
-    return owner ? { owner, whole: false } : own && this.target(d, chat) ? { owner: addressOf(own), whole: true } : undefined;
+    const owner = this.member(d, chat)?.owner, own = keptAddress(d.get<ChatSession | null>("session:" + chat));
+    return owner ? { owner, whole: false } : own && this.target(d, chat) ? { owner: own, whole: true } : undefined;
   }
   isGroup(app: Desk["app"], chat: string): boolean {
     const d = this.on(app, chat);

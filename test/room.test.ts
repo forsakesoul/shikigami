@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { choose } from "../src/ai.ts";
 import { AppSession, PROTOCOL } from "../src/platforms/lark/oncall-app.ts";
 import { deskDir } from "../src/platforms/lark/desk.ts";
 import { notices, raise } from "../src/platforms/lark/notify.ts";
@@ -20,7 +21,7 @@ let n = 0;
 /** The user said yes in these folders. */
 const trust = (...dirs: string[]) => writeFileSync(config, JSON.stringify({ n: "x".repeat(++n), projects: Object.fromEntries(dirs.map((d) => [d, { hasTrustDialogAccepted: true }])) }));
 const had = existsSync(claude);
-beforeEach(() => { trust(); if (!had) { mkdirSync(dirname(claude), { recursive: true }); writeFileSync(claude, ""); chmodSync(claude, 0o755); } });
+beforeEach(() => { rmSync(join(process.env.SHIKIGAMI_HOME!, "oncall", "ai.json"), { force: true }); trust(); if (!had) { mkdirSync(dirname(claude), { recursive: true }); writeFileSync(claude, ""); chmodSync(claude, 0o755); } });
 afterEach(() => { rmSync(config, { force: true }); if (!had) rmSync(claude, { force: true }); rmSync(OURS, { recursive: true, force: true }); });
 const folder = () => realpathSync(tempDir("room-"));
 
@@ -147,6 +148,10 @@ test("the app says that the folder is to be confirmed, opens the tab for it, and
   const send = (m: object) => s.handle(JSON.stringify({ id: 1, ...m })) as Promise<{ ok?: object; error?: string }>, act = (what: string, id = "") => send({ do: "act", act: { do: what, id } });
   const state = () => (s.state() as { folder?: string }).folder;
   await send({ do: "hello", protocol: PROTOCOL, people: true });
+  expect(state()).toBe("needed");
+  choose(process.env, { id: "codex" }); // it does not ask, and it is what opens
+  expect(state()).toBeUndefined();
+  rmSync(join(process.env.SHIKIGAMI_HOME!, "oncall", "ai.json"));
   expect(state()).toBe("needed");
   const tab = (at: string) => ["rex", "run", "--focus=true", "--interactive", "--cwd", at, "--", "claude", "--setting-sources", "user", "/exit"];
   expect((await act("tr-open")).ok).toBeDefined();

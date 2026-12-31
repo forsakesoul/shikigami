@@ -7,7 +7,7 @@ import { clockAt, copy, reasons, type Locale } from "./oncall-view.ts";
 import { safe } from "./oncall-menu.ts";
 import { nameRexTab } from "../../rex.ts";
 import { readTabs, rexPath, tabIcon } from "./tabs.ts";
-import { openHandovers, rememberSessions, sessionFor } from "./oncall-session.ts";
+import { learnSessions, openHandovers, rememberSessions, sessionFor } from "./oncall-session.ts";
 import { reopenable } from "./reopen.ts";
 import { fresh, LINES, ROWS, perform, shownItems, type Act, type By, type Panel, type Paused } from "./oncall-controls.ts";
 import type { Target as Chat } from "./oncall-policy.ts";
@@ -397,7 +397,10 @@ export function followSessions(desk: Desk, env: NodeJS.ProcessEnv = process.env)
     while (!desk.stopping) {
       const opens = rexPath(env) !== null;
       if (desk.get("opens") !== opens) desk.set("opens", opens);
-      if (opens) for (const d of [desk, ...desk.others]) await openHandovers(d, exec).catch(() => {});
+      for (const d of [desk, ...desk.others]) {
+        if (opens) await openHandovers(d, exec).catch(() => {});
+        try { learnSessions(d); } catch { /* the next look */ }
+      }
       await Bun.sleep(5_000);
     }
   })();
