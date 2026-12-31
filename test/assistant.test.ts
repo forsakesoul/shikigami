@@ -10,13 +10,16 @@ import { AppSession, type Deps } from "../src/platforms/lark/oncall-app.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import type { Target } from "../src/platforms/lark/oncall-policy.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
-import { entries, press, say, talkView, type Part } from "../src/platforms/talk.ts";
+import { entries, press, say, talkView as shown, type Part } from "../src/platforms/talk.ts";
 import { hear } from "../src/platforms/waiting.ts";
 import { dayAt } from "../src/daily.ts";
 import { CASES } from "./assistant-cases.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
+/** The kinds that the app says it can show. */
+const CARDS = [...readFileSync(join(import.meta.dir, "../app/desk/desk.go"), "utf8").matchAll(/var Cards = \[\]string\{([^}]*)\}/g)].flatMap((m) => [...m[1]!.matchAll(/"([a-z]+)"/g)].map((x) => x[1]!));
+const talkView = (desk: Desk, now: number, far = false, cards: readonly string[] | undefined = CARDS) => shown(desk, now, far, cards, "zh");
 const NOW = new Date(2026, 11, 30, 10).getTime(), before = process.env.OCS_HOME;
 const person = (chat: string, name: string): Target => ({ chat, scope: "person", peer: chat.replace("oc_", "ou_"), name, since: 1 });
 /** Made up: one with Lark and WeChat, and one who has only WeChat. */
@@ -279,10 +282,10 @@ describe("questions", () => {
     expect(await said("星图 USE 接管了么")).toMatchObject([{ kind: "state", is: "covered", things: [{ id: LONG, name: "星图-use 官方群" }] }]);
     found = [{ chat: "tg_star", scope: "group", peer: "", name: "星图-use 官方群", since: 0 } as Target];
     const parts = await said("星图use 的 telegram 接管了么");
-    expect(parts).toMatchObject([{ kind: "app", is: "none" }, { kind: "state", is: "off", act: "cover", state: "open", things: [{ id: "tg_star", app: "telegram" }] }]);
-    expect(press(desk, entries(desk, Date.now()).at(-1)!.id, { do: "yes", part: 1 }, Date.now())).toBeTrue();
+    expect(parts).toMatchObject([{ kind: "state", is: "off", act: "cover", state: "open", things: [{ id: "tg_star", app: "telegram" }] }]);
+    expect(press(desk, entries(desk, Date.now()).at(-1)!.id, { do: "yes", part: 0 }, Date.now())).toBeTrue();
     await a.round();
-    expect(entries(desk, Date.now()).at(-1)!.parts).toMatchObject([{ kind: "app" }, { kind: "state", state: "yes" }, { kind: "ask", act: "cover", state: "open" }]);
+    expect(entries(desk, Date.now()).at(-1)!.parts).toMatchObject([{ kind: "state", state: "yes" }, { kind: "ask", act: "cover", state: "open" }]);
     expect(tele.plan().targets).toEqual({});
     expect(prompts).toEqual([]);
   });
@@ -292,6 +295,76 @@ describe("questions", () => {
     expect(await said("小雨接管了么")).toMatchObject([{ kind: "pick", act: "covered", things: [{ id: "oc_a", is: "covered" }, { id: "oc_b" }] }]);
     expect(await said("第二个")).toMatchObject([{ kind: "state", things: [{ id: "oc_b" }] }]);
     expect(await said("路人甲接管了么")).toMatchObject([{ kind: "missing", act: "covered", name: "路人甲", apps: ["lark", "telegram"] }]);
+  });
+
+  const last = () => entries(desk, Date.now()).at(-1)!;
+  const birds = (): Target => ({ chat: "tg_birds", scope: "group", peer: "", name: "观鸟群", since: 0 }) as Target;
+  const several = (...list: object[]) => ({ do: list.map((x) => ({ act: "", who: "", nth: 0, app: "", day: "", page: "", words: "", ...x })), unclear: false });
+
+  test("several things in one sentence: each card shows once it is there, with the steps, and the group goes on", async () => {
+    telegram("on"); found = [birds()];
+    cover(desk, [person("oc_lin", "林小雨")]);
+    hear(desk, [{ chat: "oc_lin", scope: "person", name: "林小雨", mine: false, who: "", peer: "ou_lin", text: "在吗？", type: "text", at: NOW }]);
+    let answer = () => {};
+    const search = tele.search.bind(tele), waits = new Promise<void>((r) => { answer = r; });
+    tele.search = async (...x) => { await waits; return search(...x); };
+    const lark = desk.search; let lookedInLark = 0; desk.search = async (...x) => { lookedInLark++; return lark(...x); };
+    s.lookAtNames = () => new Promise(() => {}); // nobody waits for the names of other chats
+    replies = [several({ act: "waiting", app: "lark", words: "飞书有谁在等我" }, { act: "covered", who: "观鸟群", app: "telegram", words: "Telegram 的观鸟群接管没有" }, { act: "covered", words: "这个群谁在回" }, { act: "waiting", words: "再看下群里没回的消息" }, { act: "other", words: "给群换个头像", app: "telegram" })];
+    say(desk, "question-steps", "飞书有谁在等我，Telegram 的观鸟群接管没有，这个群谁在回，再看下群里没回的消息，给群换个头像", "mac", Date.now());
+    const going = a.round();
+    for (let i = 0; i < 100 && last().parts.length < 3; i++) await Bun.sleep(5);
+    expect(last()).toMatchObject({ state: "working", steps: [{ do: "read", n: 5, ms: 0 }, { do: "find", app: "telegram", name: "观鸟群" }], parts: [{ kind: "waiting", total: 1, of: ["飞书有谁在等我"] }, { kind: "waiting", total: 0, name: "观鸟群", apps: ["telegram"] }, { kind: "page", name: "给群换个头像", apps: ["telegram"] }] });
+    expect(last().steps![1]).not.toHaveProperty("ms");
+    // The words of a chat are in none of it.
+    expect(JSON.stringify(last())).not.toContain("在吗");
+    setSystemTime(NOW + 12_000); answer(); await going;
+    // One search for two questions, and one card for one chat.
+    expect(last()).toMatchObject({ state: "done", took: 12_000, steps: [{ do: "read" }, { do: "find", ms: 12_000 }], parts: [{ kind: "waiting", total: 1 }, { kind: "state", is: "off", things: [{ id: "tg_birds" }], of: ["Telegram 的观鸟群接管没有", "这个群谁在回"] }, { kind: "waiting", total: 0 }, { kind: "page" }] });
+    expect([lookedInLark, last().steps!.length]).toEqual([0, 2]);
+    // Words that the user did not type are not shown as theirs.
+    expect(await said("观鸟群接管没有呀，飞书呢", several({ act: "covered", who: "观鸟群", words: "Nora 说了什么" }, { act: "covered", app: "lark", words: "飞书呢" }))).toMatchObject([{ kind: "state" }, { of: ["飞书呢"] }]);
+    expect(last().parts[0]).not.toHaveProperty("of");
+    // "Which groups" is about all of them.
+    expect(await said("观鸟群接管没有，还有哪些群在等我", several({ act: "covered", who: "观鸟群", words: "观鸟群接管没有" }, { act: "waiting", words: "还有哪些群在等我" }))).toMatchObject([{ kind: "state" }, { kind: "waiting", total: 1 }]);
+  });
+
+  test("a group that only a session follows is found without its name being known here", async () => {
+    telegram("on"); found = [birds()];
+    const status = tele.status.bind(tele);
+    tele.status = () => { const x = status(); return { ...x, coverage: { ...x.coverage, separate: [{ chat: "tg_birds", scope: "group", name: "", owner: "claude-aaaa0001", by: "claude-aaaa0001" }] } } as never; };
+    expect(await said("观鸟群谁在回")).toMatchObject([{ kind: "state", is: "session", things: [{ id: "tg_birds", name: "观鸟群" }] }]);
+    expect(prompts).toEqual([]);
+  });
+
+  test("an app that did not answer: it is not said that there is nobody, and it can be looked again", async () => {
+    telegram("on"); found = [birds()];
+    const search = tele.search; tele.search = async () => { throw Error("offline"); };
+    expect(await said("观鸟群接管了么")).toMatchObject([{ kind: "missing", act: "covered", name: "观鸟群", silent: ["telegram"] }]);
+    expect(last().steps).toMatchObject([{ do: "find", app: "lark" }, { do: "find", app: "telegram", late: true }]);
+    expect(await said("接管 观鸟群")).toMatchObject([{ kind: "missing", act: "cover", name: "观鸟群", silent: ["telegram"] }]);
+    tele.search = search;
+    expect(press(desk, last().id, { do: "again", part: 0 }, Date.now())).toBeTrue();
+    await a.round();
+    expect(last().parts).toMatchObject([{ kind: "ask", act: "cover", things: [{ id: "tg_birds" }], state: "open" }]);
+    expect(press(desk, last().id, { do: "again", part: 0 }, Date.now())).toBeFalse();
+  });
+
+  test("an older app gets cards that it knows, and never one that says that nothing was understood", async () => {
+    telegram("on"); found = [birds()];
+    const old = (cards?: string[]) => shown(desk, Date.now(), false, cards, "zh").entries.at(-1)!.parts, first = ["waiting", "covered", "did", "ask", "pick", "nobody", "already", "failed", "unclear", "page", "later"];
+    expect(CARDS).toEqual(expect.arrayContaining([...first, "state", "app", "missing"]));
+    await said("林小雨接管了么"); expect(old()).toMatchObject([{ kind: "already", act: "cover", things: [{ name: "林小雨" }] }]);
+    expect(talkView(desk, Date.now()).entries.at(-1)!.parts).toMatchObject([{ kind: "state" }]);
+    await said("观鸟群接管了么"); expect(old()).toMatchObject([{ kind: "already", act: "hold", things: [{ name: "观鸟群" }] }]);
+    await said("Telegram 接管了么"); expect(old()).toMatchObject([{ kind: "already", act: "hold", things: [{ name: "Telegram" }] }]);
+    await said("飞书接管了么"); expect(old()).toMatchObject([{ kind: "covered", total: 2 }]);
+    await said("路人甲接管了么"); expect(old()).toMatchObject([{ kind: "nobody", name: "路人甲" }]);
+    await said("路人甲在等我么", one("waiting", "路人甲")); expect(old()).toMatchObject([{ kind: "nobody", name: "路人甲" }]);
+    for (const [text, ...r] of [["昨天办了什么"], ["林小雨是谁"], ["怎么试写", one("help", "试写"), { answer: "打开试写。", from: [1] }], ["定了问谁", one("due")]] as [string, ...object[]][]) {
+      await said(text, ...r);
+      for (const p of old()) { expect(first).toContain(p.kind); expect(p.kind).not.toBe("unclear"); }
+    }
   });
 
   test("a question goes on from the one before, and asks back rather than list everybody", async () => {
@@ -371,7 +444,7 @@ test("the sentences to tap in the app are plain ones", () => {
 });
 
 test("what the user has had it do is known after the sentences are gone", async () => {
-  const { talkView, say } = await import("../src/platforms/talk.ts"), desk = new Desk(undefined, tempDir("talk-used-")), DAY = 86_400_000, t0 = 1_800_000_000_000;
+  const desk = new Desk(undefined, tempDir("talk-used-")), DAY = 86_400_000, t0 = 1_800_000_000_000;
   expect(say(desk, "sentence-1", "谁在等我", "mac", t0)).toBeTrue();
   desk.set("talk:sentence-1", { ...desk.get<object>("talk:sentence-1"), state: "done", parts: [{ kind: "waiting" }, { kind: "did", act: "pause" }, { kind: "ask", act: "cover", state: "no" }] });
   expect(talkView(desk, t0)).not.toHaveProperty("used");

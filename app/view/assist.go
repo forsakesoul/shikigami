@@ -114,7 +114,11 @@ func (r remark) key() string {
 	if r.out != nil {
 		return r.ID + strconv.FormatBool(r.out.unsent)
 	}
-	return r.ID + r.State + fmt.Sprint(r.Parts)
+	steps := ""
+	for _, x := range r.Steps {
+		steps += fmt.Sprint(x.Do, x.App, x.Name, x.Ms != nil, x.Late)
+	}
+	return r.ID + r.State + steps + fmt.Sprint(r.Parts)
 }
 
 // assist is the conversation with the assistant, on the Mac and on a phone.
@@ -224,6 +228,8 @@ func (m *Model) remark(r remark, far func() bool) {
 		})
 	case r.State == "lost":
 		ui.Text(t.Lost).Style(normal)
+	case r.State != "done" && len(r.Steps) > 0:
+		m.stepsOf(r.Steps, true)
 	case r.State != "done":
 		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.Spinner().Style(s.Width(14), s.Height(14))
@@ -239,12 +245,132 @@ func (m *Model) remark(r remark, far func() bool) {
 			ui.Text(func() string { return t.On(m.name()) }).Style(small)
 		})
 	}
+	if r.State == "done" || r.State == "lost" {
+		m.took(r)
+	}
 	for i, p := range r.Parts {
+		if len(p.Of) > 0 {
+			ui.Text(strings.Join(p.Of, " · ")).Style(small, s.FontWeight(s.Semibold), s.Margin(6, 2, -4, 2))
+		}
 		m.part(p, shut, func(do desk.Verb, text string) {
 			busy.Set(true)
 			m.Do(desk.Action{Do: do, ID: fmt.Sprint(r.ID, ":", i), Text: text})
 		})
 	}
+	if r.State == "working" {
+		m.going(r)
+	}
+}
+
+// tookLong is from when on it is said how long an answer is under way, and
+// tookSome from when on it is said afterwards.
+const tookLong, tookSome = 10 * time.Second, 3 * time.Second
+
+func (m *Model) stepName(x desk.Stage) string {
+	t := m.T.Assist
+	switch x.Do {
+	case "queue":
+		return t.Queue
+	case "read":
+		if x.N > 0 {
+			return t.Read(x.N)
+		}
+		return t.Reading
+	case "find":
+		return t.Find(m.T.Net.Apps[string(x.App)], x.Name)
+	case "matter":
+		return t.Matter(x.Name)
+	case "help":
+		return t.Help
+	}
+	return t.Working // of a newer shikigami
+}
+
+// stepsOf are the steps that are over. brief: without how long each took.
+func (m *Model) stepsOf(all []desk.Stage, brief bool) {
+	t := m.T.Assist
+	ui.Column().Style(s.Gap(4)).Children(func() {
+		for _, x := range all {
+			if x.Ms == nil {
+				continue
+			}
+			icon, look, time, end := icons.Check, green, "", ""
+			if !brief {
+				time = t.Secs((*x.Ms + 500) / 1000)
+			}
+			if x.Late {
+				icon, look, end = icons.CircleAlert, amber, t.Unfinished
+			}
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Icon(icon).Style(s.Width(14), s.Height(14), s.TextColor(look), s.NoShrink(true))
+				ui.Text(dotted(m.stepName(x), time, end)).Style(small, s.MinWidth(0))
+			})
+		}
+	})
+}
+
+// going is what is done right now, below the cards that are there already.
+func (m *Model) going(r remark) {
+	t, now := m.T.Assist, []string(nil)
+	for _, x := range r.Steps {
+		if x.Ms == nil {
+			now = append(now, m.stepName(x))
+		}
+	}
+	if len(now) == 0 {
+		if len(r.Steps) == 0 {
+			return // said above
+		}
+		now = append(now, t.Working)
+	}
+	far := ui.NewSignal(time.Since(r.At))
+	gone := false
+	ui.OnCleanup(func() { gone = true })
+	var tick func()
+	tick = func() {
+		time.AfterFunc(time.Second, func() {
+			m.post(func() {
+				if !gone {
+					far.Set(time.Since(r.At))
+					tick()
+				}
+			})
+		})
+	}
+	tick()
+	ui.Column().Style(s.Gap(4)).Children(func() {
+		for i, x := range now {
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Spinner().Style(s.Width(14), s.Height(14), s.NoShrink(true))
+				ui.Text(x).Style(small, s.Grow(1), s.MinWidth(0))
+				if i == 0 {
+					ui.Show(func() bool { return far.Get() >= tookLong }, func() {
+						ui.Text(func() string { return t.SoFar(int(far.Get() / time.Second)) }).Style(small, digits, s.NoWrap(true), s.NoShrink(true))
+					})
+				}
+			})
+		}
+	})
+}
+
+// took is one line for all that was done, which opens.
+func (m *Model) took(r remark) {
+	long := time.Duration(r.Took) * time.Millisecond
+	late := slices.ContainsFunc(r.Steps, func(x desk.Stage) bool { return x.Late })
+	if len(r.Steps) == 0 || long < tookSome && !late {
+		return
+	}
+	open := ui.NewSignal(false)
+	ui.Row().Children(func() {
+		ui.DynamicOn(open.Get, func(on bool) {
+			icon := icons.ChevronRight
+			if on {
+				icon = icons.ChevronDown
+			}
+			button(m.T.Assist.Took(int((long+time.Second/2)/time.Second)), icon, bare, func() { open.Set(!on) }).Style(s.Margin(0, 0, 0, -12))
+		})
+	})
+	ui.Show(open.Get, func() { m.stepsOf(r.Steps, false) })
 }
 
 func (m *Model) part(p desk.Outcome, shut func() bool, press func(do desk.Verb, text string)) {
@@ -369,12 +495,12 @@ func (m *Model) part(p desk.Outcome, shut func() bool, press func(do desk.Verb, 
 	case "failed":
 		say(t.Failed)
 	case "page":
-		say(t.Page)
+		m.notHere(p)
 	case "later":
 		say(t.Later)
 	case "state", "app", "person", "day", "due", "matter", "help", "which", "missing":
 		m.replied(p, shut, press)
-	default: // unclear, and what a newer shikigami says
+	case "unclear":
 		if p.Why == "" {
 			say(t.Unclear)
 			return
@@ -385,6 +511,8 @@ func (m *Model) part(p desk.Outcome, shut func() bool, press func(do desk.Verb, 
 		}
 		say(m.ai(why))
 		ui.Text(t.Instead).Style(small)
+	default: // of a newer shikigami
+		say(t.Newer)
 	}
 }
 
@@ -409,7 +537,7 @@ func (m *Model) oneOf(x desk.Whom, note string) {
 	}
 	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
 		ui.Text(x.Name).Style(strong, oneLine)
-		ui.Text(dotted(where, note)).Style(small, oneLine)
+		ui.Text(dotted(where, note)).Style(small)
 	})
 }
 

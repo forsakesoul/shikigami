@@ -1,6 +1,6 @@
 // What the user says to the assistant in the app, and what came of it. The app writes a sentence down here and the service of
 // on-call does it (assistant.ts), so it is done although the phone went to sleep meanwhile. The Mac and the phone show the same.
-import type { ChatApp } from "../i18n.ts";
+import { APPS, type ChatApp, type Locale } from "../i18n.ts";
 import type { Refusal } from "../confined.ts";
 import type { Desk } from "./lark/oncall.ts";
 
@@ -16,22 +16,31 @@ export interface Row { kind?: "matter" | "date" | "session" | "docs"; ref?: stri
  * already: nothing to do. failed: it did not work. unclear: not understood, and why. page: that is done on its own page.
  * later: it has a time, a condition or an exception, which cannot be done yet. Nothing was changed.
  * state, app: how it stands with one chat, or one app. person: who that is. day: what was done. due: what is asked when.
- * matter, help: text is by an AI, from the rows. which: about whom? missing: nothing by that name, and where that was looked for. */
+ * matter, help: text is by an AI, from the rows. which: about whom? missing: nothing by that name, and where that was looked for;
+ * with silent it is not known, since some did not answer. */
 export interface Part {
   kind: "waiting" | "covered" | "did" | "ask" | "pick" | "nobody" | "already" | "failed" | "unclear" | "page" | "later" | "state" | "app" | "person" | "day" | "due" | "matter" | "help" | "which" | "missing";
+  /** Of several things in one sentence: the user's own words for the ones that this answers. */ of?: string[];
   act?: Act | Look | "matter" | "help"; things?: Thing[]; /** Of a list that shows only its beginning. */ total?: number; /** What the user called it. */ name?: string;
   /** Apps in which everybody is covered; of an answer, those it is about. */ apps?: ChatApp[]; /** Those that did not answer. */ silent?: ChatApp[]; paused?: true; /** Only drafts. */ trial?: true;
   why?: Refusal | "gone" | "failed" | "signin" | "trouble" | "early" | "weak"; detail?: string;
   /** Of state: covered, session, yours, stuck, held or off. Of app: unlinked, none, some or all. Of person: left. */ is?: string;
-  /** The session that answers, or somebody's team. */ by?: string; until?: string; text?: string; rows?: Row[]; day?: Day; /** Of a day: which one to open. */ ref?: string;
+  /** The session that answers, or somebody's team. */ by?: string; until?: string; text?: string; rows?: Row[]; day?: Day; /** Of a day: which one to open. */ ref?: string; /** Of page: which one. */ page?: Page;
   /** Of ask and pick. late: the user took too long. */
   state?: "open" | "yes" | "no" | "late"; /** Which one was picked, from 1. */ pick?: number;
   /** moved: something else was done with it since. */
   undo?: "can" | "done" | "moved"; /** Of cover: the user had not switched it off before. */ fresh?: true;
 }
-export type Press = { do: "pick" | "yes" | "no" | "undo"; part: number; n?: number };
+/** The pages of the app that do what the assistant cannot. */
+export const PAGES = ["chats", "sessions", "people", "daily", "todos", "dates", "memory", "tools", "mail", "douyin", "settings"] as const;
+export type Page = (typeof PAGES)[number];
+/** again: look once more where an app did not answer. */
+export type Press = { do: "pick" | "yes" | "no" | "undo" | "again"; part: number; n?: number };
+/** What is done for a sentence, as it goes on: words of an AI or of a chat are never in it, and a name is as the user typed it.
+ * queue: others came first. read: what is meant, which is n things. find: a name in an app. matter, help: looked up and put together. */
+export interface Step { do: "queue" | "read" | "find" | "matter" | "help"; app?: ChatApp; name?: string; n?: number; at: number; /** How long it took. Not there: it is under way. */ ms?: number; /** It did not come to an end. */ late?: true }
 /** lost: the service was not there, or ended while it was at it. Nothing is ever done a second time by itself. */
-export interface Entry { id: string; at: number; from: "mac" | "phone"; said: string; state: "asked" | "working" | "done" | "lost"; since: number; parts: Part[]; press?: Press }
+export interface Entry { id: string; at: number; from: "mac" | "phone"; said: string; state: "asked" | "working" | "done" | "lost"; since: number; parts: Part[]; press?: Press; steps?: Step[]; /** From the sentence to the last answer. */ took?: number }
 
 const KEY = "talk:", USED = "talk-used", DAY = 86_400_000, KEEP_MS = 7 * DAY, KEEP = 200, ASKED_MS = 60_000, WORK_MS = 180_000, QUEUE = 5;
 /** As long as perform() gives a question. */
@@ -74,9 +83,32 @@ export function say(desk: Desk, id: string, said: string, from: Entry["from"], n
 }
 /** Whether a button of a card still does something. */
 export const pressable = (p: Part | undefined, x: Press): boolean =>
-  x.do === "undo" ? p?.undo === "can" : p?.state === "open" && (x.do === "pick" ? p.kind === "pick" && !!p.things?.[(x.n ?? 0) - 1] : x.do === "no" || p.kind === "ask" || p.kind === "state");
+  x.do === "undo" ? p?.undo === "can" : x.do === "again" ? p?.kind === "missing" && !!p.silent?.length : p?.state === "open" && (x.do === "pick" ? p.kind === "pick" && !!p.things?.[(x.n ?? 0) - 1] : x.do === "no" || p.kind === "ask" || p.kind === "state");
 export const press = (desk: Desk, id: string, x: Press, now: number): boolean => change(desk, id, "done", now, (e) => (pressable(e.parts[x.part], x) ? { state: "asked", press: x } : undefined));
 /** On a phone a matter has the sentence or two of the answer, and the name of what that is from. */
 const row = (r: Row): Row => (r.kind === "matter" || r.kind === "date" || r.kind === "session" ? { kind: r.kind, title: r.kind === "session" ? "" : r.title, ...(r.at ? { at: r.at } : {}) } : r);
-/** What the app gets. far: a phone, which hears of a session only that it was one. */
-export const talkView = (desk: Desk, now: number, far = false) => ({ ...(desk.get<string[] | null>(USED)?.length ? { used: desk.get<string[]>(USED)! } : {}), entries: entries(desk, now).map(({ since: _, press: _p, at, parts, ...e }) => ({ ...e, at: new Date(at).toISOString(), parts: parts.map(({ fresh: _f, ...p }) => (far && p.rows ? { ...p, rows: p.rows.map(row) } : p)) })) });
+/** What an app shows that does not say what it knows. */
+const FIRST: readonly string[] = ["waiting", "covered", "did", "ask", "pick", "nobody", "already", "failed", "unclear", "page", "later"];
+/** A card as an app can show it. An older one says of a kind that it does not know that nothing was understood, which is not so. */
+export function fitting(p: Part, cards: readonly string[] | undefined, lang: Locale): Part {
+  // The first ones do not say of whom it is that nobody waits.
+  if ((cards ?? FIRST).includes(p.kind) && !(cards === undefined && p.kind === "waiting" && p.name && !p.total)) return p;
+  const of = p.of ? { of: p.of } : {}, app = p.apps?.[0], as = (act: Act, things = p.things): Part => ({ kind: "already", act, ...(things ? { things } : {}), ...of });
+  switch (p.kind) {
+    case "waiting": return { kind: "nobody", name: p.name!, ...of };
+    case "state": return as(p.is === "off" || p.is === "held" ? "hold" : "cover");
+    case "app": return p.is === "some" ? { kind: "covered", things: p.things ?? [], total: p.total ?? 0, ...(p.paused ? { paused: true } : {}), ...of } : as(p.is === "all" ? "cover" : "hold", app ? [{ id: "", app, name: APPS[app][lang] }] : []);
+    case "missing": if (p.act !== "matter" && p.act !== "help") return p.silent?.length ? { kind: "failed", why: "failed", ...of } : { kind: "nobody", name: p.name ?? "", ...of }; break;
+    case "which": return { kind: "unclear", ...of };
+  }
+  return { kind: "page", ...of };
+}
+/** What the app gets. far: a phone, which hears of a session only that it was one. cards: the kinds that it can show. */
+export const talkView = (desk: Desk, now: number, far = false, cards: readonly string[] | undefined, lang: Locale) => ({
+  ...(desk.get<string[] | null>(USED)?.length ? { used: desk.get<string[]>(USED)! } : {}),
+  entries: entries(desk, now).map(({ since: _, press: _p, at, parts, steps, ...e }) => ({
+    ...e, at: iso(at), ...(steps?.length ? { steps: steps.map((s) => ({ ...s, at: iso(s.at) })) } : {}),
+    parts: parts.map((p) => { const { fresh: _f, ...x } = fitting(p, cards, lang); return far && x.rows ? { ...x, rows: x.rows.map(row) } : x; }),
+  })),
+});
+const iso = (at: number): string => new Date(at).toISOString();

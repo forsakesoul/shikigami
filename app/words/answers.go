@@ -9,8 +9,8 @@ import (
 // chat app, and name what the user called somebody.
 type Answers struct {
 	// How it stands with one chat, by desk.State, or session: a session answers.
-	Is        map[string]func(name string) string
-	BySession func(name, session string) string
+	Is        map[string]string
+	BySession func(session string) string
 	Trial     string
 	// How it stands with one app.
 	NotLinked, NoneIn, EveryIn, SignIn, Trouble func(app string) string
@@ -28,6 +28,9 @@ type Answers struct {
 	Day                    map[string]func(n int) string
 	Empty                  map[string]string
 	Early, Report, Between string
+	// Unsure: some app did not answer, so nobody knows. Again looks once more.
+	Again  string
+	Unsure func(name string) string
 }
 
 func two(format string) func(a, b string) string {
@@ -63,8 +66,8 @@ func missing(chat, person, matter, help string) map[string]func(string, string) 
 }
 
 var answersZh = Answers{
-	Is:        map[string]func(string) string{"covered": named("接管了。「%s」由值班在回"), "session": named("接管了。「%s」由一个会话在回"), "yours": named("接管着，不过「%s」你刚自己回过，先让给你"), "stuck": named("接管着，但「%s」停住了，等你看一眼"), "held": named("没有。「%s」的接管停了"), "off": named("没有，没接管「%s」")},
-	BySession: two("接管了。「%s」由会话「%s」在回"), Trial: "还在试写：只写草稿，不发出去",
+	Is:        map[string]string{"covered": "值班在回", "session": "有一个会话在跟", "yours": "接管着，你刚自己回过，先让给你", "stuck": "接管着，但停住了，等你看一眼", "held": "接管停了", "off": "没有接管，也没有会话在跟"},
+	BySession: named("会话「%s」在跟"), Trial: "还在试写：只写草稿，不发出去",
 	NotLinked: named("没有。%s 还没连上"), NoneIn: named("没有。%s 上一个对话都没接管"), EveryIn: named("接管了，%s 的私聊都在接管"), SomeIn: appAndCount("%s 上接管了 %d 个对话", "%s 上接管了 %d 个对话"),
 	SignIn: named("%s 的登录过期了，现在收不到消息"), Trouble: named("%s 出了问题，现在收不到消息"),
 	CoverIt: "接管它", Connect: "去连接", IsOn: "已接管", IsOff: "没接管", WhichOne: "你指的是哪个人、哪个群，或者哪个软件？",
@@ -73,11 +76,12 @@ var answersZh = Answers{
 	Due:   oneOrMany("定了 1 件", "定了 %d 件"),
 	Day:   map[string]func(int) string{"today": oneOrMany("今天有 1 件事", "今天有 %d 件事"), "yesterday": oneOrMany("昨天有 1 件事", "昨天有 %d 件事"), "week": oneOrMany("这周有 1 件事", "这周有 %d 件事")},
 	Empty: map[string]string{"today": "今天还没有记下什么事", "yesterday": "昨天没有记下什么事", "week": "这周还没有记下什么事"}, Early: "日报还没整理好，过一阵再问", Report: "看日报", Between: "、",
+	Again: "再查一次", Unsure: named("「%s」还没查完"),
 }
 
 var answersEn = Answers{
-	Is:        map[string]func(string) string{"covered": named("Yes. Shikigami answers “%s”"), "session": named("Yes. A session answers “%s”"), "yours": named("Yes, but you just wrote to “%s” yourself, so it is left to you for now"), "stuck": named("Yes, but “%s” has stopped and needs a look from you"), "held": named("No. Covering “%s” was stopped"), "off": named("No, “%s” is not covered")},
-	BySession: two("Yes. “%s” is answered by the session “%s”"), Trial: "Still a trial: drafts only, nothing is sent",
+	Is:        map[string]string{"covered": "Covered, Shikigami answers", "session": "A session follows it", "yours": "Covered, but you just wrote there yourself, so it is left to you for now", "stuck": "Covered, but it has stopped and needs a look from you", "held": "Covering was stopped", "off": "Not covered, and no session follows it"},
+	BySession: named("The session “%s” follows it"), Trial: "Still a trial: drafts only, nothing is sent",
 	NotLinked: named("No. %s is not connected"), NoneIn: named("No. Not one chat in %s is covered"), EveryIn: named("Yes, all direct chats in %s are covered"), SomeIn: appAndCount("1 chat in %s is covered", "%[2]d chats in %[1]s are covered"),
 	SignIn: named("The %s login has expired, so no messages come in"), Trouble: named("%s has a problem, so no messages come in"),
 	CoverIt: "Cover it", Connect: "Connect", IsOn: "Covered", IsOff: "Not covered", WhichOne: "Which person, group or app do you mean?",
@@ -86,11 +90,12 @@ var answersEn = Answers{
 	Due:   oneOrMany("1 is set", "%d are set"),
 	Day:   map[string]func(int) string{"today": oneOrMany("1 matter today", "%d matters today"), "yesterday": oneOrMany("1 matter yesterday", "%d matters yesterday"), "week": oneOrMany("1 matter this week", "%d matters this week")},
 	Empty: map[string]string{"today": "Nothing noted today so far", "yesterday": "Nothing was noted yesterday", "week": "Nothing noted this week so far"}, Early: "The report is not ready yet. Ask again later", Report: "See the report", Between: ", ",
+	Again: "Look again", Unsure: named("The search for “%s” is not finished"),
 }
 
 var answersJa = Answers{
-	Is:        map[string]func(string) string{"covered": named("はい。「%s」には式神が返信しています"), "session": named("はい。「%s」にはセッションが返信しています"), "yours": named("対応中ですが、「%s」には先ほどご自身で返信したため、今はお任せしています"), "stuck": named("対応中ですが、「%s」は止まっています。確認してください"), "held": named("いいえ。「%s」への対応は止めてあります"), "off": named("いいえ、「%s」には対応していません")},
-	BySession: two("はい。「%s」にはセッション「%s」が返信しています"), Trial: "まだお試し中です。下書きだけで、送信しません",
+	Is:        map[string]string{"covered": "対応中。式神が返信しています", "session": "セッションが担当しています", "yours": "対応中ですが、先ほどご自身で返信したため、今はお任せしています", "stuck": "対応中ですが、止まっています。確認してください", "held": "対応は止めてあります", "off": "対応しておらず、担当のセッションもありません"},
+	BySession: named("セッション「%s」が担当しています"), Trial: "まだお試し中です。下書きだけで、送信しません",
 	NotLinked: named("いいえ。%s はまだ接続していません"), NoneIn: named("いいえ。%s で対応しているチャットはありません"), EveryIn: named("はい。%s の個人チャットすべてに対応しています"), SomeIn: appAndCount("%s で %d 件のチャットに対応中", "%s で %d 件のチャットに対応中"),
 	SignIn: named("%s のログインが切れていて、メッセージが届きません"), Trouble: named("%s に問題があり、メッセージが届きません"),
 	CoverIt: "対応する", Connect: "接続する", IsOn: "対応中", IsOff: "未対応", WhichOne: "どの人、グループ、アプリのことですか？",
@@ -99,11 +104,12 @@ var answersJa = Answers{
 	Due:   oneOrMany("予定は 1 件です", "予定は %d 件です"),
 	Day:   map[string]func(int) string{"today": oneOrMany("今日は 1 件です", "今日は %d 件です"), "yesterday": oneOrMany("昨日は 1 件です", "昨日は %d 件です"), "week": oneOrMany("今週は 1 件です", "今週は %d 件です")},
 	Empty: map[string]string{"today": "今日の記録はまだありません", "yesterday": "昨日の記録はありません", "week": "今週の記録はまだありません"}, Early: "日報はまだできていません。後でもう一度聞いてください", Report: "日報を見る", Between: "、",
+	Again: "もう一度探す", Unsure: named("「%s」はまだ探し終えていません"),
 }
 
 var answersEs = Answers{
-	Is:        map[string]func(string) string{"covered": named("Sí. Shikigami responde a «%s»"), "session": named("Sí. Una sesión responde a «%s»"), "yours": named("Sí, pero acabas de escribir a «%s», así que de momento te lo deja a ti"), "stuck": named("Sí, pero «%s» se ha parado y necesita que lo mires"), "held": named("No. Se dejó de cubrir «%s»"), "off": named("No, «%s» no se cubre")},
-	BySession: two("Sí. A «%s» le responde la sesión «%s»"), Trial: "Aún en prueba: solo borradores, no se envía nada",
+	Is:        map[string]string{"covered": "Cubierto: responde Shikigami", "session": "Lo sigue una sesión", "yours": "Cubierto, pero acabas de escribir tú, así que de momento te lo deja a ti", "stuck": "Cubierto, pero se ha parado y necesita que lo mires", "held": "Se dejó de cubrir", "off": "No se cubre y ninguna sesión lo sigue"},
+	BySession: named("Lo sigue la sesión «%s»"), Trial: "Aún en prueba: solo borradores, no se envía nada",
 	NotLinked: named("No. %s no está conectado"), NoneIn: named("No. No se cubre ningún chat de %s"), EveryIn: named("Sí, se cubren todos los chats directos de %s"), SomeIn: appAndCount("Se cubre 1 chat de %s", "Se cubren %[2]d chats de %[1]s"),
 	SignIn: named("La sesión de %s ha caducado y no llegan mensajes"), Trouble: named("%s tiene un problema y no llegan mensajes"),
 	CoverIt: "Cubrirlo", Connect: "Conectar", IsOn: "Cubierto", IsOff: "Sin cubrir", WhichOne: "¿A qué persona, grupo o aplicación te refieres?",
@@ -112,4 +118,5 @@ var answersEs = Answers{
 	Due:   oneOrMany("Hay 1 prevista", "Hay %d previstas"),
 	Day:   map[string]func(int) string{"today": oneOrMany("1 asunto hoy", "%d asuntos hoy"), "yesterday": oneOrMany("1 asunto ayer", "%d asuntos ayer"), "week": oneOrMany("1 asunto esta semana", "%d asuntos esta semana")},
 	Empty: map[string]string{"today": "Hoy aún no hay nada anotado", "yesterday": "Ayer no se anotó nada", "week": "Esta semana aún no hay nada anotado"}, Early: "El informe aún no está listo. Pregunta más tarde", Report: "Ver el informe", Between: ", ",
+	Again: "Buscar otra vez", Unsure: named("Aún no se terminó de buscar «%s»"),
 }
