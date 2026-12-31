@@ -29,7 +29,7 @@ export function kindOf(text: string): Kind {
 type Back = { at: number; text: string };
 const DAY = 86_400_000, SOON = 10 * 60_000;
 /** The same matter in other words: most of what the shorter one is about is in the other too. */
-function same(a: string, b: string): boolean {
+export function sameWords(a: string, b: string): boolean {
   const x = terms(a), y = terms(b), least = Math.min(x.size, y.size);
   return a.trim() === b.trim() || (least > 0 && [...x].filter((t) => y.has(t)).length / least >= 0.5);
 }
@@ -38,7 +38,7 @@ export function handBack(desk: Desk, owner: string, text: string, at = Date.now(
   const kind = kindOf(text);
   if (kind !== "fact" && kind !== "choice") return undefined;
   const k = "asked-back:" + owner, had = (desk.get<Back[] | null>(k) ?? []).filter((b) => at - b.at < DAY);
-  if (had.some((b) => at - b.at < SOON || same(b.text, text))) return undefined;
+  if (had.some((b) => at - b.at < SOON || sameWords(b.text, text))) return undefined;
   desk.set(k, [...had, { at, text: text.slice(0, 300) }].slice(-20));
   return kind;
 }

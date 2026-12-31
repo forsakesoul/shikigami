@@ -7,25 +7,25 @@ import { redact } from "../../report.ts";
 import { readState, type Watch } from "../../wake.ts";
 import type { Desk } from "./oncall.ts";
 import { HOME } from "./people.ts";
-import { openAsks } from "./oncall-ask.ts";
+import { openAsks, type Ask } from "./oncall-ask.ts";
 import { Sessions } from "../../sessions/index.ts";
 import { ONCALL, type Thing } from "../../things.ts";
 import { unanswered } from "../../unanswered.ts";
 
 /** `waits`: "me" for the user, else the name of a person or a session; none while it is being worked on. */
-export type Item = { id: string; what: string; owner: string; waits?: string; since: number; next?: string; chat?: string; at: number };
+export type Item = { id: string; what: string; owner: string; waits?: string; since: number; next?: string; chat?: string; at: number; /** The request to the user that it stands for (wait.ts). */ ask?: string; /** The project it was noted in. */ dir?: string };
 /** `own`: written by a session. The others are seen, and go away by themselves. `answered`: they wrote there since. */
 export type Line = Item & { own: boolean; answered?: number; /** Of a chat that is watched. */ app?: ChatApp };
 
 /** The same session, by its ID or by an address made of the start of it. */
-const sameWho = (a: string, b: string) => { const id = (s: string) => s.toLowerCase().replace(/^(claude|codex)-/, "").slice(0, 8); return id(a) === id(b); };
+export const sameWho = (a: string, b: string) => { const id = (s: string) => s.toLowerCase().replace(/^(claude|codex)-/, "").slice(0, 8); return id(a) === id(b); };
 const SEEN = "awaits-seen", KEY = "board:", OVER = "board-over:", USED = "board-used", KEPT_MS = 30 * 24 * 60 * 60_000, MOST = 200, SETTLE_MS = 10 * 60_000;
 const clean = (s: string, n: number) => [...redact(s.replace(/\s+/g, " ").trim()).text].slice(0, n).join("");
 
 export const items = (desk: Desk): Item[] =>
   (desk.db.query("select v from local where k glob 'board:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Item);
 
-export type Change = { what?: string; owner?: string; waits?: string | null; next?: string | null; chat?: string | null };
+export type Change = { what?: string; owner?: string; waits?: string | null; next?: string | null; chat?: string | null; ask?: string; dir?: string };
 /** Adds one, or changes the one with this ID. How long it waits counts from when it began to wait for this one. */
 export function put(desk: Desk, id: string | undefined, c: Change, at = Date.now()): Item {
   return desk.db.transaction(() => {
@@ -42,7 +42,7 @@ export function put(desk: Desk, id: string | undefined, c: Change, at = Date.now
     const used = new Set([...(desk.get<string[]>(USED) ?? []), ...all.map((x) => x.id), ...finished(desk).map((x) => x.id)]);
     while (fresh === undefined || (!old && used.has(fresh))) fresh = randomBytes(2).toString("hex");
     if (!old) desk.set(USED, [...used, fresh].slice(-30_000));
-    const item: Item = { id: fresh, what, owner: c.owner || old?.owner || "", ...(waits ? { waits } : {}), since: old && old.waits === waits ? old.since : at, ...(next ? { next } : {}), ...(chat ? { chat } : {}), at };
+    const item: Item = { id: fresh, what, owner: c.owner || old?.owner || "", ...(waits ? { waits } : {}), since: old && old.waits === waits ? old.since : at, ...(next ? { next } : {}), ...(chat ? { chat } : {}), at, ...(c.ask ?? old?.ask ? { ask: c.ask ?? old?.ask } : {}), ...(c.dir ?? old?.dir ? { dir: c.dir ?? old?.dir } : {}) };
     desk.set(KEY + item.id, item);
     return item;
   }).immediate();
@@ -57,6 +57,9 @@ export function finish(desk: Desk, id: string, at = Date.now()): boolean {
     if (!x) return false;
     for (const old of finished(desk)) if (at - old.over > KEPT_MS) desk.db.run("delete from local where k=?", [OVER + old.id]);
     desk.set(OVER + id, { ...x, over: at });
+    // Settled: the user is not asked any more, and nobody is told.
+    const a = x.ask ? desk.get<Ask | null>("ask:" + x.ask) : null;
+    if (a?.state === "open") desk.set("ask:" + a.id, { ...a, state: "expired", decided: at, told: true } satisfies Ask);
     return desk.db.run("delete from local where k=?", [KEY + id]).changes > 0;
   }).immediate();
 }
@@ -103,7 +106,7 @@ export function seenAwaits(desk: Desk, awaits: Seen["blocked"], id: string): boo
 /** Without those the user has seen, and those that asked properly or have it on the board: that is listed already. */
 export const unasked = (desk: Desk, awaits: Seen["blocked"]): Seen["blocked"] => {
   if (awaits.length === 0) return awaits;
-  const seen = desk.get<Record<string, number>>(SEEN) ?? {}, listed = [...openAsks(desk).map((a) => a.owner), ...items(desk).filter((x) => x.waits === "me").map((x) => x.owner)];
+  const seen = desk.get<Record<string, number>>(SEEN) ?? {}, listed = [...openAsks(desk).filter((a) => !a.wait?.took).map((a) => a.owner), ...items(desk).filter((x) => x.waits === "me").map((x) => x.owner)];
   return awaits.filter((a) => a.at > (seen[a.id] ?? 0) && !listed.some((o) => sameWho(o, a.id)));
 };
 /** All of it, whatever waits longest first. */
