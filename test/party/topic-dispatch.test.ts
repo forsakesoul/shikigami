@@ -5,6 +5,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { dirname, join } from "node:path";
 import { cmdLark } from "../../src/platforms/lark/cli.ts";
 import { endSend, joinParty } from "../../src/platforms/lark/party/party.ts";
+import { Desk } from "../../src/platforms/lark/oncall.ts";
 import { topicsOn } from "../../src/things.ts";
 import { codeStamp } from "../../src/wake-cli.ts";
 import { pollerPath, readState, updateState } from "../../src/wake.ts";
@@ -197,3 +198,25 @@ test("ocs could not say in time whether the note arrived: the receipt that it wr
   await expect(lark(["topic", "open", CHAT, post(OWEN, "Matter five").message_id], { to: LAMP })).rejects.toThrow("could not be delivered");
   expect(topicsOn(readState(env)).map((t) => t.title)).not.toContain("Matter five");
 });
+
+test("whoever decides for the user writes in a group: the wake says so and how to go by it, once, and says nothing of others", async () => {
+  const at = Date.now() - MIN, desk = new Desk(undefined, join(env.SHIKIGAMI_HOME!, "oncall"));
+  desk.set("plan", { owner: ME, epoch: "one", allSince: 0, targets: {}, excluded: [] });
+  desk.set("delegates", { owner: ME, list: { "project:atlas": { key: "project:atlas", scope: { kind: "project", project: "Atlas", names: [] }, people: [{ id: OWEN, name: "Owen" }], at, grave: true, graveAt: at } } });
+  desk.db.close();
+  await round();
+  const toMe = { mentions: [{ id: ME, name: "me" }] };
+  post("ou_uma000001", "@me is it broken?", toMe);
+  const other = [...(await round()), ...(await round())];
+  expect(who(other)).toEqual([BOSS]);
+  expect(other[0]!.text).not.toContain("--said");
+  post(OWEN, "@me You can release now.", toMe);
+  const [got] = [...(await round()), ...(await round())];
+  expect(got!.to).toBe(BOSS);
+  expect(got!.text).toContain("Owen decides for the user about the project Atlas, high-risk matters included.");
+  expect(got!.text).toContain("oncall ask --said");
+  post(OWEN, "@me Is it out?", toMe);
+  const [next] = [...(await round()), ...(await round())];
+  expect(next!.text).toContain("Is it out?");
+  expect(next!.text).not.toContain("--said");
+}, 60_000);

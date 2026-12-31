@@ -14,7 +14,7 @@ import type { LarkMessage } from "../src/platforms/lark/chat.ts";
 import { decide, type About, type Ask } from "../src/platforms/lark/oncall-ask.ts";
 import { AppSession, type Deps } from "../src/platforms/lark/oncall-app.ts";
 import { NotSent } from "../src/platforms/lark/oncall-api.ts";
-import { settings, still, wishes } from "../src/platforms/lark/oncall-delegate.ts";
+import { decidesBeside, settings, still, wishes } from "../src/platforms/lark/oncall-delegate.ts";
 import { begin } from "../src/platforms/lark/oncall-deputy.ts";
 import { heard } from "../src/platforms/lark/go-ahead.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
@@ -294,4 +294,19 @@ for (const app of APPS) test(app + ": a yes that they give by themselves counts 
   says("wait, not yet");
   await expect(begin(main, two.ask.id)).rejects.toThrow("Do not start");
   expect(sent).toEqual([]);
+});
+
+for (const app of APPS) test(app + ": a wake about their direct chat says that they decide, and nobody else's does", async () => {
+  const root = tempDir("dep-root-"), env = { SHIKIGAMI_HOME: root }, made = MAKE[app], line = (chat: string, told: string[] = []) => decidesBeside(env, app, chat, told, "en");
+  expect(line("chat-nora1").lines).toEqual([]);
+  start(app); await suggest("--all", "Nora Ellis"); agree();
+  const kept = new (made().constructor as new (api: unknown, dir: string) => SideDesk)(side.api, join(root, "oncall", app));
+  for (const k of ["plan", "delegates"]) kept.set(k, side.get(k));
+  const got = line("chat-nora1");
+  expect(got.lines[0]).toStartWith("Nora Ellis decides for the user here, except high-risk matters.");
+  expect(got.lines[0]).toContain("oncall ask --said");
+  expect([line("chat-nora1", got.tells).lines, line("chat-tess1").lines, line("chat-team").lines]).toEqual([[], [], []]);
+  kept.set("paused", { targets: {} });
+  expect(line("chat-nora1").lines).toEqual([]);
+  kept.db.close();
 });

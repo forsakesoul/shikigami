@@ -780,7 +780,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
     const oncall = await cli.oncall?.();
     const roster = cli.roster === undefined ? undefined : (need: readonly string[]) => cli.roster!(env, need);
     // Lark says more about who wrote; how to speak of those who come up is told in every app.
-    const { spokenOf } = await import("./platforms/index.ts"), called = await spokenOf(P.id, env), zh = /\p{Script=Han}/u.test(L.replyStyle ?? "");
+    const { decidesBeside } = await import("./platforms/lark/oncall-delegate.ts"), { spokenOf } = await import("./platforms/index.ts"), called = await spokenOf(P.id, env), zh = /\p{Script=Han}/u.test(L.replyStyle ?? "");
     let lastActive = Date.now();
     let idsAt = Date.now();
     let fullAt = 0;
@@ -806,7 +806,11 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
             sort: cli.sort && ((x) => cli.sort!(env, x)),
             text,
             deliver,
-            context: (owner) => claudeMemory(owner, env), about: (m, told, w) => cli.about?.(env, m, told, w) ?? called?.(m.content ?? "", told, zh ? "zh" : "en") ?? { lines: [], tells: [] },
+            context: (owner) => claudeMemory(owner, env), about: (m, told, w) => {
+              if (cli.about) return cli.about(env, m, told, w);
+              const how = called?.(m.content ?? "", told, zh ? "zh" : "en") ?? { lines: [], tells: [] }, own = isChatApp(P.id) ? decidesBeside(env, P.id, w.chat, told, zh ? "zh" : "en") : { lines: [], tells: [] };
+              return { lines: [...how.lines, ...own.lines], tells: [...how.tells, ...own.tells] };
+            },
             authFailed: async (owners, error) => {
               stamp("auth failure: " + error.type + " " + error.subtype + " " + error.message);
               for (const owner of owners) if (owner !== ONCALL) await runDm(owner, L.authFailed(error.type + (error.subtype ? "/" + error.subtype : "")), clean);

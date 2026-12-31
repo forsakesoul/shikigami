@@ -1,6 +1,10 @@
 // People who decide instead of the user: in one group, for one project, or everywhere (docs/oncall.md, "People who
 // decide for you"). Set, changed and ended by the user alone, on the on-call tab or in the Mac app: perform() asks them
 // first. A session can only suggest. Kept for the user's Lark login, like the people they trust.
+import { Database } from "bun:sqlite";
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import type { Desk } from "./oncall.ts";
 import type { Locale } from "../../i18n.ts";
 import { projectKey } from "./duty.ts";
@@ -9,6 +13,7 @@ import { graveHits } from "./request.ts";
 import { leftIn } from "./left.ts";
 import { leaveNow, withLeave, type OwnLeave } from "./own-leave.ts";
 import { dayKey } from "./away.ts";
+import { splitChat } from "../wechat/accounts.ts";
 
 export type Person = { id: string; name: string; /** The direct chat with them, in an app beside Lark. */ chat?: string };
 /** `names`: the project's other names when the user agreed. One that a session adds later does not widen the setting. */
@@ -145,6 +150,23 @@ export function decidesHere(env: NodeJS.ProcessEnv, who: string, chat: string, t
     const key = "who:decides-" + chat + ":" + Bun.hash(line).toString(36);
     return told.includes(key) ? none : { lines: [line], tells: [key] };
   }) ?? { lines: [], tells: [] };
+}
+/** The same in a direct chat of an app beside Lark, where only that chat counts and high-risk matters stay with the user (side-deputy.ts). */
+export function decidesBeside(env: NodeJS.ProcessEnv, app: string, at: string, told: readonly string[], lang: Locale): { lines: string[]; tells: string[] } {
+  const none = { lines: [], tells: [] }, root = join(env.SHIKIGAMI_HOME || join(env.HOME || homedir(), ".shikigami"), "oncall"), { account, chat } = app === "wechat" ? splitChat(at) : { account: "", chat: at }, path = join(root, account ? app + "~" + account : app, "desk.sqlite");
+  if (!existsSync(path)) return none;
+  try {
+    const db = new Database(path, { readonly: true });
+    try {
+      db.exec("pragma busy_timeout=2000");
+      const read = <T>(k: string) => { const r = db.query("select v from local where k=?").get(k) as { v: string } | null; return r && (JSON.parse(r.v) as T | null); }, s = read<Saved>(KEY);
+      if (!s || s.owner !== read<{ owner: string }>("plan")?.owner || read("paused")) return none;
+      const mine = Object.values(s.list).filter((x) => x.scope.kind !== "group" && x.people.some((p) => p.chat === chat)), every = mine.find((x) => x.scope.kind === "all"), of = every ?? mine[0];
+      if (of === undefined) return none;
+      const line = hereWords[lang](of.people.find((p) => p.chat === chat)!.name, every ? [] : mine.slice(0, 3).map((x) => (x.scope as { project: string }).project), false), key = "who:decides-" + at + ":" + Bun.hash(line).toString(36);
+      return told.includes(key) ? none : { lines: [line], tells: [key] };
+    } finally { db.close(); }
+  } catch { return none; }
 }
 /** `id`: only this person. */
 export function endDelegates(desk: Desk, key: string, id?: string): void {
