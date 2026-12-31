@@ -22,6 +22,7 @@ import { heardIn, type Heard } from "../waiting.ts";
 export type DeskApi = Omit<OncallApi, "bin" | "run"> & {
   memberId?(id: string): string;
   mention?(chat: string, text: string, wxid: string): Promise<void>;
+  /** Answers one message of a group, and quotes it where others have written since. */ answer?(chat: string, text: string, to: string, wxid?: string): Promise<void>;
   /** Where pictures are, for an app that has no other way to tell. */ pictures?(ids: ReadonlySet<string>): Promise<Map<string, string> | undefined>;
   /** Where reading a chat takes long: the chats that were used since then. */ lately?(since: number): Promise<ReadonlySet<string>>;
   /** What is taken in the calendar of somebody, as far as they let the user see it. Left out where the app has none; Lark's is in free.ts. */ taken?(who: string, name: string, from: number, to: number): Promise<Block[]>;
