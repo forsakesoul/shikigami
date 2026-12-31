@@ -22,6 +22,9 @@ type First struct {
 	// Here is where reminders go without Lark.
 	Here, HereSub, HereWeChat             string
 	Back, Next, Skip, Later, Finish, Open string
+	// Try is a first draft for a message that is there, which is only shown.
+	Try, TrySub, TryDo, TryNext, TryMade, TryDraft, TryNone string
+	TryLook, TryRead, TryBusy, TrySlow, TryFail, TryAgain   string
 	// AskTrial is said of a chat that is taken on while only drafts are written.
 	AskTrial string
 	// WeChatGroup is said before a group in WeChat is taken on, and
@@ -30,6 +33,7 @@ type First struct {
 }
 
 var firstZh = First{
+	Try: "现在试一条", TrySub: "只给你看，不会发出去", TryDo: "写一份看看", TryLook: "正在找一条合适的消息…", TryRead: "正在看前面聊了什么…", TryBusy: "正在写回复…", TrySlow: "还在写，再等一下…", TryFail: "没写出来。看看选的 AI 能不能用，再试一次", TryAgain: "再试一次", TryNext: "换一条", TryMade: "编的例子", TryDraft: "式神会这样回", TryNone: "这条它觉得不用回",
 	Title: "你走开的时候，式神替你回消息", Sub: "用你自己的账号回。你一说话，它就让开。",
 	Service: "值班服务", ServiceGet: "从 GitHub 下载，核对后放到 ~/.local/bin。登录后在后台运行，关掉窗口也照常。系统提示后台运行时，它叫 shikigami", ServiceHere: "命令行已经装好。点「开始」后在后台运行，关掉窗口也照常。系统提示后台运行时，它叫 shikigami",
 	Skill: "给 AI 的使用说明", SkillSub: "这台 Mac 上有 Claude Code、Codex 或 Pi 才放，之后可以直接让它们用式神",
@@ -57,6 +61,7 @@ var firstZh = First{
 }
 
 var firstEn = First{
+	Try: "Try one now", TrySub: "Only you see it, nothing is sent", TryDo: "Write a draft", TryLook: "Looking for a message…", TryRead: "Reading what was said before…", TryBusy: "Writing the reply…", TrySlow: "Still writing, a moment more…", TryFail: "Nothing was written. Check that the AI you chose works, then try again", TryAgain: "Try again", TryNext: "Another one", TryMade: "A made-up message", TryDraft: "Shikigami would answer", TryNone: "It would not answer this one",
 	Title: "Shikigami answers while you are away", Sub: "From your own account. It steps aside as soon as you write.",
 	Service: "The on-call service", ServiceGet: "Downloaded from GitHub, checked, and put into ~/.local/bin. It runs in the background after you log in, also with this window closed. macOS calls it shikigami when it tells you about it", ServiceHere: "The command is installed. After Start it runs in the background, also with this window closed. macOS calls it shikigami when it tells you about it",
 	Skill: "Instructions for your AI", SkillSub: "Only if Claude Code, Codex or Pi is on this Mac. You can then ask them to use Shikigami",
@@ -84,6 +89,7 @@ var firstEn = First{
 }
 
 var firstJa = First{
+	Try: "今すぐ試す", TrySub: "見えるのはあなただけ。送信はしません", TryDo: "下書きを作る", TryLook: "メッセージを探しています…", TryRead: "これまでの会話を読んでいます…", TryBusy: "返信を書いています…", TrySlow: "まだ書いています。もう少しお待ちください…", TryFail: "書けませんでした。選んだ AI が使えるか確認して、もう一度お試しください", TryAgain: "もう一度", TryNext: "別のメッセージ", TryMade: "例文です", TryDraft: "式神ならこう返します", TryNone: "これには返信不要と判断しました",
 	Title: "席を外している間、式神が代わりに返信します", Sub: "あなた自身のアカウントで返信します。あなたが書き込むと、すぐに手を引きます。",
 	Service: "当番サービス", ServiceGet: "GitHub からダウンロードし、確認してから ~/.local/bin に入れます。ログイン後はバックグラウンドで動き、ウィンドウを閉じても続きます。macOS の通知では shikigami と表示されます", ServiceHere: "コマンドはインストール済みです。「始める」を押すとバックグラウンドで動き、ウィンドウを閉じても続きます。macOS の通知では shikigami と表示されます",
 	Skill: "AI 向けの説明書", SkillSub: "この Mac に Claude Code、Codex、Pi がある場合だけ入れます。その後は直接、式神を使うよう頼めます",
@@ -111,6 +117,7 @@ var firstJa = First{
 }
 
 var firstEs = First{
+	Try: "Prueba ahora", TrySub: "Solo lo ves tú, no se envía nada", TryDo: "Escribir un borrador", TryLook: "Buscando un mensaje…", TryRead: "Leyendo lo que se dijo antes…", TryBusy: "Escribiendo la respuesta…", TrySlow: "Sigue escribiendo, un momento más…", TryFail: "No se escribió nada. Comprueba que la IA elegida funciona e inténtalo otra vez", TryAgain: "Reintentar", TryNext: "Otro mensaje", TryMade: "Un mensaje inventado", TryDraft: "Shikigami respondería", TryNone: "A este no respondería",
 	Title: "Shikigami responde mientras no estás", Sub: "Desde tu propia cuenta. En cuanto escribes tú, se aparta.",
 	Service: "El servicio de guardia", ServiceGet: "Se descarga de GitHub, se comprueba y va a ~/.local/bin. Funciona en segundo plano al iniciar sesión, también con esta ventana cerrada. En los avisos de macOS se llama shikigami", ServiceHere: "El comando ya está instalado. Al empezar funciona en segundo plano, también con esta ventana cerrada. En los avisos de macOS se llama shikigami",
 	Skill: "Instrucciones para tu IA", SkillSub: "Solo si este Mac tiene Claude Code, Codex o Pi. Después puedes pedirles que usen Shikigami",

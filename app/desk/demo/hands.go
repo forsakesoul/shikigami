@@ -11,13 +11,13 @@ import (
 
 // spoken is the last word of each chat, and the matters in two of them.
 var spoken = map[string]names{
-	"zh-Hans": {"c1": "换成有线网以后好了，Wi-Fi 还没试", "c2": "退款那几笔要单独列吗", "c3": "回归测试在跑，中午前给结果", "c4": "合同我下午发你", "c5": "新图标放在文件夹里了", "c6": "周六几点到？", "c7": "首页那版定了吗", "c8": "超时时间改成 30 秒了", "c9": "好的，谢谢", "c10": "样品周三寄出", "c11": "今天吃面",
+	"zh-Hans": {"c1": "换成有线网以后好了，Wi-Fi 还没试", "c2": "退款那几笔要单独列吗", "c3": "回归测试在跑，中午前给结果", "c4": "合同收到了，我看完回你", "c5": "新图标放在文件夹里了", "c6": "周六几点到？", "c7": "首页那版定了吗", "c8": "超时时间改成 30 秒了", "c9": "好的，谢谢", "c10": "样品周三寄出", "c11": "今天吃面",
 		"who": "阿木", "t1": "登录超时", "t2": "对账口径", "ask": "导出按月还是按周？"},
-	"en": {"c1": "Fine on the cable, Wi-Fi not tried yet", "c2": "Should the refunds be listed apart?", "c3": "Tests are running, results before noon", "c4": "I'll send the contract this afternoon", "c5": "The new icons are in the folder", "c6": "What time on Saturday?", "c7": "Is the home page settled?", "c8": "The timeout is 30 seconds now", "c9": "Great, thank you", "c10": "Samples go out on Wednesday", "c11": "Noodles today",
+	"en": {"c1": "Fine on the cable, Wi-Fi not tried yet", "c2": "Should the refunds be listed apart?", "c3": "Tests are running, results before noon", "c4": "Got the contract, I'll read it and get back to you", "c5": "The new icons are in the folder", "c6": "What time on Saturday?", "c7": "Is the home page settled?", "c8": "The timeout is 30 seconds now", "c9": "Great, thank you", "c10": "Samples go out on Wednesday", "c11": "Noodles today",
 		"who": "Priya", "t1": "Sign-in times out", "t2": "Counting refunds", "ask": "Export by month or by week?"},
-	"ja": {"c1": "有線にしたら直りました。Wi-Fi はまだです", "c2": "返金の分は別に並べますか", "c3": "テスト中です。昼前に結果を出します", "c4": "契約書は午後に送ります", "c5": "新しいアイコンをフォルダーに入れました", "c6": "土曜は何時に着く？", "c7": "トップページは決まりましたか", "c8": "タイムアウトを 30 秒にしました", "c9": "ありがとうございます", "c10": "サンプルは水曜に発送します", "c11": "今日はラーメン",
+	"ja": {"c1": "有線にしたら直りました。Wi-Fi はまだです", "c2": "返金の分は別に並べますか", "c3": "テスト中です。昼前に結果を出します", "c4": "契約書を受け取りました。確認して返信します", "c5": "新しいアイコンをフォルダーに入れました", "c6": "土曜は何時に着く？", "c7": "トップページは決まりましたか", "c8": "タイムアウトを 30 秒にしました", "c9": "ありがとうございます", "c10": "サンプルは水曜に発送します", "c11": "今日はラーメン",
 		"who": "みお", "t1": "ログインのタイムアウト", "t2": "照合の基準", "ask": "書き出しは月ごと、それとも週ごと？"},
-	"es": {"c1": "Por cable va bien, falta probar el Wi-Fi", "c2": "¿Pongo aparte los reembolsos?", "c3": "Pruebas en marcha, resultados antes de las doce", "c4": "Te mando el contrato esta tarde", "c5": "Los iconos nuevos están en la carpeta", "c6": "¿A qué hora el sábado?", "c7": "¿Está decidida la portada?", "c8": "El límite ya es de 30 segundos", "c9": "Perfecto, gracias", "c10": "Las muestras salen el miércoles", "c11": "Hoy, pasta",
+	"es": {"c1": "Por cable va bien, falta probar el Wi-Fi", "c2": "¿Pongo aparte los reembolsos?", "c3": "Pruebas en marcha, resultados antes de las doce", "c4": "Recibí el contrato, lo leo y te digo", "c5": "Los iconos nuevos están en la carpeta", "c6": "¿A qué hora el sábado?", "c7": "¿Está decidida la portada?", "c8": "El límite ya es de 30 segundos", "c9": "Perfecto, gracias", "c10": "Las muestras salen el miércoles", "c11": "Hoy, pasta",
 		"who": "Lucía", "t1": "Caduca el inicio de sesión", "t2": "Cómo contar reembolsos", "ask": "¿Exportar por mes o por semana?"},
 }
 
@@ -69,7 +69,7 @@ func (d *Service) Said(ctx context.Context, of []desk.Chat) ([]desk.LastWord, er
 			Type string
 			At   time.Time
 		})
-		(*last).Text, (*last).Type, (*last).At, (*last).Mine = w[c.ID], "text", x.Last, c.ID == "c3" || c.ID == "c8"
+		(*last).Text, (*last).Type, (*last).At, (*last).Mine = w[c.ID], "text", x.Last, c.ID == "c3" || c.ID == "c4" || c.ID == "c8"
 		if x.Scope == desk.Group && !(*last).Mine {
 			(*last).From = w["who"]
 		}

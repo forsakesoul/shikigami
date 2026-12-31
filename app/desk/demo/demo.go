@@ -613,8 +613,15 @@ func (d *Service) apply(a desk.Action) error {
 			return errGone
 		}
 		s.Decide = slices.Delete(slices.Clone(s.Decide), i, i+1)
-	case desk.Say, desk.SayPick, desk.SayYes, desk.SayNo, desk.SayUndo, desk.SayAgain:
+	case desk.Say, desk.SayPick, desk.SayYes, desk.SayNo, desk.SayUndo, desk.SayAgain, desk.SayWork:
 		return d.talk(a)
+	case desk.NeedsOne:
+		c := d.chat(a.ID)
+		if c == nil {
+			return errGone
+		}
+		s.Waiting = slices.DeleteFunc(slices.Clone(s.Waiting), func(w desk.Wait) bool { return w.ID == a.ID })
+		s.Waiting = append(s.Waiting, desk.Wait{ID: c.ID, App: c.App, Scope: c.Scope, Name: c.Name, Peer: c.Who, Text: spoken[d.lang][c.ID], Type: "text", At: c.Last, From: c.Last, Answer: &desk.Answer{ID: "answer-" + c.ID, State: "writing"}})
 	case desk.WriteFor, desk.SendIt, desk.UndoIt:
 		i := slices.IndexFunc(s.Waiting, func(w desk.Wait) bool { return w.ID == a.ID && w.Idle == "" })
 		if i < 0 {
@@ -754,8 +761,15 @@ func (d *Service) apply(a desk.Action) error {
 		s.Net = reads(s.Net, desk.Lark, closed)
 	case desk.LearnAll:
 		s.Net = reads(s.Net, a.App, func(r *desk.Reading) {
-			r.On, r.State, r.Why, r.Done, r.Total, r.Of, r.Minutes = true, "read", "", 35, 221, "chats", 62
+			r.On, r.State, r.Why, r.Done, r.Total, r.Of, r.Minutes = true, "read", "", 35, 221, "chats", 4
+			r.Shown, r.Since = 21, "2026-09-06"
 		})
+	case desk.LearnAgain:
+		s.Net = reads(s.Net, a.App, func(r *desk.Reading) {
+			r.On, r.State, r.Why, r.Done, r.Total, r.Of, r.Minutes = true, "read", "", 0, 221, "chats", 5
+		})
+	case desk.LearnMore:
+		s.Net = reads(s.Net, a.App, func(r *desk.Reading) { r.State, r.Why, r.Asks, r.Next = "read", "", 0, time.Time{} })
 	case desk.StopAll:
 		s.Net = reads(s.Net, a.App, closed)
 	case desk.ForgetAll:
@@ -768,7 +782,19 @@ func (d *Service) apply(a desk.Action) error {
 	case desk.Begin:
 		d.begun, s.First = true, "extras"
 	case desk.GoToStep:
-		s.First = a.Text
+		s.First, s.Try = a.Text, nil
+		if a.Text == "done" {
+			s.Try = d.sample("", "ready")
+		}
+	case desk.TryOne, desk.TryNext:
+		if s.Try == nil {
+			return errGone
+		}
+		if a.Do == desk.TryOne {
+			s.Try = d.sample(s.Try.Name, "draft")
+		} else {
+			s.Try = d.sample(s.Try.Name+"!", "ready")
+		}
 	case desk.Connect:
 		for i := range s.Apps {
 			if s.Apps[i].App == a.App {
@@ -952,4 +978,27 @@ func (d *Service) Sessions(ctx context.Context, query string, all bool) (desk.Hi
 		}
 	}
 	return h, nil
+}
+
+// sample is a message for the first draft: of the chat with that name, or
+// with "!" behind it of another one.
+func (d *Service) sample(name, state string) *desk.Sample {
+	var all []desk.Sample
+	for _, w := range d.s.Waiting {
+		if x := waitDraft[d.lang][w.ID]; w.Text != "" && x.Text != "" {
+			all = append(all, desk.Sample{Name: w.Name, App: w.App, Text: w.Text, At: w.At, State: state, Draft: x.Text})
+		}
+	}
+	if len(all) == 0 {
+		return nil
+	}
+	i := max(0, slices.IndexFunc(all, func(x desk.Sample) bool { return x.Name == strings.TrimSuffix(name, "!") }))
+	if strings.HasSuffix(name, "!") {
+		i = (i + 1) % len(all)
+	}
+	x := all[i]
+	if state != "draft" {
+		x.Draft = ""
+	}
+	return &x
 }

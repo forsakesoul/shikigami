@@ -31,7 +31,8 @@ import type { DeskNote } from "../desk.ts";
 // recorded is never mistaken for you typing.
 import { CUT_BYTES, cutLine, lateLine, repeatLine, sentAt } from "../../../local-time.ts";
 import { handing, landed, markOut, told as repeated, unclear } from "../../../unsettled.ts";
-import { alsoHere, canWait, claimOf, clip, LEAST_BYTES, isQuiet, each, moveSenders, noteGiven, noteSender, originLine, originOf, readState, sameSession, updateState, WAKE_BYTES, whereIs, withHabits, within, type AlsoHere, type Claim, type Delivered, type PollDeps } from "../../../wake.ts";
+import { topicOn, topicsOn } from "../../../things.ts";
+import { alsoHere, canWait, claimOf, clip, LEAST_BYTES, isQuiet, each, moveSenders, noteGiven, noteSender, originLine, originOf, ownerIs, readState, sameSession, updateState, WAKE_BYTES, whereIs, withHabits, within, type AlsoHere, type Claim, type Delivered, type PollDeps } from "../../../wake.ts";
 import type { Activity } from "../../types.ts";
 import { CHAT_ID_RE, THREAD_ID_RE, larkTime, parseLarkJson, type LarkError, type LarkMessage, type LarkRun, type LarkState, LARK_CHAT } from "../chat.ts";
 
@@ -45,11 +46,12 @@ export const partyTitle = (name: string) => name.replaceAll(PARTY_MARK, "").trim
 export const PARTY_IDLE_MS = 7 * 86_400_000;
 /** In an --all group the loop guard counts the agent's sends in this rolling window. */
 export const ALL_WINDOW_MS = 3_600_000;
-const PENDING_MS = 5 * 60_000;
+export const PENDING_MS = 5 * 60_000;
 /** How long a quoted message that cannot be read holds up its group. */
 const QUOTE_MS = 3 * 60_000;
 /** Topics: how often they are looked at, how long a quiet one is still followed, and how many beyond the newest messages. */
-const TOPIC_MS = 30_000, TOPIC_LIVE_MS = 3 * 86_400_000, TOPICS = 5;
+export const TOPIC_MS = 30_000;
+const TOPIC_LIVE_MS = 3 * 86_400_000, TOPICS = 5;
 const KEEP = 2000;
 const PAUSED_POLL_MS = 60_000;
 const MAX_ATTEMPTS = 5;
@@ -119,7 +121,7 @@ export function setLimit(chat: string, limit: number | null, env: NodeJS.Process
 }
 
 /** What people said to each other in an --all group, kept until it is worth a wake. */
-interface Kept { message: LarkMessage; kind: WakeKind; /** Only a result, kept because the user wants that here (`party results`). */ held?: true; /** Its own words, when the topic stands before them. */ words?: string }
+export interface Kept { message: LarkMessage; kind: WakeKind; /** Only a result, kept because the user wants that here (`party results`). */ held?: true; /** Its own words, when the topic stands before them. */ words?: string }
 const KEPT = 30, KEPT_BYTES = 1500;
 
 export interface PartyState {
@@ -166,7 +168,7 @@ export interface PartyState {
    * and whether it concerns the user. */
   topics?: Record<string, { looked: number; threads: Record<string, { pos: number; at: number; ours: boolean }> }>;
   /** chat → the newest message addressed to the user that woke the session, until somebody answers or the session was reminded once. */
-  unanswered?: Record<string, { id: string; pos: number; at: number; owner: string; /** Who wrote it, and who else was @-mentioned in it. */ by?: string; others?: string[]; /** Words for the group were refused since. */ refused?: true }>;
+  unanswered?: Record<string, { id: string; pos: number; at: number; owner: string; /** Who wrote it, and who else was @-mentioned in it. */ by?: string; others?: string[]; /** The wake surely reached the session. */ sure?: true }>;
   /** chat → sending has stopped and the user was told. */
   stopped?: Record<string, true>;
   /** Asks the user answered 👍: a reply to one carries out their decision, so it may commit them. */
@@ -240,7 +242,7 @@ const byAgent = (m: LarkMessage, env: NodeJS.ProcessEnv): boolean => (m.sender?.
   unmark(m.content ?? "") !== (m.content ?? "") || readsAsAi(plainText(m), env);
 
 /** Agents answering each other: count the turns until a person writes. A bot that does not address us is just news. */
-function countTurn(m: LarkMessage, chat: string, addressed: boolean, env: NodeJS.ProcessEnv): void {
+export function countTurn(m: LarkMessage, chat: string, addressed: boolean, env: NodeJS.ProcessEnv): void {
   if (m.msg_type === "system" || m.deleted === true) return;
   const now = party(readState(env)), t = now.turns?.[chat];
   if (t === undefined && now.stopped?.[chat] === undefined) return;
@@ -505,8 +507,6 @@ export interface PartyPollDeps {
   digestMs?: number;
   /** The context of the session behind an address, when it can be told. */
   context?: (owner: string) => Context | null;
-  /** Since when the session behind an address has rested; null while it works, or when that cannot be told. */
-  rested?: (owner: string) => number | null;
   /** Whether the turn in which that session read this message is over, also when it works on something else since. */
   turnOver?: (owner: string, id: string) => boolean;
   /** Our own app id (lark-cli's appId): its messages never wake, even with --bots. */
@@ -731,7 +731,8 @@ function dropKept(env: NodeJS.ProcessEnv, chat: string, sent: { items: readonly 
 
 /** A session told to answer first may start working all the same, or have its few words refused and go on without them.
  * A minute after the wake, with no word and no reaction from the user's account, it is reminded: once, never again for that message.
- * Not when somebody else it was put to has answered, and not when the session ended its turn since: it read the message and chose silence (#128). */
+ * Only if the wake may not have arrived, or the session has been closed since: one that got it is not woken twice for it (#583).
+ * Not when somebody else it was put to has answered, and not when the session is seen to have read it (#128). */
 const STABLE = /-[0-9a-f]{8}$/i;
 const ANSWER_MS = 60_000, REMIND_UNTIL_MS = 10 * 60_000;
 async function remindOnce(deps: PartyPollDeps, member: PartyMember, listed: readonly LarkMessage[], self: string): Promise<void> {
@@ -750,7 +751,12 @@ async function remindOnce(deps: PartyPollDeps, member: PartyMember, listed: read
   if (others) { drop(); return; }
   const sending = party(state).pending[chat];
   if (now() - open.at < ANSWER_MS || (sending !== undefined && now() - sending < PENDING_MS)) return; // the answer is on its way
-  if (open.refused !== true && ((deps.rested?.(member.owner) ?? 0) > open.at || deps.turnOver?.(member.owner, open.id) === true)) { drop(); return; }
+  if (deps.turnOver?.(member.owner, open.id) === true) { drop(); return; }
+  if (open.sure === true) {
+    const at = deps.roster === undefined ? "here" : ownerIs(env, member.owner, await deps.roster([member.owner]), now());
+    if (at === "hold") return;
+    if (at === "here") { drop(); return; }
+  }
   try {
     const found = parseLarkJson(await deps.run(["im", "reactions", "list", "--as", "user", "--params", JSON.stringify({ message_id: open.id, page_size: 50 }), "--format", "json"]));
     if (!found.ok) return; // not known: look again next round
@@ -781,6 +787,7 @@ async function pollTopics(deps: PartyPollDeps, self: string, chat: string, repor
   const older = Object.entries(threads).filter(([id, t]) => !roots.has(id) && now() - t.at < TOPIC_LIVE_MS).sort((a, b) => b[1].at - a[1].at).slice(0, TOPICS).map(([id]) => id);
   for (const id of [...roots.keys(), ...older]) {
     const root = roots.get(id), known = threads[id];
+    if (topicOn(readState(env), chat, { thread: id, ids: [root?.message_id] })) continue; // it is with a session of its own
     let replies = root?.thread_replies ?? [];
     // The group's list shows only some replies of a long topic.
     if (root === undefined || root.thread_has_more === true || replies.length === 0 || replies.length >= 10) { const full = await list("+threads-messages-list", "--thread", id); if (full === null) continue; replies = full; }
@@ -838,7 +845,7 @@ function unsettled(deps: PartyPollDeps, chat: string, batch: ReadonlyArray<{ mes
 
 /** Without the messages the user or their agent has already answered or reacted to (#42). The reaction is looked up only when
  * the wake is late: a fresh one is delivered before anybody could have reacted. */
-async function stillOpen<T extends { message: LarkMessage; kind: WakeKind }>(deps: PartyPollDeps, batch: T[], listed: readonly LarkMessage[], self: string, chat: string): Promise<T[]> {
+export async function stillOpen<T extends { message: LarkMessage; kind: WakeKind }>(deps: PartyPollDeps, batch: T[], listed: readonly LarkMessage[], self: string, chat: string): Promise<T[]> {
   const state = readState(deps.env);
   const replied = new Set(listed.filter((m) => m.sender?.id === self && m.deleted !== true && m.reply_to).map((m) => String(m.reply_to)));
   const done = new Set(batch.map((x) => String(x.message.message_id)).filter((id) => replied.has(id) || state.handled.includes("answered:" + id) || state.handled.includes("reacted:" + id)));
@@ -936,11 +943,6 @@ export async function reactAs(run: LarkRun, id: string, emoji: string): Promise<
 const onlyAnswers = (m: LarkMessage, wait: Wait | undefined, now: number): boolean => wait !== undefined && now - wait.at < WAIT_MS &&
   (wait.of.length === 0 || (m.sender?.id !== undefined && wait.of.includes(m.sender.id))) && !asks(plainText(m)) && !TROUBLE.test(plainText(m));
 
-/** The words of the session for the group were refused: it has not chosen silence. */
-export function noteRefused(chat: string, env: NodeJS.ProcessEnv): void {
-  if (party(readState(env)).unanswered?.[chat] !== undefined) updateState(env, (state) => { const u = party(state).unanswered?.[chat]; if (u !== undefined) u.refused = true; });
-}
-
 /** Does this message in a chat that a session follows wait for an answer from the user's side? For one whose session is closed (oncall-absent.ts). */
 export function wantsAnswer(state: LarkState, chat: string, m: LarkMessage, self: string, direct: boolean): boolean {
   const p = party(state), member = p.members.find((x) => x.chat === chat);
@@ -966,18 +968,19 @@ async function withOrigins<T extends { message: LarkMessage }>(run: LarkRun, ite
 }
 
 /** Same rules as watches: in flight before the dm, only exit 1 / no spawn retried, never resent. */
-async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], member: PartyMember, report: PartyReport, standIn = true, kept = false, listed: readonly LarkMessage[] = []): Promise<"done" | "retry"> {
+export async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], member: PartyMember, report: PartyReport, standIn = true, kept = false, listed: readonly LarkMessage[] = [],
+  /** A topic that is with a session (topics.ts): `member` is whom to wake, `from` how far it was read before. */ topic?: { id: string; owner: string; from: number; pos: number; line: string }): Promise<"done" | "retry"> {
   const keyOf = (m: LarkMessage) => "p:" + String(m.message_id) + "@" + member.chat;
   // Already handed over: never again. Still in flight, also from a poller that was ended: read again until it is known what became of it.
   let waits = false;
   const taken = updateState(deps.env, (state) => {
-    if(party(state).members.find(m=>m.chat===member.chat)?.owner!==member.owner)return null;
+    if(topic!==undefined?state.things?.[topic.id]?.owner!==topic.owner||state.things[topic.id]?.topic?.over!==undefined:party(state).members.find(m=>m.chat===member.chat)?.owner!==member.owner)return null;
     // Paused by the user: these are theirs. They only wrote something: keep them until the session goes on.
     const why=heldBy(state,member.chat,deps.selfUser!,deps.now());
     if(why!==undefined)return why==="rest"?null:[];
     waits = all.some(({message:m}) => state.inflight.includes(keyOf(m)) && !state.handled.includes(keyOf(m)));
     const fresh = all.filter(({message:m}) => ![keyOf(m),String(m.message_id)].some(k=>state.handled.includes(k)||state.inflight.includes(k)));
-    if(fresh.length && covered(state,member.chat,deps.selfUser!,deps.now()) && !member.owner.includes("@") && !["agy","cursor"].includes(member.owner.toLowerCase())){
+    if(topic===undefined && fresh.length && covered(state,member.chat,deps.selfUser!,deps.now()) && !member.owner.includes("@") && !["agy","cursor"].includes(member.owner.toLowerCase())){
       const health=control(state)?.health[member.chat];
       if(!health||health.owner!==member.owner||deps.now()-health.at>90000||health.state==="unknown"||health.state==="checking")return null;
       if(health.state==="offline"){
@@ -1010,13 +1013,13 @@ async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], member: Part
   const gone = [...new Set(items.flatMap((x) => (typeof x.message.sender_gone === "string" ? [x.message.sender_gone] : [])))];
   // Nothing says that these are for this session, except that it follows the group.
   const open = items.filter((x) => x.message.sender_gone === undefined && !((x.message.reply_to ?? x.message.goes_on_from) && ownClaim(deps, member, (x.message.reply_to ?? x.message.goes_on_from)!)));
-  const near = open.length > 0 && deps.text.mayBe !== undefined ? await alsoHere(readState(deps.env), member.chat, member.owner, deps.now(), deps.roster) : [];
+  const near = topic === undefined && open.length > 0 && deps.text.mayBe !== undefined ? await alsoHere(readState(deps.env), member.chat, member.owner, deps.now(), deps.roster) : [];
   const tired = wornNow(party(readState(deps.env)).shapes?.[member.chat], member.chat, said);
   tells.push(...tired.tells);
   const writing = await conversationBrief({chat: member.chat, me: deps.selfUser, group: true,
     history: listed, current: items.at(-1)!.message}, deps.env);
   const voice = voiceOf(deps.env), silent = voiced(deps.text.silent, voice), short = deps.text.brief, line = voiceLine(deps.env, deps.text.lang === "zh"), own = habits(deps.env, { chat: member.chat }, deps.text.lang === "zh");
-  const text = { ...deps.text, ...(voice.asks || own ? { most: WAKE_BYTES } : {}), silent: deps.text.know !== undefined && !brief && knows(deps.env) ? silent + "\n" + deps.text.know : silent, ...(short !== undefined ? { brief: (...a: Parameters<typeof short>) => below(short(...a), line) } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [writing || undefined, keys.some((k) => readState(deps.env).twice?.includes(k)) ? repeatLine[deps.text.lang ?? "en"] : undefined, lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), duty.line, ...about.lines, ...called.lines, hinted, ...gone.map((x) => deps.text.senderGone?.(x)), near.length > 0 ? deps.text.mayBe?.(near, String(open.at(-1)!.message.message_id)) : undefined, named.length > 0 ? deps.text.words?.(named.join(", ")) : undefined, items.some((x) => onlyToAll(x.message, deps.selfUser)) ? deps.text.toAll : undefined, tired.worn !== null ? deps.text.worn?.(tired.worn) : undefined].filter(Boolean).join("\n") || undefined };
+  const text = { ...deps.text, ...(voice.asks || own ? { most: WAKE_BYTES } : {}), silent: deps.text.know !== undefined && !brief && knows(deps.env) ? silent + "\n" + deps.text.know : silent, ...(short !== undefined ? { brief: (...a: Parameters<typeof short>) => below(short(...a), line) } : {}), ...(said.includes("person") && deps.text.personAgain !== undefined ? { person: deps.text.personAgain } : {}), duties: [topic?.line, writing || undefined, keys.some((k) => readState(deps.env).twice?.includes(k)) ? repeatLine[deps.text.lang ?? "en"] : undefined, lateLine(items.map((x) => larkTime(x.message.create_time)), deps.now(), deps.text.lang ?? "en"), duty.line, ...about.lines, ...called.lines, hinted, ...gone.map((x) => deps.text.senderGone?.(x)), near.length > 0 ? deps.text.mayBe?.(near, String(open.at(-1)!.message.message_id)) : undefined, named.length > 0 ? deps.text.words?.(named.join(", ")) : undefined, items.some((x) => onlyToAll(x.message, deps.selfUser)) ? deps.text.toAll : undefined, tired.worn !== null ? deps.text.worn?.(tired.worn) : undefined].filter(Boolean).join("\n") || undefined };
   // What people said to each other waited for minutes already: it need not interrupt a session at work either.
   const note = withHabits(own, (habits) => partyBatchNote(items, { ...member, label }, { ...text, habits }, brief, people, kept && items.every((x) => x.kind === "message")));
   // A long batch leaves older messages out of the note, never the last.
@@ -1034,12 +1037,19 @@ async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], member: Part
     for (const k of keys) delete state.attempts[k];
     repeated(state, keys);
     state.handled.push(...keys,...items.map(x=>String(x.message.message_id)));
+    const sure = (code === 0 || code === "deferred") && state.parked[member.owner] === undefined ? { sure: true as const } : {}, t = topic === undefined ? undefined : state.things?.[topic.id];
+    if (t?.topic !== undefined) {
+      const was = t.topic.open?.to === member.owner ? t.topic.open : undefined;
+      t.at = deps.now();
+      t.topic.open = { ids: [...(was?.ids ?? []), ...items.map((x) => String(x.message.message_id))].slice(-50), from: was?.from ?? topic!.from, pos: topic!.pos, at: deps.now(), to: member.owner, ...(was === undefined || was.sure === true ? sure : {}) };
+      if (code === 0 && !party(state).members.some((x) => x.chat === member.chat)) noteTold(state, member.owner, tells, context, deps.now());
+    }
     if (!retry) { const m = party(state).members.find((x) => x.chat === member.chat); if (m !== undefined) {
       m.active = deps.now();
       if (items.some((x) => x.kind !== "message")) noteGiven(state, m.chat, member.owner, keys.at(-1)!, deps.now());
       const wait = party(state).waits?.[member.chat];
       const last = items.filter((x) => x.kind !== "message" && x.held !== true && x.message.goes_on_from === undefined && !onlyToAll(x.message, deps.selfUser) && !byAgent(x.message, deps.env) && !(x.kind === "reply" && onlyAnswers(x.message, wait, deps.now()))).at(-1)?.message, pos = last === undefined ? null : num(last.message_position);
-      if (standIn && last !== undefined && pos !== null) { const p = party(state); p.unanswered = { ...p.unanswered, [m.chat]: { id: String(last.message_id), pos, at: deps.now(), owner: m.owner, by: last.sender?.id, others: mentionsOf(last).flatMap((x) => (x.id?.startsWith("ou_") && x.id !== deps.selfUser ? [x.id] : [])) } }; }
+      if (standIn && last !== undefined && pos !== null) { const p = party(state); p.unanswered = { ...p.unanswered, [m.chat]: { id: String(last.message_id), pos, at: deps.now(), owner: m.owner, ...sure, by: last.sender?.id, others: mentionsOf(last).flatMap((x) => (x.id?.startsWith("ou_") && x.id !== deps.selfUser ? [x.id] : [])) } }; }
       // Only a wake that surely arrived has told the rules.
       if (code === 0) noteTold(state, member.owner, tells, context, deps.now());
     } }
@@ -1184,6 +1194,12 @@ export function resumeParty(chat: string, env: NodeJS.ProcessEnv): void {
  * while the user stays quiet (#5). A short-lived party counts "in a row until the user speaks". */
 export const hourlyGuard = (member: PartyMember | undefined): boolean => member?.all === true || member?.keep === true;
 
+/** The group as those who write there have it. Where no session follows it but some have topics: a standing group. */
+export function groupFor(state: LarkState, chat: string): PartyMember | undefined {
+  const t = topicsOn(state, chat)[0];
+  return party(state).members.find((m) => m.chat === chat) ?? (t && { chat, owner: t.owner, joined: t.since, active: t.at, tenant: t.topic.tenant, keep: true, ...(t.topic.group !== undefined ? { title: t.topic.group } : {}) });
+}
+
 /** Sends counted against the loop guard now (an hourly group counts only the last hour). */
 export function sendCount(p: PartyState, member: PartyMember, now = Date.now()): number {
   return hourlyGuard(member) ? (p.times[member.chat] ?? []).filter((t) => now - t < ALL_WINDOW_MS).length : p.sends[member.chat] ?? 0;
@@ -1211,8 +1227,7 @@ export function firstStop(chat: string, env: NodeJS.ProcessEnv): boolean {
  * in a short-lived party at LOOP_LIMIT in a row. A trusted group has no limit. */
 export function beginSend(chat: string, env: NodeJS.ProcessEnv, now = Date.now()): SendBudget {
   return updateState(env, (state): SendBudget => {
-    const p = party(state);
-    const member = p.members.find((m) => m.chat === chat);
+    const member = groupFor(state, chat), p = party(state); // in this order: party() puts a new object there
     if (member?.trusted !== undefined) {
       p.sends[chat] = (p.sends[chat] ?? 0) + 1;
       p.pending[chat] = now;

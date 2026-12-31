@@ -15,6 +15,7 @@ const en = {
     "       shikigami lark cover <open_id> [--for 15m] [--external <name>] [--reply-to <om_id>]\n" +
     "       shikigami lark watch <om_id> [--to <address>] [--for <dur>] [--as user] [--wide] [--once] | watch --from <closed session> [--to <address>] | unwatch <om_id|oc_chat> | list [<om_id|oc_chat|address>] [--json]\n" +
     "       shikigami lark handoff <open_id|oc_chat> --to <address> | --spawn [--brief <file>]\n" +
+    "       shikigami lark topic open <oc_chat> [<om_id>] --to <address> | --spawn [-- '…'] | done|stuck|ask|note <om_id> -- '…' | list\n" +
     "       shikigami lark pass <om_id> --to <address> [--note <text>]\n" +
     "       shikigami lark recall <om_id>\n" +
     "       shikigami lark desk open <oc_chat> [--project <dir>] [--all] [--mode <mode>] [--brief <file>] [--dry-run] | auto <oc_chat> on|off\n" +
@@ -44,6 +45,7 @@ const en = {
   notWatched: (id: string) => "shikigami lark: " + id + " was not being watched",
   none: "shikigami lark: no watched messages",
   nobody: (what: string) => "shikigami lark: nobody watches " + what,
+  oncallHost: "On-call has this chat and answers what belongs to no session",
   statusWatches: (n: number, chats: number) => "shikigami lark: " + n + " watched message(s) in " + chats + " chat(s). All of them: shikigami lark list",
   statusGroups: (n: number) => "shikigami lark: " + n + " group(s) followed. All of them: shikigami lark party list",
   wrote: (name: string, chat: string) => "[lark] " + name + " wrote something new in your user's direct chat with them, quoting nothing (chat " + chat + "):",
@@ -109,6 +111,7 @@ const zh: typeof en = {
     "      shikigami lark cover <open_id> [--for 15m] [--external <名字>] [--reply-to <om_id>]\n" +
     "      shikigami lark watch <om_id> [--to <地址>] [--for <时长>] [--as user] [--wide] [--once] | watch --from <关掉的会话> [--to <地址>] | unwatch <om_id|oc_chat> | list [<om_id|oc_chat|地址>] [--json]\n" +
     "      shikigami lark handoff <open_id|oc_chat> --to <地址> | --spawn [--brief <文件>]\n" +
+    "      shikigami lark topic open <oc_chat> [<om_id>] --to <地址> | --spawn [-- '…'] | done|stuck|ask|note <om_id> -- '…' | list\n" +
     "      shikigami lark pass <om_id> --to <地址> [--note <说明>]\n" +
     "      shikigami lark recall <om_id>\n" +
     "      shikigami lark desk open <oc_chat> [--project <目录>] [--all] [--mode <mode>] [--brief <文件>] [--dry-run] | auto <oc_chat> on|off\n" +
@@ -138,6 +141,7 @@ const zh: typeof en = {
   notWatched: (id) => "shikigami lark: " + id + " 本来就没在盯",
   none: "shikigami lark: 没有在盯的消息",
   nobody: (what) => "shikigami lark: 没人在盯 " + what,
+  oncallHost: "这个聊天由值班接待：不归哪个会话的消息，值班来回",
   statusWatches: (n, chats) => "shikigami lark: 在盯 " + n + " 条消息，" + chats + " 个聊天。明细：shikigami lark list",
   statusGroups: (n) => "shikigami lark: 在跟 " + n + " 个群。明细：shikigami lark party list",
   wrote: (name, chat) => "[飞书] " + name + " 在这个私聊里发了新消息，没有引用（会话 " + chat + "）：",
@@ -234,6 +238,7 @@ const ja: typeof en = {
     "        shikigami lark cover <open_id> [--for 15m] [--external <名前>] [--reply-to <om_id>]\n" +
     "        shikigami lark watch <om_id> [--to <アドレス>] [--for <期間>] [--as user] [--wide] [--once] | watch --from <閉じたセッション> [--to <アドレス>] | unwatch <om_id|oc_chat> | list [<om_id|oc_chat|アドレス>] [--json]\n" +
     "        shikigami lark handoff <open_id|oc_chat> --to <アドレス> | --spawn [--brief <ファイル>]\n" +
+    "        shikigami lark topic open <oc_chat> [<om_id>] --to <アドレス> | --spawn [-- '…'] | done|stuck|ask|note <om_id> -- '…' | list\n" +
     "        shikigami lark pass <om_id> --to <アドレス> [--note <説明>]\n" +
     "        shikigami lark recall <om_id>\n" +
     "        shikigami lark desk open <oc_chat> [--project <ディレクトリ>] [--all] [--mode <mode>] [--brief <ファイル>] [--dry-run] | auto <oc_chat> on|off\n" +
@@ -285,6 +290,7 @@ const es: typeof en = {
     "     shikigami lark cover <open_id> [--for 15m] [--external <nombre>] [--reply-to <om_id>]\n" +
     "     shikigami lark watch <om_id> [--to <dirección>] [--for <duración>] [--as user] [--wide] [--once] | watch --from <sesión cerrada> [--to <dirección>] | unwatch <om_id|oc_chat> | list [<om_id|oc_chat|dirección>] [--json]\n" +
     "     shikigami lark handoff <open_id|oc_chat> --to <dirección> | --spawn [--brief <archivo>]\n" +
+    "     shikigami lark topic open <oc_chat> [<om_id>] --to <dirección> | --spawn [-- '…'] | done|stuck|ask|note <om_id> -- '…' | list\n" +
     "     shikigami lark pass <om_id> --to <dirección> [--note <texto>]\n" +
     "     shikigami lark recall <om_id>\n" +
     "     shikigami lark desk open <oc_chat> [--project <directorio>] [--all] [--mode <mode>] [--brief <archivo>] [--dry-run] | auto <oc_chat> on|off\n" +

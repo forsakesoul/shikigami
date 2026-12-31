@@ -179,7 +179,14 @@ type Reading struct {
 	Of          string
 	Minutes     int // about so long still; 0 is not known
 	Known       int // about so many people something is known
-	Last        time.Time
+	Shown       int // while the chats are counted: so many people are here already
+	// Now is whose chat the AI reads, or which group.
+	Now string
+	// Since is the day of the oldest message there is, like 2026-09-06.
+	Since string
+	More  int // so many more could be read about, once the user agrees
+	Asks  int // today's are used up, and so many can be added
+	Last  time.Time
 }
 
 // Doubt asks whether the one with the Key reports to the Boss. Split: it was

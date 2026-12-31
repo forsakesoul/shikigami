@@ -43,15 +43,58 @@ func (m *Model) replied(p desk.Outcome, shut func() bool, press func(do desk.Ver
 		boxed(func() {
 			ui.Row().Style(row).Children(func() {
 				m.oneOf(x, is)
-				if p.State == "open" {
+				if p.Session && !onPhone {
+					button(t.OpenIt, nil, plain, func() { m.Do(desk.Action{Do: desk.OpenSession, ID: x.ID, App: x.App, Name: x.Name}) }).Label(t.OpenIt + " " + x.Name).Style(s.NoShrink(true))
+				}
+				if p.State == "open" && p.Job == "" {
 					button(t.CoverIt, nil, plain, func() { press(desk.SayYes, "") }).Label(t.CoverIt + " " + x.Name).Style(s.NoShrink(true)).Disabled(shut)
 				}
 			})
+			if p.Job != "" {
+				ui.Column().Style(s.Padding(0, 16, 14), s.Gap(6)).Children(func() {
+					ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
+						do := t.NewSession
+						if p.Session {
+							do = t.GiveIt
+						}
+						button(do, nil, primary, func() { press(desk.SayWork, "") }).Label(do + " " + x.Name).Disabled(shut)
+						if p.State == "open" {
+							button(t.CoverIt, nil, plain, func() { press(desk.SayYes, "") }).Label(t.CoverIt + " " + x.Name).Disabled(shut)
+						}
+					})
+					ui.Text(t.Reads[p.Reads]).Style(small)
+				})
+			}
 		})
+		aside(p.Open == "done", t.Opened)
+		aside(p.Open == "no", t.NotOpened)
 		aside(!p.Until.IsZero(), m.T.YoursUntil(p.Until))
 		aside(p.Paused, t.WhilePaused)
 		aside(p.Trial, t.Trial)
 		aside(len(p.Silent) > 0, t.Silent(m.appNames(p.Silent)))
+	case "work":
+		title := t.OfSession(p.By)
+		if p.By == "" && len(p.Things) > 0 {
+			title = p.Things[0].Name
+		}
+		icon, look := icons.SquareTerminal, toneQuiet
+		switch p.Is {
+		case "done":
+			icon, look = icons.Check, toneGood
+		case "needs", "closed":
+			icon, look = icons.CircleAlert, toneWait
+		}
+		sub := t.Job[p.Is]
+		if p.Text != "" {
+			sub = dotted(sub, p.Text)
+		}
+		var open func()
+		if p.Ref != "" && !onPhone {
+			open = func() {
+				button(t.OpenIt, nil, plain, func() { m.Do(desk.Action{Do: desk.Open, ID: p.Ref, Name: p.By}) }).Label(t.OpenIt + " " + p.By).Style(s.NoShrink(true))
+			}
+		}
+		m.oneThing(icon, look, title, sub, open)
 	case "app":
 		switch p.Is {
 		case "unlinked":

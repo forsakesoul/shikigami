@@ -20,7 +20,7 @@ import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
 const ME = "wxid_me0001", LIN = "wxid_lin001", GROUP = "123456@chatroom";
-const before = process.env.OCS_HOME, checker = process.env.OCS_STOP_SLOP;
+const before = process.env.OCS_HOME, house = process.env.HOME, checker = process.env.OCS_STOP_SLOP;
 let busy = 0;
 let calls: string[][], history: object[], account: string, resolved: string | undefined, sendResult: { code: number | null; stdout: string };
 let desk: Desk, wechat: WechatDesk;
@@ -29,6 +29,8 @@ const lines = (view: { text: string }) => view.text.split("\n");
 
 beforeEach(() => {
   process.env.OCS_HOME = tempDir("oncall-wechat-ocs-");
+  // WeChat on this computer may be closed for maintenance just now.
+  process.env.HOME = tempDir("oncall-wechat-home-");
   // The style check for Chinese is not installed everywhere, and without it no Chinese goes out.
   const slop = process.env.OCS_STOP_SLOP = join(tempDir("slop-"), "slop");
   writeFileSync(slop, '#!/bin/sh\necho \'{"meta":{"mode":"chat"},"items":[{"id":"IM3","flagged":false}]}\'\n'); chmodSync(slop, 0o755);
@@ -50,7 +52,7 @@ beforeEach(() => {
   wechat = new WechatDesk(new WechatApi("wechat-use", run, (chat) => ({ expected_account: account, resolved_wxid: resolved ?? chat }), 1), tempDir("oncall-wechat-"));
   desk.others.push(wechat);
 });
-afterEach(() => { desk.db.close(); wechat.db.close(); if (checker === undefined) delete process.env.OCS_STOP_SLOP; else process.env.OCS_STOP_SLOP = checker; if (before === undefined) delete process.env.OCS_HOME; else process.env.OCS_HOME = before; });
+afterEach(() => { desk.db.close(); wechat.db.close(); if (house === undefined) delete process.env.HOME; else process.env.HOME = house; if (checker === undefined) delete process.env.OCS_STOP_SLOP; else process.env.OCS_STOP_SLOP = checker; if (before === undefined) delete process.env.OCS_HOME; else process.env.OCS_HOME = before; });
 
 test("WeChat starts on standby, covers named chats only, and starts over with another account", async () => {
   await wechat.round(desk);
@@ -111,6 +113,26 @@ test("another WeChat account is noticed before anything it shows is used, also w
     setSystemTime(start + 35_000); await d.round(desk);
     expect(d.plan()).toMatchObject({ owner: ME });
   } finally { setSystemTime(); d.db.close(); }
+});
+
+test("what is read for learning lets on-call go first, and on-call never waits for it", async () => {
+  const began: string[] = [], end = new Map<string, () => void>();
+  const api = new WechatApi("wechat-use", (args) => { began.push(args[1]!); return new Promise((done) => end.set(args[1]!, () => done({ code: 0, stdout: "[]", stderr: "" }))); }, (chat) => ({ expected_account: ME, resolved_wxid: chat }), 1);
+  api.owner = ME;
+  let writing = true;
+  const answer = api.past("wxid_first1", 5), learn = api.aside(() => api.past("wxid_later1", 5), () => writing);
+  await Bun.sleep(150);
+  expect(began).toEqual(["wxid_first1"]);
+  end.get("wxid_first1")!(); await answer;
+  await Bun.sleep(150);
+  expect(began).toHaveLength(1); // a draft is being written
+  writing = false;
+  await Bun.sleep(150);
+  expect(began).toEqual(["wxid_first1", "wxid_later1"]);
+  const next = api.past("wxid_next01", 5);
+  await Bun.sleep(1);
+  expect(began).toContain("wxid_next01");
+  end.get("wxid_next01")!(); end.get("wxid_later1")!(); await Promise.all([next, learn]);
 });
 
 test("pictures are asked for by id; an older wechat-use has none", async () => {

@@ -62,6 +62,8 @@ const (
 	ReasonOpen    Reason = "open"    // not answered, and they may wait
 	ReasonLook    Reason = "look"    // the user was said to be on it
 	ReasonTag     Reason = "tag"     // a tag says that the user looks first
+	ReasonRequest Reason = "request" // they ask the user to decide something
+	ReasonShown   Reason = "shown"   // written, and goes out once the user presses Send
 	ReasonQuota   Reason = "quota"   // Codex: the allowance is used up
 	ReasonModel   Reason = "model"   // Codex: this account may not use the model
 	ReasonSignIn  Reason = "signin"  // Codex is not signed in
@@ -123,6 +125,45 @@ type Chat struct {
 	Giving *Giving
 	// Fixed: only one session can have it, the one that follows it.
 	Fixed bool
+	// Ending is what became of the last message there, nil where nobody knows.
+	Ending *Ending
+}
+
+// EndKind is what was done about a message.
+type EndKind string
+
+const (
+	EndWrite   EndKind = "write"   // a reply was begun
+	EndAgain   EndKind = "again"   // the chat went on, so once more
+	EndLater   EndKind = "later"   // the app refuses it for now
+	EndSent    EndKind = "sent"    // answered
+	EndQuiet   EndKind = "quiet"   // no answer needed
+	EndYou     EndKind = "you"     // it waits for the user
+	EndTrouble EndKind = "trouble" // it could not
+	EndYours   EndKind = "yours"   // the user wrote there themselves
+	StepSaid   EndKind = "said"    // in a Trace: a message
+	StepLost   EndKind = "lost"    // in a Trace: one that cannot be read now
+)
+
+// Ending is what became of the last message of a chat. Text is the reason of
+// the AI. A phone gets neither that nor Why.
+type Ending struct {
+	Is   EndKind
+	Why  Reason
+	Text string
+	At   time.Time
+}
+
+// Trace is one step of how a message was dealt with. Text is read from the
+// chat when it is asked for, and Type tells what a message without any is.
+type Trace struct {
+	Is   EndKind
+	From string
+	Mine bool
+	Text string
+	Type string
+	Why  Reason
+	At   time.Time
 }
 
 // OnCall is the service itself, where a chat has no session.
@@ -465,6 +506,20 @@ type Late struct {
 	Can         bool
 }
 
+// Sample is a message somebody wrote to the user, or a made-up one, and the
+// draft for it that is shown and never sent.
+type Sample struct {
+	Name, Text string
+	App        App
+	At         time.Time
+	Made       bool // nobody wrote it
+	// State is look, ready, reading, writing or draft.
+	State      string
+	Slow       bool // reading or writing takes longer than usual
+	Draft, Why string
+	Trouble    string // nothing was written: ai or stopped
+}
+
 // Connection is a chat app and where it stands: ready, missing (its program is
 // not installed), unfit (it does not run on that computer), signin, approval
 // (somebody else has to allow it), unclear, or trouble (connected, but it
@@ -504,6 +559,9 @@ type Snapshot struct {
 	// First is the step of the first use that the user is at: extras, app, ai,
 	// chats or done. Empty for everybody who did not start in this app.
 	First string
+	// Try is the message that a first draft can be written for, at the last of
+	// those steps. Nil for a shikigami that cannot.
+	Try *Sample
 
 	// Crew are the sessions that chats can go to, nil where shikigami is too old
 	// to say.
@@ -647,13 +705,18 @@ type Outcome struct {
 	Day, Ref  string   // today, yesterday or week, and the report to open
 	Of        []string // of several things in one sentence, the user's words for those that this answers
 	Page      string   // where the app does what the assistant cannot
+	// Of a chat: Session is that one can be shown, and Job that a session can be
+	// opened to do what was asked, which then reads what Reads says, group or
+	// person. Open is want, done or no, where its session was asked for.
+	Session          bool
+	Job, Reads, Open string
 }
 
 // Cards are the kinds of an Outcome that this app can show. It says so in its
 // greeting, so that a newer service answers with none that it would not know.
 var Cards = []string{
 	"waiting", "covered", "did", "ask", "pick", "nobody", "already", "failed", "unclear", "page", "later",
-	"state", "app", "person", "day", "due", "matter", "help", "which", "missing",
+	"state", "app", "person", "day", "due", "matter", "help", "which", "missing", "work",
 }
 
 // Row is a line of an answer. Kind and Ref are what it is from: a matter, date,
@@ -813,6 +876,8 @@ const (
 	WriteFor Verb = "wt-write"
 	SendIt   Verb = "wt-send"
 	UndoIt   Verb = "wt-undo"
+	// NeedsOne has a draft written where on-call saw no need to answer.
+	NeedsOne Verb = "wt-need"
 
 	// Say tells the assistant Text, under an ID that the app makes up: the same
 	// one twice is done once. The others press a button of what it showed, with
@@ -823,6 +888,7 @@ const (
 	SayNo    Verb = "tk-no"
 	SayUndo  Verb = "tk-undo"
 	SayAgain Verb = "tk-again" // look once more where an app did not answer
+	SayWork  Verb = "tk-work"  // a session does it, and may read that chat for it
 
 	AddTag   Verb = "tag"
 	SetRule  Verb = "rule"
@@ -837,6 +903,10 @@ const (
 	LearnAll  Verb = "all-learn"
 	StopAll   Verb = "all-stop"
 	ForgetAll Verb = "all-forget"
+	// LearnAgain counts the chats of an app again, LearnMore reads about more
+	// people today than usual.
+	LearnAgain Verb = "all-again"
+	LearnMore  Verb = "all-more"
 
 	// Text is the address of the session, OnCall, or NewHand.
 	GiveChat  Verb = "mv-host"
@@ -856,6 +926,10 @@ const (
 	WeChatSeen Verb = "wx-seen"
 	// LateSeen says that the user read that shikigami is behind.
 	LateSeen Verb = "up-seen"
+	// TryOne has a first draft written that is only shown, TryNext one for
+	// another message.
+	TryOne  Verb = "tr-one"
+	TryNext Verb = "tr-next"
 	// ConfirmFolder opens the tab in which Claude Code asks for it.
 	ConfirmFolder Verb = "tr-open"
 	// Tick finishes what is on the board.
@@ -943,6 +1017,9 @@ type Service interface {
 	// Said are the last messages of chats, on this Mac only. One that is left out
 	// is still being read.
 	Said(ctx context.Context, of []Chat) ([]LastWord, error)
+	// Steps is how the last message of a chat was dealt with, the first step
+	// first; empty where nothing is known of it.
+	Steps(ctx context.Context, c Chat) ([]Trace, error)
 	// Confirm is the user's yes to a question. It fails once the question
 	// expired or something else changed meanwhile.
 	Confirm(ctx context.Context, id string) error

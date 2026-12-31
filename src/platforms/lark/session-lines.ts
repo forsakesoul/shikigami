@@ -29,10 +29,11 @@ function tables(db: Database): void {
 export function forgetLines(db: Database): void { tables(db); db.run("delete from sent_files"); db.run("delete from sent_lines"); }
 
 export interface Pace { /** How long one call may take. */ ms: number; busy: () => boolean; rest: (ms: number) => Promise<unknown> }
-const SLOW: Pace = { ms: 60_000, busy, rest: Bun.sleep };
+const PACE_MS = 60_000, slow = (ms: number): Pace => ({ ms, busy, rest: Bun.sleep });
 /** Reads on in the transcripts that were written to since then. True: all of it is read. */
-export async function catchUp(db: Database, since: number, at = roots(), pace = SLOW): Promise<boolean> {
+export async function catchUp(db: Database, since: number, at = roots(), how: Pace | number = PACE_MS): Promise<boolean> {
   tables(db);
+  const pace = typeof how === "number" ? slow(how) : how;
   const had = new Map((db.query("select * from sent_files where path!=''").all() as { path: string; ino: number; size: number; done: number }[]).map((r) => [r.path, r])), begun = Date.now(), due: { path: string; ino: number; size: number; done: number }[] = [], here = new Set<string>();
   let begin = begun, whole = true;
   for (const dir of [join(at.claude, "projects"), join(at.codex, "sessions")]) {

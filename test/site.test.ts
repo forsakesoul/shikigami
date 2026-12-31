@@ -1,6 +1,7 @@
 // The bare address of the website is Chinese. Others are sent to their own language or English, crawlers are not, and a choice stays.
 import { expect, test } from "bun:test";
-import site, { wanted } from "../site/worker.ts";
+import { helpEn, helpEs, helpJa, helpKo, helpZh } from "../site/help.ts";
+import site, { mac, wanted } from "../site/worker.ts";
 
 const ask = async (path: string, headers: Record<string, string>) => {
   const r = await site.fetch(new Request("https://site.test" + path, { headers, redirect: "manual" }), { ASSETS: { fetch: async () => new Response("page", { headers: { ETag: "x" } }) } });
@@ -27,4 +28,20 @@ test("only the bare address moves, and never back from a click", async () => {
   expect(await ask("/", { "Accept-Language": "zh-CN", Cookie: "lang=en" })).toEqual([302, "/en/", true]);
   expect(await ask("/", { "Accept-Language": "en-US", Referer: "https://site.test/en/" })).toEqual([200, null, true]);
   expect(await ask("/", { "Accept-Language": "en-US", Referer: "https://search.test/" })).toEqual([302, "/en/", true]);
+});
+
+test("the button for a Mac leads to the newest app, or to the list", async () => {
+  const list = "https://github.com/leeguooooo/shikigami/releases?q=app-v";
+  expect(await mac(async () => new Response('cask "shikigami-app" do\n  version "0.35.0"\n'))).toBe("https://github.com/leeguooooo/shikigami/releases/download/app-v0.35.0/shikigami-0.35.0.dmg");
+  expect(await mac(async () => new Response('version "0.35.0"', { status: 404 }))).toBe(list);
+  expect(await mac(async () => new Response('version "../x"'))).toBe(list);
+  expect(await mac(async () => { throw new Error("offline"); })).toBe(list);
+});
+
+test("the help page says the same in every language", () => {
+  const codes = (s: string) => [...s.matchAll(/<code>(.*?)<\/code>/g)].map((m) => m[1]);
+  for (const h of [helpZh, helpEn, helpJa, helpEs, helpKo]) {
+    expect(h.items).toHaveLength(10);
+    expect(h.items.map((x) => codes(x.join()))).toEqual(helpZh.items.map((x) => codes(x.join())));
+  }
 });

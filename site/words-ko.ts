@@ -11,6 +11,7 @@ export const ko: typeof zh = {
   h1: "자리를 비워도<br>대신 답합니다", lead: "시키가미(Shikigami)는 내 계정으로 대신 답장하는 AI 비서입니다. 하던 일을 이어 가고, 결정이 필요할 때만 물어봅니다. Slack, Telegram, WhatsApp, DingTalk는 시험판이고 Lark와 WeChat에서도 됩니다.",
   whileH: "회의하던 한 시간 동안", whileNote: "예시",
   whiles: [["Alex: 로그인이 왜 500이죠?", "되물어 보니 환경을 잘못 골랐습니다", "답장함"], ["Nora: 토큰 유효 시간을 30분으로 바꿨어요", "코드도 맞춰 고쳤고 테스트도 통과했습니다", "완료"], ["새 버전을 운영에 배포하려고 합니다", "영향과 되돌리는 방법을 적어 두었습니다", "결정 대기"]],
+  mac: "Mac용 다운로드", macNote: "macOS 13 이상, 무료. 열고 Start를 누르세요", macOr: "터미널에서 실행해도 됩니다",
   copy: "복사", copied: "복사됨", installCta: "설치 방법", foxLabel: "종이 여우 다시 접기",
   preview: "개발 프리뷰, MIT 라이선스. 답장하려면 잠들지 않는 컴퓨터가 필요합니다. Mac에서 가장 많은 기능을 쓸 수 있고 Linux와 Windows는 시험판입니다. 앱 화면은 아직 영어입니다.",
 

@@ -72,7 +72,7 @@ var verbs = map[string]bool{
 	"dd-done": true, "dd-open": true, "leave-end": true, "wt-drop": true, "wt-write": true, "wt-send": true, "wt-undo": true,
 	"mv-host": true, "mv-thing": true, "mv-now": true, "mv-no": true, // which session answers where
 	"de-pick": true, "de-say": true, "de-drop": true,
-	"tk-say": true, "tk-pick": true, "tk-yes": true, "tk-no": true, "tk-undo": true, "tk-again": true,
+	"tk-say": true, "tk-pick": true, "tk-yes": true, "tk-no": true, "tk-undo": true, "tk-again": true, "tk-work": true,
 }
 
 // shift is a step of moving on-call between Macs of the user, written anew, or

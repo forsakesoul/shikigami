@@ -43,7 +43,7 @@ type Progress struct {
 	Queue, Reading    string
 	Read              func(things int) string
 	Find              func(app, name string) string
-	Matter            func(name string) string
+	Matter, Give      func(name string) string
 	Help, Unfinished  string
 	Took, SoFar, Secs func(seconds int) string
 }
@@ -65,7 +65,7 @@ var assistZh = Assist{
 	AllIn: map[desk.App]string{desk.Lark: "整个飞书都在接管", desk.WeChat: "微信私聊都在接管"}, CoveredN: oneOrMany("正在接管 1 个对话", "正在接管 %d 个对话"), More: oneOrMany("还有 1 个", "还有 %d 个"),
 	Old: named("连不上 Mac，这是%s的内容。现在说的话发不过去，什么都不会改。"), On: named("在「%s」上"), Answers: answersZh,
 	Newer: "更新 App 以后能看到这个回答", OnPage: named("在「%s」页里做"), InApp: named("要去%s里做"), ToApp: named("打开%s"),
-	Progress: Progress{Queue: "等前面的先做完", Reading: "正在听懂", Read: oneOrMany("听懂了", "听懂了，有 %d 件事"), Find: two("在%s里找「%s」"), Matter: named("在查「%s」"), Help: "在翻说明", Unfinished: "没查完", Took: secondsOf("用了 %d 秒"), SoFar: secondsOf("已用 %d 秒"), Secs: secondsOf("%d 秒")},
+	Progress: Progress{Queue: "等前面的先做完", Reading: "正在听懂", Read: oneOrMany("听懂了", "听懂了，有 %d 件事"), Find: two("在%s里找「%s」"), Matter: named("在查「%s」"), Give: named("正在交给跟「%s」的会话"), Help: "在翻说明", Unfinished: "没查完", Took: secondsOf("用了 %d 秒"), SoFar: secondsOf("已用 %d 秒"), Secs: secondsOf("%d 秒")},
 }
 
 var assistEn = Assist{
@@ -81,7 +81,7 @@ var assistEn = Assist{
 	AllIn: map[desk.App]string{desk.Lark: "All of Lark is covered", desk.WeChat: "All direct chats in WeChat are covered"}, CoveredN: oneOrMany("Covering 1 chat", "Covering %d chats"), More: oneOrMany("1 more", "%d more"),
 	Old: named("The Mac cannot be reached. This is from %s. Nothing you say now gets there, and nothing changes."), On: named("On “%s”"), Answers: answersEn,
 	Newer: "Update the app to see this answer", OnPage: named("It is done on the page “%s”"), InApp: named("It is done in %s"), ToApp: named("Open %s"),
-	Progress: Progress{Queue: "Waiting for what came first", Reading: "Working out what you mean", Read: oneOrMany("Understood", "Understood: %d things"), Find: two("Looking in %s for “%s”"), Matter: named("Looking up “%s”"), Help: "Looking in the manual", Unfinished: "not finished", Took: secondsOf("Took %d s"), SoFar: secondsOf("%d s so far"), Secs: secondsOf("%d s")},
+	Progress: Progress{Queue: "Waiting for what came first", Reading: "Working out what you mean", Read: oneOrMany("Understood", "Understood: %d things"), Find: two("Looking in %s for “%s”"), Matter: named("Looking up “%s”"), Give: named("Handing it to the session of “%s”"), Help: "Looking in the manual", Unfinished: "not finished", Took: secondsOf("Took %d s"), SoFar: secondsOf("%d s so far"), Secs: secondsOf("%d s")},
 }
 
 var assistJa = Assist{
@@ -97,7 +97,7 @@ var assistJa = Assist{
 	AllIn: map[desk.App]string{desk.Lark: "Lark 全体に対応しています", desk.WeChat: "WeChat の個人チャットすべてに対応しています"}, CoveredN: oneOrMany("1 件のチャットに対応中", "%d 件のチャットに対応中"), More: oneOrMany("ほか 1 件", "ほか %d 件"),
 	Old: named("Mac につながりません。%sの内容です。今は送れず、何も変わりません。"), On: named("対象：「%s」"), Answers: answersJa,
 	Newer: "アプリを更新すると、この答えが見られます", OnPage: named("「%s」のページで行います"), InApp: named("%s で行います"), ToApp: named("%s を開く"),
-	Progress: Progress{Queue: "先の依頼が終わるのを待っています", Reading: "内容を読み取っています", Read: oneOrMany("分かりました", "分かりました。%d 件あります"), Find: two("%s で「%s」を探しています"), Matter: named("「%s」を調べています"), Help: "説明書を調べています", Unfinished: "終わりませんでした", Took: secondsOf("%d 秒かかりました"), SoFar: secondsOf("%d 秒経過"), Secs: secondsOf("%d 秒間")},
+	Progress: Progress{Queue: "先の依頼が終わるのを待っています", Reading: "内容を読み取っています", Read: oneOrMany("分かりました", "分かりました。%d 件あります"), Find: two("%s で「%s」を探しています"), Matter: named("「%s」を調べています"), Give: named("「%s」の担当セッションに渡しています"), Help: "説明書を調べています", Unfinished: "終わりませんでした", Took: secondsOf("%d 秒かかりました"), SoFar: secondsOf("%d 秒経過"), Secs: secondsOf("%d 秒間")},
 }
 
 var assistEs = Assist{
@@ -113,5 +113,5 @@ var assistEs = Assist{
 	AllIn: map[desk.App]string{desk.Lark: "Se cubre todo Lark", desk.WeChat: "Se cubren todos los chats directos de WeChat"}, CoveredN: oneOrMany("Cubriendo 1 chat", "Cubriendo %d chats"), More: oneOrMany("1 más", "%d más"),
 	Old: named("No se llega al Mac. Esto es de %s. Lo que digas ahora no llega y no cambia nada."), On: named("En «%s»"), Answers: answersEs,
 	Newer: "Actualiza la aplicación para ver esta respuesta", OnPage: named("Se hace en la página «%s»"), InApp: named("Se hace en %s"), ToApp: named("Abrir %s"),
-	Progress: Progress{Queue: "Esperando a lo anterior", Reading: "Entendiendo lo que pides", Read: oneOrMany("Entendido", "Entendido: %d cosas"), Find: two("Buscando en %s «%s»"), Matter: named("Buscando «%s»"), Help: "Mirando en el manual", Unfinished: "sin terminar", Took: secondsOf("Tardó %d s"), SoFar: secondsOf("%d s hasta ahora"), Secs: secondsOf("%d s")},
+	Progress: Progress{Queue: "Esperando a lo anterior", Reading: "Entendiendo lo que pides", Read: oneOrMany("Entendido", "Entendido: %d cosas"), Find: two("Buscando en %s «%s»"), Matter: named("Buscando «%s»"), Give: named("Pasándolo a la sesión de «%s»"), Help: "Mirando en el manual", Unfinished: "sin terminar", Took: secondsOf("Tardó %d s"), SoFar: secondsOf("%d s hasta ahora"), Secs: secondsOf("%d s")},
 }

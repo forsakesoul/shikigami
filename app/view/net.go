@@ -43,7 +43,6 @@ type webbing struct {
 	chosen *ui.Signal[string]          // the ID of the person whose card shows
 	picked *ui.Signal[map[string]bool] // by ID, to change together
 	edit   *ui.Signal[string]          // the part that is being written: key|what
-	unseen *ui.Signal[int]             // who found no room in the graph
 	worker *ui.Signal[string]          // the session whose chats show; none: those of the person
 	rows   *ui.Signal[int]             // 1: the sessions as a list
 	toLeft bool                        // the list opens at who left the company
@@ -62,7 +61,7 @@ type told struct {
 }
 
 func (m *Model) net() {
-	w := &webbing{m, ui.NewSignal(0), ui.NewSignal(""), ui.NewSignal(m.openCard), ui.NewSignalFunc(map[string]bool{}, nil), ui.NewSignal(""), ui.NewSignal(0), ui.NewSignal(ui.Untrack(m.busiest)), ui.NewSignal(0), false, nil, ui.NewSignalFunc(desk.Known{}, nil)}
+	w := &webbing{m, ui.NewSignal(0), ui.NewSignal(""), ui.NewSignal(m.openCard), ui.NewSignalFunc(map[string]bool{}, nil), ui.NewSignal(""), ui.NewSignal(ui.Untrack(m.busiest)), ui.NewSignal(0), false, nil, ui.NewSignalFunc(desk.Known{}, nil)}
 	apps := w.directories()
 	if onPhone {
 		apps = nil
@@ -512,16 +511,6 @@ func (w *webbing) speak() {
 				})
 			})
 			ui.Box().Style(s.Grow(1))
-			ui.Text(func() string {
-				if w.peopleTab.Get() != 0 {
-					return ""
-				}
-				more := ""
-				if n := w.unseen.Get() + w.web().Hidden; n > 0 {
-					more = t.More(n)
-				}
-				return more
-			}).Style(small, oneLine)
 		})
 		ui.Row().Style(s.Gap(8)).Children(func() {
 			ui.TextInput(text).Placeholder(t.Say).OnSubmit(send).Label(t.Say).Disabled(w.locked).Style(s.Grow(1), s.MinWidth(0), s.Height(38), s.FontSize(13), s.Radius(10), s.Background(paper))

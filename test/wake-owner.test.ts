@@ -405,6 +405,7 @@ test("the one-minute reminder: none for what went to the sender, and the sender'
   await w.round(61_000);
   expect(w.who()).toEqual([SENDER]);
   w.said("om_ask1", "@leo which one?", toMe);
+  w.codes([3]);
   await w.round();
   w.partySend(SENDER, "om_sent2");
   await w.round(61_000);
@@ -519,6 +520,7 @@ test("pass: the other session gets the message with what it quotes and what is a
   w.said("om_quoted", "which commit?");
   w.said("om_msg1", "@leo the one from noon", { ...toMe, reply_to: "om_quoted", create_time: new Date(T0).toLocaleString("sv").slice(0, 16) });
   w.said("om_after", "or the one before");
+  w.codes([3]);
   await w.round();
   expect(w.who()).toEqual([GROUP]);
   await w.pass("om_msg1", SENDER, [GROUP], "you changed the build today");

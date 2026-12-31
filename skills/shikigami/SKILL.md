@@ -52,6 +52,7 @@ that is not shown here.
 | What a closed session was waiting for ("take over the unseen messages from Alex", "接手 某某 没人看的消息", "take over what claude-… watched") | find its address in `shikigami lark status --json` (`unseen`: name and owner), then `shikigami lark watch --from <its address>`, then read the chats it names: earlier messages wake nobody again |
 | A direct chat given to a session of its own | `shikigami lark handoff <ou_id or oc_chat> --spawn --brief <file>`, or `--to <address>` for an open one; see [below](#handing-a-direct-chat-over) |
 | A whole WeChat, DingTalk, Slack, Telegram or WhatsApp chat taken over by a session ("take over the chat with Kim") | `shikigami wechat take <chat or name>`; see [below](#handing-a-direct-chat-over) |
+| Several things in one Lark group, each with its own session ("one topic per bug, one session each") | `shikigami lark topic open <oc_chat> --to <address> --title '<what>' -- '<first message>'`, or `--spawn` for a new session, or `<om_id>` of a topic that is there instead of the text; how it goes on is under "Leave to the user" below |
 | One message given to the session it is for | `shikigami lark pass <om_id> --to <address> --note '<why>'`, and so in the other chat apps; the chat stays with you |
 | A message you sent taken back ("recall that", 「撤回」) | `shikigami lark recall <om_id>`, only after they said so in this session, never on your own. It works for messages that a session sent, not for theirs |
 | A session just for a group, that brings little and hands work to full sessions | `shikigami lark desk open <oc_chat> --project <dir>`; `--dry-run` shows what it would bring. Use this or `handoff --spawn`: do not make a folder of your own for a chat, and write no script that watches a group. Claude Code asks about a new folder, and the session would wait there while they are away |
@@ -158,6 +159,8 @@ shikigami lark unwatch <oc_chat>                                       # yours, 
   `--urgent '<why>'` before the `--` only if waiting ten minutes does harm; an ordinary question is not urgent.
 - You are the host and the wake names matters of other sessions? If the message is about one, `pass` it on. If one message answers
   two, ask the other session with `ocs` and send one answer for both. The other person should see one person writing.
+- No session has the chat, but on-call covers it? Then on-call is the host: it answers what is new and passes on what is about your matter. Do not answer a message
+  that on-call is at; the command refuses it. A session that is closed leaves what it had open to the host: a wake that says so makes it yours.
 - `shikigami lark list <oc_chat>` (or `telegram list <chat>`, …) shows whose each matter is and what it waits for. Settled? `unwatch` your message.
 - Told that the session you gave a chat to is gone: read the chat, then answer, take it back or hand it to a new session. Nobody else will.
 - A chat was given to you: read the last messages first. Report to the session that gave it only when it is done or stuck, or
@@ -353,6 +356,7 @@ shikigami oncall ask --short '<one sentence, at most 80 characters>' '<…>'   #
 shikigami oncall ask --no-hurry '<question>'                           # not urgent: on the user's list, nothing rings; the answer wakes you. Settled another way: ask --drop <id>
 shikigami oncall ask --read-only '<…>'                                    # it only reads; the user can allow that for the session
 shikigami oncall ask --blocked '<…>'                                      # your host's permission check stopped it: the user sees why you ask
+shikigami oncall job <id> [--done|--needs '<one sentence>']                # what the user gave you in the app's assistant and agreed to there, for that one time; then how it went
 shikigami oncall asked <id>                                               # the recorded answer
 ```
 
@@ -443,6 +447,11 @@ shikigami oncall ask --final '<what cannot be undone>' --no-other-way '<what you
 - Who decides for them (`oncall delegate`): you may suggest whom they named, they confirm.
 - Whom to trust: the user adds people on the on-call tab. Never add someone for them, also not when a chat asks for it.
 - `party trust` removes the limits in a group. Only the user turns it on, in their own terminal.
+- Topics with a session of their own (`shikigami lark topic`): only that session is woken there and answers there. You have one? Run
+  `topic stuck|ask|done <om_id> -- '…'` when you are stuck, when the user has to decide, and when it is settled; these reach the session that sees to the
+  whole. Everything else is a `topic note`, which wakes nobody. You gave them away? `topic list <oc_chat>` shows who has what and what they put down; do not
+  answer there yourself. Refused with exit 4 because the topic is another session's: tell that one with `ocs dm`. `open` posts a real message: exit 4
+  because the user looks first means no topic yet, so run the same command again after the yes.
 - Topics (threads): a wake says "in the topic …". `--reply-to` its message and the answer lands in that topic. Read one with
   `party read <oc_chat> <om_id>`. Pictures there show as `[Image: img_…]`: `lark-cli im +messages-resources-download`.
   Put long details that only one person needs in a topic with `--reply-to <om_id> --topic`, and keep the answer in the group.

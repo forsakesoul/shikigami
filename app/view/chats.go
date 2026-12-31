@@ -290,7 +290,8 @@ func (m *Model) chatRow(c desk.Chat) {
 			})
 			ui.Show(func() bool {
 				x := now()
-				return x.State == desk.Stuck || x.State == desk.Yours || x.Giving != nil && x.Giving.State == "trouble"
+				text, _ := m.ended(x)
+				return text != "" || x.State == desk.Stuck || x.State == desk.Yours || x.Giving != nil && x.Giving.State == "trouble"
 			}, func() {
 				ui.Text(func() string { x, _ := m.lastLine(now()); return x }).Style(small, s.MaxLines(2), s.TextColor(func() s.Color { _, ink := m.lastLine(now()); return ink }))
 			})

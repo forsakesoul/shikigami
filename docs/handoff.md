@@ -33,6 +33,18 @@ The **Chats** page of the Mac app has your open sessions on the left and the cha
 
 The last messages are read when the page shows them and are not kept. A phone and another Mac get neither them nor the titles of matters.
 
+### What became of a message
+
+Where on-call answers, the line below the name says how the last message ended:
+
+- **Answered**, with what went out.
+- **Not answered**, with the reason. Grey means that no answer was needed. Amber means that something kept it from answering, such as a picture it cannot read or an AI allowance that is used up.
+- **Needs you**, with what they want.
+
+Press the row for the steps: what was said, when a reply was begun and how it ended. **Should be answered** writes a draft for you and puts it under Waiting; nothing is sent. Press twice, or use the icon that shows under the pointer, to open the chat itself. Rows without steps open it with one press.
+
+Kept for 7 days on this Mac are the ids of the messages, the times, what was done and the reason, which the AI puts in its own words. What people wrote is read from the chat when you open the row. If that fails, it says so. A phone shows how it ended, without the AI's reason and without the steps. Chats that a session answers show their last message, since a session does not note why it stays silent.
+
 ## Several matters in one chat
 
 One person often deals with two projects of yours, each with its own session. The session that has the chat is its host. Another session that has a question there just sends it, in every chat app:
@@ -43,12 +55,16 @@ shikigami lark send -- --chat-id oc_example --text "Which week does the timetabl
 
 - That question becomes a matter of the session that sent it. Nobody has to register anything, and the chat stays with its host.
 - An answer that quotes a message goes to the session that sent it. Without a quote it goes to the session whose question is the only open one. When several are open, when you wrote there last, or when it is something new, the host gets it. The host is told what the others wait for, with the command to [pass it on](lark.md#pass-on-one-message).
+- **On-call can be the host**, where it covers the chat and no session has it as a whole. It answers what is new, even while sessions wait for something there. It is shown their matters first: what is about one of them goes to that session, and on-call says nothing. So do pictures and files, which it cannot look at. If it has not begun after two minutes, is paused or taken off the chat, the session that wrote there last gets the message, as without on-call.
+- **A session is closed with something open:** the host has it from then on, with what it is about and what was asked. A session is woken for that. On-call answers what was still unanswered. Without a host it goes to the session that opened the closed one, else you are told when somebody writes.
 - Only the session that a message woke, or that it was passed to, can answer that message.
-- **One matter at a time.** While another session's matter is half said in a direct chat, a new message waits its turn. The command says so. It goes out by itself once that matter is settled, or once nobody has written there for ten minutes. It passes every check once more then. If something was said meanwhile that may have to do with it, or a check stops it, it goes back to its session, which is woken. An answer to the other person never waits.
+- **One matter at a time.** While another session's matter is half said in a direct chat, a new message waits its turn. The command says so. It goes out by itself once that matter is settled, or once nobody has written there for ten minutes. It passes every check once more then. If something was said meanwhile that may have to do with it, or a check stops it, it goes back to its session, which is woken. An answer to the other person never waits. What you told on-call to ask later waits in the same way.
 - `--urgent '<why>'` before the `--` sends it at once, and the session that was interrupted is told why. It gets by nothing else: a pause, "show me first", a trial and the hourly limits hold.
 - While the host is running, no other session can take the chat. The host can give it away, and so can you. Only what the host itself has there goes along; the matters of other sessions stay theirs.
 - `shikigami lark list <oc_chat>` shows the host, and each matter with its session and what it waits for.
 - A matter is put away after a quiet day, when its session ends it with `unwatch <message>`, or when nobody waits in the chat any more. "I'll check" keeps it open. The question, at most 200 characters, is kept in `state.json` on this computer until then, and a message that waits its turn until it leaves. It is in no log, no backup and no statistics.
+
+In a Lark group, a matter can have a topic and a session of its own: see [One topic, one session](party.md#one-topic-one-session).
 
 In groups, quotes, `pass` and `list` work the same way. Several people talk there at once, so a message without a quote is never taken for the answer to the only open question, and nothing waits its turn.
 

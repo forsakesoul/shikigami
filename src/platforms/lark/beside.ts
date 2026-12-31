@@ -17,11 +17,11 @@ export function covered(main: Desk, desk: Desk): Target[] {
   const all = p.allSince > 0 ? desk.rooms().map((r) => r.target).filter((t) => desk.available(p, t)) : [];
   return [...new Map([...all, ...(Object.values(p.targets) as Target[])].map((t) => [t.chat, t])).values()];
 }
-/** The chats of one app that duties may be read out of. For those the user named, what they were told holds: once a day at most, and for all of WeChat so many questions a day. */
+/** The chats of one app that duties may be read out of. For those the user named, what they were told holds: once a day at most, and for all of WeChat so many questions a day, about those talked with most only. */
 function open(main: Desk, desk: Desk, now = Date.now()): Target[] {
   if (!desk.plan() || paused(main, desk)) return [];
   const swept = main.get<{ on?: boolean } | null>(sweepKey(desk.app))?.on === true && mayAsk(main, now);
-  const named = friends(main).filter((f) => appOf(f.key) === desk.app && desk.holds(f.chat) && (!f.auto || swept) && now - (main.get<number | null>("learned:" + keyOf(desk.app, f.chat)) ?? 0) > 86_400_000).map((f): Target => ({ scope: "person", chat: f.chat, peer: f.peer ?? f.key.slice(desk.app.length + 1), name: f.name, since: 0 }));
+  const named = friends(main).filter((f) => appOf(f.key) === desk.app && desk.holds(f.chat) && (!f.auto || (swept && !f.far)) && now - (main.get<number | null>("learned:" + keyOf(desk.app, f.chat)) ?? 0) > 86_400_000).map((f): Target => ({ scope: "person", chat: f.chat, peer: f.peer ?? f.key.slice(desk.app.length + 1), name: f.name, since: 0 }));
   return [...new Map([...named, ...covered(main, desk)].map((t) => [t.chat, t])).values()].filter((t) => t.scope === "group" || !personal(main, keyOf(desk.app, t.peer ?? t.chat)));
 }
 

@@ -29,6 +29,7 @@ import { sideStyle, sideStyleCommand } from "./side-style.ts";
 import { sideDelegate } from "./side-deputy.ts";
 import { study, STUDY_MS } from "./study.ts";
 import type { Room } from "./lark/sweep.ts";
+import { tidyTraces } from "./trace.ts";
 import type { Heard } from "./waiting.ts";
 import type { StyleSource } from "./lark/style.ts";
 import type { ChatPlatform } from "./types.ts";
@@ -379,6 +380,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
       this.db.run("delete from local where k=? and v=?", [k, v]);
     }
     this.db.run("delete from events where at<?", [Date.now() - 7 * 86400000]);
+    tidyTraces(this, Date.now());
   }
   /** What the user noted about somebody, in the direct chat with them. */
   override knows(t: Target, writers: ReadonlySet<string> = new Set(), about = "", at = Date.now()): string { return this.main ? (t.scope === "person" && t.peer ? privately(this.main, t.chat, this.app + ":" + t.peer) : "") + restingBeside(this.main, this.app, t, writers, about, at) + dutiesBeside(this.main, this.app, about, at) + hereNow(this, t, about, writers, at) + heardHere(this.main, this.app, t, about, at) : ""; }
@@ -390,7 +392,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     return sideStyle(this, main, { isChat: (id) => this.platform.ids.chat.test(id), ours: (m) => ours.has(String(m.message_id)), past: (chat, since, peer) => this.api.since(chat, since, peer) });
   }
   /** Reads the chats of those the user named for it, beside the answers. */
-  study(main: Desk): Promise<void> {
+  study(main: Desk): Promise<number> {
     return study(this, main, () => {
       if (!this.api.owner) this.ready();
       const api = this.api;
@@ -404,7 +406,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     });
   }
   async follow(main: Desk): Promise<void> {
-    void (async () => { while (!main.stopping && !this.stopped) { await this.study(main).catch(() => {}); await Bun.sleep(STUDY_MS); } })();
+    void (async () => { while (!main.stopping && !this.stopped) await Bun.sleep(await this.study(main).catch(() => STUDY_MS)); })();
     while (!main.stopping && !this.stopped) {
       let rung = false, wake = () => {};
       this.bell = () => { rung = true; wake(); };

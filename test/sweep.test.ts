@@ -3,14 +3,15 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { appendFileSync, mkdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { LarkMessage } from "../src/platforms/lark/chat.ts";
-import { ASKS_A_DAY, befriend, befriended, friend, friends } from "../src/platforms/lark/friends.ts";
+import { ASKS_A_DAY, askMore, befriend, befriended, friend, friends } from "../src/platforms/lark/friends.ts";
 import type { GroupReader } from "../src/platforms/lark/groups.ts";
 import { forget } from "../src/platforms/lark/know.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
-import { apart, metIn, setApart, unmeet } from "../src/platforms/lark/people.ts";
+import { apart, metDirect, metIn, setApart, unmeet } from "../src/platforms/lark/people.ts";
 import { People, peopleView } from "../src/platforms/lark/people-view.ts";
 import { catchUp, sessionsSince } from "../src/platforms/lark/session-lines.ts";
-import { MOST, progress, sweep, sweepStep, unsweep, type Room } from "../src/platforms/lark/sweep.ts";
+import { MOST, progress, recount, resting, sweep, sweepStep, unsweep, type Room } from "../src/platforms/lark/sweep.ts";
+import { study } from "../src/platforms/study.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -65,9 +66,14 @@ test("so many people, and so many questions a day", async () => {
   for (let i = 0; i < MOST + 3; i++) person("wx_p" + i, 4);
   sweep(main, true, NOW);
   await run(300);
-  expect([friends(main).length, prompts.length, metIn(main.db).length]).toEqual([MOST, ASKS_A_DAY, MOST + 3]);
+  expect([friends(main).length, prompts.length, metIn(main.db).length]).toEqual([MOST + 3, ASKS_A_DAY, MOST + 3]);
+  expect(progress(main, NOW + 300 * 20_000)).toMatchObject({ people: MOST + 3, none: ASKS_A_DAY });
+  // As many again, by the user's word, and only once they are used up.
+  expect([askMore(main, NOW + 6_000_000), askMore(main, NOW + 6_000_000)]).toEqual([true, false]);
+  await run(100, NOW + 6_000_000);
+  expect(prompts.length).toBe(2 * ASKS_A_DAY);
   await run(100, NOW + DAY + 1000);
-  expect(progress(main)).toMatchObject({ people: MOST, none: MOST });
+  expect(progress(main)).toMatchObject({ people: MOST + 3, none: MOST + 3 });
 });
 test("of family only what they are is noted, and they are not read again", async () => {
   person("wx_mum", 9);
@@ -172,7 +178,7 @@ test("stops in between and goes on there, also while the computer is busy", asyn
   expect([calls > 1, rests.length, (main.db.query("select count(*) n from sent_lines").get() as { n: number }).n]).toEqual([true, 3, 2]);
   expect(rests.every((ms) => ms > 0)).toBe(true);
 });
-test("on a busy computer it takes a step every five minutes", async () => {
+test("on a busy computer all are counted at once, and the AI starts every five minutes", async () => {
   person("wx_lin", 5);
   sweep(main, true, NOW);
   for (let i = 0; i < 60; i++) await sweepStep(main, reader, async () => rooms, NOW + i * 20_000, () => true); // twenty minutes
@@ -201,17 +207,128 @@ test("says why it stands still, also before the first chat was counted", async (
     await sweepStep(main, reader, async () => rooms, NOW, () => false);
     expect(why()).toEqual([[0, 2], undefined]);
     await sweepStep(main, { ...reader, ready: async () => false }, async () => rooms, NOW, () => false);
-    expect(why()).toEqual([[0, 2], "records"]);
-    await sweepStep(main, reader, async () => rooms, NOW, () => true);
-    expect(why()).toEqual([[0, 2], "busy"]);
+    expect(why()).toEqual([[1, 2], undefined]);
     main.set("paused", { groups: [] });
-    expect(why()).toEqual([[0, 2], "paused"]);
+    expect(why()).toEqual([[1, 2], "paused"]);
     main.set("paused", null); wechat.set("error", "closed");
-    expect(why()).toEqual([[0, 2], "unread"]);
+    expect(why()).toEqual([[1, 2], "unread"]);
     wechat.set("error", null); wechat.set("plan", { ...wechat.plan()!, owner: "wx_other" });
-    expect(why()).toEqual([[0, 2], "account"]);
+    expect(why()).toEqual([[1, 2], "account"]);
     wechat.set("plan", { ...wechat.plan()!, owner: "wx_me" });
-    await sweepStep(main, reader, async () => rooms, NOW + 6 * 60_000, () => false);
-    expect(why(NOW + 6 * 60_000)).toEqual([[1, 2], undefined]);
+    // A busy computer holds up the AI only.
+    for (let i = 0; i < 3; i++) await sweepStep(main, reader, async () => rooms, NOW, () => true);
+    expect(why()).toEqual([undefined, undefined]);
+    await befriended(main, reader, NOW, "wechat", () => resting(main, "wechat", NOW, () => true));
+    expect([why(), progress(main, NOW)!.next, prompts]).toEqual([[undefined, "busy"], NOW + 5 * 60_000, []]);
+    await befriended(main, reader, NOW + 6 * 60_000, "wechat", () => resting(main, "wechat", NOW + 6 * 60_000, () => true));
+    expect([why(NOW + 6 * 60_000), progress(main, NOW + 6 * 60_000)!.now]).toEqual([[undefined, undefined], expect.stringContaining("名字wx_")]);
   } finally { wechat.db.close(); }
+});
+
+const step = (at = NOW, r: GroupReader = reader) => sweepStep(main, r, async () => rooms, at, () => true);
+/** One line from each side, so many days ago. */
+const once = (who: string, ago: number, mine = "在吗", theirs = "在") => { chats[who] = [said(who, NOW - ago * DAY, theirs), said("wx_me", NOW - ago * DAY - 60_000, mine)]; rooms.push({ chat: who, name: "名字" + who, group: false, at: NOW - ago * DAY }); };
+const page = () => peopleView(main, [], NOW, "zh").people.map((p) => [p.id.slice(7), p.talk?.ring]);
+const old = (c: object) => { main.set("sweep", { ...main.get<object>("sweep")!, rule: undefined, wide: undefined, ...c }); };
+
+test("whoever is counted is on the page at once, however few lines there are and however long ago it was", async () => {
+  person("wx_lin", 9); once("wx_he", 400);
+  sweep(main, true, NOW);
+  await step(); await step();
+  expect(page()).toEqual([["wx_lin", 1]]);
+  expect(progress(main, NOW)).toMatchObject({ counted: [1, 2], shown: 1 });
+  await run(20);
+  expect(page()).toEqual([["wx_lin", 1], ["wx_he", 2]]);
+  expect(peopleView(main, [], NOW, "zh").people[1]!.talk).toMatchObject({ days: 0, last: "2025-11-25" });
+  // Two lines give the AI nothing to read.
+  expect([friends(main).map((f) => f.key), prompts.length]).toEqual([[LIN], 1]);
+});
+test("adding each other, writing without an answer and official accounts are no talk", async () => {
+  const t = NOW - DAY, room = (chat: string) => rooms.push({ chat, name: chat, group: false, at: t }), hello = (who: string, asker: string, other: string) => [said(other, t, "我通过了你的朋友验证请求，现在我们可以开始聊天了"), said(asker, t - 1000, "我是" + who)];
+  chats.wx_a = hello("甲", "wx_a", "wx_me"); chats.wx_b = hello("乙", "wx_me", "wx_b"); chats.wx_c = [said("wx_me", t, "你好")]; chats.wx_d = [said("wx_d", t, "您的订单已发货")];
+  chats.wx_e = [said("wx_me", t + 5000, "哪位"), said("wx_e", t + 9000, "隔壁的"), ...hello("戊", "wx_e", "wx_me")]; chats.wx_f = [{ ...said("wx_f", t, "以上是打招呼的内容"), msg_type: "system" } as LarkMessage, said("wx_me", t, "嗨")];
+  for (const c of Object.keys(chats)) room(c);
+  sweep(main, true, NOW);
+  await run(20);
+  expect(page().map(([k]) => k)).toEqual(["wx_e"]);
+});
+test("those talked with most are read about first, then the others, and those once a week", async () => {
+  for (let i = 0; i < MOST + 2; i++) person("wx_p" + i, i < 2 ? 3 : 5);
+  sweep(main, true, NOW);
+  await run(150, NOW);
+  expect(friends(main).filter((f) => f.far).map((f) => f.chat).sort()).toEqual(["wx_p0", "wx_p1"]);
+  const far = () => friends(main).filter((f) => f.far), read = (l: { at?: number }[]) => l.filter((f) => f.at !== undefined).length;
+  await run(150, NOW + 1.1 * DAY);
+  expect([read(friends(main)), read(far())]).toEqual([MOST, 0]);
+  await run(150, NOW + 2.2 * DAY);
+  expect(read(far())).toBe(2);
+  expect(far().every((f) => f.wait! - f.at! === 7 * DAY)).toBe(true);
+});
+test("who agreed to forty people is asked again before the AI reads about more", async () => {
+  for (let i = 0; i < MOST + 5; i++) person("wx_p" + i, 4);
+  sweep(main, true, NOW);
+  main.set("sweep", { ...main.get<object>("sweep")!, wide: undefined });
+  await run(60);
+  expect([friends(main).length, metIn(main.db).length, progress(main, NOW)!.more]).toEqual([MOST, MOST + 5, 5]);
+  const at = friends(main).filter((f) => f.at !== undefined).length;
+  sweep(main, true, NOW + 60 * 20_000);
+  await run(60, NOW + 60 * 20_000);
+  expect([friends(main).length, progress(main)!.more, friends(main).filter((f) => f.at !== undefined).length >= at]).toEqual([MOST + 5, undefined, true]);
+});
+test("a count begun before goes on where it was, with whom it had passed over", async () => {
+  person("wx_lin", 9); person("wx_he", 9); once("wx_few", 3); once("wx_old", 300);
+  const seen = { name: "名字wx_lin", days: ["2026-12-30"], n: 9, last: NOW, chat: "wx_lin", rooms: {} };
+  sweep(main, true, NOW);
+  old({ owner: "wx_me", total: 3, left: [rooms[1]], people: { [LIN]: seen }, rested: true });
+  await step();
+  expect(progress(main, NOW)).toMatchObject({ counted: [2, 5], shown: 1 });
+  let read = 0;
+  await run(20, NOW); read = prompts.length;
+  expect(page().map(([k]) => k).sort()).toEqual(["wx_few", "wx_he", "wx_lin", "wx_old"]);
+  expect([read, friends(main).length]).toEqual([2, 2]);
+});
+test("a count that was over is done again without asking the AI anew, and whom the user switched off stays off for good", async () => {
+  person("wx_lin", 9); person("wx_he", 9); once("wx_few", 3);
+  sweep(main, true, NOW);
+  await run(20);
+  const asked = prompts.length;
+  befriend(main, friend(main, "wechat:wx_he")!, false);
+  main.db.run("delete from local where k='met:wechat:wx_few'");
+  old({});
+  await run(20, NOW + 60 * 20_000);
+  expect([prompts.length, page().length, friends(main).map((f) => f.key)]).toEqual([asked, 3, [LIN]]);
+  for (let i = 0; i < 2; i++) { expect(recount(main, NOW + 2 * 3_600_000)).toBe(true); await run(20, NOW + 2 * 3_600_000); }
+  expect([prompts.length, friends(main).map((f) => f.key), progress(main)!.counted]).toEqual([asked, [LIN], undefined]);
+  sweep(main, false);
+  expect(recount(main)).toBe(false);
+});
+test("the chats are counted before the transcripts are read, the AI waits for them, and whom only sessions wrote to goes again", async () => {
+  person("wx_lin", 9); person("wx_he", 9);
+  let ready = false;
+  const from: GroupReader = { ...reader, ready: async () => ready, cut: (c) => (ready && c === "wx_he" ? 0 : undefined) };
+  sweep(main, true, NOW);
+  for (let i = 0; i < 5; i++) { await step(NOW + i, from); await befriended(main, from, NOW + i); }
+  expect([page().length, prompts, progress(main, NOW)!.counted]).toEqual([2, [], [2, 2]]);
+  expect(main.get("sweep")).toMatchObject({ prep: true });
+  ready = true;
+  for (let i = 0; i < 9; i++) { await step(NOW + 60_000 + i, from); await befriended(main, from, NOW + 60_000 + i); }
+  expect([page().map(([k]) => k), friends(main).map((f) => f.key), prompts.length]).toEqual([["wx_lin"], [LIN], 1]);
+});
+test("one round counts as many chats as it can", async () => {
+  for (let i = 0; i < 30; i++) person("wx_p" + i, 2);
+  const wechat = Object.assign(new Desk(undefined, tempDir("sweep-round-")), { app: "wechat" as const });
+  wechat.set("plan", { owner: "wx_me", epoch: "e", allSince: 0, targets: {}, excluded: [] }); main.others.push(wechat);
+  try {
+    sweep(main, true);
+    const next = await study(wechat, main, () => reader, async () => [], async () => rooms);
+    expect([metIn(main.db).length, progress(main)!.counted, next]).toEqual([30, undefined, 20_000]);
+  } finally { wechat.db.close(); }
+});
+test("the page is quick with a thousand people", () => {
+  main.db.transaction(() => { for (let i = 0; i < 1000; i++) metDirect(main, { who: "wechat:wx_" + i, name: "某人" + i, last: NOW - i * DAY, days: ["2026-12-01"] }, "wechat:wx_" + i); })();
+  main.set("friends", { list: Array.from({ length: 200 }, (_, i) => ({ key: "wechat:wx_" + i, chat: "wx_" + i, name: "某人" + i, since: 1, auto: true, days: Array(90).fill("2026-12-01") })) });
+  peopleView(main, [], NOW, "zh");
+  const at = performance.now(), n = peopleView(main, [], NOW, "zh").people.length;
+  console.log("a thousand people: " + Math.round(performance.now() - at) + " ms");
+  expect(n).toBe(1000);
 });

@@ -47,10 +47,11 @@ type chart struct {
 	captions     []sign
 	taken        []box // where nobody can stand
 	paths        map[string][]pt
-	split        bool // private life on the left, work on the right
-	crowd        bool // too many to draw every line at once
-	left         int  // who found no room
-	strays       int  // who stands away from their team
+	row          map[string]float64 // by ID, how far out somebody of a ring with several rows belongs: 0 to 1
+	split        bool               // private life on the left, work on the right
+	crowd        bool               // too many to draw every line at once
+	left         int                // who found no room
+	strays       int                // who stands away from their team
 }
 
 const (
@@ -229,10 +230,10 @@ func middleFirst(people []desk.Known) []desk.Known {
 }
 
 // plot finds everybody a place. In the graph of all, private life is on the
-// left and work on the right. name is what stands on the line of a ring; note
-// keeps a place for a line of text at the bottom; kind names the relation of
+// left and work on the right. name is what stands on the line of a ring; kind names the relation of
 // somebody in private life.
-func plot(people []desk.Known, circle desk.Circle, w, h float32, sub, note bool, name func(ring int) string, kind func(desk.Known) string) chart {
+// foot is half as wide as what stands at the bottom.
+func plot(people []desk.Known, circle desk.Circle, w, h float32, sub bool, foot float32, name func(ring int) string, kind func(desk.Known) string) chart {
 	const top = -math.Pi / 2
 	split := circle == ""
 	var work, life, axis []desk.Known
@@ -269,10 +270,11 @@ func plot(people []desk.Known, circle desk.Circle, w, h float32, sub, note bool,
 	if slices.ContainsFunc(slices.Concat(right, left), func(x sector) bool { return x.team != "" }) {
 		edge = 50 // the names of the teams
 	}
+	row := map[string]float64{}
 	blank := func() chart {
-		c := chart{w: w, h: h, cx: middle, cy: h/2 - 2, rx: max(w-middle-50, 60), lx: max(middle-50, 60), ry: max(h/2-edge, 60), split: split, paths: map[string][]pt{}}
-		if note {
-			c.taken = append(c.taken, box{w/2 - 130, h - 40, w/2 + 130, h})
+		c := chart{w: w, h: h, cx: middle, cy: h/2 - 2, rx: max(w-middle-50, 60), lx: max(middle-50, 60), ry: max(h/2-edge, 60), split: split, paths: map[string][]pt{}, row: row}
+		if foot > 0 {
+			c.taken = append(c.taken, box{w/2 - foot, h - 52, w/2 + foot, h})
 		}
 		return c
 	}
@@ -281,6 +283,9 @@ func plot(people []desk.Known, circle desk.Circle, w, h float32, sub, note bool,
 		if count[n] > 0 {
 			rings = append(rings, n)
 		}
+	}
+	for i, k := range latestFirst(slices.DeleteFunc(slices.Concat(work, life, axis), func(k desk.Known) bool { return ringOf(k) != 2 })) {
+		row[k.ID] = (float64(i) + .5) / float64(count[2])
 	}
 	best, most := blank(), -1
 	if total == 0 {
@@ -361,6 +366,48 @@ func plot(people []desk.Known, circle desk.Circle, w, h float32, sub, note bool,
 	}
 	best.crowd = total > fewLines
 	return best
+}
+
+// lastOf is the day of the last talk with somebody, or nothing.
+func lastOf(k desk.Known) string {
+	if k.Talk == nil {
+		return ""
+	}
+	return max(k.Talk.Last, k.Talk.Group)
+}
+
+// latestFirst sorts people: those the user talks to often, then by when they last
+// talked, then all others as they come.
+func latestFirst(people []desk.Known) []desk.Known {
+	out := slices.Clone(people)
+	slices.SortStableFunc(out, func(a, b desk.Known) int {
+		return cmp.Or(cmp.Compare(cmp.Or(ringOf(a), 4), cmp.Or(ringOf(b), 4)), cmp.Compare(lastOf(b), lastOf(a)))
+	})
+	return out
+}
+
+// room is about how many people such a window shows with pictures that can be
+// told apart and names that can be read.
+func room(w, h float32) int {
+	const r = 13
+	return max(12, int(.5*math.Pi*float64(max(w/2-50, 60))*float64(max(h/2-50, 60))/((2*r+10)*(2*r+nameHigh+8))))
+}
+
+// fit is the chart of those there is room for. How many are left out is told.
+// foot is half as wide as what stands at the bottom, for so many left out.
+func fit(people []desk.Known, circle desk.Circle, w, h float32, sub bool, foot func(left int) float32, name func(ring int) string, kind func(desk.Known) string) (chart, int) {
+	if circle == "" { // the audience has a page of its own
+		people = slices.DeleteFunc(slices.Clone(people), func(k desk.Known) bool { return !k.In(desk.Work) && !k.In(desk.Life) })
+	}
+	all, n := latestFirst(people), min(len(people), room(w, h))
+	for {
+		c := plot(all[:n], circle, w, h, sub, foot(len(all)-n), name, kind)
+		// Rather a few less than somebody missing whom the user talked to later.
+		if c.left == 0 || n <= 12 {
+			return c, len(all) - n + c.left
+		}
+		n = max(12, n-max(c.left, 2))
+	}
 }
 
 // orbits gives every ring its rows: one each, and more where more people are.
@@ -458,7 +505,11 @@ func (c *chart) around(list []sector, from, to float64, r float32, sub bool) {
 			mine := middleFirst(slices.DeleteFunc(slices.Clone(x.people), func(k desk.Known) bool { return ringOf(k) != o.n }))
 			step := (x.to - x.from) / float64(max(1, len(mine)))
 			for j, k := range mine {
-				if s, ok := c.close(k, x.from+step*(float64(j)+.5), x.from, x.to, o, j, r, sub); ok {
+				turn := j
+				if at, ok := c.row[k.ID]; ok { // the latest further in
+					turn = min(int(at*float64(len(o.at))), len(o.at)-1)
+				}
+				if s, ok := c.close(k, x.from+step*(float64(j)+.5), x.from, x.to, o, turn, r, sub); ok {
 					c.spots = append(c.spots, s)
 				} else {
 					lost = append(lost, stray{k, (x.from + x.to) / 2})

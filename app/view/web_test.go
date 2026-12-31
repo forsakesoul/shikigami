@@ -86,7 +86,7 @@ func TestStudy(t *testing.T) {
 	b.click("微信")
 	b.has("梳理微信里的聊天？", "每天最多问 20 次")
 	b.click("开始")
-	b.has("已读 35 个，共 221 个聊天", "大约还要 62 分钟", "正在读")
+	b.has("正在数微信，第 36 个，共 221 个聊天", "已出现 21 人", "大约还要 4 分钟")
 	b.click("微信")
 	b.has("你关掉的，记下的还在")
 	b.m.Do(desk.Action{Do: desk.ForgetAll, App: desk.WeChat})

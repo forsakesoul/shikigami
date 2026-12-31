@@ -28,7 +28,7 @@ import type { Day, Look, Part, Row, Step, Thing } from "./talk.ts";
 const SHOWN = 10, FIND_MS = 15_000;
 /** Does a piece of work and writes down that it is under way. late: it came to no end. */
 export type Under = <T>(s: Pick<Step, "do" | "app" | "name">, work: () => Promise<T>, late?: (x: T) => boolean) => Promise<T>;
-export interface Question { act: "waiting" | "covered" | Look | "matter" | "day" | "due" | "help"; who?: string; nth?: number; app?: ChatApp; day?: Day }
+export interface Question { act: "waiting" | "covered" | Look | "matter" | "day" | "due" | "help" | "session" | "work"; who?: string; nth?: number; app?: ChatApp; day?: Day }
 /** Where the answers come from, besides on-call itself. */
 export interface Sources { matters(): Matters; daily: Pick<DailyPage, "view">; doing(id: string): Doing | undefined }
 export function sources(desk: Desk, env: NodeJS.ProcessEnv = process.env): Sources {
@@ -63,6 +63,7 @@ export class Answers {
         const at = q.app ? this.app(q.app) : undefined;
         return [at?.is === "unlinked" ? at : { kind: "waiting", things: all.slice(0, SHOWN).map(thing), total: all.length, ...(who ? { name: who } : {}), ...(q.app ? { apps: [q.app] } : {}) }];
       }
+      case "session": case "work": return (who ? await this.covered(who, q.app) : last ? [this.about(last)] : [{ kind: "which" } as const]).map((p) => (["state", "pick", "missing"].includes(p.kind) ? { ...p, want: q.act === "work" ? "work" : "open" } : p));
       case "covered": return who ? this.covered(who, q.app) : q.app ? [this.app(q.app)] : last ? [this.about(last)] : [{ kind: "which" }];
       case "person": return who ? this.person(who, q.app) : last ? [this.card(last)] : [{ kind: "which" }];
       case "matter": return who ? this.step({ do: "matter", name: who }, () => this.matter(who, said)) : [{ kind: "which" }];

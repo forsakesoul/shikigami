@@ -1,7 +1,7 @@
 // The state of the reading in each chat app, going on after a stop, and what the user is asked. All invented.
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { setTrait } from "../src/platforms/lark/card.ts";
-import { befriend } from "../src/platforms/lark/friends.ts";
+import { asked, askMore, ASKS_A_DAY, befriend } from "../src/platforms/lark/friends.ts";
 import { learning, minutes, start, stop } from "../src/platforms/lark/know.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { doubts, readings, skipDoubt } from "../src/platforms/lark/reading.ts";
@@ -82,4 +82,25 @@ test("asked is only whom somebody reports to, where that was read twice or two w
   expect(doubts(main, NOW).map((d) => d.key)).toEqual(["ou_c"]);
   setTrait(main, "ou_c", "c", "boss", "z", NOW, "ou_z");
   expect(doubts(main, NOW)).toEqual([]);
+});
+test("the row of a count tells how many are on the page, and the row of the AI whom it reads and what more there is", () => {
+  connect("wechat");
+  sweep(main, true, NOW);
+  const put = (c: object) => main.set("sweep", { ...main.get<object>("sweep")!, owner: "me_wechat", ...c });
+  main.set("met:wechat:wx_a", { who: "wechat:wx_a", name: "林秋", chats: ["wechat:wx_a"], direct: true, last: NOW, groups: {} });
+  put({ total: 10, left: Array.from({ length: 7 }, (_, n) => ({ chat: "wx" + n, name: "", group: false, at: 1 })), oldest: new Date(2026, 8, 6, 12).getTime() });
+  expect(row("wechat")).toEqual({ app: "wechat", on: true, state: "read", done: 3, total: 10, of: "chats", shown: 1, since: "2026-09-06" });
+  // The AI is out of order, and counting does not need it.
+  const list = [{ key: "wechat:wx_a", chat: "wx_a", name: "林秋", since: 1, auto: true }];
+  main.set("friends", { list, trouble: { why: "quota", at: NOW } });
+  expect(row("wechat")).toMatchObject({ state: "read", done: 3 });
+  put({ left: undefined, top: ["wechat:wx_a"], more: 12 });
+  expect(row("wechat")).toMatchObject({ state: "off", why: "quota" });
+  main.set("friends", { list, run: { id: "r", key: "wechat:wx_a", until: NOW + MIN, upTo: 1, mine: [], lines: 0 } });
+  expect(row("wechat")).toMatchObject({ state: "read", now: "林秋", more: 12, done: 0, total: 1, of: "people" });
+  main.set("friends", { list });
+  for (let i = 0; i < ASKS_A_DAY; i++) asked(main, NOW);
+  expect(row("wechat")).toMatchObject({ state: "wait", why: "today", asks: ASKS_A_DAY, next: NOW + 24 * 60 * MIN });
+  expect(askMore(main, NOW)).toBe(true);
+  expect(row("wechat")).toMatchObject({ state: "read" });
 });

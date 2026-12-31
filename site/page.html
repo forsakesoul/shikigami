@@ -39,10 +39,13 @@
   <div class="col">
     <h1>{{h1}}</h1>
     <p class="lead">{{lead}}</p>
+    <script>if (/Mac/.test(navigator.platform) && navigator.maxTouchPoints < 2) document.documentElement.classList.add("on-mac")</script>
+    <div class="get"><a href="/mac" data-count="download-mac">{{mac}}</a><p>{{macNote}}</p></div>
     <div class="chat while">
       <p class="bar"><b>{{whileH}}</b><span>{{whileNote}}</span></p>
       <ul>{{#whiles}}</ul>
     </div>
+    <p class="small or">{{macOr}}</p>
     <div class="cmd" data-count="copy-top"><code tabindex="0">curl -fsSL https://shikigami.leeguoo.com/install.sh | sh</code><button type="button" data-copy>{{copy}}</button></div>
     <p class="small">{{preview}} <a href="#install">{{installCta}}</a></p>
   </div>

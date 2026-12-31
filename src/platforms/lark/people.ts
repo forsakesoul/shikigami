@@ -115,7 +115,7 @@ export function setApart(desk: Store, k: string, name: string, what: ApartWhat, 
 }
 
 /** Who was in the chats that were read: directly, or only among others. */
-export interface Met { who: string; name: string; chats: string[]; direct: boolean; last: number; /** Beside Lark: the names of those groups. */ groups?: Record<string, string>; /** The user does not want them noted. */ no?: true }
+export interface Met { who: string; name: string; chats: string[]; direct: boolean; last: number; /** Beside Lark: the names of those groups. */ groups?: Record<string, string>; /** There, on which of the last days the user wrote to them directly. */ days?: string[]; /** The user does not want them noted. */ no?: true }
 /** When the user had everything forgotten: nothing from before is read out of a group again. */
 export const FORGOT = "forgot";
 export function meeting(desk: Store, people: { who: string; name: string }[], chat: string, at: number): void {
@@ -131,14 +131,22 @@ export function metBeside(desk: Store, chat: string, name: string, people: { who
     const old = desk.get<Met | null>("met:" + p.who);
     if (old?.no) continue;
     const chats = [...new Set([...(old?.chats ?? []), chat])].slice(-20);
-    desk.set("met:" + p.who, { who: p.who, name: p.name, chats, direct: old?.direct === true, last: Math.max(old?.last ?? 0, p.last), groups: Object.fromEntries(chats.filter((c) => c === chat || old?.groups?.[c] !== undefined).map((c) => [c, c === chat ? name : old?.groups?.[c] ?? ""])) } satisfies Met);
+    desk.set("met:" + p.who, { who: p.who, name: p.name, chats, direct: old?.direct === true, last: Math.max(old?.last ?? 0, p.last), groups: Object.fromEntries(chats.filter((c) => c === chat || old?.groups?.[c] !== undefined).map((c) => [c, c === chat ? name : old?.groups?.[c] ?? ""])), ...(old?.days ? { days: old.days } : {}) } satisfies Met);
   }
 }
 /** Somebody the user talks with in a direct chat beside Lark. */
-export function metDirect(desk: Store, p: { who: string; name: string; last: number }, chat: string): void {
+export function metDirect(desk: Store, p: { who: string; name: string; last: number; days?: readonly string[] }, chat: string): void {
   const old = desk.get<Met | null>("met:" + p.who);
   if (old?.no) return;
-  desk.set("met:" + p.who, { who: p.who, name: p.name, chats: [...new Set([...(old?.chats ?? []), chat])].slice(-20), direct: true, last: Math.max(old?.last ?? 0, p.last), groups: old?.groups ?? {} } satisfies Met);
+  desk.set("met:" + p.who, { who: p.who, name: p.name, chats: [...new Set([...(old?.chats ?? []), chat])].slice(-20), direct: true, last: Math.max(old?.last ?? 0, p.last), groups: old?.groups ?? {}, days: [...new Set([...(old?.days ?? []), ...(p.days ?? [])])].sort().slice(-90) } satisfies Met);
+}
+/** It turned out that only sessions wrote to them in that chat. */
+export function notMet(desk: Store, who: string, chat: string): void {
+  const old = desk.get<Met | null>("met:" + who);
+  if (!old || old.no || !old.chats.includes(chat)) return;
+  const chats = old.chats.filter((c) => c !== chat), { [chat]: _gone, ...groups } = old.groups ?? {}, direct = old.direct && old.groups?.[chat] !== undefined;
+  if (chats.length === 0) desk.db.run("delete from local where k=?", ["met:" + who]);
+  else desk.set("met:" + who, { ...old, chats, groups, direct, ...(direct ? {} : { days: undefined }) } satisfies Met);
 }
 /** Somebody out of a group is not to be noted, also not when that group is read again. */
 export function unmeet(desk: Store, who: string): void {

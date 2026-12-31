@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { roots } from "./sessions/history.ts";
-import { listening, putOf } from "./sessions/put-state.ts";
+import { listening } from "./sessions/put-state.ts";
 import { ocsHome } from "./store.ts";
 
 /** Asked again after this long whatever the signs say: sessions on other computers leave none here. */
@@ -44,20 +44,6 @@ function look(env: NodeJS.ProcessEnv, now: number): { signs: string; status: Map
   for (const dir of ["pi-sessions", "opencode-sessions", "agy-windows", "agy", "cursor"]) signs.push(list(join(home, dir)));
   signs.push(list(join(home, "names")).map((f) => { try { return [f, statSync(join(home, "names", f)).mtimeMs]; } catch { return f; } }));
   return { signs: JSON.stringify(signs), status };
-}
-
-/** Since when the Claude session behind an address (claude-<8 hex>) has rested, its last turn over; a command it left in
- * the background may still run ("shell"). Null while it works or waits for the user, and when this Mac cannot tell. */
-export function restedSince(owner: string, env: NodeJS.ProcessEnv): number | null {
-  const id = /^claude-([0-9a-f]{8})$/i.exec(owner)?.[1]?.toLowerCase(), dir = join(roots(env).claude, "sessions");
-  if (id === undefined) return null;
-  const found = list(dir).flatMap((f) => {
-    if (!/^\d+\.json$/.test(f)) return [];
-    try { const s = JSON.parse(readFileSync(join(dir, f), "utf8")) as Entry; return s.pid === parseInt(f) && alive(s.pid) && String(s.sessionId).toLowerCase().startsWith(id + "-") ? [s] : []; } catch { return []; }
-  });
-  const s = found.length === 1 ? found[0]! : undefined;
-  if (s === undefined) return putOf(env, owner)?.closed ?? null;
-  return (s?.status === "idle" || s?.status === "shell") && typeof s.statusUpdatedAt === "number" ? s.statusUpdatedAt : null;
 }
 
 const psOf = (pid: number): string => spawnSync("/bin/ps", ["-o", "stat=,comm=", "-p", String(pid)], { encoding: "utf8", timeout: 5_000 }).stdout ?? "";

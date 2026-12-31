@@ -17,13 +17,19 @@ export const AGAIN_MS = 5 * 60_000;
 /** An app that failed twice in a row is left alone: what it still allows is for the answers. */
 export const REST_MS = 10 * 60_000;
 
+/** What a message says, on one line and cut. */
+export function wordsOf(m: LarkMessage): { text: string; type: string } {
+  const type = m.msg_type ?? "text", words = type === "text" || type === "post" ? [...unmark(m.content ?? "").replace(/\s+/g, " ").trim()] : [];
+  return { text: words.length > LONG ? words.slice(0, LONG - 1).join("") + "…" : words.join(""), type };
+}
+
 /** The newest of these that somebody wrote. They come newest first. */
 export function lastOf(messages: readonly LarkMessage[], owner: string, scope: Target["scope"]): Said | null {
   for (const m of messages) {
     const at = messageTime(m), type = m.msg_type ?? "text";
     if (at === null || m.deleted || type === "system" || !m.sender?.id) continue;
-    const mine = m.sender.id === owner, words = type === "text" || type === "post" ? [...unmark(m.content ?? "").replace(/\s+/g, " ").trim()] : [];
-    return { from: scope === "group" && !mine ? m.sender.name ?? "" : "", mine, text: words.length > LONG ? words.slice(0, LONG - 1).join("") + "…" : words.join(""), type, at };
+    const mine = m.sender.id === owner;
+    return { from: scope === "group" && !mine ? m.sender.name ?? "" : "", mine, ...wordsOf(m), at };
   }
   return null;
 }
@@ -65,7 +71,7 @@ export class LastSaid {
       if (this.now() < line.until) { line.queue = []; return; }
       const key = this.key(x), looked = this.now();
       let said = this.had.get(key)?.said ?? null;
-      try { said = await read(desk, x.target, looked); line.failed = 0; }
+      try { said = lastOf(await readRows(desk, x.target, looked, 5), desk.plan().owner, x.target.scope); line.failed = 0; }
       catch { if (++line.failed >= 2) { line.failed = 0; line.until = this.now() + REST_MS; } }
       if (desk.isShut(x.target.chat)) continue; // switched off meanwhile
       this.had.delete(key);
@@ -75,11 +81,12 @@ export class LastSaid {
   }
 }
 
-async function read(desk: Desk, t: Wanted["target"], now: number): Promise<Said | null> {
+/** The last messages of a chat, read beside the answers. */
+export async function readRows(desk: Desk, t: Wanted["target"], now: number, n: number): Promise<LarkMessage[]> {
   const owner = desk.plan().owner, api = desk.api;
   if (!api.owner) { if (desk.app === "lark") api.owner = owner; else desk.ready(); }
   if (api.owner !== owner) throw Error("Another account");
-  const rows = api.past ? await api.past(t.chat, 5) : (await api.read({ ...t, since: now - BACK_MS })).messages;
+  const rows = api.past ? await api.past(t.chat, n) : (await api.read({ ...t, since: now - BACK_MS })).messages;
   if (api.owner !== owner) throw Error("Another account");
-  return lastOf(rows, owner, t.scope);
+  return rows;
 }
