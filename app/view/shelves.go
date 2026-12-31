@@ -116,6 +116,7 @@ func (m *Model) knobs(t *words.Text) (out []knob) {
 		add(true, setGeneral, "language", t.Tongue(), append(tongues, t.Language)...)
 		add(true, setGeneral, "look", t.Appearance, t.Appearances[:]...)
 	}
+	add(here && x.Awake != nil && m.fits(partSleep), setGeneral, "awake", t.Awake.Setting, t.Awake.Sub)
 	if a := t.Assist.Aloud; m.Ear != nil && onPhone {
 		add(true, setGeneral, "aloud", a.Section, a.Voice, a.VoiceSub, a.How)
 	}
@@ -467,6 +468,7 @@ func (m *Model) generalPage() {
 			})
 		})
 	}
+	m.where(partSleep, m.awakeSetting)
 	if m.Ear != nil && onPhone {
 		m.item("aloud", m.aloudSection)
 	}

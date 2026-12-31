@@ -44,6 +44,7 @@ import { answerAsking, askingChats, dropAsking } from "./asked-of-me.ts";
 import { Works } from "../oncall-works.ts";
 import { askTry, endTry, startTry, tryNow, tryView } from "../try-one.ts";
 import { answersNow, answerView, askAnswer, dropAnswer, goAnswer, lineView, pressAnswer, sendLine, shutFor, stopLine, UNDO_MS, undoAnswer } from "../answer.ts";
+import { awakeView, keepAwake } from "../awake.ts";
 import { calledBy } from "../greetings.ts";
 import { dropWaiting, waitingView, waitOf, wantWaiting } from "../waiting.ts";
 import { LastSaid, type Wanted } from "../last-said.ts";
@@ -187,6 +188,7 @@ const ASIDE = "aside", CAN_ASIDE = ["mail", "douyin", "wecom", "front"];
 const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["mv-host", "mv-thing", "mv-now", "mv-no", "pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "unhold", "off", "admit", "leave", "review", "direct", "limit", "level", "ch-voice", "ch-wish", "ch-back", "ch-keep", "ch-plain", "pm-end", "sm-give", "pl-drop", "unexcept", "ch-usual", "ch-learn", "reopen", "agree", "agree-once", "refuse", "later", "reply",
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-calm", "ml-cut", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "fu-move", "fu-skip", "fu-cancel", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow", "dt-new",
+  "wk-on", "wk-off",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
   "aw-say",
   "fd-cover", "fd-uncover", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
@@ -1095,6 +1097,7 @@ export class AppSession {
       if (verb === "bg-show") return this.watch();
       if (verb === "bg-again") { tryAppAgain(this.desk); this.changed(); return undefined; }
       if (verb === "up-seen") { readLate(version); this.changed(); return undefined; }
+      if (verb === "wk-on" || verb === "wk-off") { keepAwake(this.desk, verb === "wk-on"); this.changed(); return undefined; }
       if (verb === "wx-seen") { this.desk.set(WECHAT_NEWS, this.deps.now()); this.changed(); return undefined; }
       if (verb === "pa-on" || verb === "pa-off") { changePuts(process.env, (s) => { s.on = verb === "pa-on"; }); ensureKeeper(); this.changed(); return undefined; }
       if (verb === "ai-look") { await this.lookAtAis(); if (this.ais?.find((x) => x.id === choiceOf(process.env)?.id)?.ready) await this.aiWorks(); this.changed(); return undefined; }
@@ -2320,6 +2323,7 @@ export class AppSession {
       delegates: this.deciders().flatMap((d) => settings(d).map((x) => ({ ...this.decides(d, x), grave: x.grave === true, at: iso(x.at), ...(x.by ? { by: this.sessionName(x.by) } : {}) }))),
       ...this.leave(), ...(this.withPeople ? { handover: handoverView(this.desk, this.deps.now()) } : {}), decide: [...s.asking, ...this.sides().map((x) => question(x, this.sessionName(this.addressIn(x.owner)), this.locale ?? localeOf(this.desk.get("locale"))))].map((x) => ({ ...x, at: iso(x.at) })), waiting: this.waiting(k?.tags.people ?? []), ...this.line(),
       suggested: this.deciders().flatMap((d) => wishes(d, this.deps.now()).map((x) => ({ ...this.decides(d, x), from: this.sessionName(x.by) }))),
+      ...(this.withPeople && process.platform === "darwin" ? { awake: awakeView(this.desk) } : {}),
       ...(this.withPeople && this.notices ? { notify: this.notices.view() } : {}),
       ...(this.withPeople ? { pulse: this.pulse() } : {}),
       ...(this.withPeople || this.withFolks ? { blocked: this.blocked.map((b) => ({ id: b.id, name: b.title, text: b.text, at: iso(b.at) })), awaits: unasked(this.desk, this.awaits).map((a) => ({ id: a.id, name: a.title, text: a.text, at: iso(a.at), ...(this.deps.awaits ? { can: true } : {}), ...(a.picks ? { picks: a.picks.join("\n") } : {}) })) } : {}), ...(this.withPeople ? { board: this.board() } : {}),

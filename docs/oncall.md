@@ -250,6 +250,10 @@ Mails are read with [mail-use](platforms.md#mail), and on-call has to be running
 - **Remind me when it is time** shows one notification on the Mac, or writes to yourself in Lark when you are away from it. If you turned off notifications about faults in Settings, you do not get this one either. If the Mac slept, it comes up to an hour late. It goes by the time you saved: a change made in the calendar does not move it.
 - **Colleagues** adds up to five people. In a week the one you pick has a thin strip beside each day; in a day everybody has a column. It shows only what they let you see, with a title only where they share it. It is there when Lark or DingTalk is connected.
 
+**Keep the Mac awake.** Once the Mac sleeps, nobody reads your messages. **Keep the Mac awake while plugged in**, under Settings > General, is off at first; the Overview asks once, after the first chat is covered. With it on, the Mac does not fall asleep by itself while it is plugged in and chats are covered. The screen still turns off. On battery, while everything is paused or with no chat covered, it sleeps as usual. Closing the lid always puts it to sleep.
+
+**A time in which nothing was read.** When the Mac slept, was offline, or a chat app could not be read for ten minutes or more, the messages are read first once it works again. If somebody wrote to you meanwhile, one notification says from when to when, and who. They stand among those who wait for you. If nobody did, you hear nothing.
+
 <a id="dates-from-your-messages"></a>
 **Find dates in messages**, on the Dates page, notes the meetings and deadlines that come up in your chats and your mail. It is off until you turn it on. Turning it on names what is read: chats every 10 minutes, and each mailbox every half hour, beginning with the last day. In Lark these are all your chats. In WeChat, DingTalk, Slack, Telegram and WhatsApp they are only the chats that on-call covers, and none while they are paused. An app that you connect later is added when you turn the switch off and on.
 

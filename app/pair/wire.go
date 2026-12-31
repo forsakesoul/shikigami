@@ -162,6 +162,7 @@ var acts = map[string]bool{
 	"pp-set": true, "pp-link": true, "pp-part": true, "pp-unlink": true, "pp-move": true, "pp-undo": true, "pp-say": true, "pp-hand": true, "pp-learn": true, "pp-rewrite": true, "pp-settle": true, "pp-nick": true, "pp-mark": true, "pp-heir": true, "pp-drop": true, "pp-hide": true, "cn-aside": true, "pp-heard": true, "pp-skip": true, "pp-again": true,
 	"in-auto": true, "in-hook": true, "in-x": true, "mm-name": true, "mm-cut": true, "mm-forget": true, "mm-same": true, "mm-two": true, "mm-split": true, "mm-word": true, "mm-drop": true, "mm-keep": true,
 	"nt-set": true, "ai-look": true, "ai-set": true, "ai-small": true, "ai-sort": true, "rc-install": true, "rc-no": true, "bk-back": true, "pa-on": true, "pa-off": true,
+	"wk-on": true, "wk-off": true,
 	"wx-seen": true, "up-seen": true, "tr-one": true, "tr-next": true, "bd-done": true, "wt-need": true, "bg-again": true,
 	"tl-install": true, "tl-upgrade": true, "tl-remove": true, "tl-fix": true, "tl-try": true, "tl-end": true, "tl-calm": true,
 	"me-update": true, "me-sync": true, "me-stop": true, "me-calm": true, "me-in-look": true, "me-in-shut": true, "me-in-back": true, "me-in-from": true, "me-in-paste": true, "me-in-read": true, "me-in-open": true, "me-in-all": true, "me-in-group": true, "me-in-one": true, "me-in-pick": true, "me-in-take": true, "me-in-undo": true,

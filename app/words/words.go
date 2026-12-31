@@ -60,6 +60,7 @@ type Text struct {
 	NoMore    NoMore
 	Receive   Receive
 	WxNews    WeChatNews
+	Awake     Awake
 	Folder    Folder
 	Away      Away
 	Leaves    Leave
