@@ -1,5 +1,6 @@
 <p align="center">
-  <a href="https://shikigami.leeguoo.com/en/"><img src="docs/assets/asleep.en.webp" width="100%" alt="Illustration: at 2:47 AM you are asleep and Sam asks whether login is down. Shikigami asks for the request ID from your account. Sam asks whether to ship tonight, and it stops and waits for you. In the morning you see 1 reply sent and 1 decision that is yours"></a><br>
+  <a href="https://shikigami.leeguoo.com/en/"><img src="docs/assets/handoff.png" width="100%" alt="A paper plane passes from a human hand at sunrise to a fox spirit under the stars"></a><br><br>
+  <a href="https://shikigami.leeguoo.com/en/"><img src="docs/assets/asleep.en.webp" width="86%" alt="Illustration: at 2:47 AM you are asleep and Sam asks whether login is down. Shikigami asks for the request ID from your account. Sam asks whether to ship tonight, and it stops and waits for you. In the morning you see 1 reply sent and 1 decision that is yours"></a><br>
   <sub>It answers while you sleep, and the release waits until you are up. An illustration with a made-up chat.</sub>
 </p>
 
