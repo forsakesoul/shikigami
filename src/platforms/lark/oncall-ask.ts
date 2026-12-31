@@ -625,7 +625,7 @@ export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
   const me = desk.plan()?.owner, up = desk.isSetUp(), open = openAsks(desk);
   // While the user is on leave nothing lapses, and afterwards it has its full time.
   const away = leaveNow(desk, at) !== undefined, ended = leaveEnded(desk);
-  const over = (a: Ask) => (a.phone ? at > a.phone.until : away && !a.leave ? false : at - Math.max(a.at, a.again ?? 0, a.later ?? 0, a.leave ? 0 : ended) > (a.calm ? CALM_MS : OPEN_MS));
+  const over = (a: Ask) => (a.wait && !a.wait.took ? false : a.phone ? at > a.phone.until : away && !a.leave ? false : at - Math.max(a.at, a.again ?? 0, a.later ?? 0, a.leave ? 0 : ended) > (a.calm ? CALM_MS : OPEN_MS));
   for (const a of open) if (!a.to && over(a)) decide(desk, a.id, "expired", undefined, undefined, at);
   release(desk, at);
   if (up) await ahead(desk, at).catch(() => {}); // next look

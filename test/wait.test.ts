@@ -118,6 +118,19 @@ test("it waits for ever without a free hand, without a way back, without advice,
   expect(woken.map((w) => w.at(-1)!.includes("周五见"))).toEqual([true]);
   expect(openAsks(desk).filter((a) => a.wait!.took)).toHaveLength(1);
 });
+test("it does not lapse; what was gone ahead with leaves the list after two weeks, without a word", async () => {
+  await run(MAIL);
+  await pollAsks(desk, later(20 * 1440 * MIN));
+  expect(openAsks(desk)).toHaveLength(1);
+  finish(desk, items(desk)[0]!.id);
+  free();
+  await run([...MAIL, ...UNDO, "--again"]);
+  await pollAsks(desk, later(AHEAD_MS + MIN));
+  expect(woken).toHaveLength(1);
+  await pollAsks(desk, later(15 * 1440 * MIN));
+  expect(openAsks(desk)).toEqual([]);
+  expect(woken).toHaveLength(1);
+});
 test("switched off in between, it is asked like any other", async () => {
   free();
   await run([...MAIL, ...UNDO]);
