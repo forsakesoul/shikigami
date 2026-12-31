@@ -72,7 +72,6 @@ export interface State {
   drafts: number[];
   /** Everybody who commented since this is counted. */
   fans?: Fan[];
-  /** What many write about, looked at once a day. */
 }
 
 const KEEP = 400, HANDLED_MS = 14 * 864e5, LOOKING_MS = 6 * 60_000;

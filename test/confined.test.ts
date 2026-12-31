@@ -213,7 +213,7 @@ test("every run that reads what others wrote is confined: chat drafts, a trial, 
   befriend(d, { key: "wechat:wxid_he", chat: "wxid_he", name: "He" }, true, Date.now());
   await befriended(d, { owner: "wxid_me", past: async () => Array.from({ length: 10 }, (_, i) => line(40 - i, i % 2 ? "wxid_he" : "wxid_me", "Fishing? " + i, Date.now() - 1000 * i, "wxid_he")), ours: () => false }, Date.now());
   await look("friend");
-  // Comments, and what they are about.
+  // Comments: their drafts are all that an AI makes of them.
   const comments = Array.from({ length: 9 }, (_, i) => ({ id: "@" + i, uid: "u", from: "P" + i, text: "Where is this? " + i, title: "A walk", at: Date.now() - i * 60_000, state: "open" })), state = { comments, drafts: [], accounts: [] };
   drafts({ paused: () => false, state: () => state, change: (f: (s: unknown) => unknown) => f(state) } as never, d.agent, "en");
   await look("Douyin");
@@ -221,7 +221,7 @@ test("every run that reads what others wrote is confined: chat drafts, a trial, 
   wecomDrafts({ now: () => Date.now(), paused: () => false, state: () => waits, change: (f: (s: unknown) => unknown) => f(waits) } as never, d.agent, "en");
   await look("WeCom");
   expect([...new Set(kinds)]).toEqual(["draft", "trial", "follow-up", "learn", "friend", "Douyin", "WeCom"]);
-  expect(started().some((s) => s.prompt.startsWith("Only sum up"))).toBeTrue();
+  expect(started().some((s) => s.prompt.startsWith("Only sum up"))).toBeFalse();
   expect(facts(d)).toEqual([]);
   d.db.close();
 });
