@@ -32,7 +32,7 @@ func TestReceive(t *testing.T) {
 		return s
 	})
 	b.settle()
-	b.has(w.Stale, w.Failed, w.XNew)
+	b.has(w.Stale, w.Failed, w.XNew) // that one among the connections
 }
 
 func TestHooks(t *testing.T) {

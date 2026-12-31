@@ -40,17 +40,24 @@ func (w *webbing) sources() {
 	})
 	apps := func() (out []desk.App) {
 		for _, r := range w.readings() {
-			out = append(out, r.App)
+			if r.Why != "hidden" {
+				out = append(out, r.App)
+			}
 		}
 		return out
 	}
+	hidden := func() bool { return len(apps()) < len(w.readings()) }
 	ui.Column().Style(card).Children(func() {
-		ui.Show(func() bool { return len(apps()) == 0 }, func() {
+		ui.Show(func() bool { return len(w.readings()) == 0 }, func() {
 			ui.Text(w.T.Apps.LearnOnly).Style(small, s.Padding(14, 16))
 		})
 		ui.For(apps, func(a desk.App) desk.App { return a }, func(a desk.App) {
 			between(func() bool { x := apps(); return len(x) == 0 || x[0] == a })
 			w.readingRow(a)
+		})
+		ui.Show(hidden, func() {
+			ui.Show(func() bool { return len(apps()) > 0 }, line)
+			setting(w.T.Fit.Hidden, "", func() { button(w.T.WeCom.See, nil, plain, func() { w.Go(pageSettings) }).Label(w.T.Fit.Hidden) })
 		})
 		// Without Lark who does what comes from the chats that on-call covers.
 		ui.Show(func() bool { return w.noLark() && !w.appless() }, func() {
@@ -95,14 +102,12 @@ func (w *webbing) readingRow(a desk.App) {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Text(t.Net.Apps[string(a)]).Style(strong)
 				ui.DynamicOn(func() string {
-					if r := at(); r.Why == "hidden" {
-						return r.Why
-					} else if r.State != "read" || !counts(r) {
+					if r := at(); r.State != "read" || !counts(r) {
 						return r.State
 					}
 					return "count"
 				}, func(x string) {
-					pill(cmp.Or(t.Learn.States[x], t.Hide.Off), stateTone(x))
+					pill(t.Learn.States[x], stateTone(x))
 				})
 			})
 			ui.Text(func() string { return w.readingText(at()) }).Style(small)
@@ -132,9 +137,6 @@ func (w *webbing) readingRow(a desk.App) {
 				}
 			})
 			w.reaches(a, at, how)
-			ui.Show(func() bool { return at().Why != "hidden" }, func() {
-				button(t.Hide.KeepOut, nil, bare, func() { w.note(desk.Action{Do: desk.NoteHide, Tag: string(a), Text: "on"}) }).Label(t.Hide.App(t.Net.Apps[string(a)])).Disabled(w.locked).Style(s.AlignSelf(s.Start), s.Margin(0, 0, 0, -10))
-			})
 		})
 		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 			ui.DynamicOn(func() string {
@@ -168,9 +170,7 @@ func (w *webbing) readingRow(a desk.App) {
 					button(t.Net.TryAgain, nil, plain, do(desk.ReadNow)).Disabled(w.locked)
 				}
 			})
-			ui.Show(func() bool { return at().Why == "hidden" }, func() {
-				button(t.Hide.Show, nil, plain, func() { w.note(desk.Action{Do: desk.NoteHide, Tag: string(a), Text: "off"}) }).Label(t.Hide.Show + " " + t.Net.Apps[string(a)]).Disabled(w.locked)
-			}, func() { w.toggle(t.Net.Apps[string(a)], func() bool { return at().On }, w.pair(on, off, a)) })
+			w.toggle(t.Net.Apps[string(a)], func() bool { return at().On }, w.pair(on, off, a))
 		})
 	})
 }

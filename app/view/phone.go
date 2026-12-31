@@ -40,7 +40,7 @@ var phonePages = []string{pageHome, pageDaily, pageAssist, pageChats, pageSettin
 
 // tabs are those that the Mac knows, or that can be shown without it.
 func (m *Model) tabs() []string {
-	return slices.DeleteFunc(slices.Clone(phonePages), func(p string) bool { return p == pageAssist && !m.talks() })
+	return slices.DeleteFunc(slices.Clone(phonePages), func(p string) bool { return p == pageAssist && !m.talks() || !m.fits(p) })
 }
 
 // Waiting is what cannot go on without the user, for places outside the app.

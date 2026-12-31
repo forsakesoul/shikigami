@@ -108,7 +108,7 @@ func (m *Model) finder(query *ui.Signal[string], scope func() int, in func(desk.
 		if !more() {
 			return nil
 		}
-		out := slices.DeleteFunc(slices.Clone(found.Get()), func(c desk.Chat) bool { return !fits(c) || m.chatOf(c.ID).ID != "" })
+		out := slices.DeleteFunc(slices.Clone(found.Get()), func(c desk.Chat) bool { return !fits(c) || !m.joined(bond(c.App)) || m.chatOf(c.ID).ID != "" })
 		// Who left the company comes last.
 		slices.SortStableFunc(out, func(a, b desk.Chat) int {
 			if x := m.gone(a.Who); x == m.gone(b.Who) {
@@ -263,13 +263,12 @@ func (m *Model) finder(query *ui.Signal[string], scope func() int, in func(desk.
 
 // searched are the apps to look for chats in.
 func (m *Model) searched() []desk.App {
-	out := []desk.App{desk.Lark, desk.WeChat}
-	for _, c := range m.snap.Peek().Apps {
-		if c.Connected && !slices.Contains(out, c.App) {
-			out = append(out, c.App)
-		}
+	if ui.Untrack(m.snap.Get).Apps == nil { // too old to say
+		return []desk.App{desk.Lark, desk.WeChat}
 	}
-	return out
+	return ui.Untrack(func() []desk.App {
+		return slices.DeleteFunc(slices.Clone(desk.Apps), func(a desk.App) bool { return !m.joined(bond(a)) })
+	})
 }
 
 // chatRow is a chat on a phone: who answers there stands below the name, and

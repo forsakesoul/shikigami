@@ -27,23 +27,24 @@ func (m *Model) home() {
 		m.twiceNote()
 		m.behind()
 		m.late()
-		m.weChatNews()
-		m.folderCard()
-		m.noNotices()
-		m.counting()
-		m.offerRex()
-		m.meet()
-		m.waitLine()
+		m.connectFirst()
+		m.where(partNews, m.weChatNews)
+		m.where(partFolder, m.folderCard)
+		m.where(partNotices, m.noNotices)
+		m.where(partCount, m.counting)
+		m.where(partRex, m.offerRex)
+		m.where(partMeet, m.meet)
+		m.where(partWaits, m.waitLine)
 		m.forYou()
 		if m.afar() { // it has no page of dates
-			m.dayList()
+			m.where(partDays, m.dayList)
 		}
 		m.loosened()
-		m.away()
+		m.where(partLeave, m.away)
 		m.handing()
 		m.whenFree()
 		m.board()
-		m.switches()
+		m.where(partSwitches, m.switches)
 		m.stuck()
 		m.onlyThere()
 	})
@@ -106,15 +107,17 @@ func (m *Model) switches() {
 			})
 			line()
 		})
-		ui.Show(func() bool { return !at().NoApp() }, func() {
+		ui.Show(func() bool { return m.joined(anyChat) }, func() {
 			setting(t.TrialMode, t.TrialModeSub, func() {
 				m.toggle(t.TrialMode, func() bool { return at().Trial }, m.pair(desk.StartTry, desk.GoLive, desk.Lark))
 			})
 			line()
 		})
-		setting(t.SomeChats, func() string { return t.LookingAfter(m.covered()) }, func() {
-			button(t.CoverChat, nil, plain, m.toAll)
-		})
+		ui.Show(func() bool { return m.joined(anyChat) }, func() {
+			setting(t.SomeChats, func() string { return t.LookingAfter(m.covered()) }, func() {
+				button(t.CoverChat, nil, plain, m.toAll)
+			})
+		}, seamless)
 	})
 }
 
@@ -130,7 +133,7 @@ func (m *Model) hero() {
 				if x.Paused || m.trouble() != nil {
 					return sub
 				}
-				if x.Checked.IsZero() {
+				if x.Checked.IsZero() || !m.joined(anything) {
 					return sub
 				}
 				return sub + " · " + t.Checked(m.ago(x.Checked)())
@@ -188,38 +191,41 @@ func (m *Model) forYou() {
 	stopped := func() []desk.Halted { return m.snap.Get().Blocked }
 	awaits := func() []desk.Halted { return m.snap.Get().Awaits }
 	held := func() bool { return !m.snap.Get().Held.IsZero() }
-	section(t.ForYou, func() {
-		ui.Show(held, func() {
-			m.allowOnCall()
-			ui.Show(func() bool { return len(of())+len(stopped())+len(awaits()) > 0 }, func() { line() })
-		})
-		ui.For(stopped, func(b desk.Halted) string { return b.ID + b.Name + b.Text }, func(b desk.Halted) {
-			between(func() bool { l := stopped(); return len(l) == 0 || l[0].ID == b.ID })
-			m.halted(b)
-		})
-		ui.For(awaits, func(b desk.Halted) string { return b.ID + b.Name + b.Text }, func(b desk.Halted) {
-			between(func() bool { l := awaits(); return len(stopped()) == 0 && (len(l) == 0 || l[0].ID == b.ID) })
-			m.awaiting(b)
-		})
-		ui.For(of, func(a desk.Ask) string { return fmt.Sprint(a.ID, a.Later.Unix(), a.CanLater, a.WaitsFor) }, func(a desk.Ask) {
-			between(func() bool { l := of(); return len(stopped())+len(awaits()) == 0 && (len(l) == 0 || l[0].ID == a.ID) })
-			m.ask(a)
-			if a.Who != "" && !m.afar() {
-				m.writtenBy(a)
-			}
-		})
-		ui.Show(func() bool { return !held() && len(of())+len(stopped())+len(awaits()) == 0 }, func() {
-			ui.Row().Style(row).Children(func() {
-				glyph(icons.Check, toneGood, 32)
-				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-					ui.Text(t.NothingWaits).Style(strong)
-					ui.Text(t.NothingWaitsSub).Style(small)
+	some := func() bool { return held() || len(of())+len(stopped())+len(awaits())+len(m.snap.Get().Runs) > 0 }
+	ui.Show(func() bool { return some() || m.fits(partCalm) }, func() {
+		section(t.ForYou, func() {
+			ui.Show(held, func() {
+				m.allowOnCall()
+				ui.Show(func() bool { return len(of())+len(stopped())+len(awaits()) > 0 }, func() { line() })
+			})
+			ui.For(stopped, func(b desk.Halted) string { return b.ID + b.Name + b.Text }, func(b desk.Halted) {
+				between(func() bool { l := stopped(); return len(l) == 0 || l[0].ID == b.ID })
+				m.halted(b)
+			})
+			ui.For(awaits, func(b desk.Halted) string { return b.ID + b.Name + b.Text }, func(b desk.Halted) {
+				between(func() bool { l := awaits(); return len(stopped()) == 0 && (len(l) == 0 || l[0].ID == b.ID) })
+				m.awaiting(b)
+			})
+			ui.For(of, func(a desk.Ask) string { return fmt.Sprint(a.ID, a.Later.Unix(), a.CanLater, a.WaitsFor) }, func(a desk.Ask) {
+				between(func() bool { l := of(); return len(stopped())+len(awaits()) == 0 && (len(l) == 0 || l[0].ID == a.ID) })
+				m.ask(a)
+				if a.Who != "" && !m.afar() {
+					m.writtenBy(a)
+				}
+			})
+			ui.Show(func() bool { return !held() && len(of())+len(stopped())+len(awaits()) == 0 }, func() {
+				ui.Row().Style(row).Children(func() {
+					glyph(icons.Check, toneGood, 32)
+					ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+						ui.Text(t.NothingWaits).Style(strong)
+						ui.Text(t.NothingWaitsSub).Style(small)
+					})
 				})
 			})
-		})
-		ui.For(func() []desk.PluginRun { return m.snap.Get().Runs }, func(r desk.PluginRun) desk.PluginRun { return r }, func(r desk.PluginRun) {
-			line()
-			m.outcome(r)
+			ui.For(func() []desk.PluginRun { return m.snap.Get().Runs }, func(r desk.PluginRun) desk.PluginRun { return r }, func(r desk.PluginRun) {
+				line()
+				m.outcome(r)
+			})
 		})
 	})
 }

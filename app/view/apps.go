@@ -39,14 +39,12 @@ func (m *Model) direct(app desk.App) (off, on string, ok bool) {
 var windowed = []desk.App{desk.Lark, desk.DingTalk, desk.Slack, desk.Telegram, desk.WhatsApp}
 
 // noLark tells that Lark was never connected here.
-func (m *Model) noLark() bool { return m.snap.Get().NoLark() }
+func (m *Model) noLark() bool { return !m.joined(byLark) }
 
 // works tells that there is something of a company to show: a chat app that is
 // used for work, or what was noted of it already.
 func (m *Model) works() bool {
-	x := m.snap.Get()
-	return !m.noLark() || x.WeCom != nil && x.WeCom.On || len(m.web().Me) > 0 ||
-		slices.ContainsFunc(x.Apps, func(c desk.Connection) bool { return c.Connected && (c.App == desk.DingTalk || c.App == desk.Slack) }) ||
+	return m.fits(partWork) || len(m.web().Me) > 0 ||
 		slices.ContainsFunc(m.web().People, func(k desk.Known) bool { return k.In(desk.Work) })
 }
 
@@ -61,19 +59,6 @@ func (m *Model) weChatWaits() bool {
 
 // appless tells that there is no chat app to learn from. Any one will do.
 func (m *Model) appless() bool { return m.noLark() && len(m.learnApps()) == 0 }
-
-// appSection has the chat apps, with what is next for one that is not
-// connected.
-func (m *Model) appSection() {
-	t := m.T.Apps
-	ui.Show(func() bool { return m.snap.Get().Apps != nil }, func() {
-		section(t.Title, func() {
-			r := newRisk()
-			m.appRows(r, true)
-			m.siteRow()
-		})
-	})
-}
 
 // listed is the chat apps in the order of the user's language.
 func (m *Model) listed(wecom bool) []desk.Connection {
@@ -133,7 +118,7 @@ func (m *Model) appRows(r *risk, wecom bool) {
 			m.frontRow()
 			return
 		}
-		m.appRow(c.App, r)
+		m.appRow(c.App, r, wecom)
 		if c.App == desk.WeChat {
 			m.askRisk(r)
 		}
@@ -151,7 +136,9 @@ func (m *Model) appName(app desk.App) string {
 	return m.T.Net.Apps[string(app)]
 }
 
-func (m *Model) appRow(app desk.App, r *risk) {
+// appRow is one of them. With manage, in the settings, it can be left out of the
+// people too.
+func (m *Model) appRow(app desk.App, r *risk, manage bool) {
 	t := m.T.Apps
 	now := func() desk.Connection {
 		return find(m.snap.Get().Apps, func(c desk.Connection) bool { return c.App == app })
@@ -236,7 +223,13 @@ func (m *Model) appRow(app desk.App, r *risk) {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
 			ui.Text(m.appName(app)).Style(strong)
 			ui.Text(about).Style(small)
+			if manage {
+				ui.Show(func() bool { return m.keptOut(app) == "off" }, func() { ui.Text(m.T.Hide.Why).Style(small) })
+			}
 		})
+		if manage {
+			m.keepOut(app)
+		}
 		ui.DynamicOn(func() string {
 			c := now()
 			if c.State == "unfit" {

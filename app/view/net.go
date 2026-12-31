@@ -728,7 +728,13 @@ func (w *webbing) accounts(now func() desk.Known) {
 				}
 			})
 		})
-		app, name := ui.NewSignal("wechat"), ui.NewSignal("")
+		// Of the chat apps only those in use; the others are not connected at all.
+		where := ui.Untrack(func() []string {
+			return slices.DeleteFunc([]string{"wechat", "dingtalk", "slack", "telegram", "whatsapp", "douyin", "xiaohongshu", "weibo", "discord", "github", "mail"}, func(x string) bool {
+				return (x == "mail" || slices.Contains(desk.Apps, desk.App(x))) && !w.joined(bond(x))
+			})
+		})
+		app, name := ui.NewSignal(where[0]), ui.NewSignal("")
 		send := func() {
 			if v := strings.TrimSpace(name.Peek()); v != "" {
 				w.note(desk.Action{Do: desk.NoteLink, ID: ui.Untrack(now).Accounts[0].Key, Tag: app.Peek(), Text: v})
@@ -737,7 +743,7 @@ func (w *webbing) accounts(now func() desk.Known) {
 		}
 		ui.Text(t.Link).Style(small, s.Margin(6, 0, 0, 0))
 		ui.Row().Style(s.Gap(6)).Children(func() {
-			ui.SelectNamed(app, []string{"wechat", "dingtalk", "slack", "telegram", "whatsapp", "douyin", "xiaohongshu", "weibo", "discord", "github", "mail"}, func(x string) string { return t.Apps[x] }).Label(t.Accounts).Disabled(w.locked).Style(s.Width(104))
+			ui.SelectNamed(app, where, func(x string) string { return t.Apps[x] }).Label(t.Accounts).Disabled(w.locked).Style(s.Width(104))
 			ui.TextInput(name).Placeholder(t.LinkName).OnSubmit(send).Label(t.LinkName).Disabled(w.locked).Style(s.Grow(1), s.MinWidth(0), s.Height(30), s.FontSize(12.5))
 			iconButton(icons.Plus, t.Link, send).Disabled(func() bool { return w.locked.Get() || strings.TrimSpace(name.Get()) == "" })
 		})

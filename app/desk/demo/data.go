@@ -35,7 +35,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 	if scene == Empty {
 		s.Apps[1].State = "missing"
 	}
-	s.Receive = receive(s.Apps)
+	s.Receive, s.Aside = receive(s.Apps), []string{}
 	s.Mail, s.Delegates, s.Douyin = &desk.Mailbox{Round: round(scene, now, lang)}, []desk.Delegate{}, douyin(scene, now, n)
 	s.WeCom, s.Front, s.Memory = wecom(now), offFront(), &desk.Memory{}
 	s.Notes = kept(scene, now)

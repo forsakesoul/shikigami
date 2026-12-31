@@ -35,9 +35,9 @@ func TestPlaces(t *testing.T) {
 		}
 		last = p.Group
 	}
-	// What is not connected takes no room, and the search still finds it.
+	// What is not connected takes no room, and the search does not name it either.
 	b.alter(func(x *desk.Snapshot) { x.Douyin.Accounts, x.Douyin.Adding, x.Mail, x.Tools = nil, nil, nil, nil })
-	if got := ids(); !slices.Equal(got, []string{pageHome, pageAssist, pageChats, pageSessions, pagePeople, pageDaily, pageTodos, pageDates, pageMemory, pageSettings}) {
+	if got := ids(); !slices.Equal(got, []string{pageHome, pageAssist, pageChats, pageSessions, pagePeople, pageDaily, pageDates, pageMemory, pageSettings}) {
 		t.Errorf("without them it shows %q", got)
 	}
 	b.m.Go(pageSessions) // the Overview has a switch for it
@@ -49,7 +49,9 @@ func TestPlaces(t *testing.T) {
 	b.settle()
 	b.tt.Type("抖") // the list is longer than what shows of it
 	b.settle()
-	b.has(b.m.T.Douyin.Name)
+	if b.tt.HasText(b.m.T.Douyin.Name) {
+		t.Error("the search names what is not connected")
+	}
 }
 
 // Whatever app cannot be read, the same is said everywhere, and one step mends

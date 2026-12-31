@@ -78,7 +78,7 @@ You need wechat-use, set up as for [WeChat](#wechat), in a version that reads me
 1. You: in WeCom's notification settings, turn off "Receive messages only in WeCom".
 2. Your company's admin: in the WeChat plugin settings of the admin console, allow members to receive chat messages in WeChat. With reminders only, there is no text to read.
 
-Turn it on in the Mac app under **Settings > Chat apps > WeCom**. Its page shows what waits, each with a draft that you can change. **Copy and open WeCom** puts it on the clipboard and shows WeCom; paste it and send. Or in a terminal:
+Turn it on in the Mac app under **Settings > Connections > WeCom**. Its page shows what waits, each with a draft that you can change. **Copy and open WeCom** puts it on the clipboard and shows WeCom; paste it and send. Or in a terminal:
 
 ```sh
 shikigami wecom on                     # off stops it and deletes the messages kept here
@@ -101,7 +101,7 @@ shikigami wecom done 1
 
 Slack speaks as you: the adapter uses a user token, so your messages are yours and replies to them wake your session. [On-call](oncall.md#slack) answers direct chats and, if you allow it, mentions in channels, as a beta.
 
-Press **Connect** at Slack in the Mac app, under **Settings > Chat apps**, or run `shikigami slack connect`. This has not been tried with a real workspace yet; please report how it goes in an issue.
+Press **Connect** at Slack in the Mac app, under **Settings > Connections**, or run `shikigami slack connect`. This has not been tried with a real workspace yet; please report how it goes in an issue.
 
 1. Read what the app may do and go on. The first time, Slack's own command line ([slack-cli](https://github.com/slackapi/slack-cli)) is downloaded from Slack and checked. It is kept in `~/.shikigami/tools`, off your PATH, sees nothing of a Slack command line of your own, and reports no usage.
 2. Press the button: a command is copied and Slack opens. Paste it into any chat and send it. Nobody else sees it.
@@ -138,7 +138,7 @@ Telegram runs as your own account over MTProto (the protocol Telegram's apps use
 - **The sign-in is your whole account.** It is kept in `~/.config/shikigami/telegram.json` with mode 600, and is never printed or logged. Whoever has the file can read and write everything there. Telegram → Settings → Devices ends it.
 - **Nobody has tried it with a real account yet.**
 
-To connect, press **Connect** at Telegram in the Mac app, under **Settings > Chat apps**. No command, phone number or login code is typed:
+To connect, press **Connect** at Telegram in the Mac app, under **Settings > Connections**. No command, phone number or login code is typed:
 
 1. Read what it means and agree.
 2. Get an `api_id` and `api_hash` of your own, once. The window goes one step at a time, and each step has a button that opens the page: sign in at <https://my.telegram.org>, fill in the form, copy the two values. While that last step is open, after you opened the page from the window, the app looks at what you copy and fills in the two. Anything else is not kept. You can also type them. If the form only says ERROR, others report that another network or no VPN helped; Telegram gives no reason.
@@ -166,7 +166,7 @@ This adapter follows the GramJS and Telegram API documentation and is tested wit
 
 Besides your own account, a Telegram bot can stand at the front desk of a group. When somebody asks it, an AI writes a draft. By default it goes out only when you press **Send** under **Group front desk** in the app; you can let common answers go out by themselves. The two are connected separately and work side by side. This is a beta and has not been tried in a real group.
 
-In the Mac app, under **Settings > Chat apps**, press **Connect** at **Telegram group bot**. The window has two steps:
+In the Mac app, under **Settings > Connections**, press **Connect** at **Telegram group bot**. The window has two steps:
 
 1. Open BotFather, send `/newbot` and copy the token. The window fills it in. Do not use a bot that another program works with.
 2. Add the bot to your group and make it an admin. Once the window shows the group's name, confirm it. The bot needs none of the admin's rights, so you can switch them all off.
@@ -217,7 +217,7 @@ Without the Mac app, use `shikigami front`: `connect`, `on <group>`, `waiting` t
 
 **WhatsApp does not allow unofficial programs, and your account may be restricted or banned** ([what WhatsApp says](https://faq.whatsapp.com/1217634902127718)). You are told so before connecting, and nothing connects until you agree.
 
-1. Press **Connect** at WhatsApp in the Mac app, under **Settings > Chat apps**, or run `shikigami whatsapp connect` in a terminal of your own. Read the risk and agree.
+1. Press **Connect** at WhatsApp in the Mac app, under **Settings > Connections**, or run `shikigami whatsapp connect` in a terminal of your own. Read the risk and agree.
 2. Without wacli, Shikigami downloads one fixed version (0.31.0) from its GitHub release and uses it only if the checksum matches. `brew install openclaw/tap/wacli` beforehand works too. It needs macOS 15 or later, or Linux on x64 or arm64. Windows is not supported yet.
 3. On your phone, open Settings > Linked devices > Link a device, and scan the code. It changes every so often; the window always shows the current one.
 

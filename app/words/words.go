@@ -69,6 +69,7 @@ type Text struct {
 	Talks     Talks
 	Prons     Pron
 	Hide      Hide
+	Fit       Fit
 	Recall    Recall
 	Island    Island
 	Daily     Daily
