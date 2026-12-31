@@ -18,6 +18,21 @@ You can also tell the session: "give the chat with Kim to a session of its own".
 - A session that had the chat before is told that it no longer does.
 - If the message to the new session cannot be delivered, the chat stays where it was.
 
+## In the app
+
+The **Chats** page of the Mac app has your open sessions on the left and the chats on the right, each with the last message and with who answers there. To give a chat to another session, drag it onto that session, or press the name beside it and choose. A phone has the second way.
+
+- **Undo** is offered for a few seconds and brings back who had it. What the session was told until then cannot be taken back, and that is said there.
+- If the session before is just at work, the chat moves when its turn ends, so that an answer it is writing still goes out. Press **Now** not to wait, or **Cancel**.
+- **New session** opens one for the chat. The chat moves once it runs, within 90 seconds, or stays where it was.
+- **On-call** takes it back from sessions. If on-call does not cover the chat yet, you are asked first.
+- A chat with somebody from private life is not given to a session of work without a question.
+- [Matters of other sessions](#several-matters-in-one-chat) stand below their chat and move one by one.
+- A closed session keeps its chats and opens again when a message comes. **Reopen** beside it does so now. Only what no session can take and on-call does not cover is under **Nobody**.
+- Channels in Slack stay where they are.
+
+The last messages are read when the page shows them and are not kept. A phone and another Mac get neither them nor the titles of matters.
+
 ## Several matters in one chat
 
 One person often deals with two projects of yours, each with its own session. The session that has the chat is its host. Another session that has a question there just sends it, in every chat app:
@@ -29,11 +44,13 @@ shikigami lark send -- --chat-id oc_example --text "Which week does the timetabl
 - That question becomes a matter of the session that sent it. Nobody has to register anything, and the chat stays with its host.
 - An answer that quotes a message goes to the session that sent it. Without a quote it goes to the session whose question is the only open one. When several are open, when you wrote there last, or when it is something new, the host gets it. The host is told what the others wait for, with the command to [pass it on](lark.md#pass-on-one-message).
 - Only the session that a message woke, or that it was passed to, can answer that message.
+- **One matter at a time.** While another session's matter is half said in a direct chat, a new message waits its turn. The command says so. It goes out by itself once that matter is settled, or once nobody has written there for ten minutes. It passes every check once more then. If something was said meanwhile that may have to do with it, or a check stops it, it goes back to its session, which is woken. An answer to the other person never waits.
+- `--urgent '<why>'` before the `--` sends it at once, and the session that was interrupted is told why. It gets by nothing else: a pause, "show me first", a trial and the hourly limits hold.
 - While the host is running, no other session can take the chat. The host can give it away, and so can you. Only what the host itself has there goes along; the matters of other sessions stay theirs.
 - `shikigami lark list <oc_chat>` shows the host, and each matter with its session and what it waits for.
-- A matter is put away after a quiet day, when its session ends it with `unwatch <message>`, or when nobody waits in the chat any more. "I'll check" keeps it open. The question, at most 200 characters, is kept in `state.json` on this computer until then. It is in no log, no backup and no statistics.
+- A matter is put away after a quiet day, when its session ends it with `unwatch <message>`, or when nobody waits in the chat any more. "I'll check" keeps it open. The question, at most 200 characters, is kept in `state.json` on this computer until then, and a message that waits its turn until it leaves. It is in no log, no backup and no statistics.
 
-In groups, quotes, `pass` and `list` work the same way. Several people talk there at once, so a message without a quote is never taken for the answer to the only open question.
+In groups, quotes, `pass` and `list` work the same way. Several people talk there at once, so a message without a quote is never taken for the answer to the only open question, and nothing waits its turn.
 
 The host ends it with `shikigami lark unwatch oc_example`. A chat where nobody writes for seven days is free again. You can write there yourself at any time.
 

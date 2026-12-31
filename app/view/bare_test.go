@@ -115,18 +115,10 @@ func TestOnlyWeChat(t *testing.T) {
 	has := func(page string) bool {
 		return slices.ContainsFunc(b.m.Places(), func(p Place) bool { return p.ID == page })
 	}
-	if has(pageSessions) {
-		t.Error("a page for sessions that never were")
-	}
-	b.m.Go(pageSessions) // the search still leads there
-	b.settle()
-	if !has(pageSessions) {
-		t.Error("not where the user is")
+	if !has(pageChats) {
+		t.Error("no way to the sessions, which are found from the chats")
 	}
 	b = open(t, demo.NoLark, pagePeople)
-	if !has(pageSessions) {
-		t.Error("no way to the sessions there are")
-	}
 	n := b.m.T.Net
 	b.alter(func(x *desk.Snapshot) {
 		x.Douyin.Accounts, x.WeCom = nil, nil
@@ -183,7 +175,6 @@ func TestBareShots(t *testing.T) {
 			net.People = slices.DeleteFunc(slices.Clone(net.People), func(k desk.Known) bool { return k.In(desk.Work) || k.In(desk.Fans) })
 			s.Net = &net
 		})
-		b.m.bare.Set(true)
 		b.settle()
 		b.tt.Advance(time.Second)
 		shoot(t, strings.TrimSuffix(dir, "/")+"/bare-"+x.name+".png", b.tt.Image())

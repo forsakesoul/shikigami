@@ -235,7 +235,9 @@ func (m *Model) firstChats() {
 		})
 		ui.Text(t.DraftSub).Style(small)
 	})
-	m.finder(func() int { return 0 })
+	query := ui.NewSignal("")
+	ui.SearchField(query).Placeholder(m.T.SearchChats).Label(m.T.SearchChats).Style(s.Height(34))
+	m.finder(query, func() int { return 0 }, func(desk.Chat) bool { return true }, func() bool { return true }, true, m.coverRow)
 }
 
 func (m *Model) stepDone() {

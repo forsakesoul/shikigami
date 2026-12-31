@@ -85,6 +85,7 @@ func (m *Model) settings() {
 		}
 		m.backupSection()
 		m.problemSection()
+		m.putAway()
 		m.aboutSection()
 		if m.Demo {
 			ui.Text(t.Demo).Style(small, s.TextAlign(s.Center))

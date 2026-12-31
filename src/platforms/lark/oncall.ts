@@ -1,7 +1,8 @@
 import { conversationBrief } from "../../conversation-brief.ts";
 import { ME } from "./card.ts";
 import { APPS, CHAT_APPS, detectLang, localeOf, promptLocale, type ChatApp } from "../../i18n.ts";
-import { keepCurrent } from "../../auto-update.ts";
+import { version } from "../../../package.json";
+import { keepCurrent, overdue } from "../../auto-update.ts";
 import { keepCounted } from "../../stats.ts";
 import { follow as followProgram, watchProgram } from "../../brew-watch.ts";
 import { rexArrived } from "./rex-later.ts";
@@ -2348,6 +2349,8 @@ export class Desk {
         try {
           if (good) clear(this, "lark");
           else if (cut === CUT_OFF) await tell(this, w.cutOff + "\n" + w.cutOffHow, { id: "lark", tier: "fault", title: w.cutOff, body: w.cutOffHow });
+          const late = overdue(version, localeOf(this.get("locale")));
+          if (late) await tell(this, late.title + "\n" + late.text, { tier: "fyi", title: late.title, body: late.text });
           await carry(this);
         } catch { /* the next look */ }
         this.db.run("delete from events where at<?", [now() - 7 * 86400000]);

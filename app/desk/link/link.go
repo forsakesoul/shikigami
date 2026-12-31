@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/leeguooooo/shikigami/app/desk"
@@ -37,6 +38,8 @@ type Client struct {
 	Waits []time.Duration
 	// Grace is how long a lost connection of Dial is not shown.
 	Grace time.Duration
+	// Greet is how long shikigami may take to answer after it started.
+	Greet time.Duration
 	// Pairing, when set, lets shikigami give out the link for a new phone, and
 	// ask the user about the phone in Lark.
 	Pairing *Pairing
@@ -60,6 +63,9 @@ type Client struct {
 	lang     string        // the app's, for what the service says to it
 	away     bool          // nobody looks at the app
 	fault    desk.Fault    // why there is no proc, once that is sure
+	last     desk.Checkup  // how the last start failed
+	skipped  []desk.App    // what shikigami starts without
+	again    bool          // the child was ended to start it another way
 	news     chan struct{} // closed at every change of the above
 	kick     chan struct{}
 	watchers map[int]func()
@@ -103,6 +109,7 @@ type proc struct {
 	waiting map[int]chan answer
 	gone    chan struct{}
 	can     map[string]bool // only read() touches it, and talk
+	step    string          // what it began last, before it answers; under Client.mu
 	talk    *desk.Assist
 }
 
@@ -124,6 +131,8 @@ type answer struct {
 		Key string
 		Yes bool
 	}
+	// Step comes with the event "step", before the first answer.
+	Step string
 	// With the events "notify" and "unnotify".
 	Notice *desk.Notice
 	IDs    []string
@@ -131,7 +140,7 @@ type answer struct {
 
 func New() *Client {
 	return &Client{Locate: Installed, Waits: []time.Duration{time.Second, 2 * time.Second, 5 * time.Second, 30 * time.Second},
-		Grace: patience, Fetch: fetch, Bundled: bundled(), news: make(chan struct{}), kick: make(chan struct{}, 1), watchers: map[int]func(){}}
+		Grace: patience, Greet: greetWithin, Fetch: fetch, Bundled: bundled(), news: make(chan struct{}), kick: make(chan struct{}, 1), watchers: map[int]func(){}}
 }
 
 // Start begins to look for the service. Close ends the child.
@@ -184,7 +193,17 @@ func (c *Client) keep(ctx context.Context) {
 		if since.IsZero() {
 			since = time.Now()
 		}
+		c.mu.Lock()
+		c.again = false
+		c.mu.Unlock()
 		fault, answered := c.run(ctx)
+		c.mu.Lock()
+		again := c.again
+		c.mu.Unlock()
+		if again && ctx.Err() == nil {
+			try = 0
+			continue
+		}
 		if answered && c.Dial != nil {
 			// Dialling may take long to fail, and what shows is old.
 			late.Stop()
@@ -232,10 +251,15 @@ func (c *Client) run(ctx context.Context) (why desk.Fault, answered bool) {
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	var cut atomic.Bool
 	c.mu.Lock()
-	c.cut = cancel
+	c.cut = func() { cut.Store(true); cancel() }
+	args := []string{"lark", "oncall", "app"}
+	if len(c.skipped) > 0 {
+		args = append(args, "skip", joined(c.skipped))
+	}
 	c.mu.Unlock()
-	cmd := how.command(ctx, "lark", "oncall", "app")
+	cmd := how.command(ctx, args...)
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		return desk.Silent, false
@@ -245,6 +269,7 @@ func (c *Client) run(ctx context.Context) (why desk.Fault, answered bool) {
 		return desk.Silent, false
 	}
 	if err := cmd.Start(); err != nil {
+		c.failed(desk.Checkup{Was: "start"})
 		return desk.Silent, false
 	}
 	p := &proc{in: in, waiting: map[int]chan answer{}, gone: make(chan struct{})}
@@ -257,8 +282,24 @@ func (c *Client) run(ctx context.Context) (why desk.Fault, answered bool) {
 	defer func() { _ = in.Close(); cancel(); <-p.gone }()
 
 	why, answered = c.talk(ctx, p, how)
+	if answered && !cut.Load() {
+		c.failed(desk.Checkup{Was: "lost"})
+	}
+	c.mu.Lock()
+	step := p.step
+	c.mu.Unlock()
 	if answered || why != desk.Silent || ctx.Err() == nil {
+		if !answered && why == desk.Silent {
+			c.failed(desk.Checkup{Was: "mute", Waited: c.Greet, At: at(step)})
+		}
 		return why, answered
+	}
+	<-p.gone
+	if !cut.Load() {
+		c.failed(desk.Checkup{Was: "ended", Exit: cmd.ProcessState.ExitCode(), At: at(step)})
+	}
+	if step != "" { // one from before this command names none
+		return desk.Silent, false
 	}
 	// It ended without a word: one from before this command, if it runs at all.
 	if how.command(context.Background(), "--version").Run() == nil {
@@ -300,7 +341,7 @@ func (c *Client) far(ctx context.Context) (why desk.Fault, answered bool) {
 
 // talk greets the service, and lasts as long as it answers.
 func (c *Client) talk(ctx context.Context, p *proc, how Command) (why desk.Fault, answered bool) {
-	hello, stop := context.WithTimeout(ctx, greetWithin)
+	hello, stop := context.WithTimeout(ctx, c.Greet)
 	defer stop()
 	c.mu.Lock()
 	lang := c.lang
@@ -426,6 +467,12 @@ func (c *Client) read(p *proc, out io.Reader) {
 	for lines.Scan() {
 		var a answer
 		if json.Unmarshal(lines.Bytes(), &a) != nil {
+			continue
+		}
+		if a.Event == "step" {
+			c.mu.Lock()
+			p.step = a.Step
+			c.mu.Unlock()
 			continue
 		}
 		if a.Event == "sessions" {
@@ -626,6 +673,10 @@ func (c *Client) Do(ctx context.Context, a desk.Action) (*desk.Question, error) 
 	if a.Do == desk.Renew {
 		return nil, c.renew(ctx)
 	}
+	if a.Do == desk.Skip || a.Do == desk.Unskip {
+		c.skip(a.App, a.Do == desk.Skip)
+		return nil, nil
+	}
 	if a.Do == desk.Begin && c.Dial == nil {
 		if err := c.install(ctx); err != nil {
 			return nil, err
@@ -650,6 +701,31 @@ func (c *Client) Do(ctx context.Context, a desk.Action) (*desk.Question, error) 
 	// The name is the service's: what the yes is about, not what was clicked.
 	a.Name = got.Ask.Name
 	return &desk.Question{ID: got.Ask.Question, Action: a, Detail: got.Ask.Detail, Why: got.Ask.Why}, nil
+}
+
+func (c *Client) Give(ctx context.Context, a desk.Action) (g desk.Gave, err error) {
+	got, err := c.call(ctx, map[string]any{"do": "act", "act": a})
+	if err != nil {
+		return g, err
+	}
+	if got.Ask != nil {
+		g.Ask = &desk.Question{ID: got.Ask.Question, Action: a, Detail: got.Ask.Detail, Why: got.Ask.Why}
+		return g, nil
+	}
+	return g, json.Unmarshal(got.OK, &g)
+}
+
+func (c *Client) Said(ctx context.Context, of []desk.Chat) ([]desk.LastWord, error) {
+	list := make([]map[string]any, len(of))
+	for i, x := range of {
+		list[i] = map[string]any{"app": x.App, "id": x.ID}
+	}
+	got, err := c.call(ctx, map[string]any{"do": "said", "chats": list})
+	if err != nil {
+		return nil, err
+	}
+	var x struct{ Items []desk.LastWord }
+	return x.Items, json.Unmarshal(got.OK, &x)
 }
 
 func (c *Client) Confirm(ctx context.Context, id string) error {

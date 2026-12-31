@@ -1,6 +1,6 @@
 // #113: a direct chat goes to another session as a whole. At any moment one session has it, and nothing written there is lost.
 import { expect, test } from "bun:test";
-import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { findDirect, handoff, handoffMessages, moveChat, refused, release, targetOf, type HandoffDeps } from "../src/platforms/lark/handoff.ts";
 import type { LarkMessage, LarkRun } from "../src/platforms/lark/chat.ts";
@@ -287,6 +287,22 @@ test("a session that gave the chat away cannot take it back or end it, but can w
   expect(readState(env).watches).toHaveLength(1);
   expect((await cli("unwatch", CHAT)).out).toContain("no longer following");
   expect(readState(env).watches).toEqual([]);
+}, 60_000);
+
+test("a session waits its turn in Lark while the one that has the chat is at something, also when it names only the person", async () => {
+  const bin = programs(OLD), env = { ...process.env, OCS_HOME: tempDir("handoff-"), PATH: bin.dir + ":/usr/bin:/bin", OCS_LARK_CLI: join(bin.dir, "lark-cli"), SHIKIGAMI_NO_UPDATE_CHECK: "1", LANG: "en_US.UTF-8", SHIKIGAMI_LANG: "en" };
+  await handoff(CHAT, NEW, undefined, { ...setup().deps, env });
+  updateState(env, (s) => { s.things = { t1: { id: "t1", chat: CHAT, owner: NEW, title: "Timetable", since: Date.now(), at: Date.now(), waits: "them", asked: "Which week?" } }; });
+  // One seems to run: none is started.
+  const cli = join(import.meta.dir, "../src/cli.ts"), code = [process.execPath, cli].map((p) => p + "@" + statSync(p).mtimeMs).join("|");
+  writeFileSync(join(env.OCS_HOME, "lark", "poller.json"), JSON.stringify({ pid: process.pid, interval: 20, started: Date.now(), lastPoll: Date.now(), code }));
+  const go = async (...args: string[]) => { const p = Bun.spawn([process.execPath, cli, "lark", "send", ...args], { env, stdin: "ignore", stdout: "pipe", stderr: "pipe" }); const [out] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]); return { out, code: await p.exited }; };
+  const sent = () => bin.calls().filter((c) => c.startsWith("lark-cli im +messages-send")).length;
+  expect(await go("--", "--chat-id", CHAT, "--text", "The lamp is 40")).toMatchObject({ code: 0, out: expect.stringContaining(readState(env).queue![0]!.id) });
+  expect((await go("--", "--user-id", KIM, "--text", "The red one is 45")).code).toBe(0);
+  expect([sent(), readState(env).queue!.map((q) => [q.owner, q.chat, q.text])]).toEqual([0, [[OLD, CHAT, "The lamp is 40"], [OLD, CHAT, "The red one is 45"]]]);
+  await go("--urgent", "the shop closes now", "--", "--chat-id", CHAT, "--text", "The green one is 50");
+  expect(sent()).toBe(1);
 }, 60_000);
 
 test("the other person is found from either id", async () => {

@@ -146,7 +146,7 @@ func TestWeChatLimits(t *testing.T) {
 // While only drafts are written, nothing says that replies go out.
 func TestCoverOnTrial(t *testing.T) {
 	b := open(t, demo.Trial, pageChats)
-	b.click("接管 苏木")
+	b.choose("苏木", b.m.T.Cover)
 	b.has(b.m.T.First.AskTrial)
 	if x := b.m.T.Ask[desk.Cover].Body(desk.Lark); b.tt.HasText(x) {
 		t.Errorf("says %q", x)

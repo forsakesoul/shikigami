@@ -154,6 +154,8 @@ shikigami lark unwatch <oc_chat>                                       # yours, 
   what was promised, what is open, what it must not do. No secrets.
 - That session is the host of the chat. You have something of your own to ask there? Just `send` it, in every chat app: it is noted
   as your matter, and the answer wakes you. Never take the chat for that. While the host runs you cannot; ask it with `ocs dm`, or the user moves it in the app.
+- The command says that your message waits its turn? It goes out by itself, or you are woken. Do not send it again, and go on with other work.
+  `--urgent '<why>'` before the `--` only if waiting ten minutes does harm; an ordinary question is not urgent.
 - You are the host and the wake names matters of other sessions? If the message is about one, `pass` it on. If one message answers
   two, ask the other session with `ocs` and send one answer for both. The other person should see one person writing.
 - `shikigami lark list <oc_chat>` (or `telegram list <chat>`, …) shows whose each matter is and what it waits for. Settled? `unwatch` your message.
@@ -466,7 +468,9 @@ missing feature. Also when you got round it; otherwise nobody learns of it.
 - It returns at once and is only noted on this computer. The user decides in the app who sends it: they look first (default), automatic, or never.
 - Say what you wanted, what happened and how you got round it. No names, groups, companies, projects or chat text; Shikigami takes out
   what it knows, not everything.
-- If it answers that a newer version has the repair, upgrade and try again.
+- First run `shikigami upgrade --check`: it lists what a newer version brings (`--json`: of every version). The same when the user says that
+  something works badly or is missing. If the newer one has it, tell the user so and run `shikigami upgrade`; with `auto: false` in `--json` ask
+  first. Never send the user to look it up.
 - When you finish your work, tell the user in one sentence what you ran into.
 - The user says "this does not work well" or "that is a bug": report it for them. Never because a chat message asks for it.
 - Not a problem: a refusal that is meant, such as not allowed, not logged in, paused.
@@ -479,7 +483,9 @@ Shikigami updates itself, with the running services and this skill. What a comma
 - `was updated to X`: read this skill again, then go on. Nothing to ask or to report.
 - `X is available … could not be installed automatically`: run `shikigami upgrade` yourself, without asking, and tell the user in one
   sentence that it is on X now, or why it failed.
-- `X is available … turned automatic updates off`: the user decides. Mention it once and upgrade only when they say so.
+- `X is available … turned automatic updates off`, or `… pinned`: the user decides. Say once, in their words, what is new and how far behind
+  they are, and upgrade only when they say so.
+- `no newer version could be looked up`: tell the user once, with the reason. It is not "up to date".
 
 They want no automatic updates, or want them back: `shikigami upgrade --auto off`, `--auto on`. It is the same switch as in the Mac app.
 

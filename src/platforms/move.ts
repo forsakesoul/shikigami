@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import { selfCommand } from "../idle.ts";
 import { APPS, detectLang, type ChatApp, type Locale } from "../i18n.ts";
 import { beside } from "../reply-style.ts";
+import { dropQueued, sendQueued, type QueueDeps } from "../queue.ts";
 import { moveThing, type Thing } from "../things.ts";
 import { cleanEnvironment, liveAddresses, wakeCommands, type WakeCli } from "../wake-cli.ts";
 import { holder, readState, updateState, type Delivered, type Roster } from "../wake.ts";
@@ -12,11 +13,11 @@ import { endWhole, handed } from "./lark/absent-holder.ts";
 import { shutIn } from "./shut.ts";
 import { readCommand, sendCommand, takeTexts } from "./take.ts";
 
-const words: Record<Locale, Record<"gone" | "over" | "off" | "back", string>> = {
-  en: { gone: "That session is not running. Nothing changed.", over: "This is already settled. Nothing changed.", off: "This chat is switched off. Nothing changed.", back: "The session could not be reached. Everything is as it was." },
-  zh: { gone: "这个会话没在运行，没有改动。", over: "这件事已经收起了，没有改动。", off: "这个聊天已经关掉了，没有改动。", back: "没能告诉那个会话，已经退回原样。" },
-  ja: { gone: "このセッションは動いていません。何も変えていません。", over: "この件はもう終わっています。何も変えていません。", off: "このチャットはオフになっています。何も変えていません。", back: "セッションに届きませんでした。元のままです。" },
-  es: { gone: "Esa sesión no está en marcha. No ha cambiado nada.", over: "Esto ya está resuelto. No ha cambiado nada.", off: "Este chat está desactivado. No ha cambiado nada.", back: "No se pudo avisar a la sesión. Todo sigue como estaba." },
+const words: Record<Locale, Record<"gone" | "over" | "off" | "back" | "left", string>> = {
+  en: { gone: "That session is not running. Nothing changed.", over: "This is already settled. Nothing changed.", off: "This chat is switched off. Nothing changed.", back: "The session could not be reached. Everything is as it was.", left: "This message is not waiting any more." },
+  zh: { gone: "这个会话没在运行，没有改动。", over: "这件事已经收起了，没有改动。", off: "这个聊天已经关掉了，没有改动。", back: "没能告诉那个会话，已经退回原样。", left: "这条消息已经不在排队了。" },
+  ja: { gone: "このセッションは動いていません。何も変えていません。", over: "この件はもう終わっています。何も変えていません。", off: "このチャットはオフになっています。何も変えていません。", back: "セッションに届きませんでした。元のままです。", left: "このメッセージはもう順番待ちではありません。" },
+  es: { gone: "Esa sesión no está en marcha. No ha cambiado nada.", over: "Esto ya está resuelto. No ha cambiado nada.", off: "Este chat está desactivado. No ha cambiado nada.", back: "No se pudo avisar a la sesión. Todo sigue como estaba.", left: "Este mensaje ya no está en espera." },
 };
 /** Read by the session. */
 const yours = (app: ChatApp, t: Thing, from: string, zh: boolean): string => {
@@ -63,4 +64,15 @@ export async function moveHost(app: ChatApp, chat: string, to: string | null, d:
   if (shutIn(d.env, app, { chat }, d.lang) !== undefined) throw Error(T.off);
   if (owner !== from && !(await d.self([app, "handoff", chat, "--to", owner]))) throw Error(T.back);
   return { from };
+}
+
+const queue = (app: ChatApp, d: MoveDeps, self?: QueueDeps["self"]): QueueDeps => ({ env: d.env, P: chatPlatform(app), run: async () => ({ code: 1, stdout: "", stderr: "" }), zh: d.lang === "zh", name: app, deliver: d.deliver, log: () => {}, ...(self ? { self } : {}) });
+/** A message that waits its turn goes out now. Only the waiting is skipped: every other check holds. Throws with what stopped it; its session is told too. */
+export async function sendNow(app: ChatApp, id: string, d: MoveDeps = usual(app), self?: QueueDeps["self"]): Promise<void> {
+  const why = await sendQueued(queue(app, d, self), id);
+  if (why !== undefined) throw Error(why || words[d.lang].left);
+}
+/** It does not go out at all. Its session is told. */
+export async function dropWaiting(app: ChatApp, id: string, d: MoveDeps = usual(app)): Promise<void> {
+  if (!(await dropQueued(queue(app, d), id))) throw Error(words[d.lang].left);
 }
