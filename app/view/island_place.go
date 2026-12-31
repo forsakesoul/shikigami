@@ -67,7 +67,7 @@ func (m *Model) placeSettings() {
 		return n.Decide == desk.OnIsland || n.Fault == desk.OnIsland || n.Steady
 	}
 	ui.Show(used, func() {
-		sides := []Side{Middle, Left, Right}
+		sides := []Side{Left, Middle, Right}
 		setting(t.Place, func() string {
 			if m.IslandAt.Get().Side == Right {
 				return t.PlaceRight

@@ -17,7 +17,7 @@ type Notify struct {
 	Stay, StaySub, OpenIt string
 	// Where the island is, and on which display.
 	Place, PlaceSub, PlaceRight               string
-	Sides                                     [3]string // middle, left, right
+	Sides                                     [3]string // left, middle, right
 	Screen, ScreenSub, ScreenGone, AllScreens string
 	// Steady: the island is there also while nothing waits.
 	Steady, SteadySub string
@@ -38,8 +38,8 @@ var notifyZh = Notify{
 	Away: func(app string) string { return "人不在时发到我的" + app }, AwaySub: "离开 Mac，或者 5 分钟没理，要你定的和出事的发到你和自己的聊天，Slack 在那里回就算数。微信（文件传输助手）、钉钉和 Telegram（收藏夹）的提醒发到那里，去 App 里答。微信的那条手机不一定会响，微信掉线时也发不出去。撤不回的事只能在 App 里点",
 	Allow:  "去允许",
 	Steady: "平时也显示", SteadySub: "没有事等你时，屏幕顶上也留一个小标。鼠标移上去看今天回了多少、谁在等你",
-	Place: "灵动岛放在哪", PlaceSub: "和别的刘海工具挤在一起时，把它挪到旁边", PlaceRight: "靠右时，展开的卡片会盖住右上角的系统通知横幅",
-	Sides:  [3]string{"顶部居中", "靠左", "靠右"},
+	Place: "灵动岛放在哪", PlaceSub: "和别的刘海工具挤在一起时，把它沿顶边挪到旁边", PlaceRight: "靠右时，展开的卡片会盖住右上角的系统通知横幅",
+	Sides:  [3]string{"顶部靠左", "顶部居中", "顶部靠右"},
 	Screen: "在哪块屏幕", ScreenSub: "选了一块，就只在那块屏幕出现", ScreenGone: "没接上，先在所有屏幕显示", AllScreens: "所有屏幕",
 	Stay: "一直留在屏幕上", StaySub: "macOS 默认几秒后把通知收进通知中心。把提醒样式改成「持续」，就会留到你处理", OpenIt: "打开系统设置",
 	Yes: "同意", No: "不同意",
@@ -58,8 +58,8 @@ var notifyEn = Notify{
 	Away: func(app string) string { return "Use my " + app + " when I am away" }, AwaySub: "Decisions and faults go to your chat with yourself, when you left the Mac or did not react for 5 minutes. In Slack you can answer there. WeChat (File Transfer), DingTalk and Telegram (Saved Messages) only tell you: answer in the app. For WeChat your phone may not ring, and nothing goes out while it is signed out. What cannot be undone is only decided in the app",
 	Allow:  "Allow…",
 	Steady: "Always show the island", SteadySub: "A small mark stays at the top of the screen while nothing waits. Point at it to see what was sent today and who waits for you",
-	Place: "Where the island is", PlaceSub: "Move it aside when another tool sits at the notch", PlaceRight: "On the right, an open card covers the banners that macOS shows in that corner",
-	Sides:  [3]string{"Middle", "Left", "Right"},
+	Place: "Where the island is", PlaceSub: "Move it along the top edge when another tool sits at the notch", PlaceRight: "On the right, an open card covers the banners that macOS shows in that corner",
+	Sides:  [3]string{"Top left", "Top center", "Top right"},
 	Screen: "On which screen", ScreenSub: "Choose one, and it shows only there", ScreenGone: "Not connected, so it shows on all screens for now", AllScreens: "All screens",
 	Stay: "Keep them on the screen", StaySub: "macOS moves them to Notification Center after a few seconds. With the alert style Persistent they stay until you act", OpenIt: "Open System Settings",
 	Yes: "Agree", No: "Refuse",
@@ -78,8 +78,8 @@ var notifyJa = Notify{
 	Away: func(app string) string { return "離席中は自分の" + app + "に送る" }, AwaySub: "Mac を離れているとき、または 5 分反応がないとき、判断と問題を自分とのチャットに送ります。Slack ではそこで答えられます。WeChat（ファイル転送）、DingTalk、Telegram（保存したメッセージ）は知らせるだけなので、アプリで答えてください。WeChat ではスマホが鳴らないことがあり、ログアウト中は送れません。取り消せないことはアプリでだけ決められます",
 	Allow:  "許可する…",
 	Steady: "いつも表示する", SteadySub: "待っている用件がないときも、画面上部に小さな印を残します。ポインタを合わせると、今日の返信数と返信待ちが見えます",
-	Place: "島の位置", PlaceSub: "ほかのノッチ用ツールと重なるときは、横にずらせます", PlaceRight: "右にすると、開いたカードが右上のシステム通知に重なります",
-	Sides:  [3]string{"中央", "左", "右"},
+	Place: "島の位置", PlaceSub: "ほかのノッチ用ツールと重なるときは、画面の上端に沿って横にずらせます", PlaceRight: "右にすると、開いたカードが右上のシステム通知に重なります",
+	Sides:  [3]string{"上部の左", "上部の中央", "上部の右"},
 	Screen: "表示する画面", ScreenSub: "1 つ選ぶと、その画面にだけ表示します", ScreenGone: "接続されていないため、今はすべての画面に表示します", AllScreens: "すべての画面",
 	Stay: "画面に残す", StaySub: "macOS は数秒後に通知を通知センターへ移します。通知スタイルを「持続的」にすると、対応するまで残ります", OpenIt: "システム設定を開く",
 	Yes: "承認", No: "却下",
@@ -98,8 +98,8 @@ var notifyEs = Notify{
 	Away: func(app string) string { return "Usar mi " + app + " si no estoy" }, AwaySub: "Las decisiones y los fallos van a tu chat contigo mismo si dejaste el Mac o no reaccionas en 5 minutos. En Slack puedes contestar allí. WeChat (transferencia de archivos), DingTalk y Telegram (Mensajes guardados) solo avisan: contesta en la app. Con WeChat puede que el móvil no suene, y nada sale si está sin sesión. Lo que no se puede deshacer solo se decide en la app",
 	Allow:  "Permitir…",
 	Steady: "Mostrar siempre la isla", SteadySub: "Una pequeña marca queda arriba aunque nada espere. Pasa el puntero para ver lo enviado hoy y quién te espera",
-	Place: "Dónde va la isla", PlaceSub: "Apártala si otra herramienta ocupa la muesca", PlaceRight: "A la derecha, una tarjeta abierta tapa los avisos que macOS muestra en esa esquina",
-	Sides:  [3]string{"Centro", "Izquierda", "Derecha"},
+	Place: "Dónde va la isla", PlaceSub: "Muévela por el borde superior si otra herramienta ocupa la muesca", PlaceRight: "A la derecha, una tarjeta abierta tapa los avisos que macOS muestra en esa esquina",
+	Sides:  [3]string{"Arriba izq.", "Arriba centro", "Arriba dcha."},
 	Screen: "En qué pantalla", ScreenSub: "Elige una y solo saldrá ahí", ScreenGone: "No está conectada: por ahora sale en todas", AllScreens: "Todas las pantallas",
 	Stay: "Dejarlas en pantalla", StaySub: "macOS las pasa al centro de notificaciones a los pocos segundos. Con el estilo Permanente se quedan hasta que actúes", OpenIt: "Abrir Ajustes",
 	Yes: "Aceptar", No: "Rechazar",

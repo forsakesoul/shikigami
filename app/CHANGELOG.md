@@ -1,5 +1,9 @@
 # Shikigami for Mac
 
+## 0.41.0
+
+- **The island beside the middle, or on a screen without a notch,** is a small capsule below the menu bar with the fox and what goes on, no longer a thin black line. An open card floats there too. The settings say Top left, Top center and Top right. On a second display whose menu bar the system does not count, it no longer covers that bar (#717).
+
 ## 0.40.0
 
 - **Rules in force,** the first row of the settings, lists every rule: set by you, learned by the AI or written by a session. Most can be taken back there. The phone has it too, without the rules about single people.

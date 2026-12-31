@@ -44,8 +44,12 @@ func (b *islandBench) reply(names ...string) {
 func TestIslandStaysWhileNothingWaits(t *testing.T) {
 	b := calmIsland(t, Setting{Bar: 26})
 	b.at(mark, "nothing waits")
-	if !b.x.strip() {
-		t.Error("covers the title of a window")
+	if w, h := b.x.size(); b.x.strip() || w != 34 || h != markTall || b.x.drop() != 26+floatGap {
+		t.Errorf("%v by %v at %v, want the fox below the menu bar", w, h, b.x.drop())
+	}
+	b.on(Setting{Slim: true})
+	if w, h := b.x.size(); w != 56 || h != 5 || b.x.drop() != 0 {
+		t.Errorf("%v by %v at %v over a window that fills the screen", w, h, b.x.drop())
 	}
 	for name, set := range map[string]Setting{"locked": {Hidden: true}, "film": {Film: true, Notch: [2]float32{200, 38}}, "shared": {Shared: true}} {
 		b.on(set)
@@ -102,18 +106,19 @@ func TestIslandShowsThatMoreWait(t *testing.T) {
 		})
 		b.settle()
 	}
+	b.alter(func(s *desk.Snapshot) {
+		p := *s.Pulse
+		p.Writing = []desk.Peer{{App: desk.Lark, Name: "林知夏"}}
+		s.Pulse = &p
+	})
+	b.settle()
+	b.sign("writing", "an answer is written")
 	waits(2)
-	if b.x.strip() {
-		t.Error("no number although more wait")
-	}
+	b.sign("chats", "more wait")
 	b.tt.Advance(moreFor + time.Second)
-	if !b.x.strip() {
-		t.Error("the number stays")
-	}
+	b.sign("writing", "a moment later")
 	waits(1)
-	if !b.x.strip() {
-		t.Error("a number although fewer wait")
-	}
+	b.sign("writing", "fewer wait")
 }
 
 // Each display draws its own mark, and only the one in use says something.
@@ -124,7 +129,7 @@ func TestIslandMarksOfTwoDisplays(t *testing.T) {
 	tt := ui.NewTester(side.View, IslandWidth, IslandHeight)
 	defer tt.Close()
 	side.look()
-	if w, h := side.size(); side.stage.Peek() != mark || w != 56 || h != 5 {
+	if w, h := side.size(); side.stage.Peek() != mark || w != 34 || h != markTall {
 		t.Errorf("the other display: stage %d, %v by %v", side.stage.Peek(), w, h)
 	}
 	if w, h := b.x.size(); w != 200+2*wing || h != 38 {
