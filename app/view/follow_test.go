@@ -22,17 +22,6 @@ func (b *bench) followed(id string) (desk.Follow, bool) {
 	return desk.Follow{}, false
 }
 
-// The page says whom it asks what and when, in every chat app, and how it ended.
-func TestFollows(t *testing.T) {
-	b := open(t, demo.Normal, pageDates)
-	b.has("到点帮你问", "今天", "明天", "有结果的", "对账接口好了没", "测试环境今晚能不能用", "等你点头", "周末几点集合", "对方已经回了 · 接口文档已经发到群里了")
-	f, _ := b.followed("lark:1")
-	b.click("不问了 " + f.Name)
-	if _, there := b.followed("lark:1"); there || b.tt.HasText("明天 10:00") {
-		t.Error("still to be asked")
-	}
-}
-
 // Another time is one that is offered or the user's own words, and what is not
 // understood changes nothing and is said.
 func TestFollowMove(t *testing.T) {
@@ -58,23 +47,19 @@ func TestFollowMove(t *testing.T) {
 	}
 }
 
-// The button has the times in a menu, a field for the user's own words, and for
-// a repeating one the way to leave out the next time.
+// The button has the times in a menu, and a field for the user's own words.
 func TestFollowMenu(t *testing.T) {
 	b := open(t, demo.Normal, pageDates)
 	w := b.m.T.Follow
 	pick := func(id, item string) desk.Follow {
 		f, _ := b.followed(id)
+		b.click(b.on(f))
 		b.click(w.Move + " " + f.Name)
 		b.has(item)
 		b.click(item)
 		return f
 	}
-	was := pick("lark:2", w.Skip)
-	if f, _ := b.followed("lark:2"); !f.Due.Equal(was.Due.AddDate(0, 0, 1)) {
-		t.Errorf("due %s, was %s", f.Due, was.Due)
-	}
-	was = pick("lark:1", w.Other)
+	was := pick("lark:1", w.Other)
 	field := w.Move + ": " + was.Name
 	b.click(field)
 	b.tt.Type(was.Times[1])
@@ -88,15 +73,18 @@ func TestFollowMenu(t *testing.T) {
 // Without any there is one line on how to get there; an older service has no place for it.
 func TestNoFollows(t *testing.T) {
 	b := open(t, demo.Empty, pageDates)
-	b.has("到点帮你问", words.For("zh-Hans").Follow.Hint)
+	b.has(words.For("zh-Hans").Follow.Hint)
 	x := b.m.snap.Peek()
 	x.Follow = nil
 	b.m.snap.Set(x)
 	b.settle()
-	if b.tt.HasText("到点帮你问") {
+	if b.tt.HasText(words.For("zh-Hans").Follow.Hint) {
 		t.Error("offered by a service that does not know it")
 	}
-	open(t, demo.Paused, pageDates).has("已暂停，恢复后再问")
+	b = open(t, demo.Paused, pageDates)
+	f, _ := b.followed("lark:1")
+	b.click(b.on(f))
+	b.has("已暂停，恢复后再问")
 }
 
 // A phone has no page of dates, so it is on the first one, and only if there is something.
@@ -119,19 +107,6 @@ func TestFollowShots(t *testing.T) {
 	dir := os.Getenv("SHOTS")
 	if dir == "" {
 		t.Skip()
-	}
-	for _, lang := range words.Tags {
-		for _, dark := range []bool{false, true} {
-			b := open(t, demo.Normal, pageDates)
-			b.d.Speak(lang)
-			b.m.Speak(words.For(lang))
-			b.settle()
-			b.tt = ui.NewTester(b.m.Main, 1080, 900)
-			b.tt.SetDark(dark)
-			b.settle()
-			b.tt.Advance(time.Second)
-			shoot(t, filepath.Join(dir, "follow-"+lang+map[bool]string{true: "-dark"}[dark]+".png"), b.tt.Image())
-		}
 	}
 	b := phone(t, demo.Normal, pageHome, "zh-Hans", Remote{})
 	b.tt = ui.NewTester(func() { b.m.Phone(Remote{}) }, 390, 2200)

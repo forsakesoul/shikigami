@@ -110,9 +110,12 @@ type Model struct {
 	dayLook context.CancelFunc
 	// dayGo is the part of the report to scroll to.
 	dayGo *ui.Signal[string]
-	// beside are the calendars of today on the page of dates.
-	beside *ui.Signal[[]desk.Calendar]
-	Kept   Kept
+	// agenda is what the page of dates shows, agendaAsk the last time it asked
+	// for it, and moved the times that questions had before the user changed them.
+	agenda    *ui.Signal[calendar]
+	agendaAsk int
+	moved     map[string]string
+	Kept      Kept
 	// chatTab is the list that shows on the page of chats: who waits, all,
 	// people, groups. KeptWaits is set on a phone only.
 	chatTab   *ui.Signal[int]
@@ -243,7 +246,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		snap:    ui.NewSignalFunc(desk.Snapshot{}, nil), phase: ui.NewSignal(loading), fault: ui.NewSignal(desk.NoFault), locked: ui.NewSignal(false), now: ui.NewSignal(time.Now()), undone: ui.NewSignal(0),
 		page: ui.NewSignal(pageHome), chatTab: ui.NewSignal(0), toolOn: ui.NewSignal(""), peopleTab: ui.NewSignal(0), onlyGuesses: ui.NewSignal(false), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
 		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), unread: ui.NewSignal(false), bare: ui.NewSignal(false), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
-		beside: ui.NewSignalFunc([]desk.Calendar(nil), nil),
+		agenda: ui.NewSignalFunc(calendar{}, nil), moved: map[string]string{},
 		saying: ui.NewSignal(""), outbox: ui.NewSignalFunc([]outgoing(nil), nil),
 		day: ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil), yearOn: ui.NewSignal(0), dayGo: ui.NewSignal(""),
 		question: ui.NewSignal[*desk.Question](nil), wanting: ui.NewSignal[*desk.Action](nil), rexFor: ui.NewSignal[*desk.Action](nil), rexKnown: ui.NewSignal(false), steps: ui.NewSignal[*stepped](nil), sending: ui.NewSignal(false), starting: ui.NewSignal(starting{}), finding: command.NewState(),
@@ -526,6 +529,12 @@ func (m *Model) done(a desk.Action) {
 		if a.Do == desk.SplitThing {
 			back.ID = a.Text + ":" + a.ID
 		}
+		t.Action, t.OnAction = m.T.Undo, func() { m.Do(back) }
+	}
+	if was := m.moved[a.ID]; a.Do == desk.FollowMove && was != "" {
+		delete(m.moved, a.ID)
+		back := a
+		back.Text = was
 		t.Action, t.OnAction = m.T.Undo, func() { m.Do(back) }
 	}
 	if a.Do == desk.MarkDone {

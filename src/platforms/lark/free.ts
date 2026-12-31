@@ -76,20 +76,21 @@ export const block = (at: number, end: number): Block => ({ at, end, ...(end - a
 const deskFor = (main: Desk, app: string): Desk | undefined => (app === "lark" ? main : main.others.find((d) => d.app === app));
 /** Nothing of it is kept longer than it is good for. */
 export const forget = (main: Desk, now = Date.now()): void => { main.db.run("delete from local where k glob 'free:*' and (json_extract(v,'$.read')<=? or json_extract(v,'$.read')>?)", [now - KEEP, now]); };
+async function blocksOf(main: Desk, who: string, name: string, from: number, to: number): Promise<Block[]> {
+  const app = appOf(who), desk = deskFor(main, app), id = app === "lark" ? who : who.slice(app.length + 1);
+  if (app === "lark" && leftIn(main.db).has(who)) throw new Unseen("left");
+  if (!desk?.plan()) throw new Unseen(app === "lark" || app === "dingtalk" ? "signin" : "none");
+  if (app === "lark") return larkTaken(desk, id, name, from, to);
+  if (!desk.api.taken) throw new Unseen("none");
+  if (!desk.api.owner) desk.ready();
+  return desk.api.taken(id, name, from, to);
+}
 async function taken(main: Desk, who: string, name: string, at: number, now: number): Promise<Kept> {
   forget(main, now);
   const had = main.get<Kept | null>("free:" + who), from = atClock(dayKey(at)), to = atClock(plus(dayKey(at), DAYS + 1));
   if (had && had.from <= at && atClock(plus(dayKey(at), 1)) <= had.to) return had;
-  const app = appOf(who), desk = deskFor(main, app), id = app === "lark" ? who : who.slice(app.length + 1);
   const keep: Kept = { read: now, from, to, blocks: [] };
-  try {
-    if (app === "lark" && leftIn(main.db).has(who)) throw new Unseen("left");
-    if (!desk?.plan()) throw new Unseen(app === "lark" || app === "dingtalk" ? "signin" : "none");
-    if (app === "lark") keep.blocks = await larkTaken(desk, id, name, from, to);
-    else if (desk.api.taken) { if (!desk.api.owner) desk.ready(); keep.blocks = await desk.api.taken(id, name, from, to); }
-    else throw new Unseen("none");
-    keep.blocks.sort((a, b) => a.at - b.at);
-  } catch (e) { keep.why = e instanceof Unseen ? e.why : e instanceof AppTrouble && e.login ? "signin" : "failed"; }
+  try { keep.blocks = (await blocksOf(main, who, name, from, to)).sort((a, b) => a.at - b.at); } catch (e) { keep.why = e instanceof Unseen ? e.why : e instanceof AppTrouble && e.login ? "signin" : "failed"; }
   main.set("free:" + who, keep);
   return keep;
 }
@@ -132,6 +133,33 @@ function judge(noted: Leave | undefined, seen: Kept, at: number): State {
   const next = seen.blocks.find((x) => x.at > at && dayKey(x.at) === day)?.at;
   return { is: "clear", ...(next ? { next } : {}) };
 }
+const timeOf = (t: Row | undefined): number => (t?.date ? midnight(t.date) : Number(t?.timestamp) * 1000);
+export interface Slot { from: number; to: number; whole?: true; leave?: true; title?: string }
+/** Days of somebody for the app's calendar. Titles are for the user's own eyes, so none of it is written down. */
+const spans = new Map<string, { read: number; slots: Slot[] }>();
+/** What is taken in their calendar between two moments, by the account that tells most. Never throws. */
+export async function span(main: Desk, who: string, name: string, from: number, to: number, now = Date.now()): Promise<{ slots: Slot[]; why?: Unknown }> {
+  for (const [k, x] of spans) if (now - x.read >= KEEP || x.read > now) spans.delete(k);
+  let why: Unknown | undefined, seen = false;
+  for (const key of accounts(main, who)) {
+    const k = [key, from, to].join(" ");
+    try {
+      const slots = spans.get(k)?.slots ?? await slotsOf(main, key, name, from, to);
+      spans.set(k, { read: spans.get(k)?.read ?? now, slots });
+      if (slots.length > 0) return { slots };
+      seen = true;
+    } catch (e) { why ??= e instanceof Unseen ? e.why : e instanceof AppTrouble && e.login ? "signin" : "failed"; }
+  }
+  return { slots: [], ...(why && !seen ? { why } : {}) };
+}
+async function slotsOf(main: Desk, key: string, name: string, from: number, to: number): Promise<Slot[]> {
+  const blocks = (await blocksOf(main, key, name, from, to)).filter((b) => b.end > from && b.at < to), lark = appOf(key) === "lark";
+  const titles = blocks.length > 0 && lark ? (await larkShared(main, key, from, to)).map((x) => ({ at: timeOf(x.start_time), end: timeOf(x.end_time), title: String(x.summary ?? "").slice(0, 80) })) : [];
+  // A leave comes beside the whole day that it is.
+  return blocks.sort((a, b) => a.at - b.at || Number(b.leave ?? false) - Number(a.leave ?? false)).filter((b, i) => blocks.findIndex((x) => x.at === b.at && x.end === b.end) === i)
+    .map((b) => { const title = titles.find((x) => x.at === b.at && x.end === b.end)?.title; return { from: b.at, to: b.end, ...(b.whole ? { whole: true as const } : {}), ...(b.leave ? { leave: true as const } : {}), ...(title ? { title } : {}) }; });
+}
+
 /** The accounts of one person whose calendar can be asked, the given one first. */
 const accounts = (main: Desk, who: string): string[] => [...new Set([who, ...(personOf(persons(main.db), who)?.accounts ?? []).map((a) => a.key)])].filter((k, i) => i === 0 || ["lark", "dingtalk", "slack"].includes(appOf(k)));
 
@@ -255,8 +283,7 @@ export async function today(main: Desk, who: string, name: string, l: Locale, no
   const { key, seen, state } = await best(main, who, name, now, now), from = atClock(dayKey(now)), to = atClock(plus(dayKey(now), 1)), day = seen.blocks.filter((b) => b.end > from && b.at < to);
   for (const [k, x] of titled) if (now - x.read >= KEEP) titled.delete(k);
   if (day.length > 0 && appOf(key) === "lark" && !titled.has(key)) {
-    const time = (t: Row | undefined) => (t?.date ? midnight(t.date) : Number(t?.timestamp) * 1000);
-    titled.set(key, { read: now, items: (await larkShared(main, key, from, to)).flatMap((x) => (x.summary ? [{ at: time(x.start_time), end: time(x.end_time), title: String(x.summary).slice(0, 80) }] : [])) });
+    titled.set(key, { read: now, items: (await larkShared(main, key, from, to)).flatMap((x) => (x.summary ? [{ at: timeOf(x.start_time), end: timeOf(x.end_time), title: String(x.summary).slice(0, 80) }] : [])) });
   }
   const titles = titled.get(key)?.items ?? [], iso = (t: number) => new Date(t).toISOString();
   // A leave is beside the whole day that it is.
