@@ -89,8 +89,9 @@ import { askMore, befriend, friendsAgain, friendTrouble } from "./friends.ts";
 import { recount, sweep, unsweep, type SideApp } from "./sweep.ts";
 import { signInScript } from "../../confined.ts";
 import { leftIn } from "./left.ts";
-import { People, peopleView, type Contact } from "./people-view.ts";
+import { People, peopleView, type Contact, type Shown } from "./people-view.ts";
 import { appOf, keyOf } from "./people.ts";
+import { folk, folks } from "./folks.ts";
 import { BESIDE, today } from "./free.ts";
 import { agenda } from "./agenda.ts";
 import { larkSetup } from "./lark-setup.ts";
@@ -533,10 +534,17 @@ export class AppSession {
       asked = m;
       id = typeof m.id === "number" || typeof m.id === "string" ? m.id : null;
       switch (m.do) {
-        case "hello": this.withPeople = m.people === true; this.far = m.far === true; return { id, ok: await this.hello(m.protocol, m.locale, m.apps, m.cards) };
+        case "hello": this.withPeople = m.people === true; this.far = m.far === true; this.withFolks = m.folks === true; return { id, ok: await this.hello(m.protocol, m.locale, m.apps, m.cards) };
         case "join": return { id, ok: await this.join(m) };
         case "find": return { id, ok: { items: await this.find(chatApp(m.app), m.scope === "group" ? "group" : "person", text(m.query)) } };
         case "folk": return { id, ok: await this.folk(chatApp(m.app), text(m.query)) };
+        // Read only, and without what a phone does not get: see folks.ts.
+        case "folks": return { id, ok: folks(this.everybody(), text(m.query, 100), text(m.circle, 10), Number(m.from)) };
+        case "person": {
+          const got = folk(this.everybody(), text(m.key, 200));
+          if (!got) throw new Refused("gone");
+          return { id, ok: got };
+        }
         case "said": return { id, ok: await this.said(m.chats) };
         case "steps": {
           if (!this.withPeople) throw new Refused("unknown");
@@ -641,6 +649,8 @@ export class AppSession {
   private people: People;
   /** Only for an app with a page of them, never for a phone: its greeting is written anew without this. */
   withPeople = false;
+  /** It can ask for people one page at a time, as a phone does. */
+  private withFolks = false;
   /** The app is on another Mac of the user: it gets the same, but for what is done in front of this one. */
   far = false;
   private get inFront(): boolean { return this.withPeople && !this.far; }
@@ -668,6 +678,7 @@ export class AppSession {
     const moved = this.desk.get<object | null>("circles") ?? {}, marks = shownMarks()?.people ?? {};
     return [...this.contacts().map((c) => ({ key: keyOf(c.app, c.id), app: c.app, name: c.name })), ...this.fans().filter((f) => Object.hasOwn(moved, f.key) || Object.hasOwn(marks, f.key))];
   }
+  private everybody() { return peopleView(this.desk, this.known(), this.deps.now(), this.locale).people as Shown[]; }
   private fans(): Contact[] { return this.deps.accounts?.fans?.() ?? []; }
   /** Which session is at which chat, and with whom. No messages and no words from them. */
   private web() {
@@ -2239,7 +2250,7 @@ export class AppSession {
       asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), ...(this.withPeople && yesAtOnce(a) ? { once: true } : {}), ...(this.withPeople && a.final ? { final: a.final } : {}), canOpen: this.canOpen(a.owner, tabs),
         ...(a.message_for ? { to: this.shown({ name: a.message_for.title ?? this.nameOf(lark, a.message_for.chat) }).name, ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.request(a, this.message(a)) } : { text: a.calm ? a.text : this.request(a, a.reply ? firstLine(a.text) : a.text) }) })),
       ...(this.withPeople && this.deps.outcomes ? { runs: this.deps.outcomes(agreedRuns(lark, this.deps.now())) } : {}),
-      chats: this.desks.filter(this.shows).flatMap((d) => this.chats(d, tabs)), crew: this.crew(), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), readings: readings(this.desk, this.deps.now()).map((r) => ({ ...r, ...(r.next ? { next: iso(r.next) } : {}), ...(r.last ? { last: iso(r.last) } : {}) })), doubts: doubts(this.desk, this.deps.now()), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), ...(this.withPeople && this.deps.todos ? { todos: this.deps.todos.view() } : {}), ...(this.withPeople && this.deps.memory ? { memory: {} } : {}), douyin: this.deps.accounts?.view(), ...(this.withPeople && this.deps.wecom ? { wecom: this.deps.wecom.view() } : {}), ...(this.withPeople && this.deps.front ? { front: this.fronted() } : {}),
+      chats: this.desks.filter(this.shows).flatMap((d) => this.chats(d, tabs)), crew: this.crew(), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), readings: readings(this.desk, this.deps.now()).map((r) => ({ ...r, ...(r.next ? { next: iso(r.next) } : {}), ...(r.last ? { last: iso(r.last) } : {}) })), doubts: doubts(this.desk, this.deps.now()), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : this.withFolks ? { folks: true } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), ...(this.withPeople && this.deps.todos ? { todos: this.deps.todos.view() } : {}), ...(this.withPeople && this.deps.memory ? { memory: {} } : {}), douyin: this.deps.accounts?.view(), ...(this.withPeople && this.deps.wecom ? { wecom: this.deps.wecom.view() } : {}), ...(this.withPeople && this.deps.front ? { front: this.fronted() } : {}),
       follow: this.follows(),
       delegates: this.deciders().flatMap((d) => settings(d).map((x) => ({ ...this.decides(d, x), grave: x.grave === true, at: iso(x.at), ...(x.by ? { by: this.sessionName(x.by) } : {}) }))),
       ...this.leave(), ...(this.withPeople ? { handover: handoverView(this.desk, this.deps.now()) } : {}), decide: [...s.asking, ...this.sides().map((x) => question(x, this.sessionName(this.addressIn(x.owner)), this.locale ?? localeOf(this.desk.get("locale"))))].map((x) => ({ ...x, at: iso(x.at) })), waiting: this.waiting(k?.tags.people ?? []),

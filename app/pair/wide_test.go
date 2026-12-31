@@ -37,7 +37,7 @@ func TestPhoneList(t *testing.T) {
 	}
 	on, _ := sift([]byte(`{"id":1,"do":"hello","protocol":1,"people":true,"far":true,"phones":true,"notifies":true}`))
 	var m map[string]any
-	if _ = json.Unmarshal(on, &m); len(m) != 4 { // with id, do, protocol and locale
+	if _ = json.Unmarshal(on, &m); len(m) != 5 || m["folks"] != true { // with id, do, protocol and locale
 		t.Errorf("a phone says hello with %s", on)
 	}
 }
@@ -47,7 +47,7 @@ func TestWide(t *testing.T) {
 	if !strings.Contains(on, `"far":true`) || !strings.Contains(on, `"people":true`) || strings.Contains(on, "phones") || strings.Contains(on, "notifies") {
 		t.Errorf("%s", on)
 	}
-	for _, no := range []string{`{"do":"find"}`, `{"id":1,"do":"act","act":{"do":"trustall"}}`, `{"id":1,"do":"join"}`, `{"id":1,"do":"phones"}`, `{"id":1,"do":"notified"}`, `{"id":1,"do":"shift"}`, `{"id":1,"do":"what"}`, "nonsense"} {
+	for _, no := range []string{`{"do":"find"}`, `{"id":1,"do":"act","act":{"do":"trustall"}}`, `{"id":1,"do":"join"}`, `{"id":1,"do":"phones"}`, `{"id":1,"do":"notified"}`, `{"id":1,"do":"shift"}`, `{"id":1,"do":"folks"}`, `{"id":1,"do":"person","key":"k"}`, `{"id":1,"do":"what"}`, "nonsense"} {
 		if on := wide([]byte(no)); on != nil {
 			t.Errorf("%s: %s", no, on)
 		}
@@ -75,6 +75,7 @@ func TestEveryRequest(t *testing.T) {
 	}
 	other := map[string]string{
 		"hello": "written anew", "act": "goes by the verb", "shift": "has a line of its own",
+		"folks": "for a phone, this one has the whole page", "person": "for a phone too",
 		"join": "connecting an app is not open to another Mac yet", "phones": "the pairing is that of the Mac itself", "notified": "notifications show on the Mac itself",
 	}
 	n := 0

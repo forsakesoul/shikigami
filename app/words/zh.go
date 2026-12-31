@@ -92,6 +92,7 @@ var zh = Text{
 	Agenda:    agendaZh,
 	Draft:     draftZh,
 	Follow:    followZh,
+	Folks:     folksZh,
 	Todos:     todosZh,
 	Tools:     toolsZh,
 	Notify:    notifyZh,
