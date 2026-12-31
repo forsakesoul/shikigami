@@ -876,7 +876,7 @@ const NO_TOPICS: Record<ReturnType<typeof detectLang>, string> = {
   ja: "未対応です。グループのトピックをセッションに任せられるのは、今のところ Lark だけです",
   es: "no se admite. Por ahora solo los temas de un grupo de Lark se pueden dar a sesiones",
 };
-export const WAKE_SPEC = { value: ["to", "for", "as", "interval", "brief", "need", "note", "urgent"], bool: ["json", "wide", "once", "now", "all"], minPos: 1, maxPos: null } as const;
+export const WAKE_SPEC = { value: ["to", "for", "as", "interval", "brief", "need", "note", "urgent"], bool: ["json", "wide", "once", "now", "all", "check"], minPos: 1, maxPos: null } as const;
 
 /** `shikigami <platform> send|reply|watch|unwatch|list|start|serve|status|stop|autostart`, all from a WakeCli. */
 export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; flags: Map<string, string | true> }, env: NodeJS.ProcessEnv = process.env): Promise<void> {
@@ -887,6 +887,7 @@ export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; 
   const flag = (name: string) => { const v = parsed.flags.get(name); return typeof v === "string" ? v : undefined; };
   const allowed: Record<string, string[]> = {
     send: ["to", "for", "wide", "once", "now", "need", "urgent"], reply: ["to", "for", "once", "now", "need", "urgent"], watch: ["to", "for", "as", "wide", "once"], unwatch: [], list: ["json"],
+    ...(isChatApp(P.id) ? { send: ["to", "for", "wide", "once", "now", "need", "urgent", "check"], reply: ["to", "for", "once", "now", "need", "urgent", "check"] } : {}),
     start: ["interval"], serve: ["interval", "once"], status: ["json"], stop: [], autostart: [], ...(cli.whole ? { take: ["all"], handoff: ["to", "brief", "all"], "give-back": [], pass: ["to", "note"] } : {}),
   };
   if (sub === "topic") throw new Error("shikigami " + P.id + ": " + NO_TOPICS[detectLang()]);
@@ -922,6 +923,13 @@ export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; 
     const to = flag("to"), brief = flag("brief"), note = flag("note"), all = parsed.flags.has("all");
     await cli.whole({ sub, rest, all, ...(to !== undefined ? { to } : {}), ...(brief !== undefined ? { brief } : {}), ...(note !== undefined ? { note } : {}), env, run, deliver: (owner, text, later) => W.runDm(owner, text, env, later) });
     if (sub !== "give-back" && sub !== "pass") await W.reportPoller(L, env);
+    return;
+  }
+  // Nothing goes out: remarks on the words, and who it goes to.
+  if ((sub === "send" || sub === "reply") && isChatApp(P.id) && P.id !== "lark" && (parsed.flags.has("check") || rest.includes("--check"))) {
+    const [{ goesTo }, { recipientLines }, { slopHits }] = await Promise.all([import("./platforms/oncall-gate.ts"), import("./platforms/lark/who.ts"), import("./chat-check.ts")]);
+    const to = await goesTo(P.id, run, sub, rest.filter((a) => a !== "--check")), notes: string[] = [], hits = to.text ? slopHits(to.text, env, [], { notes, adviceOnly: true }) : null, about = recipientLines(env, P, to, whoAmI(env), detectLang());
+    console.log(JSON.stringify({ sent: false, checked: hits !== null, notes, ...(about.length > 0 ? { recipient: about } : {}) }));
     return;
   }
   const owner = W.resolveOwner(flag("to"), L, env);

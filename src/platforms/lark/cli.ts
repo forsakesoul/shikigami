@@ -55,6 +55,8 @@ import { LATE_MS, lateRound, lateUnseen } from "../../late.ts";
 import { decidesHere } from "./oncall-delegate.ts";
 import type { Message } from "../types.ts";
 import { mayHave, sortLark } from "./sorting.ts";
+import { recipientLines } from "./who.ts";
+import { voiceIn } from "../../chat-voice.ts";
 import { absentAll, atWork, awayAll, behindAll, nearOf, projectAliases, whoLines } from "./know.ts";
 import { pronounLine } from "./pronoun.ts";
 import { strands, strandText } from "./left.ts";
@@ -106,7 +108,7 @@ export interface Parsed { positional: string[]; flags: Map<string, string | true
 
 /** What a wake says about who wrote; in a direct chat also whether they decide for the user there. */
 function about(env: NodeJS.ProcessEnv, m: Message, told: readonly string[], lang: Locale, direct?: string): { lines: string[]; tells: string[] } {
-  const id = m.sender?.id && m.sender.sender_type !== "app" ? m.sender.id : undefined, who = whoLines(env, id ? [id] : [], told, lang), here = id && direct ? decidesHere(env, id, direct, told, lang) : { lines: [], tells: [] }, away = awayLines(env, "lark", m.content ?? "", id ? [id] : [], told, lang), called = pronounLine(env, "lark", m.content ?? "", id && !direct ? [id] : [], told, lang);
+  const id = m.sender?.id && m.sender.sender_type !== "app" ? m.sender.id : undefined, who = whoLines(env, id ? [id] : [], told, lang, Date.now(), voiceIn({ ...(direct ?? m.chat_id ? { chat: direct ?? m.chat_id } : {}), ...(id ? { person: id } : {}) }, env) !== ""), here = id && direct ? decidesHere(env, id, direct, told, lang) : { lines: [], tells: [] }, away = awayLines(env, "lark", m.content ?? "", id ? [id] : [], told, lang), called = pronounLine(env, "lark", m.content ?? "", id && !direct ? [id] : [], told, lang);
   return { lines: [...who.lines, ...away.lines, ...called.lines, ...here.lines], tells: [...who.tells, ...away.tells, ...called.tells, ...here.tells] };
 }
 
@@ -318,7 +320,8 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     if (!text) throw new Error("Use --check -- --text <draft> or --markdown <draft>");
     const notes: string[] = [];
     const hits = slopHits(text, env, [], {notes, adviceOnly: true});
-    console.log(JSON.stringify({sent: false, checked: hits !== null, notes}));
+    const person = flagOf(rest, "--user-id"), chat = flagOf(rest, "--chat-id"), about = person || chat ? recipientLines(env, LARK_CHAT, { ...(person ? { person } : {}), ...(chat ? { chat } : {}) }, whoAmI(env), lang) : [];
+    console.log(JSON.stringify({sent: false, checked: hits !== null, notes, ...(about.length > 0 ? { recipient: about } : {})}));
     return;
   }
   if (sub === "cover" && rest.length === 1) {

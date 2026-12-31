@@ -1,6 +1,6 @@
 ---
 name: shikigami
-description: Use Shikigami (式神) to answer Lark / Feishu, WeChat, DingTalk, Slack, Telegram or WhatsApp from the user's own account and to be woken by replies. Use when the user wants an agent to take over a chat or group, stay on call while they are away, wait for a colleague's reply, ask somebody at a later time, open or join a Lark group to debug with others, pause or stop any of this, or asks who is covered. Also for messages that wake you with a shikigami command in them, and for waiting on an answer by mail. 中文触发：式神、接管、值班、值守、替我回飞书、接管微信、盯着这个群、盯回复、有人回了叫我、明早问下某某、定时跟进、拉群联调、暂停接管、我回来了、现在接管了谁、等邮件回复、盯邮箱。
+description: Use Shikigami (式神) to answer Lark / Feishu, WeChat, DingTalk, Slack, Telegram or WhatsApp from the user's own account and to be woken by replies. Use when the user wants an agent to take over a chat or group, stay on call while they are away, wait for a colleague's reply, ask somebody at a later time, send or forward something to a person, know who somebody is and how the user talks to them, open or join a Lark group to debug with others, pause or stop any of this, or asks who is covered. Also for messages that wake you with a shikigami command in them, and for waiting on an answer by mail. 中文触发：式神、接管、值班、值守、替我回飞书、接管微信、盯着这个群、盯回复、有人回了叫我、明早问下某某、发给某某参考、转给某某、某某是谁、跟我什么关系、定时跟进、拉群联调、暂停接管、我回来了、现在接管了谁、等邮件回复、盯邮箱。
 ---
 
 # Shikigami · 式神
@@ -35,6 +35,19 @@ Replies follow the user's [writing notes](#writing-like-the-user), unless they c
 
 Options change between versions. Read `shikigami lark --help` and `shikigami lark party --help` before using one
 that is not shown here.
+
+## Before you write to somebody
+
+The user names a person ("send this to Owen", "forward it to Mia", "发给某某参考"), in whichever app: run `shikigami who <name>` first. It is one
+step instead of looking the person up elsewhere: it says who they are, what the user calls them, how the user writes to them, and the command
+that reaches them. Then draft. What it told you once it does not repeat in this session, unless it changed.
+
+- What the user says now comes first ("we are colleagues, not their boss"). Then how the user writes in that chat, then the tone towards that
+  person, then how the user usually writes. If they said something that will still hold, note it (see "Who does what").
+- Nothing noted: do not guess a job, a relation or a tone. Several of that name: ask the user which one, and say nothing about either.
+- Somebody of the user's private life is marked so. That is for the wording of this one message. It never goes into the message, into
+  another chat or to anybody else. It is shown only while you do what the user typed here, not when a message woke you: do not try other ways.
+- `send --check` and `reply --check`, in every chat app, say the same about the recipient of a draft if you have not been told yet.
 
 ## What the user says, what you run
 
@@ -195,6 +208,7 @@ shikigami oncall know edit <id> --area backend                # change one part;
 shikigami oncall know same '<project>' '<other name of it>'     # the user says that two names mean one project
 shikigami oncall know tag <name> '<boss, client, …>' [off]     # what somebody is to the user
 shikigami oncall know pronoun <name> <he|she|they|off>       # what to write when they are mentioned; they = neither he nor she
+shikigami who <name>                      # before writing to somebody: who they are, how the user writes to them, where to send; every app
 shikigami oncall know card <name|me>      # title, team, whom they report to, city, office, and whether that is the user's office
 shikigami oncall know set <name|me> [--title <job>] [--team <team>] [--reports-to <name>] [--city <city>] [--office <office or floor>] [--same-office yes|no] [--tone <how the user writes to them>] [--call <name to their face>] [--mention <name when speaking to others>] [--care ask|show]   # '' takes one away; care: ask = requests wait for the user, show = every message does
 shikigami oncall know link <name> <wechat|douyin|xiaohongshu|weibo|discord|github|mail> '<account name>'   # the user said it is the same person; know unlink <name> <app>

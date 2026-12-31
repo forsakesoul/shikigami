@@ -35,6 +35,9 @@ const GOES: Record<Exclude<ChatApp, "lark">, () => Promise<Read>> = {
   whatsapp: async () => (await import("./whatsapp/cli.ts")).goes,
 };
 
+/** Where a message with these flags would go. Nothing is sent. */
+export const goesTo = async (app: keyof typeof GOES, ...a: Parameters<Read>): Promise<Goes> => (await GOES[app]())(...a);
+
 const words: Record<Locale, { paused: string; rests: (until: string) => string; held: (id: string) => string; off: string; which: string; promise: (what: string) => string; request: (what: string) => string; denies: string; away: (name: string, until: string, keep: string) => string }> = {
   en: {
     request: (h) => "Not sent: this asks somebody for something or gives them work, in the user's name (" + h + "). First: can you find it yourself, decide it, or go on without it? Most of the time leaving the sentence out is enough. If only they can answer, run the same command with --need '<what you looked up, and why them>' before the --, and write it as a question. If the user told you in this session to send exactly this, use --now instead.",

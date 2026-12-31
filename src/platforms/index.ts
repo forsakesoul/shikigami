@@ -108,6 +108,12 @@ const DIRECT_ONCALL: Record<Locale, string> = {
 /** How `shikigami plugin run` asks the user for their yes (src/plugins.ts): over Lark on-call. */
 export const pluginConsent = async () => (await import("./lark/plugin-consent.ts")).pluginConsent();
 
+/** `shikigami who <name>`: whom a session is about to write to. */
+export const who = async (args: readonly string[], lang: Locale): Promise<number> => {
+  const [{ cmdWho }, { whoAmI }] = await Promise.all([import("./lark/who.ts"), import("../wake-cli.ts")]);
+  return cmdWho(args, lang, chatPlatform, () => whoAmI(process.env));
+};
+
 /** How `shikigami open` gets to the session of a covered chat by the chat's name (src/cli.ts). */
 export const openChat = async (...a: Parameters<typeof import("./oncall-open.ts").openChat>) => (await import("./oncall-open.ts")).openChat(...a);
 
