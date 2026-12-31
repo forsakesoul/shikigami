@@ -19,7 +19,7 @@ import type { LarkMessage } from "./lark/chat.ts";
 import { NotSent, Several, type DeskApi } from "./lark/oncall-api.ts";
 import { intent, type Target } from "./lark/oncall-policy.ts";
 import { shutOf } from "./shut.ts";
-import { note, say, trial, trusted } from "./lark/oncall-session.ts";
+import { chatVoice, note, say, trial, trusted } from "./lark/oncall-session.ts";
 import { followup } from "./lark/followup.ts";
 import { friends, behindPrivately, privately } from "./lark/friends.ts";
 import { memory } from "./lark/memory.ts";
@@ -726,7 +726,7 @@ export function chosen(desks: readonly WechatDesk[], given: readonly string[]): 
     return { desk: hits[0]!, args };
   }
   // The place of the chat in the commands that take one. A text may look like anything.
-  const chat = ["say", "note", "limit"].includes(args[0] ?? "") ? args[1] : args[0] === "followup" && args[1] === "add" ? args[2] : undefined, plain = chat !== undefined && WECHAT_CHAT_RE.test(chat);
+  const chat = ["say", "note", "voice", "limit"].includes(args[0] ?? "") ? args[1] : args[0] === "followup" && args[1] === "add" ? args[2] : undefined, plain = chat !== undefined && WECHAT_CHAT_RE.test(chat);
   if (plain) {
     const desk = desks.find((d) => d.holds(chat));
     if (!desk) throw Error(w.unknown(splitChat(chat).account));
@@ -742,6 +742,7 @@ export async function wechatOncall(given: string[], session?: (explicit?: string
   if (desks.length === 0) throw Error(sendMessages(detectLang()).wechatOncall);
   const { desk, args } = chosen(desks, given), [op, ...rest] = args;
   if (op === "note") return note(desk, rest);
+  if (op === "voice") return chatVoice(desk, rest, session);
   if (op === "away") { desk.ready(); return away(new Desk(), rest, receiverRunning, session, Date.now(), desk); }
   if (op === "free") { desk.ready(); return free(new Desk(), rest, Date.now(), desk); }
   if (op === "followup") { desk.main ??= new Desk(); if (receiverRunning()) desk.ready(); return followup(desk, rest, receiverRunning, session); }

@@ -14,7 +14,7 @@ import (
 // tunes tells whether anything about how a chat is answered can be set. An
 // older shikigami knows of none of it.
 func (m *Model) tunes(c desk.Chat) bool {
-	return len(c.Levels) > 0 || c.Limit != nil || m.snap.Peek().Marks != nil
+	return len(c.Levels) > 0 || c.Limit != nil || m.snap.Peek().Marks != nil || m.snap.Peek().Usual != nil
 }
 
 // most are the numbers of messages an hour to choose from: none first where
@@ -42,97 +42,121 @@ func (m *Model) tuneDialog() {
 		now := func() desk.Chat { return m.chatOf(c.ID) }
 		// An older shikigami has the number alone, with nothing to fold it under.
 		fine := ui.NewSignal(len(c.Levels) == 0)
+		speaking := ui.NewSignal(false)
 		width := float32(460)
 		if onPhone {
 			width = 358
 		}
 		panel.Label(t.Title(c.Name)).Style(s.Width(width), s.MaxHeight(s.Fill), s.Padding(20), s.Gap(16), s.Radius(14))
 		ui.Row().Style(s.Gap(12)).Children(func() {
+			ui.Show(speaking.Get, func() {
+				iconButton(icons.ChevronLeft, t.Speak.Return, func() { speaking.Set(false) })
+			})
 			m.likeness(*c, 36)
 			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-				ui.Text(t.Title(c.Name)).Style(heading)
-				ui.Text(m.T.Kind(c.App, c.Scope)).Style(small, oneLine)
+				ui.Text(func() string {
+					if speaking.Get() {
+						return t.Speak.Item
+					}
+					return t.Title(c.Name)
+				}).Style(heading)
+				ui.Text(func() string {
+					if speaking.Get() {
+						return c.Name + " · " + m.T.Kind(c.App, c.Scope)
+					}
+					return m.T.Kind(c.App, c.Scope)
+				}).Style(small, oneLine)
 			})
 			iconButton(icons.X, n.Close, func() { m.tuning.Set(nil) })
 		})
 		ui.ScrollView().Style(s.MinHeight(0)).Children(func() { // a phone can be too low for all of it
-			ui.Column().Style(s.Gap(16), s.NoShrink(true)).Children(func() {
-				if len(c.Levels) > 0 {
-					m.levels(*c, now)
-				}
-				ui.Show(func() bool { return m.snap.Get().Marks != nil }, func() {
-					ui.Column().Style(s.Gap(8)).Children(func() {
-						ui.Text(n.MarkTitle).Style(strong)
-						m.options(n.MarkTitle, func() int { return max(slices.Index(marks, now().Mark), 0) }, func(i int) {
-							m.Do(desk.Action{Do: desk.NoteMark, Tag: "chats", ID: c.ID, App: c.App, Text: marks[i]})
-						}, m.follow(), n.MarkOn, n.MarkOff).Style(s.AlignSelf(s.Start))
-					})
-				})
-				if len(c.Levels) > 0 && c.Limit != nil {
-					ui.Row().Style(s.Margin(0, 0, 0, -8)).Children(func() {
-						ui.DynamicOn(fine.Get, func(open bool) {
-							icon := icons.ChevronRight
-							if open {
-								icon = icons.ChevronDown
-							}
-							button(t.Fine, icon, bare, func() { fine.Set(!open) })
-						})
-					})
-				}
-				ui.Show(func() bool { return fine.Get() && now().Limit != nil }, func() {
-					ui.Column().Style(s.Gap(8)).Children(func() {
-						ui.Text(t.Most).Style(strong)
-						// Another number that was set in the terminal is one of them while it holds.
-						ui.DynamicOn(func() int {
-							if l := now().Limit; l != nil && !slices.Contains([]int{0, 10, 20, 30, 60}, l.Most) {
-								return l.Most
-							}
-							return 0
-						}, func(int) {
-							list := most(ui.Untrack(now).Limit)
-							var names []string
-							for _, k := range list {
-								if k == 0 {
-									names = append(names, t.None)
-								} else {
-									names = append(names, strconv.Itoa(k))
-								}
-							}
-							m.options(t.Most, func() int {
-								if l := now().Limit; l != nil {
-									return max(slices.Index(list, l.Most), 0)
-								}
-								return 0
-							}, func(i int) {
-								a := desk.Action{Do: desk.ChatLimit, ID: c.ID, App: c.App}
-								if list[i] != 0 {
-									a.Text = strconv.Itoa(list[i])
-								}
-								m.Do(a)
-							}, names...).Style(s.AlignSelf(s.Start))
-						})
-						ui.Text(func() string {
-							if l := now().Limit; l != nil && l.Until.After(m.now.Get()) {
-								return t.Full(l.Until)
-							}
-							return t.Counts
-						}).Style(small)
-					})
-				})
-				risky := func() bool { l := now().Limit; return c.App == desk.WeChat && l != nil && l.Most > 10 }
-				ui.Show(func() bool { return risky() || c.App == desk.WeChat && fine.Get() }, func() {
-					ui.Text(t.Risk).Style(small, s.TextColor(func() s.Color {
-						if risky() {
-							return amber
-						}
-						return s.Palette.TextMuted
-					}))
-				})
-				if len(c.Levels) > 0 {
-					ui.Text(t.Always).Style(small)
-				}
+			ui.Show(speaking.Get, func() {
+				ui.Column().Style(s.NoShrink(true)).Children(func() { m.speak(*c, now) })
+			})
+			ui.Show(func() bool { return !speaking.Get() }, func() { m.tuneAll(*c, now, fine, speaking) })
+		})
+	})
+}
+
+// tuneAll is the first page of the panel: everything but how the user writes.
+func (m *Model) tuneAll(c desk.Chat, now func() desk.Chat, fine, speaking *ui.Signal[bool]) {
+	t, n := m.T.Tune, m.T.Net
+	ui.Column().Style(s.Gap(16), s.NoShrink(true)).Children(func() {
+		if len(c.Levels) > 0 {
+			m.levels(c, now)
+		}
+		ui.Show(func() bool { return m.snap.Get().Usual != nil }, func() { m.speakRow(now, func() { speaking.Set(true) }) })
+		ui.Show(func() bool { return m.snap.Get().Marks != nil }, func() {
+			ui.Column().Style(s.Gap(8)).Children(func() {
+				ui.Text(n.MarkTitle).Style(strong)
+				m.options(n.MarkTitle, func() int { return max(slices.Index(marks, now().Mark), 0) }, func(i int) {
+					m.Do(desk.Action{Do: desk.NoteMark, Tag: "chats", ID: c.ID, App: c.App, Text: marks[i]})
+				}, m.follow(), n.MarkOn, n.MarkOff).Style(s.AlignSelf(s.Start))
 			})
 		})
+		if len(c.Levels) > 0 && c.Limit != nil {
+			ui.Row().Style(s.Margin(0, 0, 0, -8)).Children(func() {
+				ui.DynamicOn(fine.Get, func(open bool) {
+					icon := icons.ChevronRight
+					if open {
+						icon = icons.ChevronDown
+					}
+					button(t.Fine, icon, bare, func() { fine.Set(!open) })
+				})
+			})
+		}
+		ui.Show(func() bool { return fine.Get() && now().Limit != nil }, func() {
+			ui.Column().Style(s.Gap(8)).Children(func() {
+				ui.Text(t.Most).Style(strong)
+				// Another number that was set in the terminal is one of them while it holds.
+				ui.DynamicOn(func() int {
+					if l := now().Limit; l != nil && !slices.Contains([]int{0, 10, 20, 30, 60}, l.Most) {
+						return l.Most
+					}
+					return 0
+				}, func(int) {
+					list := most(ui.Untrack(now).Limit)
+					var names []string
+					for _, k := range list {
+						if k == 0 {
+							names = append(names, t.None)
+						} else {
+							names = append(names, strconv.Itoa(k))
+						}
+					}
+					m.options(t.Most, func() int {
+						if l := now().Limit; l != nil {
+							return max(slices.Index(list, l.Most), 0)
+						}
+						return 0
+					}, func(i int) {
+						a := desk.Action{Do: desk.ChatLimit, ID: c.ID, App: c.App}
+						if list[i] != 0 {
+							a.Text = strconv.Itoa(list[i])
+						}
+						m.Do(a)
+					}, names...).Style(s.AlignSelf(s.Start))
+				})
+				ui.Text(func() string {
+					if l := now().Limit; l != nil && l.Until.After(m.now.Get()) {
+						return t.Full(l.Until)
+					}
+					return t.Counts
+				}).Style(small)
+			})
+		})
+		risky := func() bool { l := now().Limit; return c.App == desk.WeChat && l != nil && l.Most > 10 }
+		ui.Show(func() bool { return risky() || c.App == desk.WeChat && fine.Get() }, func() {
+			ui.Text(t.Risk).Style(small, s.TextColor(func() s.Color {
+				if risky() {
+					return amber
+				}
+				return s.Palette.TextMuted
+			}))
+		})
+		if len(c.Levels) > 0 {
+			ui.Text(t.Always).Style(small)
+		}
 	})
 }
 

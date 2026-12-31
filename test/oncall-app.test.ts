@@ -917,6 +917,27 @@ test("how freely a chat is answered: a level the user picks, with its own number
   expect(chat("oc_ride")).toMatchObject({ level: "casual", levels: ["careful", "normal", "casual"], limit: { most: 20 } });
 });
 
+test("how the user writes in one chat: set by them, taken back, and nothing lost by a text that does not fit", async () => {
+  expect((s.state() as any).usual).toBeString();
+  expect(chat("oc_lin")).toMatchObject({ wish: "" });
+  await act("ch-voice", { id: "oc_lin", app: "lark", text: "很短" });
+  await act("ch-voice", { id: "oc_lin", app: "lark", text: "更短" });
+  await act("ch-wish", { id: "oc_lin", app: "lark", text: "别聊价格" });
+  expect(chat("oc_lin")).toMatchObject({ voice: { text: "更短", before: "很短" }, wish: "别聊价格" });
+  expect(desk.get<string>("note:oc_lin")).toBe("别聊价格");
+  for (const [verb, text] of [["ch-voice", "字".repeat(201)], ["ch-wish", "x".repeat(501)], ["ch-voice", undefined]] as const) expect(await act(verb, { id: "oc_lin", app: "lark", text })).toMatchObject({ error: "unknown" });
+  expect(chat("oc_lin")).toMatchObject({ voice: { text: "更短" }, wish: "别聊价格" });
+  // One that a session follows has no note, but a way of writing.
+  expect(await act("ch-wish", { id: "oc_g", app: "lark", text: "x" })).toMatchObject({ error: "gone" });
+  await act("ch-voice", { id: "oc_g", app: "lark", text: "short" });
+  expect(chat("oc_g")).toMatchObject({ voice: { text: "short" } });
+  expect(chat("oc_g")).not.toHaveProperty("wish");
+  expect(await act("ch-voice", { id: "oc_nobody", app: "lark", text: "x" })).toMatchObject({ error: "gone" });
+  await act("ch-voice", { id: "oc_lin", app: "lark", text: "" });
+  await act("ch-wish", { id: "oc_lin", app: "lark", text: "" });
+  expect(chat("oc_lin")).toMatchObject({ voice: { text: "", before: "更短" }, wish: "" });
+});
+
 test("sessions go by their title and say what they do, for the window on this Mac and never for a phone", async () => {
   deps.doing = (id) => (id === "claude-a" ? { id: "a", title: "八月对账", dir: "/work/ledger", text: "差三笔，等补单", from: "summary", at: now - 7_200_000, last: now, stale: true } : undefined);
   (s as any).live = [{ id: "claude-a", name: "ledger-a9", project: "ledger", busy: false, keys: ["claude-a"] }];

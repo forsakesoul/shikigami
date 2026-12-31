@@ -23,7 +23,7 @@ import { cmdSkill } from "../../skill.ts";
 import { packUp } from "./pack-up.ts";
 import { Desk, home, NO_ROUND, OVERDUE, receiverRunning } from "./oncall.ts";
 import { intent } from "./oncall-policy.ts";
-import { note, project, say, setProject, trial, trusted } from "./oncall-session.ts";
+import { chatVoice, note, project, say, setProject, trial, trusted } from "./oncall-session.ts";
 import { ask, asked, drop, instead, MAX_SHORT, titles, waitsFor } from "./oncall-ask.ts";
 import { backText, handBack, lacksWork, MOST } from "./ask-less.ts";
 import { board } from "./board.ts";
@@ -155,7 +155,7 @@ export function preparedIn(cwd: string, home = homedir()): string {
   return existsSync(join(dir, ".git")) ? dir : home;
 }
 /** What acts in one chat app. Without Lark it goes to the app that is connected. */
-const IN_AN_APP = new Set(["note", "say", "trusted", "trial", "followup", "away", "free", "memory", "delegate"]);
+const IN_AN_APP = new Set(["note", "voice", "say", "trusted", "trial", "followup", "away", "free", "memory", "delegate"]);
 /** `session`: the address of the session that runs the command. */
 export async function oncall(args: string[], party?: PartyActions, session?: (explicit?: string) => string) {
   process.umask(0o077);
@@ -342,6 +342,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   if (!desk.plan() && IN_AN_APP.has(op)) return elsewhere(desk, args, detectLang(), session);
   if (op === "apps") return console.log(JSON.stringify(await standings(desk)));
   if (op === "note") return note(desk, rest);
+  if (op === "voice") return chatVoice(desk, rest, session);
   if (op === "trusted") return trusted(desk, rest);
   if (op === "asked") return asked(desk, rest);
   if (op === "job") return (await import("../job.ts")).jobCommand(desk, rest);

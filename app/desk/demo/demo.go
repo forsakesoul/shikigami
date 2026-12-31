@@ -457,6 +457,21 @@ func (d *Service) apply(a desk.Action) error {
 		if !c.Followed {
 			c.Limit = &desk.Limit{Most: map[bool]int{true: 20, false: 10}[to == desk.Casual]}
 		}
+	case desk.SetVoice, desk.SetWish:
+		c := d.chat(a.ID)
+		if c == nil || a.Do == desk.SetWish && c.Wish == nil {
+			return errGone
+		}
+		if a.Do == desk.SetWish {
+			c.Wish = &a.Text
+			break
+		}
+		to := desk.ChatVoice{Text: a.Text, At: time.Now()}
+		if c.Voice != nil {
+			to.Before = c.Voice.Text
+		}
+		c.Voice = &to
+	case desk.OpenUsual:
 	case desk.ChatLimit:
 		c := d.chat(a.ID)
 		if c == nil || c.Limit == nil {

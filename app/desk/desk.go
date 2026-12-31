@@ -109,6 +109,14 @@ type Chat struct {
 	Who string
 	// Mark is on or off where the chat has its own setting for Marks.
 	Mark string
+	// Marked: what an AI sends there carries the mark, by whichever setting. It
+	// does not write in the user's voice then.
+	Marked bool
+	// Voice is how the user writes in this chat alone, nil where it is as
+	// everywhere (Snapshot.Usual) and always was. Wish is what the user wants in
+	// this chat, nil where none can be noted.
+	Voice *ChatVoice
+	Wish  *string
 	// Limit is how many messages an hour go out there, nil where nobody counts
 	// them or shikigami is too old to say.
 	Limit *Limit
@@ -531,8 +539,25 @@ type Connection struct {
 	How       string // one line about what is next, in the service's words
 }
 
+// ChatVoice is how the user writes in one chat. Text is empty where that is as
+// everywhere again, and Before what it was until the last change.
+type ChatVoice struct {
+	Text, Before string
+	At           time.Time
+}
+
+// VoiceMost and WishMost are the most a ChatVoice.Text has, in bytes, and a
+// Chat.Wish, in characters.
+const (
+	VoiceMost = 600
+	WishMost  = 500
+)
+
 // Snapshot is everything that shows, at one moment.
 type Snapshot struct {
+	// Usual is what an AI gets on how the user writes, in every chat without a
+	// Voice. Nil: shikigami is too old to say.
+	Usual   *string
 	Version string
 	Started time.Time
 	Checked time.Time // the last look for new messages
@@ -836,6 +861,12 @@ const (
 	ChatLimit Verb = "limit"
 	// ChatLevel gives a chat the Level in Text, with the Limit that belongs to it.
 	ChatLevel Verb = "level"
+	// SetVoice makes Text how the user writes in a chat, and SetWish what they
+	// want there. Empty: as everywhere, and nothing. OpenUsual opens on the Mac
+	// what the user wrote on how they write everywhere.
+	SetVoice  Verb = "ch-voice"
+	SetWish   Verb = "ch-wish"
+	OpenUsual Verb = "ch-usual"
 	Reopen    Verb = "reopen"
 
 	Agree Verb = "agree"

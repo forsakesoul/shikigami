@@ -16,10 +16,63 @@ type Tune struct {
 	Normal, Casual, Fine, Always   string
 	NormalSub, CasualSub           func(most int) string
 	Title                          func(name string) string
+	Speak                          Speak
 	Full                           func(until time.Time) string
 }
 
+// Speak is how the user writes in one chat. Gets says what the parts are: This,
+// for a group or for a person, or Usual, and Wants. The Subs stand under Item
+// on the panel. Marked is for a chat where messages carry the AI mark.
+type Speak struct {
+	Item, Gets, Usual, NoUsual, Marked, None, Long  string
+	SubOwn, SubUsual, SubMarked                     string
+	Edit, Write, Save, Cancel, Before, Back, Return string
+	This, Wants                                     [2]string // a person, a group
+	Hint, WantsHint                                 string
+}
+
+var speakZh = Speak{
+	Item: "在这里怎么说话", Gets: "AI 在这里写消息时，拿到的就是下面这些。",
+	Usual: "你平时的写法", NoUsual: "你还没写过平时怎么说话，AI 按一般的写法来。",
+	Marked: "这里的消息带 AI 标记，所以 AI 不学你的口气。", None: "没有", Long: "太长了，AI 收不全。最多约 200 个字。",
+	SubOwn: "按这里单独的写法", SubUsual: "按你平时的写法", SubMarked: "带 AI 标记，不学你的口气",
+	Edit: "改", Write: "给这里单独写一份", Save: "保存", Cancel: "取消", Before: "退回上一版", Back: "改回按平时的", Return: "返回",
+	This: [2]string{"跟这个人单独的写法", "这个群单独的写法"}, Wants: [2]string{"你对这个聊天的要求", "你对这个群的要求"},
+	Hint: "平时多长、一次发几条、标点怎么用。放两三句你真发过的，比形容更管用。有了这份，你平时的写法就不再带到这里。", WantsHint: "比如：开玩笑可以接一句，别聊价格",
+}
+
+var speakEn = Speak{
+	Item: "How you write here", Gets: "This is what an AI gets when it writes here.",
+	Usual: "How you usually write", NoUsual: "You have not noted how you usually write. The AI writes plainly.",
+	Marked: "Messages here carry the AI mark, so the AI does not write in your voice.", None: "Nothing", Long: "Too long to reach the AI whole. At most about 600 letters.",
+	SubOwn: "In a way of its own", SubUsual: "As you usually write", SubMarked: "With the AI mark, not in your voice",
+	Edit: "Edit", Write: "Write one for this chat", Save: "Save", Cancel: "Cancel", Before: "Previous version", Back: "Use the usual one", Return: "Back",
+	This: [2]string{"How you write to this person", "How you write in this group"}, Wants: [2]string{"What you want in this chat", "What you want in this group"},
+	Hint: "How long, how many messages at a time, which punctuation. Two or three lines you really sent say more than a description. With this, how you usually write no longer goes here.", WantsHint: "Such as: joke back, but do not talk about prices",
+}
+
+var speakJa = Speak{
+	Item: "ここでの話し方", Gets: "AI がここで書くときに受け取るのは、次の内容です。",
+	Usual: "普段の書き方", NoUsual: "普段の書き方のメモはまだありません。AI は一般的な書き方をします。",
+	Marked: "ここのメッセージには AI の印が付くため、AI はあなたの口調をまねません。", None: "なし", Long: "長すぎて AI に全部は届きません。約 200 文字までです。",
+	SubOwn: "ここだけの書き方", SubUsual: "普段の書き方", SubMarked: "AI の印付き。口調はまねません",
+	Edit: "編集", Write: "ここだけの書き方を書く", Save: "保存する", Cancel: "キャンセル", Before: "前の版に戻す", Back: "普段の書き方に戻す", Return: "戻る",
+	This: [2]string{"この人への書き方", "このグループでの書き方"}, Wants: [2]string{"このチャットへの要望", "このグループへの要望"},
+	Hint: "長さ、一度に送る数、句読点など。実際に送った文を 2、3 個入れると、説明より伝わります。これがあると、普段の書き方はここでは使いません。", WantsHint: "例：冗談には一言返す。値段の話はしない",
+}
+
+var speakEs = Speak{
+	Item: "Cómo escribes aquí", Gets: "Esto es lo que recibe una IA cuando escribe aquí.",
+	Usual: "Cómo escribes normalmente", NoUsual: "Aún no has anotado cómo escribes. La IA escribe de forma neutra.",
+	Marked: "Los mensajes de aquí llevan la marca de IA, así que la IA no imita tu forma de escribir.", None: "Nada", Long: "Demasiado largo para que la IA lo reciba entero. Unas 600 letras como máximo.",
+	SubOwn: "De una forma propia", SubUsual: "Como escribes normalmente", SubMarked: "Con la marca de IA, sin imitarte",
+	Edit: "Editar", Write: "Escribir una para este chat", Save: "Guardar", Cancel: "Cancelar", Before: "Versión anterior", Back: "Usar la normal", Return: "Volver",
+	This: [2]string{"Cómo escribes a esta persona", "Cómo escribes en este grupo"}, Wants: [2]string{"Lo que quieres en este chat", "Lo que quieres en este grupo"},
+	Hint: "Qué largo, cuántos mensajes seguidos, qué puntuación. Dos o tres frases que enviaste de verdad dicen más que una descripción. Con esto, tu forma normal ya no se usa aquí.", WantsHint: "Por ejemplo: sigue las bromas, pero no hables de precios",
+}
+
 var tuneZh = Tune{
+	Speak:   speakZh,
 	Careful: "谨慎", CarefulSub: "每条先给你看，你点了才发",
 	Normal: "正常（默认）", NormalSub: func(n int) string {
 		if n == 0 {
@@ -40,6 +93,7 @@ var tuneZh = Tune{
 }
 
 var tuneEn = Tune{
+	Speak:   speakEn,
 	Careful: "Careful", CarefulSub: "You see every message first. It goes out when you say so",
 	Normal: "Normal (default)", NormalSub: func(n int) string {
 		if n == 0 {
@@ -60,6 +114,7 @@ var tuneEn = Tune{
 }
 
 var tuneJa = Tune{
+	Speak:   speakJa,
 	Careful: "慎重", CarefulSub: "すべて先にあなたに見せ、承認後に送信",
 	Normal: "標準（既定）", NormalSub: func(n int) string {
 		if n == 0 {
@@ -80,6 +135,7 @@ var tuneJa = Tune{
 }
 
 var tuneEs = Tune{
+	Speak:   speakEs,
 	Careful: "Con cuidado", CarefulSub: "Ves cada mensaje antes. Sale cuando tú lo dices",
 	Normal: "Normal (por defecto)", NormalSub: func(n int) string {
 		if n == 0 {
