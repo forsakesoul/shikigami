@@ -122,6 +122,11 @@ func TestReachesBack(t *testing.T) {
 	b.has(l.Steps[len(l.Steps)-1], l.Shut)
 	b.click(l.Again)
 	b.has(l.Counting(b.m.T.Net.Apps["wechat"], 1, 221))
+	put(desk.Reading{State: "wait", Why: "today", Done: 2, Total: 40, Of: "people", Asks: 20, More: 12})
+	b.has(l.MoreToday(20))
+	if b.tt.HasText(l.Rest(12)) {
+		t.Error("two offers at once")
+	}
 	// More people than was agreed to: asked first.
 	put(desk.Reading{State: "done", Known: 40, More: 12})
 	b.click(l.Rest(12))

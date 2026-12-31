@@ -117,7 +117,13 @@ func (w *webbing) readingRow(a desk.App) {
 					w.spend(t.Learn.MoreToday(n), t.Learn.MoreSub(n), desk.Action{Do: desk.LearnMore, App: a})
 				}
 			})
-			ui.DynamicOn(func() int { return at().More }, func(n int) {
+			// One offer at a time: first today's have to go on.
+			ui.DynamicOn(func() int {
+				if r := at(); r.Asks == 0 {
+					return r.More
+				}
+				return 0
+			}, func(n int) {
 				if n > 0 {
 					w.spend(t.Learn.Rest(n), "", desk.Action{Do: desk.LearnAll, App: a})
 				}

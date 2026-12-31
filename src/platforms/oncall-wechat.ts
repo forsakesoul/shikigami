@@ -194,6 +194,8 @@ export class WechatApi implements DeskApi {
     if (!r.ok) throw Object.assign(Error("WeChat " + args[0] + " failed (" + (codeOf(r.error.message) ?? (r.error.type === "timeout" ? "timeout" : "exit " + r.error.exit)) + ")"), { later: STALLED.test(r.error.message) });
     const rows = Array.isArray(r.value) ? r.value : isObject(r.value) ? r.value.rows : undefined;
     if (!Array.isArray(rows)) throw Error("Invalid WeChat response");
+    // Hundreds of chats that are read for learning would push out what is remembered below, and past() asked whose they are.
+    if (aside.getStore() && args[0] === "history") return rows.filter(isObject);
     // Another account shows other chats. So the first thing in a round that differs from the last time is only used
     // once it is certain whose it is.
     const key = args.join(" "), is = String(Bun.hash(JSON.stringify(rows)));

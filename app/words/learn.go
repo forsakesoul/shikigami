@@ -27,7 +27,7 @@ type Learn struct {
 	Shown    func(n int) string       // so many people are here already
 	Now      func(name string) string // whose chat the AI reads
 	// Rest asks to read about those left out, MoreToday to read on today, and
-	// MoreSub says how much that may use.
+	// MoreSub says what that takes.
 	Rest, MoreToday, MoreSub func(n int) string
 	// Since is how far back WeChat goes on this computer, SinceIn the others.
 	Since   func(day string) string
@@ -107,9 +107,7 @@ var learnZh = Learn{
 	Now:       func(name string) string { return "AI 正在读「" + name + "」" },
 	Rest:      func(n int) string { return fmt.Sprintf("接着读其余 %d 人", n) },
 	MoreToday: func(n int) string { return fmt.Sprintf("今天再读 %d 个", n) },
-	MoreSub: func(n int) string {
-		return fmt.Sprintf("再读 %d 个，最多把 %g 万字聊天交给 AI", n, float64(n)*1.6)
-	},
+	MoreSub:   func(n int) string { return fmt.Sprintf("会用你的 AI 读 %d 个人的聊天", n) },
 	Since: func(day string) string {
 		return "这台电脑的微信记录从 " + day + "开始，更早的在手机里"
 	},
@@ -160,7 +158,7 @@ var learnEn = Learn{
 	Now:       func(name string) string { return "The AI is reading “" + name + "”" },
 	Rest:      many("Read about 1 more", "Read about the other %d"),
 	MoreToday: func(n int) string { return fmt.Sprintf("Read %d more today", n) },
-	MoreSub:   func(n int) string { return fmt.Sprintf("%d more give the AI up to %d,000 characters of chat", n, n*16) },
+	MoreSub:   func(n int) string { return fmt.Sprintf("Your AI reads the chats of %d people", n) },
 	Since: func(day string) string {
 		return "WeChat on this computer goes back to " + day + ". Older chats are on your phone"
 	},
@@ -221,9 +219,7 @@ var learnJa = Learn{
 	Now:       func(name string) string { return "AI が「" + name + "」を読んでいます" },
 	Rest:      func(n int) string { return fmt.Sprintf("残り %d 人も読む", n) },
 	MoreToday: func(n int) string { return fmt.Sprintf("今日あと %d 件読む", n) },
-	MoreSub: func(n int) string {
-		return fmt.Sprintf("あと %d 件で、最大 %g 万字のチャットを AI に渡します", n, float64(n)*1.6)
-	},
+	MoreSub:   func(n int) string { return fmt.Sprintf("選んだ AI が %d 人分のチャットを読みます", n) },
 	Since: func(day string) string {
 		return "このパソコンの WeChat の記録は " + day + " からです。それより前はスマートフォンにあります"
 	},
@@ -278,9 +274,7 @@ var learnEs = Learn{
 	Now:       func(name string) string { return "La IA está leyendo «" + name + "»" },
 	Rest:      many("Leer sobre 1 más", "Leer sobre las otras %d"),
 	MoreToday: func(n int) string { return fmt.Sprintf("Leer %d más hoy", n) },
-	MoreSub: func(n int) string {
-		return fmt.Sprintf("Con %d más, la IA recibe hasta %d.000 caracteres de chat", n, n*16)
-	},
+	MoreSub:   func(n int) string { return fmt.Sprintf("Tu IA lee los chats de %d personas", n) },
 	Since: func(day string) string {
 		return "WeChat en este ordenador empieza el " + day + ". Lo anterior está en el móvil"
 	},
