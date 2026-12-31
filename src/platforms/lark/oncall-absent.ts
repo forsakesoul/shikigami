@@ -31,7 +31,6 @@ const REMINDER_MS = 6 * 3_600_000;
 
 export type Member = { chat: string; owner: string; title?: string; desk?: unknown };
 export type Session = { id: string; name: string; project: string; cwd: string; busy: boolean; /** Not known whether it works: Codex does not say, and a command may still run behind it. */ silent?: true; keys: string[] };
-/** What the reminder needs from agent party, which only the command layer may import. */
 /** How a group is followed, for the app (#671). */
 export interface FollowRules {
   /** Which messages wake it: all of them, or what is for the user. */
@@ -50,6 +49,7 @@ export interface FollowRules {
   told: string;
 }
 
+/** What the reminder needs from agent party, which only the command layer may import. */
 export interface PartyActions {
   members: () => Member[];
   /** False when the group is no longer assigned to this owner. */

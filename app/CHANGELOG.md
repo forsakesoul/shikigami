@@ -14,6 +14,7 @@
 - **One side answers in a group.** When on-call and a session both keep answering there, you are asked once who should. The question before a trial ends lists such groups.
 - **A new date from one sentence,** under Dates or said to the assistant, with a reminder if you want one. The calendars of this Mac can show there too, once you turn it on.
 - **Connect a mailbox under Mail, start your notes under Memory.** Both install what they need after asking.
+- **The island can move aside.** Under Settings, Notifications, choose the middle, the left or the right, and one screen or all. For whoever has another tool at the notch.
 - **What it is made with,** under Settings, About: the tools and every package inside, with their licences.
 - **What you closed stays closed:** the card about an update and the notice on the mail page. Settings and the daily report are read anew when they open.
 - Needs shikigami 0.94.0.
