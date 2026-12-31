@@ -757,6 +757,7 @@ type Outcome struct {
 	Day, Ref  string   // today, yesterday or week, and the report to open
 	Of        []string // of several things in one sentence, the user's words for those that this answers
 	Page      string   // where the app does what the assistant cannot
+	Draft     *Draft   // of a date to keep
 	// Of a chat: Session is that one can be shown, and Job that a session can be
 	// opened to do what was asked, which then reads what Reads says, group or
 	// person. Open is want, done or no, where its session was asked for.
@@ -1105,6 +1106,9 @@ type Service interface {
 	Calendars(ctx context.Context, ids []string, keep bool) (Calendars, error)
 	// Agenda is a day or a week of the user and of colleagues.
 	Agenda(ctx context.Context, a AgendaAsk) (Agenda, error)
+	// Draft reads a sentence about something to come and keeps nothing. at is the
+	// time that the user pointed at, for a sentence that names none.
+	Draft(ctx context.Context, text string, at time.Time) (Draft, error)
 	// Note changes what is noted about people. It needs no question: each
 	// change can be taken back.
 	Note(ctx context.Context, a Action) (Noted, error)

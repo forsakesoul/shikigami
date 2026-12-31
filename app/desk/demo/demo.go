@@ -601,6 +601,8 @@ func (d *Service) apply(a desk.Action) error {
 		s.Dates.Clash = slices.DeleteFunc(s.Dates.Clash, func(x desk.Clash) bool { return x.ID == a.ID })
 	case desk.TodoLevel, desk.TodoKeep, desk.TodoDone, desk.TodoUndone, desk.TodoDrop, desk.TodoOpen, desk.TodoShut, desk.TodoAllow:
 		return d.duty(a)
+	case desk.DateNew:
+		return d.keep(a.Text)
 	case desk.DateUndo:
 		return d.takeBack(a.ID)
 	case desk.MailStart:
