@@ -98,9 +98,15 @@ func main() {
 	} else {
 		a.link = link.New()
 		a.link.Speak(i18n.Base(t.Locale))
+		if !quietly {
+			a.link.Log = &link.Log{Path: link.LogPath()}
+		}
 		svc = a.link
 	}
 	a.m = view.NewModel(svc, t, mygo.RunOnMain)
+	if a.link != nil && a.link.Log != nil {
+		a.m.Wrong = a.link.Log.App
+	}
 	if *made {
 		a.m.Checkup = a.demo.Checkup
 	} else {

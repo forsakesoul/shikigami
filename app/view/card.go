@@ -699,12 +699,16 @@ func (w *webbing) account(key string) desk.Side {
 // bosses offers whom somebody may report to: the three likeliest with the
 // reason, and the others behind a search.
 func (w *webbing) bosses(label, key string, p desk.Part, set func(text, boss string)) {
-	w.offered(label, key, p.To, ui.Untrack(w.web).Org.Likely[key], set)
+	apps := []desk.App{desk.Lark}
+	if onPhone { // the service lets a phone look for nobody
+		apps = nil
+	}
+	w.offered(label, key, p.To, ui.Untrack(w.web).Org.Likely[key], set, apps...)
 }
 
 // offered are people to pick one of: the likely ones, and the others behind a
-// search.
-func (w *webbing) offered(label, key, chosen string, likely []desk.Likely, set func(name, key string)) {
+// search. It also asks the apps, for those who are not on the page yet.
+func (w *webbing) offered(label, key, chosen string, likely []desk.Likely, set func(name, key string), apps ...desk.App) {
 	t := w.T.Net
 	row := func(to, name, why string) {
 		ui.ButtonBase().Label(label+" "+name).OnClick(func() { set(name, to) }).Style(s.Width(s.Fill), s.Justify(s.Start), s.Align(s.Center), s.Gap(9), s.Padding(5, 10, 5, 6), s.Radius(10), s.BorderWidth(1), s.BorderColor(s.Palette.BorderStrong), s.Background(paper), s.Hover(s.Background(s.Palette.SurfaceHover))).Children(func() {
@@ -742,6 +746,8 @@ func (w *webbing) offered(label, key, chosen string, likely []desk.Likely, set f
 		more, query := ui.NewSignal(len(likely) == 0), ui.NewSignal("")
 		ui.Show(more.Get, func() {
 			ui.SearchField(query).Placeholder(t.FindOne).Label(t.FindOne).Style(s.Height(30), s.Width(s.Fill))
+			none := ui.NewSignal(false).OwnedWrite()
+			now := w.lookFor(query.Get, func(string) bool { return false }, apps, func(desk.Found) {})
 			ui.DynamicOn(query.Get, func(q string) {
 				n := 0
 				for _, x := range ui.Untrack(func() []desk.Side { return w.colleagues(key) }) {
@@ -752,7 +758,28 @@ func (w *webbing) offered(label, key, chosen string, likely []desk.Likely, set f
 					row(x.Key, name, dotted(x.Of("title").Text, x.Of("team").Text))
 					n++
 				}
+				q = strings.TrimSpace(q)
+				none.Set(n == 0 && q != "" && !slices.ContainsFunc(likely, func(l desk.Likely) bool {
+					return matches(ui.Untrack(func() string { return w.called(l.To) }), q)
+				}))
 			})
+			others := func() []desk.Found {
+				out := slices.DeleteFunc(slices.Clone(now.Get().found), func(p desk.Found) bool { return p.Key == key || w.Model.owner(p.Key).ID != "" })
+				return out[:min(len(out), 6)]
+			}
+			ui.For(others, func(p desk.Found) string { return p.Key }, func(p desk.Found) { row(p.Key, p.Name, p.Team) })
+			// Nobody of that name, no permission and no answer are three things.
+			ui.Text(func() string {
+				x := now.Get()
+				switch {
+				case x.left > 0:
+					return w.T.Seek.Looking
+				case none.Get() && len(others()) == 0:
+					return w.nowhere(sought{query: strings.TrimSpace(query.Get()), in: x.in}, apps)
+				}
+				return ""
+			}).Style(small)
+			ui.For(func() []string { return w.unsearched(now.Get(), apps) }, func(x string) string { return x }, func(x string) { ui.Text(x).Style(small, s.TextColor(amber)) })
 		}, func() { option(t.Others+"…", label+" "+t.Others, false, func() { more.Set(true) }) })
 	})
 }

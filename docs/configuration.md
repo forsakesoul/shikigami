@@ -6,7 +6,7 @@
 
 Try one task before enabling a worker. If you run from source, replace `shikigami` in the examples with `bun src/cli.ts` from the repository root.
 
-1. Install [lark-cli](https://github.com/larksuite/cli) and sign in with your own account. The default setup requires no new Lark app.
+1. Install [lark-cli](https://github.com/larksuite/cli) and sign in with your own account: `shikigami lark login`, then `shikigami lark login --tasks` for Lark Tasks. The default setup requires no new Lark app.
 2. Run the commands below. Use `identities.user.openId` for `owner` and the absolute path of the official CLI for `lark`. Avoid wrappers that automatically fall back to an external send.
 3. Create a test task assigned to yourself with the title `[Shikigami] Login check`. Include the brackets. The prefix is case-insensitive.
 4. Create `~/.shikigami/config.json` using the example below. Set the directory permissions to `0700` and the file permissions to `0600`.

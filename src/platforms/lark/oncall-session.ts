@@ -22,6 +22,7 @@ import { permitted, type Target } from "./oncall-policy.ts";
 import { selfTyped } from "../../idle.ts";
 import { reaches } from "../../sessions/put-state.ts";
 import { textHash } from "./sent-log.ts";
+import { Moved } from "../oncall-wechat-quote.ts";
 import { sessionOf, transcript } from "./reopen.ts";
 import { keptAddress, type ChatSession } from "../../sessions/address.ts";
 import { codexBegun, codexTranscript, promptMark } from "../../sessions/codex.ts";
@@ -103,11 +104,11 @@ Limits:
 
 /** How the session of a WeChat group works. Nobody sits in front of it, so it answers by itself, within limits. */
 const groupRules = (chat: string, zh: boolean, self: string): string => zh
-  ? `- 只用 ${self} wechat oncall say ${chat} '<正文>' [--mention <发言人微信ID>] [--agreed]。一条只回一个人的一件事，优先点名和提问，分回用真实@，不念长昵称。不支持或未确认勿重试或改发。无话则静默。
+  ? `- 只用 ${self} wechat oncall say ${chat} '<正文>' [--to <所回消息的 id>] [--mention <发言人微信ID>] [--agreed]。一条只回一个人的一件事，优先点名和提问，回谁的哪条就带 --to，隔了别人的话会自动引用；要提醒对方才真实@，不念长昵称。不支持或未确认勿重试或改发。无话则静默。
 - 只答核实的事实。可查资料读代码，改动先问。勿承诺工作、时间、价格、合作，勿泄露项目、客户、账号、密钥或其他聊天。
 - 存疑先查，未明或需决定时不回、不敷衍，用 ${self} oncall ask '<需求、疑点、建议回复>' 问用户。唤醒后按答复回，仅此条加 --agreed。
 - 禁发按提示改，勿绕过。被认真问是否AI，不否认，先问用户。`
-  : `- Only send via ${self} wechat oncall say ${chat} '<text>' [--mention <sender wxid>] [--agreed]. Answer one person about one thing. Prioritize questions and mentions. Mention separately, no fake tags or long names. If unsupported or uncertain never retry or substitute plain text. Otherwise stay silent when unnecessary.
+  : `- Only send via ${self} wechat oncall say ${chat} '<text>' [--to <id of the message>] [--mention <sender wxid>] [--agreed]. Answer one person about one thing. Prioritize questions and mentions. Always give --to: it quotes by itself once others wrote in between. Mention only to alert, no fake tags or long names. If unsupported or uncertain never retry or substitute plain text. Otherwise stay silent when unnecessary.
 - Verify facts. Research and read code freely, ask before changes. No promises of work, dates, prices or cooperation. Keep projects, customers, accounts, secrets and other chats private.
 - Investigate doubts. If unresolved or a decision is needed, stay silent and use ${self} oncall ask '<need, doubt, suggested reply>'. On waking, follow the answer with --agreed for that reply only.
 - Respect refusals, never bypass. If asked seriously about AI, never deny it. Ask the user first.`;
@@ -270,7 +271,7 @@ export function rememberSessions(desk: Desk, home = homedir(), blockOf = rexBloc
 }
 
 /** A message in a group, for its session. */
-export type Line = { from: string; wxid?: string; text: string };
+export type Line = { from: string; /** Of the message, for `say --to`. */ id?: string; wxid?: string; text: string };
 /** Whom of the user's sessions it can ask, for the session of a chat. It decides itself what is said outside. */
 async function whoKnows(desk: Desk, about: string, own: string, zh: boolean): Promise<string> {
   const list: Knower[] = about.trim() === "" ? [] : await desk.knowers(about, [own]).catch(() => []);
@@ -351,7 +352,7 @@ async function overLong(desk: Desk, chat: string, text: string): Promise<string 
 
 /** Send a reply from the chat's session. It is noted first, so the receiver never takes it for the user speaking.
  * `agreed`: the user has said yes to it; it only matters where the session writes by itself (Desk.vet). */
-export async function say(desk: Desk, chat: string, text: string, agreed = false, mention?: string): Promise<void> {
+export async function say(desk: Desk, chat: string, text: string, agreed = false, mention?: string, /** The message it answers. */ to?: string): Promise<void> {
   if (!text.trim()) throw Error("Nothing to send");
   if (!desk.get("session:" + chat)) throw Error("No on-call session for this chat");
   if ((desk.api.owner = desk.api.identity()) !== desk.plan()?.owner) throw Error(APPS[desk.app].en + " account changed");
@@ -364,12 +365,17 @@ export async function say(desk: Desk, chat: string, text: string, agreed = false
   }
   if (mention !== undefined && (desk.app !== "wechat" || !chat.endsWith("@chatroom") || !desk.api.mention))
     throw Error("Not sent. This chat does not support WeChat mentions");
+  if (to !== undefined && (desk.app !== "wechat" || !chat.endsWith("@chatroom") || !desk.api.answer)) throw Error("Not sent. --to is only for WeChat groups");
   const no = desk.whyShut(chat) ?? await desk.vet(chat, text, agreed);
   if (no !== undefined) throw Error("Not sent. " + no);
   const long = agreed ? undefined : await overLong(desk, chat, text);
   if (long !== undefined) throw Error(long);
   await withGroupLimit(desk, chat, async () => {
     desk.set("said:" + chat, [textHash(text), ...(desk.get<string[]>("said:" + chat) ?? [])].slice(0, KEEP));
+    if (to !== undefined) try { return await desk.api.answer!(chat, text, to, mention); } catch (e) {
+      if (!(e instanceof Moved) || !(await desk.leaveDraft(chat, text, to))) throw e;
+      throw new Moved(e.message + ". It is a draft for the user now, in the app under Chats. Do not send it again");
+    }
     if (mention !== undefined) return desk.api.mention!(chat, text, mention);
     const peer = desk.plan().targets[chat]?.peer ?? desk.rooms().find((r) => r.target.chat === chat)?.target.peer;
     await desk.api.say(chat, text, peer);

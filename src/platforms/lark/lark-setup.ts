@@ -1,5 +1,6 @@
 // Lark's own command line, for somebody who never had it: fetched from its makers, checked, and signed in to.
 import type { Locale } from "../../i18n.ts";
+import { scopesOf } from "./scopes.ts";
 
 type Words = { get: string; net: string; bad: string; which: string; app: string; allow: string; done: string };
 const words: Record<Locale, Words> = {
@@ -34,6 +35,6 @@ export function larkSetup(lang: Locale, path: string): string {
     "printf %s " + quoted(w.which) + "; read -r n; brand=" + first + "; [ \"$n\" = 2 ] && brand=" + second,
     say(w.app), 'lark-cli config init --new --brand "$brand" || exit 1',
     "fi",
-    say(w.allow), "lark-cli auth login --recommend --scope im:message.send_as_user && " + say(w.done), "",
+    say(w.allow), "lark-cli auth login --scope '" + scopesOf("login") + "' && " + say(w.done), "",
   ].join("\n");
 }

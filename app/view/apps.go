@@ -274,7 +274,7 @@ func (m *Model) appRow(app desk.App, r *risk) {
 			switch {
 			case c.Connected && c.State != "signin" && c.State != "trouble":
 				return ""
-			case c.Connected && app == desk.Lark:
+			case c.Connected && app == desk.Lark && c.State != "trouble":
 				return "retry"
 			case app == desk.Lark && c.State == "missing":
 				return "install"

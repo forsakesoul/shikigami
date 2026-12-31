@@ -23,6 +23,8 @@ func (m *Model) readings() []desk.Reading {
 		switch {
 		case x.Fault == desk.Stopped:
 			r.State, r.Why = "off", string(desk.Stopped)
+		case r.App == desk.Lark && m.larkAway() != "":
+			r.State, r.Why = "wait", "unread"
 		case x.Fault == desk.LarkOffline && r.App == desk.Lark:
 			r.State, r.Why = "off", string(desk.LarkOffline)
 		case x.Paused:

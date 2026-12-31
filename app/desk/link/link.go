@@ -54,7 +54,9 @@ type Client struct {
 	Fetch func(context.Context) error
 	// Bundled came with the app and is taken before anything is loaded.
 	Bundled Bundled
-	tried   bool // only run touches it
+	// Log, when set, keeps what went wrong.
+	Log   *Log
+	tried bool // only run touches it
 
 	mu       sync.Mutex
 	proc     *proc // nil while none answers
@@ -120,6 +122,10 @@ type answer struct {
 	Error string
 	// Message is the directory, when that is what is gone.
 	Message string
+	// Note is that without the names shikigami knows, for the log.
+	Note string
+	// Maybe: it may have been done all the same.
+	Maybe bool
 	// At is where the tab is that Rex did not switch to.
 	At *desk.Shut
 
@@ -604,7 +610,11 @@ func (p *proc) call(ctx context.Context, m map[string]any) (answer, error) {
 		case "unclear":
 			return a, &desk.Unclear{Say: a.Message}
 		}
-		return a, errors.New(a.Error)
+		failed := &desk.Failed{Code: a.Error, Maybe: a.Maybe && changes(m)}
+		if a.Message != a.Error {
+			failed.Reason = desk.Plain(a.Message)
+		}
+		return a, failed
 	case <-p.gone:
 		return answer{}, errClosed
 	case <-ctx.Done():
@@ -658,17 +668,21 @@ func (c *Client) Watch(fn func()) (stop func()) {
 	}
 }
 
-func (c *Client) call(ctx context.Context, m map[string]any) (answer, error) {
+func (c *Client) call(ctx context.Context, m map[string]any) (got answer, err error) {
+	defer func() { c.Log.noted(m, got, err) }()
 	ctx, cancel := context.WithTimeout(ctx, answerWithin)
 	defer cancel()
 	var p, dead *proc
 	for {
 		if err := c.until(ctx, func() bool { p = c.proc; return p != nil && p != dead }, desk.NotSetUp); err != nil {
+			if errors.Is(err, context.DeadlineExceeded) { // it was never sent
+				err = &desk.Failed{Code: "late", Err: err}
+			}
 			return answer{}, err
 		}
 		got, err := p.call(ctx, m)
 		if err != errUnsent {
-			return got, err
+			return got, unanswered(m, err)
 		}
 		dead = p // no whole line reached it, so the next one may get the same
 	}
