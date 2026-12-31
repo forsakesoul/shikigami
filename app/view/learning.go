@@ -29,32 +29,37 @@ func (m *Model) learnTrouble() string {
 	return x.Learning.Trouble
 }
 
+// learned says how the learning goes.
+func (m *Model) learned() string {
+	t, at := m.T, func() desk.Learning { return m.snap.Get().Learning }
+	paused := func() bool { return at().On && m.held(desk.Lark) }
+	l, why := at(), m.learnTrouble()
+	switch {
+	case m.appless():
+		return t.Apps.LearnOnly
+	case !l.On:
+		return t.LearnOff
+	case paused():
+		return m.heldText()
+	case why != "":
+		return m.ai(t.Net.Troubles[why])
+	case m.larkAway() != "":
+		return t.Learn.Wait("unread", t.Net.Apps[string(desk.Lark)])
+	case l.Total > 0:
+		return dotted(t.Reading(l.Done, l.Total), t.Learn.Wait(l.Why, ""))
+	case l.Last.IsZero():
+		return t.LearnSoon
+	case l.Nothing:
+		return t.Learn.Nothing(m.ago(l.Last)())
+	}
+	return t.Learned(m.ago(l.Last)())
+}
+
 // learnSetting is the switch for the learning, with what came of it.
 func (m *Model) learnSetting() {
 	t, at := m.T, func() desk.Learning { return m.snap.Get().Learning }
 	paused := func() bool { return at().On && m.held(desk.Lark) }
-	setting(t.KeepLearning, func() string {
-		l, why := at(), m.learnTrouble()
-		switch {
-		case m.appless():
-			return t.Apps.LearnOnly
-		case !l.On:
-			return t.LearnOff
-		case paused():
-			return m.heldText()
-		case why != "":
-			return m.ai(t.Net.Troubles[why])
-		case m.larkAway() != "":
-			return t.Learn.Wait("unread", t.Net.Apps[string(desk.Lark)])
-		case l.Total > 0:
-			return dotted(t.Reading(l.Done, l.Total), t.Learn.Wait(l.Why, ""))
-		case l.Last.IsZero():
-			return t.LearnSoon
-		case l.Nothing:
-			return t.Learn.Nothing(m.ago(l.Last)())
-		}
-		return t.Learned(m.ago(l.Last)())
-	}, func() {
+	setting(t.KeepLearning, m.learned, func() {
 		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 			ui.Show(paused, m.goOnButton)
 			ui.Show(func() bool { return !m.appless() }, func() {

@@ -23,8 +23,7 @@ func TestAwake(t *testing.T) {
 	if x := b.m.snap.Peek().Awake; x == nil || !x.On || b.tt.HasText(w.Ask) {
 		t.Fatalf("%+v", x)
 	}
-	b.m.page.Set(pageSettings)
-	b.settle()
+	b.turn(setGeneral)
 	b.has(w.Setting, w.Sub)
 	b.click(w.Setting)
 	b.settle()
@@ -46,6 +45,9 @@ func TestAwakeShots(t *testing.T) {
 		for _, page := range []string{pageHome, pageSettings} {
 			b := open(t, demo.Normal, page)
 			b.speak(tag)
+			if page == pageSettings {
+				b.turn(setGeneral)
+			}
 			b.alter(func(x *desk.Snapshot) { x.Awake = &desk.Awake{Ask: true} })
 			b.tt.Frame()
 			shoot(t, fmt.Sprintf("%s/awake-%s-%s.png", dir, page, tag), b.tt.Image())

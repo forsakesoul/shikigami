@@ -148,7 +148,7 @@ func TestLarkAway(t *testing.T) {
 		if g := b.m.Glance(); !g.Trouble || g.Title != w.Menu.Unread(w.Net.Apps["lark"]) || g.Sub != "no network here" || g.Fix != w.Apps.Again {
 			t.Errorf("%s: %+v", tag, g)
 		}
-		b.m.Go(pageSettings)
+		b.turn(setLinks)
 		b.settle()
 		if b.tt.HasText(w.Apps.SignedOut) || b.tt.HasText(w.FaultFix[desk.LarkOffline]) || b.tt.HasText(w.Net.Troubles["lark"]) {
 			t.Errorf("%s: it asks for a sign-in: %q", tag, b.tt.Texts())

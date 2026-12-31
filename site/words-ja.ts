@@ -105,7 +105,7 @@ export const ja: typeof zh = {
 
   connectH: "使っているものを<br>つなぐだけ", connectP: "Lark、WeChat、DingTalk、Slack、Telegram、WhatsApp のどれか 1 つで始められます。Lark がなくてもかまいません。返信、判断の確認、日報はどれでも使えます。WeChat はアカウントが処分されるおそれがあるため、つなぐ前に<a href='#faq'>よくある質問</a>をお読みください。",
   connect: [
-    ["案内どおりに押す", "「設定」の「チャットアプリ」でつなぎます。WeChat は Telegram で有効化コードを申請し、専用の WeChat を入れてログインします。ウィンドウが順に案内します。WhatsApp はスマホでコードを読み取り、Telegram は最後まで順に案内します。Slack は、コピーされたコマンドを送信し、確認を押してコードをコピーします。"],
+    ["案内どおりに押す", "「設定 &gt; 接続」でつなぎます。WeChat は Telegram で有効化コードを申請し、専用の WeChat を入れてログインします。ウィンドウが順に案内します。WhatsApp はスマホでコードを読み取り、Telegram は最後まで順に案内します。Slack は、コピーされたコマンドを送信し、確認を押してコードをコピーします。"],
     ["まずは下書き", "つないだ直後は下書きだけで、送信しません。何件か読んで納得したら、本番の返信に切り替えます。"],
     ["切れたら分かる", "ログインが切れたアプリはメニューバーのアイコンに名前が出ます。横のボタンからログインし直せます。"],
   ],
@@ -165,6 +165,6 @@ export const ja: typeof zh = {
     ["アカウントが制限されることはありますか？", "あります。報道によると、WeChat は 2026 年 12 月 3 日の公告で、自動返信、複数起動、キー操作の模擬、自動化スクリプトを不正ツールに挙げ、程度に応じてアカウントを処分するとしています。式神の代理返信も、そのために使う専用の WeChat も、この対象に入ります。大切な WeChat アカウントでは使わないでください。下書きだけにして自分で送れば危険は減りますが、専用の WeChat は動いているので、なくなるわけではありません。WhatsApp と Telegram でも制限されることがあります。WhatsApp は非公式のプログラムを認めておらず、Telegram の規約は AI によるデータ利用を制限しています。目の届くチャット 1 つから始めてください。"],
   ],
 
-  foot: [["GitHub", GH], ["当番の説明（英語）", doc("oncall.md")], ["設定（英語）", doc("configuration.md")], ["リリース", `${GH}/releases`], ["プライバシー", "https://shikigami.leeguoo.com/ja/privacy/"], ["開発に参加", `${GH}/blob/main/CONTRIBUTING.md`]],
+  foot: [["GitHub", GH], ["当番の説明（英語）", doc("oncall.md")], ["設定（英語）", doc("configuration.md")], ["リリース", `${GH}/releases`], ["プライバシー", "https://shikigami.leeguoo.com/ja/privacy/"], ["開発に参加", `${GH}/blob/main/CONTRIBUTING.md`], ["支援", `${GH}/blob/main/README.md#support`]],
   bye: "メッセージはあなたの名前で送られます。まずは 1 つのチャットから。",
 };

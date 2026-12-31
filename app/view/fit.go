@@ -189,7 +189,7 @@ func (m *Model) connectFirst() {
 				ui.Text(t.FirstSub).Style(small)
 			})
 			if !m.narrow() { // it is connected on the Mac
-				button(t.Go, nil, primary, func() { m.Go(pageSettings) })
+				button(t.Go, nil, primary, func() { m.toSetting(setLinks) })
 			}
 		})
 	})
@@ -198,17 +198,19 @@ func (m *Model) connectFirst() {
 // connections is the one place with all that can be connected, each with what
 // it adds. What is connected and not wanted is put away here too.
 func (m *Model) connections() {
-	section(m.T.Apps.Title, func() {
+	plate(func() {
 		ui.Text(m.T.Fit.Lead).Style(small, s.Padding(12, 16))
 		ui.Show(func() bool { return m.snap.Get().Apps != nil }, func() {
 			line()
 			m.appRows(newRisk(), true)
 		})
-		m.siteRow()
-		m.mailRow()
-		m.calendarRow()
-		m.notesRow()
-		m.postsRow()
+		m.itemIf("douyin", m.siteRow)
+		m.itemIf("mail", m.mailRow)
+		m.itemIf("calendar", m.calendarRow)
+		m.itemIf("notes", m.notesRow)
+		// With chrome-use there, it is among those received from login on.
+		posts := func() bool { x := m.receive().X; return x != nil && x.Browser == "" }
+		ui.Show(posts, func() { m.item("posts", m.postsRow) })
 	})
 }
 

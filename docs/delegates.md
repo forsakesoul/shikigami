@@ -6,7 +6,7 @@ Sessions put what they may not decide themselves [to you](oncall.md#decisions-th
 
 ## Set it up
 
-Tell a session: "for this group, ask Tess" or "ask Tess and Mia about project Starmap". It looks the people up in Lark and suggests them. The suggestion waits for you on the on-call tab under **People who decide for you**, and in the Mac app under **Settings > People who decide for you**. Read who it is and what they would decide, then agree. A suggestion lapses after three days.
+Tell a session: "for this group, ask Tess" or "ask Tess and Mia about project Starmap". It looks the people up in Lark and suggests them. The suggestion waits for you on the on-call tab under **People who decide for you**, and in the Mac app under **Settings > AI and replies > People who decide for you**. Read who it is and what they would decide, then agree. A suggestion lapses after three days.
 
 | Setting | Counts for |
 | --- | --- |
@@ -26,7 +26,7 @@ Only you can set, change or end this, by a click on the on-call tab or in the Ma
 
 **Beta: nobody has tried this with a real account yet.** It is off until you agree to a suggestion. Please tell us how it went, without names or chats.
 
-In WeChat, DingTalk, Slack, Telegram and WhatsApp the same three settings exist, kept apart for each app and account. Tell a session "ask Tess about project Starmap". It suggests that with the exact name of the person in that app. You agree in the app under **Settings > People who decide for you**, or, without the Mac app, with `shikigami oncall answer` in your own terminal.
+In WeChat, DingTalk, Slack, Telegram and WhatsApp the same three settings exist, kept apart for each app and account. Tell a session "ask Tess about project Starmap". It suggests that with the exact name of the person in that app. You agree in the app under **Settings > AI and replies > People who decide for you**, or, without the Mac app, with `shikigami oncall answer` in your own terminal.
 
 These apps are different from Lark in what they tell, so:
 

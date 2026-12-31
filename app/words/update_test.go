@@ -7,12 +7,12 @@ import (
 
 func TestItems(t *testing.T) {
 	u := Update{News: map[string]string{
-		"1": "chats: A\n\nmail: B: c\nD",
+		"1": "chats: A\n\nsettings.links: B: c\nD",
 		"2": "Needs shikigami 0.84.0 now. See Shikigami.app! Really? Yes",
 		"3": "一句。0.84 两句。",
 	}}
 	for v, want := range map[string][]Item{
-		"1": {{"chats", "A"}, {"mail", "B: c"}, {"", "D"}},
+		"1": {{"chats", "A"}, {"settings.links", "B: c"}, {"", "D"}},
 		"2": {{"", "Needs shikigami 0.84.0 now."}, {"", "See Shikigami.app!"}, {"", "Really?"}, {"", "Yes"}},
 		"3": {{"", "一句。"}, {"", "0.84 两句。"}},
 		"4": nil,
@@ -36,7 +36,8 @@ func TestVersions(t *testing.T) {
 // Every language has the same things for the newest version, or "next", in the same order, on pages
 // that there are: they are noted by their place.
 func TestNextNews(t *testing.T) {
-	pages := []string{"", "assist", "home", "chats", "sessions", "people", "daily", "todos", "dates", "tools", "mail", "douyin", "memory", "settings"}
+	pages := []string{"", "assist", "home", "chats", "sessions", "people", "daily", "todos", "dates", "tools", "mail", "douyin", "memory", "settings",
+		"settings.general", "settings.links", "settings.ai", "settings.trust", "settings.devices", "settings.about", "settings.island", "settings.rules", "settings.login"}
 	newest := For("en").Update.Versions()[0]
 	en := For("en").Update.Items(newest)
 	for _, tag := range Tags {

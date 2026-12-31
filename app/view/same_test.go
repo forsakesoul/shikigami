@@ -4,8 +4,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-
 	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/desk/demo"
 )
@@ -45,9 +43,7 @@ func TestShare(t *testing.T) {
 	if b.m.sharing.Peek() != nil || b.tt.HasText(w.Give) {
 		t.Error("the question is still there")
 	}
-	b.m.Go(pageSettings)
-	b.tt = ui.NewTester(b.m.Main, 1080, 6000)
-	b.settle()
+	b.turn(setAllowed)
 	b.has(w.Row, "星图 · 只部署测试环境")
 	b.click(b.m.T.Allowed.End + " " + w.Row)
 	b.settle()

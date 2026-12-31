@@ -101,7 +101,7 @@ func TestStuckInEveryLanguage(t *testing.T) {
 }
 
 func TestSkippedAppInSettings(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setLinks)
 	b.alter(func(x *desk.Snapshot) {
 		x.Apps = append([]desk.Connection{}, x.Apps...)
 		for i := range x.Apps {

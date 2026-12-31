@@ -4,8 +4,6 @@ import (
 	"os"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
-
 	"github.com/leeguooooo/shikigami/app/desk/demo"
 	"github.com/leeguooooo/shikigami/app/pair"
 	"github.com/leeguooooo/shikigami/app/words"
@@ -16,8 +14,7 @@ func TestLetEverything(t *testing.T) {
 	for _, tag := range words.Tags {
 		b, _ := several(t, demo.Normal, tag, demo.Normal)
 		w, p := b.m.T.Macs, b.m.Phones.(*phones)
-		b.tt = ui.NewTester(b.m.Main, 1080, 2600) // all of it without scrolling
-		b.click(b.m.T.Settings)
+		b.turn(setDevices)
 		b.has(w.AllOff)
 		b.click(w.AllLet + " Studio")
 		b.has(w.AllSub)

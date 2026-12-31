@@ -135,7 +135,7 @@ irm https://shikigami.leeguoo.com/install.ps1 | iex
 brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
 ```
 
-然后打开「式神」，点「开始」。第一次安装可能卡住不动，也不报错，[怎么办、以后怎么更新](oncall.zh-CN.md#用-homebrew-安装)见这里。用别的办法装的，以后也能换到 Homebrew：在「设置」的「更新」里点「换过去」，设置和接管范围不变。
+然后打开「式神」，点「开始」。第一次安装可能卡住不动，也不报错，[怎么办、以后怎么更新](oncall.zh-CN.md#用-homebrew-安装)见这里。用别的办法装的，以后也能换到 Homebrew：在「设置 > 通用」的「更新」里点「换过去」，设置和接管范围不变。
 
 关掉的 Claude Code 或 Codex 会话想接着做，看[找回会话](sessions.zh-CN.md)。
 

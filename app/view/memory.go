@@ -251,7 +251,7 @@ func (m *Model) noReport() {
 		case "paused":
 			notice(t.OffPaused, func() { button(m.T.ResumeAll, nil, plain, m.Toggle).Disabled(m.locked) })
 		case "ai":
-			notice(t.OffAI, func() { button(t.ChooseAI, nil, plain, func() { m.Go(pageSettings) }) })
+			notice(t.OffAI, func() { button(t.ChooseAI, nil, plain, func() { m.toSetting("which ai") }) })
 		}
 	})
 }

@@ -135,7 +135,7 @@ If that address does not answer, the same script is on GitHub: `irm https://raw.
 brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
 ```
 
-Then open Shikigami and press Start. The first installation can stand still without a message; [what to do then, and how updates work](oncall.md#homebrew). If you installed Shikigami in another way, you can move to Homebrew later: press Switch under Settings > Updates. Settings and covered chats stay.
+Then open Shikigami and press Start. The first installation can stand still without a message; [what to do then, and how updates work](oncall.md#homebrew). If you installed Shikigami in another way, you can move to Homebrew later: press Switch under Settings > General. Settings and covered chats stay.
 
 To find a closed Claude Code or Codex session and carry on with it, see [Go back to a session](sessions.md).
 

@@ -14,7 +14,7 @@ import (
 )
 
 func TestNoticeSettings(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setNotices)
 	w := b.m.T.Notify
 	b.has(w.Decide, w.Fault, w.FYI, w.How[desk.Banner], w.How[desk.List], "23:00", "8:00")
 	if b.tt.HasText(w.Denied) {
@@ -39,7 +39,7 @@ func TestNoticeSettings(t *testing.T) {
 
 // Without Lark the app that stands in is named, and can be turned off.
 func TestNoticeOwnChat(t *testing.T) {
-	b := open(t, demo.NoLark, pageSettings)
+	b := within(t, demo.NoLark, setNotices)
 	w := b.m.T.Notify
 	b.alter(func(s *desk.Snapshot) {
 		s.Notify = &desk.Notify{Decide: desk.Banner, Fault: desk.Banner, FYI: desk.List, Lark: true}
@@ -59,8 +59,8 @@ func TestNoticeOwnChat(t *testing.T) {
 
 // When macOS shows none, both pages say so and lead to the switch.
 func TestNoticesDenied(t *testing.T) {
-	for _, page := range []string{pageHome, pageSettings} {
-		b := open(t, demo.Normal, page)
+	for _, page := range []string{pageHome, setNotices} {
+		b := within(t, demo.Normal, page)
 		asked := 0
 		b.m.AllowNotices = func() { asked++ }
 		b.alter(func(s *desk.Snapshot) { n := *s.Notify; n.Allowed, n.Decide = false, desk.Banner; s.Notify = &n })
@@ -101,10 +101,10 @@ func TestNoticeShots(t *testing.T) {
 		w, h             float32
 		dark, denied     bool
 	}{
-		{"notify", "zh-Hans", pageSettings, 1080, 900, false, false}, {"notify-dark", "zh-Hans", pageSettings, 1080, 900, true, true},
-		{"notify-es", "es", pageSettings, 860, 900, false, true}, {"notify-en", "en", pageSettings, 860, 900, false, false}, {"notify-ja", "ja", pageSettings, 860, 900, false, true}, {"notify-home", "zh-Hans", pageHome, 1080, 760, false, true},
+		{"notify", "zh-Hans", setNotices, 1080, 900, false, false}, {"notify-dark", "zh-Hans", setNotices, 1080, 900, true, true},
+		{"notify-es", "es", setNotices, 860, 900, false, true}, {"notify-en", "en", setNotices, 860, 900, false, false}, {"notify-ja", "ja", setNotices, 860, 900, false, true}, {"notify-home", "zh-Hans", pageHome, 1080, 760, false, true},
 	} {
-		b := open(t, demo.Normal, x.page)
+		b := within(t, demo.Normal, x.page)
 		b.d.Speak(x.lang)
 		b.m.Speak(words.For(x.lang))
 		b.settle()

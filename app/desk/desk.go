@@ -473,6 +473,9 @@ type Halted struct {
 	// Text is what the session says it wants to do.
 	Text string
 	At   time.Time
+	// Can: it can be answered from here. Picks are its choices, a line each.
+	Can   bool
+	Picks string
 }
 
 // Pending is something that is not finished: who has it and whom it waits for.
@@ -1182,6 +1185,8 @@ const (
 	Tick Verb = "bd-done"
 	// SeenWait takes a session that waits off the list, until it stops anew.
 	SeenWait Verb = "aw-seen"
+	// SayWait answers it: Text goes to the session, Tag is when it asked.
+	SayWait Verb = "aw-say"
 	// MarkDone says that something in a daily report is over, MarkOpen that it
 	// is not, whatever was found.
 	MarkDone Verb = "dd-done"

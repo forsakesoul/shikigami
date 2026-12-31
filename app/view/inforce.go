@@ -39,6 +39,7 @@ type inForce struct {
 	at         time.Time
 
 	open       func() // the page it belongs to
+	set        string // or the setting, see knobs
 	undo, keep func() // nil: only there
 	undoWord   string
 	keepWord   string
@@ -118,12 +119,12 @@ func (m *Model) rulesHere(place string) (n int) {
 
 func (m *Model) generalRules(x desk.Snapshot) (out []inForce) {
 	t, w := m.T, m.T.InForce
-	settings, people := func() { m.madeOn.Set("") }, func() {
+	people := func() {
 		m.peopleTab.Set(4)
 		m.Go(pagePeople)
 	}
 	if onPhone { // it has neither these settings nor the page of people
-		settings, people = nil, nil
+		people = nil
 	}
 	do := func(a desk.Action) func() { return func() { m.Do(a) } }
 	add := func(r inForce) {
@@ -132,7 +133,9 @@ func (m *Model) generalRules(x desk.Snapshot) (out []inForce) {
 			r.name = w.Scopes[everywhere]
 		}
 		if r.open == nil {
-			r.open = settings
+			if id := r.set; id != "" && !onPhone { // it has none of these settings
+				r.open = func() { m.toSetting(id) }
+			}
 		}
 		if r.from == "" {
 			r.from = "user"
@@ -151,16 +154,16 @@ func (m *Model) generalRules(x desk.Snapshot) (out []inForce) {
 		add(inForce{title: t.TrialMode, sub: t.TrialModeSub, open: func() { m.Go(pageHome) }, undo: do(desk.Action{Do: desk.GoLive})})
 	}
 	if x.Free != nil && x.Free.On {
-		add(inForce{title: t.FreeHand, sub: t.FreeSub, undo: do(desk.Action{Do: desk.Unfree, App: desk.Lark})})
+		add(inForce{title: t.FreeHand, sub: t.FreeSub, set: "free", undo: do(desk.Action{Do: desk.Unfree, App: desk.Lark})})
 	}
 	if x.TrustAll {
-		add(inForce{title: t.TrustAll, sub: t.TrustAllSub, undo: do(desk.Action{Do: desk.DistrustAll, App: desk.Lark})})
+		add(inForce{title: t.TrustAll, sub: t.TrustAllSub, set: "all", undo: do(desk.Action{Do: desk.DistrustAll, App: desk.Lark})})
 	}
 	if x.Usual != nil && strings.TrimSpace(*x.Usual) != "" {
-		add(inForce{title: brief(*x.Usual, 90), sub: t.Tune.Speak.Usual, from: "unknown"})
+		add(inForce{title: brief(*x.Usual, 90), sub: t.Tune.Speak.Usual, from: "unknown", set: "voice"})
 	}
 	if x.Marks != nil {
-		r := inForce{title: t.Net.MarkOff, sub: t.Net.MarkTitle, from: "default"}
+		r := inForce{title: t.Net.MarkOff, sub: t.Net.MarkTitle, from: "default", set: setMarks}
 		if x.Marks.On {
 			r.title, r.from = t.Net.MarkOn, "user"
 			r.undo = func() { m.note(desk.Action{Do: desk.NoteMark, Tag: "all", Text: "off"}) }
@@ -168,7 +171,7 @@ func (m *Model) generalRules(x desk.Snapshot) (out []inForce) {
 		add(r)
 	}
 	if n := x.Notify; n != nil && n.From != n.To {
-		r := inForce{title: w.Hours(n.From, n.To), sub: w.Quiet}
+		r := inForce{title: w.Hours(n.From, n.To), sub: w.Quiet, set: "quiet"}
 		if n.From == 23 && n.To == 8 {
 			r.from = "default"
 		}
@@ -182,7 +185,7 @@ func (m *Model) generalRules(x desk.Snapshot) (out []inForce) {
 		add(inForce{title: t.Rules[r.Rule], sub: dotted(w.Tag(r.Tag), t.RuleCount(r.People)), from: from, open: people})
 	}
 	for _, d := range x.Delegates {
-		r := inForce{title: w.Decides(deciders(d)), sub: dotted(m.scopeOf(d), m.saidBy(desk.Delegate{By: d.By})), at: d.At, undoWord: t.EndIt, undo: do(desk.Action{Do: desk.Unappoint, ID: d.ID, Name: deciders(d)})}
+		r := inForce{title: w.Decides(deciders(d)), sub: dotted(m.scopeOf(d), m.saidBy(desk.Delegate{By: d.By})), at: d.At, set: setDelegates, undoWord: t.EndIt, undo: do(desk.Action{Do: desk.Unappoint, ID: d.ID, Name: deciders(d)})}
 		if id := strings.TrimPrefix(d.ID, "group:"); d.Scope == "group" {
 			if c := find(x.Chats, func(c desk.Chat) bool { return c.ID == id }); c.ID != "" {
 				r.where, r.place, r.name, r.about = inChat, "chat:"+c.ID, c.Name, t.Kind(c.App, c.Scope)
@@ -192,11 +195,11 @@ func (m *Model) generalRules(x desk.Snapshot) (out []inForce) {
 	}
 	for _, a := range x.Allowed {
 		title, about := m.allows(a)
-		add(inForce{title: title, sub: dotted(about, m.allowedFor(a)), at: a.At, undoWord: t.Allowed.End, undo: do(desk.Action{Do: desk.Disallow, ID: a.ID, Tag: a.Kind})})
+		add(inForce{title: title, sub: dotted(about, m.allowedFor(a)), at: a.At, set: setAllowed, undoWord: t.Allowed.End, undo: do(desk.Action{Do: desk.Disallow, ID: a.ID, Tag: a.Kind})})
 	}
 	for _, p := range x.Plugins {
 		if p.Ready {
-			add(inForce{title: p.Name, sub: dotted(t.Allowed.Plugins, t.Allowed.PluginsSub), at: p.Added, undoWord: t.Allowed.Drop, undo: do(desk.Action{Do: desk.DropPlugin, ID: p.Name, Name: p.Name})})
+			add(inForce{title: p.Name, sub: dotted(t.Allowed.Plugins, t.Allowed.PluginsSub), at: p.Added, set: "plugins", undoWord: t.Allowed.Drop, undo: do(desk.Action{Do: desk.DropPlugin, ID: p.Name, Name: p.Name})})
 		}
 	}
 	// Whom the user trusts stands with the chat or the person.
@@ -216,10 +219,10 @@ func (m *Model) generalRules(x desk.Snapshot) (out []inForce) {
 		if p.Group && slices.ContainsFunc(x.Chats, func(c desk.Chat) bool { return c.ID == p.ID && c.Follow != nil && c.Follow.Trusted }) {
 			continue // it says who set it there
 		}
-		trusted(p, inForce{title: w.Trusts, sub: t.TrustSection, undo: do(desk.Action{Do: desk.Distrust, ID: p.ID, App: p.App, Name: p.Name})})
+		trusted(p, inForce{title: w.Trusts, sub: t.TrustSection, set: setTrusted, undo: do(desk.Action{Do: desk.Distrust, ID: p.ID, App: p.App, Name: p.Name})})
 	}
 	for _, p := range x.Except {
-		trusted(p, inForce{title: w.NoTrust, sub: t.TrustSection, undo: do(desk.Action{Do: desk.Include, ID: p.ID, App: p.App, Name: p.Name})})
+		trusted(p, inForce{title: w.NoTrust, sub: t.TrustSection, set: setExcept, undo: do(desk.Action{Do: desk.Include, ID: p.ID, App: p.App, Name: p.Name})})
 	}
 	return out
 }
@@ -429,7 +432,7 @@ const placesAtOnce = 40
 // rulesPage lists all rules in force, or those of one place.
 func (m *Model) rulesPage(place string) {
 	t := m.T.InForce
-	under(t.Title, m.T.Made.Back, func() { m.madeOn.Set("") })
+	under(t.Title, m.T.Made.Back, func() { m.goUp(setRules) })
 	query, scope, most := ui.NewSignal(""), ui.NewSignal(0), ui.NewSignal(placesAtOnce)
 	hidden := ui.NewSignal("default")
 	all := ui.NewMemoFunc(func() []inForce {

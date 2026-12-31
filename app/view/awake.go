@@ -39,9 +39,11 @@ func (m *Model) offerAwake() {
 func (m *Model) awakeSetting() {
 	t := m.T.Awake
 	ui.Show(func() bool { return m.snap.Get().Awake != nil }, func() {
-		ui.Column().Style(card).Children(func() {
-			setting(t.Setting, t.Sub, func() {
-				m.toggle(t.Setting, func() bool { return m.stayAwake().On }, m.pair(desk.StayAwake, desk.MaySleep, ""))
+		plate(func() {
+			m.item("awake", func() {
+				setting(t.Setting, t.Sub, func() {
+					m.toggle(t.Setting, func() bool { return m.stayAwake().On }, m.pair(desk.StayAwake, desk.MaySleep, ""))
+				})
 			})
 		})
 	})

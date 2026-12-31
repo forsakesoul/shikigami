@@ -37,7 +37,7 @@ func (m *Model) noAI() *trouble {
 	if x.AI == nil {
 		return nil
 	}
-	out := &trouble{title: t.Missing, sub: t.NoReplies + m.T.Space + t.MissingSub, fix: t.HowTo, page: pageSettings}
+	out := &trouble{title: t.Missing, sub: t.NoReplies + m.T.Space + t.MissingSub, fix: t.HowTo, set: "which ai"}
 	if !x.AI.Usable() {
 		if y, ok := x.AI.Lacking(); ok {
 			out.sub = t.NoReplies + m.T.Space + t.Lack(y.Why, y.Name, y.Lacks)
@@ -302,50 +302,52 @@ func (m *Model) choosing() {
 func (m *Model) aiSetting() {
 	t := m.T.AI
 	ui.Show(func() bool { x := m.snap.Get().AI; return x != nil }, func() {
-		setting(t.Setting, t.SettingSub, func() {
-			// Made anew with what is there.
-			ui.DynamicOn(func() string {
-				x, key := m.snap.Get().AI, ""
-				if x == nil {
-					return key
-				}
-				for _, y := range x.Found {
-					if y.Ready {
-						key += y.ID + " "
+		m.item("which ai", func() {
+			setting(t.Setting, t.SettingSub, func() {
+				// Made anew with what is there.
+				ui.DynamicOn(func() string {
+					x, key := m.snap.Get().AI, ""
+					if x == nil {
+						return key
 					}
-				}
-				return key + x.On + " " + x.Model
-			}, func(string) {
-				x := ui.Untrack(m.snap.Get).AI
-				if x == nil {
-					return
-				}
-				var ids []string
-				for _, y := range x.Found {
-					if y.Ready || y.ID == x.On {
-						ids = append(ids, y.ID)
-					}
-				}
-				if len(ids) == 0 {
-					button(t.Again, nil, plain, func() { m.Do(desk.Action{Do: desk.LookAI}) }).Disabled(m.locked)
-					return
-				}
-				set := func(id, model string) { m.Do(desk.Action{Do: desk.UseAI, ID: id, Text: model}) }
-				ui.Row().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
-					now, _ := x.Of(x.On)
-					if len(now.Models) > 0 {
-						m.pick(t.Model, now.Models, 200, func() string { return x.Model }, func(v string) string { return v }, func(v string) { set(x.On, v) })
-					}
-					if !slices.Contains(ids, x.On) {
-						ids = append([]string{x.On}, ids...)
-					}
-					m.pick(t.Setting, ids, 140, func() string { return x.On }, func(id string) string {
-						y, ok := x.Of(id)
-						if !ok {
-							return x.Name
+					for _, y := range x.Found {
+						if y.Ready {
+							key += y.ID + " "
 						}
-						return y.Name
-					}, func(id string) { y, _ := x.Of(id); set(id, first(y.Models)) })
+					}
+					return key + x.On + " " + x.Model
+				}, func(string) {
+					x := ui.Untrack(m.snap.Get).AI
+					if x == nil {
+						return
+					}
+					var ids []string
+					for _, y := range x.Found {
+						if y.Ready || y.ID == x.On {
+							ids = append(ids, y.ID)
+						}
+					}
+					if len(ids) == 0 {
+						button(t.Again, nil, plain, func() { m.Do(desk.Action{Do: desk.LookAI}) }).Disabled(m.locked)
+						return
+					}
+					set := func(id, model string) { m.Do(desk.Action{Do: desk.UseAI, ID: id, Text: model}) }
+					ui.Row().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
+						now, _ := x.Of(x.On)
+						if len(now.Models) > 0 {
+							m.pick(t.Model, now.Models, 200, func() string { return x.Model }, func(v string) string { return v }, func(v string) { set(x.On, v) })
+						}
+						if !slices.Contains(ids, x.On) {
+							ids = append([]string{x.On}, ids...)
+						}
+						m.pick(t.Setting, ids, 140, func() string { return x.On }, func(id string) string {
+							y, ok := x.Of(id)
+							if !ok {
+								return x.Name
+							}
+							return y.Name
+						}, func(id string) { y, _ := x.Of(id); set(id, first(y.Models)) })
+					})
 				})
 			})
 		})
@@ -359,35 +361,44 @@ func (m *Model) aiSetting() {
 		line()
 	})
 	ui.Show(func() bool { x := m.snap.Get().AI; return x != nil && x.Small != "" }, func() {
-		setting(t.Small, func() string {
-			if x := m.snap.Get().AI; x != nil {
-				return t.SmallSub(x.Small)
-			}
-			return ""
-		}, func() {
-			m.toggle(t.Small, func() bool { x := m.snap.Get().AI; return x != nil && x.Saves }, func(on bool) {
-				to := "off"
-				if on {
-					to = "on"
+		m.item("small", func() {
+			setting(t.Small, func() string {
+				if x := m.snap.Get().AI; x != nil {
+					return t.SmallSub(x.Small)
 				}
-				m.Do(desk.Action{Do: desk.SmallAI, Text: to})
+				return ""
+			}, func() {
+				m.toggle(t.Small, func() bool { x := m.snap.Get().AI; return x != nil && x.Saves }, func(on bool) {
+					to := "off"
+					if on {
+						to = "on"
+					}
+					m.Do(desk.Action{Do: desk.SmallAI, Text: to})
+				})
 			})
 		})
 		line()
 	})
 	m.aiSpent()
-	// So far only for the sessions in direct chats of Lark.
-	ui.Show(func() bool { x := m.snap.Get().AI; return x != nil && x.On != "" && x.Sort != "" && !m.noLark() }, func() {
-		setting(t.Sort, func() string { return t.SortSub }, func() {
-			m.options(t.Sort, func() int {
-				if x := m.snap.Get().AI; x != nil {
-					return max(slices.Index(sortLevels, x.Sort), 0)
-				}
-				return 0
-			}, func(i int) { m.Do(desk.Action{Do: desk.SortBy, Text: sortLevels[i]}) }, t.Sorts[:]...)
+	ui.Show(m.sorts, func() {
+		m.item("sort", func() {
+			setting(t.Sort, func() string { return t.SortSub }, func() {
+				m.options(t.Sort, func() int {
+					if x := m.snap.Get().AI; x != nil {
+						return max(slices.Index(sortLevels, x.Sort), 0)
+					}
+					return 0
+				}, func(i int) { m.Do(desk.Action{Do: desk.SortBy, Text: sortLevels[i]}) }, t.Sorts[:]...)
+			})
 		})
 		line()
 	})
+}
+
+// sorts: so far only for the sessions in direct chats of Lark.
+func (m *Model) sorts() bool {
+	x := m.snap.Get().AI
+	return x != nil && x.On != "" && x.Sort != "" && !m.noLark()
 }
 
 // aiSpent says what the background took today, and unfolds to the last seven
@@ -409,19 +420,21 @@ func (m *Model) aiSpent() {
 		if n := x.Today; n.N > 0 {
 			sub = t.SpentSub(t.Took(n.Tokens, n.Unknown, n.N), t.Purpose(n.Top))
 		}
-		m.fold("ai spent", t.Spent, func() {}, func() string { return sub }, nil, "", func() {
-			ui.Column().Style(s.Gap(6)).Children(func() {
-				ui.Text(t.Week).Style(strong)
-				for _, f := range x.Week {
-					ui.Row().Style(s.Gap(12)).Children(func() {
-						ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-							ui.Text(t.Purpose(f.For)).Style(normal)
-							ui.Text(strings.Join(f.With, " · ")).Style(small)
+		m.item("spent", func() {
+			m.fold("ai spent", t.Spent, func() {}, func() string { return sub }, nil, "", func() {
+				ui.Column().Style(s.Gap(6)).Children(func() {
+					ui.Text(t.Week).Style(strong)
+					for _, f := range x.Week {
+						ui.Row().Style(s.Gap(12)).Children(func() {
+							ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+								ui.Text(t.Purpose(f.For)).Style(normal)
+								ui.Text(strings.Join(f.With, " · ")).Style(small)
+							})
+							ui.Text(t.Times(f.N)+" · "+t.Took(f.Tokens, f.Unknown, f.N)).Style(small, s.NoShrink(true), digits)
 						})
-						ui.Text(t.Times(f.N)+" · "+t.Took(f.Tokens, f.Unknown, f.N)).Style(small, s.NoShrink(true), digits)
-					})
-				}
-				ui.Text(t.SpentNote).Style(small)
+					}
+					ui.Text(t.SpentNote).Style(small)
+				})
 			})
 		})
 		line()
