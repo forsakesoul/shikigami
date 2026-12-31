@@ -69,6 +69,6 @@ export async function countGroup(main: Desk, desk: Desk, reader: GroupReader, no
     name = called || (found.length > 0 ? await reader.title(chat) : "");
   } catch { return later(HOUR); }
   if (!wanted(main) || !held(desk, now).has(chat) || (main.get<number | null>(FORGOT) ?? 0) > from) return; // meanwhile it is not wanted any more
-  metBeside(main, keyOf(desk.app, chat), name, found.map((p) => ({ who: keyOf(desk.app, p.id), name: p.name, last: p.last })));
+  metBeside(main, keyOf(desk.app, chat), name, found.map((p) => ({ who: keyOf(desk.app, p.id), name: p.name, last: p.last, days: p.days })));
   later(DAY);
 }

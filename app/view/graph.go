@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/leeguooooo/shikigami/app/desk"
+	"github.com/leeguooooo/shikigami/app/icons"
 )
 
 // inside is the circle a person is drawn in.
@@ -17,7 +18,7 @@ func inside(k desk.Known, c desk.Circle) desk.Circle {
 	if c != "" {
 		return c
 	}
-	for _, x := range circles[1:] {
+	for _, x := range sorts {
 		if k.In(x) {
 			return x
 		}
@@ -64,7 +65,57 @@ func staying(people []desk.Known) (out []desk.Known) {
 // drawable are those the graph shows.
 func (w *webbing) drawable() []desk.Known {
 	c := w.in()
-	return slices.DeleteFunc(staying(w.here()), func(k desk.Known) bool { return !k.In(c) })
+	return slices.DeleteFunc(staying(w.here()), func(k desk.Known) bool { return !k.In(c) || k.Seldom })
+}
+
+// hardly counts those of the circle who are hardly known: they are in the list.
+func (w *webbing) hardly() (n int) {
+	for _, k := range w.here() {
+		if k.Seldom {
+			n++
+		}
+	}
+	return n
+}
+
+// unsorted counts those who are in no circle yet.
+func (w *webbing) unsorted() (n int) {
+	for _, k := range w.web().People {
+		if k.In(desk.Unsorted) {
+			n++
+		}
+	}
+	return n
+}
+
+// toSort opens the list at those.
+func (w *webbing) toSort() {
+	w.circle.Set(0)
+	w.toUnsorted = true
+	w.peopleTab.Set(1)
+}
+
+// undrawn is what shows where the graph has nobody, and the list has.
+func (w *webbing) undrawn(none func()) {
+	type rest struct {
+		life bool
+		n    int
+	}
+	ui.DynamicOn(func() rest {
+		if w.in() == desk.Life {
+			return rest{true, w.unsorted()}
+		}
+		return rest{false, w.hardly()}
+	}, func(x rest) {
+		switch {
+		case x.n == 0:
+			none()
+		case x.life:
+			nothing(icons.Users, w.T.Hide.NoLife, "", func() { button(w.T.Hide.UnsortedN(x.n), nil, plain, w.toSort) })
+		default:
+			nothing(icons.Users, w.T.Hide.Seldom, "", func() { button(w.T.Net.More(x.n), nil, plain, func() { w.peopleTab.Set(1) }) })
+		}
+	})
 }
 
 // leavers counts who left the company among those of the circle.
@@ -91,9 +142,9 @@ func (w *webbing) graph() {
 				return ""
 			}
 			var b strings.Builder
-			fmt.Fprint(&b, int(z.Width)/4*4, " ", int(z.Height)/4*4, " ", w.in(), w.web().Counted, w.web().Hidden, desk.Side{Parts: w.web().Me}.Of("boss").To, w.leavers(), ";")
+			fmt.Fprint(&b, int(z.Width)/4*4, " ", int(z.Height)/4*4, " ", w.in(), w.web().Counted, w.web().Hidden, desk.Side{Parts: w.web().Me}.Of("boss").To, w.leavers(), " ", w.hardly(), " ", w.unsorted(), ";")
 			for _, k := range w.drawable() {
-				fmt.Fprint(&b, k.ID, k.Name, ringOf(k), lastOf(k), teamOf(k), k.Lead, k.In(desk.Work), k.In(desk.Life), k.In(desk.Fans), k.Rooms, w.role(k, w.in()), kindOf(k), ";")
+				fmt.Fprint(&b, k.ID, k.Name, ringOf(k), lastOf(k), teamOf(k), k.Lead, k.In(desk.Work), k.In(desk.Life), k.In(desk.Fans), k.In(desk.Unsorted), k.Rooms, w.role(k, w.in()), kindOf(k), ";")
 				for _, x := range k.Sides {
 					p := x.Of("boss")
 					fmt.Fprint(&b, x.Key, p.To, p.Sure, ";")
@@ -123,12 +174,20 @@ func (w *webbing) drawn(width, height float32) {
 	if circle == desk.Fans {
 		note = ""
 	}
+	n.Hidden += ui.Untrack(w.hardly)
+	loose, sort := ui.Untrack(w.unsorted), ""
+	if circle == desk.Life && loose > 0 {
+		sort = w.T.Hide.UnsortedN(loose)
+	}
 	pills := func(left int) (out []string) {
 		if note != "" {
 			out = append(out, note)
 		}
 		if left > 0 {
 			out = append(out, w.T.Net.More(left))
+		}
+		if sort != "" {
+			out = append(out, sort)
 		}
 		return out
 	}
@@ -142,7 +201,18 @@ func (w *webbing) drawn(width, height float32) {
 			return ""
 		}
 		return w.ringName(ring, n)
-	}, func(k desk.Known) string { return w.T.Net.Relates[kindOf(k)] })
+	}, func(k desk.Known) string {
+		if k.In(desk.Unsorted) {
+			return w.T.Hide.Unsorted
+		}
+		return w.T.Net.Relates[kindOf(k)]
+	})
+	side, half := desk.Life, w.T.Net.Life
+	if slices.ContainsFunc(people, func(k desk.Known) bool { return k.In(desk.Unsorted) }) {
+		if side, half = desk.Unsorted, w.T.Hide.Unsorted; slices.ContainsFunc(people, func(k desk.Known) bool { return k.In(desk.Life) }) {
+			half = w.T.Hide.Beside
+		}
+	}
 	up := tied(n.People, n.Me)
 	at := map[string]int{}
 	for i, x := range c.spots {
@@ -181,7 +251,7 @@ func (w *webbing) drawn(width, height float32) {
 	ground := ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(s.Fill), s.Height(s.Fill))
 	ground.Draw(func(p *ui.Painter, r ui.Rect) {
 		if c.split {
-			p.Fill(ui.Rect{X: r.X, Y: r.Y, W: c.cx, H: r.H}, circleGround[desk.Life], 0)
+			p.Fill(ui.Rect{X: r.X, Y: r.Y, W: c.cx, H: r.H}, circleGround[side], 0)
 			p.Fill(ui.Rect{X: r.X + c.cx, Y: r.Y, W: r.W - c.cx, H: r.H}, circleGround[desk.Work], 0)
 		} else {
 			p.Fill(r, circleGround[circle], 0)
@@ -285,6 +355,8 @@ func (w *webbing) drawn(width, height float32) {
 				do := func() { w.peopleTab.Set(1) }
 				if x == note {
 					do = w.toLearning
+				} else if x == sort {
+					do = w.toSort
 				}
 				ui.ButtonBase().Label(x).OnClick(do).Style(s.Height(34), s.Padding(0, 16), s.Radius(17), s.Background(quiet), s.NoShrink(true)).Children(func() {
 					ui.Text(x).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(s.Palette.TextMuted), s.NoWrap(true))
@@ -303,11 +375,11 @@ func (w *webbing) drawn(width, height float32) {
 	}
 	place := func(x, y float32) s.Attr { return s.Of(s.Position(s.Absolute), s.Left(x), s.Top(y)) }
 	if c.split {
-		zone := func(c desk.Circle, side s.Attr) {
-			ui.Text(w.circleName(c)).Style(s.Position(s.Absolute), side, s.Top(10), s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(circleInk[c].ink), s.NoWrap(true))
+		zone := func(c desk.Circle, name string, side s.Attr) {
+			ui.Text(name).Style(s.Position(s.Absolute), side, s.Top(10), s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(circleInk[c].ink), s.NoWrap(true))
 		}
-		zone(desk.Life, s.Left(20))
-		zone(desk.Work, s.Right(20))
+		zone(side, half, s.Left(20))
+		zone(desk.Work, w.circleName(desk.Work), s.Right(20))
 		if n := ui.Untrack(w.followers); n > 0 {
 			ui.ButtonBase().Label(w.T.Net.Followers(n)).OnClick(func() { w.circle.Set(3) }).
 				Style(s.Position(s.Absolute), s.Left(14), s.Bottom(14), s.Height(34), s.Padding(0, 16), s.Radius(17), s.Background(circleInk[desk.Fans].tint)).Children(func() {

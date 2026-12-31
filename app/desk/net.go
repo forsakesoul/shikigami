@@ -1,6 +1,9 @@
 package desk
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // Net is the people the user knows, with what is noted about them.
 type Net struct {
@@ -107,6 +110,9 @@ const (
 	Work Circle = "work"
 	Life Circle = "life"
 	Fans Circle = "fans"
+	// Unsorted is who is known from an app for private life, while nothing tells
+	// that they are family or a friend. No session at work gets to know them.
+	Unsorted Circle = "none"
 )
 
 // Known is a person, with one side for every account.
@@ -127,6 +133,9 @@ type Known struct {
 	// they are known only from there, and can be left out.
 	Rooms []Room
 	Drop  bool
+	// Seldom: never talked with alone, and only now and then in a group. They
+	// are in the list, and not in the graph.
+	Seldom bool
 }
 
 // Room is a group that was handed over.
@@ -157,6 +166,23 @@ type Side struct {
 	Mark string
 }
 
+// UnmarshalJSON reads Unsorted from beside the circle, which an older app takes
+// as it is.
+func (x *Side) UnmarshalJSON(b []byte) error {
+	type plain Side
+	var y struct {
+		plain
+		Unsorted bool
+	}
+	if err := json.Unmarshal(b, &y); err != nil {
+		return err
+	}
+	if *x = Side(y.plain); y.Unsorted {
+		x.Circle = Unsorted
+	}
+	return nil
+}
+
 type Study struct {
 	On   bool
 	Last time.Time
@@ -171,7 +197,7 @@ type Reading struct {
 	// State is read, wait, done or off.
 	State string
 	// Why it waits: busy, records, unread or today. Why it is off: never, closed
-	// by the user, paused, account, or a key of Net.Troubles.
+	// by the user, paused, account, hidden, or a key of Net.Troubles.
 	Why  string
 	Next time.Time // when it goes on, if that is known
 	// Done of Total: Of chats, or of people. Total 0: not known yet.
@@ -242,10 +268,12 @@ const (
 	NoteLink   Verb = "pp-link"
 	NotePart   Verb = "pp-part"
 	NoteUnlink Verb = "pp-unlink"
-	NoteMove   Verb = "pp-move"
+	NoteMove   Verb = "pp-move" // ID: keys, with commas; Tag: the circle
 	NoteDrop   Verb = "pp-drop"
-	NoteUndo   Verb = "pp-undo"
-	NoteSay    Verb = "pp-say"
+	// NoteHide leaves out the people of a whole app, the Tag: Text is on or off.
+	NoteHide Verb = "pp-hide"
+	NoteUndo Verb = "pp-undo"
+	NoteSay  Verb = "pp-say"
 	// HandOver gives a chat to another session, the Person. It is asked first.
 	HandOver Verb = "pp-hand"
 	// NoteLearn has the WeChat chat with somebody read, or not: Text is on or off.
@@ -298,7 +326,16 @@ func (x Side) Of(what string) Part {
 }
 
 // In tells whether somebody has a side there; every one with none asked for.
+// Unsorted is who is nowhere else.
 func (k Known) In(c Circle) bool {
+	if c == Unsorted {
+		for _, x := range k.Sides {
+			if x.Circle != Unsorted {
+				return false
+			}
+		}
+		return len(k.Sides) > 0
+	}
 	for _, x := range k.Sides {
 		if c == "" || x.Circle == c {
 			return true

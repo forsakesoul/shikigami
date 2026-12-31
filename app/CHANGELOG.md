@@ -6,6 +6,10 @@
 - **People appear as soon as their chat is counted.** Counting no longer waits for a busy Mac, goes back as far as this computer has chats, and it is enough that both sides wrote. What an earlier version had counted is kept.
 - **The AI goes on after the 40 you talk with most,** still with at most 20 questions a day. If you agreed to 40 in an older version, it asks you first. "Read 20 more today" goes on when the day's questions are used up.
 - **Learning says where it is:** which app and chat, how many people were found, whom the AI is reading, and why it waits. For WeChat it says how far back this computer goes and how to get older chats from the phone.
+- **Hide the people of one chat app,** on a card or under Reading. They leave the graph, the list and the search at once, its chats are no longer read for this page, and one click brings them back.
+- **Private life has only those who belong there:** whom you put there, and family and friends as the chat shows. The others are "Unsorted", and several can be sorted at once. Sessions still treat them as private.
+- **People you hardly know stay out of the graph:** never talked with alone, and in groups on fewer than 3 of the last 90 days. The list has them.
+- **A shorter card.** "Do not note this person" is at the top, and what is not known yet is behind "Add details".
 - **The graph stays readable with hundreds of people.** Those you talk to often come first, then the latest. "N more people" opens the list.
 
 ## 0.35.0

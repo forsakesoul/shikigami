@@ -3,6 +3,7 @@ package view
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -20,6 +21,9 @@ const ringLeft = 4
 // known of anybody. Whoever is talked to more still comes first.
 const ringKind = 5
 
+// ringSeldom is for those who are not in the graph.
+const ringSeldom = 6
+
 // kinds are those relations in the order of the list; the last has none.
 var kinds = []string{"family", "friend", "classmate", "colleague", "former", "client", "service", "online", ""}
 
@@ -31,7 +35,7 @@ type tier struct {
 }
 
 func (w *webbing) ranks() (out []tier) {
-	list := circles[1:]
+	list := sorts
 	if c := w.in(); c != "" {
 		list = []desk.Circle{c}
 	}
@@ -46,7 +50,7 @@ func (w *webbing) ranks() (out []tier) {
 				tiers = append(tiers, tier{circle: c, ring: d})
 			}
 		}
-		for _, r := range tiers {
+		for _, r := range append(tiers, tier{circle: c, ring: ringSeldom}) {
 			if len(w.within(r)) > 0 {
 				out = append(out, r)
 			}
@@ -74,8 +78,10 @@ func (w *webbing) within(r tier) (ids []string) {
 		ring := ringOf(k)
 		if k.Left != "" && r.circle == desk.Work {
 			ring = ringLeft
+		} else if k.Seldom {
+			ring = ringSeldom
 		}
-		if k.In(r.circle) && (ring == r.ring || r.ring == ringKind && kindOf(k) == r.kind) {
+		if k.In(r.circle) && (ring == r.ring || r.ring == ringKind && !k.Seldom && kindOf(k) == r.kind) {
 			ids = append(ids, k.ID)
 		}
 	}
@@ -99,19 +105,23 @@ func (w *webbing) list() {
 			})
 			ui.For(w.ranks, func(r tier) tier { return r }, func(r tier) {
 				group := ui.Column().Style(s.NoShrink(true))
-				if r.ring == ringLeft && w.toLeft {
-					w.toLeft = false
+				if r.ring == ringLeft && w.toLeft || r.circle == desk.Unsorted && w.toUnsorted {
+					w.toLeft, w.toUnsorted = w.toLeft && r.ring != ringLeft, false
 					w.post(func() { group.ScrollIntoView(ui.ScrollIntoViewOptions{Align: s.Start}) })
 				}
 				group.Children(func() {
 					ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Padding(6, 10, 4, 10)).Children(func() {
 						pill(w.circleName(r.circle), circleInk[r.circle])
-						ui.Text(func() string {
-							if r.ring == ringKind {
-								return cmp.Or(w.T.Net.Relates[r.kind], w.T.Net.NoKind)
-							}
-							return w.ringName(r.ring, w.web())
-						}).Style(s.FontSize(13), s.FontWeight(s.Semibold))
+						ui.Text(func() string { return w.tierName(r) }).Style(s.FontSize(13), s.FontWeight(s.Semibold))
+						if r.circle == desk.Unsorted {
+							button(w.T.Hide.PickAll, nil, bare, func() {
+								next := maps.Clone(w.picked.Peek())
+								for _, id := range ui.Untrack(func() []string { return w.within(r) }) {
+									next[id] = true
+								}
+								w.picked.Set(next)
+							}).Label(w.T.Hide.PickAll + " " + ui.Untrack(func() string { return w.tierName(r) }))
+						}
 					})
 					ui.For(func() []string { return w.within(r) }, func(id string) string { return id }, func(id string) { w.entry(id, r) })
 				})
@@ -186,10 +196,27 @@ func (w *webbing) entry(id string, r tier) {
 	})
 }
 
+// tierName is what stands over a group of the list.
+func (w *webbing) tierName(r tier) string {
+	switch r.ring {
+	case ringKind:
+		return cmp.Or(w.T.Net.Relates[r.kind], w.T.Net.NoKind)
+	case ringSeldom:
+		return w.T.Hide.Seldom
+	}
+	return w.ringName(r.ring, w.web())
+}
+
 // together changes one thing for all that are picked.
 func (w *webbing) together() {
 	t := w.T.Net
-	what, value := ui.NewSignal("team"), ui.NewSignal("")
+	first := "team"
+	if !ui.Untrack(func() bool {
+		return slices.ContainsFunc(w.web().People, func(k desk.Known) bool { return w.picked.Get()[k.ID] && k.In(desk.Work) })
+	}) {
+		first = "circle"
+	}
+	what, value := ui.NewSignal(first), ui.NewSignal("")
 	ui.Watch(what.Get, func(string, string) { value.Set("") })
 	keys := func() []string {
 		var out []string
@@ -198,6 +225,12 @@ func (w *webbing) together() {
 				continue
 			}
 			for _, x := range k.Sides {
+				if what.Get() == "circle" {
+					if x.App != "lark" && x.Circle != desk.Work {
+						out = append(out, x.Key)
+					}
+					continue
+				}
 				// How somebody is mentioned is the same for work and private life.
 				if x.Circle == desk.Work || what.Get() == "pron" {
 					out = append(out, x.Key)
@@ -209,18 +242,22 @@ func (w *webbing) together() {
 	}
 	ui.Row().Style(s.Padding(10, 20), s.Gap(8), s.Align(s.Center), s.NoShrink(true), s.Background(pane)).Children(func() {
 		ui.Text(func() string { return t.Chosen(len(keys())) }).Style(strong, s.NoWrap(true), s.NoShrink(true))
-		ui.SelectNamed(what, []string{"team", "city", "office", "near", "tone", "pron", "care"}, w.partName).Label(t.SetFor).Style(s.Width(140))
+		ui.SelectNamed(what, []string{"team", "city", "office", "near", "tone", "pron", "care", "circle"}, w.partName).Label(t.SetFor).Style(s.Width(140))
 		ui.Box().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 			ui.DynamicOn(what.Get, func(x string) {
 				if names := w.names(x); names != nil {
-					ui.SelectNamed(value, append([]string{""}, ordered(x)...), func(v string) string { return cmp.Or(names[v], t.NotSet) }).Label(w.partName(x)).Style(s.Width(s.Fill))
+					ui.SelectNamed(value, append([]string{""}, w.orders(x)...), func(v string) string { return cmp.Or(names[v], t.NotSet) }).Label(w.partName(x)).Style(s.Width(s.Fill))
 				} else {
 					ui.TextInput(value).Placeholder(t.Parts[x]).Label(t.Parts[x]).Style(s.Width(s.Fill), s.Height(30), s.FontSize(13))
 				}
 			})
 		})
 		button(t.Apply, nil, primary, func() {
-			w.note(desk.Action{Do: desk.NoteSet, ID: strings.Join(ui.Untrack(keys), ","), Tag: what.Peek(), Text: strings.TrimSpace(value.Peek())})
+			a := desk.Action{Do: desk.NoteSet, ID: strings.Join(ui.Untrack(keys), ","), Tag: what.Peek(), Text: strings.TrimSpace(value.Peek())}
+			if a.Tag == "circle" {
+				a = desk.Action{Do: desk.NoteMove, ID: a.ID, Tag: a.Text}
+			}
+			w.note(a)
 			w.picked.Set(map[string]bool{})
 		}).Disabled(func() bool { return w.locked.Get() || len(keys()) == 0 || strings.TrimSpace(value.Get()) == "" })
 		iconButton(icons.X, w.T.Cancel, func() { w.picked.Set(map[string]bool{}) })
@@ -232,13 +269,29 @@ func (w *webbing) partName(what string) string {
 	if what == "pron" {
 		return w.T.Prons.Label
 	}
+	if what == "circle" {
+		return w.T.Hide.Sort
+	}
 	return w.T.Net.Parts[what]
 }
 
 // names are the choices of a part that is not written freely.
 func (w *webbing) names(what string) map[string]string {
 	t := w.T.Net
-	return map[string]map[string]string{"tone": t.Tones, "care": t.Cares, "near": t.Near, "pron": w.T.Prons.Names}[what]
+	return map[string]map[string]string{"tone": t.Tones, "care": t.Cares, "near": t.Near, "pron": w.T.Prons.Names, "circle": {string(desk.Life): t.Life, string(desk.Unsorted): w.T.Hide.Unsorted, string(desk.Fans): t.Fans}}[what]
+}
+
+// orders are those choices in their order, without an audience where there is
+// none.
+func (w *webbing) orders(what string) []string {
+	if what != "circle" {
+		return ordered(what)
+	}
+	out := []string{string(desk.Life), string(desk.Unsorted)}
+	if ui.Untrack(w.fans) {
+		out = append(out, string(desk.Fans))
+	}
+	return out
 }
 
 func ordered(what string) []string {

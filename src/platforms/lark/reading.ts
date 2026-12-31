@@ -6,7 +6,7 @@ import { ASKS_A_DAY, friends, friendTrouble } from "./friends.ts";
 import { facts, knowStatus, learning, minutes, paused } from "./know.ts";
 import { leftIn } from "./left.ts";
 import type { Desk } from "./oncall.ts";
-import { appOf } from "./people.ts";
+import { appOf, hiddenApps } from "./people.ts";
 import { progress, type SideApp } from "./sweep.ts";
 
 export interface Row {
@@ -15,8 +15,8 @@ export interface Row {
   on: boolean;
   /** So many people the user named one by one are read, also while it is off. */ named?: number;
   state: "read" | "wait" | "done" | "off";
-  /** What it waits for, or why it stands still. never: it was not switched on yet. */
-  why?: "never" | "closed" | "paused" | "busy" | "records" | "unread" | "account" | "today" | RunTrouble;
+  /** What it waits for, or why it stands still. never: it was not switched on yet. hidden: the user does not want to see the people of that app. */
+  why?: "hidden" | "never" | "closed" | "paused" | "busy" | "records" | "unread" | "account" | "today" | RunTrouble;
   /** When it goes on. */ next?: number;
   /** How far it is, in chats or in people. */ done?: number; total?: number; of?: "chats" | "people";
   /** About how many people something is known, and when that was last looked at. */ known?: number; last?: number;
@@ -69,7 +69,9 @@ export function readings(main: Desk, now = Date.now()): Row[] {
     seen.add(d.app);
     rows.push(side(main, d.app, now));
   }
-  return rows;
+  // An app that is not connected any more can be shown again too.
+  const hidden = hiddenApps(main).map((a): Row => ({ app: a as ChatApp, on: false, state: "off", why: "hidden" }));
+  return [...rows.map((r) => hidden.find((h) => h.app === r.app) ?? r), ...hidden.filter((h) => !rows.some((r) => r.app === h.app))];
 }
 
 /** At most so many questions at a time. */
@@ -79,6 +81,7 @@ const slot = "doubts-no";
 /** Whom somebody reports to decides who is asked for a yes, so a weak reading of it is worth a question. Everything else that was
  * read is used, marked as a guess, and can be changed on the card. */
 export function doubts(main: Desk, now = Date.now()): Doubt[] {
+  if (hiddenApps(main).includes("lark")) return [];
   const traits = traitsIn(main.db), gone = leftIn(main.db), no = main.get<Record<string, string> | null>(slot) ?? {}, by = new Map<string, Trait[]>();
   for (const t of traits) if (t.what === "boss" && t.state === "on" && t.to && t.who !== ME && !gone.has(t.who) && !gone.has(t.to)) by.set(t.who, [...(by.get(t.who) ?? []), t]);
   return [...by].flatMap(([key, all]): Doubt[] => {

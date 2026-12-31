@@ -49,6 +49,7 @@ type chart struct {
 	paths        map[string][]pt
 	row          map[string]float64 // by ID, how far out somebody of a ring with several rows belongs: 0 to 1
 	split        bool               // private life on the left, work on the right
+	corner       float32            // so wide are the names of the halves
 	crowd        bool               // too many to draw every line at once
 	left         int                // who found no room
 	strays       int                // who stands away from their team
@@ -144,7 +145,7 @@ func (c *chart) free(x spot, more []spot) bool {
 	}
 	if c.split {
 		// The names of the two halves stand in the corners.
-		if d := x.disc(); d.y0 < 32 && (d.x0 < 90 || d.x1 > c.w-90) || l.y0 < 32 && (l.x0 < 90 || l.x1 > c.w-90) {
+		if d := x.disc(); d.y0 < 32 && (d.x0 < c.corner || d.x1 > c.w-90) || l.y0 < 32 && (l.x0 < c.corner || l.x1 > c.w-90) {
 			return false
 		}
 		// And what tells of the audience in a third.
@@ -246,7 +247,7 @@ func plot(people []desk.Known, circle desk.Circle, w, h float32, sub bool, foot 
 			axis = append(axis, k)
 		case k.In(desk.Work):
 			work = append(work, k)
-		case k.In(desk.Life):
+		case k.In(desk.Life), k.In(desk.Unsorted):
 			life = append(life, k)
 		default:
 			continue // the audience has a page of its own
@@ -270,9 +271,12 @@ func plot(people []desk.Known, circle desk.Circle, w, h float32, sub bool, foot 
 	if slices.ContainsFunc(slices.Concat(right, left), func(x sector) bool { return x.team != "" }) {
 		edge = 50 // the names of the teams
 	}
-	row := map[string]float64{}
+	row, corner := map[string]float64{}, float32(90)
+	if slices.ContainsFunc(life, func(k desk.Known) bool { return k.In(desk.Unsorted) }) {
+		corner = 215
+	}
 	blank := func() chart {
-		c := chart{w: w, h: h, cx: middle, cy: h/2 - 2, rx: max(w-middle-50, 60), lx: max(middle-50, 60), ry: max(h/2-edge, 60), split: split, paths: map[string][]pt{}, row: row}
+		c := chart{w: w, h: h, cx: middle, cy: h/2 - 2, rx: max(w-middle-50, 60), lx: max(middle-50, 60), ry: max(h/2-edge, 60), split: split, corner: corner, paths: map[string][]pt{}, row: row}
 		if foot > 0 {
 			c.taken = append(c.taken, box{w/2 - foot, h - 52, w/2 + foot, h})
 		}
@@ -397,7 +401,7 @@ func room(w, h float32) int {
 // foot is half as wide as what stands at the bottom, for so many left out.
 func fit(people []desk.Known, circle desk.Circle, w, h float32, sub bool, foot func(left int) float32, name func(ring int) string, kind func(desk.Known) string) (chart, int) {
 	if circle == "" { // the audience has a page of its own
-		people = slices.DeleteFunc(slices.Clone(people), func(k desk.Known) bool { return !k.In(desk.Work) && !k.In(desk.Life) })
+		people = slices.DeleteFunc(slices.Clone(people), func(k desk.Known) bool { return k.In(desk.Fans) && !k.In(desk.Work) && !k.In(desk.Life) })
 	}
 	all, n := latestFirst(people), min(len(people), room(w, h))
 	for {
@@ -579,7 +583,7 @@ func (c *chart) title(x sector) {
 			for _, a := range []float64{mid + off, mid - off} {
 				px, py := c.point(a, f)
 				b := box{px - half, py - 8, px + half, py + 8}
-				if b.x0 < 4 || b.y0 < 4 || b.x1 > c.w-4 || b.y1 > c.h-4 || c.split && (b.y0 < 34 && b.x1 > c.w-90 || math.Cos(mid) > 0 && b.x0 < c.cx+4 || math.Cos(mid) < 0 && (b.x1 > c.cx-4 || b.x0 < 90 && (b.y0 < 34 || b.y1 > c.h-52))) {
+				if b.x0 < 4 || b.y0 < 4 || b.x1 > c.w-4 || b.y1 > c.h-4 || c.split && (b.y0 < 34 && b.x1 > c.w-90 || math.Cos(mid) > 0 && b.x0 < c.cx+4 || math.Cos(mid) < 0 && (b.x1 > c.cx-4 || (b.x0 < c.corner && b.y0 < 34 || b.x0 < 90 && b.y1 > c.h-52))) {
 					continue
 				}
 				if slices.ContainsFunc(c.taken, func(y box) bool { return b.hits(y, 3) }) || slices.ContainsFunc(c.spots, func(y spot) bool { return b.hits(y.disc(), 3) || b.hits(y.label(), 2) }) {

@@ -105,10 +105,11 @@ func (m *Model) portrait(key, name string, group bool, size float32) ui.Element 
 		file       string
 		work, life bool
 		fans, gone bool
+		loose      bool
 	}
 	of := func() shown {
 		k := m.owner(key)
-		return shown{m.pictureOf(key), k.In(desk.Work) && k.ID != "", k.In(desk.Life) && k.ID != "", k.In(desk.Fans) && k.ID != "", m.gone(key)}
+		return shown{m.pictureOf(key), k.In(desk.Work) && k.ID != "", k.In(desk.Life) && k.ID != "", k.In(desk.Fans) && k.ID != "", m.gone(key), k.In(desk.Unsorted)}
 	}
 	radius := size / 2
 	if group {
@@ -136,6 +137,8 @@ func (m *Model) portrait(key, name string, group bool, size float32) ui.Element 
 				t = circleInk[desk.Life]
 			case x.fans:
 				t = circleInk[desk.Fans]
+			case x.loose:
+				t = circleInk[desk.Unsorted]
 			default:
 				face(name, group, size)
 				return
