@@ -1,11 +1,12 @@
 # Shikigami for Mac
 
-## Next
+## 0.34.0
 
-- **Dates is a calendar now,** by week or by day. It has your own Lark calendar, what Shikigami will ask for you and how it ended, dates found in messages, and who is on leave. Without Lark, all but the calendar is there.
+- **Dates is a calendar now,** by week or by day. It has your own calendars in Lark, what Shikigami will ask for you and how it ended, dates found in messages, and who is on leave. Without Lark, all but the calendar is there.
 - **Drag a question to another time,** and undo it. Click it to see whom, what and why, to change it, or to skip one of a repeating question.
 - **Colleagues beside your own time,** up to five, where Lark or DingTalk tells when they are busy.
-- Needs the shikigami released with it.
+- **What is missing is said:** Google and Exchange calendars linked to Lark cannot be read through it.
+- Needs shikigami 0.90.0.
 
 ## 0.33.2
 
