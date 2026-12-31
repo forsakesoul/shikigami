@@ -11,6 +11,8 @@ import type { Desk } from "./oncall.ts";
 import type { Exec } from "./oncall-jump.ts";
 import { APPS, localeOf, promptLocale, type ChatApp, type Locale } from "../../i18n.ts";
 import { sure } from "./know.ts";
+import { decidesHere } from "./oncall-delegate.ts";
+import { decidesBeside } from "../side-decides.ts";
 import { keyOf } from "./people.ts";
 import { awayLines } from "./away.ts";
 import { argsFor, atDoor, readFirst, roomFor } from "./room.ts";
@@ -313,7 +315,10 @@ export async function wakeSession(desk: Desk, chat: string, name: string, why: "
   await desk.place(chat);
   const duties = desk.app === "lark" && sure(desk).some((f) => f.kind === "role") ? "\n" + (zh ? "该谁负责，先查 " : "Whose it is: ") + selfTyped() + " oncall know " + (zh ? "<人、项目、方向或模块>。" : "<person, project, area or module>.") : "";
   const names = [about, ...lines.map((l) => l.text)].join("\n"), called = [awayLines, pronounLine].flatMap((f) => f(process.env, desk.app, names, [], [], zh ? "zh" : "en").lines).map((l) => "\n" + l).join("");
-  const more = "\n" + wayIn(desk, chat) + called + (why === "open" || why === "look" ? askFirst : "") + (await whoKnows(desk, about, id, zh)) + duties + (why === "open" || why === "look" ? pluginHint(localeOf(desk.get("locale")), self) : "") + (trustsChat(desk, chat) ? "\n" + trustNote(chat, zh, selfTyped(), desk.app, desk.readsAs) : "");
+  // Beside Lark a yes that nobody asked for counts in a direct chat only, so a group there has no such line.
+  const peer = desk.app === "lark" ? desk.plan().targets[chat]?.peer ?? desk.rooms().find((r) => r.target.chat === chat)?.target.peer : undefined, l = zh ? "zh" : "en";
+  const decides = (desk.app !== "lark" ? decidesBeside(process.env, desk.app, chat, [], l) : peer ? decidesHere(process.env, peer, chat, [], l) : { lines: [] }).lines.map((x) => "\n" + x).join("");
+  const more = "\n" + wayIn(desk, chat) + called + decides + (why === "open" || why === "look" ? askFirst : "") + (await whoKnows(desk, about, id, zh)) + duties + (why === "open" || why === "look" ? pluginHint(localeOf(desk.get("locale")), self) : "") + (trustsChat(desk, chat) ? "\n" + trustNote(chat, zh, selfTyped(), desk.app, desk.readsAs) : "");
   const fitted = withHabits(habitsIn(desk, chat), (own) => {
     const how = [voiceLine(process.env, zh, self), own].filter(Boolean).join("\n");
     const note = (room: number, asked: number) => below(text(room, asked) + more, how), most = how && why === "group" ? WAKE_BYTES : undefined;

@@ -13,7 +13,7 @@ const MOST = 60;
 const by = (desk: Desk): string => desk.plan()?.owner ?? "";
 /** Theirs, and not begun: the user can still say no. To what nobody had asked them also later: the session then takes it back. */
 export const canChange = (a: Ask): boolean => a.by?.who === "delegate" && (a.state === "yes" || a.state === "words") && (!a.begun || a.to?.said !== undefined) && !a.objected;
-const shown = (a: Ask) => ({ id: a.id, text: a.what ?? a.text, who: a.by!.name ?? "", at: a.decided!, answer: a.state, said: a.words ?? a.to?.said?.text ?? "", begun: a.begun !== undefined, ...(a.done ? { done: new Date(a.done.at).toISOString(), result: a.done.text } : {}), change: canChange(a), ...(a.to?.said ? { unasked: true, undo: a.to.said.undo, ...(a.to.said.met ? { met: a.to.said.met } : {}) } : {}) });
+const shown = (a: Ask) => ({ id: a.id, text: a.what ?? a.text, who: a.by!.name ?? "", /** Of what they said by themselves, when they said it. */ at: a.to?.said?.at ?? a.decided!, answer: a.state, said: a.words ?? a.to?.said?.text ?? "", begun: a.begun !== undefined, ...(a.done ? { done: new Date(a.done.at).toISOString(), result: a.done.text } : {}), change: canChange(a), ...(a.to?.said ? { unasked: true, undo: a.to.said.undo, ...(a.to.said.met ? { met: a.to.said.met } : {}) } : {}) });
 const LATELY = 36 * 3_600_000;
 /** What others decided for the user since they last looked, while they are not on leave. */
 export function lately(desk: Desk, at = Date.now()): ReturnType<typeof shown>[] {
