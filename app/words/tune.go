@@ -41,13 +41,18 @@ type SpeakLearn struct {
 	Found                                     func(days, n, usual, turn int) string
 	Now, Then, Was, Examples, ExamplesSub     string
 	Drop                                      func(example string) string
+	Hidden                                    func(n int) string
 	Use, No, Leave, Few, Failed, Retry, OK    string
+	There                                     map[string][2]string // on the Mac or a phone: it goes on, and it is done
+	Here                                      string
 	FewSub                                    func(days, n int) string
 	From                                      func(date string, n int) string
 }
 
 var speakZh = Speak{
 	Learn: SpeakLearn{
+		Hidden: func(n int) string { return "还有 " + strconv.Itoa(n) + " 组例子，在 Mac 上看和改" },
+		There:  map[string][2]string{"mac": {"正在 Mac 上学。学好以后在 Mac 上看。", "学好了，请在 Mac 上看像不像。"}, "phone": {"正在手机上学。学好以后在那边看。", "学好了，请在手机上看像不像。"}}, Here: "在这里重新学",
 		Item: "学我在这里怎么说话", Again: "重新学", Asks: "学的时候只读这个聊天最近 30 天的消息，你打的字太少就读到 90 天。读到的内容会交给你选的 AI 总结，什么都不会发出去。",
 		Reading: "在读你在这里打过的消息…", Writing: "在试着按你的写法回几句，要一两分钟…", Stop: "不学了",
 		Title: "像你吗？", Unsent: "都没有发出去",
@@ -79,6 +84,10 @@ var speakZh = Speak{
 
 var speakEn = Speak{
 	Learn: SpeakLearn{
+		Hidden: func(n int) string {
+			return "Examples kept on your Mac: " + strconv.Itoa(n) + ". See and change it there"
+		},
+		There: map[string][2]string{"mac": {"It is learning on your Mac. Look there when it is done.", "It is done. See on your Mac whether it sounds like you."}, "phone": {"It is learning on your phone. Look there when it is done.", "It is done. See on your phone whether it sounds like you."}}, Here: "Learn here instead",
 		Item: "Learn how I write here", Again: "Learn again", Asks: "This reads only this chat, the last 30 days, or 90 if you typed little. The AI you chose sums up what was read. Nothing is sent to anybody in the chat.",
 		Reading: "Reading what you typed here…", Writing: "Trying a few answers in your way, a minute or two…", Stop: "Stop",
 		Title: "Sounds like you?", Unsent: "None of this was sent",
@@ -110,6 +119,10 @@ var speakEn = Speak{
 
 var speakJa = Speak{
 	Learn: SpeakLearn{
+		Hidden: func(n int) string {
+			return "ほかに例が " + strconv.Itoa(n) + " 件あります。確認と編集は Mac で"
+		},
+		There: map[string][2]string{"mac": {"Mac で学習中です。終わったら Mac で確認してください。", "学習が終わりました。あなたらしいか、Mac で確認してください。"}, "phone": {"スマートフォンで学習中です。終わったらそちらで確認してください。", "学習が終わりました。あなたらしいか、スマートフォンで確認してください。"}}, Here: "ここで学び直す",
 		Item: "ここでの話し方を学ばせる", Again: "学び直す", Asks: "読むのはこのチャットだけで、直近 30 日分です。あなたの発言が少なければ 90 日分まで読みます。読んだ内容は、選んである AI がまとめます。相手には何も送りません。",
 		Reading: "ここであなたが打ったメッセージを読んでいます…", Writing: "あなたの書き方で返信を試しています。1、2 分かかります…", Stop: "やめる",
 		Title: "あなたらしいですか？", Unsent: "どれも送信していません",
@@ -141,6 +154,10 @@ var speakJa = Speak{
 
 var speakEs = Speak{
 	Learn: SpeakLearn{
+		Hidden: func(n int) string {
+			return "Ejemplos guardados en tu Mac: " + strconv.Itoa(n) + ". Míralos y cámbialos allí"
+		},
+		There: map[string][2]string{"mac": {"Está aprendiendo en tu Mac. Míralo allí cuando termine.", "Ya está. Mira en tu Mac si suena a ti."}, "phone": {"Está aprendiendo en tu teléfono. Míralo allí cuando termine.", "Ya está. Mira en tu teléfono si suena a ti."}}, Here: "Aprender aquí",
 		Item: "Aprender cómo escribo aquí", Again: "Aprender de nuevo", Asks: "Solo lee este chat, los últimos 30 días, o 90 si escribiste poco. La IA que elegiste resume lo leído. No se envía nada a nadie del chat.",
 		Reading: "Leyendo lo que escribiste aquí…", Writing: "Probando respuestas a tu manera, uno o dos minutos…", Stop: "Parar",
 		Title: "¿Suena a ti?", Unsent: "Nada de esto se envió",

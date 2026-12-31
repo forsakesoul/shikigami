@@ -45,7 +45,7 @@ func (m *Model) tuneDialog() {
 		speaking := ui.NewSignal(false)
 		trying := func() bool {
 			x := now()
-			return speaking.Get() && !x.Marked && x.Learn != nil && x.Learn.State == "ready"
+			return speaking.Get() && !x.Marked && x.Learn != nil && x.Learn.On == "" && x.Learn.State == "ready"
 		}
 		width := func() float32 {
 			switch {

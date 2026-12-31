@@ -98,6 +98,7 @@ func (m *Model) speak(c desk.Chat, now func() desk.Chat) {
 		marked, wishes                    bool
 		learning                          string // a stage of it, or empty
 		learnt                            int
+		hidden                            int
 		at                                time.Time
 	}
 	ui.DynamicOn(func() seen {
@@ -108,10 +109,10 @@ func (m *Model) speak(c desk.Chat, now func() desk.Chat) {
 		}
 		at.own, at.usual, at.wish = ownVoice(x), usual(), wish()
 		if x.Voice != nil {
-			at.before, at.learnt, at.at = x.Voice.Before, x.Voice.Learnt, x.Voice.At
+			at.before, at.learnt, at.hidden, at.at = x.Voice.Before, x.Voice.Learnt, x.Voice.Hidden, x.Voice.At
 		}
 		if x.Learn != nil {
-			at.learning = x.Learn.State
+			at.learning = x.Learn.State + x.Learn.On
 		}
 		return at
 	}, func(x seen) {
@@ -144,8 +145,15 @@ func (m *Model) speak(c desk.Chat, now func() desk.Chat) {
 				part(func() {
 					switch {
 					case x.own != "":
-						head(t.This[who], func() { editing.Set("voice") })
+						if x.hidden > 0 { // written anew without them they would be lost
+							head(t.This[who], nil)
+						} else {
+							head(t.This[who], func() { editing.Set("voice") })
+						}
 						says(x.own)
+						if x.hidden > 0 {
+							ui.Text(t.Learn.Hidden(x.hidden)).Style(small)
+						}
 						if x.learnt > 0 {
 							ui.Text(t.Learn.From(m.T.Dates.Day(x.at.Local()), x.learnt)).Style(small)
 						}
@@ -204,6 +212,10 @@ func (m *Model) learning(c desk.Chat, state string, now func() desk.Chat, learn 
 	row := func(fn func()) { ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(fn) }
 	got := ui.Untrack(now).Learn
 	switch state {
+	case "writingmac", "readymac", "writingphone", "readyphone":
+		says := l.There[got.On]
+		ui.Text(says[map[bool]int{false: 0, true: 1}[got.State == "ready"]]).Style(s.FontSize(13))
+		row(func() { button(l.Here, nil, plain, learn("")).Disabled(m.locked) })
 	case "reading", "writing":
 		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.Spinner().Style(s.Width(14), s.Height(14), s.NoShrink(true))

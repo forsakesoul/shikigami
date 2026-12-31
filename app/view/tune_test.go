@@ -297,12 +297,23 @@ func TestSpeakLearn(t *testing.T) {
 			t.Fatalf("%+v", v)
 		}
 		b.has(w.This[1], v.Text, l.Again)
+		b.with("c7", func(c *desk.Chat) { c.Voice = &desk.ChatVoice{Text: "很短", Hidden: 5} })
+		b.has("很短", l.Hidden(5))
+		if b.tt.HasText(w.Edit + " " + w.This[1]) {
+			t.Error("it can be written anew without the examples")
+		}
 		b.with("c7", func(c *desk.Chat) { c.Learn = &desk.VoiceStudy{State: "writing"} })
 		b.has(l.Writing, l.Stop)
 		b.with("c7", func(c *desk.Chat) { c.Learn = &desk.VoiceStudy{State: "failed"} })
 		b.has(l.Failed, l.Retry)
 		b.with("c7", func(c *desk.Chat) { c.Learn = &desk.VoiceStudy{State: "few", Days: 90, N: 6} })
 		b.has(l.Few, l.FewSub(90, 6))
+		b.with("c7", func(c *desk.Chat) { c.Learn = &desk.VoiceStudy{State: "ready", On: "mac"} })
+		b.has(l.There["mac"][1], l.Here)
+		if b.tt.HasText(l.Use) || b.tt.HasText(l.Title) {
+			t.Errorf("%q", b.tt.Texts())
+		}
+		b.with("c7", func(c *desk.Chat) { c.Learn = &desk.VoiceStudy{State: "few", Days: 90, N: 6} })
 		b.click(w.Write)
 		if b.m.chatOf("c7").Learn != nil {
 			t.Error("it still says that there is too little")

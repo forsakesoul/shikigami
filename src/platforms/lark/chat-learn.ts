@@ -71,7 +71,9 @@ export function tryPrompt(asked: readonly Sample[], here: string, env: NodeJS.Pr
 }
 const json = (reply: string): Record<string, unknown> => { const x = JSON.parse(reply.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "")) as unknown; if (typeof x !== "object" || x === null) throw Error("No answer"); return x as Record<string, unknown>; };
 
+/** One for each window and each phone, which have what it read to themselves. */
 export class ChatLearner {
+  readonly id = randomUUID();
   private job?: Job;
   constructor(private main: Desk, private env: NodeJS.ProcessEnv = process.env, private wait: (ms: number) => Promise<void> = (ms) => Bun.sleep(ms)) {}
 
@@ -162,6 +164,17 @@ export class ChatLearner {
     }
   }
 }
-const learners = new WeakMap<Desk, ChatLearner>();
-/** One for all windows that this service shows itself in. */
-export function learnerOf(main: Desk): ChatLearner { let l = learners.get(main); if (!l) learners.set(main, l = new ChatLearner(main)); return l; }
+/** That one window has it learn, and how far it is: all that another window or a phone gets to know of it. None of what was read or written. */
+const NOTE = "learning";
+interface Note { id: string; pid: number; chat: string; ready: boolean; on: "mac" | "phone" }
+const alive = (pid: number): boolean => { try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === "EPERM"; } };
+export function noteLearning(main: Desk, l: ChatLearner, chat: string, on: Note["on"]): void {
+  const state = l.of(chat)?.state;
+  if (state === "reading" || state === "writing" || state === "ready") main.set(NOTE, { id: l.id, pid: process.pid, chat, ready: state === "ready", on } satisfies Note);
+  else if (main.get<Note | null>(NOTE)?.id === l.id) main.set(NOTE, null);
+}
+/** What this window shows of it: all where it was pressed here, else only that it goes on, and where to look. */
+export function learningHere(main: Desk, l: ChatLearner): (chat: string) => Learning | { state: "writing" | "ready"; on: Note["on"] } | undefined {
+  const n = main.get<Note | null>(NOTE), other = n && n.id !== l.id && alive(n.pid) ? n : undefined;
+  return (chat) => l.of(chat) ?? (other?.chat === chat ? { state: other.ready ? "ready" : "writing", on: other.on } : undefined);
+}

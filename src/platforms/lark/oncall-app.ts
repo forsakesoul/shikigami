@@ -85,7 +85,7 @@ import { agenda } from "./agenda.ts";
 import { larkSetup } from "./lark-setup.ts";
 import { isMarked, opening, without } from "../../mark.ts";
 import { chatVoices, fitsVoice, setChatVoice, type ChatVoice } from "../../chat-voice.ts";
-import { learnerOf } from "./chat-learn.ts";
+import { ChatLearner, learningHere, noteLearning } from "./chat-learn.ts";
 import { below, notesPath, usual } from "../../reply-style.ts";
 import { shownMarks } from "./mark.ts";
 import { groupLimit, isLimit, setGroupLimit, usedUp } from "./wechat-limit.ts";
@@ -124,7 +124,12 @@ const rewriteWords: Record<Locale, (card: string) => string> = {
   es: (c) => "No envíes este. Escríbelo de nuevo según estas notas y enséñamelo igual. " + (c || "Borré las notas de esta persona: escribe como a alguien que no conoces."),
 };
 /** learnt: from so many messages, while the text is as it was learnt. */
-const voiced = (v: ChatVoice | undefined) => (v ? { voice: { text: v.text, before: v.before, at: new Date(v.at).toISOString(), ...(v.learnt?.at === v.at ? { learnt: v.learnt.n } : {}) } } : {});
+const voiced = (v: ChatVoice | undefined, here: boolean) => {
+  if (!v) return {};
+  // Examples that were learnt have the words of others in them: a phone gets to know how many there are, and does not go back to a text with some.
+  const lines = v.text.split("\n"), own = here || !v.learnt ? lines : lines.filter((l) => !l.includes(" → ")), hidden = lines.length - own.length;
+  return { voice: { text: own.join("\n"), before: here || !v.learnt || !v.before.includes(" → ") ? v.before : "", at: new Date(v.at).toISOString(), ...(hidden ? { hidden } : {}), ...(v.learnt?.at === v.at ? { learnt: v.learnt.n } : {}) } };
+};
 class Refused extends Error { constructor(public code: Code, message: string = code) { super(message); } }
 
 /** When the user was told what WeChat announced on December 3, 2026 about automatic replies. Those who had connected it before are told once. */
@@ -801,9 +806,11 @@ export class AppSession {
     if (voice) setChatVoice(chat, to, process.env, this.deps.now()); else setWish(d, chat, to);
     this.done();
   }
+  /** Its own, never shared: what others wrote is shown only where the user pressed for it. */
+  private learner?: ChatLearner;
   /** Learns from one chat how the user writes there: "" begins, then again, use, stop, or drop and an example. */
   private learnVoice(app: Desk["app"], chat: string, what: string): undefined {
-    const d = this.on(app, chat), t = this.target(d, chat), l = learnerOf(this.desk), shown = () => this.done();
+    const d = this.on(app, chat), t = this.target(d, chat), l = this.learner ??= new ChatLearner(this.desk), shown = () => { noteLearning(this.desk, l, chat, this.withPeople ? "mac" : "phone"); this.done(); };
     if (!t && !this.member(d, chat)) throw new Refused("gone");
     const to = { chat, person: t?.scope === "person" ? this.whoIn(d, chat) : undefined };
     if (what === "") {
@@ -1723,7 +1730,7 @@ export class AppSession {
   private chats(d: Desk, tabs: Tabs) {
     const s = this.statusOf(d), v = s.coverage, p = d.plan(), rooms = new Map(this.roomsOf(d).map((r) => [r.target.chat, r])), shut = new Set(shutOf(p).map((t) => t.chat));
     const paused = d.get<Paused | null>("paused"), stopped = new Set(paused?.groups.map((g) => g.chat));
-    const out = new Map<string, object>(), marks = shownMarks(), voices = chatVoices(), learner = learnerOf(this.desk), ends = endings(d, this.deps.now());
+    const out = new Map<string, object>(), marks = shownMarks(), voices = chatVoices(), learning = learningHere(this.desk, this.learner ??= new ChatLearner(this.desk)), ends = endings(d, this.deps.now());
     // Why, and what a message was about, stays on this Mac: a phone gets no more than the outcome.
     const ended = (chat: string, state: string) => { const e = ends.get(chat); return !e || (state !== "covered" && state !== "stuck") ? {} : { ending: this.withPeople ? { ...e, at: iso(e.at) } : { is: e.is, at: iso(e.at) } }; };
     const markOf = (chat: string, person: boolean) => marks?.chats[chat] ?? (person ? marks?.people[this.whoIn(d, chat) ?? ""] : undefined);
@@ -1732,7 +1739,7 @@ export class AppSession {
       const r = rooms.get(chat), followed = "followed" in more, own = markOf(chat, scope === "person");
       const most = this.hourly(d, chat, followed, followed || r?.why === "limit"), why = state === "stuck" ? { reason: r?.why ?? (r?.status === "unread" ? "unread" : "run") } : {};
       const levels = this.levels(scope === "person" ? "person" : "group", followed), manner = mannerOf(d, chat);
-      out.set(chat, { id: chat, name: this.names.get(chat) || name || (d === this.desk ? chat : unnamed(d.app, scope !== "person", this.lang())), app: d.app, ...(d.label ? { account: d.label } : {}), scope: scope === "person" ? "person" : "group", state, ...why, ...(this.withPeople && scope === "person" ? { who: this.whoIn(d, chat) } : {}), trusted: d.trustOf(chat).on, ...(own === undefined ? {} : { mark: own ? "on" : "off" }), ...(marks && isMarked({ chat, person: scope === "person" ? this.whoIn(d, chat) : undefined }) ? { marked: true } : {}), ...voiced(voices[chat]), ...(learner.of(chat) ? { learn: learner.of(chat) } : {}), ...(followed ? {} : { wish: d.get<string | null>("note:" + chat) ?? "" }), level: levels.includes(manner) ? manner : "normal", levels, review: manner === "careful", ...(most ? { limit: { most: most.most ?? 0, ...(most.until === undefined ? {} : { until: clockMinute(most.until) }), ...(followed && d === this.desk ? { free: true } : {}) } } : {}), last: iso(r?.at), session: this.chatSession(d, chat), ...ended(chat, state), ...this.hosted(d, chat, scope !== "person"), ...more });
+      out.set(chat, { id: chat, name: this.names.get(chat) || name || (d === this.desk ? chat : unnamed(d.app, scope !== "person", this.lang())), app: d.app, ...(d.label ? { account: d.label } : {}), scope: scope === "person" ? "person" : "group", state, ...why, ...(this.withPeople && scope === "person" ? { who: this.whoIn(d, chat) } : {}), trusted: d.trustOf(chat).on, ...(own === undefined ? {} : { mark: own ? "on" : "off" }), ...(marks && isMarked({ chat, person: scope === "person" ? this.whoIn(d, chat) : undefined }) ? { marked: true } : {}), ...voiced(voices[chat], this.withPeople), ...(learning(chat) ? { learn: learning(chat) } : {}), ...(followed ? {} : { wish: d.get<string | null>("note:" + chat) ?? "" }), level: levels.includes(manner) ? manner : "normal", levels, review: manner === "careful", ...(most ? { limit: { most: most.most ?? 0, ...(most.until === undefined ? {} : { until: clockMinute(most.until) }), ...(followed && d === this.desk ? { free: true } : {}) } } : {}), last: iso(r?.at), session: this.chatSession(d, chat), ...ended(chat, state), ...this.hosted(d, chat, scope !== "person"), ...more });
     };
     for (const x of v.separate) {
       // One that a session wrote in and waits for, or was handed, is just as taken: on-call stays out of it.
