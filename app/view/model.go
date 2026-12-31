@@ -243,6 +243,9 @@ type Model struct {
 	// letting is the paired Mac that the user is asked about, whether it may see
 	// and do everything here.
 	letting *ui.Signal[pair.Phone]
+	// joined is the Mac just connected from here, until the user is asked whether
+	// it may do everything on this one.
+	joined string
 	// relief is the change of the Mac on call that the user is asked about, and
 	// changing the name of the Mac that it goes to. shifted is when the last one
 	// ended, and cutOff one that somebody else began, seen since.

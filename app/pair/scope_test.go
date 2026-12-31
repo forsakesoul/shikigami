@@ -35,8 +35,8 @@ func TestEverythingTakesAClick(t *testing.T) {
 		if o := laptop.all(t)[0]; o.Scope != 0 || o.Most != Everything || studio.only(t).All() {
 			t.Fatalf("a yes from Lark let it do everything: %+v", o)
 		}
-		// The other way was agreed to in the window here, under the whole text.
-		if p := laptop.only(t); !p.All() || p.Agreed.IsZero() {
+		// Whoever pasted the link did not give away their own Mac by it.
+		if p := laptop.only(t); p.All() || !p.Agreed.IsZero() {
 			t.Errorf("%+v", p)
 		}
 		// It asks, and nothing changes by that.

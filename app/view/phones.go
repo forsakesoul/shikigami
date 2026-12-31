@@ -40,6 +40,7 @@ func (m *Model) Linked() {
 				m.letting.Set(p)
 			}
 		}
+		m.offerBack()
 	})
 }
 
