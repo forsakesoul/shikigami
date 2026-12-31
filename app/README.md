@@ -152,8 +152,9 @@ go tool mygo build -platform android/arm64 -version 0.35.0   # build/android/shi
 adb install -r build/android/shikigami-0.35.0.apk
 ```
 
-Without `android.keystore` the apk is signed with the debug key of that computer. Android updates an app only with one
-of the same key and a higher version, so what people download needs one key for good. `android/arm64` is enough for the
+This apk is signed with the debug key of that computer. `android.sh` signs one for others, with the key that it is
+given in the environment, and `--publish` adds it with its checksum to the newest release of the Mac app. Android updates
+an app only with one of the same key and a higher version, so that key is needed for good. `android/arm64` is enough for the
 phones of the last years; without `/arm64` the apk also has the 32-bit and Intel ones and is about three times as large.
 The app does not update itself.
 

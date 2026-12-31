@@ -1,13 +1,13 @@
-// The policy of privacy, which the apps and the App Store link to. It has to say what the code does: app/pair, app/keep, src/stats.ts and stats/ for the anonymous count.
+// The policy of privacy, which the apps and the App Store link to. It has to say what the code does: app/pair, app/keep, app/phone/island for what shows outside of the phone's app, src/stats.ts and stats/ for the anonymous count.
 const GH = "https://github.com/leeguooooo/shikigami";
 type Policy = { title: string; description: string; home: string; date: string; lead: string; parts: [string, string[]][] };
 
 export const privacyZh: Policy = {
-  title: "隐私政策 · 式神", description: "式神的 iPhone 和 Mac App 会碰到哪些数据、存在哪里、经过谁。", home: "回首页", date: "2026 年 12 月 31 日起生效",
+  title: "隐私政策 · 式神", description: "式神的 iPhone、Android 和 Mac App 会碰到哪些数据、存在哪里、经过谁。", home: "回首页", date: "2026 年 12 月 31 日起生效",
   lead: "式神不用注册账号，你的消息和联系人不经过我们的服务器，开发者也看不到。App 里没有广告，也不跟踪你。式神只收一份匿名统计，用来知道有多少台电脑在用。你看过说明以后才开始，随时能关。这个网站也数访问，同样不知道是谁。",
   parts: [
     ["匿名统计", [
-      "每台电脑每天最多报一次，由式神的命令发出，App 和命令合起来只算一台。iPhone App 不报。",
+      "每台电脑每天最多报一次，由式神的命令发出，App 和命令合起来只算一台。手机 App 不报。",
       "报的内容只有这些：式神和 Mac App 的版本，系统和芯片，界面语言，连了哪几种聊天软件，值班开没开，哪一周装的，是不是本周和本月第一次。",
       "不报的：编号、账号、名字、聊天内容、文件路径、电脑名、出错信息。国家由服务器从网络地址认出来，地址不存。为了防止有人刷数，地址会在服务器内存里留大约一分钟，用来限制次数。",
       "什么时候开始：在 App 里点了「知道了」，或者在你自己的终端里看到说明，再过 24 小时才报第一次。没看到说明就不报。以后要是多报一项，会重新给你看说明，看到之前不报新的那项。",
@@ -18,9 +18,11 @@ export const privacyZh: Policy = {
       "服务器用的是 Cloudflare。它的数据库自带最多 30 天的恢复点，这个关不掉，里面同样只有合计。",
       "代码是公开的：<a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">服务器和字段名单</a>。",
     ]],
-    ["iPhone App", [
+    ["手机 App", [
       "它显示你自己那台 Mac 上的内容：对话的名字和状态、会话发来的请示。除了日报、「等你回」的列表和你跟助手的对话，这些内容不存在手机上，断开就没有了。",
-      "手机上只存连接 Mac 用的密钥、那台 Mac 的名字、你选的语言，还有最近看过的 14 份日报、「等你回」的列表和你跟助手最近的对话。密钥放在 iOS 的钥匙串里，不会同步到别的设备。日报、列表和对话是加密的，解除配对时删掉。",
+      "手机上只存连接 Mac 用的密钥、那台 Mac 的名字、你选的语言，还有最近看过的 14 份日报、「等你回」的列表和你跟助手最近的对话。密钥在 iPhone 上放在钥匙串里，在 Android 上用系统密钥库加密，不会同步到别的设备。日报、列表和对话是加密的，解除配对时删掉。",
+      "Android 如果开着系统备份，可能会把 App 的文件一起备份到你的 Google 账号。里面的密钥、日报、列表和对话都是加密的，能解开它们的密钥只留在手机上。",
+      "离开 App 以后，iPhone 的锁屏和灵动岛、Android 的通知会显示有几件事等你。锁屏和通知里只有件数，没有名字和内容；会话的名字只在按住灵动岛时显示。提醒过哪几件，手机上只记编号。App 没开着时，系统会隔一阵让它连一次你的 Mac 更新件数。这些由手机自己显示，不经过苹果或 Google 的推送服务器。",
       "相机只用来扫配对二维码，画面不保存，也不发出去。点「粘贴链接」时才读剪贴板。",
       "「先看看演示」里全是编的数据，不连接任何东西。",
     ]],
@@ -54,12 +56,12 @@ export const privacyZh: Policy = {
       "你在网站上换语言时，浏览器会记住这个选择（一个 cookie），只用来下次打开同一种语言。",
     ]],
     ["删除数据", [
-      "手机：在「设置」里点「断开配对」，密钥就删掉了。只删 App 不一定会清掉钥匙串，所以请先断开。在 Mac 的「设置 &gt; 设备」里也可以移除这台手机。",
+      "手机：在「设置」里点「断开配对」，密钥就删掉了。在 iPhone 上只删 App 不一定会清掉钥匙串，所以请先断开。在 Mac 的「设置 &gt; 设备」里也可以移除这台手机。",
       "Mac：数据在 <code>~/.shikigami</code> 和 <code>~/.ocs</code>，Slack 和 Telegram 的登录凭据在 <code>~/.config/shikigami</code>。先断开聊天软件，再删掉这三个文件夹，就没有了。",
-      "撤回同意：在 iOS「设置」里可以关掉相机和本地网络权限。",
+      "撤回同意：在 iOS「设置」里可以关掉相机和本地网络权限，在 Android 的应用设置里可以关掉相机和通知权限。",
     ]],
     ["其他", [
-      "如果你在 iOS 里打开了「与 App 开发者共享」，苹果会把崩溃报告给开发者，里面没有你的消息。",
+      "如果你在 iOS 里打开了「与 App 开发者共享」，苹果会把崩溃报告给开发者，里面没有你的消息。Android App 不发崩溃报告。",
       "式神是工作用的工具，不面向儿童。政策有改动会更新这一页，历史版本在 GitHub 上看得到。",
       `有问题请到 <a href="${GH}/issues">GitHub</a> 上提。那里是公开的，别贴聊天内容。`,
     ]],
@@ -67,11 +69,11 @@ export const privacyZh: Policy = {
 };
 
 export const privacyEn: Policy = {
-  title: "Privacy policy · Shikigami", description: "What the Shikigami apps for iPhone and Mac handle, where it is kept, and whom it passes through.", home: "Home", date: "In effect since December 31, 2026",
+  title: "Privacy policy · Shikigami", description: "What the Shikigami apps for iPhone, Android and Mac handle, where it is kept, and whom it passes through.", home: "Home", date: "In effect since December 31, 2026",
   lead: "Shikigami needs no account. Your messages and contacts do not pass through a server of ours, and its developer cannot see them. The apps have no ads and do not track you. All that Shikigami collects is an anonymous count, to know how many computers use it. It starts only after you saw what it says, and you can turn it off at any time. This website counts visits too, without knowing whose.",
   parts: [
     ["The anonymous count", [
-      "Each computer reports once a day at most. Shikigami's command sends it, and the app and the command count as one computer. The iPhone app reports nothing.",
+      "Each computer reports once a day at most. Shikigami's command sends it, and the app and the command count as one computer. The phone app reports nothing.",
       "This is all it says: the versions of Shikigami and the Mac app, system and chip, language, which kinds of chat app are connected, whether on-call is on, the week it was installed in, and whether this is the first time this week and this month.",
       "It does not say: any id, account, name, anything from your chats, file paths, the computer's name, or error messages. The server tells the country from the network address and does not store the address. To keep anybody from inflating the numbers, the address stays in the server's memory for about a minute, to limit how often it may report.",
       "When it starts: 24 hours after you pressed “Got it” in the app or saw the explanation in your own terminal. Until then nothing is sent. If a later version is to report anything more, you see the explanation again first, and the new item is not sent before that.",
@@ -82,9 +84,11 @@ export const privacyEn: Policy = {
       "The server runs on Cloudflare. Its database keeps restore points for up to 30 days, which cannot be turned off. They too hold only the sums.",
       "The code is public: <a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">the server and the list of what may be sent</a>.",
     ]],
-    ["The iPhone app", [
+    ["The phone app", [
       "It shows what is on your own Mac: the names and states of chats, and requests from your sessions. Except for the daily reports, the list of who waits and what you said to the assistant, none of that is stored on the phone, and it is gone once you disconnect.",
-      "The phone keeps only the key that connects it to your Mac, the name of that Mac, the language you chose, the 14 daily reports you looked at last, the last list of who waits for your answer, and your last conversation with the assistant. The key is in the iOS keychain and is not synced to other devices. All of these are encrypted, and deleted when you unpair.",
+      "The phone keeps only the key that connects it to your Mac, the name of that Mac, the language you chose, the 14 daily reports you looked at last, the last list of who waits for your answer, and your last conversation with the assistant. The key is in the keychain on an iPhone and encrypted with the system's keystore on Android, and is not synced to other devices. The reports, the list and the conversation are encrypted, and deleted when you unpair.",
+      "If backup is on in Android, it may copy the app's files to your Google account. The key, the reports, the list and the conversation are encrypted in it, and what decrypts them stays on the phone.",
+      "After you leave the app, the lock screen and the Dynamic Island of an iPhone, or a notification on Android, show how many things wait for you. The lock screen and the notification have the number only, no names and nothing of what it is about; names of sessions show only while you hold the Dynamic Island. To know what it told you of already, the phone keeps ids and nothing else. While the app is closed, the system lets it connect to your Mac now and then to bring the number up to date. The phone itself shows all this, without the push servers of Apple or Google.",
       "The camera is used only to scan the pairing code. Its picture is neither saved nor sent. The clipboard is read only when you tap “Paste link”.",
       "Everything in “Try it with made-up data” is invented, and it connects to nothing.",
     ]],
@@ -118,12 +122,12 @@ export const privacyEn: Policy = {
       "When you change the language of the website, your browser remembers it in a cookie. It only opens the same language next time.",
     ]],
     ["Deleting data", [
-      "Phone: “Unpair” in Settings deletes the key. Deleting only the app may leave it in the keychain, so unpair first. You can also remove the phone on the Mac, in Settings &gt; Devices.",
+      "Phone: “Unpair” in Settings deletes the key. On an iPhone, deleting only the app may leave it in the keychain, so unpair first. You can also remove the phone on the Mac, in Settings &gt; Devices.",
       "Mac: the data is in <code>~/.shikigami</code> and <code>~/.ocs</code>, and the sign-ins for Slack and Telegram are in <code>~/.config/shikigami</code>. Disconnect the chat apps first, then delete these three folders, and it is gone.",
-      "To withdraw a permission, turn off the camera or the local network for Shikigami in iOS Settings.",
+      "To withdraw a permission, turn off the camera or the local network for Shikigami in iOS Settings, or the camera and notifications in the app's settings on Android.",
     ]],
     ["Other", [
-      "If you turned on “Share With App Developers” in iOS, Apple passes crash reports to the developer. They do not contain your messages.",
+      "If you turned on “Share With App Developers” in iOS, Apple passes crash reports to the developer. They do not contain your messages. The Android app sends no crash reports.",
       "Shikigami is a tool for work and is not meant for children. Changes to this policy appear on this page, and earlier versions can be seen on GitHub.",
       `Questions: <a href="${GH}/issues">GitHub</a>. It is public, so please do not post what is in your chats.`,
     ]],
@@ -131,11 +135,11 @@ export const privacyEn: Policy = {
 };
 
 export const privacyJa: Policy = {
-  title: "プライバシーポリシー · 式神", description: "式神の iPhone・Mac アプリが扱うデータ、保存場所、経由するもの。", home: "ホーム", date: "2026 年 12 月 31 日から有効",
+  title: "プライバシーポリシー · 式神", description: "式神の iPhone・Android・Mac アプリが扱うデータ、保存場所、経由するもの。", home: "ホーム", date: "2026 年 12 月 31 日から有効",
   lead: "式神にアカウント登録は要りません。メッセージや連絡先が当方のサーバーを通ることはなく、開発者にも見えません。アプリに広告はなく、あなたを追跡しません。集めるのは、何台で使われているかを知るための匿名の集計だけです。説明を見てから始まり、いつでもオフにできます。このサイトも訪問を数えますが、誰の訪問かは分かりません。",
   parts: [
     ["匿名の集計", [
-      "1 台につき 1 日 1 回まで、式神のコマンドが送ります。アプリとコマンドは合わせて 1 台と数えます。iPhone アプリは何も送りません。",
+      "1 台につき 1 日 1 回まで、式神のコマンドが送ります。アプリとコマンドは合わせて 1 台と数えます。スマホのアプリは何も送りません。",
       "送るのは次の内容だけです：式神と Mac アプリのバージョン、OS とチップ、表示言語、接続しているチャットアプリの種類、当番がオンかどうか、インストールした週、今週と今月で最初かどうか。",
       "送らないもの：番号、アカウント、名前、チャットの内容、ファイルの場所、パソコンの名前、エラーの内容。国はサーバーがネットワークアドレスから判断し、アドレスは保存しません。数の水増しを防ぐため、回数の制限用にアドレスがサーバーのメモリに約 1 分だけ残ります。",
       "始まる時期：アプリで「わかりました」を押すか、自分のターミナルで説明を見てから 24 時間後に、初めて送ります。説明を見るまでは何も送りません。今後送る項目が増えるときは、もう一度説明を表示し、見るまで新しい項目は送りません。",
@@ -146,15 +150,17 @@ export const privacyJa: Policy = {
       "サーバーは Cloudflare で動いています。データベースには最長 30 日の復元ポイントがあり、これは無効にできません。中身は同じく合計だけです。",
       "コードは公開しています：<a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">サーバーと送信項目の一覧</a>。",
     ]],
-    ["iPhone アプリ", [
-      "自分の Mac にある内容を表示します。会話の名前と状態、セッションからの依頼です。日報、「返信待ち」の一覧、アシスタントとの会話を除いて iPhone には保存せず、接続が切れると消えます。",
-      "iPhone に残るのは、Mac につなぐための鍵、その Mac の名前、選んだ言語、最近見た日報 14 件、最後に見た「返信待ち」の一覧、アシスタントとの最近の会話だけです。鍵は iOS のキーチェーンにあり、ほかのデバイスには同期しません。日報、一覧、会話は暗号化し、ペアリングを解除すると削除します。",
+    ["スマホのアプリ", [
+      "自分の Mac にある内容を表示します。会話の名前と状態、セッションからの依頼です。日報、「返信待ち」の一覧、アシスタントとの会話を除いてスマホには保存せず、接続が切れると消えます。",
+      "スマホに残るのは、Mac につなぐための鍵、その Mac の名前、選んだ言語、最近見た日報 14 件、最後に見た「返信待ち」の一覧、アシスタントとの最近の会話だけです。鍵は iPhone ではキーチェーンに置き、Android ではシステムのキーストアで暗号化し、ほかのデバイスには同期しません。日報、一覧、会話は暗号化し、ペアリングを解除すると削除します。",
+      "Android でバックアップをオンにしていると、アプリのファイルが自分の Google アカウントにコピーされることがあります。鍵、日報、一覧、会話は暗号化されたままで、復号に使う鍵はスマホから出ません。",
+      "アプリを離れると、iPhone ではロック画面と Dynamic Island に、Android では通知に、返事を待っている件数が出ます。ロック画面と通知に出るのは件数だけで、名前や内容は出ません。セッションの名前が出るのは、Dynamic Island を長押ししたときだけです。どれを知らせたかは、番号だけをスマホに残します。アプリを閉じている間も、システムがときどき Mac に接続させて件数を更新します。表示はスマホ自身が行い、Apple や Google のプッシュサーバーは通りません。",
       "カメラはペアリングのコードを読み取るときだけ使います。映像は保存も送信もしません。クリップボードは「リンクを貼り付け」を押したときだけ読みます。",
       "デモに出てくるのは架空のデータで、どこにも接続しません。",
     ]],
-    ["iPhone と Mac の間", [
+    ["スマホと Mac の間", [
       "2 台の間は端から端まで暗号化し、できるときは直接つなぎます。できないときは Tailscale の中継サーバーを通ります。中継サーバーに見えるのは双方のネットワークアドレスと通信量で、内容は見えません。<a href=\"https://tailscale.com/privacy-policy\">Tailscale のプライバシーポリシー</a>をご覧ください。",
-      "iPhone は、Mac か自分の Lark で許可したときだけつながります。",
+      "スマホは、Mac か自分の Lark で許可したときだけつながります。",
     ]],
     ["Mac の式神", [
       "メッセージ、下書き、設定は自分の Mac に保存します。メッセージの読み書きには自分の Lark、WeChat、DingTalk、Slack、Telegram、WhatsApp、メールのアカウントを使い、各サービスはそれぞれの規約に従って扱います。",
@@ -182,12 +188,12 @@ export const privacyJa: Policy = {
       "サイトの言語を切り替えると、その選択をブラウザの Cookie に残します。次に同じ言語で開くためだけに使います。",
     ]],
     ["データの削除", [
-      "iPhone：「設定」でペアリングを解除すると鍵を削除します。アプリを消すだけではキーチェーンに残ることがあるので、先に解除してください。Mac の「設定 &gt; デバイス」からこの iPhone を外すこともできます。",
+      "スマホ：「設定」でペアリングを解除すると鍵を削除します。iPhone ではアプリを消すだけだとキーチェーンに残ることがあるので、先に解除してください。Mac の「設定 &gt; デバイス」からこのスマホを外すこともできます。",
       "Mac：データは <code>~/.shikigami</code> と <code>~/.ocs</code> に、Slack と Telegram のログイン情報は <code>~/.config/shikigami</code> にあります。先にチャットアプリの接続を解除し、この 3 つのフォルダを削除すれば残りません。",
-      "許可の取り消し：iOS の「設定」でカメラとローカルネットワークをオフにできます。",
+      "許可の取り消し：iOS の「設定」でカメラとローカルネットワークを、Android のアプリ設定でカメラと通知をオフにできます。",
     ]],
     ["その他", [
-      "iOS で「App デベロッパと共有」をオンにしていると、Apple がクラッシュレポートを開発者に渡します。メッセージは含みません。",
+      "iOS で「App デベロッパと共有」をオンにしていると、Apple がクラッシュレポートを開発者に渡します。メッセージは含みません。Android アプリはクラッシュレポートを送りません。",
       "式神は仕事のための道具で、子ども向けではありません。方針を変えるときはこのページを更新します。以前の版は GitHub で見られます。",
       `お問い合わせは <a href="${GH}/issues">GitHub</a> へ。公開の場所なので、チャットの内容は書かないでください。`,
     ]],
@@ -195,11 +201,11 @@ export const privacyJa: Policy = {
 };
 
 export const privacyEs: Policy = {
-  title: "Política de privacidad · Shikigami", description: "Qué datos manejan las apps de Shikigami para iPhone y Mac, dónde se guardan y por dónde pasan.", home: "Inicio", date: "En vigor desde el 31 de diciembre de 2026",
+  title: "Política de privacidad · Shikigami", description: "Qué datos manejan las apps de Shikigami para iPhone, Android y Mac, dónde se guardan y por dónde pasan.", home: "Inicio", date: "En vigor desde el 31 de diciembre de 2026",
   lead: "Shikigami no necesita ninguna cuenta. Tus mensajes y contactos no pasan por ningún servidor nuestro, y su desarrollador no puede verlos. Las apps no tienen anuncios y no te rastrean. Solo recogemos un recuento anónimo, para saber en cuántos ordenadores se usa. Empieza después de que veas la explicación, y puedes desactivarlo cuando quieras. Esta web también cuenta visitas, sin saber de quién.",
   parts: [
     ["El recuento anónimo", [
-      "Cada ordenador informa como mucho una vez al día. Lo envía el comando de Shikigami, y la app y el comando cuentan como un solo ordenador. La app para iPhone no envía nada.",
+      "Cada ordenador informa como mucho una vez al día. Lo envía el comando de Shikigami, y la app y el comando cuentan como un solo ordenador. La app del teléfono no envía nada.",
       "Solo dice esto: las versiones de Shikigami y de la app para Mac, el sistema y el chip, el idioma, qué tipos de app de chat están conectados, si la guardia está activa, la semana en que se instaló y si es la primera vez en esta semana y en este mes.",
       "No dice: identificadores, cuentas, nombres, nada de tus chats, rutas de archivos, el nombre del ordenador ni mensajes de error. El servidor deduce el país de la dirección de red y no guarda la dirección. Para que nadie infle las cifras, la dirección queda alrededor de un minuto en la memoria del servidor, solo para limitar la frecuencia.",
       "Cuándo empieza: 24 horas después de que pulses «Entendido» en la app o veas la explicación en tu propia terminal. Hasta entonces no se envía nada. Si una versión posterior va a enviar algo más, verás antes la explicación otra vez, y el dato nuevo no se envía hasta entonces.",
@@ -210,9 +216,11 @@ export const privacyEs: Policy = {
       "El servidor funciona en Cloudflare. Su base de datos conserva puntos de restauración de hasta 30 días, que no se pueden desactivar. También contienen solo las sumas.",
       "El código es público: <a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">el servidor y la lista de lo que se puede enviar</a>.",
     ]],
-    ["La app para iPhone", [
+    ["La app del teléfono", [
       "Muestra lo que hay en tu propio Mac: los nombres y estados de los chats y las peticiones de tus sesiones. Salvo los informes diarios, la lista de quién espera y lo que hablaste con el asistente, nada de eso se guarda en el teléfono, y desaparece al desconectar.",
-      "El teléfono guarda solo la clave que lo conecta con tu Mac, el nombre de ese Mac, el idioma elegido, los 14 últimos informes diarios que viste, la última lista de quién espera tu respuesta y tu última conversación con el asistente. La clave está en el llavero de iOS y no se sincroniza con otros dispositivos. Los informes, la lista y la conversación están cifrados y se borran al desvincular.",
+      "El teléfono guarda solo la clave que lo conecta con tu Mac, el nombre de ese Mac, el idioma elegido, los 14 últimos informes diarios que viste, la última lista de quién espera tu respuesta y tu última conversación con el asistente. En un iPhone la clave está en el llavero; en Android va cifrada con el almacén de claves del sistema. No se sincroniza con otros dispositivos. Los informes, la lista y la conversación están cifrados y se borran al desvincular.",
+      "Si tienes activada la copia de seguridad de Android, puede copiar los archivos de la app a tu cuenta de Google. La clave, los informes, la lista y la conversación van cifrados, y lo que los descifra no sale del teléfono.",
+      "Al salir de la app, la pantalla de bloqueo y la Dynamic Island del iPhone, o una notificación en Android, muestran cuántos asuntos te esperan. En la pantalla de bloqueo y en la notificación solo está el número, sin nombres ni contenido; los nombres de las sesiones solo se ven al mantener pulsada la Dynamic Island. Para saber de qué te avisó ya, el teléfono guarda solo identificadores. Con la app cerrada, el sistema la deja conectarse a tu Mac de vez en cuando para actualizar el número. Todo esto lo muestra el propio teléfono, sin pasar por los servidores push de Apple ni de Google.",
       "La cámara se usa solo para escanear el código de vinculación. La imagen no se guarda ni se envía. El portapapeles se lee solo cuando tocas el botón de pegar el enlace.",
       "En la demostración todos los datos son inventados, y no se conecta a nada.",
     ]],
@@ -246,12 +254,12 @@ export const privacyEs: Policy = {
       "Si cambias el idioma de la web, tu navegador lo recuerda en una cookie. Solo sirve para abrir el mismo idioma la próxima vez.",
     ]],
     ["Borrar los datos", [
-      "Teléfono: desvincular en Ajustes borra la clave. Si solo borras la app, puede quedar en el llavero, así que desvincula antes. También puedes quitar el teléfono en el Mac, en Ajustes &gt; Dispositivos.",
+      "Teléfono: desvincular en Ajustes borra la clave. En un iPhone, si solo borras la app, puede quedar en el llavero, así que desvincula antes. También puedes quitar el teléfono en el Mac, en Ajustes &gt; Dispositivos.",
       "Mac: los datos están en <code>~/.shikigami</code> y <code>~/.ocs</code>, y los accesos de Slack y Telegram en <code>~/.config/shikigami</code>. Desconecta antes las apps de chat, borra esas tres carpetas y no queda nada.",
-      "Para retirar un permiso, desactiva la cámara o la red local para Shikigami en los Ajustes de iOS.",
+      "Para retirar un permiso, desactiva la cámara o la red local para Shikigami en los Ajustes de iOS, o la cámara y las notificaciones en los ajustes de la app en Android.",
     ]],
     ["Otros", [
-      "Si activaste en iOS compartir datos con los desarrolladores de apps, Apple entrega los informes de fallos al desarrollador. No contienen tus mensajes.",
+      "Si activaste en iOS compartir datos con los desarrolladores de apps, Apple entrega los informes de fallos al desarrollador. No contienen tus mensajes. La app para Android no envía informes de fallos.",
       "Shikigami es una herramienta de trabajo y no está pensada para niños. Los cambios de esta política aparecen en esta página, y las versiones anteriores se pueden ver en GitHub.",
       `Preguntas: <a href="${GH}/issues">GitHub</a>. Es público, así que no pegues el contenido de tus chats.`,
     ]],
@@ -260,11 +268,11 @@ export const privacyEs: Policy = {
 
 /** In every language of the app. tongues: the links to the others. */
 export const privacyKo: Policy = {
-  title: "개인정보 처리방침 · 시키가미", description: "시키가미의 iPhone 앱과 Mac 앱이 어떤 데이터를 다루고, 어디에 보관하며, 어디를 거치는지.", home: "홈으로", date: "2026년 12월 31일부터 적용",
+  title: "개인정보 처리방침 · 시키가미", description: "시키가미의 iPhone, Android, Mac 앱이 어떤 데이터를 다루고, 어디에 보관하며, 어디를 거치는지.", home: "홈으로", date: "2026년 12월 31일부터 적용",
   lead: "시키가미는 계정이 필요 없습니다. 메시지와 연락처는 저희 서버를 거치지 않으며 개발자는 볼 수 없습니다. 앱에는 광고가 없고 사용자를 추적하지 않습니다. 시키가미가 모으는 것은 몇 대의 컴퓨터에서 쓰이는지 알기 위한 익명 집계뿐입니다. 무엇을 보내는지 보여 준 뒤에만 시작하고, 언제든 끌 수 있습니다. 이 웹사이트도 누구인지 모르는 채로 방문 수를 셉니다.",
   parts: [
     ["익명 집계", [
-      "컴퓨터 한 대가 하루에 최대 한 번 보냅니다. 시키가미 명령이 보내며, 앱과 명령을 합쳐 한 대로 셉니다. iPhone 앱은 아무것도 보내지 않습니다.",
+      "컴퓨터 한 대가 하루에 최대 한 번 보냅니다. 시키가미 명령이 보내며, 앱과 명령을 합쳐 한 대로 셉니다. 휴대폰 앱은 아무것도 보내지 않습니다.",
       "보내는 것은 이것이 전부입니다. 시키가미와 Mac 앱의 버전, 시스템과 칩, 언어, 연결한 채팅 앱의 종류, 당번이 켜져 있는지, 설치한 주, 그리고 이번 주와 이번 달에 처음인지.",
       "보내지 않는 것: 식별 번호, 계정, 이름, 대화 내용, 파일 경로, 컴퓨터 이름, 오류 메시지. 서버는 네트워크 주소로 나라를 판단하고 주소는 저장하지 않습니다. 숫자를 부풀리지 못하도록 보내는 횟수를 제한하는데, 이를 위해 주소가 약 1분 동안 서버의 메모리에 남습니다.",
       "시작하는 때: 앱에서 Got it을 누르거나 직접 쓰는 터미널에서 설명을 본 지 24시간 뒤입니다. 그전에는 아무것도 보내지 않습니다. 나중 버전에서 보내는 항목이 늘면 먼저 설명을 다시 보여 주며, 그전에는 새 항목을 보내지 않습니다.",
@@ -275,9 +283,11 @@ export const privacyKo: Policy = {
       "서버는 Cloudflare에서 돌아갑니다. 데이터베이스는 복원 지점을 최대 30일 동안 보관하며 이 기능은 끌 수 없습니다. 거기에도 합계만 있습니다.",
       "코드는 공개되어 있습니다: <a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">서버와 보낼 수 있는 항목의 목록</a>.",
     ]],
-    ["iPhone 앱", [
+    ["휴대폰 앱", [
       "내 Mac에 있는 내용, 곧 대화의 이름과 상태, 세션이 보낸 요청을 보여 줍니다. 일일 보고서, 답장 대기 목록, 어시스턴트와 나눈 대화를 빼면 휴대폰에 저장하지 않으며, 연결을 끊으면 사라집니다.",
-      "휴대폰에는 Mac에 연결하는 키, 그 Mac의 이름, 고른 언어, 최근에 본 일일 보고서 14개, 마지막으로 본 답장 대기 목록, 어시스턴트와 나눈 최근 대화만 보관합니다. 키는 iOS 키체인에 있고 다른 기기와 동기화되지 않습니다. 보고서, 목록, 대화는 암호화되며 페어링을 해제하면 지워집니다.",
+      "휴대폰에는 Mac에 연결하는 키, 그 Mac의 이름, 고른 언어, 최근에 본 일일 보고서 14개, 마지막으로 본 답장 대기 목록, 어시스턴트와 나눈 최근 대화만 보관합니다. 키는 iPhone에서는 키체인에 있고 Android에서는 시스템 키 저장소로 암호화되며, 다른 기기와 동기화되지 않습니다. 보고서, 목록, 대화는 암호화되며 페어링을 해제하면 지워집니다.",
+      "Android에서 백업을 켜 두었다면 앱의 파일이 내 Google 계정에 복사될 수 있습니다. 키, 보고서, 목록, 대화는 암호화된 상태이며, 이를 푸는 키는 휴대폰 밖으로 나가지 않습니다.",
+      "앱을 벗어나면 iPhone의 잠금 화면과 Dynamic Island, Android의 알림에 나를 기다리는 일이 몇 건인지 표시됩니다. 잠금 화면과 알림에는 건수만 있고 이름이나 내용은 없습니다. 세션 이름은 Dynamic Island를 길게 누를 때만 보입니다. 무엇을 알렸는지는 번호만 휴대폰에 남깁니다. 앱이 닫혀 있을 때도 시스템이 가끔 Mac에 연결하게 해 건수를 새로 고칩니다. 모두 휴대폰이 직접 표시하며 Apple이나 Google의 푸시 서버를 거치지 않습니다.",
       "카메라는 페어링 코드를 찍을 때만 씁니다. 화면은 저장하지도 보내지도 않습니다. 클립보드는 링크 붙여 넣기를 누를 때만 읽습니다.",
       "지어낸 데이터로 둘러보는 화면은 모두 가짜이며 어디에도 연결하지 않습니다.",
     ]],
@@ -311,12 +321,12 @@ export const privacyKo: Policy = {
       "웹사이트의 언어를 바꾸면 브라우저가 쿠키로 기억합니다. 다음에 같은 언어로 여는 데만 씁니다.",
     ]],
     ["데이터 삭제", [
-      "휴대폰: Settings에서 페어링을 해제하면 키가 지워집니다. 앱만 지우면 키가 키체인에 남을 수 있으니 먼저 해제하세요. Mac의 Settings &gt; Devices에서도 이 휴대폰을 없앨 수 있습니다.",
+      "휴대폰: Settings에서 페어링을 해제하면 키가 지워집니다. iPhone에서는 앱만 지우면 키가 키체인에 남을 수 있으니 먼저 해제하세요. Mac의 Settings &gt; Devices에서도 이 휴대폰을 없앨 수 있습니다.",
       "Mac: 데이터는 <code>~/.shikigami</code>와 <code>~/.ocs</code>에, Slack과 Telegram의 로그인 정보는 <code>~/.config/shikigami</code>에 있습니다. 먼저 채팅 앱의 연결을 해제한 다음 이 세 폴더를 지우면 모두 사라집니다.",
-      "권한을 거두려면 iOS 설정에서 시키가미의 카메라나 로컬 네트워크 권한을 끕니다.",
+      "권한을 거두려면 iOS 설정에서 시키가미의 카메라나 로컬 네트워크 권한을 끄고, Android에서는 앱 설정에서 카메라와 알림 권한을 끕니다.",
     ]],
     ["기타", [
-      "iOS에서 앱 개발자와 공유를 켜 두었다면 Apple이 충돌 보고서를 개발자에게 전달합니다. 메시지는 들어 있지 않습니다.",
+      "iOS에서 앱 개발자와 공유를 켜 두었다면 Apple이 충돌 보고서를 개발자에게 전달합니다. 메시지는 들어 있지 않습니다. Android 앱은 오류 보고서를 보내지 않습니다.",
       "시키가미는 업무용 도구이며 어린이를 대상으로 하지 않습니다. 이 방침이 바뀌면 이 페이지를 고치며, 이전 버전은 GitHub에서 볼 수 있습니다.",
       `문의는 <a href="${GH}/issues">GitHub</a>에 남겨 주세요. 공개된 곳이니 대화 내용은 붙이지 마세요.`,
     ]],
