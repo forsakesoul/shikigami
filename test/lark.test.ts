@@ -665,10 +665,10 @@ const handOver = (env: NodeJS.ProcessEnv, owner: string) => updateState(env, (s)
   s.watches.push({ ...s.watches[0]!, id: "om_whole00001", owner, sole: { at: 1_000_000, seen: 1_000_000, name: "Kim" } });
 });
 
-test("reactions: in a chat handed over as a whole only its session is told, and only while it is there", async () => {
-  for (const away of ["another holds it", "gone", "missed once"]) {
+test("reactions: the session that has the whole chat is told of them only while it is there", async () => {
+  for (const away of ["gone", "missed once"]) {
     const { env, fake, woken, deps } = watching();
-    handOver(env, away === "another holds it" ? NEXT : OWNER);
+    handOver(env, OWNER);
     updateState(env, (s) => {
       const sole = s.watches[1]!.sole!;
       if (away === "gone") sole.gone = 1_000_000;
@@ -678,7 +678,7 @@ test("reactions: in a chat handed over as a whole only its session is told, and 
     await pollOnce(deps);
     expect(woken).toHaveLength(0);
     expect(readState(env).watches[0]!.reactions!.seen).toEqual([]);
-    updateState(env, (s) => { const w = s.watches[1]!; w.owner = OWNER; delete w.sole!.gone; delete w.sole!.misses; });
+    updateState(env, (s) => { const w = s.watches[1]!; delete w.sole!.gone; delete w.sole!.misses; });
     await pollOnce(deps);
     await pollOnce(deps);
     expect(woken.map((w) => w.owner)).toEqual([OWNER]);

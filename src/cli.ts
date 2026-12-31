@@ -23,7 +23,7 @@ import { cmdReport, reportMessages, reportNotice } from "./report.ts";
 import { REPORT_COMMAND, reportLater, settle } from "./report-out.ts";
 import { selfCommand } from "./idle.ts";
 import { bringApp, cmdApp, offerApp } from "./mac-app.ts";
-import { cmdRecommend } from "./recommended.ts";
+import { ASK_COMMAND, askPrograms, cmdRecommend } from "./recommended.ts";
 import { spawnDetached } from "./detach.ts";
 import { cmdSessions } from "./sessions/index.ts";
 import { cmdPutAway, keep, PUT_AWAY_COMMAND } from "./sessions/put-away.ts";
@@ -57,6 +57,7 @@ async function main() {
   if (cmd === UPDATE_CHECK_COMMAND) { await updateCheck(version); await keepTools(); return; }
   if (cmd === REPORT_COMMAND) { process.umask(0o077); return settle(); }
   if (cmd === STATS_COMMAND) { await sendDaily(); return; }
+  if (cmd === ASK_COMMAND) return console.log(JSON.stringify(askPrograms()));
   if (cmd === PUT_AWAY_COMMAND) { process.umask(0o077); return keep(); }
   if (cmd === "upgrade") {
     if (args.some((a) => a === "--help" || a === "-h")) { console.log(upgradeHelp()); return; } // asking must not install

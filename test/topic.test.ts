@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { larkMessages } from "../src/platforms/lark/i18n.ts";
 import { refused, handoffMessages } from "../src/platforms/lark/handoff.ts";
 import type { LarkMessage, LarkRun } from "../src/platforms/lark/chat.ts";
-import { pass, passMessages } from "../src/platforms/lark/pass.ts";
+import { LARK_CHAT } from "../src/platforms/lark/chat.ts";
+import { pass, passMessages } from "../src/platforms/pass.ts";
 import { lastTyped, pickTopic, projectName, withDoing, withReaders, type Room } from "../src/platforms/lark/topic.ts";
 import { noteReader, pollOnce, readState, registerWatch, updateState, type Delivered, type PollDeps } from "../src/wake.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -33,7 +34,7 @@ function world(rooms = ROOMS, topics = true) {
     /** The listing leaves out what came before now. */
     forget: () => { seen = chat.length; },
     reads: (owner: string) => updateState(env, (s) => noteReader(s, CHAT, owner, clock)),
-    pass: (id: string, from: string, to: string) => pass(id, to, undefined, { env, run, self: ME, me: [from], live: async () => new Map(rooms.map((r) => [r.owner, r.owner])), deliver: async (owner, text) => { woken.push({ owner, text }); return 0; },
+    pass: (id: string, from: string, to: string) => pass(id, to, undefined, { env, run, P: LARK_CHAT, read: (chat) => "shikigami lark party read " + chat, self: [ME], me: [from], live: async () => new Map(rooms.map((r) => [r.owner, r.owner])), deliver: async (owner, text) => { woken.push({ owner, text }); return 0; },
       follows: () => undefined, forget: () => () => {}, stopped: () => false, say: () => {}, T: passMessages("en") }),
     types: (id: string, content: string) => put(ME, id, content), says: (id: string, content: string, to?: string) => put(MIA, id, content, to),
     sends: (owner: string, id: string, content: string, to?: string) => { put(ME, id, content, to); registerWatch({ id, chat: CHAT, as: "user", owner, ttlMs: 24 * HOUR, chatWide: false, sent: true, position: chat.length }, env, clock); },

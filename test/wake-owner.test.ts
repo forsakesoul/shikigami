@@ -6,7 +6,8 @@ import { orphaned, tellOrphans } from "../src/platforms/lark/orphans.ts";
 import { readSpawned } from "../src/wake-cli.ts";
 import { larkMessages } from "../src/platforms/lark/i18n.ts";
 import { moveChat, refused, release, handoffMessages, targetOf } from "../src/platforms/lark/handoff.ts";
-import { pass, passMessages, type PassDeps } from "../src/platforms/lark/pass.ts";
+import { LARK_CHAT } from "../src/platforms/lark/chat.ts";
+import { pass, passMessages, type PassDeps } from "../src/platforms/pass.ts";
 import { partyNoteText } from "../src/platforms/lark/party/cli.ts";
 import { endSend, forgetAnswer, handParty, joinParty, leaveParty, moveGroup, party, pollParty, setAcks } from "../src/platforms/lark/party/party.ts";
 import { control, publish, reserveReply } from "../src/platforms/lark/routing.ts";
@@ -63,9 +64,9 @@ function world(mode: "group" | "p2p" = "group") {
       await pollParty({ env, run, now, log, text: partyNoteText("en"), selfUser: ME, selfBot: ids.bot, settleMs: 8_000, digestMs: 180_000, deliver, roster,
         toSender: senderWaker({ env, run, now, log, deliver, ids, text }, "en") });
     },
-    pass: (id: string, to: string, me: string[] = [GROUP], note?: string) => pass(id, to, note, { env, run, self: ME, me, live: roster, deliver, say: () => {}, T: passMessages("en"), ...PARTY,
+    pass: (id: string, to: string, me: string[] = [GROUP], note?: string) => pass(id, to, note, { env, run, P: LARK_CHAT, read: (chat) => "shikigami lark party read " + chat, self: [ME], me, live: roster, deliver, say: () => {}, T: passMessages("en"), ...PARTY,
       stopped: (c, m) => refused(readState(env), c, me, handoffMessages("en"), m) !== undefined }),
-    refused: (who: string, id: string) => refused(readState(env), CHAT, [who], handoffMessages("en"), id, clock),
+    refused: (who: string, id: string) => refused(readState(env), CHAT, [who], handoffMessages("en"), id, false, clock),
   };
 }
 
@@ -566,10 +567,10 @@ test("pass: a receiver that is not there, or does not get it, changes nothing", 
   w.codes([1]);
   await expect(w.pass("om_msg1", SENDER)).rejects.toThrow("still yours");
   expect(w.refused(GROUP, "om_msg1")).toBeUndefined();
-  expect(readState(w.env)).toEqual({ ...before, senders: {} });
+  expect(readState(w.env)).toEqual({ ...before, senders: {}, things: {} });
   // Stored, but the session closed a moment ago.
   const real = w.run;
-  await expect(pass("om_msg1", SENDER, undefined, { env: w.env, run: real, self: ME, me: [GROUP], live: w.roster, stopped: () => false, say: () => {}, T: passMessages("en"), ...PARTY,
+  await expect(pass("om_msg1", SENDER, undefined, { env: w.env, run: real, P: LARK_CHAT, read: (chat) => "shikigami lark party read " + chat, self: [ME], me: [GROUP], live: w.roster, stopped: () => false, say: () => {}, T: passMessages("en"), ...PARTY,
     deliver: async (owner) => { noteWake(w.env, owner, "parked", Date.now()); return 0; } })).rejects.toThrow("still yours");
   expect(w.refused(GROUP, "om_msg1")).toBeUndefined();
 });
@@ -580,7 +581,7 @@ test("pass: also out of a direct chat that belongs to one session, which keeps t
   moveChat(w.env, { chat: CHAT, name: "owen", latest: { id: "om_msg1", position: 1, thread: null } }, GROUP, handParty, undefined, Date.now());
   await w.pass("om_msg1", SENDER);
   expect(refused(readState(w.env), CHAT, [SENDER], handoffMessages("en"), "om_msg1")).toBeUndefined();
-  expect(refused(readState(w.env), CHAT, [SENDER], handoffMessages("en"))).toContain(GROUP);
+  expect(refused(readState(w.env), CHAT, [SENDER], handoffMessages("en"), undefined, true)).toContain(GROUP);
   expect(refused(readState(w.env), CHAT, [GROUP], handoffMessages("en"), "om_msg1")).toContain("passed to " + SENDER);
   expect(await targetOf(readState(w.env), ["--message-id", "om_msg1"], w.run)).toMatchObject({ chat: CHAT });
 });

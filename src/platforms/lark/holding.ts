@@ -25,7 +25,7 @@ export function holds(text: string): boolean {
   const kinds = kindsOf(text);
   return !kinds.includes("more") && (kinds.includes("later") || (kinds.includes("heard") && !kinds.includes("nod")));
 }
-function kindsOf(text: string) {
+export function kindsOf(text: string): ("later" | "heard" | "nod" | "more")[] {
   const parts = text.replace(/して、/g, "して").replace(/<at\b[^>]*>[^<]*<\/at>/g, " ").replace(/@[^\s,，:：]+/g, " ").replace(/\[[^\[\]\s]{1,20}\]/g, " ").replace(/[\p{Extended_Pictographic}\u{FE0F}\u{1F3FB}-\u{1F3FF}]/gu, " ")
     .split(/[\n，,。.！!、；;…]+/).flatMap((x) => (/\p{Script=Han}/u.test(x) ? x.split(/\s+/) : [x.trim().replace(/\s+/g, " ")])).filter((x) => x !== "");
   return parts.map((x) => (LATER.test(x) || LATER_LATIN.test(x) ? "later" : HEARD.test(x) ? "heard" : NOD.test(x) ? "nod" : "more"));

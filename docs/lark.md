@@ -122,7 +122,8 @@ something you typed and the third step found nobody, or it quotes nothing and an
 - **Whose message it is** in the settings of the app says what becomes of the answer: the message goes there, its session is only told, or
   nothing is asked. As long as you have not chosen, its session is only told.
 
-A direct chat that was [handed over](#hand-a-direct-chat-to-another-session) belongs to its session with everything in it.
+In a direct chat, a message that quotes nothing goes to the session whose question there is the only open one, if the last word before it was a session's. That comes after the third step.
+A direct chat that was [handed over](#hand-a-direct-chat-to-another-session) belongs to its session, except for the [matters of other sessions](handoff.md#several-matters-in-one-chat).
 A group that no watch and no party follows any more is not read, so an answer there wakes nobody. For direct chats see below.
 A pause, the wait while you are writing yourself, and `party acks skip` apply to the sending session too.
 
@@ -134,7 +135,7 @@ For the third step `state.json` keeps for a day which session read a chat that i
 read on this Mac from the end of its transcript, with secrets cut out. Of Claude Code's history only the times and session ids in `history.jsonl` are used, not what you typed. Groups do not have it yet.
 
 For this, `state.json` keeps the message ID, the session's address, the chat ID and the time of each message sent with
-`lark send`, `lark reply` or `party send`, for seven days. It does not keep the text.
+`lark send`, `lark reply` or `party send`, for seven days. Of the text it keeps only an open question, at most 200 characters, and the first words as a title where the session has none. Both go when the [matter](handoff.md#several-matters-in-one-chat) is put away.
 
 ### The session that waits is closed
 
@@ -176,6 +177,7 @@ gets the text, what it quotes, up to three messages before it and two after it, 
 - The receiver has to be running. If it is not, or if the message surely was not delivered, nothing changes and the first session
   still has to answer. If it is uncertain whether it was seen, the message counts as passed, and the command says so.
 - It is refused for your own messages and for a message that on-call is answering.
+- WeChat, DingTalk, Slack, Telegram and WhatsApp have it too: `shikigami telegram pass <message> --to <address>`.
 - To give away a whole direct chat, use `handoff`. For a group, see [Transferring a group](party.md#transferring-a-group).
 
 ## Take a message back
@@ -192,13 +194,13 @@ gets the text, what it quotes, up to three messages before it and two after it, 
 `shikigami lark handoff <open_id|oc_chat> --to <address> | --spawn [--brief <file>]` moves a whole one-to-one chat to one session.
 The guide is in [handoff.md](handoff.md) ([简体中文](handoff.zh-CN.md)). How it is recorded:
 
-- The owner stays where it always was, on the watches in `state.json`. All watches of the chat, a party binding and open
+- The owner stays where it always was, on the watches in `state.json`. The watches and matters of the session before, a party binding and open
   `--ask` questions change owner in one write, and one watch is marked `sole`. The cursor is not touched, so a message that
   nobody was woken for yet goes to the new session. The poller looks up the owner under the same lock right before each wake.
 - The brief is sent after that write. If `ocs dm` surely failed (exit 1, or it never started), everything goes back in one
   write. An uncertain result counts as handed over, as for every wake, and the command says so.
-- While a chat has a `sole` watch, `send`, `reply`, `watch`, `unwatch`, `party send`, `party react` and `party join` of another session exit
-  with 4 and change nothing. `lark cover` stops. On-call leaves the chat alone, as it does for every watched chat.
+- While a chat has a `sole` watch, `handoff`, `watch`, `unwatch <oc_chat>` and `party join` of another session fail
+  and change nothing. `send` and `reply` go out, as a matter of that session. `lark cover` stops. On-call leaves the chat alone, as it does for every watched chat.
 - While its session is not running, a `sole` watch has no effect. The rule for groups applies: two looks in a row that miss it, and an
   unreadable roster says nothing. What came meanwhile is kept by ID in the watch. On-call takes it if it covers the chat, else the
   session that handed the chat over is told. The session gets the chat back when it is running again.

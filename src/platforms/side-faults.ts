@@ -8,6 +8,7 @@ import { liveAddresses, spawnerOf, whoAmI } from "../wake-cli.ts";
 import { readState, updateState, type WakeState } from "../wake.ts";
 import { DINGTALK_CHAT } from "./dingtalk/chat.ts";
 import { endWhole, handed } from "./lark/absent-holder.ts";
+import { dropThings } from "../things.ts";
 import { permitted } from "./lark/oncall-policy.ts";
 import { asks, TROUBLE } from "./urgent.ts";
 import { clear, tell } from "./lark/notify.ts";
@@ -56,6 +57,7 @@ export const stopWaiting = (app: Side, chat: string, env: NodeJS.ProcessEnv = pr
     const n = s.watches.length, whole = handed(s).find((w) => w.chat === chat);
     // Its session hears that the chat is the user's again.
     if (whole !== undefined) endWhole(s, whole);
+    dropThings(s, chat);
     s.watches = s.watches.filter((w) => w.chat !== chat); return s.watches.length < n; });
 
 /** The session that had a whole chat is closed, and so is the one that gave it the chat. */
