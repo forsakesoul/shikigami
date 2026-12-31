@@ -14,9 +14,10 @@ import type { LarkMessage } from "../src/platforms/lark/chat.ts";
 import { decide, type About, type Ask } from "../src/platforms/lark/oncall-ask.ts";
 import { AppSession, type Deps } from "../src/platforms/lark/oncall-app.ts";
 import { NotSent } from "../src/platforms/lark/oncall-api.ts";
-import { decidesBeside, settings, still, wishes } from "../src/platforms/lark/oncall-delegate.ts";
+import { settings, still, wishes } from "../src/platforms/lark/oncall-delegate.ts";
 import { begin } from "../src/platforms/lark/oncall-deputy.ts";
 import { heard } from "../src/platforms/lark/go-ahead.ts";
+import { spokenOf } from "../src/platforms/index.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
@@ -297,7 +298,7 @@ for (const app of APPS) test(app + ": a yes that they give by themselves counts 
 });
 
 for (const app of APPS) test(app + ": a wake about their direct chat says that they decide, and nobody else's does", async () => {
-  const root = tempDir("dep-root-"), env = { SHIKIGAMI_HOME: root }, made = MAKE[app], line = (chat: string, told: string[] = []) => decidesBeside(env, app, chat, told, "en");
+  const root = tempDir("dep-root-"), env = { SHIKIGAMI_HOME: root }, made = MAKE[app], say = (await spokenOf(app, env))!, line = (chat: string, told: string[] = []) => say("", told, "en", chat);
   expect(line("chat-nora1").lines).toEqual([]);
   start(app); await suggest("--all", "Nora Ellis"); agree();
   const kept = new (made().constructor as new (api: unknown, dir: string) => SideDesk)(side.api, join(root, "oncall", app));

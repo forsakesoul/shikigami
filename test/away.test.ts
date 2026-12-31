@@ -196,7 +196,7 @@ test("a woken session hears of those the message names in any app, once, and not
   expect(first.lines).toEqual(["林知夏 · 休假到 1月5日"]);
   expect([say("lark", "这个问下林知夏？", first.tells).lines, say("lark", "接口好了吗").lines, say("lark", "我是林知夏", [], [LIN]).lines]).toEqual([[], [], []]);
   setLeave(desk, "slack:U0ZHOU0001", "周岚", { from: "2026-12-28", to: "2027-01-05" }, "看病", NOW);
-  const slack = (await spokenOf("slack", env()))!("周岚在吗", [], "zh");
+  const slack = (await spokenOf("slack", env()))!("周岚在吗", [], "zh", "");
   expect(slack.lines).toEqual(["周岚 · 休假到 1月5日"]); // never the reason
 });
 
