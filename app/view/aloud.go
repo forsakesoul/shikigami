@@ -73,12 +73,15 @@ const (
 	aloudFetching = "fetching"
 	aloudHears    = "hears"
 	aloudReads    = "reads"
+	aloudNods     = "nods"  // says that it is looking, since the answer takes a while
 	aloudFixes    = "fixes" // the user corrects what was heard
 )
 
 // aloudPause is how long a silence ends a sentence, and aloudIdle one after
 // which nobody seems to be there.
-var aloudPause, aloudIdle = 1600 * time.Millisecond, 2 * time.Minute
+// aloudNod is how long an answer may take without a word about it, and aloudAgain
+// how soon there is no other such word.
+var aloudPause, aloudIdle, aloudNod, aloudAgain = 1600 * time.Millisecond, 2 * time.Minute, 1500 * time.Millisecond, 10 * time.Second
 
 type aloud struct {
 	at, why *ui.Signal[string]
@@ -95,7 +98,13 @@ type aloud struct {
 	cut             bool   // the user began to speak while it was read
 	draft           string // what the user had written before
 	pause, idle     *time.Timer
+	slow            *time.Timer // the last sentence has no answer yet
+	nods            int
+	nodded          time.Time
 }
+
+// speaks tells whether the phone is saying something.
+func (a *aloud) speaks() bool { return a.at.Peek() == aloudReads || a.at.Peek() == aloudNods }
 
 func newAloud() aloud {
 	return aloud{at: ui.NewSignal(""), why: ui.NewSignal(""), how: ui.NewSignalFunc(Hearing{}, nil), unread: ui.NewSignalFunc([]string(nil), nil), voice: ui.NewSignal(""), apple: ui.NewSignal(false)}
@@ -229,15 +238,15 @@ func (m *Model) hears(x Heard) {
 		m.quietAloud(x.Over, x.Over == "net")
 		return
 	case x.Said != 0:
-		if x.Said == a.said && a.at.Peek() == aloudReads {
+		if x.Said == a.said && a.speaks() {
 			m.readOn()
 		}
 		return
-	case x.Turn != a.turn || a.at.Peek() != aloudHears && a.at.Peek() != aloudReads:
+	case x.Turn != a.turn || a.at.Peek() != aloudHears && !a.speaks():
 		return
 	}
 	text := strings.TrimSpace(x.Text)
-	if a.at.Peek() == aloudReads {
+	if a.speaks() {
 		if echoes(text, a.reading) {
 			return
 		}
@@ -286,7 +295,35 @@ func (m *Model) sayAloud() {
 
 // awaits has the answer to a sentence read once it is there.
 func (m *Model) awaits(id string) {
-	m.aloud.unread.Update(func(l []string) []string { return append(slices.Clone(l), id) })
+	a := &m.aloud
+	a.unread.Update(func(l []string) []string { return append(slices.Clone(l), id) })
+	if a.slow != nil {
+		a.slow.Stop()
+	}
+	run := a.run
+	a.slow = time.AfterFunc(aloudNod, func() {
+		m.post(func() {
+			if a.run == run {
+				m.nod(id)
+			}
+		})
+	})
+}
+
+// nod says that it is looking, once for a sentence and never over the user. It
+// says so only of what has got to the Mac: with that out of reach it is not.
+func (m *Model) nod(id string) {
+	a, words, x := &m.aloud, m.T.Assist.Aloud.Nods, m.snap.Peek().Talk
+	if x == nil || a.at.Peek() != aloudHears || m.saying.Peek() != "" || !slices.Contains(a.unread.Peek(), id) || time.Since(a.nodded) < aloudAgain {
+		return
+	}
+	if e := find(x.Entries, func(e desk.Spoken) bool { return e.ID == id }); e.State != "asked" && e.State != "working" {
+		return
+	}
+	a.reading, a.nodded = words[a.nods%len(words)], time.Now()
+	a.nods++
+	a.at.Set(aloudNods)
+	m.Ear.Say(m.speech(a.reading))
 }
 
 func (m *Model) fresh() {
@@ -331,7 +368,7 @@ func (m *Model) readNext() {
 
 // fixAloud stops listening, for the user to correct what was heard.
 func (m *Model) fixAloud() {
-	if at := m.aloud.at.Peek(); at != aloudHears && at != aloudReads {
+	if at := m.aloud.at.Peek(); at != aloudHears && !m.aloud.speaks() {
 		return
 	}
 	m.aloud.run++
@@ -348,7 +385,7 @@ func (m *Model) quietAloud(why string, tell bool) {
 		return
 	}
 	a.run++
-	for _, t := range []*time.Timer{a.pause, a.idle} {
+	for _, t := range []*time.Timer{a.pause, a.idle, a.slow} {
 		if t != nil {
 			t.Stop()
 		}
@@ -686,6 +723,8 @@ func (m *Model) aloudBar() {
 			line(toneQuiet, nil, t.Opening, nil)
 		case aloudFetching:
 			line(toneQuiet, nil, t.Fetching, nil)
+		case aloudNods:
+			line(toneAccent, icons.Volume, t.Waiting, nil)
 		case aloudReads:
 			line(toneAccent, icons.Volume, t.Reading, nil)
 		case aloudFixes:

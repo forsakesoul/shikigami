@@ -119,6 +119,83 @@ func TestInterrupt(t *testing.T) {
 	}
 }
 
+// An answer that takes a while gets one word about it, which gives way to the answer and to the user.
+func TestNod(t *testing.T) {
+	was, again := aloudNod, aloudAgain
+	aloudNod, aloudAgain = 40*time.Millisecond, 0
+	t.Cleanup(func() { aloudNod, aloudAgain = was, again })
+	b, e := talking(t, "zh-Hans", "phone")
+	w := b.m.T.Assist.Aloud
+	// asks has a sentence that the Mac is at.
+	asks := func(id, state string) {
+		s := b.m.snap.Peek()
+		s.Talk = &desk.Assist{Aloud: true, Entries: append(slices.Clone(s.Talk.Entries), desk.Spoken{ID: id, Said: id, State: state, At: time.Now()})}
+		b.m.snap.Set(s)
+		b.m.awaits(id)
+		b.settleFor(70 * time.Millisecond)
+	}
+	answers := func(id string) {
+		s := b.m.snap.Peek()
+		l := slices.Clone(s.Talk.Entries)
+		i := slices.IndexFunc(l, func(x desk.Spoken) bool { return x.ID == id })
+		l[i].State, l[i].Parts = "done", []desk.Outcome{{Kind: "already", Act: "pause"}}
+		s.Talk = &desk.Assist{Aloud: true, Entries: l}
+		b.m.snap.Set(s)
+		b.settle()
+	}
+	b.click(w.Start)
+	asks("a", "working")
+	if len(e.read) != 1 || e.read[0].Text != w.Nods[0] || b.stage() != aloudNods {
+		t.Fatalf("%+v %s", e.read, b.stage())
+	}
+	b.has(w.Waiting)
+	b.settleFor(90 * time.Millisecond)
+	if len(e.read) != 1 {
+		t.Fatal("said it twice")
+	}
+	// The answer waits for the end of the word, and is read then.
+	answers("a")
+	if len(e.read) != 1 {
+		t.Fatal("spoke over itself")
+	}
+	e.told(Heard{Said: e.read[0].N})
+	b.settle()
+	if len(e.read) != 2 || b.stage() != aloudReads {
+		t.Fatalf("%+v", e.read)
+	}
+	e.told(Heard{Said: e.read[1].N})
+	b.settle()
+	// Another word the next time, and it stops as soon as the user talks.
+	asks("b", "asked")
+	if e.read[2].Text != w.Nods[1] {
+		t.Error(e.read[2].Text)
+	}
+	aloudPause = time.Hour
+	b.hearing(e, "接管了谁")
+	if e.hushed != 1 || b.stage() != aloudHears {
+		t.Fatal("went on over the user", e.hushed, b.stage())
+	}
+	// Not while the user speaks, not for what is answered, and not for what never got there.
+	asks("c", "working")
+	b.m.saying.Set("")
+	asks("d", "done")
+	n := len(e.read)
+	for i, x := range e.read {
+		if i > 2 && slices.Contains(w.Nods, x.Text) {
+			t.Error("said while the user spoke, or after the answer", x.Text)
+		}
+	}
+	e.told(Heard{Said: e.read[n-1].N})
+	b.settle()
+	b.m.awaits("nowhere")
+	b.settleFor(70 * time.Millisecond)
+	if len(e.read) != n {
+		t.Error("looks at what is not there")
+	}
+	b.click(w.End)
+	b.settleFor(70 * time.Millisecond)
+}
+
 // A name is easily heard wrong: whoever is answered from then on is tapped.
 func TestSpokenCover(t *testing.T) {
 	b, e := talking(t, "zh-Hans", "phone")
