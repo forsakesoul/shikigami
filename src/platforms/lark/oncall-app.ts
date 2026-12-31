@@ -92,6 +92,7 @@ import { BESIDE, today } from "./free.ts";
 import { agenda } from "./agenda.ts";
 import { larkSetup } from "./lark-setup.ts";
 import { saysUnreached, unreached } from "./login.ts";
+import { larkLogin } from "./scopes.ts";
 import { isMarked, opening, without } from "../../mark.ts";
 import { chatVoices, fitsVoice, setChatVoice, type ChatVoice } from "../../chat-voice.ts";
 import { ChatLearner, learningHere, noteLearning } from "./chat-learn.ts";
@@ -1724,8 +1725,7 @@ export class AppSession {
   }
   /** In a tab of Rex, else in Terminal, which every Mac has (#233). */
   private async signIn(): Promise<string | null> {
-    const login = ["lark-cli", "auth", "login", "--recommend", "--scope", "im:message.send_as_user"];
-    return this.inTab("lark-login.command", login);
+    return this.inTab("lark-login.command", ["lark-cli", ...larkLogin("login")]);
   }
   private async inTab(file: string, command: string[], dir?: string): Promise<string | null> {
     if (this.deps.hasRex() && (await this.deps.run("rex", "run", "--focus=true", "--interactive", ...(dir ? ["--cwd", dir] : []), "--", ...command)) !== null) {

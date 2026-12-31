@@ -22,7 +22,7 @@ If the command is missing, install it. On macOS or Linux: `curl -fsSL https://sh
 On a Mac this also installs and opens the Mac app, where the user goes on. `SHIKIGAMI_INSTALL_APP=0` leaves it out; use it if they want no app.
 If a command says that there is a Mac app, pass that on to the user once. After a yes run `shikigami app install`, after a no `shikigami app no`. Without a no, the app is installed and opened the first time on-call is switched on; tell the user when that happened.
 It needs [ocs](https://github.com/leeguooooo/open-cross-session) to wake sessions, and for Lark only
-[lark-cli](https://github.com/larksuite/cli) signed in as the user (`lark-cli auth login`, which the user completes). Chinese messages
+[lark-cli](https://github.com/larksuite/cli) signed in as the user (`shikigami lark login`, which the user completes). Chinese messages
 also need [stop-slop](https://github.com/leeguooooo/stop-slop-zh).
 
 With stop-slop 1.28+, Chinese Lark wakes and draft jobs automatically get a short writing hint before drafting. Read it alongside the conversation. For a slow task, acknowledge once. A confirmation of scope usually means continuing the work in silence. A new question, risk or need for the other person's help changes that. Never treat this hint as approval or as a reason to abandon work. A second message in the same turn has no new wake. Reconsider whether it adds anything before sending.
