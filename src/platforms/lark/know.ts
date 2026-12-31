@@ -231,7 +231,7 @@ export function stop(desk: Desk): void {
 export function forget(desk: Desk): void {
   stop(desk);
   stopGroupStudy(desk); forgetLines(desk.db);
-  desk.db.run("delete from local where k glob 'talk-wechat~*' or k glob 'fact:*' or k glob 'learned:*' or k glob 'trait:*' or k glob 'person:*' or k glob 'apart:*' or k glob 'pron:*' or k glob 'contact:*' or k glob 'own:*' or k glob 'impress:*' or k glob 'impress-gone:*' or k glob 'gist:*' or k glob 'met:*' or k glob 'heard:*' or k glob 'sweep:*' or k in ('circles','unlinked','left','heirless','heard-no','heard-gone','no-names','talk'," + APPS.map((a) => "'talk-" + a + "',").join("") + "'know','projects','tidy','book','cards','past','friends','sweep','doubts-no') or k glob 'groups-*'");
+  desk.db.run("delete from local where k glob 'talk-wechat~*' or k glob 'fact:*' or k glob 'learned:*' or k glob 'trait:*' or k glob 'person:*' or k glob 'apart:*' or k glob 'pron:*' or k glob 'contact:*' or k glob 'own:*' or k glob 'impress:*' or k glob 'impress-gone:*' or k glob 'gist:*' or k glob 'met:*' or k glob 'heard:*' or k glob 'sweep:*' or k in ('circles','placed-work','unlinked','left','heirless','heard-no','heard-gone','no-names','talk'," + APPS.map((a) => "'talk-" + a + "',").join("") + "'know','projects','tidy','book','cards','past','friends','sweep','doubts-no') or k glob 'groups-*'");
   desk.set(FORGOT, Date.now());
   forgetFaces(desk);
 }
@@ -660,7 +660,7 @@ async function one(desk: Desk, reader: Reader, job: Job, rest: Learning, now: nu
   }
   const sender = new Map(rows.map((r) => [String(r.message_id), r.sender?.id])), spoke = new Map<string, string[]>(), self = (id: unknown) => id !== undefined && (id === me || id === ME);
   for (const r of rows) if (r.sender?.id && !self(r.sender.id) && (self(sender.get(String((r as { reply_to?: string }).reply_to))) || (r as { mentions?: { id?: string }[] }).mentions?.some((x) => self(x.id)))) spoke.set(r.sender.id, [...(spoke.get(r.sender.id) ?? []), dayOf(messageTime(r) ?? now)]);
-  meeting(desk, Object.values(people), job.chat, messageTime(rows[0]!) ?? now, spoke);
+  meeting(desk, Object.values(people), job.chat, messageTime(rows[0]!) ?? now, spoke, job.direct === true ? "" : job.name);
   // In a chat of another app they are found where its people are counted.
   if (!beside) takeContacts(desk, "lark", messages, me ?? ME, { name: job.name, direct: job.direct === true });
   // Somebody who names their own account elsewhere: no guess, so it needs no question.

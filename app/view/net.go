@@ -35,7 +35,7 @@ var (
 	pane     = s.LightDark(s.Hex("#fafbfc"), s.Hex("#202226"))
 	orbitInk = s.LightDark(s.Hex("#e3e6eb"), s.Hex("#33363d"))
 )
-var circles = []desk.Circle{"", desk.Work, desk.Life, desk.Fans}
+var circles = []desk.Circle{"", desk.Work, desk.Life, desk.Fans, desk.Unsorted}
 
 // sorts are all that somebody can be in.
 var sorts = []desk.Circle{desk.Work, desk.Life, desk.Fans, desk.Unsorted}
@@ -55,8 +55,7 @@ type webbing struct {
 	// card was opened though they are not on the page.
 	sought *ui.Signal[sought]
 	guest  *ui.Signal[desk.Known]
-	// toUnsorted: the list opens at who is in no circle yet.
-	toUnsorted bool
+	room   *ui.Signal[string] // only those of this group, by its chat; empty: everybody
 }
 
 // told is the last change, as the page of people says it.
@@ -68,7 +67,7 @@ type told struct {
 }
 
 func (m *Model) net() {
-	w := &webbing{m, ui.NewSignal(0), ui.NewSignal(""), ui.NewSignal(m.openCard), ui.NewSignalFunc(map[string]bool{}, nil), ui.NewSignal(""), ui.NewSignal(ui.Untrack(m.busiest)), ui.NewSignal(0), false, nil, ui.NewSignalFunc(desk.Known{}, nil), false}
+	w := &webbing{m, ui.NewSignal(0), ui.NewSignal(""), ui.NewSignal(m.openCard), ui.NewSignalFunc(map[string]bool{}, nil), ui.NewSignal(""), ui.NewSignal(ui.Untrack(m.busiest)), ui.NewSignal(0), false, nil, ui.NewSignalFunc(desk.Known{}, nil), ui.NewSignal("")}
 	apps := w.directories()
 	if onPhone {
 		apps = nil
@@ -129,7 +128,7 @@ func (m *Model) net() {
 					case 2:
 						ui.Show(func() bool { return len(w.shown()) > 0 }, w.org, none)
 					default:
-						ui.Show(func() bool { return len(w.drawable())+w.leavers() > 0 }, w.graph, func() { w.undrawn(none) })
+						ui.Show(func() bool { return len(w.drawable()) > 0 || !w.narrowed() && w.leavers() > 0 }, w.graph, func() { w.undrawn(none) })
 					}
 				})
 				w.speak()
@@ -216,14 +215,26 @@ func (w *webbing) header() {
 		w.reading()
 	}
 	pick := func() {
-		ui.DynamicOn(w.fans, func(fans bool) {
-			names := []string{t.All, t.Work, t.Life, t.Fans}
-			if !fans {
-				names = names[:3]
-				w.circle.Set(min(w.circle.Peek(), 2))
+		// The audience and who is not sorted have a place only while there are any.
+		type also struct{ fans, loose bool }
+		ui.DynamicOn(func() also { return also{w.fans(), w.unsorted() > 0} }, func(x also) {
+			var list []int
+			var names []string
+			for i, c := range circles {
+				if c == desk.Fans && !x.fans || c == desk.Unsorted && !x.loose {
+					continue
+				}
+				list, names = append(list, i), append(names, w.circleName(c))
 			}
-			ui.Segmented(w.circle, names...).Label(t.All)
+			if !slices.Contains(list, w.circle.Peek()) {
+				w.circle.Set(0)
+			}
+			place := func(c int) int { return max(0, slices.Index(list, c)) }
+			at := ui.NewSignal(place(w.circle.Peek()))
+			ui.Watch(w.circle.Get, func(c, _ int) { at.Set(place(c)) })
+			ui.Segmented(at, names...).Label(t.All).OnChange(func() { w.circle.Set(list[at.Peek()]) })
 		})
+		w.byRoom()
 		w.modes()
 	}
 	search := func() {
@@ -246,7 +257,7 @@ func (w *webbing) header() {
 			line(title, w.modes)
 			return
 		}
-		ui.DynamicOn(func() bool { return size.Get().Width >= 1080 }, func(wide bool) {
+		ui.DynamicOn(func() bool { return size.Get().Width >= 1280 }, func(wide bool) {
 			if wide {
 				line(title, pick, search)
 			} else {
@@ -340,7 +351,7 @@ func (w *webbing) found(k desk.Known) bool {
 	if x := w.sought.Get(); x.query != "" && x.query == strings.TrimSpace(q) && slices.ContainsFunc(k.Sides, func(y desk.Side) bool { return x.has(y.Key) }) {
 		return true
 	}
-	return matches(k.Name, q) || brought(k, q) != "" || slices.ContainsFunc(k.Sides, func(x desk.Side) bool {
+	return matches(k.Name, q) || brought(k, q) != "" || slices.ContainsFunc(k.Rooms, func(r desk.Room) bool { return matches(r.Name, q) }) || slices.ContainsFunc(k.Sides, func(x desk.Side) bool {
 		return matches(x.Name, q) || slices.ContainsFunc(x.Parts, func(p desk.Part) bool { return matches(p.Text, q) }) || slices.ContainsFunc(x.Tags, func(g desk.Tag) bool { return matches(g.Text, q) })
 	})
 }

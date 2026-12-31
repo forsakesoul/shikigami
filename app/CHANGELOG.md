@@ -4,6 +4,9 @@
 
 - **New Year greetings together.** Direct chats with nothing but good wishes stand in one group in the list of who waits, in every chat app. One button has a draft written for each, by what they are to you, what you call them and what they wrote; you change them, and one click sends those you ticked. What looks sent to many is marked and not ticked. The service on the Mac sends them one by one, 15 seconds apart and at most 20 an hour in each app, also with the app closed, and stops at 22:00. Nothing is sent that you did not press (#764).
 - **Comments in WeChat Moments.** What others write below your own posts is in the list of who waits, with the post it is about. The AI drafts an answer in your tone with that person when you press Draft a reply; you copy it and paste it in WeChat. It cannot be sent from here yet. It takes wechat-use 1.19.56 or newer (#755).
+- **One group on the People page.** Pick it at the top, or click its purple name in the graph, and the graph and the list keep only the people you know there. The search finds groups by name too. Names of Lark groups appear once on-call has read the group again (#760).
+- **Unsorted** has a place of its own at the top of People while there is anybody. Clients on WeChat, Telegram or WhatsApp can go with work, one by one or several at once. That is for this page only: your chats with them stay private, and no session for work sees them (#760).
+- **A search in the graph** lays out those who match anew, also the ones that were not drawn. "N more people" now counts only the circle you look at (#760).
 
 ## 0.43.0
 
