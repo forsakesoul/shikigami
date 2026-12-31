@@ -145,6 +145,10 @@ func fake(kind string) {
 			case "open":
 				if m.Act["id"] == "gone" {
 					say(`{"id":%d,"error":"moved","message":"/old"}`, m.ID)
+					continue
+				}
+				if m.Act["id"] == "shut" {
+					say(`{"id":%d,"error":"blocked","at":{"window":"work","tab":2,"name":"分页"},"message":""}`, m.ID)
 				} else {
 					say(`{"id":%d,"ok":{"app":"iTerm","tty":"ttys001"}}`, m.ID)
 				}
@@ -370,6 +374,10 @@ func TestSessions(t *testing.T) {
 	}
 	var moved *desk.Moved
 	if _, err := c.Do(ctx, desk.Action{Do: desk.Open, ID: "gone"}); !errors.As(err, &moved) || moved.Dir != "/old" {
+		t.Error(err)
+	}
+	var shut *desk.Shut
+	if _, err := c.Do(ctx, desk.Action{Do: desk.Open, ID: "shut"}); !errors.As(err, &shut) || *shut != (desk.Shut{Window: "work", Tab: 2, Name: "分页"}) || !errors.Is(err, desk.ErrBlocked) {
 		t.Error(err)
 	}
 	if q, err := c.Do(ctx, desk.Action{Do: desk.Close, ID: "s1"}); err != nil || q == nil || q.Why != "working" {

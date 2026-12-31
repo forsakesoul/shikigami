@@ -150,7 +150,7 @@ Two more buttons beside a chat take you there:
 - **Session** opens the agent: the tab of the session that follows a group, or the [session for a covered chat](#a-session-for-each-chat-you-hand-over). If that one is closed, it opens again with its conversation.
 - **Lark** opens the chat in the Lark app. When you write there, on-call keeps quiet for five minutes.
 
-Switching to a tab in another Rex session needs Remote Control, in Rex Settings > General > Client Info.
+Switching to a tab in another Rex session needs Remote Control, in Rex Settings > General > Client Info. Without it, the app says in which window the tab is, and which one from the left.
 
 ## The Mac app
 
@@ -598,7 +598,7 @@ shikigami oncall board done 0b1e
 
 **Sessions that were stopped.** The permission check of Claude Code sometimes does not let a session take a step until you say so yourself in its tab. Such a session is at the top of what waits for you on the Overview, with what it wants to do, and **Go to** opens the tab. Shikigami does not answer for you and is no way around that check.
 
-**Sessions that stopped to wait for you.** A session that ended its turn with the line `[ocs-status: needs-user]`, as sessions opened with `ocs spawn` do, and to which nobody said anything since, is listed there too, in its own words, and **Go to** opens its tab. It goes away once you type there. One that already sent you a request is not listed twice. One that another session opened is listed only if it still waits after ten minutes, so that the other session can answer first. `shikigami oncall board` and the list of sessions show them as well.
+**Sessions that stopped to wait for you.** A session that ended its turn with the line `[ocs-status: needs-user]`, as sessions opened with `ocs spawn` do, and to which nobody said anything since, is listed there too, in its own words, and **Go to** opens its tab. It goes away once you type there. If there is nothing to answer, **Got it** takes it off the list until the session stops again. One that already sent you a request is not listed twice. One that another session opened is listed only if it still waits after ten minutes, so that the other session can answer first. `shikigami oncall board` and the list of sessions show them as well.
 
 ## Notifications
 

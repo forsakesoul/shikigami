@@ -103,7 +103,13 @@ test("a session in Rex is shown with Rex in front, and Rex stays where it is whe
     expect(ran.at(-1)).toEqual(front);
   }
   fail = "session.select"; ran = [];
-  expect(await act("session", { id: "a1" })).toMatchObject({ error: "blocked" });
+  // Where it is, for the user to go there: the label of its tab without the sign of its state.
+  const listed = { label: "work", windows: [{ label: "zsh", layers: [{ blocks: [{ block_id: "block:0" }] }] }, { label: "发布", layers: [{ blocks: [{ block_id: "block:9" }, { block_id: "block:1" }] }] }] };
+  s = new AppSession(desk, { ...deps, run: async (...c) => (c.join(" ") === "rex window list -s block:1 --json" ? JSON.stringify(listed) : run(...c)), tabs: () => ({ "claude-a": { block: "block:1" } }) as unknown as ReturnType<Deps["tabs"]> });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  expect(await act("session", { id: "a1" })).toMatchObject({ error: "blocked", at: { window: "work", tab: 2, name: "发布" } });
+  listed.windows = [];
+  expect(await act("session", { id: "a1" })).not.toHaveProperty("at");
   expect(ran).not.toContainEqual(front);
   fail = "inspect"; ran = []; // the tab was closed
   expect(await act("session", { id: "a1" })).toMatchObject({ error: "gone" });
@@ -1203,10 +1209,18 @@ test("a direct chat in which a session waits for an answer is in the list with t
 
 test("what a session cannot do without the user, and what is open, are in the state; one of a session can be ticked off", async () => {
   const item = put(desk, undefined, { what: "对字段", owner: "claude-aaaaaaaa", waits: "小林", next: "改脚本" }, now - 60_000);
-  s = new AppSession(desk, { ...deps, blocked: () => [{ id: "x1", title: "对账", text: "想在测试环境跑一次", at: now }], awaits: async () => [{ id: "claude-bbbbbbbb", title: "分页", text: "选一种分页", at: now }] });
+  let stopped = now;
+  s = new AppSession(desk, { ...deps, blocked: () => [{ id: "x1", title: "对账", text: "想在测试环境跑一次", at: now }], awaits: async () => [{ id: "claude-bbbbbbbb", title: "分页", text: "选一种分页", at: stopped }] });
   await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
   await s.lookAtSessions();
   expect(s.state()).toMatchObject({ board: [{ id: item.id, what: "对字段", waits: "小林", next: "改脚本" }], blocked: [{ id: "x1", name: "对账", text: "想在测试环境跑一次" }], awaits: [{ id: "claude-bbbbbbbb", name: "分页", text: "选一种分页" }] });
+  // Seen, it is gone until the session stops anew.
+  expect((await act("aw-seen", { id: "claude-bbbbbbbb" })).error).toBeUndefined();
+  expect((s.state() as any).awaits).toEqual([]);
+  stopped = now + 60_000;
+  await s.lookAtSessions();
+  expect((s.state() as any).awaits).toHaveLength(1);
+  expect(await act("aw-seen", { id: "claude-cccccccc" })).toMatchObject({ error: "gone" });
   expect((await act("bd-done", { id: item.id })).error).toBeUndefined();
   expect(items(desk)).toEqual([]);
   expect(await act("bd-done", { id: item.id })).toMatchObject({ error: "gone" });
