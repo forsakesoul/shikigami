@@ -763,6 +763,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
       quit(1);
     });
     let open = settleInflight(env, stamp, P);
+    if (open.length > 0) stamp("in-flight " + open.join(", ") + " from a previous run: not known yet whether it arrived. What came after it in the same chat waits, at most two minutes");
     let own = knownIds({}, await cli.selfIds(run));
     const deliver = inOrder((owner, text, later, answer?: (code: number | null) => void, about?: Carried) => progress.during("handing a message to ocs", DELIVER_MS, () => runDm(owner, late.add(owner, text), clean, later, answer, false, about)));
     const authFailed = async (owners: Iterable<string>, error: ChatError) => {
