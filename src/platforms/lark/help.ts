@@ -46,7 +46,7 @@ const COMMANDS: Record<string, Command> = {
   },
   list: {
     forms: ["list [<om_id>|<oc_chat>|<address>] [--json]"],
-    about: ["Every message that somebody waits for a reply to. With a message, a chat or a session: only those, and who follows that group.", "列出在盯的每条消息。写上消息、聊天或会话地址，就只列它的，连同谁在跟这个群。", "返信待ちのメッセージをすべて表示します。メッセージ、チャット、セッションを指定すると、その分とグループの担当だけを表示します。", "Todos los mensajes de los que se espera respuesta. Con un mensaje, un chat o una sesión: solo esos, y quién sigue ese grupo."],
+    about: ["Every message that somebody waits for a reply to. With a message, a chat or a session: only those, who follows that group, and which matters of a chat are whose.", "列出在盯的每条消息。写上消息、聊天或会话地址，就只列它的，连同谁在跟这个群、聊天里几件事各归谁。", "返信待ちのメッセージをすべて表示します。メッセージ、チャット、セッションを指定すると、その分とグループの担当、チャット内の用件の担当だけを表示します。", "Todos los mensajes de los que se espera respuesta. Con un mensaje, un chat o una sesión: solo esos, quién sigue ese grupo y de quién es cada asunto de un chat."],
     flags: { "--json": JSON_ },
     more: ["All groups: shikigami lark party list", "全部的群：shikigami lark party list", "グループの一覧: shikigami lark party list", "Todos los grupos: shikigami lark party list"],
   },
@@ -58,7 +58,7 @@ const COMMANDS: Record<string, Command> = {
   },
   handoff: {
     forms: ["handoff <ou_id>|<oc_chat> --to <address> | --spawn [--brief <file>|-]"],
-    about: ["Gives a whole direct chat to one session. From then on only that session answers there.", "把一整个私聊交给一个会话，以后只由它回。", "個人チャットを丸ごと 1 つのセッションに任せます。以後はそのセッションだけが返信します。", "Entrega un chat directo entero a una sesión. Desde entonces solo ella responde allí."],
+    about: ["Makes one session the host of a whole direct chat. Others may still ask there what they need.", "把一整个私聊交给一个会话接待。别的会话有自己的事，仍然可以去问。", "個人チャットを丸ごと 1 つのセッションに任せます。ほかのセッションも自分の用件はそこで聞けます。", "Una sesión pasa a llevar un chat directo entero. Las demás aún pueden preguntar allí lo suyo."],
     flags: { "--to": ["a session that is running", "交给一个正在运行的会话", "動作中のセッション", "una sesión en marcha"], "--spawn": ["open a new session for it", "新开一个会话来接", "新しいセッションを開いて任せる", "abre una sesión nueva para ello"], "--brief": ["what it needs to know; - reads standard input", "要交代的话写在文件里，- 从标准输入读", "引き継ぎの内容。- は標準入力", "lo que debe saber; - lee la entrada estándar"] },
   },
   pass: {

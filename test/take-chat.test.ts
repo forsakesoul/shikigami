@@ -225,22 +225,21 @@ for (const which of APPS) {
     expect(userTold).toEqual([[more]]);
   });
 
-  test(which + ": only its session writes there; another one hears who has it", async () => {
+  test(which + ": on-call stays out, another session cannot take it, the user can move it", async () => {
     start(which);
     add(ME, "hi");
     await take(as(ONE), CHAT);
-    const blocked = (to: object, me: string) => takenBy(process.env, P, to, () => [me], "en");
-    expect(blocked({ chat: CHAT }, ONE)).toBeUndefined();
-    expect(blocked({ chat: CHAT }, TWO)).toContain(ONE + " has this whole chat");
-    expect(blocked({}, TWO)).toContain("not clear which chat");
-    expect(blocked({ chat: IDS[which][1] }, TWO)).toBeUndefined();
-    await expect(take(as(TWO), CHAT)).rejects.toThrow("nothing changed: " + ONE);
+    const blocked = (chat: string, me: string) => takenBy(process.env, P, chat, () => [me], "en");
+    expect(blocked(CHAT, ONE)).toBeUndefined();
+    expect(blocked(CHAT, TWO)).toContain(ONE + " has this whole chat");
+    expect(blocked(IDS[which][1], TWO)).toBeUndefined();
+    for (const o of [{}, { to: TWO }]) await expect(take(as(TWO), CHAT, o)).rejects.toThrow("nothing changed: " + ONE);
     await expect(giveBack(as(TWO), CHAT)).rejects.toThrow("only that session gives it back");
     await expect(take(as(""), CHAT)).rejects.toThrow("agent session");
     await expect(take(as(ONE), CHAT, { to: "claude-gone0009" })).rejects.toThrow("Nothing changed");
     expect(handed(state())[0]!.owner).toBe(ONE);
-    // The user told the other one to take it over.
-    await take(as(TWO), CHAT, { to: TWO });
+    // The user moves it in the app, which is no session.
+    await take(as(""), CHAT, { to: TWO });
     expect(handed(state()).map((w) => w.owner)).toEqual([TWO]);
     expect(words(ONE)).toContain("now belongs to " + TWO);
     // The wake that did not arrive changes nothing.
@@ -363,19 +362,19 @@ for (const which of ["telegram", "whatsapp"] as const) {
     await take(as(ONE), CHAT);
     const go = (text: string, who: string, more: object = {}) => gate({ P, lang: "en", run: no, kind: "send", args: ["--chat", CHAT, "--text", text], owner: who, me: async () => [ME], self: () => [who], ...more }, process.env, undefined, () => false);
     expect(await go("The build is out", ONE)).toBeUndefined();
-    expect(await go("The build is out", TWO)).toContain(ONE + " has this whole chat");
-    expect(await go("The build is out", TWO, { now: true })).toContain(ONE + " has this whole chat");
-    expect(await go("I promise it will be done by tomorrow", ONE)).toContain("promises something for the user");
+    // Another session writes there for a matter of its own, by the same rules.
+    expect(await go("The build is out", TWO)).toBeUndefined();
+    for (const who of [ONE, TWO]) expect(await go("I promise it will be done by tomorrow", who)).toContain("promises something for the user");
     expect(await go("I promise it will be done by tomorrow", ONE, { now: true })).toBeUndefined();
     expect(await go("I am not an AI", ONE, { now: true })).toContain("never deny");
     // "Pause everything" and trial, as the user set them for on-call.
     open();
     setSystemTime(Date.now() + 10 * 60 * S);
     desk.set("paused", { groups: [], targets: {} });
-    expect(await go("The build is out", ONE)).toContain("paused everything");
+    for (const who of [ONE, TWO]) expect(await go("The build is out", who)).toContain("paused everything");
     desk.set("paused", null);
     expect(await go("The build is out", ONE)).toBeUndefined();
     desk.set("trial", true);
-    expect(await go("The build is out", ONE)).toContain("wants to see messages");
+    for (const who of [ONE, TWO]) expect(await go("The build is out", who)).toContain("wants to see messages");
   });
 }
