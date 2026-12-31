@@ -64,7 +64,7 @@ func findings(now time.Time, lang string) []desk.Finding {
 }
 
 func round(scene Scene, now time.Time, lang string) *desk.Round {
-	r := &desk.Round{Days: 7, Work: true}
+	r := &desk.Round{Days: 7, Work: true, Joins: true, Boxes: []string{mailbox}}
 	switch scene {
 	case Empty:
 	case Trial:
@@ -82,7 +82,7 @@ func cloneRound(r *desk.Round) *desk.Round {
 		return nil
 	}
 	c := *r
-	c.Unread, c.Items = slices.Clone(r.Unread), slices.Clone(r.Items)
+	c.Unread, c.Items, c.Boxes = slices.Clone(r.Unread), slices.Clone(r.Items), slices.Clone(r.Boxes)
 	return &c
 }
 

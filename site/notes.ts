@@ -4,6 +4,12 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "Impressions bring a person back to mind": { zh: "印象：看一眼就想起这个人", ja: "印象：その人を思い出す手がかり", es: "Impresiones que te recuerdan a cada persona", ko: "인상: 그 사람을 떠올리게 하는 것들" },
+  "See what you allowed, and who set each rule": { zh: "你答应过什么、规则是谁定的，都看得到", ja: "許可したことと、規則を決めた人が見えます", es: "Mira qué permitiste y quién puso cada regla", ko: "무엇을 허용했고 누가 규칙을 정했는지 보입니다" },
+  "A date takes one sentence": { zh: "写一句话就能建日程", ja: "1 文で予定を作れます", es: "Una cita con una sola frase", ko: "한 문장으로 일정 만들기" },
+  "Connect a mailbox and start your notes in the app": { zh: "在 App 里接邮箱、建笔记", ja: "アプリでメールを接続し、メモを始める", es: "Conecta un buzón y empieza tus notas en la app", ko: "앱에서 메일을 연결하고 메모 시작하기" },
+  "Groups: one side answers, and questions stay in sight": { zh: "群里只由一边回，没人答的问题也不会丢", ja: "グループ：返信は片方だけ、答えのない質問も残ります", es: "Grupos: responde uno solo y las preguntas siguen a la vista", ko: "그룹: 한쪽만 답하고, 답 없는 질문도 남습니다" },
+  "Smaller changes in 0.94": { zh: "0.94 的其他变化", ja: "0.94 のそのほかの変更", es: "Otros cambios de la 0.94", ko: "0.94의 그 밖의 변경" },
   "What somebody writes in a direct chat reaches the session at once": { zh: "私聊里对方说的话，会话马上收到", ja: "個人チャットの発言がすぐセッションに届きます", es: "En un chat directo, el mensaje llega enseguida a la sesión", ko: "개인 대화의 메시지가 세션에 바로 전달됩니다" },
   "Before it writes to somebody, a session knows who that is": { zh: "给人发消息前，会话先知道对方是谁", ja: "だれかに書く前に、相手を調べます", es: "Antes de escribir a alguien, la sesión sabe quién es", ko: "누군가에게 쓰기 전에 상대가 누구인지 압니다" },
   "Each chat can have its own way of writing": { zh: "每个聊天可以有自己的说话方式", ja: "チャットごとに書き方を決められます", es: "Cada chat puede tener su forma de escribir", ko: "대화마다 쓰는 방식을 따로 둘 수 있습니다" },
@@ -75,6 +81,24 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "Impressions bring a person back to mind": {
+    ko: "사람 카드는 누구인지 알려 주는 한두 문장으로 시작합니다. 그 아래에 \"등산에서 당신이 물병을 떨어뜨렸다\"처럼 대화에 나온 구체적인 일이 원문과 함께 있습니다.\n\n- 직접 추가하고, 바꾸고, 지우고, 되돌릴 수 있습니다. 내가 쓴 것은 그대로 남고 지운 것은 돌아오지 않습니다.\n- 이름이 생각나지 않으면 기억나는 일로 검색하세요.\n- 상대가 자기 것이라고 알려 준 전화번호와 메일 주소를 복사할 수 있습니다. 세션은 내가 직접 입력해 요청했을 때만 받습니다.\n- 건강, 돈, 주소, 신념, 다툼, 사람에 대한 평가는 기록하지 않습니다. 인상은 세션, 초안, 휴대폰으로 가지 않습니다.\n\n예전 대화는 하루 최대 8개씩 다시 읽으므로 며칠 걸립니다. 지어낸 대화로만 시험했습니다.",
+  },
+  "See what you allowed, and who set each rule": {
+    ko: "설정에서 내가 허용했고 아직 유효한 것을 한 목록으로 봅니다. 누구에게, 언제까지, 몇 번 쓰였는지 나오고 한 번 눌러 거둘 수 있습니다.\n\n- 세션이 Lark 그룹을 어떻게 보고 있는지, 무엇에 깨어나는지 볼 수 있습니다.\n- 요청, 시간당 한도, AI 표시를 나와 세션 중 누가 언제 정했는지 나옵니다.\n- 세션이 제한을 풀면 한 번 알려 주고 되돌릴 수 있습니다. 거둔 것을 세션이 다시 정할 수 없습니다.\n- Claude Code가 메시지를 승인 대기로 두면, 시키가미가 Claude 세션에 바로 보내도 되는지 한 번 묻습니다. ocs 0.9.61이 필요합니다.",
+  },
+  "A date takes one sentence": {
+    ko: "날짜 화면에 \"내일 오후 3시에 린에게 전화\"라고 쓰면, 알아들은 시간을 먼저 보여 주고 확인하면 저장합니다. 어시스턴트에게 말해도 됩니다.\n\n- 시간이 되면 알려 줄 수 있습니다. 오류 알림을 끄면 이 알림도 오지 않습니다.\n- Mac 캘린더의 일정도 함께 볼 수 있습니다. 직접 켜야 하며 이 Mac에서만 읽습니다.\n\n일정은 한 시간으로 만들어지고 반복 일정은 캘린더에서 만듭니다. 실제 캘린더로는 아직 시험하지 않았습니다.",
+  },
+  "Connect a mailbox and start your notes in the app": {
+    ko: "- **메일**: 주소를 쓰면 서버를 자동으로 찾고 인증 코드 페이지를 엽니다. 코드를 복사하면 자동으로 채워지고 키체인에 저장됩니다. Outlook과 Microsoft 365는 아직 연결할 수 없습니다.\n- **기억**: 한 번 누르면 AI가 찾아보는 메모를 이 컴퓨터에만, 계정 없이 만듭니다. 비공개 저장소 동기화는 나중에 고를 수 있습니다.\n\n실제 메일함과 GitHub 계정으로는 아직 시험하지 않았습니다.",
+  },
+  "Groups: one side answers, and questions stay in sight": {
+    ko: "- **양쪽이 답하는 그룹**: 당번과 세션이 모두 답하고 있으면 누가 맡을지 한 번 묻습니다.\n- **답 없는 질문**은 내용과 함께 목록에 남습니다. 네 시간 뒤 세션에 한 번 알리고, 세션이 스스로 재촉하지는 않습니다.\n- **Lark 그룹의 주제**: 맡은 세션이 닫히면 3~4분 안에 메모와 함께 넘깁니다.\n- **대화를 새 세션에 넘길 때** 나던 \"paths[0]\" 오류를 고쳤습니다. 찾아서 고쳐 준 @wangjs-jacky 님, 고맙습니다.\n\n실제 그룹에서는 아직 시험하지 않았습니다.",
+  },
+  "Smaller changes in 0.94": {
+    ko: "- 설정의 정보에서 함께 쓰는 도구와 내장된 오픈 소스를 라이선스와 함께 볼 수 있습니다.\n- 화면 위의 아일랜드를 왼쪽이나 오른쪽으로 옮기고, 한 화면에만 나오게 할 수 있습니다.\n- Telegram 암호화를 시스템의 것으로 바꿨습니다. 실제 계정으로는 시험하지 않았으니, 연결되지 않으면 알려 주세요.\n- 세션을 열면 Rex가 앞으로 나옵니다.\n- 닫은 업데이트 카드와 메일 알림은 다시 나오지 않습니다.\n\n대부분을 원인과 함께 알려 준 @PointMountain 님, 고맙습니다.",
+  },
   "What somebody writes in a direct chat reaches the session at once": {
     ko: "세션이 맡은 개인 대화에서는 상대가 보낸 메시지를 발견하는 즉시 세션을 깨웁니다. 전에는 인용 없는 짧은 답이 몇 분씩 기다릴 때가 있었습니다.\n\n- 여섯 개 채팅 앱에서 모두 같고, 이미 맡은 대화도 다시 설정할 필요가 없습니다.\n- 일하는 중인 세션에도 \"고마워요\" 같은 말이 바로 전달됩니다.\n- `party status`에서 몇 개가 언제까지 기다리는지 볼 수 있습니다.\n\n그룹은 전과 같습니다. 실제 계정으로는 아직 시험하지 않았습니다.",
   },

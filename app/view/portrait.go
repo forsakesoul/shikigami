@@ -6,6 +6,7 @@ import (
 	"image/draw"
 	_ "image/jpeg"
 	_ "image/png"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -40,22 +41,10 @@ func (m *Model) goneMark(key string) {
 
 // likewise is a picture, without its colors for who left.
 func (m *Model) likewise(file string, gone bool) *ui.Bitmap {
-	if !gone || file == "" {
-		return m.bitmap(file)
+	if gone && file != "" {
+		file = "gray " + file
 	}
-	b, seen := m.bitmaps["gray "+file]
-	if !seen {
-		b = m.bitmap(file)
-		if from, ok := m.svc.(pictures); ok {
-			if img, _, err := image.Decode(bytes.NewReader(from.Picture(file))); err == nil {
-				pale := image.NewGray(img.Bounds())
-				draw.Draw(pale, pale.Bounds(), img, img.Bounds().Min, draw.Src)
-				b = ui.NewBitmap(pale)
-			}
-		}
-		m.bitmaps["gray "+file] = b
-	}
-	return b
+	return m.bitmap(file)
 }
 
 // owner is the person behind the key of an account.
@@ -120,19 +109,67 @@ func (m *Model) pictureOf(key string) string {
 	return faces[key]
 }
 
+// bitmap is a picture, or nil until it is read: a page can have a hundred that
+// were never shown. What asked for it is made again then.
 func (m *Model) bitmap(file string) *ui.Bitmap {
 	if file == "" {
 		return nil
 	}
 	b, seen := m.bitmaps[file]
 	if !seen {
-		if from, ok := m.svc.(pictures); ok {
-			if data := from.Picture(file); len(data) > 0 {
-				b, _ = ui.DecodeBitmap(data)
-			}
+		m.bitmaps[file] = nil
+		m.toRead = append(m.toRead, file)
+		if len(m.toRead) == 1 && !m.readingFaces {
+			m.post(m.readFaces)
 		}
-		m.bitmaps[file] = b
 	}
+	if b == nil {
+		m.newFaces.Get()
+	}
+	return b
+}
+
+// readFaces gets the pictures that were asked for, in the background.
+func (m *Model) readFaces() {
+	from, ok := m.svc.(pictures)
+	files := m.toRead
+	if m.toRead = nil; !ok || len(files) == 0 || m.readingFaces {
+		m.toRead = files
+		return
+	}
+	m.readingFaces = true
+	go func() {
+		got := map[string]*ui.Bitmap{}
+		for _, file := range files {
+			got[file] = picture(from, file)
+		}
+		m.post(func() {
+			for file, b := range got {
+				m.bitmaps[file] = b
+			}
+			m.readingFaces = false
+			m.newFaces.Update(func(n int) int { return n + 1 })
+			if len(m.toRead) > 0 {
+				m.readFaces()
+			}
+		})
+	}()
+}
+
+func picture(from pictures, file string) *ui.Bitmap {
+	name, gray := strings.CutPrefix(file, "gray ")
+	data := from.Picture(name)
+	if len(data) == 0 {
+		return nil
+	}
+	if gray {
+		if img, _, err := image.Decode(bytes.NewReader(data)); err == nil {
+			pale := image.NewGray(img.Bounds())
+			draw.Draw(pale, pale.Bounds(), img, img.Bounds().Min, draw.Src)
+			return ui.NewBitmap(pale)
+		}
+	}
+	b, _ := ui.DecodeBitmap(data)
 	return b
 }
 
@@ -145,10 +182,12 @@ func (m *Model) portrait(key, name string, group bool, size float32) ui.Element 
 		work, life bool
 		fans, gone bool
 		loose      bool
+		b          *ui.Bitmap
 	}
 	of := func() shown {
 		k := m.owner(key)
-		return shown{m.pictureOf(key), k.In(desk.Work) && k.ID != "", k.In(desk.Life) && k.ID != "", k.In(desk.Fans) && k.ID != "", m.gone(key), k.In(desk.Unsorted)}
+		gone := m.gone(key)
+		return shown{m.pictureOf(key), k.In(desk.Work) && k.ID != "", k.In(desk.Life) && k.ID != "", k.In(desk.Fans) && k.ID != "", gone, k.In(desk.Unsorted), m.likewise(m.pictureOf(key), gone)}
 	}
 	radius := size / 2
 	if group {
@@ -158,7 +197,7 @@ func (m *Model) portrait(key, name string, group bool, size float32) ui.Element 
 	e.Children(func() {
 		defer rim(size, radius)
 		ui.DynamicOn(of, func(x shown) {
-			if b := m.likewise(x.file, x.gone); b != nil {
+			if b := x.b; b != nil {
 				ui.Image(b).Fit(ui.Cover).Style(s.Width(size), s.Height(size), s.Radius(radius))
 				return
 			}

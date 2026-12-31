@@ -82,7 +82,7 @@ for (const app of ["dingtalk", "slack", "telegram", "whatsapp"] as const) {
     expect(new Set(asked)).toEqual(new Set([chat]));
     expect(prompts).toHaveLength(1);
     expect(prompts[0]).toContain('"who":"them"');
-    expect(apart(main.db).map((n) => [n.key, n.what, n.by])).toEqual([[key, "about", "read"], [key, "tone", "read"]]);
+    expect(apart(main.db).map((n) => [n.key, n.what, n.by])).toEqual([[key, "tone", "read"]]);
     expect(side.knows(target)).toContain("seems to write");
     // Ten days with a message of their own.
     const p = peopleView(main, [{ key, app, name: "Lin" }], Date.now(), "en");
@@ -238,10 +238,12 @@ for (const app of ["dingtalk", "slack", "telegram", "whatsapp"] as const) {
   test(app + ": what the user notes about somebody reaches the answers to them, and nobody else's", () => {
     start();
     const people = new People(main, () => [{ key, app, name: "Lin" }], () => Date.now());
-    people.set([key], "about", "Runs the warehouse");
+    people.set([key], "about", "Write to them formally");
+    people.set([key], "recall", "Showed me the warehouse");
     people.set([key], "call", "Linlin");
     people.set([key], "mention", "Old Lin");
-    expect(side.knows(target)).toContain("Runs the warehouse");
+    expect(side.knows(target)).toContain("Write to them formally");
+    expect(side.knows(target)).not.toContain("warehouse");
     expect(side.knows(target)).toContain("Linlin");
     expect(side.knows({ ...target, chat: "other", peer: "other" })).toBe("");
     expect(side.behind(target, peer)).toMatchObject({ names: ["Old Lin"] });

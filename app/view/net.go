@@ -76,6 +76,12 @@ func (m *Model) net() {
 	w.sought = w.lookFor(w.query.Get, func(string) bool { return false }, apps, func(desk.Found) {})
 	m.openCard = ""
 	m.told.Set(told{})
+	ui.Watch(m.lookedBy.Get, func(q, _ string) {
+		if q != "" {
+			w.query.Set(q)
+			m.lookedBy.Set("")
+		}
+	})
 	ui.Watch(m.peopleTab.Get, func(tab, _ int) {
 		if tab != 1 {
 			m.onlyGuesses.Set(false)
@@ -334,7 +340,7 @@ func (w *webbing) found(k desk.Known) bool {
 	if x := w.sought.Get(); x.query != "" && x.query == strings.TrimSpace(q) && slices.ContainsFunc(k.Sides, func(y desk.Side) bool { return x.has(y.Key) }) {
 		return true
 	}
-	return matches(k.Name, q) || slices.ContainsFunc(k.Sides, func(x desk.Side) bool {
+	return matches(k.Name, q) || brought(k, q) != "" || slices.ContainsFunc(k.Sides, func(x desk.Side) bool {
 		return matches(x.Name, q) || slices.ContainsFunc(x.Parts, func(p desk.Part) bool { return matches(p.Text, q) }) || slices.ContainsFunc(x.Tags, func(g desk.Tag) bool { return matches(g.Text, q) })
 	})
 }
@@ -375,6 +381,11 @@ func (m *Model) note(a desk.Action) {
 				title = m.T.Hide.Back(t.Apps[a.Tag])
 			case a.Do == desk.NoteHide:
 				title = m.T.Hide.Gone(t.Apps[a.Tag])
+			case len(got.Unclear) > 0 && len(got.Noted) == 0 && a.Do == desk.NoteSay && m.recalls(a.Text):
+				// Not something to note, but words that somebody is remembered by.
+				m.peopleTab.Set(1)
+				m.lookedBy.Set(a.Text)
+				return
 			case len(got.Unclear) > 0 && len(got.Noted) == 0:
 				title = t.Unclear(strings.Join(got.Unclear, " / "))
 			case len(got.Noted) > 0:

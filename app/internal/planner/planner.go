@@ -1,5 +1,6 @@
 // Package planner writes the plans that on-call keeps into the user's own
-// Calendar and Reminders, each into a list of its own. It is a native module:
+// Calendar and Reminders, each into a list of its own, and reads what else is
+// in Calendar for the page of dates. It is a native module:
 // swift/ implements it with EventKit.
 package planner
 
@@ -31,6 +32,30 @@ type Planner interface {
 	// Take takes it out once it has moved, if it is still so. One that is gone
 	// is no error: an earlier Take was cut off before it could say so.
 	Take(ctx context.Context, e Entry) error
+}
+
+// Diary reads what the user has in Calendar, and changes nothing there. It
+// needs no Reminders.
+//
+//mygo:native
+type Diary interface {
+	// Access says whether macOS lets the app read it, without asking the user.
+	Access() (Access, error)
+	// Ask has macOS ask the user.
+	Ask(ctx context.Context) (Access, error)
+	// Read is what stands between two times, without what Planner wrote, what
+	// was cancelled or declined, and birthdays.
+	Read(ctx context.Context, from, to time.Time) ([]Event, error)
+}
+
+// Event is an entry of the user's. One of whole days has Day and Last, both as
+// 2006-01-02.
+type Event struct {
+	Title, Where string
+	// By is who invited the user; empty for their own.
+	By        string
+	From, To  time.Time
+	Day, Last string
 }
 
 // Permits is what macOS lets the app do, with the calendar and beyond it.

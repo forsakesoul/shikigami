@@ -1,0 +1,8 @@
+{
+  "name": "@cryptography/aes",
+  "version": "0.1.1-shikigami.1",
+  "description": "The AES that the package telegram asks for, on top of node:crypto",
+  "private": true,
+  "license": "MIT",
+  "main": "index.cjs"
+}

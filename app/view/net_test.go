@@ -28,7 +28,9 @@ func TestGraph(t *testing.T) {
 		t.Errorf("private life shows %q", b.tt.Texts())
 	}
 	b.click("林知夏")
-	b.has("近 30 天私聊了 20 天，上次是", "后端负责人", "大学同学", "工作聊天里不提生活里的事，反过来也一样", "账号")
+	b.has("近 30 天私聊了 20 天，上次是", "后端负责人", "大学同学")
+	b.click(b.m.T.Recall.Rest)
+	b.has("工作聊天里不提生活里的事，反过来也一样", "账号")
 }
 
 // What is noted is changed with a click, and taken back with another.
@@ -86,7 +88,8 @@ func TestRelation(t *testing.T) {
 	at := b.known("wechat:o8").Sides[0].Of("relation")
 	b.click(n.List) // hardly known, and so not in the graph
 	b.click("阿澈")
-	b.has(dotted(b.m.T.Guess, at.Why.Days[0][5:], n.Signs["hobby"]+n.And+n.Signs["daily"]))
+	b.click(n.Parts["relation"] + " " + at.Text)
+	b.has(at.Text, b.m.T.Recall.Likely, dotted(b.m.T.Guess, at.Why.Days[0][5:], n.Signs["hobby"]+n.And+n.Signs["daily"]))
 	b.click(n.Confirm + " " + n.Parts["relation"])
 	if x := b.known("wechat:o8").Sides[0].Of("relation"); !x.Sure || x.Text != at.Text {
 		t.Fatalf("%+v", x)
@@ -127,9 +130,10 @@ func TestByRelation(t *testing.T) {
 
 func TestUnlink(t *testing.T) {
 	b := open(t, demo.Normal, pagePeople)
-	b.tt = ui.NewTester(b.m.Main, 1320, 2400) // the card is long
+	b.tt = ui.NewTester(b.m.Main, 1320, 3400) // the card is long
 	b.settle()
 	b.click("林知夏")
+	b.click(b.m.T.Recall.Rest)
 	b.click("拆开 微信")
 	if n := len(b.known("p1").Sides); n != 1 || b.known("wechat:p1w").ID == "" {
 		t.Fatal(n)
@@ -491,7 +495,8 @@ func TestPeopleOfAGroup(t *testing.T) {
 	}
 	name := b.m.owner("wechat:o8").Name
 	b.click(name)
-	b.has("周末徒步", w.By["group"], w.Drop)
+	b.click(b.m.T.Recall.Rest)
+	b.has("周末徒步", w.Drop)
 	b.click(w.Drop)
 	b.has(w.Dropped)
 	if b.m.owner("wechat:o8").ID != "" {

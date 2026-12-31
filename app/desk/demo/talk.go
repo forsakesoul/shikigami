@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/words"
@@ -41,6 +42,9 @@ func (d *Service) talk(a desk.Action) error {
 		return d.apply(do)
 	case a.Do == desk.SayNo && p.State == "open":
 		p.State = "no"
+	case a.Do == desk.SayYes && p.State == "open" && p.Kind == "date":
+		p.State = "yes"
+		return d.keep(a.Text)
 	case a.Do == desk.SayYes && p.State == "open" && p.Kind == "state" && p.Is == "off":
 		p.State = "yes"
 		list[i].Parts = append(list[i].Parts, desk.Outcome{Kind: "ask", Act: "cover", Things: p.Things, State: "open"})
@@ -75,6 +79,10 @@ func (d *Service) did(act string, x desk.Whom) desk.Outcome {
 
 func (d *Service) answer(said string) desk.Outcome {
 	s := &d.s
+	if strings.HasPrefix(said, "明天") {
+		x := d.drafted(said, time.Time{})
+		return desk.Outcome{Kind: "date", Draft: &x, State: "open"}
+	}
 	switch slices.Index(words.For(d.lang).Assist.Ask[:], said) {
 	case 0:
 		p := desk.Outcome{Kind: "waiting"}

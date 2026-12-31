@@ -13,6 +13,8 @@ import { disconnectSlack, hasAppToken, slackAccount } from "./slack/connect.ts";
 import { signInDeps, SlackSignIn } from "./slack/signin.ts";
 import { signInWords } from "./slack/signin-words.ts";
 import { slackTexts } from "./slack/setup.ts";
+import { lookAtBoxes } from "./oncall-mail.ts";
+import { MailSignIn, mailSignInDeps } from "./mail/signin.ts";
 import { unlink, whatsappTexts } from "./whatsapp/connect.ts";
 import { pairing } from "./oncall-whatsapp-pair.ts";
 import { DingtalkDesk, dingtalkDesk } from "./oncall-dingtalk.ts";
@@ -51,6 +53,7 @@ export function joining(main: Desk, env: NodeJS.ProcessEnv = process.env, fetchI
   const pair = pairing(env), whatsapp = () => main.others.find((d): d is WhatsappDesk => d instanceof WhatsappDesk);
   const desk = () => main.others.find((d): d is SlackDesk => d instanceof SlackDesk);
   const front = new FrontDesk(env), botIn = new BotSignIn(front, fetchImpl);
+  const mail = new MailSignIn(mailSignInDeps(env), () => lookAtBoxes(env));
   const slack = slackIn ?? new SlackSignIn(env, () => desk()?.ready(), signInDeps(env, fetchImpl));
   return {
     lark: {
@@ -63,6 +66,12 @@ export function joining(main: Desk, env: NodeJS.ProcessEnv = process.env, fetchI
       where: () => ({ live: true, about: "" }),
       connect: (_key: string, field: string | undefined, l: Locale) => dingtalk.step(field, l),
       // The sign-in is that of the user's own dws, which other programs may use: it is not ended from here.
+      disconnect: async () => ({ done: false, text: "" }),
+    },
+    mail: {
+      where: () => ({ live: false, about: "" }),
+      connect: (key: string, field: string | undefined, l: Locale) => mail.step(key, field, l),
+      // There may be several mailboxes, and mail-use serves other programs too: none is let go of from here.
       disconnect: async () => ({ done: false, text: "" }),
     },
     slack: {

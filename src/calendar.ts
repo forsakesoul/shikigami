@@ -58,8 +58,8 @@ export function job(s: Dates, p: Plan, now: number): "drop" | "take" | "clear" |
     return p.due ? "alter" : undefined;
   }
   if (!far || p.maybe || over(p.time!, now) || same(p.invited, p.time)) return undefined;
-  // Never a calendar for somebody who has not turned it on.
-  if (!s.on && s.book === undefined) return undefined;
+  // Never a calendar for somebody who has not turned it on, unless they wrote the entry themselves.
+  if (!s.on && s.book === undefined && !p.own) return undefined;
   return p.ref === undefined ? (p.due ? "add" : undefined) : s.on && !p.due && fresh(p, now) ? "add" : undefined;
 }
 
@@ -190,7 +190,8 @@ async function meets(calendar: Calendar, s: Dates, p: Plan, e: Entry): Promise<M
 async function say(d: Deps, id: string, p: Plan, met: Met): Promise<void> {
   let told = false;
   change(d.env, d.now(), (s) => { const x = s.plans.find((y) => y.id === id); if (x?.state === "on" && same(x.time, p.time) && !same(x.clash?.time, p.time)) { x.clash = { time: p.time!, minutes: met.minutes, ...(met.other ? { other: met.other.id } : {}) }; told = true; } });
-  if (told) await d.clash?.(p, met.other).catch(() => {});
+  // Of their own entry they were told before they kept it.
+  if (told && !p.own) await d.clash?.(p, met.other).catch(() => {});
 }
 /** Still so: neither was moved or called off since, as far as is known here. */
 export function clashes(s: Dates, now: number): { plan: Plan; other?: Plan }[] {

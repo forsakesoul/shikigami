@@ -321,7 +321,7 @@ func plot(people []desk.Known, circle desk.Circle, w, h float32, sub bool, foot 
 			rings = append(rings, n)
 		}
 	}
-	for i, k := range latestFirst(slices.DeleteFunc(slices.Concat(work, life, axis), func(k desk.Known) bool { return ringOf(k) != 2 })) {
+	for i, k := range closestFirst(slices.DeleteFunc(slices.Concat(work, life, axis), func(k desk.Known) bool { return ringOf(k) != 2 })) {
 		row[k.ID] = (float64(i) + .5) / float64(count[2])
 	}
 	best, most := blank(), -1
@@ -414,12 +414,20 @@ func lastOf(k desk.Known) string {
 	return max(k.Talk.Last, k.Talk.Group)
 }
 
-// latestFirst sorts people: those the user talks to often, then by when they last
-// talked, then all others as they come.
-func latestFirst(people []desk.Known) []desk.Known {
+// closestFirst sorts people: those the user talks to often, then by on how many
+// days the two talked alone, the last month counting twice, and by when. A word
+// in a group counts for less than any of that.
+func closestFirst(people []desk.Known) []desk.Known {
 	out := slices.Clone(people)
-	slices.SortStableFunc(out, func(a, b desk.Known) int {
-		return cmp.Or(cmp.Compare(cmp.Or(ringOf(a), 4), cmp.Or(ringOf(b), 4)), cmp.Compare(lastOf(b), lastOf(a)))
+	of := func(k desk.Known) desk.Talk {
+		if k.Talk == nil {
+			return desk.Talk{Ring: 4}
+		}
+		return *k.Talk
+	}
+	slices.SortStableFunc(out, func(x, y desk.Known) int {
+		a, b := of(x), of(y)
+		return cmp.Or(cmp.Compare(cmp.Or(a.Ring, 4), cmp.Or(b.Ring, 4)), cmp.Compare(b.Days+b.Long, a.Days+a.Long), cmp.Compare(b.Last, a.Last), cmp.Compare(b.Group, a.Group))
 	})
 	return out
 }
@@ -441,10 +449,10 @@ func fit(people []desk.Known, circle desk.Circle, w, h float32, sub bool, foot f
 		}
 		return teamOf(k)
 	}
-	all, n := latestFirst(people), min(len(people), room(w, h))
+	all, n := closestFirst(people), min(len(people), room(w, h))
 	for {
 		c := plot(all[:n], circle, w, h, sub, foot(len(all)-n), name, kind)
-		// Rather a few less than somebody missing whom the user talked to later.
+		// Rather a few less than somebody missing whom the user is closer to.
 		if c.left == 0 || n <= 12 {
 			c.of, c.first, c.known = of, len(c.spots), make(map[string]place, len(all))
 			for _, k := range all {
@@ -501,7 +509,7 @@ func (c *chart) after(people []desk.Known) (chart, int, bool) {
 		n.put(x)
 	}
 	came := 0
-	for _, k := range latestFirst(people) {
+	for _, k := range closestFirst(people) {
 		if _, ok := n.index[k.ID]; ok {
 			continue
 		}
@@ -653,7 +661,7 @@ func (c *chart) around(list []sector, from, to float64, r float32, sub bool) {
 			step := (x.to - x.from) / float64(max(1, len(mine)))
 			for j, k := range mine {
 				turn := j
-				if at, ok := c.row[k.ID]; ok { // the latest further in
+				if at, ok := c.row[k.ID]; ok { // the closest further in
 					turn = min(int(at*float64(len(o.at))), len(o.at)-1)
 				}
 				if s, ok := c.close(k, x.from+step*(float64(j)+.5), x.from, x.to, o, turn, r, sub); ok {

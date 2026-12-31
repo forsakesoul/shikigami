@@ -4,6 +4,7 @@ import type { LarkMessage } from "../src/platforms/lark/chat.ts";
 import { groupStudied, studyGroup, studying } from "../src/platforms/lark/group-study.ts";
 import { forget } from "../src/platforms/lark/know.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
+import { impressions, setImpression } from "../src/platforms/lark/impression.ts";
 import { apart, metBeside, setApart, unmeet } from "../src/platforms/lark/people.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
@@ -29,9 +30,17 @@ beforeEach(() => {
 });
 afterEach(() => main.db.close());
 
+const recalled = () => impressions(main.db).map((i) => i.name + ": " + i.text).sort();
 test("what the user calls somebody, how they write to them, and who is close to whom", () => {
   expect(learn([{ who: "p1", what: "call", value: "秋秋", proof: [1, 5] }, { who: "p1", what: "tone", value: "casual", proof: [1, 4, 5] }, { who: "p1", what: "close", value: "p2", proof: [2, 3, 6, 7] }])).toEqual([
-    ["林秋", "call", "秋秋", "read"], ["林秋", "tone", "casual", "read"], ["林秋", "about", "和何田很熟", "read"], ["何田", "about", "和林秋很熟", "read"]]);
+    ["林秋", "call", "秋秋", "read"], ["林秋", "tone", "casual", "read"], ]);
+  expect(recalled()).toEqual(["何田: 和林秋很熟", "林秋: 和何田很熟"]);
+  // Found again, it is still one. Taken away, it stays away.
+  learn([{ who: "p1", what: "close", value: "p2", proof: [2, 3, 6, 7] }]);
+  expect(recalled()).toHaveLength(2);
+  setImpression(main, impressions(main.db).find((i) => i.name === "何田")!.id, "");
+  learn([{ who: "p1", what: "close", value: "p2", proof: [2, 3, 6, 7] }]);
+  expect(recalled()).toEqual(["林秋: 和何田很熟"]);
   expect(prompts[0]).toContain('"agent":true');
   expect(prompts[0]).toContain('"who":"other"');
 });
@@ -55,13 +64,15 @@ test("from when on sessions wrote there, no line counts as the user's own", () =
   ask(talk(), NOW - DAY);
   reply = [{ who: "p1", what: "call", value: "秋秋", proof: [1, 5] }, { who: "p1", what: "tone", value: "casual", proof: [1, 4, 5] }, { who: "p1", what: "close", value: "p2", proof: [2, 3, 6, 7] }];
   groupStudied(main, NOW);
-  expect(apart(main.db).map((x) => x.what)).toEqual(["about", "about"]);
+  expect(apart(main.db)).toEqual([]);
+  expect(recalled()).toHaveLength(2);
 });
 test("the user's word and what a direct chat taught stay, and nobody comes back who was left out", () => {
   setApart(main, LIN.who, LIN.name, "call", "阿秋", NOW);
   setApart(main, LIN.who, LIN.name, "about", "一起钓鱼", NOW, "read");
   unmeet(main, HE.who);
-  expect(learn([{ who: "p1", what: "call", value: "秋秋", proof: [1, 5] }, { who: "p1", what: "close", value: "p2", proof: [2, 3, 6, 7] }]).map((x) => x[2])).toEqual(["阿秋", "一起钓鱼"]);
+  expect(learn([{ who: "p1", what: "call", value: "秋秋", proof: [1, 5] }, { who: "p1", what: "close", value: "p2", proof: [2, 3, 6, 7] }]).map((x) => x[2])).toEqual(["阿秋"]);
+  expect(recalled()).toEqual(["林秋: 一起钓鱼"]);
 });
 test("says whether there was enough to ask about, and what became of it", () => {
   expect([ask(talk().slice(0, 5)), studying(main)]).toEqual([false, false]);

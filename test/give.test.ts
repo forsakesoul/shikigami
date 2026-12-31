@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
 import { carry, givings, lookAtGivings, note, openFor, type Giving } from "../src/platforms/give.ts";
 import { AppSession, PROTOCOL, type Deps } from "../src/platforms/lark/oncall-app.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
@@ -140,4 +143,92 @@ test("a closed session keeps its chat while it can be opened again; else on-call
   expect(chat()).toMatchObject({ by: "oncall" });
   desk.set("plan", { ...desk.plan(), targets: {} });
   expect(chat().by).toBeUndefined();
+});
+
+test("openFor passes only the directory argument to its trust callback", async () => {
+  const seen: unknown[][] = [];
+  const started: string[] = [];
+  const live = new Map<string, string>();
+  const open = {
+    start: async (_t: string, _k: string, dir: string) => {
+      started.push(dir);
+      live.set("claude-n", "claude-n");
+      return { address: "claude-n" };
+    },
+    live: async () => live,
+    sleep: async () => {},
+  };
+  const check = (...args: unknown[]): boolean => {
+    seen.push(args);
+    const [dir, home = "/mock/home"] = args;
+    if (typeof home !== "string") throw new TypeError('The "paths[0]" property must be of type string, got ' + typeof home);
+    return dir === "/candidate/trusted-first";
+  };
+
+  const addr = await openFor(
+    "小林",
+    ["/candidate/untrusted", "/candidate/trusted-first", "/candidate/trusted-second"],
+    "zh",
+    open,
+    check as unknown as (dir: string) => boolean,
+  );
+  expect(addr).toBe("claude-n");
+  expect(started).toEqual(["/candidate/trusted-first"]);
+  expect(seen).toEqual([["/candidate/untrusted"], ["/candidate/trusted-first"]]);
+});
+
+test("openFor with default trusted() selects the first trusted directory and rejects when none is trusted", async () => {
+  const testHome = homedir();
+  // Guard against ever touching a real user home if preload.ts was bypassed.
+  const tmpRoots = [tmpdir(), realpathSync(tmpdir())];
+  expect(tmpRoots.some((t) => testHome.startsWith(t))).toBe(true);
+
+  const config = join(testHome, ".claude.json");
+  const prior = existsSync(config) ? readFileSync(config) : null;
+  const root = realpathSync(tempDir("give-trust-"));
+  const untrusted = join(root, "untrusted");
+  const trustedFirst = join(root, "trusted-first");
+  const trustedSecond = join(root, "trusted-second");
+  mkdirSync(untrusted, { recursive: true });
+  mkdirSync(trustedFirst, { recursive: true });
+  mkdirSync(trustedSecond, { recursive: true });
+
+  const started: string[] = [];
+  const live = new Map<string, string>();
+  const open = {
+    start: async (_t: string, _k: string, dir: string) => {
+      started.push(dir);
+      live.set("claude-n", "claude-n");
+      return { address: "claude-n" };
+    },
+    live: async () => live,
+    sleep: async () => {},
+  };
+
+  let rev = 0;
+  const writeTrustConfig = (projects: Record<string, { hasTrustDialogAccepted: boolean }>) => {
+    rev += 1;
+    writeFileSync(config, JSON.stringify({ rev: "x".repeat(rev), projects }));
+    const stamp = new Date(Date.now() + rev * 2_000);
+    utimesSync(config, stamp, stamp);
+  };
+
+  try {
+    writeTrustConfig({
+      [trustedFirst]: { hasTrustDialogAccepted: true },
+      [trustedSecond]: { hasTrustDialogAccepted: true },
+    });
+
+    expect(await openFor("小林", [untrusted, trustedFirst, trustedSecond], "zh", open)).toBe("claude-n");
+    expect(started).toEqual([trustedFirst]);
+
+    started.length = 0;
+    writeTrustConfig({});
+    await expect(openFor("小林", [untrusted, trustedFirst], "zh", open)).rejects.toThrow("信不信任");
+    await expect(openFor("Lin", [untrusted], "en", open)).rejects.toThrow("trust the folder");
+    expect(started).toEqual([]);
+  } finally {
+    if (prior === null) rmSync(config, { force: true });
+    else writeFileSync(config, prior);
+  }
 });

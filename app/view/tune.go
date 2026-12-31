@@ -108,8 +108,10 @@ func (m *Model) tuneAll(c desk.Chat, now func() desk.Chat, fine, speaking *ui.Si
 				m.options(n.MarkTitle, func() int { return max(slices.Index(marks, now().Mark), 0) }, func(i int) {
 					m.Do(desk.Action{Do: desk.NoteMark, Tag: "chats", ID: c.ID, App: c.App, Text: marks[i]})
 				}, m.follow(), n.MarkOn, n.MarkOff).Style(s.AlignSelf(s.Start))
+				m.setBy(c, now, "mark")
 			})
 		})
+		ui.Show(func() bool { return now().Follow != nil }, func() { m.followRules(c, now) })
 		if len(c.Levels) > 0 && c.Limit != nil {
 			ui.Row().Style(s.Margin(0, 0, 0, -8)).Children(func() {
 				ui.DynamicOn(fine.Get, func(open bool) {
@@ -159,6 +161,7 @@ func (m *Model) tuneAll(c desk.Chat, now func() desk.Chat, fine, speaking *ui.Si
 					}
 					return t.Counts
 				}).Style(small)
+				m.setBy(c, now, "limit")
 			})
 		})
 		risky := func() bool { l := now().Limit; return c.App == desk.WeChat && l != nil && l.Most > 10 }

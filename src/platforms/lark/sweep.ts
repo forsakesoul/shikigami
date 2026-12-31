@@ -8,6 +8,8 @@ import { partners, type GroupReader } from "./groups.ts";
 import { minutes, paused, tick } from "./know.ts";
 import type { Desk } from "./oncall.ts";
 import { busy, forgetLines } from "./session-lines.ts";
+import { takeContacts } from "./contact.ts";
+import { hasImpressions } from "./impression.ts";
 import { apart, type AppName, appOf, keyOf, metBeside, metDirect, notMet, type Met } from "./people.ts";
 import { dayOf } from "./talk.ts";
 import { messageTime } from "../../wake.ts";
@@ -69,6 +71,8 @@ export function unsweep(main: Desk, app: SideApp = "wechat"): void {
   for (const f of friends(main)) if (f.auto && appOf(f.key) === app) befriend(main, f, false);
   main.db.transaction(() => {
     for (const n of apart(main.db)) if (n.by === "read" && appOf(n.key) === app) main.db.run("delete from local where k=?", ["apart:" + n.key + "|" + n.what]);
+    main.db.run("delete from local where k glob ? and json_extract(v,'$.by')<>'said' and json_extract(v,'$.no') is null", ["contact:" + app + ":*"]);
+    main.db.run("delete from local where (k glob 'impress:*' or k glob 'gist:*') and json_extract(v,'$.by')='read' and json_extract(v,'$.key') glob ?", [app + ":*"]);
     main.db.run("delete from local where k=? or (k glob ? and json_extract(v,'$.no') is null)", [sweepKey(app), "met:" + app + ":*"]);
   })();
 }
@@ -97,7 +101,7 @@ export interface Progress {
 export function progress(main: Desk, now = Date.now(), app: SideApp = "wechat"): Progress | undefined {
   const s = of(main, app);
   if (!s) return undefined;
-  const told = new Set(apart(main.db).filter((n) => n.by === "read").map((n) => n.key)), jobs = new Set(s.jobs.flatMap((j) => j.who)), looked = new Set(s.looked), by = new Map(friends(main).map((f) => [f.key, f])), counts = !s.top || s.left !== undefined || s.again === true;
+  const told = new Set([...apart(main.db).filter((n) => n.by === "read").map((n) => n.key), ...hasImpressions(main.db)]), jobs = new Set(s.jobs.flatMap((j) => j.who)), looked = new Set(s.looked), by = new Map(friends(main).map((f) => [f.key, f])), counts = !s.top || s.left !== undefined || s.again === true;
   const all = (s.top ?? []).flatMap((who) => { const f = by.get(who); return f ? [{ who, done: f.at !== undefined }] : looked.has(who) || jobs.has(who) ? [{ who, done: looked.has(who) }] : []; }), done = all.filter((x) => x.done);
   const desk = main.others.find((d) => d.ref === app), me = desk?.plan()?.owner, open = counts || done.length < all.length, waits = now < (s.wait ?? 0), here = met(main, app).filter((m) => !m.no);
   const run = readNow(main), group = ofApp(main, app) ? studiedChat(main) : undefined, reads = run && appOf(run.key) === app ? run.name : group && here.find((m) => m.groups?.[group])?.groups?.[group];
@@ -123,18 +127,18 @@ function talked(line: readonly LarkMessage[]): LarkMessage[] {
   return line.filter((m) => !drop.has(m));
 }
 /** One chat, counted: who talked with the user there, however long ago. ask: there is something for the AI to read. */
-async function look(app: SideApp, room: Room, reader: GroupReader, now: number): Promise<{ oldest: number; cut?: number; found: { who: string; seen: Omit<Seen, "rooms">; n: number }[] }> {
+async function look(app: SideApp, room: Room, reader: GroupReader, now: number): Promise<{ oldest: number; rows: readonly LarkMessage[]; cut?: number; found: { who: string; seen: Omit<Seen, "rooms">; n: number }[] }> {
   const at = (m: LarkMessage) => messageTime(m)!, rows = (await (room.group ? reader.group(room.chat, now - AGAIN) : reader.past(room.chat, 1000, room.peer))).filter((m) => (messageTime(m) ?? 0) > 0), cut = reader.cut?.(room.chat, rows), oldest = rows.reduce((a, m) => Math.min(a, at(m)), now);
   // What sessions wrote under the user's name is nobody's talk with them.
   const said = rows.filter((m) => !m.deleted && m.msg_type !== "system" && (m.sender?.id !== reader.owner || typedBy(reader, m, cut)));
   if (room.group) {
     const size = await reader.size(room.chat).catch(() => undefined);
-    return { oldest, cut, found: partners(said, reader.owner, size).filter((p) => p.with >= FEW).map((p) => ({ who: keyOf(app, p.id), n: p.with, seen: { name: p.name, days: p.days, n: p.with, last: p.last, ask: true as const } })) };
+    return { oldest, rows, cut, found: partners(said, reader.owner, size).filter((p) => p.with >= FEW).map((p) => ({ who: keyOf(app, p.id), n: p.with, seen: { name: p.name, days: p.days, n: p.with, last: p.last, ask: true as const } })) };
   }
   const line = talked([...said].sort((a, b) => at(a) - at(b))), mine = line.filter((m) => m.sender?.id === reader.owner), theirs = line.length - mine.length;
-  if (mine.length === 0 || theirs === 0) return { oldest, found: [] };
+  if (mine.length === 0 || theirs === 0) return { oldest, rows: [], found: [] };
   const turns = line.filter((m, i) => i > 0 && (m.sender?.id === reader.owner) !== (line[i - 1]!.sender?.id === reader.owner)).length;
-  return { oldest, found: [{ who: keyOf(app, room.peer ?? room.chat), n: turns, seen: { name: room.name, days: [...new Set(mine.map((m) => dayOf(at(m))))].slice(-DAYS), n: turns, last: at(line.at(-1)!), chat: room.chat, ...(mine.length < FEW || theirs < FEW ? {} : { ask: true as const }), ...(room.peer === undefined ? {} : { peer: room.peer }), ...(cut === undefined ? {} : { cut }) } }] };
+  return { oldest, rows, found: [{ who: keyOf(app, room.peer ?? room.chat), n: turns, seen: { name: room.name, days: [...new Set(mine.map((m) => dayOf(at(m))))].slice(-DAYS), n: turns, last: at(line.at(-1)!), chat: room.chat, ...(mine.length < FEW || theirs < FEW ? {} : { ask: true as const }), ...(room.peer === undefined ? {} : { peer: room.peer }), ...(cut === undefined ? {} : { cut }) } }] };
 }
 
 /** Whoever was found in a chat is on the page of people at once. */
@@ -219,6 +223,7 @@ export async function sweepStep(main: Desk, reader: GroupReader, list: () => Pro
     const oldest = Math.min(s.oldest ?? now, got.oldest), ticks = all ? s.ticks : tick(s.ticks, now);
     main.db.transaction(() => {
       show(main, app, room, got.found);
+      takeContacts(main, app, got.rows, reader.owner, { name: room.name, direct: !room.group, ...(room.group ? {} : { who: keyOf(app, room.peer ?? room.chat) }) });
       const here = got.found.map((f) => f.who), old = s.unsure?.find((r) => r.chat === room.chat)?.who ?? [], unsure = s.unsure?.filter((r) => r.chat !== room.chat) ?? [];
       if (!sure && here.length > 0) return put({ ...rest, oldest, ticks, unsure: [...unsure, { ...room, who: [...new Set([...old, ...here])] }] });
       // Only sessions wrote to them there.

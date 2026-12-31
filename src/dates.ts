@@ -89,6 +89,8 @@ export interface Plan {
   /** Overlaps with something else at this time; `other` is the plan, if it is one. */
   clash?: { time: Time; minutes: number; other?: string; seen?: true };
   made: number;
+  /** The user wrote it (draft.ts); and wants to be told when it is time. */
+  own?: true; remind?: true;
   /** Somebody else's leave, in whole days. `done`: it is noted among the people too. No reason is kept, and not what was written. */
   leave?: { who: string; done?: true };
 }

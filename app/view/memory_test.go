@@ -153,6 +153,7 @@ func TestMemoryOfSomebody(t *testing.T) {
 	b.m.showPerson("p1")
 	b.settleFor(80 * time.Millisecond)
 	b.settle()
+	b.click(b.m.T.Recall.Rest)
 	b.has(w.With("林知夏"), "导出接口改成每页 50 条")
 	b.click("导出接口改成每页 50 条")
 	b.has(w.Came)
@@ -164,6 +165,7 @@ func TestMemoryOfSomebody(t *testing.T) {
 		t.Fatalf("on %s", b.m.Page())
 	}
 	b.settleFor(80 * time.Millisecond)
+	b.click(b.m.T.Recall.Rest)
 	b.click(w.All)
 	if x := b.m.memo.Peek(); x.Who != "p1" || len(x.List.Matters) != 2 {
 		t.Errorf("shows %+v", x.List)

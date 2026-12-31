@@ -18,6 +18,7 @@ func TestTheirDay(t *testing.T) {
 	b.m.openCard = "p4"
 	b.m.Go(pagePeople)
 	b.settle()
+	b.click(b.m.T.Calendars.Today)
 	b.settle() // the card asks once it is drawn
 	b.has("11:00–12:00  新版首页评审", "16:30–18:00  "+b.m.T.Calendars.Taken)
 }

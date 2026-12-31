@@ -5,6 +5,7 @@ import type { FriendReader } from "./friends.ts";
 import { learning } from "./know.ts";
 import type { Target } from "./oncall-policy.ts";
 import type { Desk } from "./oncall.ts";
+import { takeContacts } from "./contact.ts";
 import { FORGOT, keyOf, metBeside } from "./people.ts";
 import { dayOf } from "./talk.ts";
 import { messageTime } from "../../wake.ts";
@@ -62,13 +63,15 @@ export async function countGroup(main: Desk, desk: Desk, reader: GroupReader, no
   const [chat, called] = one, from = Math.max(now - BACK, main.get<number | null>(FORGOT) ?? 0);
   // Groups that were taken back are not kept here: handed over again, they are read at once.
   const later = (ms: number) => { const next = main.get<Next | null>(slot(desk)) ?? {}; main.set(slot(desk), { ...Object.fromEntries([...held(desk, now).keys()].flatMap((c) => (next[c] ? [[c, next[c]]] : []))), [chat]: now + ms } satisfies Next); };
-  let found: Partner[], name: string;
+  let found: Partner[], name: string, read: LarkMessage[];
   try {
     const rows = (await reader.group(chat, from)).filter((m) => (messageTime(m) ?? 0) > from);
+    read = rows;
     found = partners(rows, reader.owner, await reader.size(chat).catch(() => undefined));
     name = called || (found.length > 0 ? await reader.title(chat) : "");
   } catch { return later(HOUR); }
   if (!wanted(main) || !held(desk, now).has(chat) || (main.get<number | null>(FORGOT) ?? 0) > from) return; // meanwhile it is not wanted any more
   metBeside(main, keyOf(desk.app, chat), name, found.map((p) => ({ who: keyOf(desk.app, p.id), name: p.name, last: p.last, days: p.days })));
+  takeContacts(main, desk.app, read, reader.owner, { name, direct: false });
   later(DAY);
 }

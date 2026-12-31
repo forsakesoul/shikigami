@@ -9,7 +9,7 @@ import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { link, meeting } from "../src/platforms/lark/people.ts";
 import { peopleView, type Contact } from "../src/platforms/lark/people-view.ts";
-import { countPrivate, countTalk, dayOf, OFTEN, privateDue } from "../src/platforms/lark/talk.ts";
+import { barOf, countPrivate, countTalk, dayOf, ENOUGH, OFTEN, privateDue, WEEKLY } from "../src/platforms/lark/talk.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -48,7 +48,7 @@ const view = (now = NOW) => peopleView(desk, contacts, now, "zh"), ring = (key: 
 
 test("three rings, by what the user wrote and by nothing else", async () => {
   for (let i = 0; i < OFTEN; i++) say(LIN, i + 0.1);
-  for (let i = 0; i < OFTEN - 1; i++) say(GU, i + 0.1);
+  for (let i = 0; i < WEEKLY - 1; i++) say(GU, i + 0.1);
   await all();
   expect([ring(LIN), ring(GU), ring(LU)]).toEqual([1, 2, 3]);
   // Filling in a card, a tag, being the boss: nobody moves.
@@ -58,7 +58,39 @@ test("three rings, by what the user wrote and by nothing else", async () => {
   expect(ring(LU)).toBe(3);
   expect(view().people.map((p) => p.name)).toEqual(["林知夏", "顾言", "陆小满"]);
   expect(view().people[0]!.talk).toMatchObject({ days: OFTEN, last: dayOf(NOW - 0.1 * DAY) });
-  expect(view().counted).toEqual({ state: "done", often: OFTEN });
+  expect(view().counted).toEqual({ state: "done", often: WEEKLY });
+});
+
+test("how many days are often depends on the user", () => {
+  const busy = Array.from({ length: ENOUGH }, () => 20);
+  expect(barOf([])).toBe(WEEKLY);
+  expect(barOf(busy)).toBe(OFTEN);
+  expect(barOf([...busy.slice(1), 6, 5, 1])).toBe(6);
+  expect(barOf([12, 9, 3, 2, 1])).toBe(WEEKLY); // few people: about once a week
+});
+
+test("days alone count for more than a late word in a group", async () => {
+  for (const ago of [40, 41, 42, 43, 44]) say(GU, ago); // often, but not this month
+  say(LIN, 9);
+  say("", 0.1, { group: { mentions: [LU] } });
+  await all();
+  expect(view().people.map((p) => [p.name, p.talk!.ring])).toEqual([["顾言", 2], ["林知夏", 2], ["陆小满", 2]]);
+  expect(view().people[0]!.talk).toMatchObject({ days: 0, long: 5 });
+});
+
+test("in Lark, who only wrote in the same large group is for the list, until one of the two turns to the other", async () => {
+  contacts.length = 0;
+  const room = (who: string, name: string, spoke?: ReadonlyMap<string, readonly string[]>) => meeting(desk, [{ who: "me", name: "me" }, { who, name }, { who: "ou_else", name: "江野" }], "oc_1", NOW - DAY, spoke), seldom = () => view().people.filter((p) => p.seldom).map((p) => p.name).sort();
+  room(LIN, "林知夏"); room(GU, "顾言"); room(LU, "陆小满"); room("ou_boss", "贺知舟");
+  expect(seldom()).toEqual([]); // not counted yet: nobody knows
+  say("", 1, { group: { mentions: [LIN] } });
+  await all();
+  expect(seldom()).toEqual(["江野", "贺知舟", "陆小满", "顾言"].sort());
+  room(GU, "顾言", new Map([[GU, [dayOf(NOW - DAY)]]])); // they answered the user
+  room(GU, "顾言"); // and that stays
+  setTrait(desk, LU, "陆小满", "title", "设计师", NOW); // the user noted something
+  setTrait(desk, "me", "me", "boss", "贺知舟", NOW, "ou_boss");
+  expect(seldom()).toEqual(["江野"]);
 });
 
 test("many messages of one day are one day; older than 90 days is nothing", async () => {

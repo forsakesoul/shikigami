@@ -102,9 +102,10 @@ export const APART = ["relation", "city", "met", "about", "tone", "call", "menti
 export type ApartWhat = (typeof APART)[number];
 /** read: found in a chat the user named for it. Without it, the user said it. */
 export interface ApartNote { key: string; name: string; what: ApartWhat; text: string; at: number; by?: "read"; /** Of a relation: which kind, and what shows it. */ kind?: Kind; why?: Why }
-const SIZE: Record<ApartWhat, number> = { relation: 24, city: 20, met: 40, about: 60, tone: 40, call: 12, mention: 12, care: 8 };
+const SIZE: Record<ApartWhat, number> = { relation: 24, city: 20, met: 40, about: 60, tone: 120, call: 12, mention: 12, care: 8 };
 /** Health, money, papers and addresses are nobody's business here. */
 const PRIVATE = /病|药|医院|住院|手术|抑郁|怀孕|离婚|工资|收入|欠|贷款|身份证|住址|小区|号楼|[路街巷弄道]\s*\d|\d+\s*(?:号|弄|室)|入院|手術|妊娠|離婚|うつ|給料|給与|年収|借金|住所|丁目|番地|マンション|アパート|マイナンバー|パスポート|salario|sueldo|ingresos|enferm[oea]|embaraz|divorci|pasaporte|domicilio|(?<!\p{L})calle \p{L}|salary|income|illness|hospital|pregnan|divorce|passport|street \d|\d+ .*(?:street|road|avenue)/iu;
+export const delicate = (text: string): boolean => PRIVATE.test(text);
 export const apart = (db: Database): ApartNote[] => (db.query("select v from local where k glob 'apart:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as ApartNote).filter((n) => n.text !== "");
 /** What the user cleared: no reading brings it back. */
 export const clearedIn = (db: Database): Set<string> => new Set((db.query("select k,v from local where k glob 'apart:*' and v!='null'").all() as { k: string; v: string }[]).filter((r) => (JSON.parse(r.v) as ApartNote).text === "").map((r) => r.k));
@@ -126,11 +127,12 @@ export function setApart(desk: Store, k: string, name: string, what: ApartWhat, 
 export interface Met { who: string; name: string; chats: string[]; direct: boolean; last: number; /** Beside Lark: the names of those groups. */ groups?: Record<string, string>; /** There, on which of the last days the user wrote to them directly. */ days?: string[]; /** And on which they talked with each other in a group. */ among?: string[]; /** The user does not want them noted. */ no?: true }
 /** When the user had everything forgotten: nothing from before is read out of a group again. */
 export const FORGOT = "forgot";
-export function meeting(desk: Store, people: { who: string; name: string }[], chat: string, at: number): void {
+/** spoke: on which days somebody turned to the user there, by a mention or an answer. */
+export function meeting(desk: Store, people: { who: string; name: string }[], chat: string, at: number, spoke?: ReadonlyMap<string, readonly string[]>): void {
   const others = people.filter((p) => p.who !== "me" && p.who.startsWith("ou_"));
   for (const p of others) {
     const old = desk.get<Met | null>("met:" + p.who);
-    desk.set("met:" + p.who, { who: p.who, name: at >= (old?.last ?? 0) ? p.name : old!.name, chats: [...new Set([...(old?.chats ?? []), chat])].slice(-20), direct: old?.direct === true || (others.length === 1 && people.length === 2), last: Math.max(old?.last ?? 0, at) } satisfies Met);
+    desk.set("met:" + p.who, { who: p.who, name: at >= (old?.last ?? 0) ? p.name : old!.name, chats: [...new Set([...(old?.chats ?? []), chat])].slice(-20), direct: old?.direct === true || (others.length === 1 && people.length === 2), last: Math.max(old?.last ?? 0, at), ...(old?.among || spoke?.has(p.who) ? { among: ninety(old?.among, spoke?.get(p.who)) } : {}) } satisfies Met);
   }
 }
 /** Those who talk with the user in a group beside Lark (groups.ts). */
@@ -159,7 +161,7 @@ export function notMet(desk: Store, who: string, chat: string): void {
 }
 /** Somebody out of a group is not to be noted, also not when that group is read again. */
 export function unmeet(desk: Store, who: string): void {
-  desk.db.run("delete from local where substr(k,1,length(?1))=?1 or k=?2", ["apart:" + who + "|", "pron:" + who]);
+  desk.db.run("delete from local where substr(k,1,length(?1))=?1 or substr(k,1,length(?3))=?3 or k in (?2,?4,?5) or (k glob 'impress:*' and json_extract(v,'$.key')=?6)", ["apart:" + who + "|", "pron:" + who, "contact:" + who + "|", "gist:" + who, "impress-gone:" + who, who]);
   desk.set("met:" + who, { who, name: "", chats: [], direct: false, last: 0, no: true } satisfies Met);
 }
 export const metIn = (db: Database): Met[] => (db.query("select v from local where k glob 'met:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Met).filter((m) => !m.no);

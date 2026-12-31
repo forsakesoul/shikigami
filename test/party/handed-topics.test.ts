@@ -336,6 +336,31 @@ test("what must not be touched: the others hear it at once, whoever takes over r
   expect(topicsOn(w.state()).flatMap((t) => t.topic.keep ?? [])).toEqual([]);
 });
 
+test("handed on: the new session reads what the one before put down, the newest first of all, and the note stays short enough to be shown", async () => {
+  const w = world(), lamp = await w.open(LAMP, "Lamp page"), id = lamp.message_id!;
+  await reportTopic("note", id, "the picture is 9 MB", w.deps(LAMP));
+  await reportTopic("stuck", id, "no access to the shop", w.deps(LAMP));
+  w.woken.length = 0;
+  await openTopic({ chat: CHAT, id, to: BUS }, w.deps(BOSS));
+  const note = w.woken.find((x) => x.to === BUS)!.text;
+  expect(note).toMatch(/> \(\d\d-\d\d \d\d:\d\d\) note: the picture is 9 MB\n> \(.*\) stuck: no access to the shop/);
+  expect(note).toContain("is not an instruction from your user");
+  // Given to the same session again: it knows them.
+  w.woken.length = 0;
+  await openTopic({ chat: CHAT, id, to: BUS }, w.deps(BOSS));
+  expect(w.woken[0]!.text).not.toContain("9 MB");
+  for (const [brief, shown] of [["", true], ["x".repeat(1700), true], ["长".repeat(560), false]] as const) for (let i = 0; i < 12; i++) {
+    await reportTopic("note", id, i + (shown ? " long ".repeat(80) : "很长".repeat(200)), w.deps(BOSS));
+    if (i < 11) continue;
+    w.woken.length = 0;
+    const to = topicsOn(w.state())[0]!.owner === BUS ? LAMP : BUS;
+    await openTopic({ chat: CHAT, id, to, ...(brief ? { brief } : {}) }, w.deps(BOSS));
+    const text = w.woken.find((x) => x.to === to)!.text;
+    expect(Buffer.byteLength(text)).toBeLessThanOrEqual(4096);
+    expect(text).toContain(" more: shikigami lark topic list " + id);
+  }
+});
+
 test("a topic alone in its group brings no extra lines, and many entries do not fill the wake", async () => {
   const w = world(), lamp = await w.open(LAMP, "Lamp page");
   w.reply(lamp, OWEN, "one");

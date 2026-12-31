@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { asking, confinedRuns, type Answer } from "../src/confined.ts";
-import { mailRound } from "../src/platforms/oncall-mail.ts";
+import { lookAtBoxes, mailRound } from "../src/platforms/oncall-mail.ts";
 import { refuseMail } from "../src/platforms/mail/chat.ts";
 import { look as datesOf } from "../src/dates.ts";
 import { change, cover, findings, look, piles, round, withholds, workPrompt, type Deps } from "../src/platforms/mail/round.ts";
@@ -38,6 +38,16 @@ beforeEach(() => {
   env = { ...process.env, OCS_HOME: join(dir, "ocs"), SHIKIGAMI_HOME: join(dir, "shiki"), FAKE_MAIL: dir };
   writeFileSync(join(dir, "mail-use"), '#!/bin/sh\nexec "' + process.execPath + '" "' + join(import.meta.dir, "fixtures", "fake-mail-use.ts") + '" "$@"\n', { mode: 0o755 });
   now = Date.now(); asked = []; on = true; reply = (l) => l.map((x) => item(x.n));
+});
+
+test("the page knows the mailboxes after a look, and that there are none without mail-use", async () => {
+  box([]);
+  const at = page();
+  expect(at.view()).not.toHaveProperty("boxes");
+  for (let i = 0; i < 200 && !(at.view() as any).joins; i++) await Bun.sleep(10);
+  expect(at.view()).toMatchObject({ joins: true, boxes: ["me@example.com"] });
+  await lookAtBoxes(env, () => null, now);
+  expect(at.view()).toMatchObject({ joins: true, boxes: [] });
 });
 
 test("the first round asks which mailboxes it may read, later ones do not, and a new mailbox asks again", async () => {
@@ -173,6 +183,15 @@ test("what is wrong is named: no mail-use, no mailbox, no reading, no service, n
   reply = (l) => l.map((x) => item(x.n));
   await go();
   expect(view()).toMatchObject({ trouble: "", read: 1 });
+});
+
+test("what is wrong can be put away, and is said again only when it is tried again (#660)", async () => {
+  box([mail(1)]);
+  await page(() => null).act("ml-round", "", "en");
+  expect(await page().act("ml-calm", "", "en")).toBeUndefined();
+  expect(view().trouble).toBe("");
+  await page(() => null).act("ml-round", "", "en");
+  expect(view().trouble).toBe("no_cli");
 });
 
 test("a round that nobody picks up, or that its service left, does not run for ever", async () => {

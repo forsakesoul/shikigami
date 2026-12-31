@@ -105,11 +105,18 @@ func copied(ask []desk.Blank, text string) (int, string) {
 // this window.
 var stepEvery = 2 * time.Second
 
+// watchFor is how long the clipboard is looked at. Going to the page again
+// begins anew.
+var watchFor = 5 * time.Minute
+
 func (m *Model) stepDialog() {
 	ui.DialogFor(m.steps, func(j *stepped, panel ui.Element) {
 		t := m.T.Apps.Steps
 		title := t.Title(m.appName(j.app))
-		if j.on {
+		switch {
+		case j.app == desk.MailApp:
+			title = m.T.Round.Connect
+		case j.on:
 			title = m.appName(j.app)
 		}
 		panel.Label(title).Style(s.Width(480), s.Padding(24), s.Gap(10), s.Radius(14))
@@ -204,7 +211,7 @@ func (m *Model) stepDialog() {
 			if x.Also != nil {
 				also = x.Also.Next + x.Also.Label
 			}
-			return fmt.Sprintln(x.Next, x.Text, x.QR, x.Ask, link, x.Button, also)
+			return fmt.Sprintln(x.Next, x.Text, x.QR, x.Ask, link, x.Button, also, x.Pick)
 		}, func(string) {
 			x := now.Peek()
 			if x.Next == "" || (x.Next == "scan" && x.QR == "") || x.Next == "wait" {
@@ -237,7 +244,9 @@ func (m *Model) stepDialog() {
 				// It goes on by itself once all of them came anew: half of a pair that
 				// was wrong is not tried again.
 				came := map[int]bool{}
-				off = watchCopy(func() {
+				var end func()
+				late := time.AfterFunc(watchFor, func() { m.post(func() { end() }) })
+				stop := watchCopy(func() {
 					if m.steps.Peek() != j {
 						return
 					}
@@ -251,6 +260,8 @@ func (m *Model) stepDialog() {
 						send()
 					}
 				})
+				off = func() { late.Stop(); stop(); end = func() {} }
+				end = func() { off(); watched.Set(false) }
 			}
 			visit := func() {
 				j.went = true
@@ -293,6 +304,17 @@ func (m *Model) stepDialog() {
 					keys[i] = f.Peek()
 				}
 				ask(x.Next, strings.Join(keys, "\n"))
+			}
+			for _, p := range x.Pick {
+				name, from, _ := strings.Cut(p.Label, "\n")
+				ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+					glyph(icons.Mail, toneQuiet, 32)
+					ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+						ui.Text(name).Style(strong, oneLine)
+						ui.Text(from).Style(small, oneLine)
+					})
+					button(m.T.Apps.Connect, nil, plain, func() { ask(x.Next, p.Next) }).Label(m.T.Apps.Connect + " " + name).Disabled(busy)
+				})
 			}
 			for i, f := range x.Ask {
 				fields[i] = ui.NewSignal("")

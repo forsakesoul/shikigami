@@ -45,6 +45,18 @@ Press the row for the steps: what was said, when a reply was begun and how it en
 
 Kept for 7 days on this Mac are the ids of the messages, the times, what was done and the reason, which the AI puts in its own words. What people wrote is read from the chat when you open the row. If that fails, it says so. A phone shows how it ended, without the AI's reason and without the steps. Chats that a session answers show their last message, since a session does not note why it stays silent.
 
+## When two sides answer in one group
+
+A session may write in a group that on-call covers, without taking the group. If the same session does so at least three times within 24 hours, each at least 10 minutes after the one before, you are told once and find the group in the Mac app where others wait for your answer. Pick one:
+
+- **The session takes it and sends without asking.** On-call no longer reads or drafts there. While on-call is on trial, this session need not show you its messages in this one group. Other checks stay: promises still come to you, and so does everything in a group for which you chose to see messages first. To take it back, give the group to on-call on the **Chats** page.
+- **On-call takes it.** The session is told, and what it sends there is refused, unless you order that one message yourself.
+- **Keep both.** You are not asked about this group again.
+
+A session that writes in such a group for the first time is told that on-call answers there and how to take the group. The message goes out. Channels in Slack cannot be given to a session, so the first choice is missing there. Without the Mac app you get only the notice.
+
+What you wrote down for a chat goes along whenever a session gets the whole chat.
+
 ## Several matters in one chat
 
 One person often deals with two projects of yours, each with its own session. The session that has the chat is its host. Another session that has a question there just sends it, in every chat app:

@@ -15,6 +15,8 @@ export interface Giving {
   /** after: once `from` is done. trouble: it did not work, and nothing was changed. */
   state: "after" | "opening" | "trouble";
   why?: string; at: number;
+  /** The name of a group in Lark that no session has yet: it is joined. */
+  group?: string;
 }
 const KEY = "giving:", key = (x: Pick<Giving, "kind" | "app" | "id">) => KEY + x.kind + ":" + x.app + ":" + x.id;
 /** How long an answer that did not work shows, and how long a new session may take to open. */
@@ -52,7 +54,7 @@ const words: Record<Locale, { slow: string; folder: string; tab: (name: string) 
 export interface Opening { start(title: string, task: string, dir: string): Promise<{ address: string } | { error: string }>; live(): Promise<ReadonlyMap<string, string> | null>; sleep?(ms: number): Promise<unknown>; now?(): number }
 /** A new session that waits for its chat, in the first of these folders that Claude Code opens without a question. Its address. */
 export async function openFor(name: string, dirs: readonly string[], l: Locale, d: Opening, ok: (dir: string) => boolean = trusted): Promise<string> {
-  const T = words[l], now = d.now ?? Date.now, dir = dirs.find(ok);
+  const T = words[l], now = d.now ?? Date.now, dir = dirs.find(dir => ok(dir));
   if (dir === undefined) throw Error(T.folder);
   const made = await d.start(T.tab(name), T.task, dir);
   if ("error" in made) throw Error(T.slow);

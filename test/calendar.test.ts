@@ -83,6 +83,20 @@ test("not turned on, an upgrade makes no calendar and asks nothing, whatever is 
   expect(waiting(look(env, now), now).map((p) => p.id)).toEqual(["b", "d"]); // as before
 });
 
+test("what the user wrote down themselves goes where they chose although dates are off, and an overlap is not told again", async () => {
+  const lark = new Lark();
+  lark.meetings = [{ title: "Dentist", at: at(24), end: at(25) } as Meeting];
+  put(plan("a", { own: true, from: { who: "", at: START, quote: "" }, where: "" }));
+  told.length = 0;
+  await round(lark);
+  expect(lark.calls).toEqual([]); // nothing was chosen: the Mac has it
+  expect(waiting(look(env, now), now).map((p) => p.id)).toContain("a");
+  choose(env, "far", now);
+  await round(lark); await round(lark);
+  expect(lark.shown()).toEqual([["Review a", at(24)]]);
+  expect(told).toEqual([]);
+});
+
 test("turned on, the calendar is made with the first entry that has an hour, and not before", async () => {
   const lark = new Lark();
   on(); put(plan("d", { time: { day: "2026-12-30" } }));

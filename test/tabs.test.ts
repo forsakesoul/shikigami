@@ -150,14 +150,14 @@ test("select the only connected local Rex app when several apps share the server
   const local = { client_id: "client:local", info: { kind: "app" }, principal: { transport: "unix" }, connection_state: "connected" };
   const remote = { ...local, client_id: "client:remote", principal: { transport: "tailscale" } };
   const select = "do session.select session_id=s window_id=w";
-  const check = async (listing: string | null, expected: string) => {
+  const check = async (listing: string | null, expected: string, ps = "") => {
     const calls: string[] = [];
     const run: Exec = async (...args) => {
       const cmd = args.join(" ");
       calls.push(cmd);
       if (cmd.startsWith("rex block inspect")) return JSON.stringify({ session_id: "s", block: { window_id: "w" } });
       if (cmd === "rex client ls --json") return listing;
-      return "";
+      return cmd.startsWith("ps ") ? ps : "";
     };
     expect(await jump({ kind: "pane", block: B(1) }, async () => null, run)).toBe("ok");
     expect(calls.filter(c => c.includes("session.select"))).toEqual([expected]);
@@ -170,6 +170,11 @@ test("select the only connected local Rex app when several apps share the server
     for (const clients of [[local], [remote, { ...remote, client_id: "client:other" }], [local, { ...local, client_id: "client:other" }]]) {
       await check(JSON.stringify({ clients }), "rex " + select);
     }
+    // Another Mac is connected over ssh, which looks local as well.
+    const at = (id: string, pid: number) => ({ ...local, client_id: id, principal: { transport: "unix", pid } });
+    const two = JSON.stringify({ clients: [at("client:ssh", 602), at("client:local", 501)] });
+    await check(two, "rex -C client:local " + select, "  501 /Applications/Rex.app/Contents/MacOS/Rex\n  602 sshd-session: someone\n");
+    await check(two, "rex " + select, "  501 /Applications/Rex.app/Contents/MacOS/Rex\n  602 /Volumes/Rex Nightly/Rex.app/Contents/MacOS/Rex\n");
     await check(null, "rex " + select);
     await check("invalid", "rex " + select);
     process.env.REX_CLIENT = "chosen";

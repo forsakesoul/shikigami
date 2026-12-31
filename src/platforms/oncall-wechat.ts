@@ -741,7 +741,7 @@ export async function wechatOncall(given: string[], session?: (explicit?: string
   process.umask(0o077);
   if (desks.length === 0) throw Error(sendMessages(detectLang()).wechatOncall);
   const { desk, args } = chosen(desks, given), [op, ...rest] = args;
-  if (op === "note") return note(desk, rest);
+  if (op === "note") return note(desk, rest, session);
   if (op === "voice") return chatVoice(desk, rest, session);
   if (op === "away") { desk.ready(); return away(new Desk(), rest, receiverRunning, session, Date.now(), desk); }
   if (op === "free") { desk.ready(); return free(new Desk(), rest, Date.now(), desk); }
