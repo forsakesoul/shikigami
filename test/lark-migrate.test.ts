@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { test, expect } from "bun:test";
 import { dirname, join } from "node:path";
 import {
@@ -152,4 +153,49 @@ test("preview reports an already installed Shikigami login item, even without a 
   writeFileSync(join(dirname(f.state),"migration.pending.json"),JSON.stringify(journal),{mode:0o600});
   expect(await migrate(f.hooks,true)).toMatchObject({status:"planned",interval:20,autostart:true});
   expect(f.actions).toEqual([]);
+});
+
+// The login item of somebody who had OCS_HOME set when it was written, to where it is anyway (#713).
+const another = (f: ReturnType<typeof setup>) => writeFileSync(f.next.path, f.next.content.replace("lark", "lark "), { mode: 0o600 });
+
+test("a login item of ours written in another way holds nothing up when nothing of OCS is left", async () => {
+  const f = setup();
+  f.create();
+  another(f);
+  const was = readFileSync(f.next.path, "utf8");
+  for (const dry of [true, false]) expect(await migrate(f.hooks, dry)).toMatchObject({ status: "idle", autostart: true });
+  // The poller of ours runs, of this version and of the one before. It is left alone.
+  writeFileSync(join(f.home, "lark.ts"), "setInterval(() => {}, 1000)");
+  const run = spawn(process.execPath, ["lark", "serve"], { cwd: f.home, stdio: "ignore" });
+  try {
+    for (const code of ["current", process.execPath + "@1"]) {
+      f.hooks.read = () => ({ pid: run.pid!, interval: 5, code, started: Date.now() });
+      for (const dry of [true, false]) expect(await migrate(f.hooks, dry)).toMatchObject({ status: "already-running", pid: run.pid, autostart: true });
+    }
+    expect(run.exitCode ?? run.signalCode).toBeNull();
+  } finally { run.kill("SIGKILL"); }
+  expect(f.actions).toEqual([]);
+  expect(readFileSync(f.next.path, "utf8")).toBe(was);
+  expect(readFileSync(f.state, "utf8")).toBe(f.content);
+});
+
+test("it still stops the move of an old login item, one that was cut off, and a poller that is not known", async () => {
+  const f = setup();
+  f.create();
+  another(f);
+  const was = readFileSync(f.next.path, "utf8");
+  writeFileSync(f.old.path, f.old.content, { mode: 0o600 });
+  for (const dry of [true, false]) await expect(migrate(f.hooks, dry)).rejects.toThrow("lark autostart on");
+  expect(readFileSync(f.old.path, "utf8")).toBe(f.old.content);
+  unlinkSync(f.old.path);
+  f.hooks.read = () => ({ pid: process.pid, interval: 20, code: f.hooks.env.SHIKIGAMI_LEGACY_OCS + "@1", started: Date.now() });
+  await expect(migrate(f.hooks)).rejects.toThrow("identity");
+  f.hooks.read = () => null;
+  const backup = join(dirname(f.state), "before-shikigami-test"), pending = join(dirname(f.state), "migration.pending.json");
+  mkdirSync(backup);
+  writeFileSync(pending, JSON.stringify({ bin: f.hooks.env.SHIKIGAMI_LEGACY_OCS, login: null, prior: null, seconds: null, backup }), { mode: 0o600 });
+  for (const dry of [true, false]) await expect(migrate(f.hooks, dry)).rejects.toThrow("lark autostart on");
+  expect(existsSync(pending)).toBeTrue();
+  expect(f.actions).toEqual([]);
+  expect(readFileSync(f.next.path, "utf8")).toBe(was);
 });

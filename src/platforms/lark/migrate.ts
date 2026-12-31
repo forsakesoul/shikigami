@@ -217,10 +217,6 @@ export async function migrate(h: Hooks, dry = false) {
       throw Error(
         "Custom OCS login item or different OCS_HOME. Refusing to replace it.",
       );
-    if (dest !== null && dest !== next.content)
-      throw Error(
-        "Existing Shikigami login item has a different configuration",
-      );
     const ours = active?.code === h.current();
     if (
       ours &&
@@ -236,8 +232,16 @@ export async function migrate(h: Hooks, dry = false) {
       !validatedProcess(active, selfCommand()[0]!)
     )
       throw Error("Cannot prove poller identity. Nothing stopped.");
-    if (!journal && legacy === null && (!active || ours))
-      return { status: ours ? "already-running" : "idle", pid: active?.pid, autostart: dest !== null };
+    // Nothing of OCS is left to move. How our own login item is written matters only where it would be used below: one that names
+    // the default OCS_HOME, or was changed by hand, must not hold up an upgrade of OCS (#713).
+    const moved = !active || ours || validatedProcess(active, selfCommand()[0]!);
+    if (!journal && legacy === null && moved)
+      return { status: active ? "already-running" : "idle", pid: active?.pid, autostart: dest !== null };
+    if (dest !== null && dest !== next.content)
+      throw Error(
+        "The Shikigami login item was written in another way: " + next.path +
+          ". Nothing changed. Run shikigami lark autostart on, which writes it anew, then try again.",
+      );
     if (!existsSync(bin))
       throw Error("The OCS installation could not be verified");
     const seconds = journal ? journal.seconds : (active?.interval ?? null);
