@@ -112,8 +112,10 @@ Rex is free and made by Superlogical, not by us. It needs Apple silicon and macO
 On macOS or Linux the installer downloads a matching binary from [GitHub Releases](https://github.com/leeguooooo/shikigami/releases), verifies SHA-256 and creates the `shiki` alias if the name is available.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh
+curl -fsSL https://shikigami.leeguoo.com/install.sh | sh
 ```
+
+If that address does not answer, the same script is on GitHub: `curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh`
 
 On a Mac it also brings the [Mac app](../app/README.md) and opens it: press Start, and the app goes through the rest with you. Set `SHIKIGAMI_INSTALL_APP=0` to leave the app out. You can also begin with the app alone: it installs the command.
 
@@ -122,8 +124,10 @@ The installer also puts a [skill](../skills/shikigami/SKILL.md) into Claude Code
 Windows x64 (PowerShell). Reopen the terminal after installation.
 
 ```powershell
-irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | iex
+irm https://shikigami.leeguoo.com/install.ps1 | iex
 ```
+
+If that address does not answer, the same script is on GitHub: `irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | iex`
 
 **With [Homebrew](https://brew.sh)**, if you keep your programs there. On Linux run `brew install leeguooooo/tap/shikigami`; on a Mac this brings the command and the app:
 

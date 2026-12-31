@@ -66,6 +66,7 @@ h2 { font-size: clamp(46px, min(6.4vw, 11.5vh), 104px); line-height: 1.02; }
 #fox { position: absolute; right: 8vw; top: 20%; width: 36vw; height: 58%; background: none; border: 0; border-radius: 50%; }
 
 /* a command to copy */
+.spare code { font: 13px/1.5 var(--mono); overflow-wrap: anywhere; }
 .cmd { display: flex; margin-top: 28px; max-width: 100%; background: var(--cream); color: var(--navy); box-shadow: 5px 5px 0 var(--red); }
 .cmd code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font: 14px/1.4 var(--mono); padding: 16px 18px; scrollbar-width: none; }
 .cmd button { flex: none; border: 0; background: var(--navy); color: var(--cream); padding: 0 20px; font-size: 15px; min-width: 76px; }
