@@ -6,9 +6,9 @@ import { larkWake, senderWaker } from "../../src/platforms/lark/cli.ts";
 import { larkMessages } from "../../src/platforms/lark/i18n.ts";
 import { partyNoteText } from "../../src/platforms/lark/party/cli.ts";
 import { beginSend, endSend, joinParty, pollParty, type PartyReport } from "../../src/platforms/lark/party/party.ts";
-import { listTopics, openTopic, pollHanded, reportTopic, topicFor, topicRefused, type TopicDeps } from "../../src/platforms/lark/party/topics.ts";
+import { keepTopic, listTopics, openTopic, pollHanded, reportTopic, topicFor, topicRefused, type TopicDeps } from "../../src/platforms/lark/party/topics.ts";
 import { control, publish } from "../../src/platforms/lark/routing.ts";
-import { dropThings, thingsIn, tidyThings, topicsOn } from "../../src/things.ts";
+import { dropThings, keptFor, thingsIn, tidyThings, topicsOn } from "../../src/things.ts";
 import { pollOnce, readState, registerWatch, updateState, type Delivered } from "../../src/wake.ts";
 import { autoCleanupTempDirs, tempDir } from "../tmp";
 autoCleanupTempDirs();
@@ -302,3 +302,51 @@ for (const follows of [true, "mention", false] as const) for (const place of ["a
     expect(got).toHaveLength(1);
     if (place.includes("the topic")) expect(got).toEqual([LAMP]);
   }, 30_000);
+
+test("what must not be touched: the others hear it at once, whoever takes over reads it first, and it is in every wake", async () => {
+  const w = world(), lamp = await w.open(LAMP, "Lamp page"), bus = await w.open(BUS, "Bus times"), id = lamp.message_id!;
+  await keepTopic(id, "the old worker on box 3, kept as evidence", undefined, w.deps(LAMP));
+  expect(w.woken.map((x) => x.to).sort()).toEqual([BOSS, BUS]);
+  expect(w.woken[0]!.text).toContain("> the old worker on box 3");
+  expect(keptFor(w.state(), BUS)).toEqual([{ title: "Lamp page", text: "the old worker on box 3, kept as evidence" }]);
+  expect(keptFor(w.state(), "claude-eeee0005")).toEqual([]);
+  // Only those concerned change it.
+  await expect(keepTopic(id, "x", undefined, w.deps("claude-eeee0005"))).rejects.toThrow("is with " + LAMP);
+  await expect(keepTopic(id, "", "1", w.deps(BUS))).rejects.toThrow("only " + LAMP);
+  await w.poll();
+  w.woken.length = 0;
+  w.reply(bus, OWEN, "line 4?");
+  await w.poll();
+  expect(w.woken[0]!.text).toContain("the old worker on box 3");
+  expect(w.woken[0]!.text).toContain('"Lamp page" (' + LAMP + ")");
+  // Handed on: it comes before anything else that the new session is told to do.
+  w.woken.length = 0;
+  await openTopic({ chat: CHAT, id, to: "claude-dddd0004" }, (w.live.add("claude-dddd0004"), w.deps(BOSS)));
+  const note = w.woken.find((x) => x.to === "claude-dddd0004")!.text;
+  expect(note.indexOf("the old worker")).toBeGreaterThan(0);
+  expect(note.indexOf("the old worker")).toBeLessThan(note.indexOf("Read it first"));
+  // The session is closed: also with the message that goes to another one.
+  await w.poll();
+  w.live.delete("claude-dddd0004"); w.woken.length = 0;
+  w.reply(lamp, OWEN, "can we clean up?");
+  await w.quiet();
+  expect(w.woken.map((x) => x.to)).toEqual([BOSS]);
+  expect(w.woken[0]!.text).toContain("the old worker");
+  await keepTopic(id, "", "1", w.deps(BOSS));
+  expect(topicsOn(w.state()).flatMap((t) => t.topic.keep ?? [])).toEqual([]);
+});
+
+test("a topic alone in its group brings no extra lines, and many entries do not fill the wake", async () => {
+  const w = world(), lamp = await w.open(LAMP, "Lamp page");
+  w.reply(lamp, OWEN, "one");
+  await w.poll();
+  expect(w.woken[0]!.text).not.toContain("under way");
+  expect(w.woken[0]!.text).not.toContain("Do not stop");
+  for (let i = 1; i <= 20; i++) await keepTopic(lamp.message_id!, "thing " + i, undefined, w.deps(LAMP));
+  await expect(keepTopic(lamp.message_id!, "one more", undefined, w.deps(LAMP))).rejects.toThrow("full");
+  w.answers(lamp, LAMP, "ok"); await w.poll(); w.woken.length = 0;
+  w.reply(lamp, OWEN, "two");
+  await w.poll();
+  expect(w.woken[0]!.text).toContain("and 15 more");
+  expect(w.woken[0]!.text).toContain("two");
+});

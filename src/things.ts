@@ -27,6 +27,7 @@ export interface Thing {
   /** It is a topic of a group (Lark), given to its session until somebody ends it (platforms/lark/party/topics.ts). */
   topic?: Topic;
 }
+export interface Kept { n: number; text: string; by: string; at: number }
 export interface Topic {
   /** The message it was opened with. */
   root: string;
@@ -48,6 +49,8 @@ export interface Topic {
   /** The last message of a wake that was repeated: once is enough. */
   again?: string;
   log?: { at: number; kind: "done" | "stuck" | "ask" | "note"; text: string }[];
+  /** What must not be stopped, changed or deleted while the topic goes on, and why. */
+  keep?: Kept[];
   over?: number;
 }
 /** Quiet for this long, a matter is put away. */
@@ -65,6 +68,12 @@ export const topicsOn = (state: WakeState, chat?: string): TopicThing[] =>
 /** The one that a message belongs to, by its topic or because it opened that. */
 export const topicOn = (state: WakeState, chat: string, at: { thread?: unknown; ids?: ReadonlyArray<string | null | undefined> }): TopicThing | undefined =>
   topicsOn(state, chat).find((t) => (typeof at.thread === "string" && t.topic.thread === at.thread) || at.ids?.includes(t.topic.root) === true);
+
+/** What must be left alone in the groups where this session has a topic, or gave one away. */
+export function keptFor(state: WakeState, session: string): { title: string; text: string }[] {
+  const chats = new Set(topicsOn(state).filter((t) => same(t.owner, session) || (t.topic.by !== undefined && same(t.topic.by, session))).map((t) => t.chat));
+  return topicsOn(state).filter((t) => chats.has(t.chat)).flatMap((t) => (t.topic.keep ?? []).map((k) => ({ title: t.title, text: k.text })));
+}
 
 /** The open matters of a chat, the oldest first. */
 export const thingsIn = (state: WakeState, chat: string, now = Date.now()): Thing[] =>
@@ -96,7 +105,7 @@ function begin(state: WakeState, chat: string, owner: string, title: string, now
 /** A topic is with `owner` from here on. `had`: the same one, with another session before. */
 export function topicBegins(state: WakeState, had: TopicThing | undefined, x: { chat: string; owner: string; title: string } & Pick<Topic, "root" | "thread" | "pos" | "by" | "group" | "tenant">, now: number): TopicThing {
   const { chat, owner, title, ...topic } = x, from = had !== undefined && !same(had.owner, owner) ? had.owner : undefined;
-  const t: TopicThing = { ...(had ?? begin(state, chat, owner, title, now)), owner, title: short(title, TITLE), at: now, ...(from !== undefined ? { moved: { from, at: now } } : {}), topic: { ...topic, looked: 0, ...(had?.topic.log !== undefined ? { log: had.topic.log } : {}) } };
+  const t: TopicThing = { ...(had ?? begin(state, chat, owner, title, now)), owner, title: short(title, TITLE), at: now, ...(from !== undefined ? { moved: { from, at: now } } : {}), topic: { ...topic, looked: 0, ...(had?.topic.log !== undefined ? { log: had.topic.log } : {}), ...(had?.topic.keep !== undefined ? { keep: had.topic.keep } : {}) } };
   state.things = { ...state.things, [t.id]: t };
   return t;
 }

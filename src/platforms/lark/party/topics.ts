@@ -18,7 +18,7 @@ const ANSWER_MS = 60_000;
 const NOTED_MS = 120_000;
 /** So long a quote of the first message, outside of the topic, is waited for. */
 const QUOTED_MS = 7 * 86_400_000;
-const LOG = 50, SAID = 500;
+const LOG = 50, SAID = 500, KEEPS = 20, KEPT = 200, SHOWN = 5;
 
 const cmd = "shikigami lark topic ";
 const en = {
@@ -54,6 +54,19 @@ const en = {
   empty: "no topic is with a session",
   row: (title: string, root: string, chat: string, owner: string, state: string) => title + "  " + root + "  " + chat + "  → " + owner + (state ? "  " + state : ""),
   closed: "that session is closed", over: "settled",
+  keep: "Do not stop, change or delete these. Whoever put them down needs them, however harmless it looks:",
+  kept: (title: string, text: string) => "- " + text + " (topic \"" + title + "\")",
+  more: (n: number, chat: string) => "- and " + n + " more: " + cmd + "list " + chat,
+  beside: (list: string) => "Also under way in this group: " + list + ". If what you are about to change has to do with one of them, ask there first: ocs dm <address> \"…\"",
+  one: (title: string, owner: string) => "\"" + title + "\" (" + owner + ")",
+  keepIt: (root: string) => "Something here must not be stopped or deleted? " + cmd + "keep " + root + " -- '<what, and why>', then every session in this group is told.",
+  tellKeep: (who: string, title: string, text: string) => "[lark] " + who + " asks for this to be left alone while the topic \"" + title + "\" goes on. Do not stop, change or delete it:\n> " + text + "\nIs it in your way? Ask that session first: ocs dm " + who + " \"…\"",
+  keeps: (n: number, told: number) => "shikigami lark: noted as " + n + ". " + told + " other session(s) in this group were told; whoever takes the topic over reads it first",
+  dropped: "shikigami lark: taken off the list",
+  noKeep: (n: string) => "there is no " + n + " on the list of this topic",
+  notYourKeep: (who: string) => "only " + who + ", which put it down, the session that gave the topic away or the user can take that off. Nothing changed",
+  fullKeep: "the list is full. Take off what no longer holds, with --drop <number>",
+  keepEnds: "  With the topic ends its list of what must not be touched. If something on it still has to stay, tell whoever goes on with it:",
 };
 const zh: typeof en = {
   direct: "这是私聊，没有话题。整个交给一个会话用：shikigami lark handoff",
@@ -88,6 +101,19 @@ const zh: typeof en = {
   empty: "没有交给会话的话题",
   row: (title, root, chat, owner, state) => title + "  " + root + "  " + chat + "  → " + owner + (state ? "  " + state : ""),
   closed: "会话已关", over: "已收尾",
+  keep: "下面这些不能停、不能改、不能删。看着没用也别动，有人留着要用：",
+  kept: (title, text) => "- " + text + "（话题「" + title + "」）",
+  more: (n, chat) => "- 还有 " + n + " 条：" + cmd + "list " + chat,
+  beside: (list) => "这个群里还在进行的话题：" + list + "。你要改的东西和其中哪件有关，先问那边：ocs dm <地址> \"…\"",
+  one: (title, owner) => "「" + title + "」（" + owner + "）",
+  keepIt: (root) => "有什么不能停、不能删，运行 " + cmd + "keep " + root + " -- '<什么，为什么>'，这个群里的会话都会知道。",
+  tellKeep: (who, title, text) => "[飞书] " + who + " 要求在话题「" + title + "」收尾前别动这样东西，不能停、不能改、不能删：\n> " + text + "\n碍着你的事了，先问它：ocs dm " + who + " \"…\"",
+  keeps: (n, told) => "shikigami lark: 记下了，第 " + n + " 条。已告诉这个群里另外 " + told + " 个会话，以后接手话题的会话会先看到",
+  dropped: "shikigami lark: 已经从清单里去掉",
+  noKeep: (n) => "这个话题的清单里没有第 " + n + " 条",
+  notYourKeep: (who) => "这条是 " + who + " 加的，只有它、交出话题的会话或用户能去掉。没有改动",
+  fullKeep: "清单满了，先用 --drop <编号> 去掉不再需要的",
+  keepEnds: "  话题收尾，「别动」清单也跟着结束。还有要留着的，告诉接着处理的人：",
 };
 // Read by agents: English does for the others.
 export const topicTexts = (lang: Locale): typeof en => (lang === "zh" ? zh : en);
@@ -99,6 +125,13 @@ const user: Record<Locale, { nobody: (title: string, n: number) => string; says:
   es: { nobody: (t, n) => "La sesión del tema «" + t + "» está cerrada y no hay otra que lo siga. Nadie ha visto " + n + " mensaje(s).", says: (t, what, text) => "Tema «" + t + "»: " + what + (text ? ". " + text : ""), heads: { done: "resuelto", stuck: "atascado", ask: "hace falta que decidas", note: "nota" } },
 };
 export const topicForUser = (lang: Locale) => user[lang];
+
+/** What must be left alone in the group, and what else is under way there: for the session of a topic, with everything that wakes it. */
+function around(state: WakeState, chat: string, id: string, T: typeof en): string[] {
+  const all = topicsOn(state, chat), rest = all.filter((t) => t.id !== id), kept = [...all.filter((t) => t.id === id), ...rest].flatMap((t) => (t.topic.keep ?? []).map((k) => T.kept(t.title, k.text)));
+  return [...(kept.length > 0 ? [T.keep, ...kept.slice(0, SHOWN), ...(kept.length > SHOWN ? [T.more(kept.length - SHOWN, chat)] : [])] : []),
+    ...(rest.length > 0 ? [T.beside(rest.slice(0, SHOWN).map((t) => T.one(t.title, t.owner)).join(", ") + (rest.length > SHOWN ? " …" : ""))] : [])];
+}
 
 const place = (m: LarkMessage): number => { const n = Number(m.thread_message_position ?? NaN); return Number.isFinite(n) ? n : -1; };
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
@@ -211,7 +244,7 @@ async function look(deps: HandedDeps, self: string, t: TopicThing, /** Undefined
     if (where(to) === "hold") return;
     const T = topicTexts(deps.text.lang ?? "en"), { trusted, former: _former, desk: _desk, ...rest } = group;
     const went = await deliverTo(deps, await stillOpen(deps, batch, replies, self, chat), { ...rest, ...(trusted !== undefined && member !== undefined && same(member.owner, to) ? { trusted } : {}), owner: to }, report, false, false, replies,
-      { id, owner: t.owner, from: pos, pos: upTo, line: owner === "gone" ? T.stands(t.title, chat, topic.root, t.owner) : T.mine(t.title, topic.root) });
+      { id, owner: t.owner, from: pos, pos: upTo, line: [owner === "gone" ? T.stands(t.title, chat, topic.root, t.owner) : T.mine(t.title, topic.root), ...around(state, chat, id, T)].join("\n") });
     if (went === "retry") return;
     if (topic.told !== undefined) await deps.nobody(t, 0);
   }
@@ -280,7 +313,7 @@ export async function openTopic(x: { chat: string; id?: string; to?: string; tit
     });
     // Also where no session follows the group: then only a watch has it read.
     registerWatch({ id: root, chat, as: "user", owner, ttlMs: QUOTED_MS, chatWide: false }, env);
-    const known = briefing(env, chat + "-" + root, x.brief, H), note = [T.yours(title, group, chat), T.start(chat, root), T.write(chat, root), T.data, T.report(root), ...(known.length > 0 ? ["", ...known] : [])].join("\n");
+    const known = briefing(env, chat + "-" + root, x.brief, H), note = [T.yours(title, group, chat), ...around(readState(env), chat, t.id, T), T.start(chat, root), T.write(chat, root), T.data, T.report(root), T.keepIt(root), ...(known.length > 0 ? ["", ...known] : [])].join("\n");
     if (mine) deps.say(note);
     else {
       const code = await deps.deliver(owner, note);
@@ -327,7 +360,36 @@ export async function reportTopic(kind: TopicWord, id: string, text: string, dep
     if (code === null || code === 1) { const U = topicForUser(deps.lang); await deps.tell(U.says(title, U.heads[kind], line(text, 200)), title); deps.say(T.toUser); }
     else deps.say(T.told(to!));
   }
-  if (kind === "done") deps.say(T.ended);
+  if (kind === "done") deps.say([T.ended, ...(topic.keep?.length ? [T.keepEnds, ...topic.keep.map((k) => "  - " + k.text)] : [])].join("\n"));
+}
+
+/** Puts something on the list of a topic that must not be touched, or takes number `drop` off it. */
+export async function keepTopic(id: string, text: string, drop: string | undefined, deps: Pick<TopicDeps, "env" | "run" | "me" | "live" | "deliver" | "say" | "lang">): Promise<void> {
+  const { env, me } = deps, T = topicTexts(deps.lang), state = readState(env), t = await topicFor(deps.run, state, undefined, id);
+  if (t === undefined) throw new Error(T.none(id));
+  const follows = party(state).members.find((m) => m.chat === t.chat)?.owner, mine = (o: string | undefined) => me.length === 0 || (o !== undefined && me.includes(o.toLowerCase()));
+  const others = topicsOn(state, t.chat);
+  if (![follows, ...others.flatMap((x) => [x.owner, x.topic.by])].some(mine)) throw new Error(T.notYours(t.owner));
+  const said = line(text, KEPT), n = updateState(env, (s) => {
+    const topic = s.things?.[t.id]?.topic, list = topic?.keep ?? [];
+    if (topic === undefined || topic.over !== undefined) throw new Error(T.none(id));
+    if (drop !== undefined) {
+      const k = list.find((x) => String(x.n) === drop);
+      if (k === undefined) throw new Error(T.noKeep(drop));
+      if (!mine(k.by) && !mine(topic.by)) throw new Error(T.notYourKeep(k.by));
+      topic.keep = list.filter((x) => x !== k);
+      return k.n;
+    }
+    if (list.length >= KEEPS) throw new Error(T.fullKeep);
+    const next = Math.max(0, ...list.map((x) => x.n)) + 1;
+    topic.keep = [...list, { n: next, text: said, by: me[0] ?? "user", at: Date.now() }];
+    return next;
+  });
+  if (drop !== undefined) { deps.say(T.dropped); return; }
+  // Those at work there now hear it at once: one of them may be about to remove it.
+  const live = await deps.live(), to = [...new Set([follows, ...others.flatMap((x) => [x.owner, x.topic.by])].filter((o): o is string => o !== undefined && !me.includes(o.toLowerCase()) && !missing(o, live)))];
+  const codes = await Promise.all(to.map((o) => deps.deliver(o, T.tellKeep(me[0] ?? "user", t.title, said))));
+  deps.say(T.keeps(n, codes.filter((c) => c !== null && c !== 1).length));
 }
 
 /** Every topic, those of one group, or one with everything that was put down. */
@@ -335,10 +397,11 @@ export async function listTopics(what: string | undefined, json: boolean, deps: 
   const T = topicTexts(deps.lang), state = readState(deps.env), all = Object.values(state.things ?? {}).filter((t): t is TopicThing => t.topic !== undefined);
   let found = what === undefined || CHAT_ID_RE.test(what) ? all.filter((t) => what === undefined || t.chat === what) : all.filter((t) => t.topic.root === what);
   if (found.length === 0 && what !== undefined && MESSAGE_ID_RE.test(what)) { const t = await topicFor(deps.run, state, undefined, what); if (t === undefined) throw new Error(T.none(what)); found = [t]; }
-  if (json) { deps.say(JSON.stringify(found.map((t) => ({ id: t.id, chat: t.chat, title: t.title, session: t.owner, root: t.topic.root, since: t.since, by: t.topic.by ?? null, gone: t.topic.gone ?? null, over: t.topic.over ?? null, log: t.topic.log ?? [] })))); return; }
+  if (json) { deps.say(JSON.stringify(found.map((t) => ({ id: t.id, chat: t.chat, title: t.title, session: t.owner, root: t.topic.root, since: t.since, by: t.topic.by ?? null, gone: t.topic.gone ?? null, over: t.topic.over ?? null, keep: t.topic.keep ?? [], log: t.topic.log ?? [] })))); return; }
   if (found.length === 0) { deps.say(T.empty); return; }
   for (const t of found) {
     deps.say(T.row(t.title, t.topic.root, t.chat, t.owner, t.topic.over !== undefined ? T.over : t.topic.gone !== undefined ? T.closed : ""));
+    if (t.topic.keep?.length) deps.say(["    " + T.keep, ...t.topic.keep.map((k) => "    " + k.n + ". " + k.text + "  (" + k.by + ")")].join("\n"));
     for (const x of (t.topic.log ?? []).slice(what === t.topic.root || found.length === 1 ? -LOG : -3)) deps.say("    " + new Date(x.at).toLocaleString() + "  " + T.heads[x.kind] + (x.text ? "  " + x.text : ""));
   }
 }
