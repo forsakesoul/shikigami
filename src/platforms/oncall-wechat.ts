@@ -7,7 +7,7 @@ import { away } from "./lark/away.ts";
 import { free, hereNow } from "./lark/free.ts";
 import { setup } from "./lark/oncall-setup.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { invoke } from "../invoke.ts";
 import { lately } from "../lately.ts";
@@ -21,7 +21,7 @@ import { intent, type Target } from "./lark/oncall-policy.ts";
 import { shutOf } from "./shut.ts";
 import { chatVoice, note, say, trial, trusted } from "./lark/oncall-session.ts";
 import { followup } from "./lark/followup.ts";
-import { friends, behindPrivately, privately } from "./lark/friends.ts";
+import { DEEP, friends, behindPrivately, privately } from "./lark/friends.ts";
 import { memory } from "./lark/memory.ts";
 import { circleOf } from "./lark/people.ts";
 import { catchUp, sessionsSince } from "./lark/session-lines.ts";
@@ -95,6 +95,12 @@ export function wechatTrouble(stdout: string, stderr: string): WechatTrouble {
 const reasonOf = (e: unknown, l: Locale): string => (e instanceof WechatTrouble ? e.text(l) : e instanceof Error ? e.message.slice(0, 100) : "check WeChat");
 type Session = Target & { at: number; type: unknown };
 
+/** Some of its databases cannot be opened now, so messages may be missing. */
+const UNOPENED = /"unavailable_shards"\s*:\s*(?:\[\s*[^\]\s]|[1-9])/;
+/** What toWechatMessage and wechatToMe look at. */
+const FIELDS = "server_id,server_id_str,create_time,message_kind,display_text,sender_is_self,sender_wxid,sender_display_name,is_mentioned,refer";
+/** So many messages at a time, and at least, and how long one piece may take. */
+const PIECE = 500, PIECE_LEAST = 20, PIECE_MS = 30_000, DAY_S = 86_400;
 /** Marks what is read for learning. It lets on-call go first, but no longer than this. */
 const aside = new AsyncLocalStorage<true>();
 const YIELD_MS = 60_000;
@@ -112,6 +118,8 @@ function refusedFor(code: number | null, out: unknown, id: string): string | und
 export class WechatApi implements DeskApi {
   owner = "";
   private base: CliRun;
+  /** For one piece of a long chat. */
+  private piece: CliRun;
   /** For a look that must not take long. */
   private quick: CliRun;
   constructor(readonly bin: string, base?: CliRun,
@@ -124,8 +132,12 @@ export class WechatApi implements DeskApi {
     readonly account = "") {
     this.pin = account;
     this.base = base ?? cliRunner(bin, process.env, 120_000);
+    this.piece = base ?? cliRunner(bin, process.env, PIECE_MS);
     this.quick = base ?? cliRunner(bin, process.env, LOOK_MS);
+    this.patient = base ?? cliRunner(bin, process.env, 6.5 * 60_000);
   }
+  /** For what WeChat takes minutes over. */
+  private patient: CliRun;
   /** Which account wechat-use is told to work in. "" while there is only one. */
   pin: string;
   /** The bundle id of its copy of WeChat, unless that is the first copy. */
@@ -198,19 +210,20 @@ export class WechatApi implements DeskApi {
     try { return signedInTo(await look()); }
     catch (e) { if (e instanceof WechatTrouble && this.stay(e.named)) return signedInTo(await look()); throw e; }
   }
-  private async rows(...args: string[]): Promise<Record<string, unknown>[]> {
-    let r = json(await this.run([...args, "--json", "--no-images"]));
+  private rows(...args: string[]): Promise<Record<string, unknown>[]> { return this.asked_(this.run, args); }
+  private async asked_(run: CliRun, args: readonly string[]): Promise<Record<string, unknown>[]> {
+    let raw = await run([...args, "--json", "--no-images"]), r = json(raw);
     for (let i = 1; !r.ok && BUSY.test(r.error.message) && i < TRIES; i++) {
       await Bun.sleep(this.pause);
-      r = json(await this.run([...args, "--json", "--no-images"]));
+      r = json(raw = await run([...args, "--json", "--no-images"]));
     }
     if (!r.ok && CLOSED.test(r.error.message)) throw closed();
     if (!r.ok && maintenance()) throw held();
-    if (!r.ok) throw Object.assign(Error("WeChat " + args[0] + " failed (" + (codeOf(r.error.message) ?? (r.error.type === "timeout" ? "timeout" : "exit " + r.error.exit)) + ")"), { later: STALLED.test(r.error.message) });
+    if (!r.ok) throw Object.assign(Error("WeChat " + args[0] + " failed (" + (codeOf(r.error.message) ?? (r.error.type === "timeout" ? "timeout" : "exit " + r.error.exit)) + ")"), { later: STALLED.test(r.error.message), slow: r.error.type === "timeout" });
     const rows = Array.isArray(r.value) ? r.value : isObject(r.value) ? r.value.rows : undefined;
     if (!Array.isArray(rows)) throw Error("Invalid WeChat response");
     // Hundreds of chats that are read for learning would push out what is remembered below, and past() asked whose they are.
-    if (aside.getStore() && args[0] === "history") return rows.filter(isObject);
+    if (aside.getStore() && args[0] === "history") return Object.assign(rows.filter(isObject), UNOPENED.test(raw.stderr) || UNOPENED.test(raw.stdout.slice(-4_000)) ? { partial: true } : {});
     // Another account shows other chats. So the first thing in a round that differs from the last time is only used
     // once it is certain whose it is.
     const key = args.join(" "), is = String(Bun.hash(JSON.stringify(rows)));
@@ -265,6 +278,21 @@ export class WechatApi implements DeskApi {
     const said = await this.rows("sns-feed", "-n", "200").then((all) => new Map(all.filter((x) => x.wxid === this.owner).map((x) => [word(x.id), word(x.content_text) || word(x.title)])), () => new Map<string, string>());
     const names = await this.remarks([...new Set(out.map((c) => c.who))]).catch(() => new Map<string, string>());
     return out.map((c) => ({ ...c, name: names.get(c.who) ?? c.name, said: (said.get(c.post) ?? "").slice(0, 300) }));
+  }
+  async answersComments(): Promise<boolean> { return this.atLeast("1.19.57"); }
+  /** Below the user's own post, to somebody else's comment. wechat-use keeps the request by its id, and one that went out or may
+   *  have is never sent again. */
+  async answerComment(c: Comment, text: string, key: string): Promise<"sent" | "failed" | "gone" | "unsupported" | "unsure"> {
+    let said: string;
+    try { this.check(c.who); if (!(await this.answersComments())) return "unsupported"; said = outgoing(text, { chat: c.who, person: "wechat:" + c.who, approved: false }); } catch { return "failed"; }
+    // Other words after a refusal are another request.
+    const h = createHash("sha256").update(key + "\n" + said).digest("hex"), id = [h.slice(0, 8), h.slice(8, 12), "4" + h.slice(13, 16), "8" + h.slice(17, 20), h.slice(20, 32)].join("-");
+    const go = async () => answerOf(await as(this.patient, this.pin)(["sns-comment", c.post, "--reply-to=" + c.comment, "--text=" + said, "--request-id", id, "--json"]), id);
+    const first = await go();
+    if (first !== "unknown") return first;
+    // It has the request, so this only looks whether the comment is there by now.
+    await Bun.sleep(this.pause * 10);
+    return (await go().catch(() => "unsure" as const)) === "sent" ? "sent" : "unsure";
   }
   /** How many are in a group. */
   async size(chat: string): Promise<number> { return (await this.rows("members", this.raw(chat))).length; }
@@ -361,7 +389,49 @@ export class WechatApi implements DeskApi {
     // Hundreds of them are read in a row: the whole service must not stand still each time.
     const me = await this.signedInAs().catch((e) => { throw e instanceof Silent ? Object.assign(e, { later: true }) : e; });
     if (me !== this.owner) { this.switched = true; throw Error("WeChat account changed"); }
-    return this.turned(await this.rows("history", this.raw(chat), "--order", "desc", "-n", String(n), "--no-transcribe"), chat);
+    // Without what is not looked at: thousands of messages of a group take many megabytes.
+    const rows = n > PIECE ? await this.pieces(chat, n) : await this.rows("history", this.raw(chat), "--order", "desc", "-n", String(n), "--no-transcribe");
+    return Object.assign(this.turned(rows, chat), (rows as { partial?: true }).partial ? { partial: true } : {});
+  }
+  /** Much of a chat, a piece at a time, from the newest back. What takes too long is asked for in smaller pieces and shorter times: that is a slow WeChat, and no fault of the chat. */
+  private async pieces(chat: string, most: number): Promise<Record<string, unknown>[]> {
+    const out = new Map<string, Record<string, unknown>>(), run: CliRun = (args) => as(this.piece, this.pin)(args), end = Math.floor(Date.now() / 1000);
+    let until: number | undefined, size = PIECE, span: number | undefined, empty = 0, partial = false;
+    while (out.size < most) {
+      const since: number | undefined = span && (until ?? end) - span;
+      let rows: Record<string, unknown>[];
+      try { rows = await this.asked_(run, ["history", this.raw(chat), "--order", "desc", "-n", String(size), "--no-transcribe", "--strip-xml", "--fields", FIELDS, ...(since === undefined ? [] : ["--since", String(since)]), ...(until === undefined ? [] : ["--until", String(until)])]); }
+      catch (e) {
+        if ((e as { slow?: boolean }).slow !== true) throw e;
+        if (size <= PIECE_LEAST) throw Object.assign(e as Error, { later: true });
+        size = Math.max(PIECE_LEAST, Math.floor(size / 3)); span = Math.max(DAY_S, Math.floor((span ?? 270 * DAY_S) / 3));
+        continue;
+      }
+      partial ||= (rows as { partial?: true }).partial === true;
+      for (const r of rows) out.set(String(r.server_id_str ?? r.server_id) + " " + String(r.create_time), r);
+      const oldest = Math.min(...rows.map((r) => Number(r.create_time)).filter(Number.isFinite));
+      if (rows.length >= size && Number.isFinite(oldest)) {
+        // The end is not included. Where one second fills a piece, it is left behind.
+        until = oldest + 1 === until ? oldest : oldest + 1; empty = 0;
+      } else if (since === undefined) break; // that was all
+      else {
+        // Nothing for a year: that was all, too.
+        empty = rows.length > 0 ? 0 : empty + span!;
+        if (empty >= 365 * DAY_S) break;
+        until = since; if (rows.length === 0) span = span! * 2;
+      }
+    }
+    return Object.assign([...out.values()].slice(0, most), partial ? { partial: true } : {});
+  }
+  async older(chat: string, before: number): Promise<boolean> {
+    if ((await this.signedInAs()) !== this.owner) throw Error("WeChat account changed");
+    return (await this.rows("history", this.raw(chat), "--until", String(Math.floor(before / 1000)), "--order", "desc", "-n", "1", "--no-transcribe")).length > 0;
+  }
+  /** What was said in the voice messages of that time. wechat-use writes it down on this computer, once for each; without its model it says nothing, and loads none. */
+  async spoken(chat: string, from: number, to: number): Promise<Map<string, string>> {
+    if ((await this.signedInAs()) !== this.owner) throw Error("WeChat account changed");
+    const rows = await this.rows("history", this.raw(chat), "--since", String(Math.floor(from / 1000)), "--until", String(Math.floor(to / 1000) + 1), "--order", "desc", "-n", "500");
+    return new Map(rows.flatMap((row) => { const m = toWechatMessage(row, chat), t = isObject(row.media) ? row.media.transcript : undefined; return m?.message_id && row.message_kind === "audio" && typeof t === "string" && t.trim() !== "" ? [[m.message_id, t.trim()] as const] : []; }));
   }
   private turned(rows: Record<string, unknown>[], chat: string): LarkMessage[] {
     return rows.flatMap((row) => {
@@ -527,6 +597,18 @@ export class WechatApi implements DeskApi {
   async self(): Promise<never> { throw Error("Not available in WeChat"); }
 }
 
+/** What became of an answer to a comment. unknown: wechat-use took the request and cannot say. Whatever is not clear is unsure. */
+function answerOf(r: { code: number | null; stdout: string }, id: string): "sent" | "failed" | "gone" | "unsupported" | "unknown" | "unsure" {
+  let out: unknown;
+  try { out = JSON.parse(r.stdout); } catch { return r.code === 2 && r.stdout.trim() === "" ? "failed" : "unsure"; } // 2 without a word: it did not take the options
+  if (!isObject(out) || (out.request_id !== undefined && out.request_id !== id)) return "unsure";
+  if (out.state === "sent" && r.code === 0) return "sent";
+  if (out.state === "unknown" && r.code === 3) return "unknown";
+  if (out.state === undefined && out.ok === false && r.code !== null && out.exit_code === r.code) return "failed"; // no longer allowed to run
+  if (out.state !== "not_sent" || r.code !== 2) return "unsure";
+  const why = String(out.reason);
+  return why === "sns_action_unsupported" ? "unsupported" : ["sns_post_not_found", "sns_post_not_yours", "sns_comment_not_found", "sns_comment_is_yours"].includes(why) ? "gone" : "failed";
+}
 /** A text without what WeChat may change about it. */
 const print = (text: string): string => String(Bun.hash(text.replace(/\s+/g, "")));
 
@@ -610,7 +692,7 @@ export class WechatDesk extends Desk {
       if (!this.api.owner) this.ready();
       const api = this.api, behind = <T>(work: () => Promise<T>) => api.aside(work, () => this.rooms().some((r) => r.run));
       return { past: (c, n) => behind(() => api.past(c, n)), get owner() { return api.owner; }, ours: (text) => this.ours().includes(print(text)),
-        remarks: (c) => behind(() => api.remarks(c)), group: (c) => behind(() => api.past(c, 1000)), size: (c) => behind(() => api.size(c)), title: async (c) => (await behind(() => api.recent("group"))).find((t) => t.chat === c)?.name ?? "",
+        remarks: (c) => behind(() => api.remarks(c)), older: (c, at) => behind(() => api.older(c, at)), spoken: (c, from, to) => behind(() => api.spoken(c, from, to)), group: (c) => behind(() => api.past(c, DEEP)), size: (c) => behind(() => api.size(c)), title: async (c) => (await behind(() => api.recent("group"))).find((t) => t.chat === c)?.name ?? "",
         ready: (since, ms) => catchUp(main.db, since, undefined, ms), cut: (c, rows) => sessionsSince(main.db, splitChat(c).chat, rows.flatMap((m) => { const at = messageTime(m); return m.sender?.id === api.owner && at !== null ? [{ at, text: m.content ?? "" }] : []; }), this.wake().watches.filter((w) => w.chat === c).reduce<number | undefined>((a, w) => Math.min(a ?? w.created, w.created), undefined)) };
     }, () => this.api.aside(() => this.api.times()), () => this.api.aside(() => this.api.rooms()));
   }

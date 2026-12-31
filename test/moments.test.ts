@@ -88,7 +88,7 @@ test("the AI gets the comment only when asked, with the post and how the user wr
   expect(answerView(d, id(1), Date.now())).toMatchObject({ state: "draft", text: "At the old harbour" });
   expect(answerView(d, LIN, Date.now())).toBeUndefined(); // the chat with them is another matter
   expect(pressAnswer(d, id(1), "At the old harbour", Date.now())).toBeUndefined();
-  expect(calls.every((c) => ["sns-notifications", "sns-feed", "contacts", "sessions", "history"].includes(c[0]!))).toBe(true);
+  expect(calls.every((c) => ["sns-notifications", "sns-feed", "contacts", "sessions", "history", "--build-info"].includes(c[0]!))).toBe(true);
   dropWaiting(d, id(1)); dropAnswer(d, id(1), Date.now());
   expect([answerView(d, id(1), Date.now()), askAnswer(d, id(1), Date.now())]).toEqual([undefined, false]);
 });
@@ -96,6 +96,7 @@ test("the AI gets the comment only when asked, with the post and how the user wr
 test("once it can be sent: only after a press, gone when sent, and never twice when that is not certain", async () => {
   const out: string[][] = [];
   let how: "sent" | "failed" | "unsure" | "throws" = "failed";
+  (d.api as DeskApi).answersComments = async () => true;
   (d.api as DeskApi).answerComment = async (c, text, key) => { out.push([c.post, c.comment, text, key]); if (how === "throws") throw Error("timeout"); return how; };
   await look(); await written();
   expect(view()[0]!.moment!.send).toBe(true);
@@ -112,4 +113,40 @@ test("once it can be sent: only after a press, gone when sent, and never twice w
   expect(out.at(-1)!.slice(0, 3)).toEqual(["9001", "2", "Here"]);
   await look(12 * 60_000);
   expect(view().map((w) => w.id)).toEqual([id(1)]);
+});
+
+const release = (version: string, more: object = {}) => ({ schema: "wechat-use/build-info/v1", publicRelease: true, sourceDirty: false, version, ...more });
+/** One answer through WechatApi, with what wechat-use says to it, call after call. */
+async function through(says: { code: number | null; stdout?: string; out?: object }[], build: object = release("1.19.57"), texts = ["Here"]) {
+  const sent: string[][] = [], a = new WechatApi("wechat-use", async (args) => {
+    if (args[0] === "--build-info") return { code: 0, stderr: "", stdout: JSON.stringify(build) };
+    sent.push([...args]);
+    const x = says[sent.length - 1]!, rid = args[args.indexOf("--request-id") + 1];
+    return { code: x.code, stderr: "", stdout: x.stdout ?? JSON.stringify({ v: 1, request_id: rid, repeated: false, ...x.out }) };
+  }, (chat) => ({ expected_account: ME, resolved_wxid: chat }), 0);
+  a.owner = ME;
+  const c = { id: id(1), post: "9001", comment: "1", who: LIN, name: "Lin", text: "Where?", at: NOW, said: "" }, how: string[] = [];
+  for (const t of texts) how.push(await a.answerComment(c, t, "answer-1"));
+  return { how, sent, ids: sent.map((x) => x[x.indexOf("--request-id") + 1]) };
+}
+test("an answer names the post and the comment, and is told by what wechat-use says", async () => {
+  const ok = await through([{ code: 0, out: { state: "sent", comment_id: "77" } }]);
+  expect([ok.how, ok.sent[0]!.slice(0, 3), ok.sent.length]).toEqual([["sent"], ["sns-comment", "9001", "--reply-to=1"], 1]);
+  for (const [reason, how] of [["sns_comment_not_found", "gone"], ["sns_post_not_found", "gone"], ["sns_action_unsupported", "unsupported"], ["busy", "failed"], ["something_new", "failed"]] as const) expect((await through([{ code: 2, out: { state: "not_sent", reason, message: "x" } }])).how).toEqual([how]);
+  expect((await through([{ code: 2, stdout: "" }])).how).toEqual(["failed"]);
+  expect((await through([{ code: 1, stdout: JSON.stringify({ ok: false, error: "x", exit_code: 1 }) }])).how).toEqual(["failed"]);
+});
+test("whatever is not clear counts as maybe sent, and only a known request is looked up again, by the same id", async () => {
+  for (const x of [{ code: null, stdout: "" }, { code: 0, stdout: "half {" }, { code: 1, out: {} }, { code: 2, out: { state: "sent" } }, { code: 2, out: { state: "not_sent", request_id: "another" } }]) { const r = await through([x]); expect([r.how, r.sent.length]).toEqual([["unsure"], 1]); }
+  const later = await through([{ code: 3, out: { state: "unknown" } }, { code: 0, out: { state: "sent", repeated: true } }]);
+  expect([later.how, later.ids[0] === later.ids[1], later.ids.length]).toEqual([["sent"], true, 2]);
+  expect((await through([{ code: 3, out: { state: "unknown" } }, { code: 3, out: { state: "unknown" } }])).how).toEqual(["unsure"]);
+  expect((await through([{ code: 3, out: { state: "unknown" } }, { code: 2, out: { state: "not_sent", reason: "busy" } }])).how).toEqual(["unsure"]);
+});
+test("the same words keep their request, other words are another one", async () => {
+  const no = { code: 2, out: { state: "not_sent", reason: "busy" } }, r = await through([no, no, no], undefined, ["Here", "Here", "There"]);
+  expect([r.ids[0] === r.ids[1], r.ids[1] === r.ids[2]]).toEqual([true, false]);
+});
+test("an older or private wechat-use is never asked to send", async () => {
+  for (const b of [release("1.19.56"), release("1.19.57", { publicRelease: false }), {}]) { const r = await through([], b); expect([r.how, r.sent]).toEqual([["unsupported"], []]); }
 });

@@ -89,11 +89,13 @@ const agreed = async (message: string, more: Partial<Parameters<typeof heard>[2]
 
 test("the person who decides says so: it is a yes, on record with their words and the way back, and it is used once", async () => {
   await set({ chat: G }, [KIT]);
-  const id = write(KIT, "小林啊可以发版"), a = await agreed(id);
+  const id = write(KIT, "小林啊可以发版"), said = Math.floor(Date.now() / MIN) * MIN;
+  later(3 * MIN); // the wake waited for others who write there
+  const a = await agreed(id);
   expect(a).toMatchObject({ state: "yes", owner: S, text: SHIP, told: true, by: { who: "delegate", id: KIT, name: "Kit" }, to: { grave: true, chat: G, said: { message: id, text: "小林啊可以发版", undo: UNDO } } });
   expect((await begin(desk, a.id)).begun).toBeNumber();
   expect(await go(id)).toMatchObject({ unclear: ["used"] });
-  expect(lately(desk)).toMatchObject([{ who: "Kit", said: "小林啊可以发版", unasked: true, undo: UNDO, begun: true, change: true }]);
+  expect(lately(desk)).toMatchObject([{ who: "Kit", at: said, said: "小林啊可以发版", unasked: true, undo: UNDO, begun: true, change: true }]);
   // The user thinks otherwise, also after it began.
   expect(changeMind(desk, a.id)).toBe(true);
   expect(stored(a.id)).toMatchObject({ state: "no", by: { who: "user" }, told: false });

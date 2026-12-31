@@ -1,6 +1,6 @@
 // What the questions in the background take of the user's allowance: which feature asked, which AI, and how many tokens. Nothing of what
 // was asked or answered, and no chat. One file for each day, a week of them, on this computer only.
-import { appendFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { AI_NAME, LIGHT, placeOf, type Ai } from "./ai.ts";
 
@@ -54,6 +54,16 @@ function sums(list: readonly Entry[]): Spent["week"] {
     by.set(e.for, s);
   }
   return [...by.values()].sort((a, b) => b.tokens - a.tokens || b.n - a.n);
+}
+/** How much of the user's allowance is used, 0 to 1, where an AI says so by itself, and until when that counts. */
+export interface Allowance { used: number; until: number }
+const allowanceFile = (env: NodeJS.ProcessEnv, ai: Ai["id"]) => join(placeOf(env), "allowance-" + ai + ".json");
+export function noteAllowance(env: NodeJS.ProcessEnv, ai: Ai["id"], a: Allowance | undefined): void {
+  if (a) try { mkdirSync(placeOf(env), { recursive: true, mode: 0o700 }); writeFileSync(allowanceFile(env, ai), JSON.stringify(a), { mode: 0o600 }); } catch { /* a full disk */ }
+}
+/** What the AI said last, as long as it holds. */
+export function allowance(env: NodeJS.ProcessEnv, ai: Ai["id"] | undefined, now = Date.now()): Allowance | undefined {
+  try { const a = JSON.parse(readFileSync(allowanceFile(env, ai!), "utf8")) as Allowance; return now < a.until ? a : undefined; } catch { return undefined; }
 }
 let had: { key: string; is: Spent } | undefined;
 /** Today and the last seven days. Read again only when something was added. */

@@ -51,7 +51,7 @@ var waitsZh = Waits{
 	NoDraft: noDraft("这条要你自己写", "这条要你自己写：%s"),
 	Trouble: map[string]string{
 		"ai": "AI 没写出来，可以重新写或自己写", "answered": "你已经回过了", "changed": "对方又说了话，没有发。看过再发，或重新写", "paused": "现在是全部暂停，没有发",
-		"session": "有会话在回这个聊天，没有发", "pace": "短时间发得太多，没有发。请晚一点再发", "failed": "没有发出去，可以再发一次", "unsure": "不确定有没有发出去，先去聊天里看一眼", "stopped": "式神没在运行，没有做成", "late": "到点没发完，改回了草稿", "slept": "电脑睡着了，没有发，改回了草稿",
+		"session": "有会话在回这个聊天，没有发", "pace": "短时间发得太多，没有发。请晚一点再发", "failed": "没有发出去，可以再发一次", "unsure": "不确定有没有发出去，先去聊天里看一眼", "stopped": "式神没在运行，没有做成", "gone": "这条留言或朋友圈找不到了，没有发", "unsupported": "这台 Mac 的 wechat-use 还不能回留言，没有发。可以复制了去微信里贴", "late": "到点没发完，改回了草稿", "slept": "电脑睡着了，没有发，改回了草稿",
 	},
 }
 
@@ -67,7 +67,7 @@ var waitsEn = Waits{
 	NoDraft: noDraft("This one needs your own words", "This one needs your own words: %s"),
 	Trouble: map[string]string{
 		"ai": "The AI wrote nothing. Try again or write it yourself", "answered": "You have answered already", "changed": "They wrote again, so it was not sent. Read it, then send or write another", "paused": "Everything is paused, so it was not sent",
-		"session": "A session is answering this chat, so it was not sent", "pace": "Too many messages in a short time, so it was not sent. Try later", "failed": "It was not sent. You can send it again", "unsure": "It may have been sent. Look in the chat first", "stopped": "Shikigami was not running, so nothing was done", "late": "It did not go out in time and is a draft again", "slept": "The Mac was asleep, so it did not go out and is a draft again",
+		"session": "A session is answering this chat, so it was not sent", "pace": "Too many messages in a short time, so it was not sent. Try later", "failed": "It was not sent. You can send it again", "unsure": "It may have been sent. Look in the chat first", "stopped": "Shikigami was not running, so nothing was done", "gone": "The comment or the post is gone, so it was not sent", "unsupported": "wechat-use on this Mac cannot answer comments yet, so it was not sent. Copy it and paste it in WeChat", "late": "It did not go out in time and is a draft again", "slept": "The Mac was asleep, so it did not go out and is a draft again",
 	},
 }
 
@@ -83,7 +83,7 @@ var waitsJa = Waits{
 	NoDraft: noDraft("これはご自身で書いてください", "これはご自身で書いてください：%s"),
 	Trouble: map[string]string{
 		"ai": "AI は書けませんでした。書き直すか、ご自身で書いてください", "answered": "もう返信済みです", "changed": "相手がまた書いたため、送っていません。読んでから送るか、書き直してください", "paused": "すべて一時停止中のため、送っていません",
-		"session": "セッションがこのチャットに返信中のため、送っていません", "pace": "短時間に送りすぎたため、送っていません。後でもう一度どうぞ", "failed": "送れませんでした。もう一度送れます", "unsure": "送れたかどうか不明です。先にチャットを確認してください", "stopped": "式神が動いていないため、何もしていません", "late": "時間までに送れず、下書きに戻しました", "slept": "Mac がスリープしていたため送らず、下書きに戻しました",
+		"session": "セッションがこのチャットに返信中のため、送っていません", "pace": "短時間に送りすぎたため、送っていません。後でもう一度どうぞ", "failed": "送れませんでした。もう一度送れます", "unsure": "送れたかどうか不明です。先にチャットを確認してください", "stopped": "式神が動いていないため、何もしていません", "gone": "コメントか投稿が見つからないため、送っていません", "unsupported": "この Mac の wechat-use はまだコメントに返信できないため、送っていません。コピーして WeChat に貼り付けてください", "late": "時間までに送れず、下書きに戻しました", "slept": "Mac がスリープしていたため送らず、下書きに戻しました",
 	},
 }
 
@@ -99,6 +99,6 @@ var waitsEs = Waits{
 	NoDraft: noDraft("Esta la tienes que escribir tú", "Esta la tienes que escribir tú: %s"),
 	Trouble: map[string]string{
 		"ai": "La IA no escribió nada. Prueba otra vez o escribe tú", "answered": "Ya has respondido", "changed": "Volvió a escribir, así que no se envió. Léelo y envía, o pide otra", "paused": "Todo está en pausa, así que no se envió",
-		"session": "Una sesión responde en este chat, así que no se envió", "pace": "Demasiados mensajes en poco tiempo, así que no se envió. Prueba más tarde", "failed": "No se envió. Puedes enviarlo otra vez", "unsure": "Quizá se envió. Mira antes en el chat", "stopped": "Shikigami no estaba en marcha, así que no se hizo nada", "late": "No salió a tiempo y vuelve a ser un borrador", "slept": "El Mac estaba en reposo: no salió y vuelve a ser un borrador",
+		"session": "Una sesión responde en este chat, así que no se envió", "pace": "Demasiados mensajes en poco tiempo, así que no se envió. Prueba más tarde", "failed": "No se envió. Puedes enviarlo otra vez", "unsure": "Quizá se envió. Mira antes en el chat", "stopped": "Shikigami no estaba en marcha, así que no se hizo nada", "gone": "El comentario o la publicación ya no está, así que no se envió", "unsupported": "El wechat-use de este Mac aún no responde comentarios, así que no se envió. Cópialo y pégalo en WeChat", "late": "No salió a tiempo y vuelve a ser un borrador", "slept": "El Mac estaba en reposo: no salió y vuelve a ser un borrador",
 	},
 }

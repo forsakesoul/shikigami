@@ -17,7 +17,7 @@ export interface Impression { id: string; key: string; name: string; text: strin
 interface Gist { key: string; name: string; text: string; at: number; by: "said" | "read"; /** How the two met, in the user's words: it stands before what the AI writes. */ met?: string }
 const whole = (g: Gist): string => [g.met, g.text].filter(Boolean).join(" · ");
 /** One line that was shown to the AI. */
-export interface Shown { id: string; at: number; by: string; mine: boolean; /** Not written by the one whose name it has. */ agent?: boolean; text: string }
+export interface Shown { id: string; at: number; by: string; mine: boolean; /** Not written by the one whose name it has. */ agent?: boolean; /** Spoken, and written down by a program: never quoted. */ voice?: true; text: string }
 type Store = { db: Database; set(key: string, value: unknown): void; get<T>(key: string): T | undefined };
 
 const LONG = 60, GIST = 90, MOST = 100, QUOTES = 3, GONE = 400;
@@ -57,10 +57,10 @@ function fit(value: unknown, proof: readonly Shown[], most: number): string | un
   if ([...text].length < 4 || [...text].length > most || delicate(text) || secretive(text) || redact(text).text !== text || JUDGED.test(text) || MORE.test(text) || /(?<![a-z])TA(?![a-z])/iu.test(text)) return undefined;
   if ((text.match(/\d+/g) ?? []).some((n) => !said.includes(n))) return undefined;
   const bare = (s: string) => s.replace(/[\s\p{P}]/gu, "").toLowerCase();
-  if ([...text.matchAll(/[「“"『]([^」”"』]{2,})[」”"』]/gu)].some((m) => !bare(said).includes(bare(m[1]!)))) return undefined;
+  if ([...text.matchAll(/[「“"『]([^」”"』]{2,})[」”"』]/gu)].some((m) => !bare(proof.flatMap((l) => (l.voice ? [] : [l.text])).join("\n")).includes(bare(m[1]!)))) return undefined;
   return text;
 }
-const quoteOf = (proof: readonly Shown[]): Quoted[] => proof.flatMap((l) => { const t = l.text.replace(/\s+/g, " ").trim(), s = [...t].length > LONG ? [...t].slice(0, LONG - 1).join("") + "…" : t; return s === "" || delicate(t) || secretive(t) ? [] : [{ mine: l.mine, text: s }]; }).slice(0, QUOTES);
+const quoteOf = (proof: readonly Shown[]): Quoted[] => proof.filter((l) => !l.voice).flatMap((l) => { const t = l.text.replace(/\s+/g, " ").trim(), s = [...t].length > LONG ? [...t].slice(0, LONG - 1).join("") + "…" : t; return s === "" || delicate(t) || secretive(t) ? [] : [{ mine: l.mine, text: s }]; }).slice(0, QUOTES);
 
 /** What the answer has about one person. lines: as they were shown, the first is 1. Returns how many were noted or renewed. */
 export function takeMoments(desk: Store, p: { key: string; name: string }, moments: unknown, gist: unknown, lines: readonly Shown[], chat: { name: string; group?: true }, now = Date.now()): number {
