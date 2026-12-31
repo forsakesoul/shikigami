@@ -1,8 +1,9 @@
 // The tests expect English unless they ask for another language, whatever this computer runs in.
-import { mock } from "bun:test";
+import { afterEach, mock } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import * as os from "node:os";
 import { join } from "node:path";
+import { calls, guarded } from "./no-real-ocs.ts";
 delete process.env.OCS_LANG;
 process.env.SHIKIGAMI_LANG = "en";
 // A test that forgets to name a directory must not end up in the databases of the person running it.
@@ -13,6 +14,10 @@ process.env.OCS_HOME = join(home, "ocs");
 const own = join(home, "home"), instead = { ...os, homedir: () => own };
 mkdirSync(own);
 mock.module("node:os", () => ({ ...instead, default: instead }));
+// Nor speak to the sessions of that person through their ocs.
+const child = guarded();
+mock.module("node:child_process", () => ({ ...child, default: child }));
+afterEach(() => { const real = calls(); if (real.length) throw Error("The real ocs was called here or in the test before: " + real.join("; ")); });
 // Nor ask the WeChat of that person.
 process.env.OCS_WECHAT_CLI = join(home, "no-wechat-use");
 // Nor start the shell of that person: only what comes from a terminal does without.
