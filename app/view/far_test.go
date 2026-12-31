@@ -125,6 +125,9 @@ func TestEveryPageThere(t *testing.T) {
 				t.Errorf("%s in Chinese: %q", p.ID, f)
 			}
 			if dir := os.Getenv("SHIKIGAMI_MACS_SHOTS"); dir != "" {
+				if p.ID == pageSettings {
+					b.tt.Resize(1080, 4300)
+				}
 				for _, dark := range []bool{false, true} {
 					b.tt.SetDark(dark)
 					b.tt.Frame()

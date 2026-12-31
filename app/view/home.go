@@ -45,7 +45,9 @@ func (m *Model) home() {
 		m.board()
 		m.switches()
 		m.stuck()
-		m.onlyThere()
+		if m.narrow() {
+			m.onlyThere()
+		}
 	})
 }
 
