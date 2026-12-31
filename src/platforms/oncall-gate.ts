@@ -161,14 +161,14 @@ async function check(g: Gate, env: NodeJS.ProcessEnv, main: () => Desk, running:
   const early = asks(where?.text ?? g.args.join("\n"));
   if (early !== undefined) return early;
   const long = async (to: Goes, ours?: (id: string, text: string) => boolean) => {
-    if (g.now || to.chat === undefined || !mayBeLong(to.text)) return undefined;
+    if (g.now || to.chat === undefined || !mayBeLong(to.text, env)) return undefined;
     const r = await g.P.source(g.run).listChat("user", to.chat, new Date(at - USUAL_MS).toISOString()), known = new Set(wrote(env, app));
     if (!r.ok) return undefined; // then the send fails by itself, or it goes out as it did before
     const { own, others } = usualTexts(r.value.messages, await g.me(), env, (id, text) => known.has(print(text)) || ours?.(id, text) === true);
     // Of a group this is no person that anybody has set something for.
     return tooLong({ env, app, chat: to.chat, person: keyOf(app, to.person ?? to.chat), text: to.text, lang: g.lang, own: own.slice(-20), others: others.slice(-20) }, at);
   };
-  const plain = async () => (g.args.some(mayBeLong) ? long(where ??= await (await GOES[app]())(g.run, g.kind, g.args)) : undefined);
+  const plain = async () => (g.args.some((a) => mayBeLong(a, env)) ? long(where ??= await (await GOES[app]())(g.run, g.kind, g.args)) : undefined);
   if (!existsSync(join(dir, "desk.sqlite"))) return plain();
   const desk = new Desk(undefined, dir);
   try {

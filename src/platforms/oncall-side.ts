@@ -387,7 +387,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
   override left(t: Pick<Target, "chat" | "peer">) { return this.main ? absentBeside(this.main, this.app, t) : []; }
   override behind(t: Pick<Target, "chat">, who: string) { return this.main ? behindPrivately(this.main, t.chat, this.app + ":" + who) : undefined; }
   /** What the user typed themselves in the chats they named, for `style`. */
-  style(main: Desk): StyleSource {
+  override style(main: Desk): StyleSource {
     const ours = new Set(this.api.sent().map((x) => x.id));
     return sideStyle(this, main, { isChat: (id) => this.platform.ids.chat.test(id), ours: (m) => ours.has(String(m.message_id)), past: (chat, since, peer) => this.api.since(chat, since, peer) });
   }

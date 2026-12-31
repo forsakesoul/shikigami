@@ -117,6 +117,7 @@ type Chat struct {
 	// this chat, nil where none can be noted.
 	Voice *ChatVoice
 	Wish  *string
+	Learn *VoiceStudy // while the user has it learn, and until they decide
 	// Limit is how many messages an hour go out there, nil where nobody counts
 	// them or shikigami is too old to say.
 	Limit *Limit
@@ -544,7 +545,26 @@ type Connection struct {
 type ChatVoice struct {
 	Text, Before string
 	At           time.Time
+	Learnt       int // from so many messages of the user's; 0 when they wrote or changed it
+	Hidden       int // so many examples with the words of others, which only the Mac shows
 }
+
+// VoiceStudy is how far shikigami is with learning how the user writes in a
+// chat, and what came of it: nothing of it is kept until they take it.
+type VoiceStudy struct {
+	State string // reading, writing, ready, few or failed
+	// On is mac or phone when the user pressed for it in another window. What
+	// others wrote in the chat stays there, so there is nothing but the State.
+	On          string
+	Days, N     int // messages the user typed there, in so many days
+	Usual, Turn int // characters in one, and how many they send in a row
+	Tries       []VoiceTry
+	Examples    []string // each a question and an answer, as they will be kept
+}
+
+// VoiceTry is one question from the chat, what an AI answers now, what it would
+// answer then, and what the user answered.
+type VoiceTry struct{ Q, Now, Then, Was string }
 
 // VoiceMost and WishMost are the most a ChatVoice.Text has, in bytes, and a
 // Chat.Wish, in characters.
@@ -867,7 +887,10 @@ const (
 	SetVoice  Verb = "ch-voice"
 	SetWish   Verb = "ch-wish"
 	OpenUsual Verb = "ch-usual"
-	Reopen    Verb = "reopen"
+	// LearnVoice learns from one chat how the user writes there. Text is empty
+	// to begin, or again, use, stop, or drop and one of the Examples.
+	LearnVoice Verb = "ch-learn"
+	Reopen     Verb = "reopen"
 
 	Agree Verb = "agree"
 	// AgreeOnce agrees without a second question to an Ask with Once.

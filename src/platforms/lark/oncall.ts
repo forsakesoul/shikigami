@@ -90,6 +90,7 @@ import { passesChatCheck, slopHits } from "../../chat-check.ts";
 import { draftStyle, draftVoice } from "../../reply-style.ts";
 import { markOf, OFF, voiceOf } from "../../voice.ts";
 import { voiceIn } from "../../chat-voice.ts";
+import { larkStyle, type StyleSource } from "./style.ts";
 import { confined, troubleOf } from "../../confined.ts";
 import { whyRun } from "../../run-trouble.ts";
 import { binding, control, giveUp, held, isAnswer, publish } from "./routing.ts";
@@ -101,7 +102,7 @@ import type { ChatPlatform } from "../types.ts";
 import { canWait, deaf, handedTo, hangs, holder, noteSender, updateState, readState, type Tell, type WakeState } from "../../wake.ts";
 import { change, giveBack, givenBack, givenIn } from "../../host.ts";
 import { ONCALL, thingSent, thingsIn, type Thing } from "../../things.ts";
-import { larkTime, type LarkMessage } from "./chat.ts";
+import { larkCliPath, larkCliRunner, larkTime, type LarkMessage } from "./chat.ts";
 import { People } from "./people-view.ts";
 import { selfNote } from "./self-note.ts";
 import { later } from "../later.ts";
@@ -299,6 +300,14 @@ export class Desk {
   workOf = workOf;
   /** Runs the drafts, with nothing but their prompt (src/confined.ts). What of the user's notes may be told is in there (memory.ts). */
   agent = confined;
+  /** What the user typed themselves, for learning how they write. `main`: the desk that keeps the people. */
+  style(_main: Desk): StyleSource {
+    const bin = larkCliPath();
+    if (bin === null) throw Error("lark-cli is not there");
+    return larkStyle(larkCliRunner(bin, process.env), this.plan().owner);
+  }
+  /** Messages that agents sent before there was a record of what is sent. */
+  byAgents(): Set<string> { const s = this.wake(); return new Set([...((s as unknown as { party?: { sent?: string[] } }).party?.sent ?? []), ...s.handled, ...s.watches.map((w) => w.id)]); }
   /** Where the user's notes are, null without memory-use. */
   notes: () => string | null = notesDir;
   /** Runs the command that wakes a chat's session. */

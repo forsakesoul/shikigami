@@ -67,7 +67,7 @@ type verdict struct {
 // chats.
 var verbs = map[string]bool{
 	"pause": true, "resume": true, "all": true, "unall": true, "trial": true, "live": true,
-	"cover": true, "hold": true, "off": true, "admit": true, "leave": true, "review": true, "direct": true, "limit": true, "level": true, "ch-voice": true, "ch-wish": true,
+	"cover": true, "hold": true, "off": true, "admit": true, "leave": true, "review": true, "direct": true, "limit": true, "level": true, "ch-voice": true, "ch-wish": true, "ch-learn": true,
 	"agree": true, "refuse": true, "later": true, "reopen": true, "retry": true, "reply": true,
 	"dd-done": true, "dd-open": true, "leave-end": true, "wt-drop": true, "wt-write": true, "wt-send": true, "wt-undo": true,
 	"mv-host": true, "mv-thing": true, "mv-now": true, "mv-no": true, // which session answers where
@@ -176,7 +176,7 @@ func sift(line []byte) (on, answer []byte) {
 			act["tag"] = m.Act.Tag // a chat, or a matter in one
 		}
 		switch m.Act.Do { // the only others with words of the user
-		case "limit", "level", "ch-voice", "ch-wish", "reply", "de-pick", "de-say", "wt-send", "tk-say", "tk-pick", "mv-host", "mv-thing":
+		case "limit", "level", "ch-voice", "ch-wish", "ch-learn", "reply", "de-pick", "de-say", "wt-send", "tk-say", "tk-pick", "mv-host", "mv-thing":
 			act["text"] = m.Act.Text
 		}
 		out["act"] = act

@@ -43,9 +43,18 @@ func (m *Model) tuneDialog() {
 		// An older shikigami has the number alone, with nothing to fold it under.
 		fine := ui.NewSignal(len(c.Levels) == 0)
 		speaking := ui.NewSignal(false)
-		width := float32(460)
-		if onPhone {
-			width = 358
+		trying := func() bool {
+			x := now()
+			return speaking.Get() && !x.Marked && x.Learn != nil && x.Learn.On == "" && x.Learn.State == "ready"
+		}
+		width := func() float32 {
+			switch {
+			case onPhone:
+				return 358
+			case trying(): // three answers side by side
+				return 720
+			}
+			return 460
 		}
 		panel.Label(t.Title(c.Name)).Style(s.Width(width), s.MaxHeight(s.Fill), s.Padding(20), s.Gap(16), s.Radius(14))
 		ui.Row().Style(s.Gap(12)).Children(func() {
@@ -55,12 +64,18 @@ func (m *Model) tuneDialog() {
 			m.likeness(*c, 36)
 			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 				ui.Text(func() string {
+					if trying() {
+						return t.Speak.Learn.Title
+					}
 					if speaking.Get() {
 						return t.Speak.Item
 					}
 					return t.Title(c.Name)
 				}).Style(heading)
 				ui.Text(func() string {
+					if trying() {
+						return c.Name + " · " + t.Speak.Learn.Unsent
+					}
 					if speaking.Get() {
 						return c.Name + " · " + m.T.Kind(c.App, c.Scope)
 					}
@@ -75,6 +90,7 @@ func (m *Model) tuneDialog() {
 			})
 			ui.Show(func() bool { return !speaking.Get() }, func() { m.tuneAll(*c, now, fine, speaking) })
 		})
+		ui.Show(trying, func() { m.decide(*c) })
 	})
 }
 
