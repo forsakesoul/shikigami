@@ -477,6 +477,14 @@ func (m *Model) palette() {
 		if label, do := m.LeaveItem(); label != "" {
 			add("leave", t.Leaves.Title, t.Dates.Title, do)
 		}
+		if m.hasRules() {
+			add("rules", t.InForce.Title, "", func() { m.showRules("") })
+			for i, r := range m.inForce() {
+				if r.from != "default" {
+					add("rule:"+itoa(i), r.title, dotted(r.name, r.origin), r.open)
+				}
+			}
+		}
 		for _, x := range m.Tongues() {
 			add("language:"+x.Tag, x.Name, t.Tongue(), func() { m.SetLanguage(x.Tag) })
 		}

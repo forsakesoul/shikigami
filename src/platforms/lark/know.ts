@@ -822,14 +822,14 @@ export function setTag(desk: Desk, who: string, name: string, tag: string, on: b
   if (!on && !old) return;
   keep(desk, { ...(old ?? { id: randomUUID().slice(0, 8), who, name, kind: "tag" as const, text, first: now, seen: 1 }), state: on ? "yes" : "no", said: true, last: now, doubt: undefined });
 }
-export interface Tags { people: { who: string; name: string; tags: { id: string; text: string; sure: boolean }[] }[]; rules: { tag: string; n: number; rule: Rule }[] }
+export interface Tags { people: { who: string; name: string; tags: { id: string; text: string; sure: boolean }[] }[]; rules: { tag: string; n: number; rule: Rule; /** The user chose it. */ set?: true }[] }
 export function tagList(desk: Desk): Tags {
   const people = new Map<string, Tags["people"][number]>(), rules = new Map<string, Tags["rules"][number]>(), set = desk.get<Record<string, Rule> | null>(RULES) ?? null;
   for (const f of facts(desk).filter((x) => x.kind === "tag" && (x.state === "yes" || x.state === "guess")).sort((a, b) => a.first - b.first)) {
     const p = people.get(f.who) ?? { who: f.who, name: f.name, tags: [] };
     p.tags.push({ id: f.id, text: f.text, sure: f.state === "yes" });
     people.set(f.who, p);
-    const k = f.text.toLowerCase(), r = rules.get(k) ?? { tag: f.text, n: 0, rule: ruleOf(set, f.text) };
+    const k = f.text.toLowerCase(), r = rules.get(k) ?? { tag: f.text, n: 0, rule: ruleOf(set, f.text), ...(set !== null && Object.hasOwn(set, k) ? { set: true as const } : {}) };
     r.n++;
     rules.set(k, r);
   }

@@ -371,6 +371,8 @@ type TagRule struct {
 	Tag    string
 	People int
 	Rule   Rule
+	// Set: the user chose the rule. Else it is what holds by itself.
+	Set bool
 }
 
 // Thread is a session of Claude Code or Codex on this Mac, open or closed.

@@ -176,6 +176,7 @@ func (m *Model) tuneAll(c desk.Chat, now func() desk.Chat, fine, speaking *ui.Si
 		if len(c.Levels) > 0 {
 			ui.Text(t.Always).Style(small)
 		}
+		m.allRules("chat:" + c.ID)
 	})
 }
 

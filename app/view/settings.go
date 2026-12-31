@@ -1,6 +1,8 @@
 package view
 
 import (
+	"strings"
+
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
 	s "github.com/egoist/mygo/style"
@@ -24,6 +26,10 @@ func (m *Model) pair(on, off desk.Verb, app desk.App) func(bool) {
 
 func (m *Model) settings() {
 	ui.DynamicOn(m.madeOn.Get, func(at string) {
+		if what, place, _ := strings.Cut(at, ":"); what == madeRules {
+			m.rulesPage(place)
+			return
+		}
 		switch at {
 		case "":
 			m.allSettings()
@@ -57,6 +63,9 @@ func (m *Model) allSettings() {
 		}
 		m.reread()
 		m.twiceNote()
+		ui.Column().Style(card).Children(func() {
+			m.inRow(t.InForce.Title, t.InForce.Sub, func() { m.madeOn.Set(madeRules) })
+		})
 		m.lookSection()
 		m.appSection()
 		m.deviceSection()

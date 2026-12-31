@@ -103,6 +103,7 @@ var zh = Text{
 	Stuck:   stuckZh,
 	Origin:  originZh,
 	Allowed: allowedZh,
+	InForce: inForceZh,
 	Calm:    calmZh, WxNews: weChatZh, Folder: folderZh, Island: islandZh,
 	Daily:  dailyZh,
 	Year:   yearZh,

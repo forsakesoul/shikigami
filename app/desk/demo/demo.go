@@ -866,11 +866,11 @@ func (d *Service) apply(a desk.Action) error {
 	case desk.SetRule:
 		for i := range s.Rules {
 			if s.Rules[i].Tag == a.Tag {
-				s.Rules[i].Rule = a.Rule
+				s.Rules[i].Rule, s.Rules[i].Set = a.Rule, true
 				return nil
 			}
 		}
-		s.Rules = append(s.Rules, desk.TagRule{Tag: a.Tag, Rule: a.Rule})
+		s.Rules = append(s.Rules, desk.TagRule{Tag: a.Tag, Rule: a.Rule, Set: true})
 	case desk.Right, desk.Wrong:
 		return d.judge(a.ID, a.Do == desk.Right)
 	case desk.UseVoice:

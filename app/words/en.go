@@ -101,6 +101,7 @@ var en = Text{
 	Stuck:   stuckEn,
 	Origin:  originEn,
 	Allowed: allowedEn,
+	InForce: inForceEn,
 	Calm:    calmEn, WxNews: weChatEn, Folder: folderEn, Island: islandEn,
 	Daily:  dailyEn,
 	Year:   yearEn,

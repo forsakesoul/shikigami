@@ -213,6 +213,7 @@ func (w *webbing) card(id string) {
 				bullet(x)
 			}
 		})
+		w.allRules("person:" + id)
 	})
 }
 

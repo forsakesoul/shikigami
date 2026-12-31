@@ -23,6 +23,48 @@ func says(title string, under ...string) {
 	})
 }
 
+// allows is what one permission is, and what it lets a session do.
+func (m *Model) allows(x desk.Allowed) (title, about string) {
+	t := m.T.Allowed
+	switch x.Kind {
+	case "mandate":
+		return t.Mandate, x.Text
+	case "reads":
+		return t.Reads, t.ReadsSub
+	case "note":
+		return t.Note(x.Text), t.NoteTo(x.To)
+	}
+	return t.Inbound, t.InboundSub
+}
+
+// allowedFor is who has it, until when, and how often it was used.
+func (m *Model) allowedFor(x desk.Allowed) string {
+	t, until, used := m.T.Allowed, "", ""
+	if !x.Until.IsZero() {
+		until = t.Until(m.dayTime(x.Until))
+	}
+	if x.Count > 0 {
+		used = t.Used(x.Count)
+	}
+	return dotted(x.Who, until, used)
+}
+
+// wakes is which messages wake the session that follows a chat.
+func (m *Model) wakes(f desk.Following, who int) string {
+	t := m.T.Allowed
+	all := []string{t.Mine}
+	if f.Wakes == "all" {
+		all[0] = t.All[who]
+	}
+	if len(f.Words) > 0 && f.Wakes != "all" {
+		all = append(all, t.Words(strings.Join(f.Words, ", ")))
+	}
+	if f.Bots != "" {
+		all = append(all, t.Bots(f.Bots))
+	}
+	return dotted(all...)
+}
+
 // allowed is what the user agreed to and still holds, each with a way to
 // take it back.
 func (m *Model) allowed() {
@@ -30,24 +72,9 @@ func (m *Model) allowed() {
 	ui.Show(func() bool { return at().Allowed != nil }, func() {
 		section(t.Title, func() {
 			ui.For(func() []desk.Allowed { return at().Allowed }, func(x desk.Allowed) desk.Allowed { return x }, func(x desk.Allowed) {
-				title, about := t.Inbound, t.InboundSub
-				switch x.Kind {
-				case "mandate":
-					title, about = t.Mandate, x.Text
-				case "reads":
-					title, about = t.Reads, t.ReadsSub
-				case "note":
-					title, about = t.Note(x.Text), t.NoteTo(x.To)
-				}
-				until, used := "", ""
-				if !x.Until.IsZero() {
-					until = t.Until(m.dayTime(x.Until))
-				}
-				if x.Count > 0 {
-					used = t.Used(x.Count)
-				}
+				title, about := m.allows(x)
 				ui.Row().Style(row, s.Gap(16)).Children(func() {
-					says(title, about, dotted(x.Who, until, used))
+					says(title, about, m.allowedFor(x))
 					button(t.End, nil, plain, func() { m.Do(desk.Action{Do: desk.Disallow, ID: x.ID, Tag: x.Kind}) }).
 						Label(t.End + " " + title).Disabled(m.locked)
 				})
@@ -147,20 +174,7 @@ func (m *Model) followRules(c desk.Chat, now func() desk.Chat) {
 		ui.Column().Style(card).Children(func() {
 			ui.Column().Style(s.Padding(11, 14), s.Gap(3)).Children(func() {
 				ui.Text(t.Wakes).Style(small)
-				ui.Text(func() string {
-					f := at()
-					all := []string{t.Mine}
-					if f.Wakes == "all" {
-						all[0] = t.All[who]
-					}
-					if len(f.Words) > 0 && f.Wakes != "all" {
-						all = append(all, t.Words(strings.Join(f.Words, ", ")))
-					}
-					if f.Bots != "" {
-						all = append(all, t.Bots(f.Bots))
-					}
-					return dotted(all...)
-				}).Style(normal)
+				ui.Text(func() string { return m.wakes(at(), who) }).Style(normal)
 				ui.Text(func() string {
 					if at().Keep {
 						return t.Keep
