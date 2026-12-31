@@ -6,8 +6,8 @@ import (
 
 // Tools is what the page of tools says. What a tool does is said by the tool.
 type Tools struct {
-	Title, Loading, NoList, NoListSub, Again, Install, Look, LookFirst, Fix, Upgrade, Remove, None, Ready, Used, Checking, Unclear, Unsupported, Adding, Renewing, Removing, Opening, Waits, Close, Footer, Back, Free, Personal, Source, Sees, Brings, Compare, Uncompared, Instead, Records, Tries, TriesSub, Try, TryStarts, TryWorks, TryDone, TryFailed, TryWait, TryNoText, GoSee, PutAway, Fixed string
-	Newest                                                                                                                                                                                                                                                                                                                                                                                              func(string) string
+	Title, Loading, NoList, NoListSub, Again, Install, Look, LookFirst, Fix, Upgrade, Remove, None, Ready, Used, Checking, Unclear, Unsupported, Adding, Renewing, Removing, Opening, Waits, Close, Footer, Back, Free, Personal, Source, Sees, Brings, Compare, Uncompared, Instead, Records, Tries, TriesSub, Try, TryStarts, TryWorks, TryDone, TryFailed, TryWait, TryNoText, GoSee, PutAway, Fixed, Open, Guard string
+	Newest                                                                                                                                                                                                                                                                                                                                                                                                           func(string) string
 	// Left names the step that is missing.
 	Left func(step string) string
 	// More names some of the rest and counts all of it.
@@ -77,6 +77,8 @@ var toolsZh = Tools{
 	GoSee:       "去会话里看",
 	PutAway:     "收起",
 	Fixed:       "正在带你弄，看一下刚打开的窗口",
+	Open:        "密码库开着时，这台电脑上的程序都能直接读里面的密码，会话也能。",
+	Guard:       "改成先问我",
 	Newest:      named("有新版 %s"),
 	Left:        left("差一步", map[string]string{"extension": "装 Chrome 扩展", "open-chrome": "打开 Chrome", "pair-phone": "配对手机", "connect-phone": "插上手机", "allow-phone": "在手机上允许", "allow-reminders": "让 macOS 允许使用提醒事项", "account": "加上账号", "unlock": "解锁密码库", "activate": "填激活码", "notes": "建好笔记", "profile": "填好资料", "setup": "设置一下"}),
 	More:        more("%s，共 %d 个"),
@@ -133,6 +135,8 @@ var toolsEn = Tools{
 	GoSee:       "Go to the session",
 	PutAway:     "Put away",
 	Fixed:       "Look at the window that just opened, it takes you through it",
+	Open:        "While the vault is unlocked, any program on this computer can read the passwords in it, sessions too.",
+	Guard:       "Ask me first",
 	Newest:      named("%s is out"),
 	Left:        left("One step left", map[string]string{"extension": "add the Chrome extension", "open-chrome": "open Chrome", "pair-phone": "pair the phone", "connect-phone": "plug in the phone", "allow-phone": "allow it on the phone", "allow-reminders": "allow it to use Reminders", "account": "add an account", "unlock": "unlock the vault", "activate": "enter the code", "notes": "set up the notes", "profile": "fill in your details", "setup": "set it up"}),
 	More:        more("%s and more, %d in all"),
@@ -189,6 +193,8 @@ var toolsJa = Tools{
 	GoSee:       "セッションを見る",
 	PutAway:     "しまう",
 	Fixed:       "開いたウインドウを見てください。順番に案内します",
+	Open:        "保管庫のロックが外れている間は、このパソコンのどのプログラムも中のパスワードを読めます。セッションも同じです。",
+	Guard:       "先に確認する",
 	Newest:      named("%s が出ています"),
 	Left:        left("あと一つ", map[string]string{"extension": "Chrome 拡張を追加", "open-chrome": "Chrome を開く", "pair-phone": "スマホをペアリング", "connect-phone": "スマホをつなぐ", "allow-phone": "スマホで許可", "allow-reminders": "リマインダーの使用を許可", "account": "アカウントを追加", "unlock": "保管庫を開く", "activate": "コードを入力", "notes": "メモを用意", "profile": "情報を入力", "setup": "設定する"}),
 	More:        more("%sなど、全部で %d 個"),
@@ -245,6 +251,8 @@ var toolsEs = Tools{
 	GoSee:       "Ir a la sesión",
 	PutAway:     "Guardar",
 	Fixed:       "Mira la ventana que se acaba de abrir, te guía paso a paso",
+	Open:        "Con la bóveda abierta, cualquier programa de este equipo puede leer sus contraseñas, también las sesiones.",
+	Guard:       "Preguntarme antes",
 	Newest:      named("Ya está la %s"),
 	Left:        left("Falta un paso", map[string]string{"extension": "añade la extensión", "open-chrome": "abre Chrome", "pair-phone": "vincula el móvil", "connect-phone": "conecta el móvil", "allow-phone": "permítelo en el móvil", "allow-reminders": "permite que use Recordatorios", "account": "añade una cuenta", "unlock": "abre la bóveda", "activate": "pon el código", "notes": "prepara las notas", "profile": "rellena tus datos", "setup": "configúrala"}),
 	More:        more("%s y más, %d en total"),

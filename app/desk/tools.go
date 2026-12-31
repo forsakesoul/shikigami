@@ -54,6 +54,8 @@ type Tool struct {
 	Sensitive               bool // it gets to see passwords, chats or the like
 	Unsupported             bool // on this computer
 	Personal                bool // not for commercial use
+	// Open is a vault that gives a password to any program while unlocked.
+	Open bool
 	// Uses is what of Shikigami depends on it: douyin, mail, wechat, sessions.
 	Uses []string
 	// Page is nil until it was read; most of it may be empty.
@@ -91,7 +93,8 @@ const (
 	ToolUpgrade Verb = "tl-upgrade"
 	ToolRemove  Verb = "tl-remove"
 	ToolFix     Verb = "tl-fix"
-	ToolTry     Verb = "tl-try" // Text is the number of the Try
-	ToolEnd     Verb = "tl-end" // puts Tried away
+	ToolGuard   Verb = "tl-guard" // makes the password vault ask first
+	ToolTry     Verb = "tl-try"   // Text is the number of the Try
+	ToolEnd     Verb = "tl-end"   // puts Tried away
 	ToolCalm    Verb = "tl-calm"
 )
