@@ -757,6 +757,9 @@ func (m *Model) talkRow(c desk.Chat) {
 					}
 					m.pills(c.Who, now)
 					ui.Spacer()
+					ui.Show(func() bool { x := now().Share; return x != nil && x.AI > 0 }, func() {
+						ui.Text(func() string { return m.shareOf(now()) }).Style(small, oneLine)
+					})
 					ui.Text(func() string { return m.clock(m.lately(now())) }).Style(small, digits, s.NoShrink(true))
 				})
 				ui.Row().Style(s.Gap(8), s.Align(s.Center), s.MinHeight(24)).Children(func() {
@@ -778,6 +781,7 @@ func (m *Model) talkRow(c desk.Chat) {
 				})
 			})
 		})
+		m.muchSaid(c, now, 44)
 		ui.Show(func() bool { return m.unrolled.Get() == chatKey(c) }, func() { m.traced(c, now) })
 		ui.Show(split, func() {
 			ui.Column().Style(s.Padding(2, 0, 2, 47), s.Gap(1)).Children(func() {
@@ -855,7 +859,8 @@ func (m *Model) affair(c desk.Chat, x desk.Affair, chat func() desk.Chat) {
 func (m *Model) pills(who string, now func() desk.Chat) {
 	t := m.T
 	m.goneMark(who)
-	ui.Show(func() bool { return now().Level == desk.Casual }, func() { pill(t.Tune.Casual, toneAccent) })
+	ui.Show(func() bool { return now().Manner() == desk.Casual }, func() { pill(t.Tune.Casual, toneAccent) })
+	ui.Show(func() bool { return now().Manner() == desk.Sparing }, func() { pill(t.Tune.Sparing, toneQuiet) })
 	ui.Show(func() bool { return now().Trusted }, func() { pill(t.Trusted, toneGood) })
 	ui.Show(func() bool { return now().Mark == "on" }, func() { pill(t.Net.MarkOn, toneQuiet) })
 	ui.Show(func() bool { return now().Mark == "off" }, func() { pill(t.Net.MarkOff, toneQuiet) })

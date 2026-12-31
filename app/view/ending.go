@@ -33,6 +33,10 @@ func (m *Model) ended(c desk.Chat) (string, s.Color) {
 			return with(t.Did, x.Text), muted
 		}
 		return t.Did, muted
+	case desk.EndLater:
+		if e.Why == desk.ReasonCalm {
+			return t.Calm, muted
+		}
 	case desk.EndQuiet:
 		return with(t.Not, e.Text), muted
 	case desk.EndTrouble:
@@ -133,6 +137,9 @@ func (m *Model) traceLine(x desk.Trace, last bool) {
 		text = t.Anew
 	case desk.EndLater:
 		text = t.Kept
+		if x.Why == desk.ReasonCalm {
+			text = t.Calm
+		}
 	case desk.EndYours:
 		text = t.Yours
 	case desk.EndSent:

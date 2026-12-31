@@ -62,7 +62,7 @@ type Answer = { id: unknown; ok?: any; ask?: { question: string; name: string; d
 const send = (m: object) => s.handle(JSON.stringify(m)) as Promise<Answer>;
 const act = (what: string, more: object = {}) => send({ id: 1, do: "act", act: { do: what, ...more } });
 const confirm = (question: unknown, more: object = {}) => send({ id: 2, do: "confirm", question, ...more });
-const chat = (id: string) => (s.state() as { chats: { id: string; state: string }[] }).chats.find((c) => c.id === id);
+const chat = (id: string) => (s.state() as { chats: { id: string; state: string; share?: object; sparing?: boolean }[] }).chats.find((c) => c.id === id);
 const ask = (id: string, text: string) => desk.set("ask:" + id, { id, owner: "claude-a", text, at: now, state: "open" });
 
 test("hello names the protocol; another one and nonsense are refused without harm", async () => {
@@ -1066,7 +1066,12 @@ test("how freely a chat is answered: a level the user picks, with its own number
   const p = desk.plan();
   desk.set("plan", { ...p, targets: { ...p.targets, oc_ride: { chat: "oc_ride", scope: "group", name: "周末骑行", since: 1 } } });
   await act("level", { id: "oc_ride", app: "lark", text: "casual" });
-  expect(chat("oc_ride")).toMatchObject({ level: "casual", levels: ["careful", "normal", "casual"], limit: { most: 20 } });
+  expect(chat("oc_ride")).toMatchObject({ level: "casual", levels: ["careful", "normal", "casual"], sparing: false, limit: { most: 20 } });
+  // A phone with an older app does not know this one, and shows the usual one instead of a wrong one.
+  await act("level", { id: "oc_ride", app: "lark", text: "sparing" });
+  expect(chat("oc_ride")).toMatchObject({ level: "normal", levels: ["careful", "normal", "casual"], sparing: true, limit: { most: 10 } });
+  expect(chat("oc_ride")!.share).toBeUndefined();
+  for (const id of ["oc_lin", "oc_g"]) { expect(chat(id)!.sparing).toBeUndefined(); expect(await act("level", { id, app: "lark", text: "sparing" })).toMatchObject({ error: "unknown" }); }
 });
 
 test("how the user writes in one chat: set by them, taken back, and nothing lost by a text that does not fit", async () => {

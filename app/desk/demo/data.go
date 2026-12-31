@@ -113,6 +113,10 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 		}
 		if c.Scope == desk.Group && !c.Followed {
 			c.Levels = append(c.Levels, desk.Casual)
+			c.Sparing, c.Share = new(bool), &desk.Share{AI: 3, All: 25}
+			if c.ID == "c11" {
+				c.Share = &desk.Share{AI: 45, All: 112, Much: true}
+			}
 		}
 	}
 	manned(&s, now, lang)

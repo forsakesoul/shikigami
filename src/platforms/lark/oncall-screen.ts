@@ -63,7 +63,7 @@ const awayWords: Record<Locale, { title: string; hint: string; until: string; of
 };
 
 type Status = ReturnType<Desk["status"]>;
-const shown = ["delivered", "sending", "waiting", "drafting", "silent", "unread", "review", "handoff"] as const;
+const shown = ["delivered", "sending", "waiting", "calm", "drafting", "silent", "unread", "review", "handoff"] as const;
 
 export interface Links {
   /** The state mark and Rex pane of the session that follows a group. */
@@ -387,7 +387,7 @@ function section(s: Status, lang: Locale, links: Links, app?: Exclude<ChatApp, "
   const last = new Map<string, string>(); // the newest event of each chat: the reason belongs to that one
   for (const e of events) if (!last.has(e.chat)) last.set(e.chat, e.run);
   const quiet = (e: (typeof events)[number]) => (e.state === "silent" && last.get(e.chat) === e.run && s.quiet[e.chat] ? " · " + safe(s.quiet[e.chat]!) : "");
-  list(c.recent, events.slice(0, 8).map((e) => ({ text: time(e.at, lang) + "  " + (e.state === "handoff" ? c.manual : e.state === "drafting" && s.writing.includes(e.run) ? w.writing : e.state === "waiting" ? w.waiting : e.state === "unread" ? reasons[lang].unread : c[e.state as "delivered"]) + "  " + safe(names.get(e.chat) ?? "") + quiet(e) })));
+  list(c.recent, events.slice(0, 8).map((e) => ({ text: time(e.at, lang) + "  " + (e.state === "handoff" ? c.manual : e.state === "drafting" && s.writing.includes(e.run) ? w.writing : e.state === "waiting" ? w.waiting : e.state === "calm" ? reasons[lang].calm : e.state === "unread" ? reasons[lang].unread : c[e.state as "delivered"]) + "  " + safe(names.get(e.chat) ?? "") + quiet(e) })));
   return { lines, buttons };
 }
 
