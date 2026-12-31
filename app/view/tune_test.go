@@ -158,6 +158,42 @@ func TestTuneCasual(t *testing.T) {
 	}
 }
 
+// Saying little is there for groups alone. Where an AI says a lot the list has a
+// hint that leads there, and it goes once that is chosen.
+func TestTuneSparing(t *testing.T) {
+	b := open(t, demo.Normal, pageChats)
+	w := b.m.T.Tune
+	b.has(w.Share(45, 112), w.Much)
+	b.click(w.Change + " " + b.m.chatOf("c11").Name)
+	b.has(w.SparingSub(10))
+	b.click(w.Sparing)
+	if c := b.m.chatOf("c11"); c.Manner() != desk.Sparing || c.Level != desk.Normal || c.Limit.Most != 10 {
+		t.Fatalf("%+v %+v", c, c.Limit)
+	}
+	b.click(b.m.T.Net.Close)
+	b.has(w.Sparing, w.Share(45, 112))
+	if b.tt.HasText(w.Much) {
+		t.Error("the hint stays")
+	}
+	b.tune("c11")
+	b.click(w.Casual)
+	if c := b.m.chatOf("c11"); c.Manner() != desk.Casual || *c.Sparing {
+		t.Fatalf("%+v", c)
+	}
+	b.click(b.m.T.Net.Close)
+	b.tune("c1")
+	if b.tt.HasExactText(w.Sparing) {
+		t.Error("offered for one person")
+	}
+	// An older shikigami knows nothing of it.
+	b.click(b.m.T.Net.Close)
+	b.with("c11", func(c *desk.Chat) { c.Sparing, c.Share = nil, nil })
+	b.tune("c11")
+	if b.tt.HasExactText(w.Sparing) || b.tt.HasText(w.Much) {
+		t.Error("offered by an old shikigami")
+	}
+}
+
 // What the app says of the risk is what the service says.
 func TestTuneRisk(t *testing.T) {
 	src, err := os.ReadFile("../../src/platforms/lark/wechat-limit.ts")
@@ -198,9 +234,12 @@ func TestTuneShots(t *testing.T) {
 					b.tt.SetDark(id == "c1")
 				}
 				b.settle()
+				if id == "c11" { // the hint in the list
+					shoot(t, dir+"/said-"+tag+"-"+name+".png", b.tt.Image())
+				}
 				b.tune(id)
 				if id == "c11" {
-					b.click(b.m.T.Tune.Casual)
+					b.click(b.m.T.Tune.Sparing)
 					b.click(b.m.T.Tune.Fine)
 				}
 				b.tt.Advance(time.Second)

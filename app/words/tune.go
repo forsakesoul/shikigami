@@ -15,9 +15,15 @@ type Tune struct {
 	Careful, CarefulSub            string
 	Normal, Casual, Fine, Always   string
 	NormalSub, CasualSub           func(most int) string
-	Title                          func(name string) string
-	Speak                          Speak
-	Full                           func(until time.Time) string
+	// Sparing is the level where little is said in a group. Share says how many
+	// of today's messages there an AI wrote. Much stands where that is a lot, and
+	// Change beside it leads to the levels.
+	Sparing, Much, Change string
+	SparingSub            func(most int) string
+	Share                 func(ai, all int) string
+	Title                 func(name string) string
+	Speak                 Speak
+	Full                  func(until time.Time) string
 }
 
 // Speak is how the user writes in one chat. Gets says what the parts are: This,
@@ -199,6 +205,13 @@ var tuneZh = Tune{
 	Casual: "闲聊群", CasualSub: func(n int) string {
 		return "没人问也会偶尔接一句，一小时最多 " + strconv.Itoa(n) + " 条。你说了话，停 2 分钟"
 	},
+	Sparing: "少说话", SparingSub: func(n int) string {
+		return "只回正经问题、报问题和等结果的。玩笑和夸奖不接，不急的隔几分钟再回，一小时最多 " + strconv.Itoa(n) + " 条"
+	},
+	Share: func(ai, all int) string {
+		return "今天 AI 说了 " + strconv.Itoa(ai) + " 条，占 " + portion(ai, all)
+	},
+	Much: "AI 今天在这里说得偏多", Change: "怎么回",
 	Fine: "细调", Always: "每一档都一样：钱、权限和承诺先问你，认真问是不是 AI 在回也不否认。",
 	Item: "怎么回…", Title: named("怎么回「%s」"), Most: "一小时最多发几条", None: "不限",
 	Counts: "只数真正发出去的。到了上限先停，有空位再接着回。",
@@ -220,6 +233,13 @@ var tuneEn = Tune{
 	Casual: "Small talk", CasualSub: func(n int) string {
 		return "Also joins in now and then unasked, at most " + strconv.Itoa(n) + " an hour. Quiet for 2 minutes after you write"
 	},
+	Sparing: "Say less", SparingSub: func(n int) string {
+		return "Only serious questions, problems and people waiting for a result. No jokes or praise, and what can wait comes a few minutes later. At most " + strconv.Itoa(n) + " an hour"
+	},
+	Share: func(ai, all int) string {
+		return "AI wrote " + strconv.Itoa(ai) + " today, " + portion(ai, all)
+	},
+	Much: "The AI says a lot here today", Change: "Change",
 	Fine: "Fine-tune", Always: "The same for all: money, access and promises need you first, and it never denies being an AI when seriously asked.",
 	Item: "How to reply…", Title: named("Replies in “%s”"), Most: "Messages an hour at most", None: "No limit",
 	Counts: "Only what was really sent counts. At the limit it pauses and goes on once there is room.",
@@ -241,6 +261,13 @@ var tuneJa = Tune{
 	Casual: "雑談", CasualSub: func(n int) string {
 		return "聞かれなくても時々ひとこと参加、1 時間に最大 " + strconv.Itoa(n) + " 件。あなたが書くと 2 分間待機"
 	},
+	Sparing: "控えめ", SparingSub: func(n int) string {
+		return "まじめな質問、不具合の報告、結果待ちにだけ返信。冗談や称賛には返さず、急がないものは数分おいて送信。1 時間に最大 " + strconv.Itoa(n) + " 件"
+	},
+	Share: func(ai, all int) string {
+		return "今日は AI が " + strconv.Itoa(ai) + " 件、" + portion(ai, all)
+	},
+	Much: "今日はここでの AI の発言が多めです", Change: "変更",
 	Fine: "細かく設定", Always: "どれを選んでも、お金・権限・約束は先に確認します。AI かどうか真剣に聞かれたら否定しません。",
 	Item: "返信のしかた…", Title: named("「%s」への返信のしかた"), Most: "1 時間に送る件数の上限", None: "上限なし",
 	Counts: "実際に送った分だけ数えます。上限に達すると止まり、空きができると再開します。",
@@ -262,6 +289,13 @@ var tuneEs = Tune{
 	Casual: "Charla", CasualSub: func(n int) string {
 		return "También comenta algo de vez en cuando, máximo " + strconv.Itoa(n) + " por hora. Calla 2 minutos después de que escribas"
 	},
+	Sparing: "Hablar menos", SparingSub: func(n int) string {
+		return "Solo preguntas serias, problemas y quien espera un resultado. Sin bromas ni halagos, y lo que no corre prisa sale unos minutos después. Máximo " + strconv.Itoa(n) + " por hora"
+	},
+	Share: func(ai, all int) string {
+		return "Hoy la IA escribió " + strconv.Itoa(ai) + ", el " + portion(ai, all)
+	},
+	Much: "Hoy la IA habla mucho aquí", Change: "Cambiar",
 	Fine: "Ajustes finos", Always: "Siempre igual: dinero, accesos y promesas pasan antes por ti, y nunca niega ser una IA si se lo preguntan en serio.",
 	Item: "Cómo responder…", Title: named("Respuestas en «%s»"), Most: "Máximo de mensajes por hora", None: "Sin límite",
 	Counts: "Solo cuenta lo que de verdad se envió. Al llegar al límite se detiene y sigue cuando hay hueco.",
@@ -270,3 +304,5 @@ var tuneEs = Tune{
 	},
 	Risk: "Con más de 10, es más fácil que WeChat lo tome por envío automático y restrinja o bloquee la cuenta.",
 }
+
+func portion(part, all int) string { return strconv.Itoa((part*100+all/2)/max(all, 1)) + "%" }

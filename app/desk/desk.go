@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 )
 
@@ -59,6 +60,7 @@ const (
 	ReasonGap     Reason = "gap"     // too many messages to read them all
 	ReasonRun     Reason = "run"     // no draft came back
 	ReasonSender  Reason = "sender"  // not sure who wrote
+	ReasonCalm    Reason = "calm"    // not urgent, so the answer comes a little later
 	ReasonLimit   Reason = "limit"   // too many replies within an hour
 	ReasonLong    Reason = "long"    // messages too long
 	ReasonFront   Reason = "front"   // WeChat was in front for too long
@@ -106,7 +108,13 @@ type Chat struct {
 	// choose for it, empty where shikigami is too old to know them.
 	Level  Level
 	Levels []Level
-	Last   time.Time
+	// Sparing is whether little is to be said in this group, nil where that
+	// cannot be chosen. It stands apart from Level for apps that do not know it.
+	Sparing *bool
+	// Share is how much of what was said in this group today an AI wrote for the
+	// user, nil where nobody counted.
+	Share *Share
+	Last  time.Time
 	// Until is when a chat that is Yours goes on by itself.
 	Until time.Time
 	// Who is the key of the other person, as in Net.
@@ -241,8 +249,32 @@ type Level string
 const (
 	Careful Level = "careful" // the user sees every message before it goes out
 	Normal  Level = "normal"
-	Casual  Level = "casual" // small talk in a group too, and more of it
+	Casual  Level = "casual"  // small talk in a group too, and more of it
+	Sparing Level = "sparing" // in a group: no jokes, and what can wait comes later
 )
+
+// Manner is the level that holds for a chat, and Manners are those to choose
+// from, both with Sparing.
+func (c Chat) Manner() Level {
+	if c.Sparing != nil && *c.Sparing {
+		return Sparing
+	}
+	return c.Level
+}
+
+func (c Chat) Manners() []Level {
+	if c.Sparing == nil {
+		return c.Levels
+	}
+	return append(slices.Clone(c.Levels), Sparing)
+}
+
+// Share is the messages of today in a group, and those an AI wrote for the
+// user. Much: so many that the others may mind.
+type Share struct {
+	AI, All int
+	Much    bool
+}
 
 // Limit is the most messages an hour in a chat.
 type Limit struct {

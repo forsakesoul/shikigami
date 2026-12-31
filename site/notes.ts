@@ -4,6 +4,10 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "Say less in a group": { zh: "群里可以让 AI 少说话", ja: "グループで控えめに返信", es: "Hablar menos en un grupo", ko: "그룹에서 말 줄이기" },
+  "The island away from the notch": { zh: "灵动岛不在刘海上时，也看得清", ja: "ノッチから離れたアイランド", es: "La isla lejos de la muesca", ko: "노치에서 떨어진 아일랜드" },
+  "Drafts with Antigravity CLI": { zh: "可以用 Antigravity CLI 写回复", ja: "Antigravity CLI で返信を書く", es: "Borradores con Antigravity CLI", ko: "Antigravity CLI로 답장 쓰기" },
+  "Smaller changes in 0.97": { zh: "0.97 的其他变化", ja: "0.97 のそのほかの変更", es: "Otros cambios de la 0.97", ko: "0.97의 그 밖의 변경" },
   "Every rule in one place": { zh: "所有规则都在一页里", ja: "すべてのルールを 1 か所で", es: "Todas las reglas en un solo sitio", ko: "모든 규칙을 한곳에서" },
   "Switches for what only had commands": { zh: "以前只能打命令的，现在有开关", ja: "コマンドだけだった設定にスイッチ", es: "Interruptores para lo que solo tenía comandos", ko: "명령으로만 되던 설정에 스위치" },
   "Your day on the phone": { zh: "手机上看一天的安排", ja: "スマホで 1 日の予定を見る", es: "Tu día en el teléfono", ko: "휴대폰에서 보는 하루" },
@@ -89,6 +93,18 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "Say less in a group": {
+    ko: "그룹에 네 번째 단계 \"말 줄이기\"가 생겼습니다. Lark, WeChat, DingTalk, Slack, Telegram, WhatsApp에서 쓸 수 있고, 지금 설정은 바뀌지 않습니다.\n\n- 진지한 질문, 문제 신고, 결과를 기다리는 사람에게만 답합니다. 농담, 칭찬, 이모지는 @가 있어도 답하지 않습니다.\n- 급하지 않은 답은 1~10분 뒤에, 그사이 나온 질문과 함께 보냅니다. 문제나 급한 일은 바로 답합니다.\n- 채팅 화면에 오늘 AI가 그 그룹에서 쓴 개수와 비율이 나오고, 많으면 알려 줍니다. 숫자만 저장합니다.\n\n지어낸 대화로 시험했고, 실제 그룹에서는 아직 해 보지 않았습니다.",
+  },
+  "The island away from the notch": {
+    ko: "왼쪽이나 오른쪽에 두거나 노치가 없는 화면에서는 아일랜드가 메뉴 막대에 가려진 듯한 얇은 검은 선이었습니다. 이제 메뉴 막대 아래의 작은 캡슐로 여우와 현재 상태가 보이고, 펼친 카드도 그 자리에 떠 있습니다. 노치 주위의 모습은 그대로입니다. 설정에는 화면 위쪽의 위치라고 적었습니다.\n\n외부 화면에 메뉴 막대가 보이는데 macOS가 없다고 할 때는 막대를 직접 찾습니다. 이 상황은 재현하지 못했습니다. 아직 겹치면 알려 주세요.",
+  },
+  "Drafts with Antigravity CLI": {
+    ko: "Mac에서 Google의 Antigravity CLI(`agy`)로 답장을 쓸 수 있습니다. 설치한 뒤 설정의 AI 선택에서 로그인하세요. 이 로그인은 평소 쓰는 것과 따로 보관하고, AI에는 도구를 주지 않습니다. 사진은 읽지 않습니다.\n\nOWRIG 님이 기여했고 실제 계정으로 시험했습니다. 저희는 아직 해 보지 않았습니다.",
+  },
+  "Smaller changes in 0.97": {
+    ko: "- 세션에 넘긴 메시지가 어떻게 되었는지 컴퓨터의 `~/.shikigami/deliveries.db`에 7일 동안 기록합니다. 어떤 메시지인지, 어느 세션인지, 언제인지, 읽었는지만 남기고 내용은 남기지 않습니다. 앞으로 메시지가 어디 있는지 더 분명히 알려 주는 데 씁니다.",
+  },
   "Every rule in one place": {
     ko: "설정 맨 위에 ‘적용 중인 규칙’이 생겼습니다. 직접 정한 것, AI가 배운 것, 세션이 쓴 것을 한곳에서 보고 대부분 바로 되돌릴 수 있습니다. 휴대폰에서도 볼 수 있습니다.",
   },

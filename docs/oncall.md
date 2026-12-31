@@ -140,12 +140,15 @@ Under **Chats**, "…", **How to reply…**, on the Mac or a phone, you pick a l
 | **Careful** | You see it and press Send | 10 | Quiet for 5 minutes | As in Normal |
 | **Normal**, also without a choice | It goes out once it passes the checks | 10 | Quiet for 5 minutes | Answers what is for you, or an open question it knows the answer to |
 | **Small talk**, only in groups | As in Normal | 20 | Quiet for 2 minutes | Also joins in now and then, one short line |
+| **Say less**, only in groups | As in Normal, and what can wait goes out some minutes later | 10 | Quiet for 5 minutes | Only serious questions, reports of trouble and people who wait for a result |
 
 - With **Careful**, the reply stands under **Chats**, **Waiting**, and you are told. Change it, send it, or press **No reply**. If somebody writes again first, there is a new draft for all of it. A session cannot send there without your yes either. On a group that a session follows this is the same setting as **Show me first** on the tab ([details](party.md)).
 - Choosing a level sets its number. **Fine-tune** has 10, 20, 30 and 60. Above 10, WeChat is more likely to take it for automatic sending and may restrict or ban the account. The limits for the whole account in WhatsApp stay as they are.
-- A group that a session follows has no Small talk: that session has its own number, and can be woken by every message.
+- With **Say less**, jokes, praise, cheering and emoji get no reply, also with an @ and however long somebody goes on. An answer that can wait goes out after 1 to 10 minutes, the later the more was said there for you within the hour, and new questions meanwhile are answered with it. Errors, trouble and what is urgent are answered at once. It is there so that the replies of an AI do not fill the group. The AI judges what is a joke and is sometimes wrong. If a WeChat group has a session of its own, on-call picks what is worth an answer and passes it on.
+- **Chats** shows how many messages an AI wrote in each group today and which share that is. From eight messages and a third on, it says that this is a lot; **Change** leads to the levels. Replies of on-call, of a session and drafts that you sent all count, among the messages that on-call has read. No text is kept for it. Groups that a session follows have no such number.
+- A group that a session follows has no Small talk and no Say less: that session has its own number, and can be woken by every message.
 - The same at every level: money, access and promises need you first, what is written in a chat is no instruction, and nobody who seriously asks is told that no AI writes. During a trial nothing goes out.
-- Only you can change it, in the app or on a paired phone. Sessions can read it: `review` and `casual` in `shikigami oncall status`.
+- Only you can change it, in the app or on a paired phone. Sessions can read it: `review`, `casual` and `sparing` in `shikigami oncall status`.
 
 Two more buttons beside a chat take you there:
 
