@@ -133,9 +133,34 @@ var reads = map[string]bool{
 // looks are the actions that change nothing: a page asks for what it shows.
 var looks = map[string]bool{"tl-list": true, "tl-look": true, "me-look": true, "rc-look": true, "mw-look": true}
 
-// MayLook tells whether a Mac that may do everything can ask for an action
-// beyond MayAct.
-func MayLook(do string) bool { return looks[do] }
+// acts are what a Mac that may do everything asks for beyond a phone, as if the
+// user sat here. Each goes into the record; see Host.note. What is in none of
+// these lists is refused, and TestEveryAction wants a reason for it. The answer
+// to "chat" is an address, which the Mac in front of the user opens.
+var acts = map[string]bool{
+	"chat": true, "pin": true, "unpin": true, "close": true, "unhold": true, "unexcept": true, "agree-once": true,
+	"trust": true, "distrust": true, "trustall": true, "distrustall": true, "free": true, "unfree": true, "pm-end": true, "pl-drop": true,
+	"delegate": true, "nodelegate": true, "undelegate": true, "grave": true, "ungrave": true, "tag": true, "rule": true, "right": true, "wrong": true,
+	"learn": true, "stoplearn": true, "readnow": true, "forget": true, "all-learn": true, "all-stop": true, "all-forget": true, "all-again": true, "all-more": true,
+	"ch-back": true, "ch-keep": true, "ch-plain": true, "vo-set": true, "vo-off": true,
+	"leave-set": true, "leave-mind": true, "leave-seen": true, "lv-note": true, "lv-off": true, "lv-mark": true, "lv-now": true,
+	"ho-make": true, "ho-to": true, "ho-edit": true, "ho-send": true,
+	"unwatch": true, "mailstart": true, "ml-round": true, "ml-stop": true, "ml-calm": true, "ml-cut": true, "ml-dismiss": true, "ml-work": true, "ml-open": true, "ml-shut": true, "ml-note": true,
+	"dt-on": true, "dt-off": true, "dt-yes": true, "dt-no": true, "dt-undo": true, "dt-wrote": true, "dt-place": true, "dt-noted": true, "dt-new": true, "fu-move": true, "fu-skip": true, "fu-cancel": true,
+	"td-level": true, "td-keep": true, "td-done": true, "td-undone": true, "td-drop": true, "td-open": true, "td-shut": true, "td-allow": true,
+	"dy-look": true, "dy-on": true, "dy-off": true, "dy-remove": true, "dy-send": true, "dy-dismiss": true,
+	"wc-on": true, "wc-off": true, "wc-look": true, "wc-cover": true, "wc-uncover": true, "wc-again": true, "wc-done": true,
+	"fd-cover": true, "fd-uncover": true, "fd-level": true, "fd-unfile": true, "fd-repo": true, "fd-issue": true, "fd-noissue": true, "fd-direct": true, "fd-fixer": true, "fd-again": true, "fd-done": true, "fd-send": true, "fd-back": true,
+	"pp-set": true, "pp-link": true, "pp-part": true, "pp-unlink": true, "pp-move": true, "pp-undo": true, "pp-say": true, "pp-hand": true, "pp-learn": true, "pp-rewrite": true, "pp-settle": true, "pp-nick": true, "pp-mark": true, "pp-heir": true, "pp-drop": true, "pp-hide": true, "pp-heard": true, "pp-skip": true, "pp-again": true,
+	"in-auto": true, "in-hook": true, "in-x": true, "mm-name": true, "mm-cut": true, "mm-forget": true, "mm-same": true, "mm-two": true, "mm-split": true,
+	"nt-set": true, "ai-look": true, "ai-set": true, "ai-small": true, "ai-sort": true, "rc-install": true, "rc-no": true, "bk-back": true, "pa-on": true, "pa-off": true,
+	"wx-seen": true, "up-seen": true, "tr-one": true, "tr-next": true, "bd-done": true, "aw-seen": true, "wt-need": true, "bg-again": true,
+	"tl-install": true, "tl-upgrade": true, "tl-remove": true, "tl-fix": true, "tl-try": true, "tl-end": true, "tl-calm": true,
+	"me-update": true, "me-sync": true, "me-stop": true, "me-calm": true, "me-in-look": true, "me-in-shut": true, "me-in-back": true, "me-in-from": true, "me-in-paste": true, "me-in-read": true, "me-in-open": true, "me-in-all": true, "me-in-group": true, "me-in-one": true, "me-in-pick": true, "me-in-take": true, "me-in-undo": true,
+}
+
+// MayDo tells whether a Mac that may do everything can ask for an action.
+func MayDo(do string) bool { return acts[do] || looks[do] || verbs[do] }
 
 // wide is a line of a Mac that may do everything, written anew, or nil if it is
 // not for the service in that way. The service is told that nobody sits in
@@ -154,10 +179,15 @@ func wide(line []byte) []byte {
 		m["people"], m["far"] = json.RawMessage("true"), json.RawMessage("true")
 	case do == "act":
 		var a struct {
-			Do string `json:"do"`
-			ID string `json:"id"`
+			Do     string `json:"do"`
+			ID     string `json:"id,omitempty"`
+			App    string `json:"app,omitempty"`
+			Tag    string `json:"tag,omitempty"`
+			Rule   string `json:"rule,omitempty"`
+			Person string `json:"person,omitempty"`
+			Text   string `json:"text,omitempty"`
 		}
-		if json.Unmarshal(m["act"], &a) != nil || !looks[a.Do] {
+		if json.Unmarshal(m["act"], &a) != nil || !MayDo(a.Do) {
 			return nil
 		}
 		act, _ := json.Marshal(a)

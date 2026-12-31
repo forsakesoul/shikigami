@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -86,8 +87,13 @@ func reaches(t *testing.T, m *Macs, id string) io.ReadWriteCloser {
 	if got := talk(t, c, `{"id":1,"do":"act","act":{"do":"pause"}}`); !strings.Contains(got, "pause") {
 		t.Errorf("the service got %s", got)
 	}
-	if got := talk(t, c, `{"id":2,"do":"act","act":{"do":"trust","id":"c"}}`); !strings.Contains(got, "readonly") {
-		t.Errorf("a Mac may trust people: %s", got)
+	// Whom to trust takes the yes for everything, and signing in is never for it.
+	whole := slices.ContainsFunc(m.all(t), func(o Other) bool { return o.ID == id && o.Scope >= Everything })
+	if got := talk(t, c, `{"id":2,"do":"act","act":{"do":"trust","id":"c"}}`); strings.Contains(got, "readonly") == whole {
+		t.Errorf("a Mac trusts people, allowed everything %v: %s", whole, got)
+	}
+	if got := talk(t, c, `{"id":3,"do":"act","act":{"do":"connect","app":"slack"}}`); !strings.Contains(got, "readonly") {
+		t.Errorf("a Mac signs in: %s", got)
 	}
 	return c
 }

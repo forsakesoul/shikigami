@@ -76,7 +76,7 @@ export function hit(text: string, buttons: readonly Button[], at: { column: numb
 }
 
 /** The part after the scheme: `lark` opens the desktop app, `https` a page that offers it. */
-function chatLink(chat: string, home = homedir()): string {
+export function chatLink(chat: string, home = homedir()): string {
   let host = "larksuite.com";
   try { if (/"brand"\s*:\s*"feishu"/.test(readFileSync(join(home, ".lark-cli", "config.json"), "utf8"))) host = "feishu.cn"; } catch { /* the default */ }
   return "://applink." + host + "/client/chat/open?openChatId=" + encodeURIComponent(chat);

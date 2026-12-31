@@ -378,7 +378,7 @@ func (m *Model) chatMenu(menu *ui.Menu, c desk.Chat) {
 		return m.about(c, set)
 	}
 	if m.locked.Peek() {
-		if m.afar() {
+		if !m.chatOpens(c.App) {
 			return
 		}
 		menu.Item(t.OpenChat[c.App]).OnClick(m.about(c, desk.OpenChat))
@@ -395,7 +395,7 @@ func (m *Model) chatMenu(menu *ui.Menu, c desk.Chat) {
 		menu.Item(t.Review).Checked(c.Review).OnClick(flip(c.Review, desk.ReviewOn, desk.Direct))
 	}
 	menu.Item(t.KeepOut).Checked(c.State == desk.Held).OnClick(flip(c.State == desk.Held, desk.Hold, desk.Admit))
-	if m.afar() { // what is left shows something on the Mac, or is set up there
+	if m.narrow() { // what is left shows something on the Mac, or is set up there
 		if c.Followed {
 			menu.Item(t.Leave).Danger().OnClick(m.about(c, desk.Leave))
 		}
@@ -405,12 +405,14 @@ func (m *Model) chatMenu(menu *ui.Menu, c desk.Chat) {
 	menu.Separator()
 	if c.Session == desk.Closed {
 		menu.Item(t.Reopen).OnClick(m.about(c, desk.Reopen))
-	} else if c.Session != desk.NoSession {
+	} else if c.Session != desk.NoSession && !m.afar() {
 		menu.Item(t.OpenSession).OnClick(m.about(c, desk.OpenSession))
 	} else if m.without(c) {
 		menu.Item(t.NewSession).OnClick(m.about(c, desk.OpenSession))
 	}
-	menu.Item(t.OpenChat[c.App]).OnClick(m.about(c, desk.OpenChat))
+	if m.chatOpens(c.App) {
+		menu.Item(t.OpenChat[c.App]).OnClick(m.about(c, desk.OpenChat))
+	}
 	if c.Followed {
 		menu.Separator()
 		menu.Item(t.Leave).Danger().OnClick(m.about(c, desk.Leave))

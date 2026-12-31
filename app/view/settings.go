@@ -62,7 +62,7 @@ func (m *Model) allSettings() {
 			m.aboutSection()
 			return
 		}
-		if m.host != nil {
+		if m.narrow() {
 			m.twiceNote()
 			m.farSection()
 			m.onlyThere()
@@ -71,13 +71,22 @@ func (m *Model) allSettings() {
 		}
 		m.reread()
 		m.twiceNote()
+		if m.host != nil {
+			m.farSection()
+		}
 		m.rulesRow()
-		m.lookSection()
+		if m.host == nil {
+			m.lookSection()
+		}
 		m.appSection()
 		m.receiveSection()
-		m.deviceSection()
+		if m.host == nil {
+			m.deviceSection()
+		}
 		m.noticeSection()
-		m.permitSection()
+		if m.host == nil {
+			m.permitSection()
+		}
 		section(t.TrustSection, func() {
 			ui.Show(func() bool { return at().Free != nil }, func() {
 				setting(t.FreeHand, func() string {
@@ -120,6 +129,7 @@ func (m *Model) allSettings() {
 		m.backupSection()
 		m.problemSection()
 		m.putAway()
+		m.onlyThere()
 		m.aboutSection()
 		if m.Demo {
 			ui.Text(t.Demo).Style(small, s.TextAlign(s.Center))

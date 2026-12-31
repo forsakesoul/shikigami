@@ -213,7 +213,7 @@ func (m *Model) onYou(all []desk.Handled, x dayView) {
 				})
 				if label := m.T.OpenChat[k.App]; !m.afar() && k.Session != "" {
 					button(m.T.OpenSession, nil, primary, func() { m.Do(desk.Action{Do: desk.Open, ID: k.Session, Name: k.SessionName}) })
-				} else if !m.afar() && label != "" && k.Chat != "" {
+				} else if m.chatOpens(k.App) && label != "" && k.Chat != "" {
 					button(label, nil, primary, func() { m.Do(desk.Action{Do: desk.OpenChat, ID: k.Chat, App: k.App, Name: k.Name}) })
 				}
 				m.finish(k.State, k.Fate, k.Title)
@@ -457,13 +457,10 @@ func (m *Model) origin(k desk.Handled) {
 		} else if mine && !k.Ended.IsZero() {
 			button(t.NotYet, icons.RotateCcw, plain, func() { m.Do(desk.Action{Do: desk.MarkOpen, ID: k.Key, Name: k.Title}) }).Disabled(m.locked)
 		}
-		if m.afar() {
-			return
-		}
-		if label := m.T.OpenChat[k.App]; label != "" && k.Chat != "" {
+		if label := m.T.OpenChat[k.App]; label != "" && k.Chat != "" && m.chatOpens(k.App) {
 			button(label, icons.ExternalLink, plain, func() { m.Do(desk.Action{Do: desk.OpenChat, ID: k.Chat, App: k.App, Name: k.Name}) })
 		}
-		if k.Session != "" {
+		if k.Session != "" && !m.afar() {
 			button(m.T.OpenSession, icons.SquareTerminal, plain, func() { m.Do(desk.Action{Do: desk.Open, ID: k.Session, Name: k.SessionName}) })
 		}
 	})

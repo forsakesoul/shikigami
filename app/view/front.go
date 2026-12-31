@@ -196,6 +196,9 @@ func (m *Model) frontMaterial() {
 			ui.Row().Style(row, s.Gap(16)).Children(func() {
 				ui.Text(t.PickFile).Style(small, s.Grow(1), s.MinWidth(0))
 				button(t.AddFile, icons.Plus, plain, func() {
+					if !m.here() {
+						return
+					}
 					go func() {
 						if path := pickFile(t.PickFile); path != "" {
 							m.post(func() { m.Do(desk.Action{Do: desk.FrontFileAdd, Name: filepath.Base(path), Text: path}) })

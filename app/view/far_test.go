@@ -29,7 +29,7 @@ type fenced struct {
 func (f *fenced) may(a desk.Action) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if !pair.MayAct(string(a.Do), a.Tag) && !pair.MayLook(string(a.Do)) {
+	if !pair.MayDo(string(a.Do)) {
 		f.refused = append(f.refused, string(a.Do))
 		return desk.ErrReadOnly
 	}
@@ -40,6 +40,9 @@ func (f *fenced) may(a desk.Action) error {
 func (f *fenced) Do(ctx context.Context, a desk.Action) (*desk.Question, error) {
 	if err := f.may(a); err != nil {
 		return nil, err
+	}
+	if a.Do == desk.OpenChat {
+		return nil, &desk.ChatPage{Page: "lark://" + a.ID}
 	}
 	return f.Service.Do(ctx, a)
 }
@@ -75,6 +78,9 @@ func (f *fenced) Part(context.Context, desk.App) (desk.Joined, error) { return d
 func whole(t *testing.T, tag string, scene demo.Scene) (*bench, *Model, *fenced) {
 	t.Helper()
 	b, x := several(t, demo.Empty, tag, scene)
+	was := openLink
+	openLink = func(string) {}
+	t.Cleanup(func() { openLink = was })
 	f := &fenced{Service: x.there["a"]}
 	b.m.Reach = func(string) (desk.Service, func()) { return f, func() {} }
 	far := b.m.fars["a"]
@@ -127,6 +133,54 @@ func TestEveryPageThere(t *testing.T) {
 				b.tt.SetDark(false)
 			}
 		}
+	}
+}
+
+// The settings of another Mac are all there but for what belongs to its screen,
+// and a change made here gets there. What takes a file or signs in says where.
+func TestSettingsThere(t *testing.T) {
+	b, m, f := whole(t, "zh-Hans", demo.Normal)
+	m.Go(pageSettings)
+	b.settle()
+	w := m.T
+	b.has(w.TrustSection, w.Apps.Title, w.Backup.Title, w.Macs.Elsewhere2)
+	for _, no := range []string{w.Look2, w.Permits.About[Calendar], w.Notify.Stay, w.Notify.Try, w.Macs.LetSub} {
+		if b.tt.HasText(no) {
+			t.Errorf("%q is about the screen in front of the user", no)
+		}
+	}
+	f.passed = nil
+	m.Do(desk.Action{Do: desk.TrustAll})
+	b.settle()
+	if !slices.Contains(f.passed, "trustall") || len(f.refused) > 0 {
+		t.Errorf("passed %v, refused %v", f.passed, f.refused)
+	}
+	m.question.Set(nil)
+	asked := false
+	was := copyFrom
+	copyFrom = func(string, string) string { asked = true; return "" }
+	defer func() { copyFrom = was }()
+	m.openCopy()
+	b.settle()
+	if asked {
+		t.Error("chooses a file of this Mac for the other")
+	}
+	b.has(w.Macs.OnThat("Studio"))
+}
+
+// A chat of another Mac opens on the one in front of the user, where its app has
+// an address for one.
+func TestChatThere(t *testing.T) {
+	b, m, _ := whole(t, "zh-Hans", demo.Normal)
+	got := ""
+	openLink = func(page string) { got = page }
+	m.Do(desk.Action{Do: desk.OpenChat, ID: "oc_x", App: desk.Lark})
+	b.settle()
+	if got != "lark://oc_x" {
+		t.Errorf("opened %q", got)
+	}
+	if !m.chatOpens(desk.Lark) || m.chatOpens(desk.WeChat) || !b.m.chatOpens(desk.WeChat) {
+		t.Error("what opens where?")
 	}
 }
 

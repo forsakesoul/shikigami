@@ -579,12 +579,14 @@ func (m *Model) hands(follow func(carried, ui.Point)) {
 // handMenu is what can be done with a session.
 func (m *Model) handMenu(menu *ui.Menu, h desk.Hand) {
 	t, x := m.T, ui.Untrack(func() desk.Thread { return m.threadOf(h.ID) })
-	if m.afar() {
+	if m.narrow() {
 		return
 	}
 	id := cmp.Or(x.ID, h.ID)
 	do := func(v desk.Verb) func() { return func() { m.Do(desk.Action{Do: v, ID: id, Name: h.Name}) } }
-	menu.Item(t.OpenSession).OnClick(do(desk.Open))
+	if !m.afar() {
+		menu.Item(t.OpenSession).OnClick(do(desk.Open))
+	}
 	if x.ID == "" {
 		return
 	}
@@ -673,8 +675,10 @@ func (m *Model) aboutHand(id string) {
 			})
 			if !m.afar() {
 				ui.Show(func() bool { return now().State != desk.Waiting }, func() { button(m.T.OpenSession, icons.ExternalLink, plain, open) })
-				iconButton(icons.Ellipsis, m.T.More+" "+ui.Untrack(now).Name, nil).Menu(func(menu *ui.Menu) { m.handMenu(menu, ui.Untrack(now)) })
 			}
+			ui.Show(func() bool { return !m.afar() || !m.narrow() && m.threadOf(id).ID != "" }, func() {
+				iconButton(icons.Ellipsis, m.T.More+" "+ui.Untrack(now).Name, nil).Menu(func(menu *ui.Menu) { m.handMenu(menu, ui.Untrack(now)) })
+			})
 		})
 		ui.Show(func() bool { return now().State == desk.Waiting }, func() {
 			ui.Row().Style(s.Gap(10), s.Padding(9, 10, 9, 14), s.Radius(10), s.Background(amberTint), s.Align(s.Center)).Children(func() {
@@ -717,12 +721,12 @@ func (m *Model) talkRow(c desk.Chat) {
 	})).ContextMenu(menu).OnHover(func(in bool) { over.Set(in) })
 	if !m.narrow() {
 		// One press shows how the last message was dealt with, two open the chat.
-		// The second takes back what the first did. With another Mac there is
+		// The second takes back what the first did. With another Mac there may be
 		// only the first.
 		opens := func() bool { return ui.Untrack(now).Ending != nil }
 		e.OnClick(func() {
 			switch {
-			case !opens() && m.afar():
+			case !opens() && !m.chatOpens(c.App):
 			case !opens():
 				m.about(c, desk.OpenChat)()
 			case m.unrolled.Peek() == chatKey(c):
@@ -731,7 +735,7 @@ func (m *Model) talkRow(c desk.Chat) {
 				m.unrolled.Set(chatKey(c))
 			}
 		}).OnPointer(func(ev ui.PointerEvent) {
-			if ev.Kind == ui.PointerPress && ev.Button == 0 && ev.Clicks == 2 && opens() && !m.afar() {
+			if ev.Kind == ui.PointerPress && ev.Button == 0 && ev.Clicks == 2 && opens() && m.chatOpens(c.App) {
 				m.about(c, desk.OpenChat)()
 			}
 		})
@@ -772,7 +776,7 @@ func (m *Model) talkRow(c desk.Chat) {
 						}
 						return s.Opacity(0)
 					})
-					if !m.afar() {
+					if m.chatOpens(c.App) {
 						iconButton(icons.ExternalLink, t.OpenChat[c.App]+" "+c.Name, m.about(c, desk.OpenChat)).Style(s.Height(24), shown)
 					}
 					iconButton(icons.Ellipsis, t.More+" "+c.Name, nil).Menu(menu).Style(s.Height(24), shown)

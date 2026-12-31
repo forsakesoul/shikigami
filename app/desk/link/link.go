@@ -11,6 +11,7 @@ import (
 	"io"
 	"os/exec"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -710,6 +711,13 @@ func (c *Client) Do(ctx context.Context, a desk.Action) (*desk.Question, error) 
 	if err != nil {
 		return nil, err
 	}
+	if a.Do == desk.OpenChat && c.Dial != nil {
+		var at struct{ Page string }
+		if json.Unmarshal(got.OK, &at) != nil || !opensChat(at.Page) {
+			return nil, desk.ErrReadOnly // an older shikigami opened it over there
+		}
+		return nil, &desk.ChatPage{Page: at.Page}
+	}
 	if got.Ask == nil {
 		var at struct{ App, TTY *string }
 		if json.Unmarshal(got.OK, &at) == nil && at.App != nil && at.TTY != nil {
@@ -720,6 +728,17 @@ func (c *Client) Do(ctx context.Context, a desk.Action) (*desk.Question, error) 
 	// The name is the service's: what the yes is about, not what was clicked.
 	a.Name = got.Ask.Name
 	return &desk.Question{ID: got.Ask.Question, Action: a, Detail: got.Ask.Detail, Why: got.Ask.Why}, nil
+}
+
+// opensChat tells whether an address from another Mac shows a chat in its app,
+// and is nothing else that this Mac would open.
+func opensChat(page string) bool {
+	for _, x := range []string{"lark://applink.larksuite.com/client/chat/open?", "lark://applink.feishu.cn/client/chat/open?", "slack://channel?", "whatsapp://send?phone="} {
+		if strings.HasPrefix(page, x) {
+			return true
+		}
+	}
+	return page == "whatsapp://"
 }
 
 func (c *Client) Give(ctx context.Context, a desk.Action) (g desk.Gave, err error) {

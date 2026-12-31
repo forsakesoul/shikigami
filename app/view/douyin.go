@@ -37,7 +37,7 @@ func (m *Model) siteRow() {
 	// It cannot be set up on a phone.
 	ui.Show(func() bool {
 		x := m.snap.Get().Douyin
-		return x != nil && !m.afar() && (t.Offer || len(x.Accounts) > 0)
+		return x != nil && !m.narrow() && (t.Offer || len(x.Accounts) > 0)
 	}, func() {
 		line()
 		ui.Row().Style(row, s.Gap(12)).Children(func() {

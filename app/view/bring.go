@@ -120,6 +120,9 @@ func (m *Model) bringFrom(x desk.NotesImport, busy bool) {
 	pasting, draft := ui.NewSignal(false), ui.NewSignal("")
 	pick := func(title string, folder bool, v desk.Verb) func() {
 		return func() {
+			if !m.here() {
+				return
+			}
 			go func() {
 				if path := pickNotes(title, folder); path != "" {
 					m.post(m.bring(v, path))

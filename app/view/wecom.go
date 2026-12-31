@@ -214,6 +214,9 @@ func (m *Model) wecomItem(w desk.RelayItem) {
 				Style(s.Width(s.Fill), s.MinHeight(0), s.FontSize(13), s.Margin(4, 0, 0, 0))
 			ui.Row().Style(s.Gap(8), s.Margin(4, 0, 0, 0), s.Wrap(true)).Children(func() {
 				button(t.Copy, icons.Copy, primary, func() {
+					if !m.here() { // it is pasted into WeCom over there
+						return
+					}
 					x, text := now(), strings.TrimSpace(draft.Peek())
 					// The AI's words leave with its mark; what the user typed is theirs.
 					if text == strings.TrimSpace(x.Draft) && x.Marked != "" {
