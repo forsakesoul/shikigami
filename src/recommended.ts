@@ -7,7 +7,8 @@ import { chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, rea
 import { homedir, release, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { findAis, type FoundAi } from "./ai.ts";
-import { detectLang, type Locale } from "./i18n.ts";import { BUSY, toolDeps, toolEnv, type ToolDeps } from "./tools.ts";
+import { detectLang, type Locale } from "./i18n.ts";
+import { BUSY, toolDeps, toolEnv, type ToolDeps } from "./tools.ts";
 import { installWacli, noWacli, usableWacli } from "./platforms/index.ts";
 
 type Env = NodeJS.ProcessEnv;
