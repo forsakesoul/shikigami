@@ -11,7 +11,11 @@ export const providerName = (id: string, l: Locale): string => (Object.hasOwn(NA
 
 export interface MailWords {
   about: string; address: string; see: string; seeing: string; none: string; pick: string; from: { mail: string; profile: string };
-  bring: string; bringIt: string; bringing: string; notBrought: string;
+  bring: string; bringIt: string; bringing: string; /** It could not be downloaded, or something else went wrong. */ notBrought: string; notInstalled: string;
+  /** Instead of bring, where one is there and too old. */
+  renew: string; renewIt: string;
+  /** mail-use is there and failed, and what it said. */
+  broke: (why: string) => string; noWrite: string;
   badAddress: string; had: string; looking: string; microsoft: string; web: string; unknown: string; servers: string; imap: string; smtp: string;
   code: Record<"code" | "app_password" | "password", (label: string) => string>; field: Record<"code" | "app_password" | "password", string>;
   /** Where chrome-use leads the way: what is clicked. */
@@ -27,7 +31,7 @@ export const mailWords: Record<Locale, MailWords> = {
   zh: {
     about: "写下邮箱地址，服务器和端口式神自己找。微软的邮箱（Outlook、Hotmail、Microsoft 365）现在还接不上。\n「看看有哪些」只读地址和服务器名，来自「邮件」App 和个人资料。", address: "邮箱地址", see: "看看有哪些", seeing: "在看这台 Mac 上有哪些邮箱。系统可能会问一次能不能读「邮件」",
     none: "没有找到别的邮箱，请自己写地址。", pick: "点一个接上，或者自己写地址。", from: { mail: "「邮件」App", profile: "个人资料" },
-    bring: "收信发信靠 mail-use，这台 Mac 上还没有，或者版本太旧。它是开源的，从 github.com/leeguooooo/mail-use 安装。", bringIt: "安装", bringing: "正在安装 mail-use，要一两分钟", notBrought: "没装上。请检查网络，再试一次。",
+    bring: "收信发信靠 mail-use，这台 Mac 上还没有。它是开源的，从 github.com/leeguooooo/mail-use 安装。", bringIt: "安装", bringing: "正在安装 mail-use，要一两分钟", notBrought: "没装上。请检查网络，再试一次。", notInstalled: "没装上，请再试一次。还是不行的话，从 github.com/leeguooooo/mail-use 手动安装。", renew: "这台 Mac 上的 mail-use 版本太旧，还不能在这里接邮箱。更新后会接着做。", renewIt: "更新", broke: (why) => "mail-use 出错了" + (why ? "：" + why : "，没有说原因。"), noWrite: "它写不了这个文件夹，重装没有用。请检查文件夹的所有者和权限，改好后再试。",
     badAddress: "这不像一个邮箱地址。", had: "这个邮箱已经接上了。", looking: "在找这个邮箱的服务器", microsoft: "这个邮箱在微软那边。微软不再接受密码登录，现在还接不上。可以换一个邮箱。", web: "这个邮箱只能在网页上授权，现在还接不上。可以换一个邮箱。",
     unknown: "没找到这个邮箱的服务器。在邮箱网页版的 IMAP/SMTP 设置里能看到，公司邮箱可以问管理员。", servers: "服务器", imap: "IMAP 服务器", smtp: "SMTP 服务器",
     code: {
@@ -46,7 +50,7 @@ export const mailWords: Record<Locale, MailWords> = {
   en: {
     about: "Enter your address and Shikigami finds the servers. Microsoft mailboxes (Outlook, Hotmail, Microsoft 365) cannot be connected yet.\n“See which there are” reads only addresses and server names, from the Mail app and your personal details.", address: "Mail address", see: "See which there are", seeing: "Looking for mailboxes on this Mac. macOS may ask once whether Mail may be read",
     none: "No other mailbox was found. Please enter the address.", pick: "Click one to connect it, or enter an address.", from: { mail: "Mail app", profile: "Personal details" },
-    bring: "Mail is read and sent with mail-use, which is missing on this Mac or too old. It is open source and comes from github.com/leeguooooo/mail-use.", bringIt: "Install", bringing: "Installing mail-use, which takes a minute or two", notBrought: "It could not be installed. Check the network and try again.",
+    bring: "Mail is read and sent with mail-use, which is missing on this Mac. It is open source and comes from github.com/leeguooooo/mail-use.", bringIt: "Install", bringing: "Installing mail-use, which takes a minute or two", notBrought: "It could not be installed. Check the network and try again.", notInstalled: "It could not be installed. Try again, or install it yourself from github.com/leeguooooo/mail-use.", renew: "The mail-use on this Mac is too old to connect a mailbox from here. Once it is updated, this goes on.", renewIt: "Update", broke: (why) => "mail-use failed" + (why ? ": " + why : " and gave no reason."), noWrite: "It may not write to that folder, and installing it again does not help. Check who owns the folder and its permissions, then try again.",
     badAddress: "This does not look like a mail address.", had: "This mailbox is connected already.", looking: "Looking for the servers of this address", microsoft: "This mailbox is at Microsoft, which no longer accepts passwords, so it cannot be connected yet. You can use another one.", web: "This mailbox only allows signing in on the web, so it cannot be connected yet. You can use another one.",
     unknown: "The servers of this address were not found. The IMAP/SMTP settings on the mailbox's website name them, or ask your administrator.", servers: "Servers", imap: "IMAP server", smtp: "SMTP server",
     code: {
@@ -65,7 +69,7 @@ export const mailWords: Record<Locale, MailWords> = {
   ja: {
     about: "メールアドレスを入力すると、サーバーは式神が探します。Microsoft のメール（Outlook、Hotmail、Microsoft 365）はまだ接続できません。\n「候補を見る」で読むのは、「メール」アプリと個人情報にあるアドレスとサーバー名だけです。", address: "メールアドレス", see: "候補を見る", seeing: "この Mac にあるメールを探しています。「メール」を読んでよいか一度聞かれることがあります",
     none: "ほかのメールは見つかりませんでした。アドレスを入力してください。", pick: "クリックして接続するか、アドレスを入力してください。", from: { mail: "「メール」アプリ", profile: "個人情報" },
-    bring: "メールの送受信には mail-use を使います。この Mac には入っていないか、古い版です。オープンソースで、github.com/leeguooooo/mail-use から入れます。", bringIt: "インストール", bringing: "mail-use を入れています。1、2 分かかります", notBrought: "インストールできませんでした。ネットワークを確認して、もう一度お試しください。",
+    bring: "メールの送受信には mail-use を使います。この Mac にはまだ入っていません。オープンソースで、github.com/leeguooooo/mail-use から入れます。", bringIt: "インストール", bringing: "mail-use を入れています。1、2 分かかります", notBrought: "インストールできませんでした。ネットワークを確認して、もう一度お試しください。", notInstalled: "インストールできませんでした。もう一度試すか、github.com/leeguooooo/mail-use から入れてください。", renew: "この Mac の mail-use は古く、ここからメールを接続できません。更新すると続きから進みます。", renewIt: "更新", broke: (why) => "mail-use でエラーが起きました" + (why ? "：" + why : "。理由は示されていません。"), noWrite: "そのフォルダに書き込めません。入れ直しても直りません。フォルダの所有者と権限を確認してから、もう一度お試しください。",
     badAddress: "メールアドレスではないようです。", had: "このメールは接続済みです。", looking: "サーバーを探しています", microsoft: "このメールは Microsoft のものです。パスワードでのログインが廃止されたため、まだ接続できません。別のメールをお使いください。", web: "このメールはウェブでの認証しか使えないため、まだ接続できません。別のメールをお使いください。",
     unknown: "サーバーが見つかりませんでした。ウェブ版の IMAP/SMTP 設定で確認するか、会社のメールは管理者に聞いてください。", servers: "サーバー", imap: "IMAP サーバー", smtp: "SMTP サーバー",
     code: {
@@ -84,7 +88,7 @@ export const mailWords: Record<Locale, MailWords> = {
   es: {
     about: "Escribe tu dirección y Shikigami busca los servidores. Los buzones de Microsoft (Outlook, Hotmail, Microsoft 365) aún no se pueden conectar.\n«Ver cuáles hay» lee solo direcciones y nombres de servidor, de la app Mail y de tus datos personales.", address: "Dirección de correo", see: "Ver cuáles hay", seeing: "Buscando buzones en este Mac. macOS puede preguntar una vez si se puede leer Mail",
     none: "No se encontró ningún otro buzón. Escribe la dirección.", pick: "Haz clic en uno para conectarlo o escribe una dirección.", from: { mail: "App Mail", profile: "Datos personales" },
-    bring: "El correo se lee y se envía con mail-use, que falta en este Mac o es antiguo. Es de código abierto y viene de github.com/leeguooooo/mail-use.", bringIt: "Instalar", bringing: "Instalando mail-use; tarda uno o dos minutos", notBrought: "No se pudo instalar. Revisa la red e inténtalo de nuevo.",
+    bring: "El correo se lee y se envía con mail-use, que falta en este Mac. Es de código abierto y viene de github.com/leeguooooo/mail-use.", bringIt: "Instalar", bringing: "Instalando mail-use; tarda uno o dos minutos", notBrought: "No se pudo instalar. Revisa la red e inténtalo de nuevo.", notInstalled: "No se pudo instalar. Inténtalo de nuevo o instálalo desde github.com/leeguooooo/mail-use.", renew: "El mail-use de este Mac es demasiado antiguo para conectar un buzón desde aquí. Al actualizarlo, esto continúa.", renewIt: "Actualizar", broke: (why) => "mail-use falló" + (why ? ": " + why : " y no dijo por qué."), noWrite: "No puede escribir en esa carpeta, y reinstalarlo no ayuda. Revisa de quién es la carpeta y sus permisos e inténtalo de nuevo.",
     badAddress: "Esto no parece una dirección de correo.", had: "Este buzón ya está conectado.", looking: "Buscando los servidores de esta dirección", microsoft: "Este buzón es de Microsoft, que ya no acepta contraseñas, así que aún no se puede conectar. Puedes usar otro.", web: "Este buzón solo permite autorizar en la web, así que aún no se puede conectar. Puedes usar otro.",
     unknown: "No se encontraron los servidores. Aparecen en los ajustes IMAP/SMTP de la web del buzón, o pregunta al administrador.", servers: "Servidores", imap: "Servidor IMAP", smtp: "Servidor SMTP",
     code: {

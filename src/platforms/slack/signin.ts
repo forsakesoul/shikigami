@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Locale } from "../../i18n.ts";
+import { saidBy } from "../../said.ts";
 import type { Step } from "../step.ts";
 import { APPS_PAGE, connectSlack, keepApp, madeApp, manifest, manifestLink, sayProblem, slackAccount, userTokenFile, type Connected } from "./connect.ts";
 import { Login, official, officialRunner, type Lacks, type Run } from "./official.ts";
@@ -119,6 +120,8 @@ export async function giveUp(env: NodeJS.ProcessEnv = process.env, d: SignInDeps
   if (w) await drop(new Login(waitDir(env), d.runner(w.bin, waitDir(env))), w);
 }
 
+/** Slack no longer talks to this version of its program, as the program says itself. */
+const OLD = /cli_update_required|(?:please |must |need to )(?:update|upgrade)|(?:update|upgrade) (?:is )?required|no longer supported|unsupported version|deprecated/i;
 interface Try { login?: Login; bin?: string; ticket?: string; at: "fetching" | "code" | "making" | "over"; out?: Outcome; lacks?: Lacks; /** The code was taken, and the work ends it. */ working?: boolean; timer?: ReturnType<typeof setTimeout> }
 
 export class SlackSignIn {
@@ -206,7 +209,7 @@ export class SlackSignIn {
     const w = signInWords[l];
     if (r.at === "connected") return { done: true, live: r.got.live, text: w.done };
     if (r.at === "waiting") return this.pending(l, slackWaiting(this.env) ?? this.d.now());
-    const text = r.problem ? sayProblem(r.problem, l) : w.why[r.why] + (r.said && (r.why === "slack" || r.why === "admin") ? " (" + r.said + ")" : "");
+    const text = r.problem ? sayProblem(r.problem, l) : w.why[r.why] + (r.said && (r.why === "slack" || r.why === "admin" || r.why === "broke") ? " (" + r.said + ")" : "");
     return { done: false, text, next: "again", also: { label: w.byHand, next: "manual" } };
   }
 
@@ -224,12 +227,12 @@ export class SlackSignIn {
       at.login = new Login(dir, this.d.runner(p.bin, dir));
       const ticket = await at.login.ticket();
       if (!mine()) { await at.login.end(); return; }
-      if (ticket === null) { await at.login.end(); at.out = { at: "failed", why: (await this.reachable()) ? "old" : "offline" }; at.at = "over"; return; }
+      if (ticket === null) { const problem = at.login.problem; await at.login.end(); at.out = { at: "failed", ...((await this.reachable()) ? { why: OLD.test(problem) ? "old" as const : "broke" as const, said: problem } : { why: "offline" as const }) }; at.at = "over"; return; }
       at.ticket = ticket;
       at.at = "code";
       at.timer = setTimeout(() => { if (mine() && !at.working) this.stop(); }, LIMIT);
       at.timer.unref?.();
-    } catch { if (at.login) await at.login.end().catch(() => {}); at.out = { at: "failed", why: "offline" }; at.at = "over"; }
+    } catch (e) { if (at.login) await at.login.end().catch(() => {}); at.out = { at: "failed", why: "broke", said: saidBy(e instanceof Error ? e.message : "") }; at.at = "over"; }
   }
   /** Slack answers, so that it is not the network. */
   private async reachable(): Promise<boolean> {

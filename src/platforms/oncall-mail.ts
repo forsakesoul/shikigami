@@ -6,10 +6,11 @@ import type { Desk } from "./lark/oncall.ts";
 import type { MailRound } from "./lark/oncall-app.ts";
 import { jump } from "./lark/oncall-jump.ts";
 import { sessionWith } from "./lark/oncall-session.ts";
-import { accounts, isObject, mailCliPath, refuseMail } from "./mail/chat.ts";
+import { accounts, isObject, mailCliPath, refuseMail, type Json } from "./mail/chat.ts";
 import { dayOf, note } from "../dates.ts";
-import { begin, DAYS, dismiss, locate, look, noted, reopen, round, stop, trouble, working, workPrompt, type Deps, type Trouble } from "./mail/round.ts";
+import { begin, DAYS, dismiss, locate, look, noted, reopen, round, stop, trouble, unreadBy, working, workPrompt, type Deps, type Trouble } from "./mail/round.ts";
 import { cliRunner } from "./run.ts";
+import { saidBy } from "../said.ts";
 import { chatPlatform } from "./index.ts";
 import { readState, removeWatch } from "../wake.ts";
 import { mailSignInDeps, type MailSignInDeps } from "./mail/signin.ts";
@@ -52,7 +53,7 @@ export function mailRound(running: () => boolean, env: NodeJS.ProcessEnv = proce
         if (!had || now() - had.at > BOXES_MS) void lookAtBoxes(env, mail, now()).catch(() => {});
         return {
           ...(had?.list ? { joins: true, boxes: had.list } : {}),
-          days: DAYS, trouble: s.trouble ?? "", ...(s.run ? { running: true, done: s.run.done, total: s.run.total } : {}),
+          days: DAYS, trouble: s.trouble ?? "", ...(s.trouble && s.said ? { said: s.said } : {}), ...(s.run ? { running: true, done: s.run.done, total: s.run.total } : {}),
           ...(s.last ? { last: iso(s.last.at), read: s.last.read, withheld: s.last.withheld, more: s.last.more === true, stopped: s.last.stopped === true, unread: s.last.unread ?? [] } : {}),
           items: s.items.map((x) => ({ id: x.id, who: x.who, address: x.address, subject: x.subject, account: x.account, at: iso(x.at), kind: x.kind, what: x.what, why: x.why, due: x.due ?? "", draft: x.draft ?? "", withheld: x.withheld === true, gmail: gmail(x.account), noted: x.noted === true, group: x.group?.id ?? "", groupName: x.group?.name ?? "", working: x.session !== undefined, canNote: x.due !== undefined && x.due >= dayOf(now()) })),
           ...(open ? { open } : {}),
@@ -60,15 +61,18 @@ export function mailRound(running: () => boolean, env: NodeJS.ProcessEnv = proce
       } catch (e) { console.error(e instanceof Error ? e.message : e); return undefined; }
     },
     async act(verb, id, locale, room) {
-      const no = (why: Trouble) => { trouble(env, why, now()); return undefined; };
+      const no = (why: Trouble, said?: string) => { trouble(env, why, now(), said); return undefined; };
+      /** What mail-use said goes to the user in small print. */
+      const failed = (r: Json | null): "failed" => { const said = saidBy(String(r?.error ?? r?.error_code ?? "")); if (said !== "") throw Error("mail-use: " + said); return "failed"; };
       if (verb === "ml-cut") {
         // Without --confirm it only says which one it is. One from before 4.2 cannot do it.
         const at = await tool.mail(["account", "remove", id]), box = isObject(at?.account) ? at.account : undefined;
         if (at?.error_code === "account_not_found") { await lookAtBoxes(env, mail, now()); return "gone"; }
-        if (at?.dry_run !== true || typeof box?.id !== "string") return "failed";
+        if (at?.dry_run !== true || typeof box?.id !== "string") return failed(at);
         const account = box.id, P = chatPlatform("mail"), waits = () => readState(env, P).watches.filter((w) => w.chat === account), w = mailWords[locale].cut, n = waits().filter((x) => x.expires > now()).length;
         return { name: id, detail: [...(n > 0 ? [w.waits(n)] : []), w.pages, w.others, w.code, w.kept, w.still].join("\n"), do: async () => {
-          if ((await tool.mail(["account", "remove", account, "--confirm"]))?.success !== true) return "failed";
+          const r = await tool.mail(["account", "remove", account, "--confirm"]);
+          if (r?.success !== true) return failed(r);
           for (const x of waits()) removeWatch(x.id, env, P);
           await tool.note(id, null).catch(() => false);
           await lookAtBoxes(env, mail, now());
@@ -122,7 +126,7 @@ export function mailRound(running: () => boolean, env: NodeJS.ProcessEnv = proce
       if (!running()) return no("service");
       if (run === null) return no("no_cli");
       const all = await accounts(run);
-      if (!all.ok) return no(all.error.exit === 127 ? "no_cli" : "unread");
+      if (!all.ok) { const { why, said } = unreadBy(all.error); return no(why, said); }
       if (all.value.length === 0) return no("no_account");
       const start = async () => { begin(env, all.value.map((a) => a.id), locale, now()); return undefined; };
       // Asked the first time, and again once there is a mailbox that the yes was not about.

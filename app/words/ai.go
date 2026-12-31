@@ -135,6 +135,7 @@ var aiZh = AI{
 		"signin":   "{AI} 装了，还没登录。登录后点「重新找」。",
 		"key":      "{AI} 缺 key：它的设置要从环境变量 {KEY} 里读，在你的登录 shell 里没找到。把它写进 shell 的启动文件（zsh 是 ~/.zshrc），再点「重新找」。",
 		"keychain": "{AI} 现在的登录，式神用不了。单独给式神登录一次就行，你原来的登录不变。登录后点「重新找」。",
+		"failed":   "没查出 {AI} 登录了没有，它报错了：{KEY}。处理后点「重新找」。",
 	},
 	HowTo: "去设置",
 	Small: "整理的活用小模型", SmallSub: func(m string) string {
@@ -167,6 +168,7 @@ var aiEn = AI{
 		"signin":   "{AI} is installed and not signed in. Sign in, then look again.",
 		"key":      "{AI} has no key: its settings take it from the variable {KEY}, which your login shell does not set. Put it into the file your shell starts with (~/.zshrc for zsh), then look again.",
 		"keychain": "Shikigami cannot use the sign-in of {AI} that is there. Sign in once more for Shikigami alone; your own sign-in stays as it is. Then look again.",
+		"failed":   "Whether {AI} is signed in could not be found out. It says: {KEY}. See to that, then look again.",
 	},
 	HowTo: "Go to Settings",
 	Small: "Small model for sorting", SmallSub: func(m string) string {
@@ -199,6 +201,7 @@ var aiJa = AI{
 		"signin":   "{AI} は入っていますが、ログインしていません。ログインしてから、もう一度探してください。",
 		"key":      "{AI} のキーがありません。設定では環境変数 {KEY} から読みますが、ログインシェルにありません。シェルの起動ファイル（zsh なら ~/.zshrc）に書いてから、もう一度探してください。",
 		"keychain": "{AI} の今のログインは、式神からは使えません。式神専用にもう一度ログインしてください。元のログインはそのままです。終わったら、もう一度探してください。",
+		"failed":   "{AI} にログインしているか確認できませんでした。エラー：{KEY}。解決してから、もう一度探してください。",
 	},
 	HowTo: "設定を開く",
 	Small: "整理は小さいモデルで", SmallSub: func(m string) string {
@@ -231,6 +234,7 @@ var aiEs = AI{
 		"signin":   "{AI} está instalada, sin sesión iniciada. Inicia sesión y busca otra vez.",
 		"key":      "A {AI} le falta la clave: su configuración la toma de la variable {KEY}, que tu shell de inicio no define. Ponla en el archivo de arranque del shell (~/.zshrc en zsh) y busca otra vez.",
 		"keychain": "Shikigami no puede usar la sesión actual de {AI}. Inicia sesión otra vez solo para Shikigami; la tuya no cambia. Después busca otra vez.",
+		"failed":   "No se pudo saber si {AI} tiene la sesión iniciada. Dice: {KEY}. Resuélvelo y busca otra vez.",
 	},
 	HowTo: "Ir a Ajustes",
 	Small: "Modelo pequeño para ordenar", SmallSub: func(m string) string {

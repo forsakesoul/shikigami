@@ -69,7 +69,9 @@ test("disconnecting says first what stops, and takes the mailbox out of mail-use
   expect(readState(env, P).watches.map((w) => w.id)).toEqual(["b@example.com"]);
   expect(notes).toEqual([["me@example.com", null]]);
   // One that does not know the command, and a mailbox that is not there.
-  answer = { success: false, error_code: "invalid_argument" };
+  answer = { success: false, error_code: "invalid_argument", error: "unknown command 'remove'" };
+  await expect(at.act("ml-cut", "me@example.com", "en")).rejects.toThrow("mail-use: unknown command 'remove'");
+  answer = null;
   expect(await at.act("ml-cut", "me@example.com", "en")).toBe("failed");
   answer = { success: false, error_code: "account_not_found" };
   expect(await at.act("ml-cut", "me@example.com", "en")).toBe("gone");
@@ -198,6 +200,13 @@ test("what is wrong is named: no mail-use, no mailbox, no reading, no service, n
   box([mail(1)], { fail: { "email list": { error: "bad login", error_code: "auth_failed" } } });
   await go();
   expect(view()).toMatchObject({ trouble: "unread" });
+  expect(view().said).toBeUndefined();
+  box([mail(1)], { fail: { "email list": { error: "EACCES: permission denied, open 'x.json'", error_code: "operation_failed" } } });
+  await go();
+  expect(view()).toMatchObject({ trouble: "tool", said: "EACCES: permission denied, open 'x.json'" });
+  // It cannot even list the mailboxes.
+  await page(() => async () => ({ code: 1, stdout: "", stderr: "dyld: library missing" })).act("ml-round", "", "en");
+  expect(view()).toMatchObject({ trouble: "tool", said: "dyld: library missing" });
   box([mail(1)]);
   for (const why of ["quota", "model", "signin", "start", "old", "slow", "failed"] as const) {
     reply = () => ({ ok: false, why });

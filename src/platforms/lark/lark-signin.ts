@@ -2,6 +2,7 @@
 // waits until the user agreed there. Only that link is taken from what it prints.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import type { Locale } from "../../i18n.ts";
+import { saidBy } from "../../said.ts";
 import type { Step } from "../step.ts";
 import { larkCliDirect, larkCliPath } from "./chat.ts";
 import { larkLogin } from "./scopes.ts";
@@ -21,7 +22,7 @@ export const larkWords: Record<Locale, Words> = {
     tool: "Lark's official program lark-cli is installed along with it (about 16 MB).", intl: "I use Feishu (China)", fetching: "Installing Lark's program. This takes a minute …", opening: "Asking Lark for the page …",
     app: "1 of 2: create the app. Open the page in your browser, or scan the code with Lark on your phone. This window goes on by itself.", allow: "2 of 2: let it read and send messages as you. Open the page in your browser, or scan the code with Lark on your phone.",
     page: "Let it read and send messages as you. Open the page in your browser, or scan the code with Lark on your phone. This window goes on by itself.", open: "Open in browser", finishing: "Agreed. Connecting …", done: "Lark is connected. Choose whom to cover under Chats", back: "Signed in to Lark again",
-    why: { time: "Nobody agreed for a while, so it was stopped.", denied: "It was refused on Lark's page. If that was your company, ask its Lark admin to allow the app, then try again.", offline: "Lark cannot be reached. Check the network and try again.", failed: "It did not go through. If this keeps happening, update Shikigami and try again.",
+    why: { time: "Nobody agreed for a while, so it was stopped.", denied: "It was refused on Lark's page. If that was your company, ask its Lark admin to allow the app, then try again.", offline: "Lark cannot be reached. Check the network and try again.", failed: "It did not go through. Try again.",
       notes: "You are signed in. One thing is missing: send yourself a message in Lark, then try again.", other: "That is another Lark account than the one Shikigami works for. Sign in with the one from before." },
     lacks: { download: "Lark's program could not be downloaded. Check the network and try again.", check: "The downloaded file is not the one Lark published, so it was not installed.", failed: "Lark's program could not be installed. Install it from github.com/larksuite/cli and try again." },
   },
@@ -34,7 +35,7 @@ export const larkWords: Record<Locale, Words> = {
     tool: "会一并装上飞书官方的程序 lark-cli，约 16 MB。", intl: "我用的是 Lark 国际版", fetching: "正在安装飞书的程序，要一分钟左右……", opening: "正在向飞书要登录页……",
     app: "第 1 步，共 2 步：创建应用。在浏览器里打开页面，或者用手机飞书扫码。做完这里会自动继续。", allow: "第 2 步，共 2 步：允许它用你的账号收发消息。在浏览器里打开页面，或者用手机飞书扫码。",
     page: "允许它用你的账号收发消息。在浏览器里打开页面，或者用手机飞书扫码。做完这里会自动继续。", open: "在浏览器里打开", finishing: "已同意，正在连接……", done: "已连接飞书。去「对话」里选要接管的人", back: "飞书重新登录好了",
-    why: { time: "等了一会儿没有人同意，已经停下。", denied: "在飞书的页面上被拒绝了。如果是公司不允许，请飞书管理员批准这个应用后再试。", offline: "连不上飞书，检查网络后再试。", failed: "没有成功。如果一直这样，请更新式神后再试。",
+    why: { time: "等了一会儿没有人同意，已经停下。", denied: "在飞书的页面上被拒绝了。如果是公司不允许，请飞书管理员批准这个应用后再试。", offline: "连不上飞书，检查网络后再试。", failed: "没有成功，请再试一次。",
       notes: "已经登录，还差一步：在飞书里给自己发一条消息，再点一次。", other: "这不是式神原来用的那个飞书账号，请用原来的账号登录。" },
     lacks: { download: "飞书的程序没有下载成功，检查网络后再试。", check: "下载到的文件和飞书发布的不一致，没有安装。", failed: "飞书的程序没有装上。请从 github.com/larksuite/cli 装好后再试。" },
   },
@@ -47,7 +48,7 @@ export const larkWords: Record<Locale, Words> = {
     tool: "Lark 公式のプログラム lark-cli（約 16 MB）も一緒に入ります。", intl: "Feishu（中国版）を使っています", fetching: "Lark のプログラムを入れています。1 分ほどかかります…", opening: "Lark のページを用意しています…",
     app: "1/2: アプリを作ります。ブラウザーでページを開くか、スマートフォンの Lark でコードを読み取ってください。終わるとここは自動で進みます。", allow: "2/2: 自分のアカウントでの送受信を許可します。ブラウザーでページを開くか、スマートフォンの Lark でコードを読み取ってください。",
     page: "自分のアカウントでの送受信を許可します。ブラウザーでページを開くか、スマートフォンの Lark でコードを読み取ってください。終わるとここは自動で進みます。", open: "ブラウザーで開く", finishing: "同意を確認しました。接続しています…", done: "Lark を接続しました。「チャット」で任せる相手を選んでください", back: "Lark にログインし直しました",
-    why: { time: "しばらく同意がなかったため、停止しました。", denied: "Lark のページで拒否されました。会社が許可していない場合は、Lark の管理者にアプリの承認を依頼してから、もう一度試してください。", offline: "Lark に接続できません。ネットワークを確認してもう一度試してください。", failed: "うまくいきませんでした。何度も続く場合は、Shikigami を更新してから試してください。",
+    why: { time: "しばらく同意がなかったため、停止しました。", denied: "Lark のページで拒否されました。会社が許可していない場合は、Lark の管理者にアプリの承認を依頼してから、もう一度試してください。", offline: "Lark に接続できません。ネットワークを確認してもう一度試してください。", failed: "うまくいきませんでした。もう一度試してください。",
       notes: "ログインは済みました。あと 1 つ、Lark で自分宛てにメッセージを 1 件送ってから、もう一度試してください。", other: "Shikigami がこれまで使っていた Lark アカウントとは別のものです。元のアカウントでログインしてください。" },
     lacks: { download: "Lark のプログラムをダウンロードできませんでした。ネットワークを確認してください。", check: "ダウンロードしたファイルが Lark の公開したものと異なるため、入れていません。", failed: "Lark のプログラムを入れられませんでした。github.com/larksuite/cli から入れて、もう一度試してください。" },
   },
@@ -60,7 +61,7 @@ export const larkWords: Record<Locale, Words> = {
     tool: "También se instala lark-cli, el programa oficial de Lark (unos 16 MB).", intl: "Uso Feishu (China)", fetching: "Instalando el programa de Lark. Tarda un minuto…", opening: "Pidiendo la página a Lark…",
     app: "1 de 2: crea la app. Abre la página en el navegador o escanea el código con Lark en el móvil. Esta ventana sigue sola.", allow: "2 de 2: permite leer y enviar mensajes en tu nombre. Abre la página en el navegador o escanea el código con Lark en el móvil.",
     page: "Permite leer y enviar mensajes en tu nombre. Abre la página en el navegador o escanea el código con Lark en el móvil. Esta ventana sigue sola.", open: "Abrir en el navegador", finishing: "Aceptado. Conectando…", done: "Lark está conectado. Elige a quién cubrir en Chats", back: "Has vuelto a entrar en Lark",
-    why: { time: "Nadie aceptó en un rato, así que se detuvo.", denied: "Se rechazó en la página de Lark. Si fue tu empresa, pide al administrador de Lark que apruebe la app e inténtalo de nuevo.", offline: "No se puede conectar con Lark. Revisa la red e inténtalo de nuevo.", failed: "No se pudo completar. Si se repite, actualiza Shikigami e inténtalo de nuevo.",
+    why: { time: "Nadie aceptó en un rato, así que se detuvo.", denied: "Se rechazó en la página de Lark. Si fue tu empresa, pide al administrador de Lark que apruebe la app e inténtalo de nuevo.", offline: "No se puede conectar con Lark. Revisa la red e inténtalo de nuevo.", failed: "No se pudo completar. Inténtalo de nuevo.",
       notes: "Ya has entrado. Falta una cosa: envíate un mensaje a ti mismo en Lark y vuelve a intentarlo.", other: "Esa no es la cuenta de Lark con la que trabaja Shikigami. Entra con la de antes." },
     lacks: { download: "No se pudo descargar el programa de Lark. Revisa la red e inténtalo de nuevo.", check: "El archivo descargado no es el que publicó Lark, así que no se instaló.", failed: "No se pudo instalar el programa de Lark. Instálalo desde github.com/larksuite/cli e inténtalo de nuevo." },
   },
@@ -96,7 +97,7 @@ export interface Account {
   /** The calendar may be read now: what was noted of it before does not count. */
   granted(): void;
 }
-type Now = { at: "fetching" | "opening" | "finishing" } | { at: "app" | "allow" | "page"; url: string } | { at: "done"; again: boolean } | { at: "over"; why: Why } | { at: "lacks"; lacks: Lacks };
+type Now = { at: "fetching" | "opening" | "finishing" } | { at: "app" | "allow" | "page"; url: string } | { at: "done"; again: boolean } | { at: "over"; why: Why; said?: string } | { at: "lacks"; lacks: Lacks };
 export class LarkSignIn {
   private now?: Now;
   private child?: ChildProcess;
@@ -128,7 +129,7 @@ export class LarkSignIn {
     if (now === undefined) return { done: false, next: "again", text: w.why.time };
     switch (now.at) {
       case "done": return { done: true, live: true, text: this.calendar ? w.granted : now.again ? w.back : w.done };
-      case "over": return { done: false, next: "again", text: w.why[now.why] };
+      case "over": return { done: false, next: "again", text: w.why[now.why] + (now.said ? "\n" + now.said : "") };
       case "lacks": return { done: false, next: "again", text: w.lacks[now.lacks] };
       case "app": case "allow": case "page": return { done: false, next: "scan", text: this.calendar && now.at === "page" ? w.calendarPage : w[now.at], qr: now.url, link: { url: now.url, label: w.open } };
       default: return { done: false, next: "wait", text: w[now.at] };
@@ -163,7 +164,7 @@ export class LarkSignIn {
       const why = await this.account.take();
       if (calendar && why === undefined) this.account.granted();
       if (mine()) this.now = why === undefined ? { at: "done", again: had } : { at: "over", why };
-    } catch { if (mine()) this.now = { at: "over", why: "failed" }; }
+    } catch (e) { if (mine()) this.now = { at: "over", why: "failed", said: saidBy(e instanceof Error ? e.message : "") }; }
   }
   /** One command until it ends. True once the user agreed. */
   private run(args: string[], at: "app" | "allow" | "page", mine: () => boolean): Promise<boolean> {
@@ -174,7 +175,7 @@ export class LarkSignIn {
       const over = (code: number | null) => {
         if (!mine()) return done(false);
         this.child = undefined;
-        if (code !== 0) this.now = { at: "over", why: whyOf(said) };
+        if (code !== 0) { const why = whyOf(said); this.now = { at: "over", why, ...(why === "failed" ? { said: saidBy(said) } : {}) }; }
         done(code === 0);
       };
       child.stderr!.setEncoding("utf8");

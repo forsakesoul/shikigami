@@ -97,6 +97,9 @@ func (m *Model) findings() {
 			ui.Icon(icons.CircleAlert).Style(s.Width(16), s.Height(16), s.TextColor(amber), s.NoShrink(true))
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
 				ui.Text(func() string { return m.ai(t.Because(why)) }).Style(small, s.TextColor(s.Palette.Text))
+				if said := ui.Untrack(m.round).Said; why == "tool" && said != "" {
+					ui.Text(said).Style(small).Selectable()
+				}
 				if ask != "" {
 					ui.Text(func() string { return m.ai(ask) }).Style(strong).Selectable()
 				}
