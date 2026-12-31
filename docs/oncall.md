@@ -28,6 +28,8 @@ Keep the Mac awake, signed in and online. Sign into Lark CLI as yourself and sen
 
 ## Homebrew
 
+The [installer](guide.md#installing-and-updating) is the shorter way. This one is for those who keep their programs in Homebrew.
+
 ```sh
 brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
 ```

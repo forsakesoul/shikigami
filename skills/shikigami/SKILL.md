@@ -18,7 +18,7 @@ shikigami lark list oc_xxx           # who waits for replies in one chat or foll
 shikigami oncall status          # on-call: what is covered, what waits for the user (macOS; Linux and Windows as a trial version)
 ```
 
-If the command is missing, install it. With Homebrew on a Mac: `brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app`; on Linux `brew install leeguooooo/tap/shikigami`. Without Homebrew, or if that fails: `curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh`.
+If the command is missing, install it. On macOS or Linux: `curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh`. It goes to `~/.local/bin`; if that is not in PATH, call it by its full path. Only if the user wants it from Homebrew: `brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app` on a Mac, `brew install leeguooooo/tap/shikigami` on Linux.
 On a Mac this also installs and opens the Mac app, where the user goes on. `SHIKIGAMI_INSTALL_APP=0` leaves it out; use it if they want no app.
 If a command says that there is a Mac app, pass that on to the user once. After a yes run `shikigami app install`, after a no `shikigami app no`. Without a no, the app is installed and opened the first time on-call is switched on; tell the user when that happened.
 It needs [ocs](https://github.com/leeguooooo/open-cross-session) to wake sessions, and for Lark only

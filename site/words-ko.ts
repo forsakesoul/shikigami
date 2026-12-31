@@ -85,8 +85,8 @@ export const ko: typeof zh = {
   s1: "Nora의 답: 30분으로 바꿨어요", s2: "토큰 갱신을 고쳤고 테스트도 통과했습니다. 그룹에 알릴까요?", me: "나", s3: "Nora에게는 내가 말할게, 문서를 계속 써 줘", s4: "알겠습니다. 그룹에는 보내지 않겠습니다",
 
   getH: "내 컴퓨터에 설치", getP: "프로그램은 하나이고 모델은 들어 있지 않습니다. 답장과 코드는 이미 쓰고 있는 AI 도구가 씁니다. 새 버전은 스스로 설치합니다.",
-  brew: "Homebrew로", brewNote: "Mac에서는 명령과 앱이 함께 설치됩니다. 시키가미를 열고 Start를 누르세요. Linux에서는 brew install leeguooooo/tap/shikigami를 실행한 뒤 shikigami oncall install을 실행합니다.",
-  unix: "Homebrew가 없는 macOS / Linux", win: "Windows x64, PowerShell에서 실행",
+  brew: "Homebrew를 쓰고 싶다면", brewNote: "Mac에서는 명령과 앱이 함께 설치됩니다. Linux에서는 brew install leeguooooo/tap/shikigami를 실행합니다. 첫 설치가 중간에 멈출 수 있습니다. 몇 분이 지나도 진행되지 않으면 Ctrl-C로 멈추고 위의 macOS / Linux 명령을 쓰세요.",
+  unix: "macOS / Linux", unixNote: "Mac에서는 명령과 앱이 함께 설치되고 시키가미가 열립니다. Start를 누르세요. Linux에서는 이어서 shikigami oncall install을 실행합니다.", win: "Windows x64, PowerShell에서 실행",
   first: "대화 하나로 시작하기",
   steps: [
     "Mac에서 시키가미를 열고 Start를 누릅니다. Rex를 비롯한 추천 프로그램도 함께 설치할 수 있습니다. 이어서 채팅 앱, AI, 맡길 대화를 고릅니다.",

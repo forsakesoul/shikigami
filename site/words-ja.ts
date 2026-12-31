@@ -84,8 +84,8 @@ export const ja: typeof zh = {
   s1: "楓さんの返事：30 分にしました", s2: "token の更新処理を直し、テストも通りました。グループに伝えますか？", me: "あなた", s3: "楓さんには自分で言うので、ドキュメントを続けて", s4: "分かりました。グループには送りません",
 
   getH: "自分のパソコンに", getP: "プログラムは 1 つで、モデルは入っていません。返信やコードは、すでに使っている AI ツールが書きます。新しい版は自動で入ります。",
-  brew: "Homebrew で", brewNote: "Mac ではコマンドとアプリが入ります。式神を開いて「開始」を押すだけです。Linux では brew install leeguooooo/tap/shikigami のあと shikigami oncall install を実行します。",
-  unix: "Homebrew がない macOS / Linux", win: "Windows x64（PowerShell で実行）",
+  brew: "Homebrew を使いたい場合", brewNote: "Mac ではコマンドとアプリが入ります。Linux では brew install leeguooooo/tap/shikigami を実行します。初回のインストールは途中で止まることがあります。数分待っても進まなければ Ctrl-C で止めて、上の macOS / Linux 用のコマンドを使ってください。",
+  unix: "macOS / Linux", unixNote: "Mac ではコマンドとアプリが入り、式神が開きます。「開始」を押すだけです。Linux では、そのあと shikigami oncall install を実行します。", win: "Windows x64（PowerShell で実行）",
   first: "まず 1 つのチャットで",
   steps: [
     "Mac で式神を開き、「開始」を押します。おすすめのソフトも、Rex を含めて一緒に入れられます。続けてチャットアプリ、AI、任せるチャットを選びます。",
