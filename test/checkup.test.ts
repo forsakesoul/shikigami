@@ -51,3 +51,7 @@ test("the App is told each step before the first answer, and a skipped app is le
   expect(await steps()).toEqual(["data", "wechat", "dingtalk", "slack", "whatsapp", "telegram", "ready"]);
   expect(await steps("skip", "wechat,slack")).toEqual(["data", "dingtalk", "whatsapp", "telegram", "ready"]);
 }, 40_000);
+
+test("agy is ready without a manual choice", () => {
+  expect(aiFound([{ id: "agy", name: "Antigravity CLI", ready: true }], { HOME: tempDir("no-choice-") }).state).toBe("ready");
+});

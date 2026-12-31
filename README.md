@@ -55,6 +55,7 @@ Shikigami runs on your own computer and writes with the **Claude Code** or **Cod
 ## Quick start
 
 You need [Claude Code](https://code.claude.com/docs) or [Codex](https://developers.openai.com/codex) (0.179.0 or newer), signed in.
+On Mac you can also [choose Antigravity CLI (agy) for drafts](docs/oncall.md#agy).
 
 **Mac** (macOS 13 or later), in Terminal:
 
@@ -186,7 +187,7 @@ Each works on its own, too.
 - **[iphone-use](https://github.com/leeguooooo/iphone-use)**: Let a session operate a real iPhone
 - **[Open Cross Session](https://github.com/leeguooooo/open-cross-session)**: Let Claude Code and Codex sessions message and wake each other. Shikigami wakes your sessions through it
 
-What it works with, ours: [ocs (Open Cross Session)](https://github.com/leeguooooo/open-cross-session), [wechat-use](https://github.com/leeguooooo/wechat-use), [mail-use](https://github.com/leeguooooo/mail-use), [chrome-use](https://github.com/leeguooooo/chrome-use), [memory-use](https://github.com/leeguooooo/memory-use), [reminders-use](https://github.com/leeguooooo/reminders-use), [stop-slop](https://github.com/leeguooooo/stop-slop-zh). By others: [lark-cli](https://github.com/larksuite/cli), [dws](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli), [wacli](https://github.com/openclaw/wacli), [Slack CLI](https://github.com/slackapi/slack-cli), [Rex](https://www.superlogical.com/rex), [Codex](https://github.com/openai/codex), [Claude Code](https://github.com/anthropics/claude-code), [OpenCode](https://github.com/anomalyco/opencode), [Pi](https://github.com/earendil-works/pi), [Ollama](https://github.com/ollama/ollama), [LM Studio](https://lmstudio.ai), [magpie](https://github.com/yetone/magpie). The app shows which of them are on your computer, and the open source inside it with its licences: Settings, About, What it is made with.
+What it works with, ours: [ocs (Open Cross Session)](https://github.com/leeguooooo/open-cross-session), [wechat-use](https://github.com/leeguooooo/wechat-use), [mail-use](https://github.com/leeguooooo/mail-use), [chrome-use](https://github.com/leeguooooo/chrome-use), [memory-use](https://github.com/leeguooooo/memory-use), [reminders-use](https://github.com/leeguooooo/reminders-use), [stop-slop](https://github.com/leeguooooo/stop-slop-zh). By others: [lark-cli](https://github.com/larksuite/cli), [dws](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli), [wacli](https://github.com/openclaw/wacli), [Slack CLI](https://github.com/slackapi/slack-cli), [Rex](https://www.superlogical.com/rex), [Codex](https://github.com/openai/codex), [Claude Code](https://github.com/anthropics/claude-code), [OpenCode](https://github.com/anomalyco/opencode), [Pi](https://github.com/earendil-works/pi), [Antigravity CLI](https://github.com/google-antigravity/antigravity-cli), [Ollama](https://github.com/ollama/ollama), [LM Studio](https://lmstudio.ai), [magpie](https://github.com/yetone/magpie). The app shows which of them are on your computer, and the open source inside it with its licences: Settings, About, What it is made with.
 
 ## Contributing
 

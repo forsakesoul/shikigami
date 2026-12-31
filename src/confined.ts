@@ -9,9 +9,9 @@ import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { aiFor, AI_NAME, canLink, choiceOf, codexHome, codexSettings, envFor, findAis, lacksKey, LIGHT, namedIn, ownCodexLogin, placeOf, programOf, SERVED, type Ai, type AiId } from "./ai.ts";
+import { agyEnv, agyHome, aiFor, AI_NAME, canLink, choiceOf, codexHome, codexSettings, envFor, findAis, lacksKey, LIGHT, namedIn, ownCodexLogin, placeOf, programOf, SERVED, type Ai, type AiId } from "./ai.ts";
 import { featureOf, minus, note, used, type Feature, type Used } from "./ai-use.ts";
-import { OTHERS, type Other } from "./confined-others.ts";
+import { agyId, OTHERS, type Other } from "./confined-others.ts";
 import { forgetOld, noteOld } from "./ai-old.ts";
 import { spawnDetached } from "./detach.ts";
 import { selfCommand } from "./idle.ts";
@@ -97,8 +97,16 @@ export function ownHome(env: NodeJS.ProcessEnv): string {
 }
 /** What Terminal runs to sign in to an AI, or null when it has to be done in the program itself. own: for Shikigami alone, and the user's own login stays as it is. */
 export function signInScript(id: string, own: boolean, env: NodeJS.ProcessEnv): string | null {
-  const bin = id === "codex" || id === "claude" ? programOf(id, env) : null, q = (x: string) => "'" + x.replaceAll("'", "'\\''") + "'";
+  const bin = id === "codex" || id === "claude" || id === "agy" ? programOf(id, env) : null, q = (x: string) => "'" + x.replaceAll("'", "'\\''") + "'";
   if (bin === null) return null;
+  if (id === "agy") {
+    const home = agyHome(env);
+    mkdirSync(home, { recursive: true, mode: 0o700 });
+    return `#!/bin/sh
+cd ${q(home)} || exit 1
+exec env -i HOME=${q(home)} PATH=${q(env.PATH ?? "/usr/bin:/bin")} ${q(bin)} login
+`;
+  }
   return "#!/bin/sh\nexport PATH=" + q(env.PATH ?? "/usr/bin:/bin") + "\n" + (own && id === "codex" ? "export CODEX_HOME=" + q(ownHome(env)) + "\n" : "") + "exec " + q(bin) + (id === "codex" ? " login" : " auth login") + "\n";
 }
 /** Without what would lead Codex elsewhere, or tell it that it runs inside another session. */
@@ -137,6 +145,32 @@ export const whyNot = (t: Told, err: string): RunTrouble =>
   /unexpected argument|unknown (?:feature|configuration)|unrecognized/i.test(err) ? "old" : kindOf(t.errors !== "" ? t.errors : err);
 
 const text = (file: string) => { try { return readFileSync(file, "utf8"); } catch { return ""; } };
+// agy 1.6.7 sometimes concatenates identical JSON answers on schema retries.
+// Accept a single JSON value. Callers check the shape as for the other providers.
+export function checkedAgy(text: string): string {
+  try { JSON.parse(text); return text; } catch {
+    const lines = text.trim().split("\n").map(s => s.trim()).filter(Boolean);
+    if (lines.length < 2 || !lines.every(line => line === lines[0])) return "";
+    try { JSON.parse(lines[0]!); return lines[0]!; } catch { return ""; }
+  }
+}
+
+// Never wait for cleanup in the on-call loop. Failed attempts are left to the daily sweep.
+function cleanAgy(env: NodeJS.ProcessEnv, session?: string): void {
+  const bin = programOf("agy", env), own = agyEnv(env);
+  if (!bin || !existsSync(own.HOME) || (session !== undefined && !agyId(session))) return;
+  const where = session ? [session] : ["--agent", "shikigami-reply", "--older-than", "2d"];
+  try {
+    // Like SCRIPT below, bound the whole group even if the service exits first.
+    const script = '( /bin/sleep 5; kill -9 0 ) & "$@"; kill -9 0';
+    const p = spawnDetached("/bin/sh", ["-c", script, "shikigami-clean", bin, "conversations", "clean", "--yes", ...where], {
+      cwd: own.HOME, env: own, timeout: 6000, killSignal: "SIGKILL", stdio: "ignore",
+    });
+    p.on("error", () => {});
+    p.unref();
+  } catch { /* next daily sweep */ }
+}
+
 /** The program goes on when the service is started anew, and leaves its exit code. The end takes everything with it that it started. */
 const SCRIPT = 'd=$1; shift; ( sleep ' + LIFE_S + '; rm -f "$d/prompt"; kill -9 0 ) & "$@" <"$d/prompt" >"$d/out" 2>"$d/err"; c=$?; rm -f "$d/prompt"; echo $c >"$d/part"; mv "$d/part" "$d/code"; kill -9 0';
 
@@ -157,13 +191,29 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     if (!existsSync(join(dir, "pid"))) throw Error("No such run");
     const ai = aiOf(dir), other = ai.id === "codex" ? undefined : OTHERS[ai.id], base = { id, host: ai.id, residual: false, ...(existsSync(join(dir, "light")) ? { light: true as const } : {}) }, code = text(join(dir, "code")).trim();
     const told = other ? other.read(text(join(dir, "out"))) : readRun(text(join(dir, "out")));
-    if (existsSync(join(dir, "cancelled"))) { count(dir, ai, told.used, true); return { ...base, state: "cancelled", cancel: 1 }; }
-    // Those that keep no conversation themselves are told it again.
-    if (other && existsSync(join(dir, "talk"))) told.session = id;
-    const good = told.done && !told.acted && told.reply !== "", more = { ...base, cancel: 0, ...(told.session ? { session: told.session } : {}) };
     let runs = code === "" && Date.now() - statSync(join(dir, "pid")).mtimeMs < (LIFE_S + 60) * 1000;
     if (runs) try { process.kill(Number(text(join(dir, "pid"))), 0); } catch { runs = text(join(dir, "code")) !== ""; }
-    if (runs) return { ...more, state: "running", ...(good ? { reply: told.reply } : {}) };
+    if (ai.id === "agy") {
+      const expected = text(join(dir, "resume"));
+      if (expected && expected !== told.session) { told.done = false; told.session = undefined; }
+      if (code && told.done && existsSync(join(dir, "schema.json"))) told.reply = checkedAgy(told.reply);
+      const keep = existsSync(join(dir, "keep"));
+      if (!keep && told.session && (!runs || existsSync(join(dir, "cancelled")))) {
+        try {
+          writeFileSync(join(dir, "clean-requested"), "", { flag: "wx", mode: 0o600 });
+          cleanAgy(env(), told.session);
+        } catch { /* already requested, or left to the daily sweep */ }
+      }
+      if (!keep) told.session = undefined;
+      else if (told.session && !expected && !existsSync(join(dir, "conversation"))) {
+        writeFileSync(join(dir, "conversation"), told.session, { mode: 0o600 });
+      }
+    }
+    if (existsSync(join(dir, "cancelled"))) { count(dir, ai, told.used, true); return { ...base, state: "cancelled", cancel: 1 }; }
+    // Those that keep no conversation themselves are told it again.
+    if (other && ai.id !== "agy" && existsSync(join(dir, "talk"))) told.session = id;
+    const good = told.done && !told.acted && told.reply !== "", more = { ...base, cancel: 0, ...(told.session ? { session: told.session } : {}) };
+    if (runs) return { ...more, state: "running", ...(good && ai.id !== "agy" ? { reply: told.reply } : {}) };
     count(dir, ai, told.used, good && code === "0");
     const why = () => {
       const w = whyNot(told, text(join(dir, "err")) + (other && told.errors === "" ? text(join(dir, "out")).slice(0, 2_000) : ""));
@@ -235,13 +285,30 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     forgetOld(env());
     tidy(e);
     mkdirSync(join(dir, "empty"), { recursive: true, mode: 0o700 });
+    const native = ai.id === "agy";
+    if (native) {
+      const stamp = join(agyHome(e), "last-clean");
+      if (!existsSync(stamp) || Date.now() - statSync(stamp).mtimeMs > DAY) {
+        writeFileSync(stamp, "", { mode: 0o600 });
+        cleanAgy(e);
+      }
+      if (how.session) {
+        if (!agyId(how.session)) throw new NotStarted("start");
+        ready.args.push("--conversation", how.session);
+        writeFileSync(join(dir, "resume"), how.session, { mode: 0o600 });
+      }
+      if (how.session || how.keep) writeFileSync(join(dir, "keep"), "");
+      // agy 1.6.7 can report SUCCESS with plain text for --json-schema.
+      // Use the shared prompt and remember that the caller expects JSON.
+      if (schema) writeFileSync(join(dir, "schema.json"), schema, { mode: 0o600 });
+    }
     // What was said before is told again as text: its pictures are not sent a second time.
-    const before = (how.from ? text(join(dirOf(how.from), "talk")) + "\n\nYour answer was:\n" + look(how.from).reply + "\n\nNow go on with this:\n" : "").replaceAll(PICTURE_SEEN, "[picture, not visible to you]");
+    const before = (!native && how.from ? text(join(dirOf(how.from), "talk")) + "\n\nYour answer was:\n" + look(how.from).reply + "\n\nNow go on with this:\n" : "").replaceAll(PICTURE_SEEN, "[picture, not visible to you]");
     const all = pictures.length ? before + prompt : (before + prompt).replaceAll(PICTURE_SEEN, "[picture, not visible to you]"), asked = schema ? all + "\n\nAnswer with one JSON value and nothing else. It has to fit this JSON schema:\n" + schema : all;
     writeFileSync(join(dir, "ai"), JSON.stringify({ id: ai.id, ...(ai.model ? { model: ai.model } : {}) } satisfies Ai), { mode: 0o600 });
     if (ai.light) writeFileSync(join(dir, "light"), ai.light, { mode: 0o600 });
     writeFileSync(join(dir, "for"), what, { mode: 0o600 });
-    if (how.keep || how.from) writeFileSync(join(dir, "talk"), all, { mode: 0o600 });
+    if (!native && (how.keep || how.from)) writeFileSync(join(dir, "talk"), all, { mode: 0o600 });
     writeFileSync(join(dir, "prompt"), other.body ? other.body(asked, ai, pictures) : asked, { mode: 0o600 });
     for (const f of ["out", "err"]) writeFileSync(join(dir, f), "", { mode: 0o600 });
     return go(id, dir, bin, ready.args, ready.env);
@@ -258,7 +325,22 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
       rmSync(join(dir, "prompt"), { force: true });
       return look(first!);
     }
-    if (op === "drop") { if (look(first!).state !== "running") remove(dirOf(first)); return { id: first }; }
+    if (op === "drop") {
+      const last = look(first!);
+      if (last.state !== "running") {
+        // An older run and a continuation share the same native conversation.
+        // A cancellation or a failed resume may omit the session from the public status.
+        const session = last.host === "agy" && (text(join(dirOf(first), "resume")) || text(join(dirOf(first), "conversation")));
+        if (session) {
+          const runs = join(placeOf(env()), "runs");
+          const shared = readdirSync(runs).some(d => d !== first &&
+            ["conversation", "resume"].some(f => text(join(runs, d, f)) === session));
+          if (!shared) cleanAgy(env(), session);
+        }
+        remove(dirOf(first));
+      }
+      return { id: first };
+    }
     if ((op !== "spawn" && op !== "resume") || end < 0) throw Error("Unknown command");
     try { return begun(op, first!, args, end, flag); } catch (e) { if (e instanceof NotStarted) lately("ai", env()); throw e; }
   };

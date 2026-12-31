@@ -136,3 +136,9 @@ test.if(process.platform === "darwin")("the Rex server is asked and never starte
     fake("exec sleep 5"); expect(await rexServer(rex, undefined, 200)).toBe("silent");
   } finally { if (before === undefined) delete process.env.REX_SERVER; else process.env.REX_SERVER = before; }
 });
+
+test("agy follows normal detection and signs in through Settings", () => {
+  const ais = [{ id: "agy", name: "Antigravity CLI", ready: true }] as const;
+  expect(look({ ais })).toMatchObject({ ok: true, text: expect.stringContaining("Antigravity CLI") });
+  expect(look({ ais: [{ ...ais[0], ready: false, why: "signin" }] }).text).toContain("Settings");
+});
