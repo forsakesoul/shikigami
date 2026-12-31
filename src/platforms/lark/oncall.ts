@@ -200,6 +200,10 @@ const writtenAt = (m: LarkMessage): number => {
   return Math.min(now(), typeof exact === "number" ? exact + 999 : minute === null || minute === undefined ? now() : minute + 59_999);
 };
 /** How often a refused reply is tried again, and for how long. */
+/** So long a message that may have gone out is looked for in the chat before the user is asked, and so often after that. */
+const UNSURE_MS = 2 * 60_000, LOOK_AGAIN_MS = 60_000;
+/** It may have gone out, and the user was asked. */
+const unsure = (r: State): boolean => r.status === "review" && r.why === "sent" && r.pending !== undefined && now() - r.at < AGAIN_FOR_MS;
 const AGAIN_MS = 15_000, AGAIN_FOR_MS = 30 * 60_000;
 /** With the AI allowance used up, the same message is tried again this often, as long as an answer would not come late. A new one is tried at once. */
 const QUOTA_MS = 10 * 60_000, QUOTA_SAID_MS = 86_400_000;
@@ -1285,8 +1289,12 @@ export class Desk {
         turns: 0,
         own: [],
       } as State);
-    const held = goesOn(r);
-    if ((r.status === "review" && !held) || (r.status === "handoff" && r.target.assignment)) return;
+    const held = goesOn(r), doubt = unsure(r);
+    if (doubt) {
+      if (now() - (this.lookedAt.get(t.chat) ?? r.at) < LOOK_AGAIN_MS) return;
+      this.lookedAt.set(t.chat, now());
+    }
+    if ((r.status === "review" && !held && !doubt) || (r.status === "handoff" && r.target.assignment)) return;
     // Where reading is slow, the user's five minutes are not spent on reading.
     if (this.api.slow && r.status === "handoff" && r.spoke && now() - r.spoke.at < restMs(this.manner(t))) return;
     // Where reading is slow, wait for the draft first. The chat is then read once, after the draft: whatever was
@@ -1331,7 +1339,9 @@ export class Desk {
       this.afterOwn(p, r, messages);
       r.again = undefined;
     }
-    if (r.status === "sending") {
+    if (r.status === "sending" || doubt) {
+      // Resumed by the user while the chat was read.
+      if (doubt) { const at = this.get<State | null>("room:" + t.chat); if (at?.at !== r.at || at.status !== r.status) return; }
       const answered = r.pending;
       const i = messages.findIndex(
         (m) => m.sender?.id === p.owner && hash(m.content || "") === r.sent,
@@ -1350,9 +1360,19 @@ export class Desk {
         r.look = undefined;
         r.more = rest.length > 0 ? { ...r.more!, list: rest, after: r.cursor } : undefined;
         if (told?.text) this.set("told:" + t.chat, { ...told, end: "sent" } satisfies Told);
+        if (doubt) { this.lookedAt.delete(t.chat); this.set("alert:" + t.chat, null); }
         this.save(p, r, "delivered", look ? "look" : undefined);
         this.tellHolder(t, answered, "sent");
-      } else if (now() - r.at > 30000) { this.set("told:" + t.chat, null); this.save(p, r, "review", "sent"); this.tellHolder(t, answered, "unclear"); }
+      } else if (doubt) {
+        // The user has written there since: it is settled, and on-call goes on as after any word of theirs.
+        const state = this.wake(), upTo = messages.findIndex((m) => m.message_id === r.pending);
+        const own = messages.slice(0, Math.max(upTo, 0)).find((m) => this.typed(p, r, m, state) && hash(m.content || "") !== r.sent);
+        if (!own) return;
+        this.lookedAt.delete(t.chat);
+        this.set("alert:" + t.chat, null);
+        r.pending = r.run = r.previous = r.ready = r.more = r.look = undefined;
+        this.save(p, r, this.rests(p, r, messages) ? "handoff" : "discovered");
+      } else if (now() - r.at > UNSURE_MS) { this.set("told:" + t.chat, null); this.save(p, r, "review", "sent"); this.tellHolder(t, answered, "unclear"); }
       return;
     }
     const cut = r.cursor
@@ -2219,6 +2239,8 @@ export class Desk {
     const wakes = this.wakes();
     return unseen(wakes === undefined ? readState() : readState(process.env, wakes), t.in ?? t.chat, id);
   }
+  /** When a chat with a message that may have gone out was last read for it. */
+  private lookedAt = new Map<string, number>();
   /** An answer was on its way when a session took the chat. */
   private settles(p: Plan, t: Target): boolean {
     const wakes = this.wakes();
@@ -2412,6 +2434,7 @@ export class Desk {
         r.run ||
         ["sending", "discovered", "queued", "changed", "waiting"].includes(r.status) ||
         (r.status === "handoff" && !r.target.assignment) ||
+        unsure(r) ||
         (goesOn(r) && now() - r.at < AGAIN_FOR_MS + (r.why === "limit" ? 3_600_000 : 0)) ||
         this.told(r.target.chat)
       )

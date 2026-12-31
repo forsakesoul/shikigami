@@ -197,7 +197,7 @@ test("no answer from Slack: the history decides, and nothing is sent again", asy
   slack.over["chat.postMessage"] = () => "hang";
   answer = { reply: "The export is next", why: "" };
   slack.add("And the export?");
-  await rounds(9);
+  await rounds(18);
   expect(sends()).toHaveLength(2);
   expect(room()!.status).toBe("review");
 });
