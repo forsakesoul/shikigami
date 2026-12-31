@@ -53,6 +53,16 @@ export async function starter(): Promise<Start | null> {
   } catch { return null; }
 }
 
+/** The process in whose name macOS asks for permissions of this one. Null where macOS does not say. */
+export async function responsible(pid: number): Promise<number | null> {
+  if (process.platform !== "darwin") return null;
+  try {
+    const { dlopen } = await import("bun:ffi");
+    const got = dlopen("/usr/lib/libSystem.B.dylib", { responsibility_get_pid_responsible_for_pid: { args: ["i32"], returns: "i32" } }).symbols.responsibility_get_pid_responsible_for_pid(pid);
+    return got > 0 ? got : null;
+  } catch { return null; }
+}
+
 let start: Promise<Start | null> | undefined;
 /** Like the usual runner, which `other` is and which it falls back to. */
 export const ownRunner = (bin: string, env: NodeJS.ProcessEnv, timeoutMs: number, other: CliRun): CliRun => async (args) => {

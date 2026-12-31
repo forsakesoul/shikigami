@@ -111,8 +111,10 @@ test("send --check beside Lark: who it goes to, and nothing goes out", async () 
   const { whatsappWake } = await import("../src/platforms/whatsapp/cli.ts"), { wakeCommand } = await import("../src/wake-cli.ts");
   colleague("whatsapp");
   const no = () => { throw Error("must not run"); }, said: string[] = [], log = console.log;
+  const bin = tempDir("who-bin-"), path = process.env.PATH; // an ocs of the test, not the real one
+  writeFileSync(join(bin, "ocs"), "#!/bin/sh\necho '{\"id\":\"claude-0a0b0c0d\"}'\n", { mode: 0o755 }); process.env.PATH = bin + ":" + path;
   console.log = (l: string) => { said.push(l); };
-  try { for (const [flags, rest] of [[new Map([["check", true]]), []], [new Map(), ["--check"]]] as const) await wakeCommand({ ...whatsappWake("en"), binary: () => "made-up", runner: () => no as never, send: no as never }, { positional: ["send", "--chat", ID.whatsapp, "--text", "Hello there", ...rest], flags: flags as Map<string, string | true> }); } finally { console.log = log; }
+  try { for (const [flags, rest] of [[new Map([["check", true]]), []], [new Map(), ["--check"]]] as const) await wakeCommand({ ...whatsappWake("en"), binary: () => "made-up", runner: () => no as never, send: no as never }, { positional: ["send", "--chat", ID.whatsapp, "--text", "Hello there", ...rest], flags: flags as Map<string, string | true> }); } finally { console.log = log; process.env.PATH = path; }
   expect(said).toHaveLength(2);
   expect(JSON.parse(said[0]!)).toMatchObject({ sent: false, recipient: [expect.stringContaining("politely")] });
 });

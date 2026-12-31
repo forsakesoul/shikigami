@@ -309,8 +309,10 @@ func (m *Model) laid(first time.Time, n int, x desk.Agenda) (timed []piece, whol
 
 func hourOf(t time.Time) float32 { return float32(t.Hour()) + float32(t.Minute())/60 }
 
-// daysTo counts days of the calendar; one can have 23 or 25 hours.
-func daysTo(from, to time.Time) int { return int((to.Sub(from).Hours()+48*365*24)/24+.5) - 48*365 }
+// daysTo counts days of the calendar, at whatever hour; one can have 23 or 25 hours.
+func daysTo(from, to time.Time) int {
+	return int((midnightOf(to).Sub(midnightOf(from)).Hours()+48*365*24)/24+.5) - 48*365
+}
 
 // abreastOf gives those at the same time a place each. With most, those that
 // have none are kept together.

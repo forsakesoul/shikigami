@@ -63,7 +63,7 @@ import { pronounLine } from "./pronoun.ts";
 import { strands, strandText } from "./left.ts";
 import { awayLines, leaveText, wroteLately } from "./away.ts";
 import { slips, slipText } from "./names.ts";
-import { orphaned, tellOrphans } from "./orphans.ts";
+import { orphaned, tellHolds, tellOrphans } from "./orphans.ts";
 import { recall, recallMessages } from "./recall.ts";
 import { lastWord, unpause } from "./unpause.ts";
 import { History } from "../../sessions/history.ts";
@@ -241,6 +241,7 @@ export function larkWake(lang: Locale): WakeCli {
         spawner: (owner) => spawnerOf(c.env, owner),
         free: (s, chat) => me !== undefined && answersDirect(s, chat, me) === undefined && !held(s, chat, me) });
       await tellOrphans(c.env, lang, Date.now(), { tell: (text, about) => tell(new Desk(), text, about), clear: (id) => clear(new Desk(), id), title: (chat) => chatName(c.run, "user", chat, async () => me), log: c.log });
+      await tellHolds(c.env, lang, Date.now(), { tell: (text, about) => tell(new Desk(), text, about), clear: (id) => clear(new Desk(), id), log: c.log });
       const state = readState(c.env);
       const groups = party(state).members, solo = handed(state).filter((w) => !groups.some((m) => m.chat === w.chat));
       // A session that has only a topic is known by that.

@@ -63,7 +63,46 @@ func (m *Model) owner(key string) desk.Known {
 	if key == "" {
 		return desk.Known{}
 	}
-	return find(m.web().People, func(k desk.Known) bool { return k.ID == key || k.Side(key).Key != "" })
+	if i, ok := m.lookup().of[key]; ok {
+		return m.web().People[i]
+	}
+	return desk.Known{}
+}
+
+// lookup finds people by ID and by the keys of their accounts. Every picture on
+// a page asks for one of hundreds.
+type lookup struct {
+	net    *desk.Net
+	by, of map[string]int
+}
+
+func (m *Model) lookup() *lookup {
+	n := m.snap.Get().Net
+	if m.known != nil && m.known.net == n {
+		return m.known
+	}
+	x := &lookup{n, map[string]int{}, map[string]int{}}
+	if n != nil {
+		for i, k := range n.People {
+			if _, ok := x.by[k.ID]; !ok {
+				x.by[k.ID] = i
+			}
+			for _, key := range append([]string{k.ID}, keysOf(k)...) {
+				if _, ok := x.of[key]; !ok && key != "" {
+					x.of[key] = i
+				}
+			}
+		}
+	}
+	m.known = x
+	return x
+}
+
+func keysOf(k desk.Known) (out []string) {
+	for _, x := range k.Sides {
+		out = append(out, x.Key)
+	}
+	return out
 }
 
 // pictureOf is the file with somebody's picture. All their accounts share one,
