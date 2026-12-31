@@ -133,13 +133,15 @@ func (m *Model) askRow(f desk.Follow) {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
 			ui.Text(func() string { return at() + "  " + f.Name }).Style(strong, digits, oneLine)
 			ui.Text(f.What).Style(normal, s.MaxLines(2))
-			if note := m.followNote(f); note != "" {
+			// Where they live may be read later than this.
+			note := func() string { return m.followNote(f) }
+			ui.Show(func() bool { return note() != "" }, func() {
 				ink := gray
 				if f.State == "ask" || f.Halted {
 					ink = amber
 				}
 				ui.Text(note).Style(small, s.TextColor(ink), s.MaxLines(3))
-			}
+			})
 			from := ""
 			if f.From != "" {
 				from = t.From(f.From)

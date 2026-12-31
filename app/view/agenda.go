@@ -584,6 +584,7 @@ func (m *Model) agendaKey() string {
 	}
 	if x.Net != nil {
 		for _, k := range x.Net.People {
+			out += k.Zone
 			for _, o := range k.Own {
 				if o.What == "birthday" && o.Sure {
 					out += k.Name + o.Text
@@ -985,7 +986,7 @@ func (m *Model) followMore(p piece, shut func()) {
 	if p.kind == toNod {
 		ink = amber
 	}
-	known(icons.MessageCircle, m.followNote(f), ink)
+	known(icons.MessageCircle, ui.Untrack(func() string { return m.followNote(f) }), ink)
 	if f.Every != "" && !over {
 		known(icons.RefreshCw, dotted(f.Every, t.Repeats), s.Palette.Text)
 	}

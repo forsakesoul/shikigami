@@ -164,7 +164,7 @@ func (m *Model) otherDays(open *ui.Signal[string]) {
 
 // dayRow is one thing of a day; pressed, it says more.
 func (m *Model) dayRow(p piece, over bool, open *ui.Signal[string]) {
-	from, until, sub, ink := clockOf(p.clock), "", "", s.Color(gray)
+	from, until, sub, ink := clockOf(p.clock), "", func() string { return "" }, s.Color(gray)
 	var more func()
 	switch p.kind {
 	case mine:
@@ -173,13 +173,13 @@ func (m *Model) dayRow(p piece, over bool, open *ui.Signal[string]) {
 		if p.event.By != "" {
 			by = m.T.Agenda.By(p.event.By)
 		}
-		sub = dotted(p.event.Where, by)
+		sub = func() string { return dotted(p.event.Where, by) }
 		more = func() { m.aboutEvent(p.event) }
 	case agreed:
-		sub = p.plan.Who
+		sub = func() string { return p.plan.Who }
 		more = func() { m.planMore(p.plan) }
 	default:
-		sub = m.followNote(p.follow)
+		sub = func() string { return m.followNote(p.follow) }
 		if p.kind == toNod {
 			ink = amber
 		}
@@ -204,9 +204,9 @@ func (m *Model) dayRow(p piece, over bool, open *ui.Signal[string]) {
 		})
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
 			ui.Text(p.title).Style(strong, s.MaxLines(2), s.When(over, s.TextColor(gray)))
-			if sub != "" {
+			ui.Show(func() bool { return sub() != "" }, func() {
 				ui.Text(sub).Style(small, s.TextColor(ink), s.MaxLines(2))
-			}
+			})
 		})
 		if p.kind >= toAsk {
 			ui.Image(icons.Fox).Style(s.Width(22), s.Height(22), s.NoShrink(true))
