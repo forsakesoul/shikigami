@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { choose } from "../src/ai.ts";
 import { workCommand } from "../src/platforms/lark/oncall-session.ts";
+import { Sessions, systemDeps } from "../src/sessions/index.ts";
 import { chooseAuto } from "../src/update-state.ts";
 import { keepTools, said, toolDeps, Tools, type Asks, type ToolDeps } from "../src/tools.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -264,8 +265,8 @@ test("the list that comes along is whole: four languages, and only names and sou
 test.skipIf(process.platform === "win32")("a new session is opened with the AI that the user picked, else as before", async () => {
   const home = tempDir("tools-ai-"), env = { HOME: home, SHIKIGAMI_HOME: home, PATH: home + ":/usr/bin:/bin" }, was = process.env.SHIKIGAMI_HOME;
   writeFileSync(join(home, "ocs"), '#!/bin/sh\necho "$@" > "' + home + '/said"\necho \'{"address":"x-1"}\'\n', { mode: 0o755 });
-  writeFileSync(join(home, "rex"), "#!/bin/sh\n", { mode: 0o755 }); // it runs, so ocs opens the tab there
-  const host = async () => { expect(await toolDeps(env, () => home).start("T", "task")).toBe("x-1"); return /--host (\w+)/.exec(readFileSync(join(home, "said"), "utf8"))?.[1]; };
+  const sessions = new Sessions({ ...systemDeps(env), mac: false }); // ocs opens it, whatever runs on this computer
+  const host = async () => { expect(await toolDeps(env, () => home, undefined, sessions).start("T", "task")).toBe("x-1"); return /--host (\w+)/.exec(readFileSync(join(home, "said"), "utf8"))?.[1]; };
   process.env.SHIKIGAMI_HOME = home;
   try {
     const work = () => workCommand("p", home, "en").command, before = work();

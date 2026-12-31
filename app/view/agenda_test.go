@@ -1,6 +1,7 @@
 package view
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"slices"
@@ -144,6 +145,18 @@ func TestAgendaColleagues(t *testing.T) {
 	}
 }
 
+// In the afternoon it is still the same day (#661).
+func TestDaysTo(t *testing.T) {
+	monday := time.Date(2026, 12, 28, 0, 0, 0, 0, time.Local)
+	for day := range 9 {
+		for _, hour := range []int{0, 11, 12, 23} {
+			if n := daysTo(monday, monday.AddDate(0, 0, day).Add(time.Duration(hour)*time.Hour)); n != day {
+				t.Errorf("day %d at %d: %d", day, hour, n)
+			}
+		}
+	}
+}
+
 // The arrows go by weeks or by days, and a day of the week opens.
 func TestAgendaTurn(t *testing.T) {
 	b := open(t, demo.Normal, pageDates)
@@ -280,4 +293,55 @@ func (m *Model) words1(f desk.Follow) string {
 		sub = f.Every
 	}
 	return dotted(m.T.Dates.Day(at)+" "+at.Format("15:04"), m.T.Agenda.Ask(f.Name), sub)
+}
+
+// lacking is a Lark that does not give out the calendar until it was asked for.
+type lacking struct {
+	desk.Service
+	why, theirs string
+	reads       int
+}
+
+func (x *lacking) Agenda(ctx context.Context, a desk.AgendaAsk) (desk.Agenda, error) {
+	got, err := x.Service.Agenda(ctx, a)
+	x.reads++
+	got.Why, got.People = x.why, []desk.Beside{{Named: desk.Named{ID: "p1", Name: "Lin"}, Why: x.theirs}}
+	return got, err
+}
+
+func TestAgendaPermission(t *testing.T) {
+	b := open(t, demo.Normal, pageDates)
+	w := b.m.T.Agenda
+	x := &lacking{Service: b.m.svc, why: "scope", theirs: "scope"}
+	b.m.svc = x
+	b.m.readAgenda(nil)
+	b.settle()
+	b.has(w.Why["scope"], w.Grant)
+	b.click(w.Grant)
+	if got := b.d.Asked(); len(got) != 1 || got[0] != readCalendar {
+		t.Fatal(got)
+	}
+	// Once they agreed the days are read again.
+	n := x.reads
+	x.why, x.theirs = "", ""
+	b.m.steps.Peek().then()
+	b.m.steps.Set(nil)
+	b.settle()
+	if x.reads == n || b.shown(w.Why["scope"]) || b.shown(w.Grant) {
+		t.Error("still says so", x.reads, n)
+	}
+	// Only when others are busy is out of reach.
+	x.theirs = "scope"
+	b.m.readAgenda(nil)
+	b.settle()
+	b.has(w.Unseen["scope"], w.Grant)
+	// Signed out: the whole sign-in.
+	x.why = "signin"
+	b.m.readAgenda(nil)
+	b.settle()
+	b.has(w.Why["signin"])
+	b.click(b.m.T.Apps.SignIn + " " + b.m.T.Net.Apps["lark"])
+	if got := b.d.Asked(); got[len(got)-1] != "start" {
+		t.Error(got)
+	}
 }

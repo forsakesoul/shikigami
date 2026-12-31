@@ -21,13 +21,15 @@ import { misfits } from "./meet.ts";
 import { absent, comesUp, goneWord, leftIn } from "./left.ts";
 import { atClock, awayAt, backOn, dayText, namedAway, type Leave } from "./away.ts";
 import { sayState, stateOf, type State } from "./free.ts";
-import { addressOf } from "./reopen.ts";
+import { keptAddress, type ChatSession } from "../../sessions/address.ts";
 import { readSent, textHash } from "./sent-log.ts";
 import { lately } from "../../lately.ts";
 import { binding, control, digest } from "./routing.ts";
 import { later } from "../later.ts";
 import { deniesAi } from "../../mark.ts";
 import { passesChatCheck } from "../../chat-check.ts";
+import { voiceIn } from "../../chat-voice.ts";
+import { voiceOf } from "../../voice.ts";
 import { draftStyle, draftVoice } from "../../reply-style.ts";
 import { troubleOf } from "../../confined.ts";
 import { troubleText, type RunTrouble } from "../../run-trouble.ts";
@@ -584,7 +586,7 @@ export function prompt(desk: Desk, f: Followup, messages: LarkMessage[], at: num
     text: readable(m) ? m.content!.slice(0, 300) : "[" + m.msg_type + ", not visible to you]",
   }));
   return "Some time ago the owner asked for a follow-up with somebody in a chat. It is due now. Decide from the chat whether it still has to be asked, and if so write the one message. Only read the text below. No actions, sends, shell commands or changes. " +
-    draftStyle.rules + " " + desk.way(f) + " " + draftVoice(f.wish + (f.words ?? "") + lines.map((x) => x.text).join("")) + ' Return only JSON {"decision":"ask"|"answered"|"settled"|"asked"|"unsure","why":string,"text":string|null,"beyond":boolean,"over":boolean}. ' +
+    draftStyle.rules + " " + desk.way(f) + " " + draftVoice(f.wish + (f.words ?? "") + lines.map((x) => x.text).join(""), voiceOf(), process.env, voiceIn({ chat: f.chat, person: f.peer === undefined ? undefined : keyOf(desk.app, f.peer) })) + ' Return only JSON {"decision":"ask"|"answered"|"settled"|"asked"|"unsure","why":string,"text":string|null,"beyond":boolean,"over":boolean}. ' +
     "answered: the other side has already said what the owner wants to know. settled: it is done or no longer matters" + (f.words ? ", or the owner added that it should not be asked" : "") + ". asked: the owner asked this themselves after noting the follow-up" + (f.sent ? "; lines sent by this follow-up do not count, since the owner wants it asked again" : "") +
     ". ask: it is still open. unsure: you cannot tell, for example because it depends on a picture or file. Then give a text too. " +
     '"why" tells the owner in at most 20 words, in ' + { zh: "Chinese", en: "English", ja: "Japanese", es: "Spanish" }[lang(desk)] + ", with what was said and when. " +
@@ -752,12 +754,12 @@ async function answered(main: Desk, desk: Desk, f: Followup, answers: LarkMessag
     // It follows this chat itself and was woken by the message already.
     const state = desk.wake(), ids = answers.map((m) => m.message_id ?? "");
     if (binding(state, f.chat)?.owner === f.owner && ids.some((id) => state.handled.includes(id))) return;
-    const note = answerNote({ ...f, id: numbered(desk, f) }, body, "", l), own = desk.get<{ id?: string } | null>("session:" + f.chat)?.id;
+    const note = answerNote({ ...f, id: numbered(desk, f) }, body, "", l), own = keptAddress(desk.get<ChatSession | null>("session:" + f.chat));
     if (await wake(desk, f.owner, note)) return;
-    if (own && addressOf(own) !== f.owner && (await wake(desk, addressOf(own), note))) return;
+    if (own && own !== f.owner && (await wake(desk, own, note))) return;
   }
   // Nobody to wake: the user hears it, and the chat is handed to a new session as it is when they cover one.
-  const hand = f.owner !== undefined && !!main.get("block") && !main.get("drill");
+  const hand = f.owner !== undefined && main.get("opens") === true && !main.get("drill");
   if (hand) desk.set("open:" + f.chat, { name: f.name, at });
   const w = words[lang(main)];
   await tell(main, w.came(f.name) + "\n" + body + (hand ? "\n" + w.opened : ""), about(desk, f, "fyi"), at);

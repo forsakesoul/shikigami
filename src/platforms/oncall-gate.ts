@@ -35,6 +35,9 @@ const GOES: Record<Exclude<ChatApp, "lark">, () => Promise<Read>> = {
   whatsapp: async () => (await import("./whatsapp/cli.ts")).goes,
 };
 
+/** Where a message with these flags would go. Nothing is sent. */
+export const goesTo = async (app: keyof typeof GOES, ...a: Parameters<Read>): Promise<Goes> => (await GOES[app]())(...a);
+
 const words: Record<Locale, { paused: string; rests: (until: string) => string; held: (id: string) => string; off: string; which: string; promise: (what: string) => string; request: (what: string) => string; denies: string; away: (name: string, until: string, keep: string) => string }> = {
   en: {
     request: (h) => "Not sent: this asks somebody for something or gives them work, in the user's name (" + h + "). First: can you find it yourself, decide it, or go on without it? Most of the time leaving the sentence out is enough. If only they can answer, run the same command with --need '<what you looked up, and why them>' before the --, and write it as a question. If the user told you in this session to send exactly this, use --now instead.",
@@ -161,14 +164,14 @@ async function check(g: Gate, env: NodeJS.ProcessEnv, main: () => Desk, running:
   const early = asks(where?.text ?? g.args.join("\n"));
   if (early !== undefined) return early;
   const long = async (to: Goes, ours?: (id: string, text: string) => boolean) => {
-    if (g.now || to.chat === undefined || !mayBeLong(to.text)) return undefined;
+    if (g.now || to.chat === undefined || !mayBeLong(to.text, env)) return undefined;
     const r = await g.P.source(g.run).listChat("user", to.chat, new Date(at - USUAL_MS).toISOString()), known = new Set(wrote(env, app));
     if (!r.ok) return undefined; // then the send fails by itself, or it goes out as it did before
     const { own, others } = usualTexts(r.value.messages, await g.me(), env, (id, text) => known.has(print(text)) || ours?.(id, text) === true);
     // Of a group this is no person that anybody has set something for.
     return tooLong({ env, app, chat: to.chat, person: keyOf(app, to.person ?? to.chat), text: to.text, lang: g.lang, own: own.slice(-20), others: others.slice(-20) }, at);
   };
-  const plain = async () => (g.args.some(mayBeLong) ? long(where ??= await (await GOES[app]())(g.run, g.kind, g.args)) : undefined);
+  const plain = async () => (g.args.some((a) => mayBeLong(a, env)) ? long(where ??= await (await GOES[app]())(g.run, g.kind, g.args)) : undefined);
   if (!existsSync(join(dir, "desk.sqlite"))) return plain();
   const desk = new Desk(undefined, dir);
   try {

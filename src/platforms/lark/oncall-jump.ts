@@ -4,8 +4,11 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ChatApp } from "../../i18n.ts";
 import { thaw } from "../../live.ts";
+import { ownRunner } from "../../own-process.ts";
+import { cliRunner } from "../run.ts";
 import { CHAT_ID_RE } from "./chat.ts";
 import type { Act } from "./oncall-controls.ts";
+import { rexPath } from "./tabs.ts";
 
 /** `app`: the chat app whose desk the button belongs to; Lark when absent. */
 export type Target = { app?: Exclude<ChatApp, "lark">; account?: string } & (
@@ -23,12 +26,32 @@ export interface Button { line: number; from: number; to: number; target: Target
 export type Exec = (...command: string[]) => Promise<string | null>;
 export type Outcome = "ok" | "gone" | "blocked";
 
+/** Only what opens a tab may start Rex: whoever closed it did not ask for it again because on-call looks for one. */
+export function rexArgs(args: readonly string[]): string[] {
+  if (["run", "new"].includes(args[0] ?? "") || (args[0] === "session" && args[1] === "new")) return [...args];
+  const dash = args.indexOf("--"), at = dash < 0 ? args.length : dash;
+  return [...args.slice(0, at), "--autostart=false", ...args.slice(at)];
+}
+/** Rex answers for itself. A server that on-call or the app started would otherwise make macOS ask in their name
+ * about all that runs in every tab (#351). */
+async function rex(args: readonly string[], env = process.env): Promise<string | null> {
+  const bin = rexPath(env);
+  if (bin === null) return null;
+  const r = await ownRunner(bin, env, 10_000, cliRunner(bin, env, 10_000))(rexArgs(args));
+  return r.code === 0 ? r.stdout : null;
+}
 export const exec: Exec = async (...command) => {
   try {
+    if (command[0] === "rex") return await rex(command.slice(1));
     if (command[0] === "ocs" && command[1] === "dm") thaw(command[command.indexOf("--") + 1] ?? "");
-    const p = Bun.spawn(command, { stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 10_000 });
-    const out = await new Response(p.stdout).text();
-    return (await p.exited) === 0 ? out : null;
+    // Bun gives a program the settings this one was started with, not those it has now, unless they are named.
+    const p = Bun.spawn(command, { env: process.env, stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 10_000, killSignal: "SIGKILL" });
+    // What the program started may keep the output open long after it has ended itself: that is not waited for.
+    let out = "";
+    const words = new TextDecoder(), read = (async () => { for await (const chunk of p.stdout) out += words.decode(chunk, { stream: true }); })().catch(() => {});
+    const code = await p.exited;
+    await Promise.race([read, Bun.sleep(500)]);
+    return code === 0 ? out : null;
   } catch { return null; }
 };
 

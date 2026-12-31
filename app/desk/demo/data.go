@@ -65,6 +65,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 		{ID: "7c1d20aa", Plugin: "crew", Title: n["run1"], State: "accepted", At: ago(12)},
 		{ID: "5e0b93f1", Plugin: "crew", Title: n["run2"], State: "completed", At: ago(95)},
 	}
+	s.Screen = true
 	s.Blocked = []desk.Halted{{ID: "s3", Name: n["s3"], Text: n["bdt"], At: ago(12)}}
 	s.Board = []desk.Pending{
 		{ID: "0b1e", What: n["bd1"], Session: "s1", From: n["s1"], Waits: n["c1"], Since: ago(26 * 60), Next: n["bdn"]},
@@ -84,13 +85,22 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 		{ID: "c10", Name: n["c10"], App: desk.Lark, Scope: desk.Group, State: desk.Held, Session: desk.Idle, Last: ago(60 * 5)},
 		{ID: "c11", Name: n["c11"], App: desk.WeChat, Scope: desk.Group, State: desk.Off, Last: ago(60 * 27)},
 	}
+	usual := map[string]string{
+		"en": "One thing at a time, in two or three short lines.\nThe result first, the reason when asked.",
+		"ja": "一つの話を短く 2、3 行に分ける。\n結論が先。理由は聞かれたら。",
+		"es": "Una cosa por mensaje, en dos o tres líneas.\nPrimero el resultado; el porqué, si preguntan.",
+	}[lang]
+	if usual == "" {
+		usual = "一件事拆成两三条发，不写长段。\n先说结果，对方问了再说原因。\n不用句号结尾，不说「好的收到」。"
+	}
+	s.Usual = &usual
 	endings(&s, lang)
 	for i := range s.Chats {
 		c := &s.Chats[i]
 		if c.Followed {
 			c.Limit = &desk.Limit{Free: true}
 		} else {
-			c.Limit = &desk.Limit{Most: 10}
+			c.Limit, c.Wish = &desk.Limit{Most: 10}, new(string)
 		}
 		c.Level, c.Levels = desk.Normal, []desk.Level{desk.Careful, desk.Normal}
 		if c.Review {

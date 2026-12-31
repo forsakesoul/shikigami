@@ -34,11 +34,13 @@ test("take, unwatch and give-back on the command line", async () => {
     out.length = 0;
     await wakeCommand(cli, { positional: ["status"], flags: new Map() });
     expect(out.join("\n")).toMatch(/Kim.*700000001.*claude-aaaa0001/u);
-    // What comes in while the session is at work waits for the end of its turn, but not a direct question.
+    // In a direct chat nothing waits (#628). In a group it has, talk waits for the end of the turn, but not a question unless it gets everything.
     const m = (content: string) => ({ message_id: "700000001/43", chat_id: "700000001", content });
-    expect([cli.patient!(m("fyi, lunch is at one"), w), cli.patient!(m("Is the build out?"), w)]).toEqual([true, false]);
-    expect(cli.patient!(m("Is the build out?"), { ...w, sole: { ...w.sole!, all: true } })).toBe(true);
-    const { sole: _, ...plain } = w;
+    expect([cli.patient!(m("fyi, lunch is at one"), w), cli.patient!(m("Is the build out?"), w)]).toEqual([false, false]);
+    const g = { ...w, p2p: false };
+    expect([cli.patient!(m("fyi, lunch is at one"), g), cli.patient!(m("Is the build out?"), g)]).toEqual([true, false]);
+    expect(cli.patient!(m("Is the build out?"), { ...g, sole: { ...w.sole!, all: true } })).toBe(true);
+    const { sole: _, ...plain } = g;
     expect(cli.patient!(m("fyi, lunch is at one"), plain)).toBe(false);
     // It would end the chat without a word.
     await wakeCommand(cli, { positional: ["unwatch", w.id], flags: new Map() });

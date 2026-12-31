@@ -260,8 +260,11 @@ func (m *Model) web() desk.Net {
 }
 
 func (w *webbing) person(id string) desk.Known {
-	if k := find(w.web().People, func(k desk.Known) bool { return k.ID == id }); k.ID != "" || id == "" {
-		return k
+	if i, ok := w.lookup().by[id]; ok && id != "" {
+		return w.web().People[i]
+	}
+	if id == "" {
+		return desk.Known{}
 	}
 	return w.owner(id)
 }

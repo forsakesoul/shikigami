@@ -54,7 +54,7 @@ func said(items []*mygo.MenuItem) string {
 // The state comes first, then what mends it, then what waits; nothing takes
 // room for a zero.
 func TestIconMenu(t *testing.T) {
-	tail := "\n休假…\n-\n打开式神\n对话 2\n会话 3\n-\n语言 · Language\n设置… ,\n帮助\n-\n退出 Q"
+	tail := "\n休假…\n看值班\n-\n打开式神\n对话 2\n会话 3\n-\n语言 · Language\n设置… ,\n帮助\n-\n退出 Q"
 	for scene, want := range map[demo.Scene]string{
 		demo.Normal:  "正在值班\n等你决定 (4)\n-\n全部暂停 Shift+P",
 		demo.Paused:  "已全部暂停\n等你决定 (4)\n-\n恢复值班 Shift+P",

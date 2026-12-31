@@ -186,7 +186,12 @@ func (m *Model) forYou() {
 	}
 	stopped := func() []desk.Halted { return m.snap.Get().Blocked }
 	awaits := func() []desk.Halted { return m.snap.Get().Awaits }
+	held := func() bool { return !m.snap.Get().Held.IsZero() }
 	section(t.ForYou, func() {
+		ui.Show(held, func() {
+			m.allowOnCall()
+			ui.Show(func() bool { return len(of())+len(stopped())+len(awaits()) > 0 }, func() { line() })
+		})
 		ui.For(stopped, func(b desk.Halted) string { return b.ID + b.Name + b.Text }, func(b desk.Halted) {
 			between(func() bool { l := stopped(); return len(l) == 0 || l[0].ID == b.ID })
 			m.halted(b)
@@ -202,7 +207,7 @@ func (m *Model) forYou() {
 				m.writtenBy(a)
 			}
 		})
-		ui.Show(func() bool { return len(of())+len(stopped())+len(awaits()) == 0 }, func() {
+		ui.Show(func() bool { return !held() && len(of())+len(stopped())+len(awaits()) == 0 }, func() {
 			ui.Row().Style(row).Children(func() {
 				glyph(icons.Check, toneGood, 32)
 				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {

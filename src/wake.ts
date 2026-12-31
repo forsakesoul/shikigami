@@ -21,6 +21,7 @@ import { chatPlatform } from "./platforms/index.ts";
 import { localTime, sentAt } from "./local-time.ts";
 export { localTime };
 import type { LateRead } from "./late.ts";
+import { settleHeld, type Holds, type Kept } from "./held.ts";
 import { answered, arrived, DM_MS, handing, landed, markOut, settleUnclear, stored, told as repeated, unclear, type Unclear } from "./unsettled.ts";
 import { noteTold, remembered, type Context, type Told } from "./told.ts";
 import { habits, inChinese, voiced } from "./reply-style.ts";
@@ -29,7 +30,7 @@ import { APPS, type ChatApp } from "./i18n.ts";
 import { voiceOf } from "./voice.ts";
 import { ONCALL, begins, moveThings, onlyAsked, thingCame, thingSent, thingsIn, tidyThings, typedThere, type Said, type Thing } from "./things.ts";
 import type { Queued } from "./queue.ts";
-import { closedRound, giveBack, givenBack, givenRound, giveOncall, hostOf, follower, inherit, type Given } from "./host.ts";
+import { closedRound, giveBack, givenBack, givenRound, giveOncall, hostOf, follower, inherit, wentOn, type Given } from "./host.ts";
 import type { Line, Sorted, Verdict } from "./triage.ts";
 import type { Activity, ChatError, ChatPlatform, ChatSource, CliRun, Identity, Message, Reaction } from "./platforms/types.ts";
 
@@ -225,6 +226,10 @@ export interface WakeState {
   missed?: Record<string, number>;
   /** chat → what came for a session that is closed, with nobody to take over: the user is told (platforms/lark/orphans.ts). */
   orphans?: Record<string, Orphans>;
+  /** message → what a session keeps out until the user approves it; owner → sessions that do so (held.ts). */
+  kept?: Record<string, Kept>;
+  holds?: Record<string, Holds>;
+  holdsTold?: string[];
   /** direct chat → the session that was woken for a matter the user began there by hand. */
   topics?: Record<string, { owner: string; at: number; /** Another session passed a message of it on: what comes next goes along. */ passed?: true }>;
   /** chat → the session that got what was written there last, and when. `id`: how `unclear` knows it. No text is kept. */
@@ -251,6 +256,8 @@ const SORTED_KEEP = 300;
 export interface Orphans {
   /** Who wrote; `from` is their id. */
   owner: string; name: string; from?: string; p2p: boolean;
+  /** The session runs, but did not let them in (held.ts). */
+  kept?: true;
   /** `position` in the chat: what the user writes after it settles it. None left: settled. */
   items: { id: string; at: number; position: number }[];
   /** When the first of them was noted, and when the user was told. */
@@ -427,7 +434,11 @@ export const holder = (state: WakeState, chat: string, now = Date.now()): Watch 
 const LOOK_MS = 90_000, SENT_MS = 10 * 60_000, WAITING_KEEP = 50;
 
 /** How a wake went: `ocs dm`'s exit code, null = it never started, "deferred" = it comes when the busy session's turn ends. */
-export type Delivered = number | null | "timeout" | "deferred";
+/** held, refused: stored, but its session did not let it in (held.ts). */
+export type Delivered = number | null | "timeout" | "deferred" | "held" | "refused";
+export const keptOut = (code: Delivered): code is "held" | "refused" => code === "held" || code === "refused";
+/** For the log: a wake that waits for the end of a turn, or for a session to come back, has woken nobody yet. */
+export const wokeOrQueued = (state: WakeState, code: Delivered, owner: string): string => (keptOut(code) ? (code === "held" ? "not let in yet, waits for the user: " : "refused by ") : code === "deferred" ? "queued until its turn ends: " : state.parked[owner] !== undefined ? "parked, no live session: " : "woke ") + owner;
 
 export interface ParkedWakes { since: number; last: number; count: number }
 
@@ -440,22 +451,24 @@ const lockPath = (env: NodeJS.ProcessEnv, platform: string) => join(platformDir(
 export const pollerPath = (env: NodeJS.ProcessEnv, platform = "lark") => join(platformDir(env, platform), "poller.json");
 export const pollerLogPath = (env: NodeJS.ProcessEnv, platform = "lark") => join(platformDir(env, platform), "poller.log");
 /** No round for this long, and the poller hangs: a round gives up on a call after 30 s. */
-const HANGS_MS = 5 * 60_000;
-/** Whether it runs and does nothing: only another start helps. launchd sees a process that is there. */
+const HANGS_MS = 5 * 60_000, OVERDUE_MS = 20_000;
+/** Whether it runs and does nothing: only another start helps. launchd sees a process that is there. It ends by itself when a
+ * step does not come back (stall.ts), but not when it is held up as a whole: then its next sign of life is overdue. */
 export function hangs(env: NodeJS.ProcessEnv = process.env, now = Date.now(), platform = "lark"): boolean {
   try {
-    const p = JSON.parse(readFileSync(pollerPath(env, platform), "utf8")) as { pid: number; started: number; lastPoll?: number; failing?: number };
+    const p = JSON.parse(readFileSync(pollerPath(env, platform), "utf8")) as { pid: number; started: number; lastPoll?: number; failing?: number; due?: number };
     process.kill(p.pid, 0);
+    if (p.due !== undefined) return now - p.due > OVERDUE_MS;
     return p.failing === undefined && now - Math.max(p.started, p.lastPoll ?? 0) > HANGS_MS;
   } catch { return false; }
 }
 /** Whether the poller reads nothing right now: it crashed, it hangs, or every call it made since `failing` failed.
  * One that stopped by itself or was told to (no record) is not in trouble. */
 export function deaf(env: NodeJS.ProcessEnv = process.env, now = Date.now(), platform = "lark"): boolean {
-  let p: { pid: number; started: number; lastPoll?: number; failing?: number };
+  let p: { pid: number; started: number; lastPoll?: number; failing?: number; due?: number };
   try { p = JSON.parse(readFileSync(pollerPath(env, platform), "utf8")); } catch { return false; }
   try { process.kill(p.pid, 0); } catch { return true; }
-  return p.failing !== undefined || now - Math.max(p.started, p.lastPoll ?? 0) > HANGS_MS;
+  return p.failing !== undefined || (p.due !== undefined && now - p.due > OVERDUE_MS) || now - Math.max(p.started, p.lastPoll ?? 0) > HANGS_MS;
 }
 
 export function emptyState(): WakeState {
@@ -529,6 +542,8 @@ export function noteWake(env: NodeJS.ProcessEnv, owner: string, wake: string | n
   updateState(env, platform, (state) => {
     const parked = typeof state.parked === "object" && state.parked !== null ? state.parked : {};
     state.parked = parked;
+    if (wake === "held") { const x = state.holds?.[owner]; state.holds = { ...state.holds, [owner]: { ...x, since: x?.since ?? now, last: now, count: (x?.count ?? 0) + 1 } }; return; }
+    if (wake === "accepted") delete state.holds?.[owner];
     if (wake === "accepted" || wake === "deferred") { delete parked[owner]; return; }
     if (wake !== "parked") return;
     const old = parked[owner];
@@ -870,6 +885,8 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
   const retry = code === null || code === 1, open = code === "timeout";
   const gaveUp = updateState(env, platform, (state) => {
     if (open) unclear(state, [id], watch.owner, now(), watch.id);
+    if (keptOut(code)) state.kept = Object.fromEntries([...Object.entries(state.kept ?? {}), [id, { at: now(), owner: watch.owner, chat: watch.chat, watch: watch.id, p2p: watch.p2p === true, sent: messageTime(message) ?? now(),
+      ...(message.sender?.name ? { name: message.sender.name } : {}), ...(message.sender?.id ? { from: message.sender.id } : {}), ...(num(message.message_position) !== null ? { position: num(message.message_position)! } : {}) }] as const].slice(-200));
     landed(state, [id]);
     if (code === 0 && (deps.text.replyStyle || about?.tells.length)) noteTold(state, watch.owner, [...(deps.text.replyStyle ? ["style"] : []), ...(about?.tells ?? []), ...way.tells], context, now());
     if (retry) {
@@ -895,7 +912,7 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
       state.talks = Object.fromEntries([...Object.entries(others), [key, talk] as const].slice(-TALKS_KEEP));
     }
     // Settled only by an answer that surely arrived.
-    if (!retry && !open) answered(state, watch.id, now());
+    if (!retry && !open && !keptOut(code)) answered(state, watch.id, now());
     const w = state.watches.find((x) => x.id === watch.id);
     if (w !== undefined) {
       w.replies = [...w.replies, id].slice(-REPLIES_KEEP);
@@ -907,9 +924,14 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
     deps.log("no answer in time from ocs for " + id + " → " + watch.owner + ": not known whether it arrived, not resent");
     return "done";
   }
+  if (keptOut(code)) {
+    report.failed++;
+    deps.log(watch.owner + (code === "held" ? " holds " + id + " until the user approves it: not a wake" : " refused " + id + ": not a wake"));
+    return "done";
+  }
   if (!retry) {
     report.delivered++;
-    deps.log("woke " + watch.owner + " for " + id + " (dm exit " + String(code) + ")");
+    deps.log(wokeOrQueued(readState(env, platform), code, watch.owner) + " for " + id + " (dm exit " + String(code) + ")");
     return "done";
   }
   report.failed++;
@@ -966,7 +988,7 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
     return before - state.watches.length;
   });
   if (pruned > 0) deps.log("expired " + pruned + " watch(es)");
-  if (deps.full !== false) report.delivered += settleUnclear(env, deps.log, platform, now());
+  if (deps.full !== false) report.delivered += settleUnclear(env, deps.log, platform, now()) + settleHeld(env, deps.log, platform, now());
   if (deps.full !== false) await closedRound(deps, () => readState(env, platform), (change) => updateState(env, platform, change), platform);
   let snapshot = readState(env, platform);
   report.watches = snapshot.watches.length;
@@ -1057,7 +1079,7 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
     if (at === "hold") return "retry";
     if (at === "here") {
       // Back: what it missed was in its inbox.
-      if (state.orphans?.[w.chat]?.owner === w.owner) updateState(env, platform, (s) => { const x = s.orphans?.[w.chat]; if (x !== undefined) x.items = []; });
+      if (state.orphans?.[w.chat]?.owner === w.owner && state.orphans[w.chat]!.kept !== true) updateState(env, platform, (s) => { const x = s.orphans?.[w.chat]; if (x !== undefined) x.items = []; });
       return plain();
     }
     const host = w.p2p === true ? hostOf(state, w.chat, now(), (chat) => deps.oncall?.(state, chat, m) === true) : undefined;
@@ -1195,6 +1217,8 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
       if (!desk && claim === undefined && deps.sort !== undefined && (await alsoHere(state, chat, routed.owner, now(), deps.roster)).length > 0) return unsettled(state, m, routed, String(m.message_id), listed);
     }
     claim ??= asked();
+    // In a group on-call reads for itself.
+    if (claim?.owner === ONCALL && all.every((w) => w.p2p === false)) return null;
     if (claim === undefined) return routed === null ? null : desk ? forOncall(m, routed) : wake(m, routed, inThread);
     const grouped = deps.grouped?.(state, chat, m, deps.selfIds) === true, theirs = claimWatch(state, claim, all[0]!.as);
     if (grouped && !inThread) return "done"; // the group's own round knows whose it is
@@ -1272,7 +1296,8 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
     let complete = !partial || lastRead > 0;
     for (const m of messages) {
       if (!skip(m, watchIds, as) && (meant === undefined || meant.has(String(m.message_id)))) {
-        const watch = routeChatMessage(readState(env, platform).watches.filter((w) => w.as + ":" + w.chat === key), m, platform.matches);
+        const state = readState(env, platform), watch = routeChatMessage(state.watches.filter((w) => w.as + ":" + w.chat === key), m, platform.matches)
+          ?? (as === "user" && watches[0]!.p2p === false ? wentOn(state, chat, m, listed, (x) => own(x, as), now()) : null);
         const went = await deliverOne(m, watches, watch, false, listed);
         if (went === null) deps.log("not routed: " + String(m.message_id) + " in " + chat + " is not a reply to a watched message (watch with --wide for every message)");
         else if (went === "retry") { complete = false; break; }
@@ -1419,9 +1444,9 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
         else reactionsDone(ledger, [key]);
       }
     });
-    if (retry) report.failed++;
+    if (retry || keptOut(code)) report.failed++;
     else if (code !== "timeout") report.delivered++;
-    deps.log((retry ? "reaction wake failed for " : code === "timeout" ? "no answer in time from ocs, not resent, for a reaction on " : "woke " + owner + " for a reaction on ") + item.watch.id + " (dm exit " + String(code) + ")");
+    deps.log((retry || keptOut(code) ? "reaction wake failed for " : code === "timeout" ? "no answer in time from ocs, not resent, for a reaction on " : wokeOrQueued(readState(env, platform), code, owner) + " for a reaction on ") + item.watch.id + " (dm exit " + String(code) + ")");
   } });
   return report;
 }

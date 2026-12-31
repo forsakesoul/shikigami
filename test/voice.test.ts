@@ -1096,7 +1096,7 @@ test("a WeChat group note that fits with its few words for the group left whole 
     const bare = (await size(5000)) - Buffer.byteLength(clip(JSON.stringify(lines[0]), 200)) + Buffer.byteLength(" …");
     // Exactly the limit so.
     expect(await size(5000 - (bare - 4096))).toBe(4096);
-    expect(t.sent.at(-1)).toContain("The user wants for this group: A\n");
+    expect(t.sent.at(-1)).toContain("The user wants for this chat: A\n");
     expect(t.sent.at(-1)).not.toContain("x".repeat(100));
   } finally { t.desk.db.close(); }
 });

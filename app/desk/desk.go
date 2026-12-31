@@ -109,6 +109,15 @@ type Chat struct {
 	Who string
 	// Mark is on or off where the chat has its own setting for Marks.
 	Mark string
+	// Marked: what an AI sends there carries the mark, by whichever setting. It
+	// does not write in the user's voice then.
+	Marked bool
+	// Voice is how the user writes in this chat alone, nil where it is as
+	// everywhere (Snapshot.Usual) and always was. Wish is what the user wants in
+	// this chat, nil where none can be noted.
+	Voice *ChatVoice
+	Wish  *string
+	Learn *VoiceStudy // while the user has it learn, and until they decide
 	// Limit is how many messages an hour go out there, nil where nobody counts
 	// them or shikigami is too old to say.
 	Limit *Limit
@@ -531,8 +540,44 @@ type Connection struct {
 	How       string // one line about what is next, in the service's words
 }
 
+// ChatVoice is how the user writes in one chat. Text is empty where that is as
+// everywhere again, and Before what it was until the last change.
+type ChatVoice struct {
+	Text, Before string
+	At           time.Time
+	Learnt       int // from so many messages of the user's; 0 when they wrote or changed it
+	Hidden       int // so many examples with the words of others, which only the Mac shows
+}
+
+// VoiceStudy is how far shikigami is with learning how the user writes in a
+// chat, and what came of it: nothing of it is kept until they take it.
+type VoiceStudy struct {
+	State string // reading, writing, ready, few or failed
+	// On is mac or phone when the user pressed for it in another window. What
+	// others wrote in the chat stays there, so there is nothing but the State.
+	On          string
+	Days, N     int // messages the user typed there, in so many days
+	Usual, Turn int // characters in one, and how many they send in a row
+	Tries       []VoiceTry
+	Examples    []string // each a question and an answer, as they will be kept
+}
+
+// VoiceTry is one question from the chat, what an AI answers now, what it would
+// answer then, and what the user answered.
+type VoiceTry struct{ Q, Now, Then, Was string }
+
+// VoiceMost and WishMost are the most a ChatVoice.Text has, in bytes, and a
+// Chat.Wish, in characters.
+const (
+	VoiceMost = 600
+	WishMost  = 500
+)
+
 // Snapshot is everything that shows, at one moment.
 type Snapshot struct {
+	// Usual is what an AI gets on how the user writes, in every chat without a
+	// Voice. Nil: shikigami is too old to say.
+	Usual   *string
 	Version string
 	Started time.Time
 	Checked time.Time // the last look for new messages
@@ -549,6 +594,11 @@ type Snapshot struct {
 	// Folder is set while the folder for sessions of chats is not confirmed yet:
 	// "needed" when the next one would wait for that, else "open".
 	Folder string
+	// Screen: on-call can be looked at in a tab.
+	Screen bool
+	// Held is since when macOS most likely waits for the user to allow something
+	// before on-call can run in the background; zero for no such thing.
+	Held time.Time
 	// Rex is installed.
 	Rex bool
 	// Accounts is empty while there is only one in each app.
@@ -836,7 +886,16 @@ const (
 	ChatLimit Verb = "limit"
 	// ChatLevel gives a chat the Level in Text, with the Limit that belongs to it.
 	ChatLevel Verb = "level"
-	Reopen    Verb = "reopen"
+	// SetVoice makes Text how the user writes in a chat, and SetWish what they
+	// want there. Empty: as everywhere, and nothing. OpenUsual opens on the Mac
+	// what the user wrote on how they write everywhere.
+	SetVoice  Verb = "ch-voice"
+	SetWish   Verb = "ch-wish"
+	OpenUsual Verb = "ch-usual"
+	// LearnVoice learns from one chat how the user writes there. Text is empty
+	// to begin, or again, use, stop, or drop and one of the Examples.
+	LearnVoice Verb = "ch-learn"
+	Reopen     Verb = "reopen"
 
 	Agree Verb = "agree"
 	// AgreeOnce agrees without a second question to an Ask with Once.
@@ -934,6 +993,10 @@ const (
 	TryNext Verb = "tr-next"
 	// ConfirmFolder opens the tab in which Claude Code asks for it.
 	ConfirmFolder Verb = "tr-open"
+	// ShowOnCall opens the tab to look at on-call, MoveAgain has it try the
+	// background once more.
+	ShowOnCall Verb = "bg-show"
+	MoveAgain  Verb = "bg-again"
 	// Tick finishes what is on the board.
 	Tick Verb = "bd-done"
 	// MarkDone says that something in a daily report is over, MarkOpen that it

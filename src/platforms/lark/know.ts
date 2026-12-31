@@ -866,14 +866,14 @@ export function atWork(env: NodeJS.ProcessEnv, app: AppName, peer: string | unde
     return ((row ? JSON.parse(row.v) as Record<string, string> | null : null)?.[k] ?? HOME[appOf(k)]) === "work";
   }) === true;
 }
-const changed = (line: string | undefined, name: string, lang: Locale): string => ({
+export const changed = (line: string | undefined, name: string, lang: Locale): string => ({
   zh: line === undefined ? name + "：之前告诉你的资料已经去掉，别再用。" : "资料变了，以这条为准：" + line,
   en: line === undefined ? name + ": what you were told about them no longer holds." : "Changed since you were told, this holds now: " + line,
   ja: line === undefined ? name + "：以前伝えた情報は取り消されました。使わないでください。" : "情報が変わりました。こちらが最新です：" + line,
   es: line === undefined ? name + ": lo que se te dijo ya no vale." : "Ha cambiado, ahora vale esto: " + line,
 })[lang];
 /** For a wake: a line about each writer that this session has not been told yet or that changed since, and what to note as told. */
-export function whoLines(env: NodeJS.ProcessEnv, writers: readonly string[], told: readonly string[], lang: Locale, now = Date.now()): { lines: string[]; tells: string[] } {
+export function whoLines(env: NodeJS.ProcessEnv, writers: readonly string[], told: readonly string[], lang: Locale, now = Date.now(), /** The user set how to write in this chat, which comes before the tone towards a person. */ voiced = false): { lines: string[]; tells: string[] } {
   return outside(env, (list, traits, db) => {
     const lines: string[] = [], tells: string[] = [], gone = leftIn(db), off = awayAt(db, now);
     let unknown = false;
@@ -885,7 +885,7 @@ export function whoLines(env: NodeJS.ProcessEnv, writers: readonly string[], tol
     }
     if (!traits.some((t) => t.who !== ME)) return { lines, tells }; // nobody asked for any of this
     for (const who of [...new Set(writers)].slice(0, 3)) {
-      const c = called(without(cardOf(traits, who, now), gone), list, traits, now), tags = tagsOf(list, who, now), line = cardLine(c, tags, lang);
+      const { tone, ...rest } = called(without(cardOf(traits, who, now), gone), list, traits, now), c: Card = voiced || tone === undefined ? rest : { ...rest, tone }, tags = tagsOf(list, who, now), line = cardLine(c, tags, lang);
       // That a guess became certain is no news.
       const plain = cardLine({ ...c, ...Object.fromEntries(WHATS.flatMap((w) => (c[w] ? [[w, { ...c[w], sure: true }]] : []))) }, tags, lang), slot = "who:" + who + ":", k = slot + Bun.hash(plain).toString(36);
       if (c.near === undefined) unknown = true;

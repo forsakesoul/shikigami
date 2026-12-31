@@ -1,10 +1,12 @@
-import { expect, test } from "bun:test";
+import { beforeEach, expect, test } from "bun:test";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import type { Exec } from "../src/platforms/lark/oncall-jump.ts";
 import type { Plan, Target } from "../src/platforms/lark/oncall-policy.ts";
-import { openHandovers, project, rememberSessions, say, sessionFor, setProject } from "../src/platforms/lark/oncall-session.ts";
+import { learnSessions, openHandovers, project, rememberSessions, say, sessionFor, setProject, wakeSession } from "../src/platforms/lark/oncall-session.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { choose } from "../src/ai.ts";
+import { codexAddress } from "../src/sessions/address.ts";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -26,6 +28,9 @@ function setup() {
   };
   return { api, desk, at, rex };
 }
+
+// Another test may have left the choice of an AI.
+beforeEach(() => rmSync(join(process.env.SHIKIGAMI_HOME!, "oncall", "ai.json"), { force: true }));
 
 test("handing over one chat opens its session once; everything, taking back and a drill open none", async () => {
   const { desk, at, rex } = setup();
@@ -135,5 +140,58 @@ test("a session noted by an earlier version gets its conversation while it runs"
   rememberSessions(desk, home, () => "block:1");
   expect(desk.get("session:oc_lin")).toEqual({ block: "block:1", id, cwd: "/app" });
   expect(desk.get("session:oc_other")).toEqual({ block: "block:2" });
+  desk.db.close();
+});
+
+/** A conversation as Codex writes it down: what it adds itself comes before what the user said. */
+function codexWrites(said: string, at = Date.now(), end = "111111111111"): string {
+  const hex = at.toString(16).padStart(12, "0"), id = hex.slice(0, 8) + "-" + hex.slice(8) + "-7111-8111-" + end, d = new Date(at), pad = (n: number) => String(n).padStart(2, "0");
+  const dir = join(process.env.CODEX_HOME!, "sessions", String(d.getFullYear()), pad(d.getMonth() + 1), pad(d.getDate()));
+  const user = (text: string) => ({ timestamp: d.toISOString(), type: "response_item", payload: { type: "message", role: "user", content: [{ type: "input_text", text }] } });
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "rollout-" + d.toISOString().slice(0, 19).replaceAll(":", "-") + "-" + id + ".jsonl"), [{ type: "session_meta", payload: { id } }, user("# AGENTS.md instructions\nBe brief"), user(said)].map((x) => JSON.stringify(x)).join("\n") + "\n");
+  return id;
+}
+
+test("with Codex chosen the session is one of Codex: found by its prompt, woken, and opened again as the same conversation", async () => {
+  const { desk, at, rex } = setup(), dir = tempDir("oncall-codex-"), woken: string[] = [];
+  desk.exec = async (...c) => { if (c[1] === "dm") woken.push(c[c.indexOf("--") + 1]!); return '{"wake":"accepted"}'; };
+  setProject(desk, dir);
+  choose(process.env, { id: "codex" });
+  try {
+    await sessionFor(desk, "oc_lin", "小林", rex, true);
+    const first = at.runs[0]!, prompt = first.at(-1)!;
+    expect(first.slice(first.indexOf("--cwd"), -1)).toEqual(["--cwd", dir, "--", "codex"]);
+    expect(desk.db.query("select k from local where k glob 'at-door:*'").all()).toEqual([]);
+    codexWrites("something else");
+    codexWrites(prompt, Date.now() - 60_000, "222222222222"); // of an earlier time
+    expect(await wakeSession(desk, "oc_lin", "小林")).toBe(false); // not written down yet
+    const id = codexWrites(prompt, Date.now() + 5);
+    codexWrites(prompt, Date.now() + 50, "333333333333"); // a copy of it
+    learnSessions(desk);
+    expect(desk.get("session:oc_lin")).toEqual({ block: "block:1", agent: "codex", cwd: dir, id });
+    expect(await wakeSession(desk, "oc_lin", "小林")).toBe(true);
+    expect(woken).toEqual([codexAddress(id)]);
+    at.closed = true;
+    await sessionFor(desk, "oc_lin", "小林", rex);
+    expect(at.runs[1]!.slice(at.runs[1]!.indexOf("--"))).toEqual(["--", "codex", "resume", id]);
+    expect(desk.get("session:oc_lin")).toEqual({ block: "block:2", agent: "codex", cwd: dir, id });
+    at.closed = true;
+    await sessionFor(desk, "oc_lin", "小林", rex, true);
+    expect(at.runs[2]!.slice(-4, -1)).toEqual(["codex", "resume", id]);
+    expect(at.runs[2]!.at(-1)).toContain("lark oncall say oc_lin");
+    // The other AI is chosen, or the conversation is gone: a new one.
+    choose(process.env, { id: "claude" });
+    at.closed = true;
+    await sessionFor(desk, "oc_lin", "小林", rex);
+    expect(at.runs[3]).toContain("claude");
+    expect(at.runs[3]).not.toContain(id);
+    choose(process.env, { id: "codex" });
+    desk.set("session:oc_lin", { block: "block:4", agent: "codex", cwd: dir, id });
+    rmSync(join(process.env.CODEX_HOME!, "sessions"), { recursive: true });
+    at.closed = true;
+    await sessionFor(desk, "oc_lin", "小林", rex);
+    expect(at.runs[4]).not.toContain("resume");
+  } finally { rmSync(join(process.env.SHIKIGAMI_HOME!, "oncall", "ai.json"), { force: true }); rmSync(process.env.CODEX_HOME!, { recursive: true, force: true }); }
   desk.db.close();
 });

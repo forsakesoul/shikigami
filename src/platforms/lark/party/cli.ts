@@ -18,7 +18,7 @@ import { slips, slipText } from "../names.ts";
 import { meetHits, misfits, misfitText } from "../meet.ts";
 import { haltHits, requestHits } from "../request.ts";
 import { checkProfile, needsCheck, recentTexts, sameWords, slopHits } from "./check.ts";
-import { outOfScale } from "../../length.ts";
+import { offScale } from "../../length.ts";
 import { closeSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { LOCALES, type Locale } from "../../../i18n.ts";
 import { reportMessages } from "../../../report.ts";
@@ -26,11 +26,11 @@ import { topicsOn } from "../../../things.ts";
 import { larkMessages } from "../i18n.ts";
 import { autostartState, disableAutostart, enableAutostart, type AutostartPlan } from "../../../lan-autostart.ts";
 import { pollerLogPath, readState, updateState } from "../../../wake.ts";
-import { CHAT_ID_RE, LARK_EMOJI_TYPES, MESSAGE_ID_RE, larkCliPath, larkEmojiTypeLike, larkCliRunner, larkDir, parseLarkJson, isExternalChatError, larkExtRunner, type LarkMessage, type LarkRun, type LarkState } from "../chat.ts";
+import { CHAT_ID_RE, LARK_EMOJI_TYPES, larkChatSource, MESSAGE_ID_RE, larkCliPath, larkEmojiTypeLike, larkCliRunner, larkDir, parseLarkJson, isExternalChatError, larkExtRunner, type LarkMessage, type LarkRun, type LarkState } from "../chat.ts";
 import { MAX_HOLD } from "./results.ts";
 import { partyMessages, partyUse, type PartyMessages } from "./i18n.ts";
 import {
-  looping, firstStop, ASK_PENDING, LOOP_LIMIT, MAX_LIMIT, sendLimit, setLimit, reactAs, unmarkDroppedAsk, beginSend, groupFor, commitmentHits, selfNameHits, endSend, joinParty, leaveParty, party, partyGroupName, partyTitle, recordPromise, resumeParty, sendCount, setTrusted, withMentions, hourlyGuard,
+  looping, firstStop, waitingIn, ASK_PENDING, LOOP_LIMIT, MAX_LIMIT, sendLimit, setLimit, reactAs, unmarkDroppedAsk, beginSend, groupFor, commitmentHits, selfNameHits, endSend, joinParty, leaveParty, party, partyGroupName, partyTitle, recordPromise, resumeParty, sendCount, setTrusted, withMentions, hourlyGuard,
   guidance, meantBy, noteReaction, setAcks, setHold,
   type GroupUser, type PartyMember, type PartyNoteText,
 } from "./party.ts";
@@ -77,7 +77,7 @@ export function terminalConfirm(question: string, env: NodeJS.ProcessEnv = proce
 /** Wake-note wording for pollParty. */
 export function partyNoteText(lang: Locale): PartyNoteText {
   const P = partyMessages(lang);
-  return { mentioned: P.partyMentioned, replied: P.partyReplied, wentOn: P.partyWentOn, wrote: P.partyWrote, topic: P.partyTopic, readFirst: P.partyReadFirst, answer: P.partyAnswer, notice: P.partyNoticeOnly, remind: P.partyRemind, worn: P.partyWorn, words: P.partyWords, toAll: P.partyToAll, mayBe: larkMessages(lang).mayBe, senderGone: larkMessages(lang).senderGone,
+  return { mentioned: P.partyMentioned, replied: P.partyReplied, wentOn: P.partyWentOn, direct: P.partyDirect, wrote: P.partyWrote, topic: P.partyTopic, readFirst: P.partyReadFirst, answer: P.partyAnswer, notice: P.partyNoticeOnly, remind: P.partyRemind, worn: P.partyWorn, words: P.partyWords, toAll: P.partyToAll, mayBe: larkMessages(lang).mayBe, senderGone: larkMessages(lang).senderGone,
     silent: P.partySilent, only: P.partyOnly, onlyTrusted: P.partyOnlyTrusted, person: P.partyPerson, know: P.partyKnow, whose: P.partyWhose, lang, quoted: larkMessages(lang).quoted, decided: P.partyDecided,
     quiet: P.partyQuiet, unmarked: P.partyUnmarked, marked: P.partyMarked, brief: P.partyBrief, personAgain: P.partyPersonAgain, digest: P.partyDigest,
     batch: P.partyBatch, item: P.partyItem, more: P.partyMore };
@@ -249,9 +249,10 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
     const listed = parseLarkJson(await run(["im", "+chat-messages-list", "--chat-id", chat, "--as", "user", "--order", "desc", "--page-size", "1", "--no-reactions", "--format", "json"]));
     if (!listed.ok) throw new Error(L.lookupFailed(chat, listed.error.message || listed.error.type));
     const top = Number(((listed.data.messages as LarkMessage[] | undefined) ?? [])[0]?.message_position);
-    const { member, previous } = joinParty({ chat, owner, allowPeer,takeover:parsed.flags.has("takeover"), cursor: Number.isFinite(top) ? top : -1, tenant: users.find((u) => u.id === me)?.tenant ?? null, keep, mentionOnly, all, words: wakeOn, bots }, env);
+    const mode = await larkChatSource(run).chatMode("user", chat);
+    const { member, previous } = joinParty({ chat, owner, ...(mode.ok ? { direct: mode.value === "p2p" } : {}), allowPeer,takeover:parsed.flags.has("takeover"), cursor: Number.isFinite(top) ? top : -1, tenant: users.find((u) => u.id === me)?.tenant ?? null, keep, mentionOnly, all, words: wakeOn, bots }, env);
     if (previous !== null) { console.error(L.partyTakenOver(previous)); core.dropHeld?.(chat); }
-    console.error(L.partyJoined(chat, member.owner, member.keep === true, member.mentionOnly === true, member.all === true));
+    console.error(L.partyJoined(chat, member.owner, member.keep === true, member.mentionOnly === true, member.all === true, member.direct === true));
     if (member.words !== undefined) console.error(L.partyWordsSet(member.words.join(", ")));
     afterJoin(member, L, env, core);
     await core.reportPoller();
@@ -444,7 +445,7 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
   if (disturbed.length > 0) refusals.push(leaveText(lang, disturbed));
   const upward = requests.length > 0 && (await to(care.superiors));
   const shown = !care.review && !upward && (await to(care.first));
-  const scale = parsed.flags.has("long") ? null : outOfScale(body, (await recentLookup).others);
+  const scale = parsed.flags.has("long") ? null : offScale(body, (await recentLookup).others, { chat }, env);
   if (scale !== null) refusals.push(L.partyTooLong(scale.chars, scale.usual));
   if (parsed.flags.has("check")) {
     const p = party(readState(env)), m = groupFor(readState(env), chat)!;
@@ -788,8 +789,8 @@ function watching(m: PartyMember, state: LarkState, L: PartyMessages): string {
   return h?.owner === m.owner && h.state === "offline" ? L.partyStateGone : L.partyStateOn;
 }
 export function memberLine(m: PartyMember, sends: number, L: PartyMessages, promises = 0, loop = false, state?: LarkState): string {
-  const hold = state === undefined ? undefined : party(state).holds?.[m.chat];
-  return [m.chat, m.title ?? "", "→ " + m.owner, state === undefined ? "" : watching(m, state, L), m.all === true ? L.partyAllMode : m.mentionOnly === true ? L.partyMentionOnly : "", m.words !== undefined ? "--words " + m.words.join(",") : "", hold !== undefined ? L.partyResultsTag(hold) : "",
+  const hold = state === undefined ? undefined : party(state).holds?.[m.chat], waits = state === undefined ? undefined : waitingIn(state, m.chat);
+  return [m.chat, m.title ?? "", "→ " + m.owner, state === undefined ? "" : watching(m, state, L), waits !== undefined ? L.partyWaiting(waits.count, clock(waits.until)) : "", m.direct === true ? L.partyDirectMode : m.all === true ? L.partyAllMode : m.mentionOnly === true ? L.partyMentionOnly : "", m.words !== undefined ? "--words " + m.words.join(",") : "", hold !== undefined ? L.partyResultsTag(hold) : "",
     m.bots !== undefined ? L.partyBotsTag(m.bots) : "", m.keep === true ? L.partyKeep : L.partyActive(new Date(m.active).toLocaleString()),
     m.trusted !== undefined ? L.partyTrustedTag + (promises > 0 ? "  " + L.partyPromisesTag(promises) : "")
       : loop ? L.partyLoopStopped : sendLimit(m) === Infinity ? "" : sends >= sendLimit(m) ? L.partyLoopPaused(sendLimit(m), hourlyGuard(m)) : L.partyLoop(sends, sendLimit(m))].filter((s) => s !== "").join("  ");

@@ -2,8 +2,9 @@
 //
 // The poller stays the one that decides whose a message is. What belongs to no session's matter it notes here for on-call, which
 // answers just that. Not begun within two minutes, or on-call was switched off since: a session gets it, as without on-call.
+import { goesOnFrom } from "./goes-on.ts";
 import { ONCALL, begins, moveThings, thingCame, thingUndone, thingsIn } from "./things.ts";
-import { handedTo, messageTime, moveWatches, noteOrphan, ownerIs, type PollDeps, type WakeState, type Watch } from "./wake.ts";
+import { claimOf, claimWatch, handedTo, messageTime, moveWatches, noteOrphan, ownerIs, routeChatMessage, type PollDeps, type WakeState, type Watch } from "./wake.ts";
 import type { ChatPlatform, Message } from "./platforms/types.ts";
 
 export interface Given {
@@ -17,6 +18,8 @@ export interface Given {
   done?: true;
   /** The session that gets it instead. */
   to?: string;
+  /** On-call read it in a group itself. No session gets it for want of an answer. */
+  group?: true;
 }
 const TAKE_MS = 2 * 60_000, LOOK_MS = 60_000, KEEP_MS = 24 * 3_600_000, KEEP = 50;
 
@@ -29,10 +32,14 @@ function put(state: WakeState, chat: string, x: Given, now: number): void {
   const rows = (state.oncall?.[chat] ?? []).filter((y) => y.id !== x.id && now - y.at < KEEP_MS);
   state.oncall = { ...state.oncall, [chat]: [...rows, x].slice(-KEEP) };
 }
+const rowOf = (m: Message, now: number): Given => {
+  const position = Number(m.message_position), time = messageTime(m);
+  return { id: String(m.message_id), at: now, ...(Number.isFinite(position) ? { position } : {}), ...(time !== null ? { time } : {}), ...(m.sender?.id !== undefined ? { from: { id: m.sender.id, name: m.sender.name ?? "" } } : {}) };
+};
 /** This message is for on-call. */
 export function giveOncall(state: WakeState, m: Message, chat: string, now: number): void {
-  const id = String(m.message_id), position = Number(m.message_position), time = messageTime(m);
-  put(state, chat, { id, at: now, ...(Number.isFinite(position) ? { position } : {}), ...(time !== null ? { time } : {}), ...(m.sender?.id !== undefined ? { from: { id: m.sender.id, name: m.sender.name ?? "" } } : {}) }, now);
+  const id = String(m.message_id);
+  put(state, chat, rowOf(m, now), now);
   if (!state.handled.includes(id)) state.handled.push(id);
   thingCame(state, id, chat, ONCALL, m.content ?? "", { begins: begins(m.content ?? "") }, now);
 }
@@ -59,6 +66,37 @@ export function giveBack(state: WakeState, chat: string, ids: readonly string[],
 export const follower = (state: WakeState, chat: string, now: number): Watch | undefined =>
   state.watches.filter((w) => w.chat === chat && w.owner !== ONCALL && w.expires > now).sort((a, b) => b.created - a.created)[0];
 
+// A group in which sessions only wait for answers. On-call reads it itself, and leaves out what is theirs by the same rules by which the
+// poller wakes them (docs/handoff.md, "Several matters in one chat"). What on-call takes it notes in the state both share.
+const isSession = (state: WakeState, chat: string, id: string | undefined): boolean => { const s = id === undefined ? undefined : state.senders?.[id]; return s !== undefined && s.chat === chat && s.owner !== ONCALL && s.got !== true; };
+const waiting = (state: WakeState, chat: string, now: number): Watch[] => state.watches.filter((w) => w.chat === chat && w.owner !== ONCALL && w.expires > now);
+/** The session's message that somebody goes on from without a quote, as a watch. The round of a group that a session follows finds that itself. */
+export function wentOn(state: WakeState, chat: string, m: Message, listed: readonly Message[], mine: (m: Message) => boolean, now: number): Watch | null {
+  if ((state as { party?: { members?: { chat: string }[] } }).party?.members?.some((x) => x.chat === chat)) return null;
+  const from = goesOnFrom(m, listed, mine, (id) => isSession(state, chat, id) && state.senders![id]!.over !== true, now);
+  return from === null ? null : claimWatch(state, { ...state.senders![from]!, id: from }, "user");
+}
+/** Is this message of somebody else a session's? */
+export function theirs(state: WakeState, chat: string, m: Message, listed: readonly Message[], mine: (m: Message) => boolean, now: number): boolean {
+  const id = String(m.message_id), row = state.oncall?.[chat]?.find((x) => x.id === id);
+  if (row !== undefined) return row.to !== undefined;
+  if (state.handled.includes(id) || state.inflight.includes(id)) return true;
+  const live = waiting(state, chat, now), claim = live.length > 0 ? claimOf(state, chat, [m.reply_to], now) : undefined;
+  return live.length > 0 && ((claim !== undefined && claim.owner !== ONCALL) || routeChatMessage(live, m) !== null || wentOn(state, chat, m, listed, mine, now) !== null);
+}
+/** Has a session to do with this group, or with one of these messages? */
+export const shared = (state: WakeState, chat: string, fresh: readonly Message[], now: number): boolean => waiting(state, chat, now).length > 0 ||
+  fresh.some((m) => isSession(state, chat, m.message_id) || (state.handled.includes(String(m.message_id)) && !state.oncall?.[chat]?.some((x) => x.id === m.message_id && x.to === undefined)));
+/** On-call begins to answer these. False: one of them is a session's by now. */
+export function takeThese(state: WakeState, chat: string, these: readonly Message[], listed: readonly Message[], mine: (m: Message) => boolean, now: number): boolean {
+  if (these.some((m) => theirs(state, chat, m, listed, mine, now))) return false;
+  for (const m of these) {
+    put(state, chat, { ...rowOf(m, now), taken: now, group: true }, now);
+    if (!state.handled.includes(String(m.message_id))) state.handled.push(String(m.message_id));
+  }
+  return true;
+}
+
 /** Once a round: what on-call left lying goes to a session. */
 export function givenRound(state: WakeState, now: number, answers: (chat: string) => boolean): void {
   for (const [chat, rows] of Object.entries(state.oncall ?? {})) {
@@ -67,7 +105,7 @@ export function givenRound(state: WakeState, now: number, answers: (chat: string
     state.oncall![chat] = kept;
     // Nobody waits there any more: on-call reads the chat as any other.
     if (!state.watches.some((w) => w.chat === chat)) continue;
-    const left = givenIn(state, chat).filter((x) => (x.taken === undefined ? now - x.at >= TAKE_MS : !answers(chat)));
+    const left = givenIn(state, chat).filter((x) => x.group !== true && (x.taken === undefined ? now - x.at >= TAKE_MS : !answers(chat)));
     if (left.length > 0) giveBack(state, chat, left.map((x) => x.id), follower(state, chat, now)?.owner, now);
   }
 }

@@ -86,6 +86,9 @@ func (a *app) duty() []*mygo.MenuItem {
 	if label, do := a.m.LeaveItem(); label != "" {
 		out = append(out, item(label, icons.Sun, func() { a.open(); do() }))
 	}
+	if label, do := a.m.WatchItem(a.open); label != "" {
+		out = append(out, item(label, icons.SquareTerminal, do))
+	}
 	return out
 }
 

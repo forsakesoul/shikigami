@@ -16,13 +16,15 @@ autoCleanupTempDirs();
 const CHAT = "oc_0123456789abcdef0123456789abcdef", ME = "ou_me", S = "claude-aaaa0001";
 const plan: Plan = { owner: ME, epoch: "one", allSince: 0, targets: {}, excluded: [] };
 const before = process.env.OCS_HOME;
-let desk: Desk, told: string[] = [];
+let desk: Desk, told: string[] = [], sent: string[][] = [];
 beforeEach(async () => {
   process.env.OCS_HOME = tempDir("unpause-ocs-");
   const api = new OncallApi(ME);
   api.identity = () => ME;
   desk = new Desk(api, tempDir("unpause-"));
   desk.activeService = true;
+  sent = [];
+  desk.exec = async (...command) => { sent.push(command); return ""; };
   desk.set("plan", plan);
   joinParty({ chat: CHAT, owner: S, cursor: 0, tenant: null, keep: true, title: "联调群" }, process.env);
   await perform(desk, { do: "pause" }, undefined);
@@ -56,6 +58,7 @@ test("nothing typed, typed before the pause, or long ago: it stays paused", asyn
 
 test("a group that the user switched off is not a session's to open, whatever was typed there", async () => {
   desk.shut({ chat: CHAT, name: "联调群", scope: "group", since: 0 });
+  expect(sent.map((c) => [c[1], c.at(-2)])).toEqual([["dm", S]]);
   expect(await unpause(desk, CHAT, "zh", { session: S, typed: since() + 1_000 }, tell, since() + 2_000)).toBeFalse();
   expect([why(), told]).toEqual(["paused", []]);
 });

@@ -223,8 +223,8 @@ test("several groups on one machine stay apart: own session, cursor, loop guard 
     if (down.has(chat)) return { code: 1, stdout: "", stderr: "network down" };
     return { code: 0, stdout: JSON.stringify({ ok: true, data: { messages: chats[chat] } }), stderr: "" };
   };
-  joinParty({ chat: A, owner: "claude-aaaa0001", cursor: 0, tenant: T1, title: "login bug" }, env);
-  joinParty({ chat: B, owner: "codex-bbbb0002", cursor: 0, tenant: T1, title: "pay bug" }, env);
+  joinParty({ chat: A, owner: "claude-aaaa0001", cursor: 0, tenant: T1, title: "login bug", direct: false }, env);
+  joinParty({ chat: B, owner: "codex-bbbb0002", cursor: 0, tenant: T1, title: "pay bug", direct: false }, env);
   const inA = (id: string, pos: number) => ({ ...say(id, pos, OWEN, "@leo A", at(LEO)), chat_id: A });
   const inB = (id: string, pos: number) => ({ ...say(id, pos, OWEN, "@leo B", at(LEO)), chat_id: B });
 

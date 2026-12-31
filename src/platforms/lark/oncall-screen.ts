@@ -6,8 +6,8 @@ import type { Trial } from "./oncall-trial.ts";
 import { clockAt, copy, reasons, type Locale } from "./oncall-view.ts";
 import { safe } from "./oncall-menu.ts";
 import { nameRexTab } from "../../rex.ts";
-import { readTabs, tabIcon } from "./tabs.ts";
-import { openHandovers, rememberSessions, sessionFor } from "./oncall-session.ts";
+import { readTabs, rexPath, tabIcon } from "./tabs.ts";
+import { learnSessions, openHandovers, rememberSessions, sessionFor } from "./oncall-session.ts";
 import { reopenable } from "./reopen.ts";
 import { fresh, LINES, ROWS, perform, shownItems, type Act, type By, type Panel, type Paused } from "./oncall-controls.ts";
 import type { Target as Chat } from "./oncall-policy.ts";
@@ -390,10 +390,26 @@ function section(s: Status, lang: Locale, links: Links, app?: Exclude<ChatApp, "
   return { lines, buttons };
 }
 
+/** Opens the sessions of chats that were handed over, where Rex is there to open them in. Beside the screen, which may be closed. */
+export function followSessions(desk: Desk, env: NodeJS.ProcessEnv = process.env): void {
+  rememberSessions(desk);
+  void (async () => {
+    while (!desk.stopping) {
+      const opens = rexPath(env) !== null;
+      if (desk.get("opens") !== opens) desk.set("opens", opens);
+      for (const d of [desk, ...desk.others]) {
+        if (opens) await openHandovers(d, exec).catch(() => {});
+        try { learnSessions(d); } catch { /* the next look */ }
+      }
+      await Bun.sleep(5_000);
+    }
+  })();
+}
+
 /** Redraw when something changed; only in a terminal, so a log file stays quiet. */
 export function showScreen(desk: Desk, env: NodeJS.ProcessEnv = process.env): void {
-  desk.set("block", env.REX_BLOCK || null); // where a status bar link leads
   if (!process.stdout.isTTY) return;
+  if (env.REX_BLOCK) desk.set("block", env.REX_BLOCK); // where a status bar link leads
   let before = "", looked = 0, notice = "", lang: Locale = "en";
   const panels = new Map<Desk, Panel | undefined>();
   const deskOf = (target: Target) => desk.others.find((d) => d.app === target.app && d.acct === (target.account ?? "")) ?? desk;
@@ -463,6 +479,5 @@ export function showScreen(desk: Desk, env: NodeJS.ProcessEnv = process.env): vo
     });
   }
   process.stdout.on("resize", () => { before = " "; paint(); });
-  rememberSessions(desk);
-  void (async () => { while (!desk.stopping) { await draw(); for (const d of [desk, ...desk.others]) await openHandovers(d, exec).catch(() => {}); await Bun.sleep(5_000); } })();
+  void (async () => { while (!desk.stopping) { await draw(); await Bun.sleep(5_000); } })();
 }

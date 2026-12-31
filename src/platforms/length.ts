@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ChatApp, Locale } from "../i18n.ts";
 import { isMarked, unmark } from "../mark.ts";
+import { lengthIn, shortest } from "../chat-voice.ts";
 import { habits } from "../reply-style.ts";
 import { platformDir } from "../wake.ts";
 import { readSent, textHash } from "./lark/sent-log.ts";
@@ -24,8 +25,15 @@ const words: Record<Locale, (chars: number, usual: number) => string> = {
 
 const size = (text: string) => [...text.replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim()].length;
 const floor = (text: string) => (/\p{Script=Han}/u.test(text) ? 60 : 160);
+/** Where the user's own length was learnt: nine in ten of theirs are shorter than `long`, and three times that is too much. */
+const most = (text: string, long: number) => Math.max(floor(text) / 3, 3 * long);
 /** Below this nobody has to look what is usual. */
-export const mayBeLong = (body: string): boolean => size(body) > floor(body);
+export const mayBeLong = (body: string, env: NodeJS.ProcessEnv = process.env): boolean => size(body) > Math.min(floor(body), most(body, shortest(env)));
+/** By what was learnt of this chat, else by what is written there. */
+export function offScale(body: string, others: readonly string[], to: { chat: string; person?: string | undefined }, env: NodeJS.ProcessEnv): { chars: number; usual: number } | null {
+  const own = lengthIn(to, env), chars = size(body);
+  return own === undefined ? outOfScale(body, others) : chars > most(body, own.long) ? { chars, usual: own.usual } : null;
+}
 /** Several times longer than what people write in this group (#47)? Needs a few messages to compare with. */
 export function outOfScale(body: string, others: readonly string[]): { chars: number; usual: number } | null {
   if (others.length < 5) return null;
@@ -55,7 +63,7 @@ export function usualTexts(messages: readonly Message[], me: readonly string[], 
 export function tooLong(x: { env: NodeJS.ProcessEnv; app: ChatApp; chat: string; /** As in the marks: "slack:U…". */ person?: string | undefined; text: string; lang: Locale; own: readonly string[]; others: readonly string[] }, now = Date.now()): string | undefined {
   const to = { chat: x.chat, person: x.person };
   try { if (isMarked(to, x.env)) return undefined; } catch { return undefined; }
-  const hit = outOfScale(x.text, x.own.length >= ENOUGH ? x.own : x.others);
+  const hit = offScale(x.text, x.own.length >= ENOUGH ? x.own : x.others, to, x.env);
   if (hit === null) return undefined;
   const all = noted(x.env, x.app, now), before = all[x.chat], print = textHash(x.text);
   // Known by its text for as long as the user may take to agree to it.

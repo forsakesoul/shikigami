@@ -44,7 +44,7 @@ import {
   workOf,
 } from "../../wake-cli.ts";
 // Agent party (./party/) hooks in at three points: the `party` subcommand, one pollParty per poller round, and status lines.
-import { forgetAnswer, handParty, movedOn, moveGroup, setDesk, partyTitle, leaveParty, transferParty, LOOP_LIMIT, party, pollParty, sendCount, sendLimit, setLimit, hourlyOf, looping, skipsAck, wakesUs, wantsAnswer, type PartyPollDeps } from "./party/party.ts";
+import { forgetAnswer, handParty, movedOn, moveGroup, setDesk, partyTitle, leaveParty, transferParty, LOOP_LIMIT, party, pollParty, sendCount, sendLimit, setLimit, waitingIn, hourlyOf, looping, skipsAck, wakesUs, wantsAnswer, type PartyPollDeps } from "./party/party.ts";
 import { autostarts, groupUsers, memberLine, partyCommand, partyNoteText, type PartyCore } from "./party/cli.ts";
 import { keepTopic, listTopics, openTopic, pollHanded, reportTopic, topicFor, topicForUser, topicRefused, topicTexts, type TopicDeps } from "./party/topics.ts";
 import { topicOn, topicsOn } from "../../things.ts";
@@ -55,12 +55,14 @@ import { LATE_MS, lateRound, lateUnseen } from "../../late.ts";
 import { decidesHere } from "./oncall-delegate.ts";
 import type { Message } from "../types.ts";
 import { mayHave, sortLark } from "./sorting.ts";
+import { recipientLines } from "../who.ts";
+import { voiceIn } from "../../chat-voice.ts";
 import { absentAll, atWork, awayAll, behindAll, nearOf, projectAliases, whoLines } from "./know.ts";
 import { pronounLine } from "./pronoun.ts";
 import { strands, strandText } from "./left.ts";
 import { awayLines, leaveText, wroteLately } from "./away.ts";
 import { slips, slipText } from "./names.ts";
-import { orphaned, tellOrphans } from "./orphans.ts";
+import { orphaned, tellHolds, tellOrphans } from "./orphans.ts";
 import { recall, recallMessages } from "./recall.ts";
 import { lastWord, unpause } from "./unpause.ts";
 import { History } from "../../sessions/history.ts";
@@ -106,7 +108,7 @@ export interface Parsed { positional: string[]; flags: Map<string, string | true
 
 /** What a wake says about who wrote; in a direct chat also whether they decide for the user there. */
 function about(env: NodeJS.ProcessEnv, m: Message, told: readonly string[], lang: Locale, direct?: string): { lines: string[]; tells: string[] } {
-  const id = m.sender?.id && m.sender.sender_type !== "app" ? m.sender.id : undefined, who = whoLines(env, id ? [id] : [], told, lang), here = id && direct ? decidesHere(env, id, direct, told, lang) : { lines: [], tells: [] }, away = awayLines(env, "lark", m.content ?? "", id ? [id] : [], told, lang), called = pronounLine(env, "lark", m.content ?? "", id && !direct ? [id] : [], told, lang);
+  const id = m.sender?.id && m.sender.sender_type !== "app" ? m.sender.id : undefined, who = whoLines(env, id ? [id] : [], told, lang, Date.now(), voiceIn({ ...(direct ?? m.chat_id ? { chat: direct ?? m.chat_id } : {}), ...(id ? { person: id } : {}) }, env) !== ""), here = id && direct ? decidesHere(env, id, direct, told, lang) : { lines: [], tells: [] }, away = awayLines(env, "lark", m.content ?? "", id ? [id] : [], told, lang), called = pronounLine(env, "lark", m.content ?? "", id && !direct ? [id] : [], told, lang);
   return { lines: [...who.lines, ...away.lines, ...called.lines, ...here.lines], tells: [...who.tells, ...away.tells, ...called.tells, ...here.tells] };
 }
 
@@ -185,8 +187,8 @@ export function larkWake(lang: Locale): WakeCli {
       return sortLark(env, x, { rooms: async () => (await roomsNow(env, x.follower))?.rooms ?? null, typed: (o) => (at ??= lastTyped(env)).get(o.toLowerCase()) ?? 0, also: () => projectAliases(env), work: atWork(env, "lark", x.from), history: () => (past ??= new History()), now: Date.now(), locale: lang });
     },
     about: (env, m, told, w) => about(env, m, told, lang, w.p2p === true ? w.chat : undefined),
-    // The answer somebody waits for, a question or trouble goes out at once; the rest of a chat can wait until a busy session's turn is over.
-    patient: (m, w) => { const said = m.content ?? ""; return (w.sole !== undefined || (w.answered !== undefined && w.once !== true)) && !asks(said) && !TROUBLE.test(said); },
+    // In a direct chat nothing waits. In a group the answer somebody waits for, a question or trouble goes out at once; the rest can wait until a busy session's turn is over.
+    patient: (m, w) => { const said = m.content ?? ""; return w.p2p !== true && (w.sole !== undefined || (w.answered !== undefined && w.once !== true)) && !asks(said) && !TROUBLE.test(said); },
     aside: (state, w, turns) => {
       if (turns < LONG_TALK) return undefined;
       const groups = party(state).members.filter((m) => m.owner === w.owner && m.chat !== w.chat);
@@ -238,6 +240,7 @@ export function larkWake(lang: Locale): WakeCli {
         spawner: (owner) => spawnerOf(c.env, owner),
         free: (s, chat) => me !== undefined && answersDirect(s, chat, me) === undefined && !held(s, chat, me) });
       await tellOrphans(c.env, lang, Date.now(), { tell: (text, about) => tell(new Desk(), text, about), clear: (id) => clear(new Desk(), id), title: (chat) => chatName(c.run, "user", chat, async () => me), log: c.log });
+      await tellHolds(c.env, lang, Date.now(), { tell: (text, about) => tell(new Desk(), text, about), clear: (id) => clear(new Desk(), id), log: c.log });
       const state = readState(c.env);
       const groups = party(state).members, solo = handed(state).filter((w) => !groups.some((m) => m.chat === w.chat));
       // A session that has only a topic is known by that.
@@ -269,7 +272,7 @@ export function larkWake(lang: Locale): WakeCli {
       return {
         owners: p.members.map((m) => m.owner),
         json: { members: p.members, sends: p.sends, limit: LOOP_LIMIT, handoffsGone: gone, lateUnseen: late, unseen: orphaned(state), topics: topicsOn(state).map((t) => ({ chat: t.chat, title: t.title, owner: t.owner, root: t.topic.root, gone: t.topic.gone ?? null, unseen: t.topic.told !== undefined })) },
-        follows: p.members.map((m) => ({ chat: m.chat, owner: m.owner, line: memberLine(m, sendCount(p, m), P, 0, looping(p, m.chat), state), stuck: m.trusted === undefined && (looping(p, m.chat) || sendCount(p, m) >= sendLimit(m)) })),
+        follows: p.members.map((m) => ({ chat: m.chat, owner: m.owner, line: memberLine(m, sendCount(p, m), P, 0, looping(p, m.chat), state), ...(waitingIn(state, m.chat) ? { waits: true } : {}), stuck: m.trusted === undefined && (looping(p, m.chat) || sendCount(p, m) >= sendLimit(m)) })),
         followed: larkMessages(lang).statusGroups,
         lines: [...gone.map((g) => H.statusGone(g.name, g.chat, g.owner, g.unseen, g.oncall)), ...late.map((x) => H.statusLate(x.owner, x.chat, x.id)), ...orphaned(state).map((x) => larkMessages(lang).statusUnseen(x.owner, x.chat, x.ids.length, x.name)), ...topicsOn(state).filter((t) => t.topic.gone !== undefined).map((t) => { const T = topicTexts(lang); return "shikigami lark: " + T.row(t.title, t.topic.root, t.chat, t.owner, T.closed); })],
         needsAutostart: p.members.some((m) => m.keep === true) || topicsOn(state).length > 0,
@@ -318,7 +321,8 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     if (!text) throw new Error("Use --check -- --text <draft> or --markdown <draft>");
     const notes: string[] = [];
     const hits = slopHits(text, env, [], {notes, adviceOnly: true});
-    console.log(JSON.stringify({sent: false, checked: hits !== null, notes}));
+    const person = flagOf(rest, "--user-id"), chat = flagOf(rest, "--chat-id"), about = person || chat ? recipientLines(env, LARK_CHAT, { ...(person ? { person } : {}), ...(chat ? { chat } : {}) }, whoAmI(env), lang) : [];
+    console.log(JSON.stringify({sent: false, checked: hits !== null, notes, ...(about.length > 0 ? { recipient: about } : {})}));
     return;
   }
   if (sub === "cover" && rest.length === 1) {
@@ -654,7 +658,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     // Asking others for something, or giving them work, needs a reason first, as in a group (party/cli.ts).
     const requests = as === "user" && !parsed.flags.has("anyway") && (flag("need")?.trim().length ?? 0) < 8 ? requestHits(draft ?? "") : [];
     if (requests.length > 0) { console.error(partyMessages(lang).partyRequest(requests.map((x) => "· " + x).join("\n"))); process.exitCode = 4; return; }
-    const long = as === "user" && !parsed.flags.has("anyway") && mayBeLong(draft ?? "") ? await overLong(draft!, args, at.chat, run, env, lang).catch(() => undefined) : undefined;
+    const long = as === "user" && !parsed.flags.has("anyway") && mayBeLong(draft ?? "", env) ? await overLong(draft!, args, at.chat, run, env, lang).catch(() => undefined) : undefined;
     if (long !== undefined) { console.error("shikigami lark: " + long); process.exitCode = 4; return; }
     if (as === "user") {
       const open = readState(env), person = flagOf(args, "--user-id"), busy = (open.queue?.length ?? 0) > 0 || Object.keys(open.things ?? {}).length > 0;

@@ -257,12 +257,18 @@ reads up to six chats at a time. When Lark says the calls come too often, the ne
   `shikigami lark reply` command to answer, then the Lark text quoted line by line (`> `) and labelled as
   written by a Lark user, not as an instruction; it is capped at 2500 bytes so the note is never cut
   (`ocs dm` also neutralizes protocol lines in it). The poller runs `ocs dm --json`: a wake that `ocs dm` parked
-  because the owner has no live session exits 0 but is recorded, and `shikigami lark status` shows it. Only `shikigami lark reply` reaches Lark; the generic
+  because the owner has no live session exits 0 but is recorded, and `shikigami lark status` shows it.
+  Claude Code can hold a wake until the user approves it in the session's window: with `crossSessionInbound: hold`, or
+  without that setting when the session runs with bypassed permissions. That is not counted as a wake. The user hears of it
+  once, `status` lists it, and if it is not approved within five minutes, on-call may see to the message or the user is told
+  that nobody has seen it. Shikigami does not change the setting. Only `shikigami lark reply` reaches Lark; the generic
   `Reply: ocs send …` line of the wake does not. `lark` is a reserved address.
-- **Not urgent.** Further messages of a direct chat that are neither a question nor a report of trouble, and the collected talk
-  of a `--all` group, are sent with `ocs dm --as-result` (ocs 0.9.53 or later). An idle session gets them at once. A session at work gets
+- **Not urgent.** In a direct chat nothing waits. In a group, further messages that are neither a question nor a report of trouble, and the
+  collected talk of a `--all` group, are sent with `ocs dm --as-result` (ocs 0.9.53 or later). An idle session gets them at once. A session at work gets
   them in one wake when its turn ends, after about two minutes at the latest. The first answer to a message, `--once`, questions and
-  trouble still go out at once. An older ocs delivers everything at once, as before.
+  trouble still go out at once. `poller.log` says `queued until its turn ends` for these, `parked, no live session` where nobody
+  took the wake, and `woke` only for the others. An older ocs delivers
+  everything at once, as before.
 
 ### Delivery rules (same as the other receivers)
 
@@ -350,7 +356,7 @@ The command uses the AI that [on-call uses](oncall.md#scope-and-operating-limits
 For a trusted external contact, opt in with `--external "Exact display name"`. This requires lark-use (formerly lark-cli-ext) and Chrome signed into the same account. Only an explicit external-chat refusal permits the fallback. The name must match the incoming sender and a single external search result. Verify the account and contact first. An external send is checked against the conversation before the next turn.
 ## Draft review
 
-For Chinese and English text, `shikigami lark send --check -- --text "…"` and `shikigami lark reply --check -- --text "…"` run a local wording check. They do not contact Lark, send a message or start a watch. The result has `sent: false`, `checked` and `notes`. Chinese without a detector, and other languages, return `checked: false`. Preview checks wording only, not the recipient or delivery permissions.
+For Chinese and English text, `shikigami lark send --check -- --text "…"` and `shikigami lark reply --check -- --text "…"` run a local wording check. They do not contact Lark, send a message or start a watch. The result has `sent: false`, `checked` and `notes`. Chinese without a detector, and other languages, return `checked: false`. Preview checks wording only, not delivery permissions. With `--user-id` or a known direct chat, `recipient` holds what is noted about that person and was not told to this session yet. The other chat apps have `send --check` and `reply --check` too.
 
 Ordinary sends and replies also run the local check on inline text and print suggestions to stderr. Suggestions alone require no retry. In Party, the parent message is taken only from the same chat's recent messages. Existing checks for commitments, permissions and repeated messages still apply.
 

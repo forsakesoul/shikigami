@@ -309,8 +309,10 @@ func (m *Model) laid(first time.Time, n int, x desk.Agenda) (timed []piece, whol
 
 func hourOf(t time.Time) float32 { return float32(t.Hour()) + float32(t.Minute())/60 }
 
-// daysTo counts days of the calendar; one can have 23 or 25 hours.
-func daysTo(from, to time.Time) int { return int((to.Sub(from).Hours()+48*365*24)/24+.5) - 48*365 }
+// daysTo counts days of the calendar, at whatever hour; one can have 23 or 25 hours.
+func daysTo(from, to time.Time) int {
+	return int((midnightOf(to).Sub(midnightOf(from)).Hours()+48*365*24)/24+.5) - 48*365
+}
 
 // abreastOf gives those at the same time a place each. With most, those that
 // have none are kept together.
@@ -519,14 +521,23 @@ func (m *Model) agendaCard() {
 			if len(timed)+len(whole) == 0 && m.snap.Get().Follow != nil {
 				ui.Text(m.T.Follow.Hint).Style(small, s.Padding(0, 4))
 			}
-			for _, why := range append([]string{t.Because(x.Why)}, t.Missing(x.Unread)...) {
-				if why == "" {
-					continue
+			tell := func(text, why string) {
+				if text == "" {
+					return
 				}
-				ui.Row().Style(s.Gap(8), s.Padding(0, 4)).Children(func() {
-					ui.Icon(icons.Unplug).Style(s.Width(14), s.Height(14), s.TextColor(amber), s.NoShrink(true), s.Margin(2, 0, 0, 0))
-					ui.Text(why).Style(small, s.Grow(1), s.MinWidth(0))
+				ui.Row().Style(s.Gap(8), s.Padding(0, 4), s.Align(s.Center)).Children(func() {
+					ui.Icon(icons.Unplug).Style(s.Width(14), s.Height(14), s.TextColor(amber), s.NoShrink(true))
+					ui.Text(text).Style(small, s.Grow(1), s.MinWidth(0))
+					m.larkButton(why, readCalendar, func() { m.readAgenda(nil) })
 				})
+			}
+			tell(t.Because(x.Why), x.Why)
+			// The user's own can be read, and only when others are busy cannot.
+			if x.Why == "" && slices.ContainsFunc(x.People, func(p desk.Beside) bool { return p.Why == "scope" }) {
+				tell(t.Unseen["scope"], "scope")
+			}
+			for _, text := range t.Missing(x.Unread) {
+				tell(text, "")
 			}
 			m.hoursOf(first, n, x, timed, whole)
 			return true

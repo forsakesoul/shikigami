@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { isAck } from "../../src/platforms/lark/party/acks.ts";
+import { isAck } from "../../src/platforms/acks.ts";
 import { joinParty, party, pollParty, setAcks, skipsAck, toAll } from "../../src/platforms/lark/party/party.ts";
 import { partyNoteText } from "../../src/platforms/lark/party/cli.ts";
 import { LARK_CHAT, type LarkMessage } from "../../src/platforms/lark/chat.ts";

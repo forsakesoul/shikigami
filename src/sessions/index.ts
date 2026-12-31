@@ -10,7 +10,7 @@ import { selfCommand } from "../idle.ts";
 import { spawnDetached } from "../detach.ts";
 import { exec, jump, type Exec } from "../platforms/lark/oncall-jump.ts";
 import { inRex, once, startOf, type Start } from "../platforms/lark/reopen.ts";
-import { MARK, readTabs, rexApp, UNNAMED } from "../platforms/lark/tabs.ts";
+import { MARK, readTabs, rexPath, UNNAMED } from "../platforms/lark/tabs.ts";
 import { sessionAddress } from "./address.ts";
 import { asksFirst, History, projectOf, roots, type Agent, type Past, type Roots } from "./history.ts";
 import { enter, forgetPut, listening, type Put } from "./put-state.ts";
@@ -41,10 +41,9 @@ export interface Deps {
   windows?: { processes: () => Proc[] | null; alive: (pid: number) => boolean; tab: (file: string, text: string) => string | null; /** This program, as it is started. */ self: string[] };
 }
 
-const rexPath = (env: NodeJS.ProcessEnv) => Bun.which("rex", { PATH: env.PATH ?? "" }) ?? rexApp(env);
 export const systemDeps = (env: NodeJS.ProcessEnv = process.env): Deps => ({
   env, roots: roots(env), now: Date.now, start: (pid) => startOf(pid), kill: (pid) => process.kill(pid, "SIGTERM"), sleep: Bun.sleep, mac: process.platform === "darwin",
-  run: (command, ...args) => exec(command === "rex" ? rexPath(env) ?? "rex" : command!, ...args),
+  run: exec,
   orca: orcaCli,
   look: (...command) => { try { const p = Bun.spawnSync(command, { stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 10_000, maxBuffer: 64 << 20 }); return p.signalCode ? null : p.stdout.toString(); } catch { return null; } },
   has: (program) => (program === "rex" ? rexPath(env) : Bun.which(program, { PATH: env.PATH ?? "" })) !== null,
@@ -350,9 +349,17 @@ export class Sessions {
     return where;
   }
 
+  /** Whether Rex runs. One that is too slow or fails once still does (#657): without an answer its server is looked for. */
+  private async inRexNow(): Promise<boolean> {
+    if (!this.deps.has("rex")) return false;
+    if ((await this.deps.run("rex", "ls", "--autostart=false")) !== null) return true;
+    const mine = this.deps.look("/bin/ps", "-xww", "-o", "command=");
+    return mine === null || /(?:^|\/)rex server run(?:\s|$)/m.test(mine);
+  }
+
   /** The terminal of the Mac that the user's sessions run in. Undefined while Rex runs, which comes first, and on other systems. */
   async place(): Promise<string | undefined> {
-    if (!this.deps.mac || (this.deps.has("rex") && (await this.deps.run("rex", "ls", "--autostart=false")) !== null)) return undefined;
+    if (!this.deps.mac || (await this.inRexNow())) return undefined;
     try {
       const live = running(this.deps);
       this.history.glance();

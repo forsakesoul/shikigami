@@ -37,7 +37,9 @@ const deskOf = (owner: string) => {
   const api = new OncallApi(owner);
   api.identity = () => owner;
   api.get = async () => { throw Error("offline"); }; // never the real account
-  return new Desk(api, tempDir("oncall-app-"));
+  const desk = new Desk(api, tempDir("oncall-app-"));
+  desk.exec = async () => ""; // its sessions are told, never real ones
+  return desk;
 };
 beforeEach(() => {
   process.env.OCS_HOME = tempDir("oncall-app-ocs-");
@@ -916,6 +918,83 @@ test("how freely a chat is answered: a level the user picks, with its own number
   await act("level", { id: "oc_ride", app: "lark", text: "casual" });
   expect(chat("oc_ride")).toMatchObject({ level: "casual", levels: ["careful", "normal", "casual"], limit: { most: 20 } });
 });
+
+test("how the user writes in one chat: set by them, taken back, and nothing lost by a text that does not fit", async () => {
+  expect((s.state() as any).usual).toBeString();
+  expect(chat("oc_lin")).toMatchObject({ wish: "" });
+  await act("ch-voice", { id: "oc_lin", app: "lark", text: "很短" });
+  await act("ch-voice", { id: "oc_lin", app: "lark", text: "更短" });
+  await act("ch-wish", { id: "oc_lin", app: "lark", text: "别聊价格" });
+  expect(chat("oc_lin")).toMatchObject({ voice: { text: "更短", before: "很短" }, wish: "别聊价格" });
+  expect(desk.get<string>("note:oc_lin")).toBe("别聊价格");
+  for (const [verb, text] of [["ch-voice", "字".repeat(201)], ["ch-wish", "x".repeat(501)], ["ch-voice", undefined]] as const) expect(await act(verb, { id: "oc_lin", app: "lark", text })).toMatchObject({ error: "unknown" });
+  expect(chat("oc_lin")).toMatchObject({ voice: { text: "更短" }, wish: "别聊价格" });
+  // One that a session follows has no note, but a way of writing.
+  expect(await act("ch-wish", { id: "oc_g", app: "lark", text: "x" })).toMatchObject({ error: "gone" });
+  await act("ch-voice", { id: "oc_g", app: "lark", text: "short" });
+  expect(chat("oc_g")).toMatchObject({ voice: { text: "short" } });
+  expect(chat("oc_g")).not.toHaveProperty("wish");
+  expect(await act("ch-voice", { id: "oc_nobody", app: "lark", text: "x" })).toMatchObject({ error: "gone" });
+  await act("ch-voice", { id: "oc_lin", app: "lark", text: "" });
+  await act("ch-wish", { id: "oc_lin", app: "lark", text: "" });
+  expect(chat("oc_lin")).toMatchObject({ voice: { text: "", before: "更短" }, wish: "" });
+});
+
+test("learning from a chat: for one that is covered and without the mark, and a stop leaves nothing", async () => {
+  const waits = Promise.withResolvers<never>();
+  desk.style = () => ({ self: "ou_me", isChat: () => true, kind: async () => "direct", direct: async () => ({ chats: [], more: false }), read: () => waits.promise });
+  expect(await act("ch-learn", { id: "oc_nobody", app: "lark" })).toMatchObject({ error: "gone" });
+  setMark("chats", ["oc_lin"], true, process.env);
+  expect(await act("ch-learn", { id: "oc_lin", app: "lark" })).toMatchObject({ error: "unknown" });
+  setMark("chats", ["oc_lin"], null, process.env);
+  await act("ch-learn", { id: "oc_lin", app: "lark" });
+  expect(chat("oc_lin")).toMatchObject({ learn: { state: "reading" } });
+  for (const text of ["use", "drop x", "nonsense"]) expect(await act("ch-learn", { id: "oc_lin", app: "lark", text })).toMatchObject({ error: "gone" });
+  await act("ch-learn", { id: "oc_lin", app: "lark", text: "stop" });
+  expect(chat("oc_lin")).not.toHaveProperty("learn");
+});
+
+test("what was read for learning is shown only where it was pressed for; elsewhere, that it goes on and where to look", async () => {
+  const phone = new AppSession(desk, deps), at = now - 86_400_000 * 20, WORDS = /圈几点|七点|收到了呢|很短/;
+  const line = (i: number, mine: boolean) => ({ message_id: (mine ? "a" : "q") + i, content: mine ? "七点" + "甲乙丙丁戊己"[i % 6] + "子丑寅卯辰巳午"[i % 7] : "第" + "一二三四五六七"[i % 7] + "圈几点" + "啊哦呀呢吧"[i % 5] + "?", msg_type: "text", sender: { id: mine ? "ou_me" : "ou_lin" }, create_time: String(at + i * 3_600_000 + (mine ? 60_000 : 0)) });
+  desk.style = () => ({ self: "ou_me", recorded: false, isChat: () => true, kind: async () => "direct", direct: async () => ({ chats: [], more: false }), read: async () => ({ messages: Array.from({ length: 40 }, (_, i) => [line(i, false), line(i, true)]).flat() as never, complete: true }) });
+  const runs = new Map<string, string>();
+  desk.agent = ((what: string, ...rest: string[]) => {
+    if (what === "result") return { id: rest[0], state: "ended", code: 0, residual: false, reply: runs.get(rest[0]!)!.startsWith("Describe") ? '{"rules":"很短","examples":[1,2]}' : '{"replies":["收到了呢","收到了呢","收到了呢"]}' };
+    const id = rest[rest.indexOf("--run-id") + 1]!;
+    runs.set(id, rest.at(-1)!);
+    return { id };
+  }) as never;
+  const hello = (x: AppSession, more: object) => x.handle(JSON.stringify({ id: 1, do: "hello", protocol: PROTOCOL, ...more }));
+  await hello(s, { people: true }); await hello(phone, {});
+  const learn = (x: AppSession) => (x.state() as { chats: { id: string; learn?: object }[] }).chats.find((c) => c.id === "oc_lin")?.learn as { state: string; on?: string } | undefined;
+  const press = (x: AppSession, text = "") => x.handle(JSON.stringify({ id: 1, do: "act", act: { do: "ch-learn", id: "oc_lin", app: "lark", text } }));
+  const ready = async (x: AppSession) => { while (learn(x)?.state !== "ready") await Bun.sleep(20); };
+  for (const [here, there, on] of [[s, phone, "mac"], [phone, s, "phone"]] as const) {
+    await press(here);
+    expect(learn(there)).toEqual({ state: "writing", on });
+    await ready(here);
+    expect(learn(here)).toMatchObject({ n: 40, tries: [{ then: "收到了呢" }, {}, {}] });
+    expect(learn(there)).toEqual({ state: "ready", on });
+    expect(JSON.stringify(there.state())).not.toMatch(WORDS);
+    expect(JSON.stringify(desk.get("learning"))).not.toMatch(WORDS);
+    expect(await press(there, "use")).toMatchObject({ error: "gone" });
+    await press(here, "stop");
+    expect([learn(here), learn(there)]).toEqual([undefined, undefined]);
+  }
+  // Kept, the examples stay on the Mac too: a phone is told how many there are.
+  const voice = (x: AppSession) => (x.state() as { chats: { id: string; voice?: object }[] }).chats.find((c) => c.id === "oc_lin")!.voice;
+  await press(s); await ready(s); await press(s, "use");
+  expect(voice(s)).toMatchObject({ text: expect.stringContaining(" → 七点"), learnt: 40 });
+  expect(voice(phone)).toMatchObject({ text: "很短", hidden: 5, learnt: 40 });
+  await act("ch-voice", { id: "oc_lin", app: "lark", text: "更短" });
+  expect(voice(s)).toMatchObject({ before: expect.stringContaining(" → 七点") });
+  expect(voice(phone)).toMatchObject({ text: "更短", before: "" });
+  expect(JSON.stringify(phone.state())).not.toMatch(/圈几点|七点/);
+  // A window that was closed in the middle is no more.
+  desk.set("learning", { id: "x", pid: 2 ** 30, chat: "oc_lin", ready: true, on: "mac" });
+  expect(learn(phone)).toBeUndefined();
+}, 30_000);
 
 test("sessions go by their title and say what they do, for the window on this Mac and never for a phone", async () => {
   deps.doing = (id) => (id === "claude-a" ? { id: "a", title: "八月对账", dir: "/work/ledger", text: "差三笔，等补单", from: "summary", at: now - 7_200_000, last: now, stale: true } : undefined);

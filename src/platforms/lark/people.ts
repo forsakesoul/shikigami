@@ -30,10 +30,10 @@ export const social = (app: AppName): boolean => ["douyin", "xiaohongshu", "weib
 /** Where an account belongs: where the user moved it, else by its platform. A social account goes with the others of that
  *  person, with work before private life, so that nothing of a colleague gets into private chats. Alone, one on Douyin is a
  *  fan's: they are known from their comments. */
-export function circleOf(desk: Store, k: string, all?: readonly Person[]): Circle {
-  const moved = Object.fromEntries(Object.entries(desk.get<Record<string, Circle | "none"> | null>("circles") ?? {}).map(([who, c]) => [who, c === "none" ? "life" as const : c])), own = moved[k] ?? HOME[appOf(k)];
-  if (moved[k] || !social(appOf(k))) return own;
-  const rest = (personOf(all ?? persons(desk.db), k)?.accounts ?? []).filter((a) => !social(a.app)).map((a) => moved[a.key] ?? HOME[a.app]);
+export function circleOf(desk: Store, k: string, all?: readonly Person[], circles: Record<string, Circle | "none"> = desk.get<Record<string, Circle | "none"> | null>("circles") ?? {}): Circle {
+  const moved = (who: string): Circle | undefined => (circles[who] === "none" ? "life" : circles[who] as Circle | undefined), own = moved(k) ?? HOME[appOf(k)];
+  if (moved(k) || !social(appOf(k))) return own;
+  const rest = (personOf(all ?? persons(desk.db), k)?.accounts ?? []).filter((a) => !social(a.app)).map((a) => moved(a.key) ?? HOME[a.app]);
   return rest.includes("work") ? "work" : rest.includes("life") ? "life" : own;
 }
 /** none: the user took them out of private life again. Nobody at work gets to know more for it. */
@@ -106,6 +106,8 @@ const SIZE: Record<ApartWhat, number> = { relation: 24, city: 20, met: 40, about
 /** Health, money, papers and addresses are nobody's business here. */
 const PRIVATE = /病|药|医院|住院|手术|抑郁|怀孕|离婚|工资|收入|欠|贷款|身份证|住址|小区|号楼|[路街巷弄道]\s*\d|\d+\s*(?:号|弄|室)|入院|手術|妊娠|離婚|うつ|給料|給与|年収|借金|住所|丁目|番地|マンション|アパート|マイナンバー|パスポート|salario|sueldo|ingresos|enferm[oea]|embaraz|divorci|pasaporte|domicilio|(?<!\p{L})calle \p{L}|salary|income|illness|hospital|pregnan|divorce|passport|street \d|\d+ .*(?:street|road|avenue)/iu;
 export const apart = (db: Database): ApartNote[] => (db.query("select v from local where k glob 'apart:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as ApartNote).filter((n) => n.text !== "");
+/** What the user cleared: no reading brings it back. */
+export const clearedIn = (db: Database): Set<string> => new Set((db.query("select k,v from local where k glob 'apart:*' and v!='null'").all() as { k: string; v: string }[]).filter((r) => (JSON.parse(r.v) as ApartNote).text === "").map((r) => r.k));
 export function setApart(desk: Store, k: string, name: string, what: ApartWhat, value: string, now = Date.now(), by?: "read", more?: Pick<Relation, "kind" | "why">): void {
   if (appOf(k) === "lark") throw Error("Work is noted with know set");
   const text = clean(value), at = "apart:" + k + "|" + what;

@@ -66,7 +66,9 @@ shikigami lark send -- --chat-id oc_example --text "Which week does the timetabl
 
 In a Lark group, a matter can have a topic and a session of its own: see [One topic, one session](party.md#one-topic-one-session).
 
-In groups, quotes, `pass` and `list` work the same way. Several people talk there at once, so a message without a quote is never taken for the answer to the only open question, and nothing waits its turn.
+In groups, quotes, `pass` and `list` work the same way, and nothing waits its turn. Several people talk there at once, so of the messages without a quote only one is taken for the answer to a session: when it mentioned or quoted somebody, what that person writes within ten minutes, as long as nobody else has joined in.
+
+**On-call goes on in a group in which a session only sent something.** The session gets the answers to that: a quote, a reply in the topic, or what the person it asked writes next. On-call answers the rest. Before it does, it is shown the session's matter; what is about that goes to the session, and on-call answers only the other messages. Each message has one owner, so the two never answer the same one. On-call stays out of a group that a session follows or has as a whole, or watches with `--wide`. WeChat gives no quotes, so there on-call always tells by what a message is about. In Slack channels this has always gone by thread.
 
 The host ends it with `shikigami lark unwatch oc_example`. A chat where nobody writes for seven days is free again. You can write there yourself at any time.
 

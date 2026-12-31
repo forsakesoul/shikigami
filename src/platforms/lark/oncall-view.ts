@@ -20,6 +20,8 @@ type Route = {
   watch: boolean;
   /** The session that wrote there and waits, or that the chat was handed to. */
   by?: string;
+  /** A group in which sessions only wait for answers to what they wrote: on-call answers the rest. */
+  beside?: boolean;
 };
 export function routes(
   wake: WakeState & {
@@ -64,6 +66,7 @@ export function routes(
       watch: false,
     };
     route.watch = true;
+    if (!route.party) route.beside = route.beside !== false && w.p2p === false && !w.chatWide && w.sole === undefined;
     // The one it was handed to, else whoever wrote there last.
     const sole = handedTo(wake, w.chat, now), last = Math.max(...wake.watches.filter((x) => x.chat === w.chat && x.expires > now).map((x) => x.created));
     if (sole ? w.sole !== undefined : route.by === undefined || w.created === last) route.by = sole?.owner ?? w.owner;

@@ -457,6 +457,45 @@ func (d *Service) apply(a desk.Action) error {
 		if !c.Followed {
 			c.Limit = &desk.Limit{Most: map[bool]int{true: 20, false: 10}[to == desk.Casual]}
 		}
+	case desk.SetVoice, desk.SetWish:
+		c := d.chat(a.ID)
+		if c == nil || a.Do == desk.SetWish && c.Wish == nil {
+			return errGone
+		}
+		if a.Do == desk.SetWish {
+			c.Wish = &a.Text
+			break
+		}
+		to := desk.ChatVoice{Text: a.Text, At: time.Now()}
+		if c.Voice != nil {
+			to.Before = c.Voice.Text
+		}
+		c.Voice = &to
+	case desk.OpenUsual:
+	case desk.LearnVoice:
+		c := d.chat(a.ID)
+		if c == nil {
+			return errGone
+		}
+		drop, dropped := strings.CutPrefix(a.Text, "drop ")
+		switch l := c.Learn; {
+		case a.Text == "stop":
+			c.Learn = nil
+		case a.Text == "" || a.Text == "again":
+			c.Learn = learnt(d.lang)
+		case l == nil:
+			return errGone
+		case dropped:
+			next := *l
+			next.Examples = slices.DeleteFunc(slices.Clone(l.Examples), func(e string) bool { return e == drop })
+			c.Learn = &next
+		case a.Text == "use":
+			to := desk.ChatVoice{Text: strings.Join(append([]string{learntRules[d.lang]}, l.Examples...), "\n"), At: time.Now(), Learnt: l.N}
+			if c.Voice != nil {
+				to.Before = c.Voice.Text
+			}
+			c.Voice, c.Learn = &to, nil
+		}
 	case desk.ChatLimit:
 		c := d.chat(a.ID)
 		if c == nil || c.Limit == nil {
@@ -516,6 +555,9 @@ func (d *Service) apply(a desk.Action) error {
 		}
 	case desk.ConfirmFolder:
 		s.Folder = ""
+	case desk.ShowOnCall:
+	case desk.MoveAgain:
+		s.Held = time.Time{}
 	case desk.WeChatSeen:
 		s.WeChatNews = false
 	case desk.LateSeen:

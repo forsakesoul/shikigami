@@ -89,7 +89,8 @@ export class OncallApi {
       await this.run([...args, "--as", "user", "--format", "json"]),
     );
     if (!res.ok)
-      throw Error(args[1] + " failed " + (res.error.code ?? res.error.type));
+      // Its type is "authorization" where only a permission is missing: that must not read as signed out.
+      throw Error(args[1] + " failed " + (res.error.code ?? (/scope/i.test(res.error.subtype) ? res.error.subtype : res.error.type)));
     // Read without the mark, so that nothing takes it for the user's words.
     if (Array.isArray(res.data.messages)) return { ...res.data, messages: unmarked(res.data.messages as LarkMessage[], this.owner) };
     return res.data;

@@ -98,6 +98,31 @@ test("private life is whom the user put there, and family and friends by the cha
   expect(unsorted("陆小满")).toBe(true);
   expect(() => people.move(["wechat:a", "ou_gu"], "life")).toThrow();
 });
+test("whom the user talks with is in private life, without a word on what they are; not who is there for work or a trade, nor strangers", () => {
+  const talked = (k: string, name: string, ...days: number[]) => metDirect(desk, { who: k, name, last: now - days[0]! * DAY, days: days.map(day) }, k), where = (name: string) => { const p = one(name)!; return p.sides[0]!.unsorted ? (p.could ? "could" : "unsorted") : p.sides[0]!.circle; };
+  talked("wechat:a", "白鹭", 1, 9);
+  talked("whatsapp:b", "江野", 1, 2);
+  talked("telegram:3", "陆小满", 4, 40);
+  talked("wechat:d", "贺知舟", 1); // one day: a courier, or somebody who asked once
+  talked("discord:5", "沈青", 1, 2);
+  inGroup("telegram:6", "林秋", day(1), day(2), day(3), day(4)); // a stranger in a group
+  expect(["白鹭", "江野", "陆小满", "贺知舟", "林秋"].map(where)).toEqual(["life", "life", "life", "could", "unsorted"]);
+  expect(where("沈青")).toBe("unsorted");
+  expect(one("白鹭")!.sides[0]!.parts.some((p) => p.what === "relation")).toBe(false);
+  for (const [i, kind] of (["colleague", "former", "client", "service", "online"] as const).entries()) {
+    talked("wechat:k" + i, "编造" + i, 1, 2, 3);
+    setApart(desk, "wechat:k" + i, "编造" + i, "relation", kind, now, "read", { kind, why: { days: [day(1)], signs: ["daily"] } });
+    expect([kind, where("编造" + i)]).toEqual([kind, "unsorted"]);
+  }
+  talked("wechat:1234@openim", "企业号", 1, 2, 3);
+  expect(where("企业号")).toBe("unsorted");
+  // The user's word is stronger, both ways.
+  people.move(["wechat:a"], "none");
+  people.move(["wechat:k3"], "life");
+  expect([where("白鹭"), where("编造3")]).toEqual(["unsorted", "life"]);
+  // For sessions nothing is different.
+  expect([circleOf(desk, "wechat:a"), circleOf(desk, "wechat:d"), circleOf(desk, "telegram:3")]).toEqual(["life", "life", "life"]);
+});
 test("whoever is not sorted stays as private as before", () => {
   metDirect(desk, { who: "wechat:a", name: "白鹭", last: now }, "wechat:a");
   expect(one("白鹭")!.sides[0]).toMatchObject({ circle: "life", unsorted: true });

@@ -1,5 +1,16 @@
 # Shikigami for Mac
 
+## 0.37.0
+
+- **On-call runs in the background** instead of in a tab of Rex that comes back when you close it. It moves by itself once no reply is being written. To look at it, choose **Watch on-call** in the menus. If macOS waits for your permission, on-call goes on as before and the Overview says what to allow.
+- **How you write in one chat.** Under "…" beside a chat you see what an AI goes by there, and can change it or have it learnt from that chat. The result stands beside what you really answered, and nothing is kept until you press "That's me, use it".
+- **Direct chats reach a session at once,** also without a quote.
+- **Dates names a missing permission.** Where the Lark login may not read calendars, a button asks for just that.
+- **The graph of people keeps up.** Everybody stays where they are when somebody writes or is added; with 180 people one new message took 0.4 seconds to draw and now takes under a millisecond.
+- **Private life has more people:** whom you talk with alone in WeChat, WhatsApp or Telegram and wrote to on two days or more, unless they are known from work or a trade. While it is empty, one press puts in everybody you have talked with.
+- **Dates marks today, also after noon.** From 12:00 on, the week showed tomorrow as today.
+- Needs shikigami 0.93.0.
+
 ## 0.36.0
 
 - **Chats shows who answers.** Sessions are on the left, chats on the right, and each row says what became of the last message: answered, not answered and why, or that it needs you. Press it for the steps, press twice to open the chat. Drag a chat to another session, and undo it.

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CliResult, CliRun } from "./platforms/types.ts";
 
-type Start = (bin: string, args: readonly string[], env: NodeJS.ProcessEnv, out: string, err: string) => { pid: number; ended: () => number | undefined };
+type Start = (bin: string, args: readonly string[], env: NodeJS.ProcessEnv, out: string, err: string, /** It goes on when this process ends, and adds to its files. */ apart?: boolean) => { pid: number; ended: () => number | undefined };
 
 /** posix_spawn with the responsibility given up, as terminals do for what runs in them. Null where macOS does not offer it. */
 export async function starter(): Promise<Start | null> {
@@ -27,8 +27,8 @@ export async function starter(): Promise<Start | null> {
     const text = (s: string) => Buffer.from(s + "\0");
     /** A list of strings for C. The strings are kept with it, so that they are not collected before the call. */
     const list = (items: readonly string[]) => { const kept = items.map(text); return { at: new BigUint64Array([...kept.map((b) => BigInt(ptr(b))), 0n]), kept }; };
-    const O_RDONLY = 0, O_WRONLY = 1, CLOEXEC_DEFAULT = 0x4000, NO_HANG = 1;
-    return (bin, args, env, out, err) => {
+    const O_RDONLY = 0, O_WRONLY = 1, CLOEXEC_DEFAULT = 0x4000, NO_HANG = 1, APPEND = 8, OWN_SESSION = 0x400;
+    return (bin, args, env, out, err, apart = false) => {
       const attr = new BigUint64Array(1), files = new BigUint64Array(1), pid = new Int32Array(1), status = new Int32Array(1);
       const path = text(bin), argv = list([bin, ...args]), envp = list(Object.entries(env).flatMap(([k, v]) => (v === undefined ? [] : [k + "=" + v])));
       const names = [text("/dev/null"), text(out), text(err)];
@@ -36,9 +36,9 @@ export async function starter(): Promise<Start | null> {
       must(c.posix_spawnattr_init(ptr(attr)));
       must(c.posix_spawn_file_actions_init(ptr(files)));
       try {
-        must(c.posix_spawnattr_setflags(ptr(attr), CLOEXEC_DEFAULT));
+        must(c.posix_spawnattr_setflags(ptr(attr), CLOEXEC_DEFAULT | (apart ? OWN_SESSION : 0)));
         must(c.responsibility_spawnattrs_setdisclaim(ptr(attr), 1));
-        names.forEach((name, fd) => must(c.posix_spawn_file_actions_addopen(ptr(files), fd, ptr(name), fd === 0 ? O_RDONLY : O_WRONLY, 0)));
+        names.forEach((name, fd) => must(c.posix_spawn_file_actions_addopen(ptr(files), fd, ptr(name), fd === 0 ? O_RDONLY : O_WRONLY | (apart ? APPEND : 0), 0)));
         must(c.posix_spawn(ptr(pid), ptr(path), ptr(files), ptr(attr), ptr(argv.at), ptr(envp.at)));
       } finally { c.posix_spawn_file_actions_destroy(ptr(files)); c.posix_spawnattr_destroy(ptr(attr)); }
       void argv.kept; void envp.kept;
@@ -50,6 +50,16 @@ export async function starter(): Promise<Start | null> {
         return got === id && (s & 0x7f) === 0 ? (s >> 8) & 0xff : 1;
       } };
     };
+  } catch { return null; }
+}
+
+/** The process in whose name macOS asks for permissions of this one. Null where macOS does not say. */
+export async function responsible(pid: number): Promise<number | null> {
+  if (process.platform !== "darwin") return null;
+  try {
+    const { dlopen } = await import("bun:ffi");
+    const got = dlopen("/usr/lib/libSystem.B.dylib", { responsibility_get_pid_responsible_for_pid: { args: ["i32"], returns: "i32" } }).symbols.responsibility_get_pid_responsible_for_pid(pid);
+    return got > 0 ? got : null;
   } catch { return null; }
 }
 

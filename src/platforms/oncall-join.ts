@@ -1,6 +1,7 @@
 // Connecting a chat app from the Mac app, step by step. What the user types comes in here once, on the pipe between the
 // two, and goes nowhere but into its file.
 import { detectLang, type Locale } from "../i18n.ts";
+import { forgetUnseen } from "./lark/free.ts";
 import { LarkSignIn, larkSignInDeps } from "./lark/lark-signin.ts";
 import { setup } from "./lark/oncall-setup.ts";
 import type { Joining } from "./lark/oncall-app.ts";
@@ -37,6 +38,7 @@ export function joining(main: Desk, env: NodeJS.ProcessEnv = process.env, fetchI
       try { await main.configure(); } catch (e) { if (e instanceof Error && e.message === setup[detectLang()].notes) return "notes"; throw e; }
       return undefined;
     },
+    granted: () => forgetUnseen(main),
   }, larkIn);
   const dingtalk = new DingtalkSignIn(() => {
     let d = main.others.find((d): d is DingtalkDesk => d instanceof DingtalkDesk);

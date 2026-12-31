@@ -17,7 +17,7 @@ import type { DeskApi } from "./lark/oncall-api.ts";
 import type { Book, Folk, Hit } from "./lark/oncall-menu.ts";
 import type { Target } from "./lark/oncall-policy.ts";
 import { shutOf } from "./shut.ts";
-import { note, say, trial, trusted } from "./lark/oncall-session.ts";
+import { chatVoice, note, say, trial, trusted } from "./lark/oncall-session.ts";
 import { Desk, receiverRunning } from "./lark/oncall.ts";
 import { circleOf, keyOf } from "./lark/people.ts";
 import { readSent, sentBy, sentTo } from "./lark/sent-log.ts";
@@ -387,7 +387,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
   override left(t: Pick<Target, "chat" | "peer">) { return this.main ? absentBeside(this.main, this.app, t) : []; }
   override behind(t: Pick<Target, "chat">, who: string) { return this.main ? behindPrivately(this.main, t.chat, this.app + ":" + who) : undefined; }
   /** What the user typed themselves in the chats they named, for `style`. */
-  style(main: Desk): StyleSource {
+  override style(main: Desk): StyleSource {
     const ours = new Set(this.api.sent().map((x) => x.id));
     return sideStyle(this, main, { isChat: (id) => this.platform.ids.chat.test(id), ours: (m) => ours.has(String(m.message_id)), past: (chat, since, peer) => this.api.since(chat, since, peer) });
   }
@@ -424,6 +424,7 @@ export async function talkOncall(desk: TalkDesk | null, missing: string, args: s
   if (desk === null) throw Error(missing);
   const [op, ...rest] = args;
   if (op === "note") return note(desk, rest);
+  if (op === "voice") return chatVoice(desk, rest, session);
   if (op === "trusted") return trusted(desk, rest);
   if (op === "away") { desk.ready(); return away(new Desk(), rest, receiverRunning, session, Date.now(), desk); }
   if (op === "free") { desk.ready(); return free(new Desk(), rest, Date.now(), desk); }
