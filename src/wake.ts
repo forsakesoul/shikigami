@@ -205,6 +205,8 @@ export interface WakeState {
   told?: Record<string, Told>;
   /** message id → the session that sent it: a quote of it finds that session, also when another one follows the chat. */
   senders?: Record<string, Sender>;
+  /** What sessions sent and could not be found in the chat afterwards, so that it has no id (platforms/sides.ts). */
+  lost?: { chat: string; owner: string; at: number }[];
   /** The matters that sessions see to in a chat (things.ts). */
   things?: Record<string, Thing>;
   /** Messages of sessions that wait their turn (queue.ts). */
@@ -301,6 +303,9 @@ const LOOK_AGAIN_MS = 20_000, LOOK_OLD_MS = 10 * 60_000;
 export function noteSender(state: WakeState, id: string, s: Omit<Sender, "at">, now: number): void {
   const kept = Object.entries(state.senders ?? {}).filter(([k, x]) => k !== id && now - x.at < SENT_KEEP_MS);
   state.senders = Object.fromEntries([...kept, [id, { ...s, at: now }] as const].slice(-SENT_KEEP));
+}
+export function noteLost(state: WakeState, chat: string, owner: string, now: number): void {
+  state.lost = [...(state.lost ?? []).filter((x) => now - x.at < RECENT_MS), { chat, owner, at: now }].slice(-SENT_KEEP);
 }
 export function noteGiven(state: WakeState, chat: string, owner: string, id: string, now: number): void {
   const kept = Object.entries(state.given ?? {}).filter(([c, x]) => c !== chat && now - x.at < SENT_KEEP_MS);

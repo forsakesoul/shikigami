@@ -11,4 +11,5 @@ type Dilemma struct {
 	Options              []string
 	Best                 int    // the option that is advised
 	Otherwise            string // what happens without an answer
+	Sides                bool   // on-call and a session both answer in the group Name: who should? Nothing goes out
 }

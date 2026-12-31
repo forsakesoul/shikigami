@@ -40,8 +40,8 @@ export interface Topic {
   by?: string;
   /** The group's name and the user's organisation, for a group that no session follows. */
   group?: string; tenant: string | null;
-  /** Looks in a row without these sessions. */
-  missed?: Record<string, number>;
+  /** How long these sessions have been missing, in ms: only time in which somebody looked. */
+  away?: Record<string, number>;
   /** Its session is closed: since when. */
   gone?: number;
   /** The last wake, until somebody writes there or the session is seen to have read it. */
@@ -173,7 +173,7 @@ export function moveThing(state: WakeState, id: string, to: string, now = Date.n
   const t = state.things?.[id], from = t?.owner;
   if (t === undefined || from === undefined || same(from, to)) return undefined;
   t.owner = to; t.moved = { from, at: now };
-  if (t.topic !== undefined) { delete t.topic.gone; delete t.topic.missed; }
+  if (t.topic !== undefined) { delete t.topic.gone; delete t.topic.away; }
   // On-call has not answered yet, and leaves it to that session; given back to on-call, it is open again.
   for (const x of state.oncall?.[t.chat] ?? []) if (x.id === t.got?.id) { if (from === ONCALL && x.done !== true) x.to = to; else if (to === ONCALL && x.to === from) delete x.to; }
   for (const q of state.queue ?? []) if (q.thing === id) q.owner = to;

@@ -34,6 +34,7 @@ import { sessionAi } from "../../ai.ts";
 import { voiceOf, type Voice } from "../../voice.ts";
 import { isMarked, wayToWrite } from "../../mark.ts";
 import { mayBeLong, tooLong, USUAL_MS, usualTexts } from "../length.ts";
+import { bothIn } from "../sides.ts";
 
 /** A hand-over older than this is not opened any more, e.g. after a time without Rex. */
 const OPEN_MS = 10 * 60_000;
@@ -384,6 +385,14 @@ export function trial(desk: Desk, args: string[]): void {
   if (args.length > 1 || (args[0] !== undefined && args[0] !== "on" && args[0] !== "off")) throw Error("trial [on|off]");
   if (args[0] === undefined) return console.log(JSON.stringify({ on: desk.trial(), count: desk.trials.count(), drafts: desk.trials.list() }));
   if (!desk.plan()) throw Error("On-call is not set up");
+  if (args[0] === "off" && desk.trial()) {
+    // Whoever runs this again after reading the list lets both go on.
+    const both = bothIn(desk, () => true), names = both.map((x) => x.name + " (" + x.chat + "), " + x.owner).join("; ");
+    if (both.length > 0 && desk.get("sides-listed") !== names) {
+      desk.set("sides-listed", names);
+      throw Error("Still a trial. A session and on-call both answer in: " + names + ". People there could get two replies to one message. Tell the user. They pick a side in the Shikigami app under Chats, or the session takes the group; to leave both, run the same command again");
+    }
+  }
   if ((args[0] === "on") !== desk.trial()) desk.setTrial(args[0] === "on");
   console.log(args[0] === "on" ? "Trial: replies are written but not sent" : "Replies are sent again");
 }

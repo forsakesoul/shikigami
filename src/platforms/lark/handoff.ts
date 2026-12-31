@@ -253,6 +253,8 @@ export interface HandoffDeps {
   /** Opens a session with this first task and gives its address. */
   spawn: (title: string, task: string) => Promise<{ address: string } | { error: string }>;
   say: (line: string) => void;
+  /** What the user wants in this chat (sides.ts). */
+  wish?: (chat: string) => string;
   T: typeof en;
   sleep?: (ms: number) => Promise<void>;
 }
@@ -292,7 +294,7 @@ export async function handoff(what: string, to: string | undefined, brief: strin
   }
   const mine = deps.me.includes(owner.toLowerCase()), reportTo = mine ? undefined : deps.me[0];
   const how = beside(env, { chat, person: direct.peer }, inChinese(T.data)), known = briefing(env, chat, brief, T, how);
-  const note = [T.yours(name, chat), T.start(chat), T.write(chat), ...(how ? [how] : []), T.data, ...(reportTo !== undefined ? [T.report(reportTo)] : []), T.finish(chat, reportTo), ...(known.length > 0 ? ["", ...known] : [])].join("\n");
+  const note = [T.yours(name, chat), T.start(chat), T.write(chat), ...[deps.wish?.(chat) ?? "", how].filter(Boolean), T.data, ...(reportTo !== undefined ? [T.report(reportTo)] : []), T.finish(chat, reportTo), ...(known.length > 0 ? ["", ...known] : [])].join("\n");
   const { from, moved, undo } = moveChat(env, direct, owner, deps.handParty, reportTo);
   if (mine) deps.say(note);
   else {
