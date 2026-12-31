@@ -4,6 +4,9 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "Lark: no false alarm that you are signed out": { zh: "飞书不再误报登录过期", ja: "Lark の「ログイン切れ」の誤報をなくしました", es: "Lark: sin falsos avisos de sesión caducada", ko: "Lark 로그인이 만료됐다는 잘못된 알림이 없어졌습니다" },
+  "WeChat groups: you see which message is answered": { zh: "微信群里看得出在回哪一句", ja: "WeChat グループで、どの発言への返信か分かります", es: "Grupos de WeChat: se ve a qué mensaje se responde", ko: "WeChat 그룹: 어느 말에 답하는지 보입니다" },
+  "The app says why something did not work": { zh: "没做成的时候，App 会说原因", ja: "うまくいかなかった理由をアプリが示します", es: "La app dice por qué algo no funcionó", ko: "안 됐을 때 앱이 이유를 알려 줍니다" },
   "Say less in a group": { zh: "群里可以让 AI 少说话", ja: "グループで控えめに返信", es: "Hablar menos en un grupo", ko: "그룹에서 말 줄이기" },
   "The island away from the notch": { zh: "灵动岛不在刘海上时，也看得清", ja: "ノッチから離れたアイランド", es: "La isla lejos de la muesca", ko: "노치에서 떨어진 아일랜드" },
   "Drafts with Antigravity CLI": { zh: "可以用 Antigravity CLI 写回复", ja: "Antigravity CLI で返信を書く", es: "Borradores con Antigravity CLI", ko: "Antigravity CLI로 답장 쓰기" },
@@ -93,6 +96,15 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "Lark: no false alarm that you are signed out": {
+    ko: "컴퓨터가 두 시간쯤 잠자거나 쉬고 나면, 갱신만 하면 되는데도 Lark 로그인이 만료됐다고 했습니다. 이제 스스로 갱신합니다.\n\n- 네트워크가 없으면 Lark에 연결할 수 없다고 알리고, 연결되면 스스로 다시 시작합니다. 로그인하라고 하지 않습니다.\n- 로그인할 때 채팅을 읽고 답하는 데 필요한 권한만 요청합니다. 전에는 백 개가 넘었습니다. 이미 허용한 권한은 그대로입니다.\n- 앞으로 Lark를 연결하면 캘린더는 일정 화면에서 따로 허용합니다. Lark 작업은 `shikigami lark login --tasks`로 추가합니다.\n\n원인을 찾아 준 PointMountain 님, 고맙습니다. 대역 프로그램으로 시험했고 실제 계정으로는 아직 해 보지 않았습니다.",
+  },
+  "WeChat groups: you see which message is answered": {
+    ko: "그사이 다른 사람이 말했으면, 당번이 답하는 메시지를 인용합니다. 바로 아래에 답할 때는 인용하지 않습니다.\n\n메시지가 오래되어 인용할 수 없으면 그룹을 다시 읽습니다. 아직 그 이야기 중이면 인용 없이 보내고, 화제가 바뀌었으면 초안으로 남깁니다.\n\nwechat-use 1.19.53 이상이 필요하고, 이전 버전에서는 달라지는 것이 없습니다. 실제 그룹에서는 아직 해 보지 않았습니다.",
+  },
+  "The app says why something did not work": {
+    ko: "지금까지 모르는 오류는 모두 \"바뀐 것이 없습니다. 다시 시도하세요\"라고만 했습니다. 이제 아래에 작은 글씨로 이유를 보여 줍니다. Mac과 휴대폰 모두 같습니다.\n\n- 응답이 오지 않았을 때는 바뀌었는지 알 수 없다고 말합니다.\n- 상사를 고를 때 그런 사람 없음, 주소록 권한 없음, 로그인 만료, 오류를 구분합니다. Mac에서는 인맥 화면에 아직 없는 동료도 찾습니다.\n- 최근 오류는 컴퓨터의 파일에 남습니다. 이름이나 대화 내용은 없습니다. `shikigami doctor`가 언제 무엇을 하다 생겼는지 보여 줍니다.\n\n코드에서 위치를 찾아 준 Dr-wgy 님, 고맙습니다.",
+  },
   "Say less in a group": {
     ko: "그룹에 네 번째 단계 \"말 줄이기\"가 생겼습니다. Lark, WeChat, DingTalk, Slack, Telegram, WhatsApp에서 쓸 수 있고, 지금 설정은 바뀌지 않습니다.\n\n- 진지한 질문, 문제 신고, 결과를 기다리는 사람에게만 답합니다. 농담, 칭찬, 이모지는 @가 있어도 답하지 않습니다.\n- 급하지 않은 답은 1~10분 뒤에, 그사이 나온 질문과 함께 보냅니다. 문제나 급한 일은 바로 답합니다.\n- 채팅 화면에 오늘 AI가 그 그룹에서 쓴 개수와 비율이 나오고, 많으면 알려 줍니다. 숫자만 저장합니다.\n\n지어낸 대화로 시험했고, 실제 그룹에서는 아직 해 보지 않았습니다.",
   },

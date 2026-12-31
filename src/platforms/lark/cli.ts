@@ -73,7 +73,9 @@ import { lastTyped, pickTopic, withDoing, withReaders, type Room } from "./topic
 import { readSent } from "./sent-log.ts";
 import { noMark, wentBare } from "../../mark.ts";
 import { chatMark, larkArgs, recipientOf, unmark } from "./mark.ts";
-import { larkTime } from "./chat.ts";
+import { larkChildEnv, larkCliDirect, larkTime } from "./chat.ts";
+import { larkLogin } from "./scopes.ts";
+import { spawnSync } from "node:child_process";
 import { taskSession } from "../../sessions/task.ts";
 import { meetHits, misfits, misfitText } from "./meet.ts";
 import { mayBeLong, tooLong, usualTexts } from "../length.ts";
@@ -94,7 +96,7 @@ const SIZES_MS = 60_000;
 /** A direct chat this long, beside so many other chats, is worth a session of its own. */
 const LONG_TALK = 5, MANY_CHATS = 2;
 
-export const LARK_SPEC = { value: ["from", "allow-peer","external", "to", "for", "as", "interval", "with", "reply-to", "limit", "days", "from-app", "need", "checked", "fix", "brief", "note", "project", "mode", "words", "urgent", "title", "drop"], bool: ["now", "spawn", "direct", "takeover", "dry-run", "json", "wide", "once", "topic", "as-is", "ask", "check", "long", "keep", "mention-only", "all", "bots", "anyway"], minPos: 1, maxPos: null } as const;
+export const LARK_SPEC = { value: ["from", "allow-peer","external", "to", "for", "as", "interval", "with", "reply-to", "limit", "days", "from-app", "need", "checked", "fix", "brief", "note", "project", "mode", "words", "urgent", "title", "drop"], bool: ["now", "spawn", "direct", "takeover", "dry-run", "json", "wide", "once", "topic", "as-is", "ask", "check", "long", "keep", "mention-only", "all", "bots", "anyway", "tasks", "calendar"], minPos: 1, maxPos: null } as const;
 
 export function larkEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return cleanEnvironment(env, LARK_SENDER);
@@ -103,7 +105,7 @@ export function larkEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 /** The flags of each command but `party` and `oncall`, which check their own. */
 export const LARK_FLAGS: Record<string, readonly string[]> = {
   cover: ["for", "reply-to", "external"], send: ["to", "for", "wide", "once", "check", "need", "anyway", "urgent"], reply: ["to", "for", "once", "check", "need", "anyway", "urgent"], watch: ["from", "to", "for", "as", "wide", "once"], unwatch: [], list: ["json"], pass: ["to", "note"], recall: [], handoff: ["to", "spawn", "brief"], topic: ["to", "spawn", "title", "brief", "drop", "need", "checked", "long", "anyway", "json"], desk: ["project", "mode", "all", "brief", "dry-run"],
-  migrate: ["json", "dry-run"], start: ["interval"], serve: ["interval", "once"], status: ["json"], stop: [], hook: [], autostart: [], style: ["days", "limit", "direct"],
+  login: ["tasks", "calendar"], migrate: ["json", "dry-run"], start: ["interval"], serve: ["interval", "once"], status: ["json"], stop: [], hook: [], autostart: [], style: ["days", "limit", "direct"],
   party: [],
 };
 
@@ -337,6 +339,15 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     return cover(rest[0]!, flag("for"), flag("reply-to"), flag("external"));
   }
   if (sub === "hook") return hook(rest, L, env);
+  if (sub === "login") {
+    if (rest.length !== 0) throw new Error(use);
+    const bin = larkCliPath(env), calendar = parsed.flags.has("calendar"), tasks = parsed.flags.has("tasks");
+    if (bin === null) throw new Error(L.noCli);
+    // With a flag only that is asked for: Lark keeps what was granted before.
+    const login = larkLogin(...(calendar ? ["calendar", "calendar-write"] as const : []), ...(tasks ? ["tasks"] as const : []), ...(calendar || tasks ? [] : ["login"] as const));
+    process.exitCode = spawnSync(larkCliDirect(bin, login, env), login, { env: larkChildEnv(bin, env), stdio: "inherit" }).status ?? 1;
+    return;
+  }
   if (process.platform === "win32" && sub==="migrate") {
     if(rest.length)throw Error(use);
     // Pre-split Windows builds had no OCS Lark login service. Both CLIs

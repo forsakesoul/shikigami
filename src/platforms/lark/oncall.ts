@@ -9,6 +9,7 @@ import { follow as followProgram, watchProgram } from "../../brew-watch.ts";
 import { rexArrived } from "./rex-later.ts";
 import { sayHeld } from "./by-app.ts";
 import { ID as UNINSTALLED, packUp } from "./pack-up.ts";
+import { saysUnreached } from "./login.ts";
 import { setup } from "./oncall-setup.ts";
 import { textHash } from "./sent-log.ts";
 import { watchBar } from "./oncall-bar.ts";
@@ -67,6 +68,7 @@ import { usedUp } from "./wechat-limit.ts";
 import { calmMs, casuals, mannerOf, onlyNoise, restMs, rushes, sparings, type Manner } from "./manner.ts";
 import { countShare } from "./share.ts";
 import { dropAnswer, showAnswer } from "../answer.ts";
+import { Moved } from "../oncall-wechat-quote.ts";
 import { ANSWER_MS, Trials } from "./oncall-trial.ts";
 import { requestHits } from "./request.ts";
 import { TRUSTED, trusts, type Trusted } from "./trust.ts";
@@ -1399,7 +1401,8 @@ export class Desk {
     if (told && action === "request") this.set("told:" + t.chat, { ...told, end: "failed" } satisfies Told);
     else if (told) return this.relay(p, r, t, messages, told);
     if (!m && !r.run) {
-      if (r.status === "discovered" || held) this.save(p, r, "idle");
+      // A draft that could not be sent any more waits for the user, also when nobody writes.
+      if (r.status === "discovered" || (held && !(r.why === "shown" && r.pending === r.cursor))) this.save(p, r, "idle");
       return;
     }
     if (held && m && action === "draft") {
@@ -1562,9 +1565,9 @@ export class Desk {
       r.run = undefined;
       return this.save(p, r, "review", whyRun(result.trouble));
     }
-    let reply: unknown, why: unknown, waiting: unknown, look: unknown, decide: unknown, replies: unknown, matter: unknown, of: unknown, urgent: unknown;
+    let reply: unknown, why: unknown, waiting: unknown, look: unknown, decide: unknown, replies: unknown, matter: unknown, of: unknown, urgent: unknown, n: unknown;
     try {
-      ({ reply, why, waiting, look, decide, replies, matter, of, urgent } = JSON.parse(result.reply));
+      ({ reply, why, waiting, look, decide, replies, matter, of, urgent, n } = JSON.parse(result.reply));
     } catch {}
     // It is about what a session is at: that one answers, with all it knows.
     const named = typeof matter === "number" ? r.matters?.[matter - 1] : undefined, whose = named === undefined ? undefined : this.wake().things?.[named]?.owner;
@@ -1579,6 +1582,8 @@ export class Desk {
       return this.save(p, r, "silent");
     }
     let list: Reply[] = [];
+    // One answer of several people's messages: which of them it is for decides whether it has to quote.
+    if (many && this.app === "wechat" && !Array.isArray(replies) && typeof reply === "string" && typeof n === "number") replies = [{ n, reply }];
     if (many) {
       const all = this.separate(replies, fresh).map((x) => ({ ...x, text: this.proper(t, x.text, fresh.map((y) => (y.sender?.id === p.owner ? undefined : y.sender?.id))) }));
       list = all.filter((x) => !this.empty(p, t, x.text, fresh)).slice(0, SEVERAL);
@@ -1732,7 +1737,7 @@ export class Desk {
     if (!this.available(p, t)) return false;
     const lines: Line[] = fresh.filter((x) => !x.deleted && !["system", "sticker"].includes(x.msg_type || "")).slice(0, 12).reverse()
       .map((x) => ({ from: x.sender?.id === p.owner ? "user" : x.sender?.name || "other",
-        ...(this.app === "wechat" && x.sender?.id && x.sender.id !== p.owner ? { wxid: this.api.memberId?.(x.sender.id) } : {}),
+        ...(this.app === "wechat" && x.sender?.id && x.sender.id !== p.owner ? { id: x.message_id, wxid: this.api.memberId?.(x.sender.id) } : {}),
         text: readable(x) ? x.content!.slice(0, 300) : "[" + x.msg_type + "]" }));
     if (!(await wakeSession(this, t.chat, t.name, "group", lines, asked(fresh)))) return false;
     this.set("seen:" + t.chat, m.message_id);
@@ -1887,7 +1892,7 @@ export class Desk {
             : " Group conversation. Reply only if directly addressed or you can help with an unanswered request. Ignore conversations between others."
           : " Direct conversation.") +
         (many
-          ? ' Each message has a number, "n", and who wrote it, "from". When several of them need an answer, never put the answers into one text: return "replies":[{"n":number of the message it answers,"reply":string}] instead of "reply", one for each person and each matter, ' + SEVERAL + " at most. Leave out messages that need no answer. Where a reply alone does not show whom it is for, begin it with a short form of their name, without @. The rules for a reply hold for each of them. If one of the messages needs the owner, leave it out and add \"look\":true."
+          ? ' Each message has a number, "n", and who wrote it, "from". When several of them need an answer, never put the answers into one text: return "replies":[{"n":number of the message it answers,"reply":string}] instead of "reply", one for each person and each matter, ' + SEVERAL + " at most. Leave out messages that need no answer. Where a reply alone does not show whom it is for, begin it with a short form of their name, without @. The rules for a reply hold for each of them. If one of the messages needs the owner, leave it out and add \"look\":true." + (this.app === "wechat" ? ' With a single "reply", add "n", the number of the message it answers.' : "")
           : this.app === "wechat" && t.scope === "group"
           ? " When several people raise unrelated topics, answer only the most important message and use a short form of the sender's name."
           : "") +
@@ -2057,12 +2062,22 @@ export class Desk {
     }
   }
   /** The user sends it, or not. The cursor stays, so that the next draft is for all that has no answer by then. */
-  private show(p: Plan, r: State, t: Target, m: LarkMessage, reply: string, seen: LarkMessage[]) {
+  private show(p: Plan, r: State, t: Target, m: LarkMessage, reply: string, seen: LarkMessage[], /** The message it is for. */ to = m.message_id!) {
     r.ready = r.previous = r.look = r.more = undefined;
     r.pending = m.message_id;
     // On-call only stands in for a group's session there, so nothing can be sent from the list: the text goes with the notice.
-    if (!t.assignment) { hear(this, heardIn(t, seen, p.owner, m.message_id)); showAnswer(this, t, m.message_id!, reply, now()); }
+    if (!t.assignment) { hear(this, heardIn(t, seen, p.owner, to)); showAnswer(this, t, m.message_id!, reply, now()); }
     this.save(p, r, "review", "shown", reply);
+  }
+  /** A reply of the session that could not go out any more: the user gets it. False: there is nothing to put it with. */
+  async leaveDraft(chat: string, text: string, to: string): Promise<boolean> {
+    const p = this.plan(), t = p.targets[chat] ?? this.get<State | null>("room:" + chat)?.target;
+    if (!t) return false;
+    const { messages } = await this.api.read({ ...t, since: 0 }, true);
+    if (!messages[0]) return false;
+    hear(this, heardIn(t, messages, p.owner, to));
+    showAnswer(this, t, messages[0].message_id!, text, now());
+    return true;
   }
   private async reply(p: Plan, r: State, t: Target, m: LarkMessage, reply: string, runId: string, count: number, seen: LarkMessage[], print = r.fingerprint, /** Only these are on-call's here. */ only?: string[]) {
     if (this.trial()) throw Error("Trial: nothing is sent");
@@ -2083,6 +2098,12 @@ export class Desk {
         r.cursor = m.message_id;
         r.quiet = GIVEN[localeOf(this.get("locale"))];
         this.save(p, r, "silent");
+      } else if (e instanceof Moved) {
+        // Not said out of nowhere: the user has the text and decides. What came since is answered by itself.
+        this.db.run("delete from events where rowid=(select max(rowid) from events where chat=? and state='sending')", [t.chat]);
+        const to = several?.[0]!.to;
+        r.cursor = m.message_id;
+        this.show(p, r, t, m, several ? several.map((x) => x.text).join("\n") : reply, seen, to);
       } else if (e instanceof Kept) {
         // Waiting does not help soon. The user gets the text and can send it by hand.
         r.ready = r.previous = undefined;
@@ -2550,7 +2571,7 @@ export class Desk {
         const w = copy[localeOf(this.get("locale"))];
         try {
           if (good) clear(this, "lark");
-          else if (cut === CUT_OFF) await tell(this, w.cutOff + "\n" + w.cutOffHow, { id: "lark", tier: "fault", title: w.cutOff, body: w.cutOffHow });
+          else if (cut === CUT_OFF) { const body = saysUnreached(this.get("error") || this.get("commandError")) ? w.cutOffNet : w.cutOffHow; await tell(this, w.cutOff + "\n" + body, { id: "lark", tier: "fault", title: w.cutOff, body }); }
           const late = overdue(version, localeOf(this.get("locale")));
           if (late) await tell(this, late.title + "\n" + late.text, { tier: "fyi", title: late.title, body: late.text });
           await sayHeld(this);

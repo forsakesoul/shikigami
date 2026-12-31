@@ -516,7 +516,7 @@ func (x *Island) fail(err error) {
 		x.wrong.Set(x.m.T.Elsewhere(at.App, at.TTY))
 		return
 	}
-	x.wrong.Set(x.m.words(err))
+	x.wrong.Set(x.m.explained(err))
 }
 
 // next goes on to the one after an answered request.

@@ -142,3 +142,13 @@ test("agy follows normal detection and signs in through Settings", () => {
   expect(look({ ais })).toMatchObject({ ok: true, text: expect.stringContaining("Antigravity CLI") });
   expect(look({ ais: [{ ...ais[0], ready: false, why: "signin" }] }).text).toContain("Settings");
 });
+
+test("the last errors in the app are listed without their reasons, and old ones are not", () => {
+  const at = (ms: number) => new Date(NOW - ms).toISOString();
+  writeFileSync(join(env.SHIKIGAMI_HOME!, "oncall", "app.log"), at(30 * 864e5) + " act:pause old x\n" + at(1_000) + " act:pp-set failed Alex Example said no\nnonsense\n" + at(500) + " confirm late\n");
+  const { text, ok } = look();
+  expect(ok).toBe(true); // they do not keep on-call from answering
+  expect(text).toContain("What went wrong last in the app:");
+  expect(text).toMatch(/ act:pp-set failed\n.* confirm late/);
+  expect(text).not.toMatch(/Alex|said no|old|nonsense/);
+});

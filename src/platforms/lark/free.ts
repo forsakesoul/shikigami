@@ -7,6 +7,7 @@ import { AppTrouble } from "../app-trouble.ts";
 import { atClock, awayAt, backOn, dayKey, dayText, leaves, plus, spanText, untilText, type Leave } from "./away.ts";
 import { why } from "./calendar.ts";
 import { ME, traitsIn } from "./card.ts";
+import { Unreached } from "./login.ts";
 import { absent, comesUp, leftIn } from "./left.ts";
 import { facts, person } from "./know.ts";
 import type { Desk } from "./oncall.ts";
@@ -50,7 +51,7 @@ async function larkTaken(desk: Desk, id: string, name: string, from: number, to:
     }
   };
   let me = "";
-  try { me = desk.api.identity(); } catch { /* below */ }
+  try { me = desk.api.identity(); } catch (e) { if (e instanceof Unreached) throw new Unseen("failed"); /* else below */ }
   if (me === "" || me !== desk.plan()?.owner) throw new Unseen("signin");
   const params = JSON.stringify({ user_id_type: "open_id" }), iso = (t: number) => new Date(t).toISOString();
   const got = await get("calendar", "freebusys", "list", "--params", params, "--data", JSON.stringify({ user_id: id, time_min: iso(from), time_max: iso(to), need_rsvp_status: true }));

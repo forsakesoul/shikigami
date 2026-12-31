@@ -226,7 +226,7 @@ func (m *Model) copyTrouble(err error) string {
 	case errors.Is(err, desk.ErrNewer):
 		return t.Newer
 	}
-	return m.words(err)
+	return m.explained(err)
 }
 
 // bringCopy is for the first use on a new Mac.
