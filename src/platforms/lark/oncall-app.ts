@@ -498,7 +498,7 @@ export class AppSession {
   }
   private people: People;
   /** Only for an app with a page of them, never for a phone: its greeting is written anew without this. */
-  private withPeople = false;
+  withPeople = false;
   /** What one snapshot has read already. Nothing changes while it is made, and to look a chat up in all of it anew for every name took most of the time. */
   private read?: { status: Map<Desk, ReturnType<Desk["status"]>>; rooms: Map<Desk, ReturnType<Desk["rooms"]>>; wake?: ReturnType<typeof readState>; tabs?: Tabs };
   private statusOf(d: Desk): ReturnType<Desk["status"]> {
@@ -1724,7 +1724,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   s.changed = push;
   let talked = "", saidAt = 0;
   const tell = () => {
-    const talk = talkView(desk, Date.now()), next = JSON.stringify(talk);
+    const talk = talkView(desk, Date.now(), !s.withPeople), next = JSON.stringify(talk);
     saidAt = Date.now();
     if (!greeted || next === talked) return;
     talked = next;

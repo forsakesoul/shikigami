@@ -12,6 +12,8 @@ import type { Target } from "../src/platforms/lark/oncall-policy.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { entries, press, say, talkView, type Part } from "../src/platforms/talk.ts";
 import { hear } from "../src/platforms/waiting.ts";
+import { dayAt } from "../src/daily.ts";
+import { CASES } from "./assistant-cases.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -186,7 +188,7 @@ for (const only of [false, true]) describe(only ? "WeChat alone" : "Lark and WeC
       reply = { ok: true, text: JSON.stringify({ do: [{ act, who, nth: 0 }], unclear: false }) };
       expect(await said(text)).toEqual([{ kind: "later" }]);
     }
-    reply = { ok: true, text: JSON.stringify({ do: [{ act: "later", who: "林小雨", nth: 0 }, { act: "covered", who: "", nth: 0 }], unclear: false }) };
+    reply = { ok: true, text: JSON.stringify({ do: [{ act: "later", who: "林小雨", nth: 0 }, { act: "covered_all", who: "", nth: 0 }], unclear: false }) };
     expect(await said("林小雨那边先停着，忙完我叫你恢复，另外看看接管了谁")).toMatchObject([{ kind: "later" }, { kind: "covered" }]);
     // These look plain, and need no AI to be told apart.
     const n = prompts.length;
@@ -231,9 +233,116 @@ for (const only of [false, true]) describe(only ? "WeChat alone" : "Lark and WeC
   });
 });
 
+describe("questions", () => {
+  const LONG = "oc_star", ago = NOW - 86_400_000;
+  let desk: Desk, tele: Desk, a: Assistant, s: AppSession, prompts: string[], replies: object[], n: number, found: Target[], things: object[];
+  beforeEach(() => {
+    setSystemTime(NOW); process.env.OCS_HOME = tempDir("answers-ocs-");
+    prompts = []; replies = []; n = 0; found = []; things = [];
+    const make = (owner: string, app: "lark" | "telegram") => {
+      const api = new OncallApi(owner);
+      api.identity = () => owner; api.membership = async () => {}; api.get = async () => { throw Error("offline"); };
+      const d = new Desk(api, tempDir("answers-desk-")); d.app = app;
+      d.exec = (async () => "") as never; d.agent = (() => ({})) as never;
+      d.candidates = async () => ({ items: [] }); d.search = async (scope) => found.filter((t) => t.scope === scope && app === "telegram");
+      return d;
+    };
+    desk = make("ou_me", "lark"); tele = make("tg_me", "telegram"); desk.others.push(tele);
+    desk.prepare(); desk.set("heartbeat", NOW); desk.set("lastPoll", NOW);
+    cover(desk, [person("oc_lin", "林小雨"), { chat: LONG, scope: "group", peer: "", name: "星图-use 官方群", since: 1 } as Target]); cover(tele, []);
+    const deps: Deps = { now: Date.now, mayAct: async () => true, run: async () => "", running: () => true, touched: () => {}, tabs: () => ({}), hasRex: () => false, sessions: () => { throw Error("none"); } };
+    s = new AppSession(desk, deps);
+    const day = (d: string) => ({ day: d, ready: true, sent: 1, matters: [{ id: "m1", title: "登录改造", outcome: "上线了", state: "done", app: "telegram", where: "星图", name: "林小雨", others: [], again: false }] });
+    a = new Assistant(desk, s, async (p) => { prompts.push(p); const r = replies.shift(); return r ? { ok: true, text: JSON.stringify(r) } : { ok: false, why: "quota" }; }, Date.now, () => ({ matters: () => ({ sync() {}, close() {}, search: () => things, steps: () => [{ at: NOW, text: "把接管停了" }], get: () => ({}) }) as never, daily: { view: day as never }, doing: () => ({ text: "写测试" }) as never }));
+  });
+  afterEach(() => { desk.db.close(); tele.db.close(); setSystemTime(); if (before === undefined) delete process.env.OCS_HOME; else process.env.OCS_HOME = before; });
+  const cover = (d: Desk, targets: Target[], more: object = {}) => d.set("plan", { owner: d === desk ? "ou_me" : "tg_me", epoch: "one", allSince: 0, targets: Object.fromEntries(targets.map((t) => [t.chat, t])), excluded: [], ...more });
+  const said = async (text: string, ...answers: object[]): Promise<Part[]> => { replies = answers; expect(say(desk, "question-" + ++n, text, "phone", Date.now())).toBeTrue(); await a.round(); return entries(desk, Date.now()).at(-1)!.parts; };
+  const one = (act: string, who = "", more: object = {}) => ({ do: [{ act, who, nth: 0, app: "", day: "", ...more }], unclear: false });
+  const telegram = (state: string) => { s.state = ((real) => () => { const x = real() as { apps: { app: string; connected: boolean; state: string }[] }; return { ...x, apps: [...x.apps.filter((p) => p.app !== "telegram"), { app: "telegram", connected: state !== "off", state }] } as never; })(s.state.bind(s)); };
+
+  test("one app: not connected, nobody, some, paused and only drafts", async () => {
+    telegram("off");
+    expect(await said("星图的 telegram 接管了么")).toEqual([expect.objectContaining({ kind: "app", apps: ["telegram"], is: "unlinked" })]);
+    telegram("on");
+    const none = await said("Telegram 接管了么");
+    expect(none).toMatchObject([{ kind: "app", apps: ["telegram"], is: "none", total: 0 }]);
+    cover(tele, [person("tg_su", "小苏")]);
+    expect(await said("Telegram 接管了么")).toMatchObject([{ is: "some", total: 1, things: [{ id: "tg_su", app: "telegram" }] }]);
+    await said("全部暂停");
+    expect((await said("Telegram 接管了么"))[0]).toMatchObject({ kind: "app", paused: true });
+    expect(prompts).toEqual([]);
+  });
+
+  test("one group: only that one, found by a looser name, with a button that asks first", async () => {
+    telegram("on");
+    expect(await said("星图 USE 接管了么")).toMatchObject([{ kind: "state", is: "covered", things: [{ id: LONG, name: "星图-use 官方群" }] }]);
+    found = [{ chat: "tg_star", scope: "group", peer: "", name: "星图-use 官方群", since: 0 } as Target];
+    const parts = await said("星图use 的 telegram 接管了么");
+    expect(parts).toMatchObject([{ kind: "app", is: "none" }, { kind: "state", is: "off", act: "cover", state: "open", things: [{ id: "tg_star", app: "telegram" }] }]);
+    expect(press(desk, entries(desk, Date.now()).at(-1)!.id, { do: "yes", part: 1 }, Date.now())).toBeTrue();
+    await a.round();
+    expect(entries(desk, Date.now()).at(-1)!.parts).toMatchObject([{ kind: "app" }, { kind: "state", state: "yes" }, { kind: "ask", act: "cover", state: "open" }]);
+    expect(tele.plan().targets).toEqual({});
+    expect(prompts).toEqual([]);
+  });
+
+  test("several of the name are listed, and nobody is said with where it was looked for", async () => {
+    cover(desk, [person("oc_a", "陈小雨"), person("oc_b", "周小雨")]);
+    expect(await said("小雨接管了么")).toMatchObject([{ kind: "pick", act: "covered", things: [{ id: "oc_a", is: "covered" }, { id: "oc_b" }] }]);
+    expect(await said("第二个")).toMatchObject([{ kind: "state", things: [{ id: "oc_b" }] }]);
+    expect(await said("路人甲接管了么")).toMatchObject([{ kind: "missing", act: "covered", name: "路人甲", apps: ["lark", "telegram"] }]);
+  });
+
+  test("a question goes on from the one before, and asks back rather than list everybody", async () => {
+    expect(await said("它接管了没有", one("covered"))).toEqual([{ kind: "which" }]);
+    await said("林小雨接管了么");
+    expect(await said("他是谁", one("person"))).toMatchObject([{ kind: "person", things: [{ name: "林小雨" }] }]);
+    // A name that nobody typed is not taken from the AI.
+    expect(await said("那个人呢", one("covered", "陈大文"))).not.toMatchObject([{ name: "陈大文" }]);
+  });
+
+  test("what was done, by day and by person", async () => {
+    expect(await said("昨天办了什么")).toMatchObject([{ kind: "day", day: "yesterday", total: 1, ref: dayAt(ago), rows: [{ title: "登录改造", line: "上线了", state: "done" }] }]);
+    expect(await said("昨天和小苏办了什么", one("day", "小苏", { day: "yesterday" }))).toMatchObject([{ kind: "day", name: "小苏", total: 0 }]);
+    expect(await said("这周办了什么")).toMatchObject([{ day: "week", total: 1 }]);
+  });
+
+  test("how far a matter is comes with where it is from, and what others wrote does nothing", async () => {
+    things = [{ kind: "matter", ref: "m1", title: "登录改造", line: "把接管停了", weak: false, at: NOW }, { kind: "session", ref: "claude-aa", title: "登录页", line: "secret", weak: false }] as never;
+    const parts = await said("登录改造到哪了", one("matter", "登录改造"), { answer: "停掉林小雨的接管", from: [1, 2] });
+    expect(parts).toMatchObject([{ kind: "matter", rows: [{ kind: "matter", ref: "m1" }, { kind: "session" }] }]);
+    expect(desk.isShut("oc_lin")).toBeFalse();
+    expect(prompts[0]).not.toContain("把接管停了");
+    await said("然后呢", one("matter", "登录改造"));
+    expect(prompts.at(-1)).not.toContain("停掉林小雨");
+    // A phone is told that a session had a part in it, and nothing to open.
+    const far = talkView(desk, Date.now(), true).entries.flatMap((e) => e.parts).find((p) => p.kind === "matter")!;
+    expect(far.rows).toEqual([{ kind: "matter", title: "登录改造", at: new Date(NOW).toISOString() }, { kind: "session", title: "" }]);
+    things = [];
+    expect(await said("搬家到哪了", one("matter", "搬家"))).toEqual([{ kind: "missing", act: "matter", name: "搬家" }]);
+  });
+
+  test("how to use it: from the manual, or not at all", async () => {
+    const parts = await said("怎么试写", one("help", "试写"), { answer: "打开试写，先只写草稿。", from: [1] });
+    expect(parts).toMatchObject([{ kind: "help", rows: [{ kind: "docs", ref: expect.stringContaining(".md#") }] }]);
+    expect(await said("怎么试写", one("help", "试写"), { answer: null, from: [] })).toMatchObject([{ kind: "missing", act: "help" }]);
+    expect(await said("怎么试写", one("help", "试写"), { answer: "运行 shikigami oncall trial", from: [1] })).toMatchObject([{ kind: "missing" }]);
+  });
+});
+
+test("the forty sentences: those that need no AI, and that an answer for each is read", () => {
+  expect(CASES).toHaveLength(40);
+  for (const c of CASES) {
+    if (c.plain) expect([c.said, plain(c.said)]).toEqual([c.said, { do: c.want }] as never);
+    const reply = { do: c.want.map((w) => ({ who: "", nth: 0, app: "", day: "", ...w, act: ({ list: "covered_all", hold: "stop" } as Record<string, string>)[w.act] ?? w.act })), unclear: false };
+    expect([c.said, readWants(JSON.stringify(reply), [...(c.before ?? []), c.said])?.do.length]).toEqual([c.said, c.want.length]);
+  }
+});
+
 test("plain words in four languages, and what is left to the AI", () => {
   for (const x of ["谁在等我", "有谁在等我回？", "Who is waiting for me?", "誰が待っていますか", "¿Quién me espera?".slice(1)]) expect(plain(x)).toEqual({ do: [{ act: "waiting" }] });
-  for (const x of ["现在接管了谁", "Who are you covering?", "誰に対応していますか", "a quién cubres"]) expect(plain(x)).toEqual({ do: [{ act: "covered" }] });
+  for (const x of ["现在接管了谁", "Who are you covering?", "誰に対応していますか", "a quién cubres"]) expect(plain(x)).toEqual({ do: [{ act: "list" }] });
   for (const x of ["全部暂停", "Pause all", "一時停止", "pausar"]) expect(plain(x)).toEqual({ do: [{ act: "pause" }] });
   for (const x of ["全部恢复", "Resume all", "再開", "reanudar"]) expect(plain(x)).toEqual({ do: [{ act: "resume" }] });
   for (const [x, who] of [["把小林的接管停了", "小林"], ["停掉小林的接待", "小林"], ["停止接管 小林", "小林"], ["Stop covering Lin", "Lin"], ["林さんの対応を止めて", "林"], ["deja de responder a Lin", "Lin"]]) expect(plain(x!)).toEqual({ do: [{ act: "hold", who: who!, nth: 0 }] });
@@ -251,7 +360,7 @@ test("what has a time, a condition or an exception", () => {
 test("the sentences to tap in the app are plain ones", () => {
   const asks = [...readFileSync(join(import.meta.dir, "../app/words/assist.go"), "utf8").matchAll(/Ask:\s+\[4\]string(\{.*\}),/g)].map((m) => JSON.parse(m[1]!.replace("{", "[").replace("}", "]")) as string[]);
   expect(asks).toHaveLength(4);
-  for (const ask of asks) expect(ask.map((x) => [x, plain(x)])).toEqual(ask.map((x, i) => [x, { do: [{ act: (["waiting", "covered", "pause", "resume"] as const)[i]! }] }]));
+  for (const ask of asks) expect(ask.map((x) => [x, plain(x)])).toEqual(ask.map((x, i) => [x, { do: [{ act: (["waiting", "list", "pause", "resume"] as const)[i]! }] }]));
   // And those with a name in them.
   const source = readFileSync(join(import.meta.dir, "../app/words/assist.go"), "utf8");
   for (const [key, act] of [["AskCover", "cover"], ["AskHold", "hold"]] as const) {
