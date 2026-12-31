@@ -75,6 +75,7 @@ jobs:
           sh cli.sh "$RUNNER_TEMP/cli" || { [ $? = 75 ] && exit 0; exit 1; }
           codesign --force -s - -o runtime --entitlements cli.entitlements.plist "$RUNNER_TEMP/cli/shikigami-x64"
           sh cli.sh --try "$RUNNER_TEMP/cli/shikigami-x64"
+      - run: sh archives_test.sh
       - name: Test and build on one Mac
         shell: bash
         run: |
