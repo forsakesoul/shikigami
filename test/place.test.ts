@@ -24,6 +24,13 @@ test.skipIf(process.platform === "win32")("a process that went home still starts
   expect(run(gone, home, 'goHome(); rmSync("gone", { recursive: true }); console.log(await echo(), process.cwd());')).toEqual(["ok " + home]);
 });
 
+test.skipIf(process.platform !== "darwin")("on call does not stay in a folder that macOS asks about", () => {
+  const home = realpathSync(tempDir("home-")), docs = join(home, "Documents", "shop"), code = join(home, "code");
+  mkdirSync(docs, { recursive: true }); mkdirSync(code);
+  expect(run(docs, home, "keepPlace(); console.log(process.cwd());")).toEqual([home]);
+  expect(run(code, home, "keepPlace(); console.log(process.cwd());")).toEqual([code]);
+});
+
 test.skipIf(process.platform === "win32")("on call moves to the repository when its worktree is gone, and into a directory made again", () => {
   const home = realpathSync(tempDir("home-")), repo = join(home, "repo"), tree = join(home, "tree");
   mkdirSync(join(repo, ".git", "worktrees", "tree"), { recursive: true });

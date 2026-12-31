@@ -96,6 +96,8 @@ The tab shows the running version, whether on-call works, what it covers, which 
 
 On-call that ran in a tab moves to the background by itself about a minute after the app is there, once no reply is being written or sent, and the old tab closes. The login item stays as it is. macOS then counts what on-call reads as the app's: it may ask once more, in the name of Shikigami, for a folder such as Documents. While nobody answers, on-call can stand still. After about four minutes it then goes back to how it ran before, and you are told: press **Allow** in that window, then **Try again** under **Waiting for you** on the Overview. Without that it is tried again after an hour, then after six, then once a day. After an update of the app on-call starts again, also in a quiet moment.
 
+On-call itself does not work in Documents, Desktop or Downloads, as macOS would ask about them again after every update. Set up in a project there, it stands in your home folder, and the sessions it opens still start in the project. An on-call from before moves by itself with the next update.
+
 The buttons at the top cover all chats, pause everything, resume, or let you pick a recent person or group. Anything that starts replies in a new place asks you to confirm first.
 
 Each chat has its own state:

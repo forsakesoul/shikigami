@@ -30,7 +30,7 @@ func Installed() (Command, error) {
 		return Command{Args: []string{own}, Env: env("PATH", path)}, nil
 	}
 	if b, err := exec.Command("/usr/bin/plutil", "-convert", "json", "-o", "-", filepath.Join(home, plist)).Output(); err == nil {
-		if how, ok := fromItem(b, path); ok {
+		if how, ok := fromItem(b, path, home); ok {
 			return how, nil
 		}
 	}
@@ -46,7 +46,7 @@ func Installed() (Command, error) {
 	return Command{}, errors.New("shikigami is not installed")
 }
 
-func fromItem(b []byte, path string) (Command, bool) {
+func fromItem(b []byte, path, home string) (Command, bool) {
 	var item struct {
 		ProgramArguments     []string
 		WorkingDirectory     string
@@ -77,10 +77,26 @@ func fromItem(b []byte, path string) (Command, bool) {
 		set = append(set, "SHIKIGAMI_HOME", h)
 	}
 	dir := item.WorkingDirectory
-	if s, err := os.Stat(dir); err != nil || !s.IsDir() {
+	if asksFirst(dir, home) {
+		dir = home
+	} else if s, err := os.Stat(dir); err != nil || !s.IsDir() {
 		dir = ""
 	}
 	return Command{Args: args, Dir: dir, Env: env(set...)}, true
+}
+
+// asksFirst tells whether macOS asks the user before a program may look into
+// this directory. Not even its existence is checked there.
+func asksFirst(dir, home string) bool {
+	if runtime.GOOS != "darwin" {
+		return false
+	}
+	for _, d := range []string{"Documents", "Desktop", "Downloads"} {
+		if strings.HasPrefix(strings.ToLower(dir+"/"), strings.ToLower(filepath.Join(home, d)+"/")) {
+			return true
+		}
+	}
+	return false
 }
 
 // env is this process's environment with some of it replaced.

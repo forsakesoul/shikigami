@@ -3,6 +3,7 @@
 ## 0.39.0
 
 - **Birthday, company and how somebody wants to be written to,** as they said it themselves in a chat. Birthdays also stand in Dates. "Write, no voice messages" is shown to sessions before they write to that person, with the day it was said, and you can change or delete it. Every one of them can be filled in by hand.
+- **On-call no longer works in Documents, Desktop or Downloads.** Set up in a project there, it had macOS ask for the folder again after an update. It now stands in your home folder, and its sessions still open in the project.
 
 ## 0.38.0
 
