@@ -35,7 +35,8 @@ import { leaveView } from "./leave-back.ts";
 import { leaveAct, leavePage } from "./leave-app.ts";
 import { answerAsking, askingChats, dropAsking } from "./asked-of-me.ts";
 import { answersNow, answerView, askAnswer, dropAnswer, goAnswer, pressAnswer, shutFor, UNDO_MS, undoAnswer } from "../answer.ts";
-import { dropWaiting, waitingView, wantWaiting } from "../waiting.ts";
+import { dropWaiting, waitingView, waitOf, wantWaiting } from "../waiting.ts";
+import { LastSaid, type Wanted } from "../last-said.ts";
 import { MAX_SAID, press, say as sayTo, talkView, type Press } from "../talk.ts";
 import { LETTERS } from "../../choices.ts";
 import { Phones, sessionAsks } from "./oncall-phone.ts";
@@ -89,6 +90,8 @@ export const PROTOCOL = 1;
 const PUSH_MS = 3_000, FRONT_MS = 6_000, BEHIND_MS = 60_000, RUN_MS = 10_000, ROSTER_MS = 30_000, NAMES_MS = 60_000, FIRST_MS = 6_000, FOUND_MS = 60_000, SIGNING_MS = 10 * 60_000, FACES_MS = 15_000, UNNAMED_MS = 10 * 60_000, LINE_MAX = 256 * 1024;
 /** Pages of recent chats looked through for a name. */
 const PAGES = 4, SHOWN = 40;
+/** Last messages asked for at once, and how long an answer waits for them. */
+const SAID_AT_ONCE = 60, SAID_MS = 3_000;
 /** As long as perform() gives a question. */
 const ASK_MS = 120_000;
 /** Rows a page of sessions has at most; a search finds the rest. */
@@ -426,6 +429,7 @@ export class AppSession {
         case "join": return { id, ok: await this.join(m) };
         case "find": return { id, ok: { items: await this.find(chatApp(m.app), m.scope === "group" ? "group" : "person", text(m.query)) } };
         case "folk": return { id, ok: await this.folk(chatApp(m.app), text(m.query)) };
+        case "said": return { id, ok: await this.said(m.chats) };
         case "act": {
           const got = await this.act(m.act);
           return got === undefined ? { id, ok: {} } : "question" in got ? { id, ask: got } : { id, ok: got };
@@ -569,6 +573,20 @@ export class AppSession {
     for (const m of this.web().matters) if (m.group) groups.push(m.chat);
     for (const a of sessionAsks(this.desk)) if (a.message_for && a.message_for.title === undefined && !this.peerOf(a.message_for.chat)) groups.push(a.message_for.chat);
     if (await lookAtFaces(this.desk, { api: async (...args) => { if (!this.desk.plan()) throw Error("Lark is not connected"); return this.desk.api.get(...args); }, ...(wechats.length > 0 ? { wechat: async (ids) => { const all = new Map<string, string>(); for (const d of wechats) { const own = new Set([...ids].filter((i) => d.holds(i))), got = own.size > 0 || wechats.length === 1 ? await d.api.pictures!(own) : new Map<string, string>(); if (!got) return undefined; for (const [k, v] of got) all.set(k, v); } return all; } } : {}), fetch, now: this.deps.now, on: () => true, rest: () => Bun.sleep(250) }, want, [...new Set(groups)])) this.changed();
+  }
+  private last = new LastSaid(() => this.deps.now());
+  /** The last thing said in the chats in sight. Never for a phone, and only of chats that the list has. */
+  private async said(asked: unknown): Promise<object> {
+    if (!this.withPeople || !Array.isArray(asked)) throw new Refused("unknown");
+    await this.allowed();
+    const ids = new Set(asked.slice(0, SAID_AT_ONCE).map((x: { app?: unknown; id?: unknown } | null) => text(x?.app) + " " + text(x?.id))), tabs = this.deps.tabs();
+    const want = this.desks.filter(this.shows).flatMap((d) => (this.chats(d, tabs) as { id: string; name: string; scope: Target["scope"]; last?: string }[]).filter((c) => ids.has(d.app + " " + c.id)).map((c): Wanted => {
+      const w = waitOf(d, c.id), peer = c.scope === "person" ? this.target(d, c.id)?.peer ?? w?.peer ?? (d.app === "telegram" ? c.id : undefined) : undefined;
+      return { desk: d, target: { chat: c.id, scope: c.scope, name: c.name, ...(peer ? { peer } : {}) }, news: Math.max(Date.parse(c.last ?? "") || 0, w?.at ?? 0, w?.mine ?? 0) };
+    }));
+    const got = await this.last.look(want, SAID_MS);
+    // One left out is still being read.
+    return { items: want.flatMap(({ desk, target }, i) => { const x = got[i]; return x === undefined ? [] : [{ app: desk.app, id: target.chat, last: x && { ...x, at: iso(x.at) } }]; }) };
   }
   /** Sends a message that waits for a yes back to its session: to be written anew by what is noted about that person now. */
   private async rewrite(id: string): Promise<object> {
