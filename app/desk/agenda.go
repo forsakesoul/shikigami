@@ -10,6 +10,9 @@ type Agenda struct {
 	Lark   bool
 	Why    string
 	Events []Event
+	// Unread are calendars of the user that are missing here: google or exchange,
+	// which Lark does not give out, or some, which failed this time.
+	Unread []string
 	Plans  []Agreed
 	People []Beside
 	Leaves []Gone

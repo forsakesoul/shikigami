@@ -1,5 +1,5 @@
 // The days that the app draws. All names, ids and calendars are invented.
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { join } from "node:path";
 import { change } from "../src/dates.ts";
 import { agenda, type Ask } from "../src/platforms/lark/agenda.ts";
@@ -15,21 +15,23 @@ const ME = "ou_me", LIN = "ou_lin", OWEN = "ou_owen", HOUR = 3_600_000, DAY = 24
 type Row = Record<string, any>;
 const t = (day: number, h = 0, m = 0) => new Date(2027, 0, day, h, m).getTime(), iso = (x: number) => new Date(x).toISOString();
 const secs = (x: number) => ({ timestamp: String(x / 1000) }), row = (summary: string, from: number, to: number, more: Row = {}): Row => ({ summary, start_time: secs(from), end_time: secs(to), ...more });
-let desk: Desk, now: number, me: string, mine: Row[], ours: Row[] | Error, busy: Record<string, [number, number][]>, shown: Row[], fail: string, calls: string[][];
+let desk: Desk, now: number, me: string, mine: Row[], ours: Row[] | Error, busy: Record<string, [number, number][]>, shown: Row[], fail: string, calls: string[][], books: Row[] | undefined, extra: Record<string, Row[]>;
 beforeEach(() => {
-  now = t(6, 12); me = ME; mine = []; ours = []; busy = {}; shown = []; fail = ""; calls = [];
+  now = t(6, 12); me = ME; mine = []; ours = []; busy = {}; shown = []; fail = ""; calls = []; books = undefined; extra = {};
   const api = new OncallApi();
   api.identity = () => me;
   api.get = async (...a: string[]) => {
     calls.push(a);
     if (fail) throw Error(fail);
     const read = (flag: string) => (a.includes(flag) ? JSON.parse(a[a.indexOf(flag) + 1]!) : {});
+    if (a[1] === "calendars" && a[2] === "list") { if (!books) throw Error("list failed"); return { calendar_list: books, has_more: false }; }
     if (a[2] === "primary") return { calendars: [{ calendar: { calendar_id: "main" } }] };
     if (a[1] === "freebusys") return { freebusy_list: (busy[read("--data").user_id] ?? []).map(([x, y]) => ({ start_time: iso(x), end_time: iso(y), rsvp_status: "accept" })) };
     if (a[0] === "api") return { calendars: [{ calendar: { calendar_id: "theirs", role: shown.length > 0 ? "reader" : "free_busy_reader" } }] };
     if (a[2] === "instance_view") {
       const id = read("--params").calendar_id;
       if (id === "book" && ours instanceof Error) throw ours;
+      if (id.startsWith("own-")) { if (!extra[id]) throw Error("instance_view failed 191004"); return { items: extra[id] }; }
       return { items: id === "main" ? mine : id === "book" ? ours : shown };
     }
     throw Error("unexpected " + a.join(" "));
@@ -66,6 +68,43 @@ test("the user's own calendar, without what they declined or what was called off
   expect(JSON.stringify(desk.db.query("select * from local").all())).not.toContain("Weekly");
 });
 
+const cal = (id: string, type: string, more: Row = {}): Row => ({ calendar_id: id, type, role: "owner", summary: "Climbing club", ...more });
+const reads = () => calls.filter((a) => a[2] === "instance_view").map((a) => JSON.parse(a[a.indexOf("--params") + 1]!).calendar_id as string);
+
+test("every calendar of their own is read, once each, and nobody else's", async () => {
+  books = [cal("main", "primary"), cal("own-1", "shared"), cal("book", "shared"), cal("own-gone", "shared", { is_deleted: true }), cal("own-other", "shared", { role: "reader" }), cal("own-room", "resource")];
+  mine = [row("Weekly", t(5, 10), t(5, 11))];
+  extra = { "own-1": [row("Climbing", t(6, 19), t(6, 21)), row("Weekly", t(5, 10), t(5, 11))] };
+  const x = await get({ dates: dates([]) });
+  expect(x.events.map((e: Row) => e.title)).toEqual(["Weekly", "Climbing"]);
+  expect(x).toMatchObject({ why: "", unread: [] });
+  expect(reads().sort()).toEqual(["book", "main", "own-1"]);
+  // Another week within two minutes does not ask for the list again.
+  await get({ from: "2027-01-11", dates: dates([]) });
+  expect(calls.filter((a) => a[1] === "calendars" && a[2] === "list")).toHaveLength(1);
+  now += 3 * 60_000;
+  await get({ dates: dates([]) });
+  expect(calls.filter((a) => a[1] === "calendars" && a[2] === "list")).toHaveLength(2);
+  expect(JSON.stringify(desk.db.query("select * from local").all())).not.toContain("Climbing");
+});
+
+test("calendars that Lark does not give out are named by their kind and not tried; one that fails takes nothing from the rest", async () => {
+  books = [cal("main", "primary"), cal("own-1", "shared"), cal("own-g1", "google"), cal("own-g2", "google")];
+  mine = [row("Weekly", t(5, 10), t(5, 11))];
+  extra = { "own-1": [row("Climbing", t(6, 19), t(6, 21))] };
+  const said: unknown[] = [], spies = (["log", "error", "warn"] as const).map((k) => spyOn(console, k).mockImplementation((...a) => { said.push(a); }));
+  const x = await get();
+  expect(x).toMatchObject({ why: "", unread: ["google"], events: [{ title: "Weekly" }, { title: "Climbing" }] });
+  expect(reads().sort()).toEqual(["main", "own-1"]);
+  now += 3 * 60_000; extra = {};
+  expect(await get()).toMatchObject({ why: "", unread: ["google", "some"], events: [{ title: "Weekly" }] });
+  for (const s of spies) s.mockRestore();
+  expect(said).toEqual([]);
+  // Without the list there is still the first one.
+  now += 3 * 60_000; books = undefined;
+  expect(await get()).toMatchObject({ why: "", unread: [], events: [{ title: "Weekly" }] });
+});
+
 test("a calendar that cannot be read says why, and the rest is there all the same", async () => {
   setLeave(desk, LIN, "Lin", { from: "2027-01-07", to: "2027-01-12" }, "", now);
   ask("1", { due: t(8, 9), repeat: { every: "day", until: "2027-02-01" } as never });
@@ -96,6 +135,8 @@ test("a date from a chat stands there once, as the calendar has it now", async (
   expect(x.events.map((e: Row) => e.title)).toEqual(["Moved by hand", "Invited"]);
   // Its own calendar is gone, or cannot be read: what is known stands there.
   now += 5 * 60_000; ours = Error("gone");
+  expect(await get({ dates: dates(plans) })).toMatchObject({ unread: [] });
+  expect((await get({ dates: dates(plans) })).plans.map((p: Row) => p.title)).toContain("Moved by hand");
   expect((await get({ dates: dates(plans) })).events.map((e: Row) => e.title)).toEqual(["Invited"]);
   now += 5 * 60_000; fail = "boom";
   expect((await get({ dates: dates(plans) })).plans.map((p: Row) => p.title)).toContain("Moved by hand");

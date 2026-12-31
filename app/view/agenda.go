@@ -135,7 +135,7 @@ func (m *Model) got() desk.Agenda {
 		return c.Got
 	}
 	c := m.agenda.Get().Got
-	return desk.Agenda{Lark: c.Lark, Colleagues: c.Colleagues, Circle: c.Circle}
+	return desk.Agenda{Lark: c.Lark, Colleagues: c.Colleagues, Circle: c.Circle, Unread: c.Unread}
 }
 
 // allFollows are the questions of these days, without what changes by itself.
@@ -519,7 +519,10 @@ func (m *Model) agendaCard() {
 			if len(timed)+len(whole) == 0 && m.snap.Get().Follow != nil {
 				ui.Text(m.T.Follow.Hint).Style(small, s.Padding(0, 4))
 			}
-			if why := t.Because(x.Why); why != "" {
+			for _, why := range append([]string{t.Because(x.Why)}, t.Missing(x.Unread)...) {
+				if why == "" {
+					continue
+				}
 				ui.Row().Style(s.Gap(8), s.Padding(0, 4)).Children(func() {
 					ui.Icon(icons.Unplug).Style(s.Width(14), s.Height(14), s.TextColor(amber), s.NoShrink(true), s.Margin(2, 0, 0, 0))
 					ui.Text(why).Style(small, s.Grow(1), s.MinWidth(0))

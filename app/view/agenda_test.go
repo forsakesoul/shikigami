@@ -184,6 +184,16 @@ func TestAgendaKnownOnly(t *testing.T) {
 	if b.m.T.Agenda.Because("other") != b.m.T.Agenda.Why["failed"] {
 		t.Error("not said")
 	}
+	// Calendars that Lark does not give out are named, and the rest is there.
+	google := b.m.T.Agenda.Unread["google"]
+	if b.shown(google) {
+		t.Error("said without any")
+	}
+	some := open(t, demo.Trial, pageDates)
+	some.has(google)
+	if got := some.m.agenda.Peek().Got; len(got.Events) == 0 {
+		t.Errorf("%+v", got)
+	}
 	at := midnightOf(time.Now())
 	p := desk.Agreed{Plan: b.m.dates().Made[2]}
 	timed, _ := b.m.laid(midnightOf(p.At), 1, desk.Agenda{})
@@ -235,7 +245,7 @@ func TestAgendaShots(t *testing.T) {
 	}{
 		{"week-zh", "zh-Hans", demo.Normal, false, false, 1180, 860}, {"week-zh-dark", "zh-Hans", demo.Normal, true, false, 1180, 860}, {"day-zh", "zh-Hans", demo.Normal, false, true, 1180, 860}, {"day-zh-dark", "zh-Hans", demo.Normal, true, true, 1180, 860},
 		{"week-en", "en", demo.Normal, false, false, 1180, 860}, {"week-ja", "ja", demo.Normal, false, false, 1180, 860}, {"week-es", "es", demo.Normal, false, false, 900, 860}, {"day-es", "es", demo.Normal, false, true, 900, 860},
-		{"nolark-zh", "zh-Hans", demo.NoLark, false, false, 1180, 860}, {"empty-zh", "zh-Hans", demo.Empty, false, false, 1180, 860}, {"offline-zh", "zh-Hans", demo.Offline, false, false, 1180, 860}, {"paused-zh", "zh-Hans", demo.Paused, false, false, 1180, 860}, {"page-zh", "zh-Hans", demo.Normal, false, false, 1180, 2300},
+		{"nolark-zh", "zh-Hans", demo.NoLark, false, false, 1180, 860}, {"empty-zh", "zh-Hans", demo.Empty, false, false, 1180, 860}, {"offline-zh", "zh-Hans", demo.Offline, false, false, 1180, 860}, {"google-zh", "zh-Hans", demo.Trial, false, false, 1180, 860}, {"google-es", "es", demo.Trial, false, false, 900, 860}, {"paused-zh", "zh-Hans", demo.Paused, false, false, 1180, 860}, {"page-zh", "zh-Hans", demo.Normal, false, false, 1180, 2300},
 	} {
 		b := open(t, x.scene, pageDates)
 		b.d.Speak(x.lang)

@@ -29,9 +29,18 @@ type Agenda struct {
 	// Why says why the calendar was not read; Unseen why that of a colleague is
 	// not there, and Blank that nothing stands in it.
 	Why    map[string]string
+	Unread map[string]string
 	Unseen map[string]string
 	Blank  string
 	More   func(n int) string
+}
+
+// Missing says which calendars of the user are not here.
+func (x Agenda) Missing(which []string) (out []string) {
+	for _, w := range which {
+		out = append(out, x.Unread[w])
+	}
+	return out
 }
 
 // Because says why the calendar was not read this time.
@@ -69,6 +78,7 @@ var agendaZh = Agenda{
 	Then: "到点先看聊天，对方已经说了就不再问，把结果记在这里", Repeats: "改时间会连后面每一次一起改", NoMore: "以后都不问",
 	Theirs: "要改时间，去原来的日历里改", Colon: "：", Untitled: "没写标题", Taken: "忙", Else: "别的日子要问的",
 	Why:    map[string]string{"signin": "飞书登录过期了，你自己的日程这次没读到。重新登录后会显示", "scope": "飞书登录没有日历权限，看不到你自己的日程", "failed": "你自己的日程刚才没读到，过一会儿再试"},
+	Unread: map[string]string{"google": "绑到飞书的 Google 日历读不到，这里没有它们的日程", "exchange": "绑到飞书的 Exchange 日历读不到，这里没有它们的日程", "some": "你有的日历刚才没读到，这里可能不全"},
 	Unseen: map[string]string{"left": "已经离职", "hidden": "对方没有对你开放日历", "scope": "飞书登录没有日历权限", "signin": "登录过期了，没读到", "none": "这个软件没有日历可看", "failed": "刚才没读到"},
 	Blank:  "日历上没写安排，不一定有空", More: func(n int) string { return fmt.Sprintf("还有 %d 件", n) },
 }
@@ -81,6 +91,7 @@ var agendaEn = Agenda{
 	Then: "It looks at the chat first, does not ask if they have said it already, and notes the outcome here", Repeats: "Another time counts for all later ones too", NoMore: "Never ask again",
 	Theirs: "To change it, use the calendar it is in", Colon: ": ", Untitled: "No title", Taken: "Busy", Else: "To ask on other days",
 	Why:    map[string]string{"signin": "Lark has signed you out, so your own calendar was not read. It shows once you sign in again", "scope": "Your Lark login may not read calendars, so your own is not here", "failed": "Your own calendar could not be read just now; it tries again in a while"},
+	Unread: map[string]string{"google": "Lark does not give out the Google calendars linked to it, so what is in them is not here", "exchange": "Lark does not give out the Exchange calendars linked to it, so what is in them is not here", "some": "Some of your calendars could not be read just now, so something may be missing here"},
 	Unseen: map[string]string{"left": "Has left the company", "hidden": "Their calendar is not open to you", "scope": "Your Lark login may not read calendars", "signin": "Signed out, so it was not read", "none": "That app has no calendar to look at", "failed": "Could not be read just now"},
 	Blank:  "Nothing in their calendar, which does not mean they are free", More: func(n int) string { return fmt.Sprintf("%d more", n) },
 }
@@ -93,6 +104,7 @@ var agendaJa = Agenda{
 	Then: "時間になったら先に会話を確認し、すでに返事があれば聞きません。結果はここに残します", Repeats: "時刻を変えると、以降の回もすべて変わります", NoMore: "今後は聞かない",
 	Theirs: "変更は元のカレンダーで行ってください", Colon: "：", Untitled: "タイトルなし", Taken: "予定あり", Else: "ほかの日に聞くこと",
 	Why:    map[string]string{"signin": "Lark のログインが切れているため、自分の予定を読めませんでした。再ログインすると表示されます", "scope": "Lark のログインにカレンダーの権限がないため、自分の予定は表示できません", "failed": "自分の予定を読めませんでした。しばらくして再試行します"},
+	Unread: map[string]string{"google": "Lark に連携した Google カレンダーは読み取れないため、その予定はここに出ません", "exchange": "Lark に連携した Exchange カレンダーは読み取れないため、その予定はここに出ません", "some": "読めなかったカレンダーがあるため、抜けている予定があるかもしれません"},
 	Unseen: map[string]string{"left": "退職しています", "hidden": "カレンダーが公開されていません", "scope": "Lark のログインにカレンダーの権限がありません", "signin": "ログインが切れていて読めませんでした", "none": "このアプリには見られるカレンダーがありません", "failed": "読めませんでした"},
 	Blank:  "カレンダーに予定はありませんが、空いているとは限りません", More: func(n int) string { return fmt.Sprintf("ほか %d 件", n) },
 }
@@ -105,6 +117,7 @@ var agendaEs = Agenda{
 	Then: "Mira antes el chat, no pregunta si ya lo han dicho y deja aquí el resultado", Repeats: "Cambiar la hora vale también para las siguientes", NoMore: "No preguntar más",
 	Theirs: "Para cambiarlo, usa el calendario donde está", Colon: ": ", Untitled: "Sin título", Taken: "Ocupado", Else: "Preguntas de otros días",
 	Why:    map[string]string{"signin": "Lark cerró tu sesión y no se leyó tu calendario. Aparecerá cuando vuelvas a entrar", "scope": "Tu sesión de Lark no puede leer calendarios, así que el tuyo no está aquí", "failed": "No se pudo leer tu calendario; lo intentará de nuevo en un rato"},
+	Unread: map[string]string{"google": "Lark no deja leer los calendarios de Google vinculados, así que lo que hay en ellos no está aquí", "exchange": "Lark no deja leer los calendarios de Exchange vinculados, así que lo que hay en ellos no está aquí", "some": "Algunos de tus calendarios no se pudieron leer ahora; puede que falte algo aquí"},
 	Unseen: map[string]string{"left": "Ya no está en la empresa", "hidden": "No te deja ver su calendario", "scope": "Tu sesión de Lark no puede leer calendarios", "signin": "Sesión cerrada, no se leyó", "none": "Esa aplicación no tiene calendario que ver", "failed": "No se pudo leer ahora"},
 	Blank:  "Su calendario está vacío, pero eso no quiere decir que tenga tiempo", More: func(n int) string { return fmt.Sprintf("%d más", n) },
 }

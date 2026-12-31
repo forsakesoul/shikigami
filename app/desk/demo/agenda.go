@@ -43,6 +43,9 @@ func (d *Service) Agenda(ctx context.Context, a desk.AgendaAsk) (x desk.Agenda, 
 		return time.Date(day.Year(), day.Month(), day.Day(), h, m, 0, 0, day.Location())
 	}
 	x.Lark = d.scene != NoLark
+	if d.scene == Trial {
+		x.Unread = []string{"google"}
+	}
 	if d.scene == Offline {
 		x.Why = "signin"
 	}
