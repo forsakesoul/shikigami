@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -32,7 +33,8 @@ type Macs interface {
 // restAfter is how long the others stay connected with the window behind.
 const restAfter = 5 * time.Minute
 
-// farPages are those that another Mac shows here, the same as on a phone.
+// farPages are those that another Mac shows here while it lets this one do what a
+// phone may.
 var farPages = phonePages
 
 // far is another Mac. It has a model of its own, so that its pages, questions
@@ -55,6 +57,10 @@ type renamed struct{ id, name string }
 // afar: what is looked at is on another Mac, from a phone or from here. It
 // shows and does what a phone may.
 func (m *Model) afar() bool { return onPhone || m.host != nil }
+
+// narrow: what is looked at shows no more than a phone gets. Another Mac shows
+// everything, once the user allowed it over there.
+func (m *Model) narrow() bool { return onPhone || m.host != nil && !m.whole }
 
 // root is the model of this Mac.
 func (m *Model) root() *Model {
@@ -103,11 +109,11 @@ func (m *Model) gather(list []pair.Other) {
 	}
 	for _, o := range list {
 		if f := m.fars[o.ID]; f != nil {
-			f.Other = o
+			f.Other, f.m.whole = o, o.Scope >= pair.Everything
 			continue
 		}
 		f := &far{Other: o, m: NewModel(nil, m.T, m.post)}
-		f.m.host = m
+		f.m.host, f.m.whole, f.m.AppIcon = m, o.Scope >= pair.Everything, m.AppIcon
 		f.m.say = func(t ui.Toast) { m.say(t) }
 		f.m.heard = func(desk.Snapshot) {
 			on := map[string]json.RawMessage{}
@@ -150,6 +156,7 @@ func (f *far) start() {
 	}
 	svc, end := f.m.host.Reach(f.ID)
 	f.m.svc = svc
+	maps.DeleteFunc(f.m.bitmaps, func(_ string, b *ui.Bitmap) bool { return b == nil }) // the connection may have ended before they came
 	f.m.phase.Set(loading)
 	f.m.Start()
 	f.end = func() { f.m.Stop(); end() }
@@ -420,6 +427,10 @@ func (m *Model) farSection() {
 // onlyThere lists what has to be seen on the other Mac itself.
 func (m *Model) onlyThere() {
 	if m.host == nil {
+		return
+	}
+	if m.whole {
+		section(m.T.Macs.Elsewhere2, func() { ui.Text(m.T.Macs.Elsewhere2Sub).Style(small, s.Padding(12, 16)) })
 		return
 	}
 	section(m.T.Macs.Elsewhere, func() {

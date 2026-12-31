@@ -36,7 +36,7 @@ func (m *Model) home() {
 		m.where(partMeet, m.meet)
 		m.where(partWaits, m.waitLine)
 		m.forYou()
-		if m.afar() { // it has no page of dates
+		if m.narrow() { // it has no page of dates
 			m.where(partDays, m.dayList)
 		}
 		m.loosened()
@@ -101,7 +101,7 @@ func (m *Model) switches() {
 				line()
 			}
 		})
-		ui.Show(func() bool { x := at().Douyin; return x != nil && !m.afar() && len(x.Accounts) > 0 }, func() {
+		ui.Show(func() bool { x := at().Douyin; return x != nil && !m.narrow() && len(x.Accounts) > 0 }, func() {
 			setting(t.Douyin.Name, m.siteCovers, func() {
 				button(t.Douyin.See, nil, plain, func() { m.Go(pageDouyin) })
 			})
@@ -209,7 +209,7 @@ func (m *Model) forYou() {
 			ui.For(of, func(a desk.Ask) string { return fmt.Sprint(a.ID, a.Later.Unix(), a.CanLater, a.WaitsFor) }, func(a desk.Ask) {
 				between(func() bool { l := of(); return len(stopped())+len(awaits()) == 0 && (len(l) == 0 || l[0].ID == a.ID) })
 				m.ask(a)
-				if a.Who != "" && !m.afar() {
+				if a.Who != "" && !m.narrow() {
 					m.writtenBy(a)
 				}
 			})

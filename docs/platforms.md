@@ -218,7 +218,7 @@ Without the Mac app, use `shikigami front`: `connect`, `on <group>`, `waiting` t
 **WhatsApp does not allow unofficial programs, and your account may be restricted or banned** ([what WhatsApp says](https://faq.whatsapp.com/1217634902127718)). You are told so before connecting, and nothing connects until you agree.
 
 1. Press **Connect** at WhatsApp in the Mac app, under **Settings > Connections**, or run `shikigami whatsapp connect` in a terminal of your own. Read the risk and agree.
-2. Without wacli, Shikigami downloads one fixed version (0.31.0) from its GitHub release and uses it only if the checksum matches. `brew install openclaw/tap/wacli` beforehand works too. It needs macOS 15 or later, or Linux on x64 or arm64. Windows is not supported yet.
+2. Without wacli, Shikigami downloads one fixed version (0.31.0) from its GitHub release and uses it only if the checksum matches. `brew install openclaw/tap/wacli` beforehand works too. It needs macOS 15 or later, Linux on x64 or arm64, or Windows x64.
 3. On your phone, open Settings > Linked devices > Link a device, and scan the code. It changes every so often; the window always shows the current one.
 
 [On-call](oncall.md#whatsapp) then can answer direct chats and the groups you choose. It starts on standby and on trial.

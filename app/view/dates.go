@@ -184,7 +184,7 @@ func (m *Model) datesSwitch() {
 
 func (m *Model) said(x desk.Plan) {
 	where := x.Where
-	if m.afar() { // a phone gets who it is with, not the words and the chat it was found in
+	if m.narrow() { // a phone gets who it is with, not the words and the chat it was found in
 		where, x.Quote = "", ""
 	}
 	if where == x.Who {

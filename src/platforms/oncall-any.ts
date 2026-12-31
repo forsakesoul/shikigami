@@ -25,7 +25,7 @@ const COMMAND: Record<Side, () => Promise<(args: string[], session?: Session) =>
 const CONNECT: Record<ChatApp, (l: Locale, os: NodeJS.Platform) => string | undefined> = {
   slack: () => "shikigami slack connect",
   telegram: () => "shikigami telegram connect",
-  whatsapp: (_, os) => (os === "win32" ? undefined : "shikigami whatsapp connect"),
+  whatsapp: () => "shikigami whatsapp connect",
   dingtalk: (l, os) => (os !== "win32" ? "shikigami dingtalk connect" : ({ en: "install dws (github.com/DingTalk-Real-AI/dingtalk-workspace-cli), then dws auth login", zh: "装好 dws（github.com/DingTalk-Real-AI/dingtalk-workspace-cli），再运行 dws auth login", ja: "dws（github.com/DingTalk-Real-AI/dingtalk-workspace-cli）を入れて dws auth login", es: "instala dws (github.com/DingTalk-Real-AI/dingtalk-workspace-cli) y luego dws auth login" } as Record<Locale, string>)[l]),
   wechat: (l, os) => (os !== "darwin" ? undefined : { en: "install wechat-use and sign in to the WeChat it works with", zh: "装好 wechat-use，登录它用的那个微信", ja: "wechat-use を入れ、専用の WeChat にログイン", es: "instala wechat-use e inicia sesión en su WeChat" }[l]),
   lark: (l) => (larkCliPath() !== null ? "shikigami oncall install" : { en: "install its command line (github.com/larksuite/cli), sign in with shikigami lark login, then shikigami oncall install", zh: "装好飞书命令行（github.com/larksuite/cli），用 shikigami lark login 登录，再运行 shikigami oncall install", ja: "コマンドライン（github.com/larksuite/cli）を入れて shikigami lark login でログインし、shikigami oncall install", es: "instala su línea de comandos (github.com/larksuite/cli), inicia sesión con shikigami lark login y luego shikigami oncall install" }[l]),

@@ -139,3 +139,20 @@ func ReasonOf(err error) string {
 	}
 	return Plain(err.Error())
 }
+
+// Changes tells whether what is asked of the service does something. Without an
+// answer nobody knows then whether it was done, and a Mac keeps a record of what
+// another one asked for.
+func Changes(m map[string]any) bool {
+	switch m["do"] {
+	case "act", "confirm", "shift":
+		return true
+	case "join":
+		return m["step"] != "where"
+	case "free":
+		return m["keep"] == true
+	case "agenda":
+		return m["keep"] != nil
+	}
+	return false
+}
