@@ -12,13 +12,15 @@ import { spawnDetached } from "../detach.ts";
 import { CHAT_APPS, detectLang, promptLocale, type Locale } from "../i18n.ts";
 import { selfCommand } from "../idle.ts";
 import { who } from "../live.ts";
+import { chatPlatform, chatPlatformIds } from "../platforms/index.ts";
 import { larkDir } from "../platforms/lark/chat.ts";
 import { addressOf, argvOf, envOf, transcript } from "../platforms/lark/reopen.ts";
 import { acquireLock, ocsHome } from "../store.ts";
-import { dmWake } from "../wake.ts";
+import { topicsOn } from "../things.ts";
+import { dmWake, readState } from "../wake.ts";
 import { askOcs, cleanEnvironment, codeStamp } from "../wake-cli.ts";
 import { asksFirst } from "./history.ts";
-import { running, Sessions, systemDeps, Trouble, type Deps } from "./index.ts";
+import { follows, running, Sessions, systemDeps, Trouble, type Deps } from "./index.ts";
 import { channels, markOf, parked, tail, type Channel, type Parked } from "./parked.ts";
 import { changePuts, enter, forgetPut, readPuts, type Put } from "./put-state.ts";
 
@@ -179,7 +181,25 @@ export class Keeper {
   private async server(): Promise<string | undefined> { return (await this.json<{ instance_id?: string }>("rex", "server", "status", "--json"))?.instance_id; }
   /** Its placeholder, and nothing else: a number is used again for other programs. */
   private async holds(put: Pick<Put, "id" | "holder">): Promise<boolean> { return put.holder > 0 && this.deps.alive(put.holder) && (await this.deps.argv(put.holder))?.some((a) => a === this.file(put.id)) === true; }
-  private async stop(put: Pick<Put, "id" | "holder">): Promise<void> { if (await this.holds(put)) this.deps.kill(put.holder); }
+  /** Ends every placeholder of a session, also one that was lost sight of while Rex did not answer, and closes its tab. */
+  private async stop(id: string): Promise<void> {
+    const parents = () => new Map((this.deps.look("/bin/ps", "axww", "-o", "pid=,ppid=,command=") ?? "").split("\n").map((l) => /^\s*(\d+)\s+(\d+)\s(.*)$/.exec(l)).filter((m) => m !== null).map((m) => [Number(m[1]), { shell: Number(m[2]), line: m[3]! }]));
+    for (const [pid, { shell, line }] of parents()) {
+      if (!line.includes(this.file(id))) continue;
+      const argv = await this.deps.argv(pid);
+      if (argv?.[0] !== "/bin/sh" || argv[1] !== this.file(id)) continue;
+      const block = (await this.deps.envOf(pid))?.find((x) => /^REX_BLOCK=block:[0-9a-f-]{36}$/.test(x))?.slice(10);
+      this.deps.kill(pid);
+      for (let i = 0; i < 20 && this.deps.alive(pid); i++) await this.deps.sleep(100);
+      // Its tab ends with it, unless it was typed into a shell. That one goes too when nothing else runs in it.
+      if (block !== undefined && (await this.process(block))?.child?.pid === shell && ![...parents().values()].some((x) => x.shell === shell)) await this.deps.run("rex", "block", "close", block, "-s", block);
+    }
+  }
+  /** Whether a chat, a topic or a mailbox still wakes it, in any app. */
+  private followed(put: Put, now: number): boolean {
+    const own = (owner: string | undefined) => owner !== undefined && put.names.includes(owner.toLowerCase());
+    return [...follows(this.env).keys()].some(own) || chatPlatformIds().some((app) => { const s = readState(this.env, chatPlatform(app)); return s.watches.some((w) => w.expires > now && own(w.owner)) || topicsOn(s).some((t) => own(t.owner) || own(t.topic.by)); });
+  }
   private talk(id: string): string | null { return transcript(id, undefined, this.deps.roots.claude); }
 
   private hasTimer(id: string): boolean {
@@ -256,9 +276,10 @@ export class Keeper {
     this.sessions.history.remember(id, start.cwd, start.args);
     mkdirSync(this.dir, { recursive: true, mode: 0o700 });
     writeFileSync(this.file(id), script(put, start.args, join(this.deps.roots.claude, "sessions"), this.deps.lang), { mode: 0o600 });
+    await this.stop(id); // from an earlier time: one conversation, one tab
     // Written down first: whatever happens from here on, the next look finds it.
     changePuts(this.env, (s) => { s.puts = [...s.puts.filter((p) => p.id !== id), put]; });
-    const undo = async (): Promise<Why> => { await this.stop(put); this.drop(put); return "failed"; };
+    const undo = async (): Promise<Why> => { await this.stop(id); this.drop(put); return "failed"; };
     const began = this.deps.now();
     if (direct) {
       const made = await this.json<{ block_ids?: string[] }>("rex", "split", "-s", l.block, "-b", l.block, "--split=below", "--focus=false", "--interactive", "-c", put.dir, "--json", "--", "/bin/sh", this.file(id));
@@ -317,7 +338,7 @@ export class Keeper {
       put.back = now;
       this.patch(put.id, { back: now });
       this.deps.log(addressOf(put.id) + " open again" + (put.opening ? " after " + (now - put.opening) + " ms" : ""));
-      if (reg.pid !== put.holder) await this.stop(put); // opened somewhere else: one conversation, one tab
+      await this.stop(put.id); // opened somewhere else: one conversation, one tab
     }
     if (reg.status !== "idle" || !reg.messagingSocketPath) return;
     const list = this.waiting(put);
@@ -344,7 +365,7 @@ export class Keeper {
         // given work since and goes on with it.
         if (reg !== undefined && (put.pid === undefined || reg.pid === put.pid)) {
           const used = put.leaving === undefined || (reg.promptedAt ?? 0) > put.leaving;
-          if (used && now - (put.leaving ?? put.began ?? 0) > MINUTE) { await this.stop(put); this.drop(put); }
+          if (used && now - (put.leaving ?? put.began ?? 0) > MINUTE) { await this.stop(put.id); this.drop(put); }
           continue;
         }
         put.closed = now;
@@ -371,6 +392,7 @@ export class Keeper {
         if (server === put.server && this.waiting(put).length === 0) { this.deps.log(addressOf(put.id) + " was closed in its tab"); this.drop(put); continue; }
       }
       const list = this.waiting(put);
+      if (list.length === 0 && !asksFirst(put.dir) && !existsSync(put.dir) && !this.followed(put, now)) { this.deps.log(addressOf(put.id) + " is over: its directory is gone"); await this.stop(put.id); this.drop(put); continue; }
       if (list.some((m) => m.level !== "fyi") || (list[0] !== undefined && now - list[0].at >= FYI_MS)) waits.push({ put, list });
     }
     const first = (l: Parked[]) => Math.min(...l.map(urgency));
@@ -381,7 +403,7 @@ export class Keeper {
       changePuts(this.env, (s) => { s.opened[put.id] = [...(s.opened[put.id] ?? []).filter((t) => now - t < OFTEN_MS), now]; });
       if (await enter(put, this.env, this.deps.run, now)) continue;
       this.patch(put.id, { opening: now, holder: 0 });
-      try { await this.sessions.open(put.id, false, true); } catch (e) { this.patch(put.id, { opening: now - READY_MS }); this.deps.log(addressOf(put.id) + ": " + (e instanceof Trouble ? e.code : String(e))); }
+      try { await this.sessions.open(put.id, false, true); } catch (e) { this.patch(put.id, { opening: now - READY_MS, holder: put.holder }); this.deps.log(addressOf(put.id) + ": " + (e instanceof Trouble ? e.code : String(e))); }
     }
   }
 
