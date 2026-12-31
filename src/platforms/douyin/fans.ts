@@ -47,6 +47,5 @@ export function today(s: State, now: number) {
     waiting: open.length, own: open.filter((c) => reason(s, c)).length,
     fresh: all.filter((f) => now - f.first < WEEK_MS).length, regular: all.filter((f) => f.n >= REGULAR && now - f.last <= LONG_MS).length,
     back: all.filter((f) => f.back !== undefined && now - f.back < WEEK_MS).length, quiet: all.filter((f) => f.n >= REGULAR && now - f.last > LONG_MS).length,
-    topics: s.topics?.list ?? [],
   };
 }

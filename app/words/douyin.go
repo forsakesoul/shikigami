@@ -25,10 +25,9 @@ type Site struct {
 	Send, Skip, Visit, TooLong, Sending, Sent, Unsure, GotIt      string
 	NoDraft, Troubles                                             map[string]string
 	// Those who comment.
-	Today, Topics               string
+	Today                       string
 	Waiting, Own                func(n int) string
 	Fresh, Regular, Back, Quiet func(n int) string
-	Topic                       func(text string, n int) string
 	Reason                      func(reason string, n int) string
 	Watches                     map[string]string
 }
@@ -52,12 +51,11 @@ func some(format string) func(string) string {
 }
 
 var douyinZh = Site{
-	Offer: true,
-	Today: "今天", Topics: "大家在说",
+	Offer:   true,
+	Today:   "今天",
 	Waiting: func(n int) string { return fmt.Sprintf("%d 条没回", n) }, Own: func(n int) string { return fmt.Sprintf("%d 条值得你亲自回", n) },
 	Fresh: func(n int) string { return fmt.Sprintf("这周新来 %d 人", n) }, Regular: func(n int) string { return fmt.Sprintf("常来 %d 人", n) },
 	Back: func(n int) string { return fmt.Sprintf("%d 人隔了很久又来了", n) }, Quiet: func(n int) string { return fmt.Sprintf("%d 个常来的人很久没来", n) },
-	Topic: func(text string, n int) string { return fmt.Sprintf("%s（%d 人）", text, n) },
 	Reason: func(reason string, n int) string {
 		if reason == "back" {
 			return fmt.Sprintf("隔了很久又来，评论过 %d 次", n)
@@ -110,11 +108,10 @@ var douyinZh = Site{
 }
 
 var douyinEn = Site{
-	Today: "Today", Topics: "What people say",
+	Today:   "Today",
 	Waiting: func(n int) string { return fmt.Sprintf("Not answered: %d", n) }, Own: func(n int) string { return fmt.Sprintf("Worth your own words: %d", n) },
 	Fresh: func(n int) string { return fmt.Sprintf("New this week: %d", n) }, Regular: func(n int) string { return fmt.Sprintf("Regulars: %d", n) },
 	Back: func(n int) string { return fmt.Sprintf("Back after a long time: %d", n) }, Quiet: func(n int) string { return fmt.Sprintf("Regulars not seen for long: %d", n) },
-	Topic: func(text string, n int) string { return fmt.Sprintf("%s (people: %d)", text, n) },
 	Reason: func(reason string, n int) string {
 		if reason == "back" {
 			return fmt.Sprintf("Back after a long time, comments: %d", n)
@@ -167,11 +164,10 @@ var douyinEn = Site{
 }
 
 var douyinJa = Site{
-	Today: "今日", Topics: "話題",
+	Today:   "今日",
 	Waiting: func(n int) string { return fmt.Sprintf("未返信 %d 件", n) }, Own: func(n int) string { return fmt.Sprintf("自分で返したい %d 件", n) },
 	Fresh: func(n int) string { return fmt.Sprintf("今週の新しい人 %d 人", n) }, Regular: func(n int) string { return fmt.Sprintf("よく来る人 %d 人", n) },
 	Back: func(n int) string { return fmt.Sprintf("久しぶりの人 %d 人", n) }, Quiet: func(n int) string { return fmt.Sprintf("しばらく来ていない常連 %d 人", n) },
-	Topic: func(text string, n int) string { return fmt.Sprintf("%s（%d 人から）", text, n) },
 	Reason: func(reason string, n int) string {
 		if reason == "back" {
 			return fmt.Sprintf("久しぶり、コメント %d 回", n)
@@ -224,11 +220,10 @@ var douyinJa = Site{
 }
 
 var douyinEs = Site{
-	Today: "Hoy", Topics: "De qué hablan",
+	Today:   "Hoy",
 	Waiting: func(n int) string { return fmt.Sprintf("Sin responder: %d", n) }, Own: func(n int) string { return fmt.Sprintf("Merecen tu propia respuesta: %d", n) },
 	Fresh: func(n int) string { return fmt.Sprintf("Nuevos esta semana: %d", n) }, Regular: func(n int) string { return fmt.Sprintf("Habituales: %d", n) },
 	Back: func(n int) string { return fmt.Sprintf("Han vuelto tras mucho tiempo: %d", n) }, Quiet: func(n int) string { return fmt.Sprintf("Habituales que hace mucho no vienen: %d", n) },
-	Topic: func(text string, n int) string { return fmt.Sprintf("%s (personas: %d)", text, n) },
 	Reason: func(reason string, n int) string {
 		if reason == "back" {
 			return fmt.Sprintf("Vuelve tras mucho tiempo, comentarios: %d", n)

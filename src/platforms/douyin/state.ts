@@ -73,7 +73,6 @@ export interface State {
   /** Everybody who commented since this is counted. */
   fans?: Fan[];
   /** What many write about, looked at once a day. */
-  topics?: { at: number; run?: { id: string; until: number }; list: { text: string; n: number }[] };
 }
 
 const KEEP = 400, HANDLED_MS = 14 * 864e5, LOOKING_MS = 6 * 60_000;
@@ -87,7 +86,7 @@ export function douyin(env: NodeJS.ProcessEnv): State {
     // Not to be taken for empty: that would look at everything anew, and forget what was sent.
     if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
   }
-  return { accounts: s.accounts ?? [], comments: s.comments ?? [], drafts: s.drafts ?? [], ...(s.fans ? { fans: s.fans } : {}), ...(s.topics ? { topics: s.topics } : {}), ...(s.adding ? { adding: s.adding } : {}) };
+  return { accounts: s.accounts ?? [], comments: s.comments ?? [], drafts: s.drafts ?? [], ...(s.fans ? { fans: s.fans } : {}), ...(s.adding ? { adding: s.adding } : {}) };
 }
 
 /** Read, change and write under a lock. */
