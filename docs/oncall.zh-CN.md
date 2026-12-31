@@ -56,7 +56,7 @@ Homebrew 大约每个月会在安装后顺带清理一次，可能要几分钟�
 
 **没有飞书**时，可以连 Slack（`shikigami slack connect`）、Telegram（`shikigami telegram connect`）或钉钉（装好 `dws.exe`，运行 `dws auth login`）。之后都在终端里操作，接管用 `shikigami oncall 接管小林`，看状态用 `status`，停下和恢复用 `暂停` 和 `恢复`，答复会话的请示用 `answer`。也可以让会话替你运行，只有 `answer` 必须你自己来。**这三个在 Windows 上还没有人试过**，自动测试只确认了没有飞书时值班能启动。微信和 WhatsApp 在 Windows 上还接不了。遇到问题请在 [#220](https://github.com/leeguooooo/shikigami/issues/220) 说一声，不要写人名和聊天内容。
 
-值班是任务计划程序里你自己的一个任务，登录期间一直在后台运行，没有窗口。退出后几秒内会重新启动，更新时不用停。电脑睡眠时不回消息，恢复后会告诉你这段时间谁找过你。`shikigami oncall uninstall` 会删掉这个任务。出错记录在 `~\.shikigami\oncall\error.log`。
+值班是任务计划程序里你自己的一个任务，登录期间一直在后台运行，没有窗口。退出后几秒内会重新启动，更新时不用停。电脑睡眠时不回消息。`shikigami oncall uninstall` 会删掉这个任务。出错记录在 `~\.shikigami\oncall\error.log`。
 
 想给接管的聊天开一个会话，在自己的终端里运行 `shikigami open 小林`。不用装 Rex，会开在 Windows 终端里，没有就开 PowerShell 窗口。
 
