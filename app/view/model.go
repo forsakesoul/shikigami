@@ -531,6 +531,10 @@ func (m *Model) done(a desk.Action) {
 		fn = func(string) string { return m.T.Leaves.Started }
 	case desk.NoteAbsence:
 		fn = m.T.Leaves.Changed
+	case desk.PickFor:
+		if a.Tag == "sides" {
+			fn = func(string) string { return m.T.Decide.Set }
+		}
 	}
 	if m.Demo && (a.Do == desk.MailWork || a.Do == desk.OpenSession || a.Do == desk.OpenChat || a.Do == desk.Open) {
 		fn = func(string) string { return m.T.DemoOpen }

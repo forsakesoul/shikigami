@@ -16,6 +16,7 @@ import { startOf } from "./reopen.ts";
 import { cover } from "./cover.ts";
 import { ownTerminal } from "./own-terminal.ts";
 import { shutIn, shutWhy } from "../shut.ts";
+import { before as beforeSend, wishFor } from "../sides.ts";
 import { pass, passMessages } from "../pass.ts";
 // `shikigami lark …`: the shared wake commands (src/wake-cli.ts) for Lark, plus the Lark-only ones:
 // agent party, the PostToolUse reminder hook (docs/lark.md).
@@ -534,7 +535,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     try { brief = from === undefined ? undefined : readFileSync(from === "-" ? 0 : from, "utf8"); } catch { throw new Error(H.noBrief(from!)); }
     const outside = larkEnvironment(env);
     await handoff(what, to, brief, {
-      env, run, T: H, handParty, shut: (chat, person) => shutIn(env, "lark", { chat, person }, lang), self: (await selfIds(run)).user, me: whoAmI(env), live: () => liveAddresses(env),
+      env, run, T: H, handParty, wish: (chat) => wishFor("lark", chat, lang), shut: (chat, person) => shutIn(env, "lark", { chat, person }, lang), self: (await selfIds(run)).user, me: whoAmI(env), live: () => liveAddresses(env),
       deliver: (owner, text, later) => W.runDm(owner, text, outside, later), spawn: (title, task) => taskSession(title, task, process.cwd(), toolPath(env)), say: (line) => console.log(line),
     });
     await W.reportPoller(L, env);
@@ -640,6 +641,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   const asIndex = args.indexOf("--as");
   const as = parseAs(args[asIndex + 1], L);
   const line = W.turn({ env, run, owner, sub: sub as "send" | "reply", flags: parsed.flags, args: rest, answers: flagOf(rest, "--message-id"), free: parsed.flags.has("anyway") });
+  let hint: string | undefined;
   if (!args.includes("--dry-run")) {
     const shut = await shutWhy(env, "lark", async () => ({ chat: (await targetOf(readState(env), args, run, Date.now(), true).catch(() => undefined))?.chat, person: flagOf(args, "--user-id") }), lang);
     if (shut !== undefined) { console.error("shikigami lark: " + shut); process.exitCode = 4; return; }
@@ -647,6 +649,9 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     const at = await targetOf(now, args, run, Date.now(), before.length > 0 && whoAmI(env).some((x) => before.includes(x)));
     if ((await topicSays(at.chat, at.replyTo)) === false) return;
     if (stopped(at.chat, () => { const me = line.sends !== undefined ? [] : whoAmI(env); return me.length > 0 ? me : [owner.toLowerCase()]; }, at.replyTo)) return;
+    const side = as === "user" && at.chat !== undefined ? beforeSend("lark", at.chat, () => whoAmI(env), now, lang, "--anyway") : {};
+    if (side.no !== undefined && !parsed.flags.has("anyway")) { console.error("shikigami lark: " + side.no); process.exitCode = 4; return; }
+    hint = side.hint;
     const draft = inlineText(args);
     if (draft) {
       const notes: string[] = [];
@@ -697,6 +702,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   overlap(chat);
   await W.watch({ id, chat, as: sentAs, owner, ttlMs: ttl, chatWide: parsed.flags.has("wide"), once: parsed.flags.has("once"), sent: true, said: { text: inlineText(rest) ?? "", work: workOf(owner), answers: flagOf(rest, "--message-id") } }, L, env);
   await line.sent();
+  if (hint !== undefined) console.error("shikigami lark: " + hint);
   await nameAfterChat(run, chat, flag("to"), env, sentAs);
   if (sentAs === "user") await afterAcknowledgment(inlineText(rest), env);
 }

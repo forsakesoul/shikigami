@@ -127,7 +127,7 @@ You can say how a chat should be answered, for example "only banter, joke back".
 - Drafts that the reply checks would have stopped are marked.
 - At most 10 drafts are started per chat and hour. Drafts and answers stay on this Mac and are deleted after 7 days.
 
-**Answer for real** ends it, after you confirm. The same chats stay covered, from that moment on. `shikigami oncall trial` (or `shikigami wechat|dingtalk|slack|telegram|whatsapp oncall trial`) prints the comparison for an agent, `trial on` and `trial off` switch.
+**Answer for real** ends it, after you confirm. The same chats stay covered, from that moment on. `shikigami oncall trial` (or `shikigami wechat|dingtalk|slack|telegram|whatsapp oncall trial`) prints the comparison for an agent, `trial on` and `trial off` switch. If a session [answers in one of the groups too](handoff.md#when-two-sides-answer-in-one-group), these groups are listed first: in the question that the app asks, and by `trial off`, which ends the trial when it is run once more.
 
 ### How freely it answers
 

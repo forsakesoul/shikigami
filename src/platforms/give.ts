@@ -15,6 +15,8 @@ export interface Giving {
   /** after: once `from` is done. trouble: it did not work, and nothing was changed. */
   state: "after" | "opening" | "trouble";
   why?: string; at: number;
+  /** The name of a group in Lark that no session has yet: it is joined. */
+  group?: string;
 }
 const KEY = "giving:", key = (x: Pick<Giving, "kind" | "app" | "id">) => KEY + x.kind + ":" + x.app + ":" + x.id;
 /** How long an answer that did not work shows, and how long a new session may take to open. */

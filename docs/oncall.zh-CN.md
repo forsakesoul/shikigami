@@ -147,7 +147,7 @@ Homebrew 大约每个月会在安装后顺带清理一次，可能要几分钟�
 - 没通过回复检查的草稿会标出来。
 - 每个聊天一小时最多写 10 次。草稿和你的回复只存在这台 Mac 上，7 天后删掉。
 
-看着满意了，点「正式代答」并确认，原来接管的聊天从那一刻起真的回复。让 agent 看对比，用 `shikigami oncall trial`（微信、钉钉、Slack、Telegram、WhatsApp 用 `shikigami wechat|dingtalk|slack|telegram|whatsapp oncall trial`），开关是 `trial on` 和 `trial off`。
+看着满意了，点「正式代答」并确认，原来接管的聊天从那一刻起真的回复。让 agent 看对比，用 `shikigami oncall trial`（微信、钉钉、Slack、Telegram、WhatsApp 用 `shikigami wechat|dingtalk|slack|telegram|whatsapp oncall trial`），开关是 `trial on` 和 `trial off`。[有会话也在回的群](handoff.zh-CN.md#一个群里两边都在回)会先列出来：App 列在确认框里，`trial off` 列完先不关，再运行一次才关。
 
 ### 怎么回：谨慎、正常、闲聊群
 
