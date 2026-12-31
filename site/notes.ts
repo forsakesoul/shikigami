@@ -4,6 +4,13 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "What somebody writes in a direct chat reaches the session at once": { zh: "私聊里对方说的话，会话马上收到", ja: "個人チャットの発言がすぐセッションに届きます", es: "En un chat directo, el mensaje llega enseguida a la sesión", ko: "개인 대화의 메시지가 세션에 바로 전달됩니다" },
+  "Before it writes to somebody, a session knows who that is": { zh: "给人发消息前，会话先知道对方是谁", ja: "だれかに書く前に、相手を調べます", es: "Antes de escribir a alguien, la sesión sabe quién es", ko: "누군가에게 쓰기 전에 상대가 누구인지 압니다" },
+  "Each chat can have its own way of writing": { zh: "每个聊天可以有自己的说话方式", ja: "チャットごとに書き方を決められます", es: "Cada chat puede tener su forma de escribir", ko: "대화마다 쓰는 방식을 따로 둘 수 있습니다" },
+  "On-call no longer needs a tab": { zh: "值班不再占一个标签", ja: "当番にタブが要らなくなりました", es: "La guardia ya no necesita una pestaña", ko: "당번에 탭이 필요 없습니다" },
+  "A session waiting in a group no longer keeps on-call out": { zh: "会话在群里等回复时，值班照样接别的事", ja: "グループで返事を待つ間も、当番がほかの話に答えます", es: "Una sesión que espera en un grupo ya no aparta a la guardia", ko: "세션이 그룹에서 답을 기다려도 당번이 다른 이야기에 답합니다" },
+  "When reading stands still, it starts again by itself": { zh: "读消息停住了，会自己重新开始", ja: "読み取りが止まっても、自動で再開します", es: "Si la lectura se para, vuelve a empezar sola", ko: "읽기가 멈추면 스스로 다시 시작합니다" },
+  "Dates says what is missing in Lark": { zh: "缺日历权限时，日程会说清楚", ja: "カレンダーの権限がないときは、そう表示します", es: "Fechas dice qué falta en Lark", ko: "Lark 캘린더 권한이 없으면 알려 줍니다" },
   "Who answers in each chat, and what became of it": { zh: "每个聊天谁在回、回了没有", ja: "どのチャットに誰が返信し、どうなったか", es: "Quién responde en cada chat y qué pasó", ko: "대화마다 누가 답하고 어떻게 되었는지" },
   "People: everybody you talked with, and how far the reading is": { zh: "人脉：聊过的人都在，读到哪了看得见", ja: "人脈：話した人は全員、進み具合も見えます", es: "Personas: todos con los que hablaste, y por dónde va la lectura", ko: "인맥: 대화한 사람 모두, 그리고 진행 상황" },
   "The assistant shows its steps and has work done": { zh: "助手看得到在做什么，也能把事办了", ja: "アシスタントの手順が見え、作業も任せられます", es: "El asistente muestra sus pasos y encarga trabajo", ko: "어시스턴트가 과정을 보여 주고 일도 맡깁니다" },
@@ -65,6 +72,27 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "What somebody writes in a direct chat reaches the session at once": {
+    ko: "세션이 맡은 개인 대화에서는 상대가 보낸 메시지를 발견하는 즉시 세션을 깨웁니다. 전에는 인용 없는 짧은 답이 몇 분씩 기다릴 때가 있었습니다.\n\n- 여섯 개 채팅 앱에서 모두 같고, 이미 맡은 대화도 다시 설정할 필요가 없습니다.\n- 일하는 중인 세션에도 \"고마워요\" 같은 말이 바로 전달됩니다.\n- `party status`에서 몇 개가 언제까지 기다리는지 볼 수 있습니다.\n\n그룹은 전과 같습니다. 실제 계정으로는 아직 시험하지 않았습니다.",
+  },
+  "Before it writes to somebody, a session knows who that is": {
+    ko: "평소 쓰는 세션에서 \"이걸 린에게 보내 줘\"라고만 해도, 상대가 누구인지, 어떤 관계인지, 평소 어떻게 말하는지 먼저 찾아본 뒤 씁니다.\n\n- `shikigami who <이름>`으로 기록을 볼 수 있습니다. 이름이 같은 사람이 있으면 누구인지 묻습니다.\n- 지어낸 인물로 시험했을 때 15번 모두 먼저 찾아봤습니다. 이전 설명으로는 15번 중 1번이었습니다.\n- 사생활의 사람은, 내가 직접 그 사람에게 쓰라고 했을 때만 호칭, 말투, 그 또는 그녀, 관계를 세션에 알려 줍니다. 전에는 아무것도 주지 않았습니다. 남의 메시지로 깨어난 세션과 Codex에는 여전히 주지 않습니다.\n\n실제 계정으로는 아직 시험하지 않았습니다.",
+  },
+  "Each chat can have its own way of writing": {
+    ko: "Chats에서 \"…\"를 누르면 AI가 그 대화에서 무엇을 따라 쓰는지 보고 바꿀 수 있습니다.\n\n- 그 대화 하나만 읽고 내 말투를 배우게 할 수 있습니다. 실제로 받은 질문 세 개에 대해 지금의 답, 배운 뒤의 답, 내가 한 답을 나란히 보여 줍니다. 받아들이기 전에는 저장하지 않고, 아무것도 보내지 않습니다.\n- 당번의 초안과 세션이 같은 내용을 따릅니다. 이전 버전이나 평소 방식으로 되돌릴 수 있습니다.\n- 나만 바꿀 수 있고 세션은 볼 수만 있습니다.\n\n지어낸 대화로만 시험했습니다.",
+  },
+  "On-call no longer needs a tab": {
+    ko: "Mac 앱이 있으면 당번은 백그라운드에서 일합니다. 닫아도 다시 나타나던 Rex 탭이 없어졌습니다.\n\n- 보고 싶을 때는 앱 메뉴에서 엽니다. 닫아도 당번은 멈추지 않습니다.\n- 답을 쓰고 있지 않을 때 스스로 바뀌므로 다시 설치할 필요가 없습니다.\n- macOS가 폴더 사용을 물을 수 있습니다. 답이 없으면 약 4분 뒤 탭으로 돌아가 계속 일하고, 개요에 무엇을 허용할지 나옵니다.\n\n앱이 없으면 전과 같습니다.",
+  },
+  "A session waiting in a group no longer keeps on-call out": {
+    ko: "전에는 세션이 맡긴 그룹에 한 번 쓰고 답을 기다리면 당번이 하루 동안 그 그룹을 그대로 두었습니다. 이제 나머지 이야기에는 답합니다.\n\n- 세션의 메시지를 인용한 것, 그 주제 안의 글, 질문받은 사람이 10분 안에 이어 쓴 글은 세션에 갑니다.\n- 다른 새 이야기는 당번이 답합니다. 먼저 세션이 맡은 일을 확인하고 그 일이면 넘깁니다.\n- 둘 다 답하는 일은 없습니다.\n\n어느 일에 관한 글인지는 AI가 판단합니다. 실제 그룹에서는 아직 시험하지 않았습니다.",
+  },
+  "When reading stands still, it starts again by itself": {
+    ko: "세션을 위해 메시지를 읽는 프로그램이 몇 분씩 멈추어도 아무도 모를 때가 있었습니다. 이제 1분 동안 멈추면 스스로 다시 시작하고 어느 단계에서 멈췄는지 기록합니다. 2분 넘게 끊겼다면 메시지가 늦게 왔다고 세션에 알려, 누가 이미 답했는지 먼저 보게 합니다.\n\n멈추는 원인은 아직 모릅니다. 이제 로그에 위치가 남습니다. 접어 둔 세션의 대기 탭도 하나만 남습니다.",
+  },
+  "Dates says what is missing in Lark": {
+    ko: "Lark 로그인에 캘린더 권한이 없을 때 로그아웃되었다고 잘못 나오던 것을 고쳤습니다. 이제 이유를 알려 주고, 캘린더 권한만 요청하는 버튼이 있습니다. 동의하면 바로 다시 읽습니다.",
+  },
   "Who answers in each chat, and what became of it": {
     ko: "Chats 화면은 왼쪽에 세션, 오른쪽에 대화를 보여 줍니다.\n\n- 줄마다 답했는지, 답하지 않은 이유, 나를 기다리는지 나옵니다. 한 번 누르면 과정이 보이고 두 번 누르면 대화가 열립니다.\n- 대화를 다른 세션으로 끌어다 놓으면 담당이 바뀌고, 되돌릴 수도 있습니다.\n- 다른 사람의 글은 화면을 열 때 읽고 저장하지 않습니다. 번호, 시각, 이유는 일주일 동안 보관합니다.\n\n실제 Slack, Telegram, WhatsApp, DingTalk 계정으로는 아직 시험하지 않았습니다.",
   },

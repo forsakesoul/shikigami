@@ -56,6 +56,8 @@ shikigami put-away now 5d9ec432     # this one, now
 
 Its tab stays, with one line that says it is listening, and the lists show it as listening. A message from a chat or from another session opens it in the same tab, as the same conversation with the same options, and is handed over with the name of its sender. So does Return in the tab, or `shikigami open`. If it does not open you are told, and the message is kept.
 
+A session has one such tab. When it is opened somewhere else or put away again, the older tab goes. When its directory is gone, no chat or mailbox wakes it any more and no message waits for it, the tab goes too. The session stays in the list.
+
 Only Claude Code sessions in Rex on this Mac are put away, and only when all of this can be told for sure:
 
 - It is idle: no work, no question to you, no command or subagent running, and it never set a timer.

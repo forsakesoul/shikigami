@@ -26,6 +26,8 @@ export interface PollerService {
   start(reload?: boolean): Promise<boolean>;
   /** Whether the login item is loaded at all (false: it will not start the poller until reloaded). */
   loaded?(): boolean;
+  /** How the one before ended, in the words of the manager. */
+  ended?(): string | undefined;
 }
 
 /** The program arguments a plist starts, unescaped. */
@@ -62,6 +64,7 @@ export function pollerService(plan: AutostartPlan, platform: NodeJS.Platform, ui
         return m === null ? null : Number(m[1]);
       },
       loaded: () => exec("launchctl", ["print", target]).status === 0,
+      ended: () => { const said = [...exec("launchctl", ["print", target]).stdout.matchAll(/^\t(last (?:exit code|terminating signal) = .{1,60})$/gm)].map((m) => m[1]); return said.length ? said.join(", ") : undefined; },
       start: async (reload = false) => {
         const print = exec("launchctl", ["print", target]);
         if (print.status === 0) {

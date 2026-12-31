@@ -13,7 +13,7 @@ autoCleanupTempDirs();
 const lin: Target = { chat: "oc_lin", scope: "person", peer: "ou_lin", name: "小林", since: 1 };
 const plan: Plan = { owner: "ou_me", epoch: "one", allSince: 0, targets: { oc_lin: lin }, excluded: [] };
 const before = process.env.OCS_HOME;
-let desk: Desk;
+let desk: Desk, sent: string[][];
 beforeEach(() => {
   process.env.OCS_HOME = tempDir("oncall-controls-ocs-");
   const api = new OncallApi("ou_me");
@@ -21,6 +21,8 @@ beforeEach(() => {
   api.signedInAs = async () => "ou_me";
   desk = new Desk(api, tempDir("oncall-controls-"));
   desk.activeService = true;
+  sent = [];
+  desk.exec = async (...command) => { sent.push(command); return ""; };
   desk.set("plan", plan);
   updateState(process.env, (s) => { (s as unknown as { party: object }).party = { members: [{ chat: "oc_g", owner: "claude-a", title: "联调群" }] }; });
 });
@@ -98,6 +100,7 @@ test("a chat or a followed group that is switched off stays listed as such, and 
   expect(desk.plan().targets.oc_lin).toMatchObject({ peer: "ou_lin", scope: "person" });
   await press("关掉", 1);
   expect(held(readState(), "oc_g", "ou_me")).toBeTrue();
+  expect(sent.map((c) => [c[1], c.at(-2)])).toEqual([["dm", "claude-a"]]);
   expect(show().text.match(/联调群/g)).toHaveLength(1); // not listed a second time as handed back
   updateState(process.env, (s) => { control(s)!.held.push("oc_g"); });
   await press("恢复", 0);
