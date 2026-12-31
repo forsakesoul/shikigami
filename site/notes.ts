@@ -4,6 +4,8 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "Dates is a calendar, by week or by day": { zh: "日程能按周、按天看了", ja: "日程を週や日で見られるようになりました", es: "Fechas es un calendario, por semana o por día", ko: "일정을 주 단위, 일 단위로 봅니다" },
+  "The installer comes first": { zh: "安装改成先推荐脚本", ja: "インストールはスクリプトを先に案内", es: "El instalador va primero", ko: "설치 스크립트를 먼저 안내합니다" },
   "Updates through Homebrew no longer stand still": { zh: "通过 Homebrew 更新不再卡住", ja: "Homebrew 経由の更新が止まらなくなりました", es: "Las actualizaciones por Homebrew ya no se quedan paradas", ko: "Homebrew를 통한 업데이트가 더는 멈추지 않습니다" },
   "Learning says what it is doing": { zh: "点了学习，看得出它在做什么", ja: "学習が今何をしているか分かるように", es: "El aprendizaje dice qué está haciendo", ko: "학습이 지금 무엇을 하는지 보여 줍니다" },
   "Memory keeps one matter together": { zh: "记忆：同一件事接成一件", ja: "記憶：同じ件を 1 つにまとめます", es: "Memoria: un asunto, una sola entrada", ko: "기억: 같은 일을 하나로" },
@@ -52,6 +54,12 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "Dates is a calendar, by week or by day": {
+    ko: "Mac 앱의 일정 페이지(Dates)가 달력이 되어 한 주 또는 하루를 보여 줍니다. Lark에 있는 내 캘린더, 시키가미가 대신 물어볼 일과 그 결과, 메시지에서 찾은 날짜, 휴가 중인 사람이 함께 나옵니다.\n\n- 시간을 정해 물어볼 일은 여우가 붙은 점선 상자입니다. 클릭하면 누구에게 무엇을 왜 묻는지 보이고, 시간을 바꾸거나 반복되는 일을 한 번만 건너뛸 수 있습니다. 끌어서 옮기고 되돌릴 수도 있습니다.\n- 동료의 바쁜 시간을 다섯 명까지 옆에 볼 수 있습니다(Lark, DingTalk).\n- Lark가 없어도 Lark 캘린더와 동료 일정 외에는 모두 보입니다.\n- Lark에 연결한 Google, Exchange 캘린더는 읽을 수 없으며, 있으면 페이지에 표시합니다.\n\n캘린더 일정은 보기만 되고 내용은 저장하지 않습니다.",
+  },
+  "The installer comes first": {
+    ko: "README와 웹사이트가 한 줄 설치 스크립트를 먼저 안내합니다. 몇 초면 끝나고, Mac에서는 앱도 함께 설치되어 열립니다. 첫 `brew install`이 멈출 수 있어 Homebrew는 두 번째입니다(Homebrew/brew#24235). 이미 Homebrew를 쓰고 있다면 그대로 두면 됩니다.",
+  },
   "Updates through Homebrew no longer stand still": {
     ko: "`shikigami upgrade`와 자동 업데이트가 Homebrew가 새 버전을 배치하는 단계에서 멈출 수 있었습니다. macOS가 Homebrew 샌드박스 안의 프로그램에 응답하지 않을 때가 있기 때문입니다(Homebrew/brew#24235). 다운로드와 확인은 그대로 Homebrew가 하고, 배치는 이제 시키가미가 합니다. 문제가 있으면 이전 버전으로 돌아갑니다.\n\n- 앱의 설치도 몇 분 안에 끝나지 않으면 설치 스크립트로 바꿉니다.\n- 다음 업데이트부터 적용됩니다.\n- 직접 `brew install`이나 `brew upgrade`를 실행하면 아직 멈출 수 있습니다. Ctrl-C를 누르고 `shikigami upgrade`를 실행하세요.",
   },

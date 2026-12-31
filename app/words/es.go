@@ -76,6 +76,7 @@ var es = Text{
 	Round:     roundEs,
 	Board:     boardEs,
 	Dates:     datesEs,
+	Agenda:    agendaEs,
 	Follow:    followEs,
 	Todos:     todosEs,
 	Tools:     toolsEs,

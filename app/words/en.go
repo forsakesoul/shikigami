@@ -84,6 +84,7 @@ var en = Text{
 	Round:     roundEn,
 	Board:     boardEn,
 	Dates:     datesEn,
+	Agenda:    agendaEn,
 	Follow:    followEn,
 	Todos:     todosEn,
 	Tools:     toolsEn,

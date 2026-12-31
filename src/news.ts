@@ -4,6 +4,12 @@
 import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
+  "0.90.0": {
+    en: "The app's Dates page is a calendar by week or day, with what was set with `followup`. Tell the user once if they ask when something will be asked",
+    zh: "App 的「日程」能按周、按天看，用 `followup` 定的事也在里面。用户问定了什么时候问谁，可以让他打开看",
+    ja: "アプリの「日程」が週・日のカレンダーになり、`followup` で決めたことも出ます。いつ誰に聞くか尋ねられたら案内してください",
+    es: "Fechas, en la app, es un calendario por semana o día con lo fijado con `followup`. Indícalo si el usuario pregunta cuándo se preguntará algo",
+  },
   "0.89.2": {
     en: "Updates through Homebrew no longer stand still from now on. If the user's own `brew upgrade` does: Ctrl-C, then `shikigami upgrade`",
     zh: "以后通过 Homebrew 更新不再卡住。用户自己跑 `brew upgrade` 卡住时：Ctrl-C，再运行 `shikigami upgrade`",

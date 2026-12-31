@@ -45,6 +45,7 @@ type Text struct {
 	Round     Round
 	Board     Board
 	Dates     Dates
+	Agenda    Agenda
 	Follow    Follow
 	Todos     Todos
 	Tools     Tools

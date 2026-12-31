@@ -843,6 +843,8 @@ type Service interface {
 	// the user keeps beside each other, and of the user. keep has it be these from
 	// now on.
 	Calendars(ctx context.Context, ids []string, keep bool) (Calendars, error)
+	// Agenda is a day or a week of the user and of colleagues.
+	Agenda(ctx context.Context, a AgendaAsk) (Agenda, error)
 	// Note changes what is noted about people. It needs no question: each
 	// change can be taken back.
 	Note(ctx context.Context, a Action) (Noted, error)

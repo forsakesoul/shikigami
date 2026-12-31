@@ -230,11 +230,23 @@ export const halted = (desk: Desk, main: Desk = desk): boolean => [desk, main].s
 export function followList(desk: Desk, now = Date.now()) {
   return {
     halted: halted(desk),
-    list: all(desk).filter((f) => open(f) || (f.result !== "cancelled" && now - (f.ended ?? 0) < DAY)).map((f) => ({
-      id: f.id, chat: f.chat, name: f.name, scope: f.scope, wish: f.wish, state: f.state, due: f.state === "set" && f.held ? f.held.until : f.due, before: f.before ?? null, then: f.then ?? null, repeat: f.repeat ?? null, chase: f.chase ?? 0,
-      owner: f.owner ?? null, text: f.sent?.text ?? null, asked: f.sent?.at ?? null, result: f.result ?? null, why: f.why ?? null, ended: f.ended ?? null,
-    })),
+    list: all(desk).filter((f) => open(f) || (f.result !== "cancelled" && now - (f.ended ?? 0) < DAY)).map(followed),
   };
+}
+const followed = (f: Followup) => ({
+  id: f.id, chat: f.chat, name: f.name, scope: f.scope, wish: f.wish, state: f.state, due: f.state === "set" && f.held ? f.held.until : f.due, before: f.before ?? null, then: f.then ?? null, repeat: f.repeat ?? null, chase: f.chase ?? 0,
+  owner: f.owner ?? null, text: f.sent?.text ?? null, asked: f.sent?.at ?? null, result: f.result ?? null, why: f.why ?? null, ended: f.ended ?? null,
+});
+/** Those that ended longer ago than followList has them, as long as they are kept. */
+export const followBefore = (desk: Desk, from: number, to: number, now = Date.now()): Followed[] =>
+  all(desk).filter((f) => !open(f) && f.result !== "cancelled" && now - (f.ended ?? 0) >= DAY).map(followed).filter((f) => { const at = f.asked ?? f.due; return at >= from && at < to; });
+/** The later times of those that repeat; the next one is in followList. */
+export function followAhead(desk: Desk, from: number, to: number): { id: string; at: number }[] {
+  return all(desk).filter((f) => open(f) && f.repeat).flatMap((f) => {
+    const out: { id: string; at: number }[] = [];
+    for (let at = nextTime(f.repeat!, Math.max(f.due, from - 1)); at !== null && at < to; at = nextTime(f.repeat!, at)) out.push({ id: f.id, at });
+    return out;
+  });
 }
 export type Followed = ReturnType<typeof followList>["list"][number];
 
