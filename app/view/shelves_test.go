@@ -13,6 +13,7 @@ import (
 
 	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/desk/demo"
+	"github.com/leeguooooo/shikigami/app/pair"
 	"github.com/leeguooooo/shikigami/app/words"
 )
 
@@ -272,6 +273,48 @@ func TestShelvesOfAnotherMac(t *testing.T) {
 	far.enter(setDevices)
 	b.settle()
 	b.has(b.m.T.Macs.Part)
+}
+
+// One that allows everything has all groups, without what is done sitting at it.
+func TestShelvesOfAWholeMac(t *testing.T) {
+	b, x := several(t, demo.Normal, "zh-Hans", demo.Normal)
+	_ = x.edit(func() { x.list[0].Scope = pair.Everything })
+	b.settle()
+	b.m.see("a")
+	b.settle()
+	far := b.m.fars["a"].m
+	far.Go(pageSettings)
+	b.settle()
+	for _, s := range shelves() {
+		if s.in == "" && !far.has(s.id) {
+			t.Errorf("nothing under %s", s.id)
+		}
+	}
+	for _, id := range []string{setPermits, "language", "place", "try", "let", "support", "update"} {
+		if far.has(id) || slices.ContainsFunc(far.knobs(far.T), func(k knob) bool { return k.id == id }) {
+			t.Errorf("%s is only for the Mac itself", id)
+		}
+	}
+	var drawn []string
+	stood = func(id string) { drawn = append(drawn, id) }
+	defer func() { stood = func(string) {} }()
+	for _, s := range shelves() {
+		if !far.has(s.id) {
+			continue
+		}
+		drawn = nil
+		far.Go(pageSettings)
+		far.enter(s.id)
+		b.settle()
+		for _, id := range drawn {
+			if !slices.ContainsFunc(far.knobs(far.T), func(k knob) bool { return k.id == id && k.on == s.id }) {
+				t.Errorf("%s shows %s, which the search does not know there", s.id, id)
+			}
+		}
+		if u := b.tt.Untracked(); len(u) > 0 {
+			t.Errorf("%s: %v", s.id, u)
+		}
+	}
 }
 
 // The window about supporting it opens only by a press. Chinese starts with the

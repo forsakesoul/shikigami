@@ -47,7 +47,9 @@ func (m *Model) noNotices() {
 func (m *Model) noticeSection() {
 	t := m.T.Notify
 	ui.Show(func() bool { return m.snap.Get().Notify != nil }, func() {
-		m.noNotices()
+		if m.host == nil {
+			m.noNotices()
+		}
 		plate(func() {
 			set := func(what, value string) { m.Do(desk.Action{Do: desk.NoticeSet, ID: what, Text: value}) }
 			kind := func(id, title, about string, is func(desk.Notify) desk.How) {
@@ -108,6 +110,9 @@ func (m *Model) noticeSection() {
 					})
 				})
 			})
+			if m.host != nil { // the rest is about the screen in front of the user
+				return
+			}
 			line()
 			if !m.NoIsland {
 				m.item("stay", func() {

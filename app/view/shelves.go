@@ -104,7 +104,8 @@ func (m *Model) knobs(t *words.Text) (out []knob) {
 		}
 	}
 	x := m.snap.Get()
-	here := !m.afar() // what is only set on the Mac that is looked at
+	here := !m.narrow()          // else no more than a phone gets
+	own := here && m.host == nil // what is only done sitting at it
 	app := func(a desk.App) string { return linkName(t, a) }
 
 	if m.host == nil {
@@ -129,10 +130,10 @@ func (m *Model) knobs(t *words.Text) (out []knob) {
 		add(!m.noLark(), setNotices, "away", n.Lark, n.LarkSub)
 		add(m.noLark() && x.Notify.App != "", setNotices, "away", n.Away(x.Notify.App), n.AwaySub)
 		add(true, setNotices, "quiet", n.Quiet, n.QuietSub)
-		add(!m.NoIsland, setNotices, "stay", n.Stay, n.StaySub)
-		add(true, setNotices, "try", n.Try, n.TrySub)
+		add(own && !m.NoIsland, setNotices, "stay", n.Stay, n.StaySub)
+		add(own, setNotices, "try", n.Try, n.TrySub)
 	}
-	if p := t.Permits; here {
+	if p := t.Permits; own {
 		for i, y := range m.permits() {
 			if i == 0 {
 				add(true, setPermits, setPermits, p.Title, "macOS")
@@ -226,7 +227,7 @@ func (m *Model) knobs(t *words.Text) (out []knob) {
 		c := m.Stats.Get()
 		add(c.Counted && c.State != "", setAbout, "count", t.Stats.Setting, t.Stats.Asks)
 		add(m.Problems.Get().Mode != "", setProblems, setProblems, t.Problems.Title, t.Problems.Who, t.Problems.Subs[0])
-		add(true, setAbout, "support", t.Support.Title, t.Support.Sub)
+		add(own, setAbout, "support", t.Support.Title, t.Support.Sub)
 		add(m.past.Get().PutAway != nil, setAbout, "put away", t.PutAway, t.Sessions2)
 	}
 	return out
@@ -537,6 +538,9 @@ func (m *Model) devicesPage() {
 		m.macSection()
 	case m.host != nil:
 		m.farSection()
+		if !m.narrow() {
+			m.backupSection()
+		}
 	default:
 		m.deviceSection()
 		m.backupSection()
@@ -545,12 +549,14 @@ func (m *Model) devicesPage() {
 
 func (m *Model) aboutPage() {
 	m.aboutSection()
-	if m.afar() {
+	if m.narrow() {
 		return
 	}
 	m.doors(setProblems)
 	m.putAway()
-	plate(m.supportRow)
+	if m.host == nil {
+		plate(m.supportRow)
+	}
 }
 
 // standing is how a group or a page stands, in a line; bad when something there
@@ -590,9 +596,12 @@ func (m *Model) stands(id string) standing {
 				return well(at.title)
 			}
 		}
+		if m.host != nil { // those are of this Mac
+			return well(t.Notify.Title)
+		}
 		return well(words.Names[t.Locale], t.Appearances[max(0, m.Appearance.Get())])
 	case setNotices:
-		if m.muted() {
+		if m.host == nil && m.muted() {
 			return bad(t.Notify.Denied)
 		}
 		if n := m.notify(); n.From != n.To {
@@ -679,7 +688,7 @@ func (m *Model) stands(id string) standing {
 		return standing{m.learned(), x.Learning.On && m.learnTrouble() != "" && !m.held(desk.Lark)}
 	case setTrust:
 		switch {
-		case m.afar():
+		case m.narrow():
 			return well(t.InForce.Sub)
 		case x.Free != nil && x.Free.On:
 			return well(w.On(t.FreeHand))
@@ -726,7 +735,7 @@ func (m *Model) stands(id string) standing {
 		if at, wrong := below(setProblems); wrong {
 			return at
 		}
-		if n := len(m.Problems.Get().Waiting()); n > 0 && !m.afar() {
+		if n := len(m.Problems.Get().Waiting()); n > 0 && !m.narrow() {
 			return well(t.Problems.Waiting(n))
 		}
 		both := ""

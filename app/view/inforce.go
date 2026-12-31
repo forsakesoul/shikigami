@@ -83,9 +83,9 @@ func (m *Model) showRules(place string) {
 	m.madeOn.Set(madeRules + place)
 }
 
-// hasRules: another Mac does not send all that the page needs. A phone gets
-// everything but what is about people.
-func (m *Model) hasRules() bool { return m.host == nil }
+// hasRules: another Mac sends all that the page needs once it allowed
+// everything. A phone gets everything but what is about people.
+func (m *Model) hasRules() bool { return m.host == nil || m.whole }
 
 // inForce lists every rule: those for everything, then by chat, then by person.
 func (m *Model) inForce() []inForce {

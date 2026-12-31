@@ -134,6 +134,9 @@ var (
 )
 
 func (m *Model) openCopy() {
+	if !m.here() {
+		return
+	}
 	t := m.T.Backup
 	go func() {
 		if path := copyFrom(t.OpenTitle, t.Kind); path != "" {
@@ -143,6 +146,9 @@ func (m *Model) openCopy() {
 }
 
 func (m *Model) saveCopy() {
+	if !m.here() {
+		return
+	}
 	t, name := m.T.Backup, "shikigami-"+m.now.Peek().Local().Format("2006-01-02")+".sgbackup"
 	go func() {
 		if path := copyTo(t.SaveTitle, t.Kind, name); path != "" {

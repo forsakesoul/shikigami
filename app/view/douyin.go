@@ -28,7 +28,7 @@ func (m *Model) site() desk.Site {
 // showsSite tells whether there is a line for it: it cannot be set up on a phone.
 func (m *Model) showsSite() bool {
 	x := m.snap.Get().Douyin
-	return x != nil && !m.afar() && (m.T.Douyin.Offer || len(x.Accounts) > 0)
+	return x != nil && !m.narrow() && (m.T.Douyin.Offer || len(x.Accounts) > 0)
 }
 
 // siteRow stands below the chat apps, where an account is added.

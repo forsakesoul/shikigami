@@ -25,11 +25,13 @@ func (m *Model) pair(on, off desk.Verb, app desk.App) func(bool) {
 
 // settings are sorted in groups, see shelves.go. madeOn says which page shows.
 func (m *Model) settings() {
-	if !m.afar() {
+	if !m.narrow() {
 		// The first page tells of all of them what is wrong there.
 		m.reread()
-		m.LookPermits()
-		ui.OnCleanup(func() { m.Permits.Set(nil) })
+		if m.host == nil {
+			m.LookPermits()
+			ui.OnCleanup(func() { m.Permits.Set(nil) })
+		}
 		if ui.Untrack(m.past.Get).PutAway == nil {
 			m.remember(0)
 		}
@@ -134,7 +136,7 @@ func (m *Model) aboutSection() {
 				button(t.ReadIt, icons.ExternalLink, plain, func() { m.website("privacy/") }).Label(t.Privacy)
 			})
 		})
-		if !m.afar() {
+		if !m.narrow() {
 			m.countSetting()
 		}
 	})

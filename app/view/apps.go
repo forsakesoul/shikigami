@@ -333,7 +333,7 @@ func (m *Model) needsApp() {
 			ui.Text(m.T.Apps.Who).Style(heading)
 			ui.Text(m.T.Apps.WhoSub).Style(small)
 		})
-		if !m.afar() { // it is connected on the Mac
+		if !m.narrow() { // it is connected on the Mac
 			button(m.T.Apps.GoConnect, nil, plain, func() { m.toSetting(setLinks) })
 		}
 	})

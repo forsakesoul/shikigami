@@ -1024,7 +1024,7 @@ func (m *Model) followMore(p piece, shut func()) {
 			button(no, nil, plain, m.press(desk.FollowCancel, f.ID, f.Name)).Label(no + " " + f.Name).Disabled(m.locked)
 		}
 		c := desk.Chat{ID: f.Chat, App: f.App, Name: f.Name, Scope: f.Scope, Who: f.Who}
-		if !m.afar() {
+		if m.chatOpens(f.App) {
 			iconButton(icons.ExternalLink, m.T.OpenChat[f.App]+" "+f.Name, m.about(c, desk.OpenChat))
 		}
 	})

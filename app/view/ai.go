@@ -54,7 +54,7 @@ func (m *Model) noAI() *trouble {
 		}
 		out.title, out.sub = m.ai(m.T.Net.Troubles["quota"]), t.QuotaSub(n)
 	}
-	if m.afar() {
+	if m.narrow() {
 		out.fix = "" // that is done at the Mac
 	}
 	return out
@@ -71,7 +71,7 @@ func (m *Model) getAI() {
 }
 
 func (m *Model) firstAI() (out []desk.Extra) {
-	if x := m.snap.Get().AI; m.afar() || x == nil || len(x.Found) > 0 {
+	if x := m.snap.Get().AI; m.narrow() || x == nil || len(x.Found) > 0 {
 		return nil
 	}
 	for _, x := range m.more().Items {
