@@ -38,6 +38,12 @@ jobs:
           export HOME=$RUNNER_TEMP/home SHIKIGAMI_HOME=$RUNNER_TEMP/home/.shikigami
           mkdir "$HOME"
           "$program" _place
-          hdiutil detach -quiet at
+          # macOS itself looks into a new disk image for a moment (mds). Whatever keeps it for longer is a fault, and named.
+          for n in 1 2 3 4 5 6 7 8 9 10; do
+            if hdiutil detach at; then break; fi
+            sudo lsof +f -- "$PWD/at" || true
+            [ "$n" -lt 10 ]
+            sleep 3
+          done
           "$HOME/.local/bin/shiki" --version
           sh app/cli.sh --try "$HOME/.local/bin/shikigami"
