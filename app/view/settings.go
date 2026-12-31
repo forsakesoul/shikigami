@@ -78,6 +78,7 @@ func (m *Model) allSettings() {
 		if m.host == nil {
 			m.lookSection()
 		}
+		m.where(partSleep, m.awakeSetting)
 		m.connections()
 		m.receiveSection()
 		if m.host == nil {

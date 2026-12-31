@@ -17,6 +17,7 @@ import { appropriateLanguage } from "./oncall-policy.ts";
 import { candidates, directory, menu, pollMenu, searched, type Book, type Folk, type Hit } from "./oncall-menu.ts";
 import { liveSessions, remind, workOf, type PartyActions } from "./oncall-absent.ts";
 import { reopener } from "./reopen.ts";
+import { awakeRound, gapRound } from "../awake.ts";
 import { exec, type Exec } from "./oncall-jump.ts";
 import { atMac } from "../../presence.ts";
 import { wakeSession, type Line } from "./oncall-session.ts";
@@ -2542,6 +2543,7 @@ export class Desk {
     this.event("", "online");
     clear(this, UNINSTALLED);
     const bar = watchBar(this), changed = watchProgram(), arrived = rexArrived(this);
+    const awake = awakeRound();
     let cut = 0;
     const monitor = async () => {
       while (!this.stopping) {
@@ -2575,6 +2577,8 @@ export class Desk {
           const late = overdue(version, localeOf(this.get("locale")));
           if (late) await tell(this, late.title + "\n" + late.text, { tier: "fyi", title: late.title, body: late.text });
           await sayHeld(this);
+          awake(this);
+          await gapRound(this, now(), localeOf(this.get("locale")));
           await carry(this);
         } catch { /* the next look */ }
         this.db.run("delete from events where at<?", [now() - 7 * 86400000]);

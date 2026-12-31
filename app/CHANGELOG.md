@@ -1,5 +1,10 @@
 # Shikigami for Mac
 
+## 0.44.0
+
+- **The Mac can stay awake for you.** With **Keep the Mac awake while plugged in** in Settings it no longer falls asleep by itself while chats are covered. The screen still turns off, and closing the lid still puts it to sleep. It is off until you say so; the Overview asks once (#762).
+- **After a time in which nothing was read,** because the Mac slept, was offline or a chat app was shut for ten minutes or more, one notification says from when to when, and who wrote to you. Nothing comes when nobody did (#762).
+
 ## 0.43.0
 
 - **Another of your Macs may do everything on this one,** once you allow it here and confirm with Touch ID or the password of this Mac: a new Mac when you connect it, one connected before under Settings > Devices, or when it asks. Each row there says what that Mac may do and since when, and takes it back, which ends its connection at once. A yes in Lark stays for what a phone may do, since a session could send it in your name. What another Mac changes here is written down on this Mac: which one, when and which step, without any content.

@@ -42,6 +42,8 @@ const (
 	partFolder    = "home:folder"
 	partNotices   = "home:no notices"
 	partCount     = "home:count"
+	partAwake     = "home:awake"
+	partSleep     = "settings:awake"
 	partRex       = "home:rex"
 	partMeet      = "home:meet"
 	partWaits     = "home:who waits"
@@ -74,7 +76,7 @@ var goesBy = map[string][]bond{
 	pageDates:  {anyChat, byMail, byCalendar},
 	pageMail:   {byMail}, pageDouyin: {byDouyin}, pageWeCom: {byWeCom}, pageFront: {byFront},
 
-	partNews: {anyChat}, partFolder: {anything}, partNotices: {anything}, partCount: {anything}, partRex: {anything},
+	partNews: {anyChat}, partFolder: {anything}, partNotices: {anything}, partCount: {anything}, partAwake: {anyChat}, partSleep: {anyChat}, partRex: {anything},
 	partMeet: {anyChat}, partWaits: {anyChat}, partLeave: {anyChat}, partDays: {anyChat, byMail}, partSwitches: {anyChat, byDouyin}, partCalm: {anything},
 	partAll: {byLark}, partTrust: {anyChat}, partMarks: {anyChat}, partDelegates: {anyChat}, partVoice: {anyChat, byMail}, partLearn: {anyChat},
 	partHooks: {byLark}, partNotes: {byNotes}, partWork: {byLark, bond(desk.DingTalk), bond(desk.Slack), byWeCom},

@@ -690,6 +690,8 @@ func (d *Service) apply(a desk.Action) error {
 		s.Held = time.Time{}
 	case desk.WeChatSeen:
 		s.WeChatNews = false
+	case desk.StayAwake, desk.MaySleep:
+		s.Awake = &desk.Awake{On: a.Do == desk.StayAwake}
 	case desk.LateSeen:
 		if s.Update != nil {
 			s.Update = &desk.Update{Latest: s.Update.Latest, Checked: s.Update.Checked, Failed: s.Update.Failed}

@@ -462,6 +462,10 @@ type PutAway struct {
 	Minutes int
 }
 
+// Awake: On keeps the Mac from sleeping by itself while it is plugged in. Ask:
+// the user was not asked yet.
+type Awake struct{ On, Ask bool }
+
 // Halted is an open session that the AI's own check stopped. Only what the user
 // says in its tab lets it go on.
 type Halted struct {
@@ -706,6 +710,8 @@ type Snapshot struct {
 	// WeChatNews: the user connected WeChat and was not told yet what it
 	// announced about automatic replies.
 	WeChatNews bool
+	// Awake is whether the Mac may fall asleep while on-call answers. Nil: not told, or no Mac.
+	Awake *Awake
 	// Folder is set while the folder for sessions of chats is not confirmed yet:
 	// "needed" when the next one would wait for that, else "open".
 	Folder string
@@ -1144,6 +1150,9 @@ const (
 	WeChatSeen Verb = "wx-seen"
 	// LateSeen says that the user read that shikigami is behind.
 	LateSeen Verb = "up-seen"
+	// StayAwake keeps the Mac from sleeping while it is plugged in.
+	StayAwake Verb = "wk-on"
+	MaySleep  Verb = "wk-off"
 	// TryOne has a first draft written that is only shown, TryNext one for
 	// another message.
 	TryOne  Verb = "tr-one"
