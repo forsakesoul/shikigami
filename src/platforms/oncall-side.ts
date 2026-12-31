@@ -390,7 +390,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     return sideStyle(this, main, { isChat: (id) => this.platform.ids.chat.test(id), ours: (m) => ours.has(String(m.message_id)), past: (chat, since, peer) => this.api.since(chat, since, peer) });
   }
   /** Reads the chats of those the user named for it, beside the answers. */
-  study(main: Desk): Promise<void> {
+  study(main: Desk): Promise<number> {
     return study(this, main, () => {
       if (!this.api.owner) this.ready();
       const api = this.api;
@@ -404,7 +404,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     });
   }
   async follow(main: Desk): Promise<void> {
-    void (async () => { while (!main.stopping && !this.stopped) { await this.study(main).catch(() => {}); await Bun.sleep(STUDY_MS); } })();
+    void (async () => { while (!main.stopping && !this.stopped) await Bun.sleep(await this.study(main).catch(() => STUDY_MS)); })();
     while (!main.stopping && !this.stopped) {
       let rung = false, wake = () => {};
       this.bell = () => { rung = true; wake(); };

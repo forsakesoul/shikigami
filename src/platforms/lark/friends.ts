@@ -19,7 +19,7 @@ import { troubleIn, type RunTrouble } from "../../run-trouble.ts";
 
 /** key: their account. chat: the direct chat with them there. peer: their ID, where it is not the chat's. since: when the user named them. read: the newest message that was read.
  *  auto: found by the reading of the whole app (sweep.ts), days: when the user wrote to them. cut: from then on sessions wrote there. kin: family, so nothing else is read. */
-export interface Friend { key: string; chat: string; peer?: string; name: string; since: number; read?: number; at?: number; wait?: number; auto?: true; days?: string[]; cut?: number; kin?: true }
+export interface Friend { key: string; chat: string; peer?: string; name: string; since: number; read?: number; at?: number; wait?: number; auto?: true; days?: string[]; cut?: number; kin?: true; /** Not among those talked with most: read after them, and looked at again once a week. */ far?: true }
 interface Run { id: string; key: string; until: number; upTo: number; mine: number[]; lines: number; /** The day of each line. */ days?: string[]; /** The lines that speak of having left a company. */ gone?: number[]; /** The remark says what they are. */ settled?: true }
 interface Friends { list: Friend[]; run?: Run; /** Why the reading rests, since when: the AI is out of order. */ trouble?: { why: RunTrouble; at: number } }
 /** Where the reading of a whole app is kept (sweep.ts). */
@@ -35,7 +35,7 @@ export interface FriendReader {
   /** From when on sessions wrote in this chat, where the app does not tell their messages from the user's. */
   cut?(chat: string, rows: readonly LarkMessage[]): number | undefined;
   /** Is all known that this needs, back to then? If not, it goes on finding out for a while, and is asked again the next time. */
-  ready?(since: number): Promise<boolean>;
+  ready?(since: number, /** How long it may take now. */ ms?: number): Promise<boolean>;
   /** The names the user gave the people of these chats, where the app has such. */
   remarks?(chats: readonly string[]): Promise<ReadonlyMap<string, string>>;
 }
@@ -45,11 +45,19 @@ export const typedBy = (reader: Pick<FriendReader, "owner" | "ours">, m: LarkMes
 const DAY = 86_400_000, REST_MS = 3_600_000, RUN_MS = 5 * 60_000, LINES = 200, CHARS = 16_000, LINE = 300, ENOUGH = 8, OWN = 3, FIRST = 90 * DAY;
 /** So many times a day the AI is asked about people beside Lark: those the user named, those that the reading of all of WeChat found, and groups. */
 export const ASKS_A_DAY = 20;
-const asks = (desk: Desk, now: number): number => { const a = desk.get<{ day: number; n: number } | null>("asks"); return a && now - a.day < DAY && now >= a.day ? a.n : 0; };
+interface Asks { day: number; n: number; /** So many more than usual, by the user's word. */ more?: number }
+const today = (desk: Desk, now: number): Asks | undefined => { const a = desk.get<Asks | null>("asks"); return a && now - a.day < DAY && now >= a.day ? a : undefined; };
 /** When there are questions again, once those of the day are used up. */
 export const asksAgain = (desk: Desk): number | undefined => { const a = desk.get<{ day: number } | null>("asks"); return a ? a.day + DAY : undefined; };
-export const mayAsk = (desk: Desk, now: number): boolean => asks(desk, now) < ASKS_A_DAY;
-export function asked(desk: Desk, now: number): void { const n = asks(desk, now); desk.set("asks", { day: n > 0 ? desk.get<{ day: number }>("asks")!.day : now, n: n + 1 }); }
+export const mayAsk = (desk: Desk, now: number): boolean => (today(desk, now)?.n ?? 0) < ASKS_A_DAY + (today(desk, now)?.more ?? 0);
+/** As many again today: the user asked for it. False: today's are not used up. */
+export function askMore(desk: Desk, now = Date.now()): boolean {
+  const a = today(desk, now);
+  if (!a || mayAsk(desk, now)) return false;
+  desk.set("asks", { ...a, more: (a.more ?? 0) + ASKS_A_DAY } satisfies Asks);
+  return true;
+}
+export function asked(desk: Desk, now: number): void { const a = today(desk, now) ?? { day: now, n: 0 }; desk.set("asks", { ...a, n: a.n + 1 } satisfies Asks); }
 const isKin = (desk: Desk, key: string): boolean => apart(desk.db).some((n) => n.key === key && n.what === "relation" && (n.kind === "family" || family(n.text)));
 /** Is this somebody of the user's private life? In an app for private life nobody has to be: family, friends and whomever the user put there are. */
 export function personal(desk: Desk, k: string): boolean {
@@ -63,20 +71,23 @@ const dayText = (ms: number): string => { const d = new Date(ms); return [d.getF
 const of = (desk: Desk): Friends => desk.get<Friends | null>("friends") ?? { list: [] };
 export const friends = (desk: Desk): Friend[] => of(desk).list;
 export const friend = (desk: Desk, key: string): Friend | undefined => friends(desk).find((f) => f.key === key);
+/** Whose chat the AI reads now. */
+export const readNow = (desk: Desk): Friend | undefined => { const s = of(desk); return s.run && s.list.find((f) => f.key === s.run!.key); };
 /** Why nobody is read now, while somebody is to be. */
 export const friendTrouble = (desk: Desk): RunTrouble | undefined => { const s = of(desk); return s.list.length > 0 ? s.trouble?.why : undefined; };
 /** The AI was seen to: go on at once. */
 export function friendsAgain(desk: Desk): void { const s = of(desk); if (s.trouble) desk.set("friends", { ...s, trouble: undefined } satisfies Friends); }
 /** The user's word, for one person. Off keeps what was noted: they can clear it line by line. */
-export function befriend(desk: Desk, f: Pick<Friend, "key" | "chat" | "peer" | "name" | "auto" | "days" | "cut">, on: boolean, now = Date.now()): void {
+export function befriend(desk: Desk, f: Pick<Friend, "key" | "chat" | "peer" | "name" | "auto" | "days" | "cut" | "far">, on: boolean, now = Date.now()): void {
   const s = of(desk);
   if (!on) {
     if (s.run?.key === f.key) try { desk.agent("cancel", s.run.id); } catch { /* over already */ }
     desk.set("friends", { list: s.list.filter((x) => x.key !== f.key), ...(s.run && s.run.key !== f.key ? { run: s.run } : {}), ...(s.trouble ? { trouble: s.trouble } : {}) } satisfies Friends);
   } else if (s.list.some((x) => x.key === f.key)) {
     // Named by the user now, not only found.
-    if (!f.auto) desk.set("friends", { ...s, list: s.list.map((x) => (x.key === f.key ? { ...x, auto: undefined, days: undefined } : x)) } satisfies Friends);
-  } else desk.set("friends", { ...s, list: [...s.list, { key: f.key, chat: f.chat, ...(f.peer === undefined ? {} : { peer: f.peer }), name: f.name, since: now, ...(f.auto ? { auto: true, days: f.days ?? [] } : {}), ...(f.cut === undefined ? {} : { cut: f.cut }) }] } satisfies Friends);
+    if (!f.auto) desk.set("friends", { ...s, list: s.list.map((x) => (x.key === f.key ? { ...x, auto: undefined, days: undefined, far: undefined } : x)) } satisfies Friends);
+    else desk.set("friends", { ...s, list: s.list.map((x) => (x.key === f.key && x.auto ? { ...x, far: f.far } : x)) } satisfies Friends);
+  } else desk.set("friends", { ...s, list: [...s.list, { key: f.key, chat: f.chat, ...(f.peer === undefined ? {} : { peer: f.peer }), name: f.name, since: now, ...(f.auto ? { auto: true, days: f.days ?? [], ...(f.far ? { far: true as const } : {}) } : {}), ...(f.cut === undefined ? {} : { cut: f.cut }) }] } satisfies Friends);
 }
 
 export function friendPrompt(lang: Locale, lines: object[], hints: readonly string[] = []): string {
@@ -123,7 +134,7 @@ function apply(desk: Desk, f: Friend, run: Run, reply: string, now: number): voi
 }
 
 /** One step in one app: look at the running reading, whatever app it is of, or start the next one. Each person at most once a day. */
-export async function befriended(desk: Desk, reader: FriendReader, now = Date.now(), app: AppName = "wechat"): Promise<void> {
+export async function befriended(desk: Desk, reader: FriendReader, now = Date.now(), app: AppName = "wechat", /** The computer has much to do: whom the user did not name can wait. */ rests: () => boolean = () => false): Promise<void> {
   const s = of(desk);
   if (s.run) {
     const run = s.run, f = s.list.find((x) => x.key === run.key);
@@ -135,21 +146,21 @@ export async function befriended(desk: Desk, reader: FriendReader, now = Date.no
     if (why !== undefined && why !== "failed") return desk.set("friends", { list: s.list, trouble: { why, at: now } } satisfies Friends);
     let ok = false;
     if (f && (state === "ready" || state === "drained")) try { apply(desk, f, run, reply, now); ok = true; } catch { /* nothing usable */ }
-    desk.set("friends", { list: s.list.map((x) => (x.key === run.key ? { ...x, ...(ok || !x.auto ? { at: now } : {}), wait: now + DAY, ...(ok ? { read: run.upTo } : {}), ...(x.auto && isKin(desk, x.key) ? { kin: true as const } : {}) } : x)) } satisfies Friends);
+    desk.set("friends", { list: s.list.map((x) => (x.key === run.key ? { ...x, ...(ok || !x.auto ? { at: now } : {}), wait: now + (x.far && ok ? 7 : 1) * DAY, ...(ok ? { read: run.upTo } : {}), ...(x.auto && isKin(desk, x.key) ? { kin: true as const } : {}) } : x)) } satisfies Friends);
     return;
   }
   if (s.trouble && now - s.trouble.at < REST_MS) return;
   // Whoever the user named comes first, then who was not read yet.
   if (!mayAsk(desk, now)) return;
-  const sweeping = desk.get<{ on?: boolean } | null>(sweepKey(app))?.on === true, turn = (x: Friend) => (!x.auto ? 0 : x.at === undefined ? 1 : 2);
+  const all = desk.get<{ on?: boolean; wide?: true } | null>(sweepKey(app)), sweeping = all?.on === true, turn = (x: Friend) => (!x.auto ? 0 : x.at !== undefined ? 3 : x.far ? 2 : 1);
   const f = s.list.filter((x) => appOf(x.key) === app && reader.holds?.(x.chat) !== false && now >= (x.wait ?? 0) && (!x.auto || (sweeping && !x.kin))).sort((a, b) => turn(a) - turn(b))[0];
-  if (!f || reader.owner === "") return;
+  if (!f || reader.owner === "" || (f.auto && rests())) return;
   const change = (c: Partial<Friend>) => { const n = of(desk); desk.set("friends", { ...n, list: n.list.map((x) => (x.key === f.key ? { ...x, ...c } : x)) } satisfies Friends); };
   const later = (ms: number, c: Partial<Friend> = {}) => change({ wait: now + ms, ...c });
   if (f.auto && isKin(desk, f.key)) return change({ at: now, kin: true });
   const first = f.auto && f.read === undefined;
   let messages: LarkMessage[], cut: number | undefined, remark: string | undefined, settled = false;
-  // The first time as far back as there is: what the user typed may lie before what sessions wrote.
+  // The first time as far back as there is, or as the user agreed to: what they typed may lie before what sessions wrote.
   try {
     // Once sessions wrote there, nothing later is the user's: no need to look again.
     if (f.cut === undefined && reader.ready && !(await reader.ready(f.read ?? now - 2 * FIRST))) return;
@@ -164,10 +175,10 @@ export async function befriended(desk: Desk, reader: FriendReader, now = Date.no
   cut ??= f.cut;
   // Switched off while the chat was being read, or another app was faster.
   if (!friend(desk, f.key) || of(desk).run) return;
-  const from = f.read ?? now - (first ? 2 : 1) * FIRST, rows = messages.filter((m) => (!f.auto || cut === undefined || (messageTime(m) ?? 0) < cut) && !m.deleted && m.msg_type === "text" && m.content?.trim() && m.sender?.id && (messageTime(m) ?? 0) > from);
+  const from = f.read ?? (first ? (all?.wide ? 0 : now - 2 * FIRST) : now - FIRST), rows = messages.filter((m) => (!f.auto || cut === undefined || (messageTime(m) ?? 0) < cut) && !m.deleted && m.msg_type === "text" && m.content?.trim() && m.sender?.id && (messageTime(m) ?? 0) > from);
   if (f.auto) change({ days: [...new Set([...(f.days ?? []), ...messages.flatMap((m) => (typedBy(reader, m, cut) ? [dayText(messageTime(m)!)] : []))])].sort().slice(-90) });
   if (cut !== undefined) change({ cut });
-  if (rows.length < ENOUGH) return later(DAY, { at: now });
+  if (rows.length < ENOUGH) return later((f.far ? 7 : 1) * DAY, { at: now });
   const lines: object[] = [], mine: number[] = [], picked: { m: LarkMessage; text: string }[] = [];
   let used = 0;
   for (const m of rows) {

@@ -2,38 +2,63 @@
 // only the chats with those go to the AI. WeChat tells all its chats, the other apps the latest of them. One chat at a time, beside the answers, and it goes on where it stopped. Groups count too, also
 // those nobody handed over: by who talks with the user there, not by who talks most.
 import type { LarkMessage } from "./chat.ts";
-import { asksAgain, befriend, byRemark, friend, friends, mayAsk, sweepKey, typedBy } from "./friends.ts";
+import { asksAgain, befriend, byRemark, friends, mayAsk, readNow, sweepKey, typedBy } from "./friends.ts";
 import { groupStudied, stopGroupStudy, studiedChat, studyGroup, studying } from "./group-study.ts";
 import { partners, type GroupReader } from "./groups.ts";
 import { minutes, paused, tick } from "./know.ts";
 import type { Desk } from "./oncall.ts";
 import { busy, forgetLines } from "./session-lines.ts";
-import { apart, appOf, keyOf, metBeside, metDirect, type Met } from "./people.ts";
+import { apart, type AppName, appOf, keyOf, metBeside, metDirect, notMet, type Met } from "./people.ts";
 import { dayOf } from "./talk.ts";
 import { messageTime } from "../../wake.ts";
 import { later } from "../later.ts";
 
 export interface Room { chat: string; /** Their id, where it is not the chat's. */ peer?: string; name: string; group: boolean; /** When it was last used. */ at: number }
-const DAY = 86_400_000, BACK = 180 * DAY, AGAIN = 30 * DAY, TRIES = 3;
-/** The AI reads about so many people. The others only get on the page of people. */
+const DAY = 86_400_000, AGAIN = 30 * DAY, TRIES = 3, REST_MS = 5 * 60_000;
+/** Transcripts of sessions are kept for so long. What was added to them is looked up so often while the chats are counted, or for a moment now and then while there is much to read. */
+const KEPT = 180 * DAY, LINES_MS = 5 * 60_000, LINES_SOON = 30_000, LINES_STEP = 5_000;
+/** The AI reads about these first: those talked with on most days. The others come after them, and are looked at again less often. */
 export const MOST = 40;
-/** Fewer lines than this from either side is not talking. */
+/** With fewer lines than this from either side the AI has nothing to read, and in a group it is not talking. */
 const FEW = 3;
-interface Seen { name: string; /** Days on which the two talked. */ days: string[]; n: number; last: number; chat?: string; peer?: string; cut?: number; rooms: Record<string, { name: string; n: number; cut?: number }> }
-interface Job { chat: string; cut?: number; who: string[]; tries?: number }
+/** So many days of talk are enough to tell who is talked with most. */
+const DAYS = 180;
+/** What is counted, and how, changed so often. A count of before goes on by today's rules. */
+const RULE = 2;
+interface Seen { name: string; /** Days on which the two talked. */ days: string[]; n: number; last: number; chat?: string; peer?: string; cut?: number; /** Enough for the AI to read. */ ask?: true; rooms: Record<string, { name: string; n: number; cut?: number }> }
+interface Job { chat: string; cut?: number; who: string[]; tries?: number; /** None of them is among those talked with most. */ far?: true }
+type Left = Room & { tries?: number };
 /** left: what is still to be counted, until there is a top. looked: who was read about in a group. again: they are counted anew, as every month. */
-interface Sweep { on: boolean; id: number; owner: string; left?: (Room & { tries?: number })[]; total: number; missed: number; oldest?: number; people: Record<string, Seen>; top?: string[]; jobs: Job[]; looked: string[]; again?: true; wait?: number; /** The transcripts on this computer are read before the first chat. */ prep?: true; /** It has waited for the computer already. */ rested?: true; /** When the last chats were counted. */ ticks?: number[] }
+interface Sweep {
+  on: boolean; id: number; owner: string; left?: Left[]; total: number; missed: number; oldest?: number; people: Record<string, Seen>; top?: string[]; jobs: Job[]; looked: string[]; again?: true; wait?: number;
+  /** The transcripts on this computer are read before the AI reads. */ prep?: true; /** When the last chats were counted. */ ticks?: number[]; rule?: number;
+  /** Counted before all transcripts were read: who seemed to talk there. It is looked at again after that. */ unsure?: (Left & { who: string[] })[];
+  /** The AI waits for the computer until then. */ rest?: number;
+  /** The user agreed to more than the first MOST. */ wide?: true; /** So many are left out without that. */ more?: number;
+  /** Whom the user switched off one by one. */ off?: string[];
+}
 /** The apps that can be read whole. */
 export type SideApp = Exclude<Desk["app"], "lark">;
 const of = (main: Desk, app: SideApp): Sweep | null => main.get<Sweep | null>(sweepKey(app)) ?? null;
 /** What the AI is asked about a group is one thing for all apps: only that of this app is meant here. */
 const ofApp = (main: Desk, app: SideApp): boolean => { const c = studiedChat(main); return c !== undefined && appOf(c) === app; };
-const fresh = (now: number): Sweep => ({ on: true, id: now, owner: "", total: 0, missed: 0, people: {}, jobs: [], looked: [] });
+const fresh = (now: number): Sweep => ({ on: true, id: now, owner: "", total: 0, missed: 0, people: {}, jobs: [], looked: [], rule: RULE });
+/** Counted from the start, with what the user said and what the AI has read kept. */
+const anew = (s: Sweep, now: number): Sweep => ({ ...fresh(now), on: s.on, owner: s.owner, ...(s.wide ? { wide: true as const } : {}), ...(s.off ? { off: s.off } : {}), ...(s.top ? { top: s.top, again: true as const } : {}), ...(s.unsure ? { unsure: s.unsure } : {}), ...(s.oldest ? { oldest: s.oldest } : {}) });
 
 /** The user's yes, or their stop. What was learned stays; begun again it goes on where it stopped. */
 export function sweep(main: Desk, on: boolean, now = Date.now(), app: SideApp = "wechat"): void {
   const s = of(main, app);
-  if (on) main.set(sweepKey(app), s ? { ...s, on, wait: undefined, ticks: undefined } : fresh(now)); else if (s) { if (ofApp(main, app)) stopGroupStudy(main); main.set(sweepKey(app), { ...s, on }); }
+  if (on) main.set(sweepKey(app), s ? { ...s, on, wait: undefined, rest: undefined, ticks: undefined, ...agree(s) } : { ...fresh(now), wide: true }); else if (s) { if (ofApp(main, app)) stopGroupStudy(main); main.set(sweepKey(app), { ...s, on }); }
+}
+/** The yes is for everybody worth it. Those left out until now are found by counting again, which takes no AI. */
+const agree = (s: Sweep): Partial<Sweep> => (s.wide ? {} : { wide: true, more: undefined, ...(s.top && !s.left && s.more ? { again: true } : {}) });
+/** The user has more chats on this computer now, such as those moved over from the phone. */
+export function recount(main: Desk, now = Date.now(), app: SideApp = "wechat"): boolean {
+  const s = of(main, app);
+  if (!s?.on) return false;
+  main.set(sweepKey(app), { ...anew(s, now), looked: s.looked } satisfies Sweep);
+  return true;
 }
 /** Everything that was read in that app goes, and what the user said stays. */
 export function unsweep(main: Desk, app: SideApp = "wechat"): void {
@@ -46,54 +71,106 @@ export function unsweep(main: Desk, app: SideApp = "wechat"): void {
   })();
 }
 export const sweeping = (main: Desk, app: SideApp = "wechat", now = Date.now()): boolean => { const s = of(main, app); return s?.on === true && now >= (s.wait ?? 0); };
+/** How far the counting is, while it goes on: another step has something to do as long as this changes. */
+export function counting(main: Desk, app: SideApp, now = Date.now()): string | undefined {
+  const s = sweeping(main, app, now) ? of(main, app)! : undefined;
+  return !s || (s.top && !s.left && !s.again && s.rule === RULE) || s.prep ? undefined : [s.id, s.rule, s.total, s.left?.length, s.unsure?.length].join(" ");
+}
+/** Only the AI waits for a computer that has much to do. One that always has gets a reading every five minutes. */
+export function resting(main: Desk, app: AppName, now = Date.now(), full = busy): boolean {
+  const s = app === "lark" ? null : of(main, app as SideApp), put = (rest: number | undefined) => main.set(sweepKey(app), { ...s!, rest } satisfies Sweep);
+  if (!s?.on || (s.rest !== undefined && now < s.rest)) return s?.on === true;
+  if (s.rest === undefined && full()) { put(now + REST_MS); return true; }
+  if (s.rest !== undefined) put(undefined);
+  return false;
+}
 
-export interface Progress { on: boolean; /** Chats that were counted, while that goes on. */ counted?: [number, number]; /** Whom the AI is to read about, about whom something was learned, and about whom nothing. */ people: number; learned: number; none: number; /** Why it stands still: everything is paused, the computer has much to do, what sessions sent is looked up first, the app cannot be read or has another account, or the questions of today are used up. */ why?: "paused" | "busy" | "records" | "unread" | "account" | "today"; /** When it goes on, if that is known. */ next?: number; /** How long the counting takes. */ minutes?: number; /** When somebody was last read about. */ last?: number; /** The day of the oldest message there is. */ since?: string }
+export interface Progress {
+  on: boolean; /** Chats that were counted, while that goes on. */ counted?: [number, number]; /** So many people of this app are on the page. */ shown: number;
+  /** Whom the AI is to read about, about whom something was learned, and about whom nothing. */ people: number; learned: number; none: number;
+  /** Whose chat the AI reads now, or the name of the group. */ now?: string; /** So many more could be read about, if the user agrees. */ more?: number;
+  /** Why it stands still: everything is paused, the computer has much to do, what sessions sent is looked up first, the app cannot be read or has another account, or the questions of today are used up. */ why?: "paused" | "busy" | "records" | "unread" | "account" | "today";
+  /** When it goes on, if that is known. */ next?: number; /** How long the counting takes. */ minutes?: number; /** When somebody was last read about. */ last?: number; /** The day of the oldest message there is. */ since?: string;
+}
 export function progress(main: Desk, now = Date.now(), app: SideApp = "wechat"): Progress | undefined {
   const s = of(main, app);
   if (!s) return undefined;
-  const told = new Set(apart(main.db).filter((n) => n.by === "read").map((n) => n.key)), jobs = new Set(s.jobs.flatMap((j) => j.who));
-  const all = (s.top ?? []).flatMap((who) => { const f = friend(main, who); return f ? [{ who, done: f.at !== undefined }] : s.looked.includes(who) || jobs.has(who) ? [{ who, done: s.looked.includes(who) }] : []; }), done = all.filter((x) => x.done);
-  const desk = main.others.find((d) => d.ref === app), me = desk?.plan()?.owner, open = !s.top || done.length < all.length, waits = now < (s.wait ?? 0);
+  const told = new Set(apart(main.db).filter((n) => n.by === "read").map((n) => n.key)), jobs = new Set(s.jobs.flatMap((j) => j.who)), looked = new Set(s.looked), by = new Map(friends(main).map((f) => [f.key, f])), counts = !s.top || s.left !== undefined || s.again === true;
+  const all = (s.top ?? []).flatMap((who) => { const f = by.get(who); return f ? [{ who, done: f.at !== undefined }] : looked.has(who) || jobs.has(who) ? [{ who, done: looked.has(who) }] : []; }), done = all.filter((x) => x.done);
+  const desk = main.others.find((d) => d.ref === app), me = desk?.plan()?.owner, open = counts || done.length < all.length, waits = now < (s.wait ?? 0), here = met(main, app).filter((m) => !m.no);
+  const run = readNow(main), group = ofApp(main, app) ? studiedChat(main) : undefined, reads = run && appOf(run.key) === app ? run.name : group && here.find((m) => m.groups?.[group])?.groups?.[group];
   const why = !s.on ? undefined : paused(main, desk) ? "paused" : !open ? undefined : !desk?.plan() || desk.get("error") ? "unread" : s.owner !== "" && me && me !== s.owner ? "account"
-    : !s.top && waits && s.rested ? "busy" : !s.top && s.prep ? "records" : !s.top && waits && (s.left?.length ?? 0) === s.total ? "unread" : s.top && !mayAsk(main, now) ? "today" : undefined;
-  const next = why === "today" ? asksAgain(main) : (why === "busy" || why === "unread") && waits ? s.wait : undefined, still = why || s.top || !s.on ? undefined : minutes(s.ticks, s.left?.length ?? 0);
-  const last = Math.max(0, ...(s.top ?? []).map((who) => friend(main, who)?.at ?? 0));
-  return { on: s.on, ...(next ? { next } : {}), ...(still ? { minutes: still } : {}), ...(last ? { last } : {}), ...(s.top ? {} : { counted: [s.total - (s.left?.length ?? 0), s.total] as [number, number] }), people: all.length, learned: done.filter((x) => told.has(x.who)).length, none: done.filter((x) => !told.has(x.who)).length, ...(why ? { why } : {}), ...(s.oldest ? { since: dayOf(s.oldest) } : {}) };
+    : s.prep ? "records" : counts ? (waits ? "unread" : undefined) : reads ? undefined : !mayAsk(main, now) ? "today" : now < (s.rest ?? 0) ? "busy" : undefined;
+  const next = why === "today" ? asksAgain(main) : why === "busy" ? s.rest : why === "unread" && waits ? s.wait : undefined, still = why || !counts || !s.on ? undefined : minutes(s.ticks, s.left?.length ?? 0);
+  const last = Math.max(0, ...(s.top ?? []).map((who) => by.get(who)?.at ?? 0));
+  return { on: s.on, shown: here.length, ...(next ? { next } : {}), ...(still ? { minutes: still } : {}), ...(last ? { last } : {}), ...(counts ? { counted: [s.total - (s.left?.length ?? 0), s.total] as [number, number] } : {}), people: all.length, learned: done.filter((x) => told.has(x.who)).length, none: done.filter((x) => !told.has(x.who)).length,
+    ...(reads && s.on ? { now: reads } : {}), ...(s.more && !counts ? { more: s.more } : {}), ...(why ? { why } : {}), ...(s.oldest ? { since: dayOf(s.oldest) } : {}) };
 }
 
-/** One chat, counted: who talked with the user there. */
+/** What WeChat writes by itself when somebody is added. The words that came with the request stand right before it, as if they had been said. */
+const ADDED = /^(?:我通过了你的(?:朋友|好友)验证请求|我通過了你的(?:朋友|好友)驗證請求|I['’]ve accepted your friend request)/i;
+/** Without what only comes of adding each other. */
+function talked(line: readonly LarkMessage[]): LarkMessage[] {
+  const drop = new Set<LarkMessage>();
+  line.forEach((m, i) => {
+    if (!ADDED.test(m.content?.trim() ?? "")) return;
+    drop.add(m);
+    const greeting = line.slice(0, i).findLast((x) => x.sender?.id !== m.sender?.id);
+    if (greeting && messageTime(m)! - messageTime(greeting)! < 2 * 60_000) drop.add(greeting);
+  });
+  return line.filter((m) => !drop.has(m));
+}
+/** One chat, counted: who talked with the user there, however long ago. ask: there is something for the AI to read. */
 async function look(app: SideApp, room: Room, reader: GroupReader, now: number): Promise<{ oldest: number; cut?: number; found: { who: string; seen: Omit<Seen, "rooms">; n: number }[] }> {
-  const rows = (await (room.group ? reader.group(room.chat, now - AGAIN) : reader.past(room.chat, 1000, room.peer))).filter((m) => (messageTime(m) ?? 0) > now - BACK), cut = reader.cut?.(room.chat, rows), oldest = Math.min(now, ...rows.map((m) => messageTime(m)!));
+  const at = (m: LarkMessage) => messageTime(m)!, rows = (await (room.group ? reader.group(room.chat, now - AGAIN) : reader.past(room.chat, 1000, room.peer))).filter((m) => (messageTime(m) ?? 0) > 0), cut = reader.cut?.(room.chat, rows), oldest = rows.reduce((a, m) => Math.min(a, at(m)), now);
   // What sessions wrote under the user's name is nobody's talk with them.
-  const said = rows.filter((m) => !m.deleted && m.msg_type !== "system" && (m.sender?.id !== reader.owner || typedBy(reader, m, cut))), at = (m: LarkMessage) => messageTime(m)!;
+  const said = rows.filter((m) => !m.deleted && m.msg_type !== "system" && (m.sender?.id !== reader.owner || typedBy(reader, m, cut)));
   if (room.group) {
     const size = await reader.size(room.chat).catch(() => undefined);
-    return { oldest, cut, found: partners(said, reader.owner, size).filter((p) => p.with >= FEW).map((p) => ({ who: keyOf(app, p.id), n: p.with, seen: { name: p.name, days: p.days, n: p.with, last: p.last } })) };
+    return { oldest, cut, found: partners(said, reader.owner, size).filter((p) => p.with >= FEW).map((p) => ({ who: keyOf(app, p.id), n: p.with, seen: { name: p.name, days: p.days, n: p.with, last: p.last, ask: true as const } })) };
   }
-  const mine = said.filter((m) => m.sender?.id === reader.owner), theirs = said.length - mine.length, line = [...said].sort((a, b) => at(a) - at(b));
-  if (mine.length < FEW || theirs < FEW) return { oldest, found: [] };
+  const line = talked([...said].sort((a, b) => at(a) - at(b))), mine = line.filter((m) => m.sender?.id === reader.owner), theirs = line.length - mine.length;
+  if (mine.length === 0 || theirs === 0) return { oldest, found: [] };
   const turns = line.filter((m, i) => i > 0 && (m.sender?.id === reader.owner) !== (line[i - 1]!.sender?.id === reader.owner)).length;
-  return { oldest, found: [{ who: keyOf(app, room.peer ?? room.chat), n: turns, seen: { name: room.name, days: [...new Set(mine.map((m) => dayOf(at(m))))], n: turns, last: Math.max(...said.map(at)), chat: room.chat, ...(room.peer === undefined ? {} : { peer: room.peer }), ...(cut === undefined ? {} : { cut }) } }] };
+  return { oldest, found: [{ who: keyOf(app, room.peer ?? room.chat), n: turns, seen: { name: room.name, days: [...new Set(mine.map((m) => dayOf(at(m))))].slice(-DAYS), n: turns, last: at(line.at(-1)!), chat: room.chat, ...(mine.length < FEW || theirs < FEW ? {} : { ask: true as const }), ...(room.peer === undefined ? {} : { peer: room.peer }), ...(cut === undefined ? {} : { cut }) } }] };
 }
 
+/** Whoever was found in a chat is on the page of people at once. */
+function show(main: Desk, app: SideApp, room: Pick<Room, "chat" | "name" | "group">, found: readonly { who: string; seen: Omit<Seen, "rooms"> }[]): void {
+  const at = keyOf(app, room.chat);
+  if (room.group) metBeside(main, at, room.name, found.map(({ who, seen }) => ({ who, name: seen.name, last: seen.last })));
+  else for (const { who, seen } of found) metDirect(main, { who, name: seen.name, last: seen.last, days: seen.days }, at);
+}
 const met = (main: Desk, app: SideApp): Met[] => (main.db.query("select v from local where k glob ?").all("met:" + app + ":*") as { v: string }[]).map((r) => JSON.parse(r.v) as Met);
-/** Everybody counted gets on the page of people. Those talked with on most days are read about. */
+/** All are counted: those talked with on most days are read about first. The few lines of the others need no AI. */
 function choose(main: Desk, app: SideApp, s: Sweep, now: number, remarks?: ReadonlyMap<string, string>): Sweep {
-  const no = new Set(met(main, app).filter((m) => m.no).map((m) => m.who));
-  // Whom the user switched off one by one stays off.
-  const all = Object.entries(s.people).filter(([who, p]) => !no.has(who) && !(p.chat !== undefined && s.top?.includes(who) && !friend(main, who))).sort(([, a], [, b]) => b.days.length - a.days.length || b.n - a.n || b.last - a.last), top = all.slice(0, MOST), jobs = new Map<string, Job>();
+  const no = new Set(met(main, app).filter((m) => m.no).map((m) => m.who)), here = new Set(friends(main).map((f) => f.key)), looked = new Set(s.looked), before = new Set(s.top);
+  // Whom the user switched off one by one stays off, however often they are counted.
+  const off = new Set([...(s.off ?? []).filter((who) => !here.has(who)), ...Object.entries(s.people).flatMap(([who, p]) => (p.chat !== undefined && before.has(who) && !here.has(who) ? [who] : []))]);
+  const all = Object.entries(s.people).filter(([who, p]) => p.ask && !no.has(who) && !off.has(who)).sort(([, a], [, b]) => b.days.length - a.days.length || b.n - a.n || b.last - a.last), top = s.wide ? all : all.slice(0, MOST), jobs = new Map<string, Job>();
   main.db.transaction(() => {
-    for (const [who, p] of all) {
-      for (const [chat, r] of Object.entries(p.rooms)) metBeside(main, keyOf(app, chat), r.name, [{ who, name: p.name, last: p.last }]);
-      if (p.chat !== undefined) { metDirect(main, { who, name: p.name, last: p.last }, keyOf(app, p.chat)); byRemark(main, who, p.name, remarks?.get(p.chat), now); }
-    }
-    for (const [who, p] of top) {
-      if (p.chat !== undefined) { befriend(main, { key: who, chat: p.chat, ...(p.peer === undefined ? {} : { peer: p.peer }), name: p.name, auto: true, days: p.days, ...(p.cut === undefined ? {} : { cut: p.cut }) }, true, now); continue; }
-      const [chat, r] = Object.entries(p.rooms).sort(([, a], [, b]) => b.n - a.n)[0]!, job = jobs.get(chat) ?? { chat, ...(r.cut === undefined ? {} : { cut: r.cut }), who: [] };
+    for (const [who, p] of Object.entries(s.people)) if (p.chat !== undefined && !no.has(who)) byRemark(main, who, p.name, remarks?.get(p.chat), now);
+    for (const [i, [who, p]] of top.entries()) {
+      const far = i >= MOST ? { far: true as const } : {};
+      if (p.chat !== undefined) { befriend(main, { key: who, chat: p.chat, ...(p.peer === undefined ? {} : { peer: p.peer }), name: p.name, auto: true, days: p.days, ...far, ...(p.cut === undefined ? {} : { cut: p.cut }) }, true, now); continue; }
+      if (looked.has(who)) continue;
+      const [chat, r] = Object.entries(p.rooms).sort(([, a], [, b]) => b.n - a.n)[0]!, job = jobs.get(chat) ?? { chat, ...(r.cut === undefined ? {} : { cut: r.cut }), who: [], ...far };
       job.who.push(who); jobs.set(chat, job);
     }
   })();
-  return { ...s, id: now, left: undefined, people: {}, top: top.map(([who]) => who), jobs: [...jobs.values()], looked: [] };
+  return { ...s, id: now, left: undefined, again: undefined, unsure: undefined, people: {}, top: top.map(([who]) => who), more: all.length - top.length || undefined, off: off.size ? [...off] : undefined, jobs: [...jobs.values()] };
+}
+
+/** Which transcripts were read, and when to look again. */
+const lines = new WeakMap<Desk, { ok: boolean; next: number }>();
+/** Is it known what sessions sent? ms: how long this may take now. */
+async function known(main: Desk, reader: GroupReader, now: number, ms?: number): Promise<boolean> {
+  if (!reader.ready) return true;
+  const was = lines.get(main);
+  if (was && now < was.next && now >= was.next - LINES_MS && (was.ok || ms !== undefined)) return was.ok;
+  const ok = await reader.ready(now - KEPT, ms);
+  lines.set(main, { ok, next: now + (ok ? LINES_MS : LINES_SOON) });
+  return ok;
 }
 
 /** One step: the list of chats, one chat counted, or one group read about. The direct chats are read in friends.ts. */
@@ -108,44 +185,75 @@ export async function sweepStep(main: Desk, reader: GroupReader, list: () => Pro
     if (job) return put(over.ok ? { jobs: rest, looked: [...was.looked, ...job.who] } : { jobs: (job.tries ?? 0) + 1 < TRIES ? [...rest, { ...job, tries: (job.tries ?? 0) + 1 }] : rest });
     return;
   }
-  // A computer that always has much to do gets one step every five minutes.
-  if (full() && !was.rested) return put({ wait: now + 5 * 60_000, rested: true });
-  if (was.rested) put({ rested: undefined });
-  if (was.top && now - was.id > AGAIN) return main.set(slot, { ...fresh(now), owner: was.owner, top: was.top, again: true } satisfies Sweep);
+  if (was.rule !== RULE) return renew(main, app, was, now, list, put);
+  if (was.top && !was.left && !was.again && now - was.id > AGAIN) return main.set(slot, anew(was, now) satisfies Sweep);
   if (!was.left && (!was.top || was.again)) {
     let rooms: Room[];
-    try { rooms = (await list()).filter((r) => now - r.at < BACK); } catch { return put({ wait: now + 10 * 60_000 }); }
-    // Direct chats first: they say most.
-    return put({ owner: reader.owner, left: rooms.sort((a, b) => Number(a.group) - Number(b.group) || b.at - a.at), total: rooms.length, missed: 0, people: {}, again: undefined });
+    try { rooms = await list(); } catch { return put({ wait: now + 10 * 60_000 }); }
+    return put({ owner: reader.owner, left: inTurn(rooms), total: rooms.length, missed: 0, people: {}, again: undefined });
   }
   if (was.left) {
-    const [room, ...rest] = was.left;
+    const all = was.left.length === 0, room: Left | undefined = was.left[0] ?? was.unsure?.[0];
+    let sure: boolean;
+    try { sure = await known(main, reader, now, all ? undefined : LINES_STEP); } catch { if (all) return put({ wait: now + 10 * 60_000 }); sure = false; }
+    // The page has everybody by now. The AI needs to know who wrote what.
+    if (all && !sure) return was.prep ? undefined : put({ prep: true });
+    if (was.prep) put({ prep: undefined });
     if (!room) {
       const remarks = await reader.remarks?.(Object.values(was.people).flatMap((p) => p.chat ?? [])).catch(() => undefined), s = still();
       if (s) main.set(slot, choose(main, app, s, now, remarks));
       return;
     }
-    try { if (reader.ready && !(await reader.ready(now - BACK))) { if (!was.prep) put({ prep: true }); return; } } catch { return put({ wait: now + 10 * 60_000 }); }
-    if (was.prep) put({ prep: undefined });
+    const rest = all ? { unsure: was.unsure!.slice(1) } : { left: was.left.slice(1) };
     let got: Awaited<ReturnType<typeof look>>;
     try { got = await look(app, room, reader, now); }
-    catch (e) { const tries = (room.tries ?? 0) + (later(e) ? 0 : 1); return put({ wait: now + 60_000, ...(tries < TRIES ? { left: [...rest, { ...room, tries }] } : { left: rest, missed: was.missed + 1 }) }); }
+    catch (e) {
+      // A chat app that is closed says nothing about the chat.
+      const tries = (room.tries ?? 0) + (later(e) || (e as { closed?: unknown }).closed === true ? 0 : 1), again = { ...room, tries };
+      return put({ wait: now + 60_000, ...(tries >= TRIES ? { ...rest, missed: was.missed + 1 } : all ? { unsure: [...rest.unsure!, again as Left & { who: string[] }] } : { left: [...rest.left!, again] }) });
+    }
     const s = still();
     if (!s) return;
-    const people = { ...s.people };
-    for (const { who, seen, n } of got.found) {
-      const old = people[who], rooms = { ...old?.rooms, ...(room.group ? { [room.chat]: { name: room.name, n, ...(got.cut === undefined ? {} : { cut: got.cut }) } } : {}) };
-      // Their name in the direct chat is the one the user gave them.
-      people[who] = { ...old, ...seen, name: old?.chat !== undefined ? old.name : seen.name, days: [...new Set([...(old?.days ?? []), ...seen.days])].sort(), n: (old?.n ?? 0) + n, last: Math.max(old?.last ?? 0, seen.last), rooms };
-    }
-    return put({ left: rest, people, ticks: tick(s.ticks, now), oldest: Math.min(s.oldest ?? now, got.oldest) });
+    const oldest = Math.min(s.oldest ?? now, got.oldest), ticks = all ? s.ticks : tick(s.ticks, now);
+    main.db.transaction(() => {
+      show(main, app, room, got.found);
+      const here = got.found.map((f) => f.who), old = s.unsure?.find((r) => r.chat === room.chat)?.who ?? [], unsure = s.unsure?.filter((r) => r.chat !== room.chat) ?? [];
+      if (!sure && here.length > 0) return put({ ...rest, oldest, ticks, unsure: [...unsure, { ...room, who: [...new Set([...old, ...here])] }] });
+      // Only sessions wrote to them there.
+      if (sure) for (const who of old) if (!here.includes(who)) notMet(main, who, keyOf(app, room.chat));
+      const people = { ...s.people };
+      for (const { who, seen, n } of got.found) {
+        const old = people[who], rooms = { ...old?.rooms, ...(room.group ? { [room.chat]: { name: room.name, n, ...(got.cut === undefined ? {} : { cut: got.cut }) } } : {}) };
+        // Their name in the direct chat is the one the user gave them.
+        people[who] = { ...old, ...seen, name: old?.chat !== undefined ? old.name : seen.name, days: [...new Set([...(old?.days ?? []), ...seen.days])].sort().slice(-DAYS), n: (old?.n ?? 0) + n, last: Math.max(old?.last ?? 0, seen.last), rooms };
+      }
+      put({ ...rest, people, ticks, oldest, ...(sure ? { unsure } : {}) });
+    })();
+    return;
   }
-  // The direct chats come first.
+  // The direct chats come first, those talked with most before all others.
   const job = was.jobs[0];
-  if (!job || studying(main) || !mayAsk(main, now) || friends(main).some((f) => f.auto && appOf(f.key) === app && f.at === undefined && now >= (f.wait ?? 0))) return;
+  if (!job || studying(main) || !mayAsk(main, now) || friends(main).some((f) => f.auto && appOf(f.key) === app && f.at === undefined && now >= (f.wait ?? 0) && (!f.far || job.far)) || resting(main, app, now, full)) return;
   try {
-    const rows = (await reader.group(job.chat, now - AGAIN)).filter((m) => (messageTime(m) ?? 0) > now - BACK && messageTime(m)! < was.id), names = new Map(met(main, app).filter((m) => !m.no && m.groups?.[keyOf(app, job.chat)] !== undefined).map((m) => [m.who, m.name]));
+    if (!(await known(main, reader, now))) return;
+    const rows = (await reader.group(job.chat, now - AGAIN)).filter((m) => (messageTime(m) ?? 0) > 0 && messageTime(m)! < was.id), names = new Map(met(main, app).filter((m) => !m.no && m.groups?.[keyOf(app, job.chat)] !== undefined).map((m) => [m.who, m.name]));
     if (!still()) return;
     if (!studyGroup(main, reader, keyOf(app, job.chat), rows, [...names].map(([who, name]) => ({ who, name })), job.cut, now)) put({ jobs: was.jobs.slice(1), looked: [...was.looked, ...job.who] });
   } catch (e) { put({ wait: now + 10 * 60_000, jobs: later(e) ? was.jobs : (job.tries ?? 0) + 1 < TRIES ? [...was.jobs.slice(1), { ...job, tries: (job.tries ?? 0) + 1 }] : was.jobs.slice(1) }); }
+}
+/** Direct chats first: they say most. Then the latest. */
+const inTurn = (rooms: readonly Room[]): Room[] => [...rooms].sort((a, b) => Number(a.group) - Number(b.group) || b.at - a.at);
+/** A count begun by the rules of before: whom it found is shown at once, and it goes on. What it passed over comes after the rest, so the number of chats grows and none is lost. */
+async function renew(main: Desk, app: SideApp, was: Sweep, now: number, list: () => Promise<Room[]>, put: (c: Partial<Sweep>) => void): Promise<void> {
+  if (!was.left) return put({ rule: RULE, prep: undefined, wait: undefined, ...(was.top ? { again: true } : {}) });
+  let rooms: Room[];
+  try { rooms = await list(); } catch { return put({ wait: now + 60_000 }); }
+  const people = Object.fromEntries(Object.entries(was.people).map(([who, p]) => [who, { ...p, ask: true as const }])), had = new Set([...was.left.map((r) => r.chat), ...Object.values(people).flatMap((p) => [...(p.chat === undefined ? [] : [p.chat]), ...Object.keys(p.rooms)])]), more = inTurn(rooms.filter((r) => !had.has(r.chat)));
+  main.db.transaction(() => {
+    for (const [who, p] of Object.entries(people)) {
+      for (const [chat, r] of Object.entries(p.rooms)) show(main, app, { chat, name: r.name, group: true }, [{ who, seen: p }]);
+      if (p.chat !== undefined) show(main, app, { chat: p.chat, name: p.name, group: false }, [{ who, seen: p }]);
+    }
+    put({ rule: RULE, prep: undefined, wait: undefined, people, left: [...was.left!, ...more], total: was.total + more.length });
+  })();
 }

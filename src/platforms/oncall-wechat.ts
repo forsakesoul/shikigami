@@ -6,6 +6,7 @@ import { sendMessages } from "../i18n-send.ts";
 import { away } from "./lark/away.ts";
 import { free, hereNow } from "./lark/free.ts";
 import { setup } from "./lark/oncall-setup.ts";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { invoke } from "../invoke.ts";
@@ -41,7 +42,7 @@ import type { CliRun } from "./types.ts";
 import { sayTrouble, stopWaiting, TROUBLE_MS, withoutClosed } from "./side-faults.ts";
 import { ORIGINAL, accountWords, as, firstOf, joinChat, signedIn, splitChat, title, told, type Account, unclear, type Told } from "./wechat/accounts.ts";
 import { later } from "./later.ts";
-import { answered, LOOK_MS } from "./look.ts";
+import { answered, LOOK_MS, Silent } from "./look.ts";
 import { maintenance, STALLED, UNCONFIRMED } from "./wechat/hold.ts";
 import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, accountsOf, isObject, json, toWechatMessage, wechatCliPath, wechatToMe } from "./wechat/chat.ts";
 
@@ -91,6 +92,10 @@ export function wechatTrouble(stdout: string, stderr: string): WechatTrouble {
 const reasonOf = (e: unknown, l: Locale): string => (e instanceof WechatTrouble ? e.text(l) : e instanceof Error ? e.message.slice(0, 100) : "check WeChat");
 type Session = Target & { at: number; type: unknown };
 
+/** Marks what is read for learning. It lets on-call go first, but no longer than this. */
+const aside = new AsyncLocalStorage<true>();
+const YIELD_MS = 60_000;
+
 /** Where a message to this chat would go, without sending one. */
 const rehearsal = (chat: string): string[] => ["send", "--text=x", "--wxid", chat, "--dry-run", "--json"];
 const validMember = (id: string) => /^wxid_[A-Za-z0-9_-]{4,40}$/.test(id);
@@ -114,9 +119,20 @@ export class WechatApi implements DeskApi {
   /** Which account wechat-use is told to work in. "" while there is only one. */
   pin: string;
   private run: CliRun = async (args) => {
-    const r = await as(this.base, this.pin)(args);
-    return r.code !== 0 && this.stay(told(r)) ? as(this.base, this.pin)(args) : r;
+    const first = aside.getStore() !== true;
+    if (first) this.using++;
+    try {
+      const r = await as(this.base, this.pin)(args);
+      return r.code !== 0 && this.stay(told(r)) ? await as(this.base, this.pin)(args) : r;
+    } finally { if (first) this.using--; }
   };
+  /** So many things on-call reads or sends at this moment. */
+  private using = 0;
+  /** Something that can wait: it starts when on-call has nothing in hand, and on-call never waits for it. */
+  async aside<T>(work: () => Promise<T>, writing: () => boolean = () => false): Promise<T> {
+    for (const until = Date.now() + YIELD_MS; (this.using > 0 || writing()) && Date.now() < until;) await Bun.sleep(100);
+    return aside.run(true, work);
+  }
   /** Who this was on call for before it was started. */
   before: () => string = () => "";
   /** A second account was signed in just now: go on in the one that was here, at once. Nothing was sent yet. */
@@ -310,7 +326,9 @@ export class WechatApi implements DeskApi {
   }
   /** For learning, not for an answer: the pages kept for drafts stay as they are. */
   async past(chat: string, n: number): Promise<LarkMessage[]> {
-    await this.membership();
+    // Hundreds of them are read in a row: the whole service must not stand still each time.
+    const me = await this.signedInAs().catch((e) => { throw e instanceof Silent ? Object.assign(e, { later: true }) : e; });
+    if (me !== this.owner) { this.switched = true; throw Error("WeChat account changed"); }
     return this.turned(await this.rows("history", this.raw(chat), "--order", "desc", "-n", String(n), "--no-transcribe"), chat);
   }
   private turned(rows: Record<string, unknown>[], chat: string): LarkMessage[] {
@@ -506,14 +524,14 @@ export class WechatDesk extends Desk {
   override knows(t: Target, writers: ReadonlySet<string> = new Set(), about = "", at = Date.now()): string { return this.main ? (t.scope === "person" ? privately(this.main, t.peer ?? t.chat) : "") + restingBeside(this.main, "wechat", t, writers, about, at) + pronounPrompt(this.main.db, "wechat", about) + hereNow(this, t, about, writers, at) + heardHere(this.main, "wechat", { chat: t.chat, ...(t.scope === "person" ? { peer: t.peer ?? t.chat } : {}) }, about, at) : ""; }
   override left(t: Pick<Target, "chat" | "peer">) { return this.main ? absentBeside(this.main, "wechat", t) : []; }
   /** Reads the chats of those the user named for it, beside the answers. */
-  study(main: Desk): Promise<void> {
+  study(main: Desk): Promise<number> {
     return study(this, main, () => {
       if (!this.api.owner) this.ready();
-      const api = this.api;
-      return { past: (c, n) => api.past(c, n), get owner() { return api.owner; }, ours: (text) => this.ours().includes(print(text)),
-        remarks: (c) => api.remarks(c), group: (c) => api.past(c, 1000), size: (c) => api.size(c), title: async (c) => (await api.recent("group")).find((t) => t.chat === c)?.name ?? "",
-        ready: (since) => catchUp(main.db, since), cut: (c, rows) => sessionsSince(main.db, splitChat(c).chat, rows.flatMap((m) => { const at = messageTime(m); return m.sender?.id === api.owner && at !== null ? [{ at, text: m.content ?? "" }] : []; }), this.wake().watches.filter((w) => w.chat === c).reduce<number | undefined>((a, w) => Math.min(a ?? w.created, w.created), undefined)) };
-    }, () => this.api.times(), () => this.api.rooms());
+      const api = this.api, behind = <T>(work: () => Promise<T>) => api.aside(work, () => this.rooms().some((r) => r.run));
+      return { past: (c, n) => behind(() => api.past(c, n)), get owner() { return api.owner; }, ours: (text) => this.ours().includes(print(text)),
+        remarks: (c) => behind(() => api.remarks(c)), group: (c) => behind(() => api.past(c, 1000)), size: (c) => behind(() => api.size(c)), title: async (c) => (await behind(() => api.recent("group"))).find((t) => t.chat === c)?.name ?? "",
+        ready: (since, ms) => catchUp(main.db, since, undefined, ms), cut: (c, rows) => sessionsSince(main.db, splitChat(c).chat, rows.flatMap((m) => { const at = messageTime(m); return m.sender?.id === api.owner && at !== null ? [{ at, text: m.content ?? "" }] : []; }), this.wake().watches.filter((w) => w.chat === c).reduce<number | undefined>((a, w) => Math.min(a ?? w.created, w.created), undefined)) };
+    }, () => this.api.aside(() => this.api.times()), () => this.api.aside(() => this.api.rooms()));
   }
   /** For the daily report: the chats that the user named or handed over, whole, where on-call answered in that time. */
   async said(main: Desk, from: number, to: number): Promise<Word[]> {
@@ -658,7 +676,7 @@ export class WechatDesk extends Desk {
   sibling(bin: string, account: string): WechatDesk { return new WechatDesk(new WechatApi(bin, undefined, undefined, undefined, undefined, account)); }
   /** Runs beside the Lark receiver, which holds the service lock. */
   async follow(main: Desk): Promise<void> {
-    void (async () => { while (!main.stopping) { try { if (!this.api.owner) this.ready(await this.api.signedInAs()); await this.study(main); } catch { /* next time */ } await Bun.sleep(STUDY_MS); } })();
+    void (async () => { while (!main.stopping) { let next = STUDY_MS; try { if (!this.api.owner) this.ready(await this.api.signedInAs()); next = await this.study(main); } catch { /* next time */ } await Bun.sleep(next); } })();
     while (!main.stopping) {
       await this.round(main);
       await Bun.sleep(this.get("error") ? 15_000 : this.rooms().some((r) => r.run) ? 1_800 : 4_500);

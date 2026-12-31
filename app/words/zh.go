@@ -303,7 +303,7 @@ var zh = Text{
 		desk.Resume:        {Title: fixed("旧电脑上的值班停了吗？"), Body: body("这里的数据来自另一台电脑。两台都开着，对方会收到两遍回复。式神看不到那台的情况，请你确认。"), Yes: "已经停了"},
 		desk.GoBack:        {Title: named("恢复到 %s？"), Body: body("接管、信任的人、设置、人脉、分工和跟进会变回那时的样子，之后改的就没了。日报、记忆、日程和待办不动。\n\n恢复后全部暂停，「放手做」也会关掉。动手前先把现在的存一份，随时能退回去。"), Yes: "恢复"},
 		desk.ForgetThing:   {Title: fixed("忘掉这件事？"), Body: body("它的来龙去脉和关联会删掉，以后也不会再整理出来。日报、聊天和会话记录都还在。这一步不能撤销。"), Yes: "忘掉", Danger: true},
-		desk.LearnAll:      {Title: named("梳理%s里的聊天？"), Body: whole("先在这台 Mac 上数你和谁聊得多，私聊和群都算，最多看近 180 天，这一步不用 AI。", "先看最近的几十个聊天，数你和谁聊得多，私聊和群都算，这一步不用 AI。", "再把聊得最多的 40 人最近的聊天交给你选的 AI，每天最多问 20 次，可能要两三天。家人朋友也算在内，认出是家人的只记关系，之后不再读。其余的人只记名字和在哪聊的。结果只存在这台 Mac，不会用到飞书里。以后有新内容会接着读，随时能停。"), Yes: "开始"},
+		desk.LearnAll:      {Title: named("梳理%s里的聊天？"), Body: whole("先在这台 Mac 上数你和谁聊得多，私聊和群都算，这台电脑上有多少看多少，这一步不用 AI。", "先看最近的几十个聊天，数你和谁聊得多，私聊和群都算，这一步不用 AI。", "再把最近的聊天交给你选的 AI，先读聊得最多的 40 人，再读其余的，只有几句话的不读。每天最多问 20 次，人多时要一两周。家人朋友也算在内，认出是家人的只记关系，之后不再读。不读的人只记名字和在哪聊的。结果只存在这台 Mac，不会用到飞书里。以后有新内容会接着读，随时能停。"), Yes: "开始"},
 		desk.ForgetAll:     {Title: named("清掉从%s读到的？"), Body: body("从那里的聊天读到的会删掉，你自己写的留着。这一步不能撤销。"), Yes: "清掉", Danger: true},
 		desk.Forget:        {Title: fixed("忘掉所有分工？"), Body: body("分工和人脉里记住的都会删掉，梳理也会停。这一步不能撤销。"), Yes: "全部忘掉", Danger: true},
 		desk.AccountOn:     {Title: named("接管「%s」的抖音评论？"), Body: body("抖音可能限制自动操作的账号，风险不能排除。打开后式神会不定时看新评论，拟好回复给你看，不会自己发送。"), Yes: "接管"},
@@ -323,7 +323,7 @@ var zh = Text{
 		desk.Appoint: fixed("设好了"), desk.Unappoint: fixed("撤掉了"),
 		desk.Unwatch: fixed("不等这封邮件了"), desk.ToolFix: fixed("正在带你弄，看一下刚打开的窗口"), desk.MailStart: fixed("开始查新邮件了"),
 		desk.BrowserConnect: fixed("看一下刚打开的 Chrome 窗口，连上以后点刷新"), desk.AccountOff: named("不再接管「%s」"), desk.AccountRemove: named("已移除「%s」"),
-		desk.Reopen: named("「%s」的会话已重新打开"), desk.LearnAll: fixed("开始读了"), desk.StopAll: fixed("已停止"), desk.ForgetAll: fixed("已清掉"), desk.Forget: fixed("已全部忘掉"), desk.OpenCopy: fixed("已恢复，现在全部暂停"), desk.SaveCopy: fixed("备份已存好"), desk.GoBack: fixed("已恢复，现在全部暂停"), desk.SameThing: fixed(memoryZh.SameDone), desk.OtherThing: fixed(memoryZh.OtherDone), desk.SplitThing: fixed(memoryZh.SplitDone), desk.ForgetThing: fixed("已忘掉"), desk.NameThing: fixed("已改名"), desk.Untie: fixed("已断开"),
+		desk.Reopen: named("「%s」的会话已重新打开"), desk.LearnAll: fixed("开始读了"), desk.StopAll: fixed("已停止"), desk.LearnAgain: fixed("开始重新数了"), desk.LearnMore: fixed("今天接着读"), desk.ForgetAll: fixed("已清掉"), desk.Forget: fixed("已全部忘掉"), desk.OpenCopy: fixed("已恢复，现在全部暂停"), desk.SaveCopy: fixed("备份已存好"), desk.GoBack: fixed("已恢复，现在全部暂停"), desk.SameThing: fixed(memoryZh.SameDone), desk.OtherThing: fixed(memoryZh.OtherDone), desk.SplitThing: fixed(memoryZh.SplitDone), desk.ForgetThing: fixed("已忘掉"), desk.NameThing: fixed("已改名"), desk.Untie: fixed("已断开"),
 	},
 
 	OpenApp: "打开式神", Quit: "退出", MenuDuty: "值班", MenuView: "显示", MenuScenes: "演示",

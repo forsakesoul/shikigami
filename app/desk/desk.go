@@ -837,6 +837,10 @@ const (
 	LearnAll  Verb = "all-learn"
 	StopAll   Verb = "all-stop"
 	ForgetAll Verb = "all-forget"
+	// LearnAgain counts the chats of an app again, LearnMore reads about more
+	// people today than usual.
+	LearnAgain Verb = "all-again"
+	LearnMore  Verb = "all-more"
 
 	// Text is the address of the session, OnCall, or NewHand.
 	GiveChat  Verb = "mv-host"

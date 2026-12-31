@@ -2,7 +2,7 @@
 import type { ChatApp } from "../../i18n.ts";
 import type { RunTrouble } from "../../run-trouble.ts";
 import { ME, traitsIn, type Trait } from "./card.ts";
-import { friends, friendTrouble } from "./friends.ts";
+import { ASKS_A_DAY, friends, friendTrouble } from "./friends.ts";
 import { facts, knowStatus, learning, minutes, paused } from "./know.ts";
 import { leftIn } from "./left.ts";
 import type { Desk } from "./oncall.ts";
@@ -21,6 +21,11 @@ export interface Row {
   /** How far it is, in chats or in people. */ done?: number; total?: number; of?: "chats" | "people";
   /** About how many people something is known, and when that was last looked at. */ known?: number; last?: number;
   minutes?: number;
+  /** While the chats are counted: so many people are on the page already. */ shown?: number;
+  /** Whose chat the AI reads now, or which group. */ now?: string;
+  /** The day of the oldest message this computer has. */ since?: string;
+  /** So many more people could be read about, once the user agrees to it. */ more?: number;
+  /** Today's questions are used up: so many can be added. */ asks?: number;
 }
 
 /** People of that app about whom something was read or said. */
@@ -43,15 +48,16 @@ function lark(main: Desk, now: number): Row {
 }
 
 function side(main: Desk, app: SideApp, now: number): Row {
-  const p = progress(main, now, app), named = friends(main).filter((f) => !f.auto && appOf(f.key) === app).length, base = { app, on: p?.on === true, ...(named > 0 ? { named } : {}) };
+  const p = progress(main, now, app), named = friends(main).filter((f) => !f.auto && appOf(f.key) === app).length, base = { app, on: p?.on === true, ...(named > 0 ? { named } : {}), ...(p?.since ? { since: p.since } : {}), ...(p?.on && p.more ? { more: p.more } : {}) };
   if (!p) return { ...base, state: "off", why: "never" };
-  const read = p.learned + p.none, far = p.counted ? (p.counted[1] > 0 ? { done: p.counted[0], total: p.counted[1], of: "chats" as const } : {}) : read < p.people ? { done: read, total: p.people, of: "people" as const } : {};
+  const read = p.learned + p.none, far = p.counted ? (p.counted[1] > 0 ? { done: p.counted[0], total: p.counted[1], of: "chats" as const, shown: p.shown } : {}) : read < p.people ? { done: read, total: p.people, of: "people" as const } : {};
   if (!p.on) return { ...base, state: "off", why: "closed", ...far };
   if (p.why === "paused" || p.why === "account") return { ...base, state: "off", why: p.why, ...far };
   const trouble = friendTrouble(main);
-  if (trouble) return { ...base, state: "off", why: trouble, ...far };
-  if (p.why) return { ...base, state: "wait", why: p.why, ...(p.next ? { next: p.next } : {}), ...far };
-  if (p.counted || read < p.people) return { ...base, state: "read", ...far, ...(p.minutes ? { minutes: p.minutes } : {}) };
+  // Counting takes no AI.
+  if (trouble && (!p.counted || p.why === "records")) return { ...base, state: "off", why: trouble, ...far };
+  if (p.why) return { ...base, state: "wait", why: p.why, ...(p.next ? { next: p.next } : {}), ...(p.why === "today" ? { asks: ASKS_A_DAY } : {}), ...far };
+  if (p.counted || read < p.people) return { ...base, state: "read", ...far, ...(p.minutes ? { minutes: p.minutes } : {}), ...(p.now ? { now: p.now } : {}) };
   return { ...base, state: "done", known: p.learned, ...(p.last ? { last: p.last } : {}) };
 }
 

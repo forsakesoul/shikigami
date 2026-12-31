@@ -17,9 +17,24 @@ type Learn struct {
 	// States are the four there are: read, wait, done and off.
 	States map[string]string
 	// Begun: how many chats there are is not known yet.
-	Begun           string
-	Chats, People   func(done, total int) string
-	Left            func(minutes int) string
+	Begun         string
+	Chats, People func(done, total int) string
+	Left          func(minutes int) string
+	// Counting is the chat that is looked at now, the nth of total, and Counted
+	// how many were. That takes no AI.
+	Counting func(app string, nth, total int) string
+	Counted  func(done, total int) string
+	Shown    func(n int) string       // so many people are here already
+	Now      func(name string) string // whose chat the AI reads
+	// Rest asks to read about those left out, MoreToday to read on today, and
+	// MoreSub says how much that may use.
+	Rest, MoreToday, MoreSub func(n int) string
+	// Since is how far back WeChat goes on this computer, SinceIn the others.
+	Since   func(day string) string
+	SinceIn func(app, day string) string
+	// Fetch leads to Steps: how older chats get here. Again counts anew.
+	Fetch, Again    string
+	Steps           []string
 	Next, Total     func(when string) string // when it goes on, and when it was done
 	Soon            string                   // it goes on, nobody knows when
 	Never, Closed   string
@@ -79,12 +94,34 @@ var learnZh = Learn{
 	Held:    held("已全部暂停，梳理也停着", "值班暂停着，梳理也停着"),
 	Nothing: func(ago string) string { return ago + "看过，没什么新的" },
 	Lead:    "式神读你的聊天，记住谁是谁、管什么、你怎么称呼对方，替你回消息时用。", LeadSub: "记下的只存在这台 Mac 上。读的时候会用到你选的 AI。",
-	States: map[string]string{"read": "正在读", "wait": "在等", "done": "读完了", "off": "停着"},
+	States: map[string]string{"read": "正在读", "count": "正在数", "wait": "在等", "done": "读完了", "off": "停着"},
 	Begun:  "刚开始，先看看有多少个聊天",
 	Chats:  func(done, total int) string { return fmt.Sprintf("已读 %d 个，共 %d 个聊天", done, total) },
 	People: func(done, total int) string { return fmt.Sprintf("已读 %d 个人，共 %d 个", done, total) },
 	Left:   hours("大约还要 %d 分钟", "大约还要 %d 小时"),
-	Next:   func(when string) string { return when + " 接着读" }, Soon: "好了就接着读",
+	Counting: func(app string, nth, total int) string {
+		return fmt.Sprintf("正在数%s，第 %d 个，共 %d 个聊天", app, nth, total)
+	},
+	Counted:   func(done, total int) string { return fmt.Sprintf("已数 %d 个，共 %d 个聊天", done, total) },
+	Shown:     func(n int) string { return fmt.Sprintf("已出现 %d 人", n) },
+	Now:       func(name string) string { return "AI 正在读「" + name + "」" },
+	Rest:      func(n int) string { return fmt.Sprintf("接着读其余 %d 人", n) },
+	MoreToday: func(n int) string { return fmt.Sprintf("今天再读 %d 个", n) },
+	MoreSub: func(n int) string {
+		return fmt.Sprintf("再读 %d 个，最多把 %g 万字聊天交给 AI", n, float64(n)*1.6)
+	},
+	Since: func(day string) string {
+		return "这台电脑的微信记录从 " + day + "开始，更早的在手机里"
+	},
+	SinceIn: func(app, day string) string { return "从" + app + "读到的聊天，最早是 " + day },
+	Fetch:   "怎么补", Again: "重新数一次",
+	Steps: []string{
+		"电脑上打开式神用的那个微信，登录好，和手机连同一个 Wi-Fi。",
+		"手机微信里点「我」「设置」「通用」「聊天记录迁移与备份」，选迁移到电脑，再挑要补的聊天。微信版本不同，菜单名可能不一样。",
+		"传完回到这里，点「重新数一次」。",
+		"要你自己在微信里点，式神不会代劳。式神专用的微信能不能这样迁移，还没有试过。",
+	},
+	Next: func(when string) string { return when + " 接着读" }, Soon: "好了就接着读",
 	Total: func(when string) string { return when + " 更新" },
 	Never: "还没打开过。打开就开始读，关掉再开会接着上次的进度", Closed: "你关掉的，记下的还在。打开就接着读",
 	Known: func(n int, when string) string {
@@ -110,12 +147,32 @@ var learnEn = Learn{
 	Held:    held("Everything is paused, and reading too", "On-call is paused, and reading too"),
 	Nothing: func(ago string) string { return "Looked " + ago + ", hardly anything new" },
 	Lead:    "Shikigami reads your chats to remember who is who, what they do and what you call them, and uses that when it answers for you.", LeadSub: "What it notes stays on this Mac. Reading uses the AI you chose.",
-	States: map[string]string{"read": "Reading", "wait": "Waiting", "done": "Up to date", "off": "Stopped"},
+	States: map[string]string{"read": "Reading", "count": "Counting", "wait": "Waiting", "done": "Up to date", "off": "Stopped"},
 	Begun:  "Just started, looking how many chats there are",
 	Chats:  func(done, total int) string { return fmt.Sprintf("%d of %d chats read", done, total) },
 	People: func(done, total int) string { return fmt.Sprintf("Read about %d of %d people", done, total) },
 	Left:   hours("about %d min left", "about %d hours left"),
-	Next:   func(when string) string { return "goes on " + when }, Soon: "goes on once that is over",
+	Counting: func(app string, nth, total int) string {
+		return fmt.Sprintf("Counting %s, chat %d of %d", app, nth, total)
+	},
+	Counted:   func(done, total int) string { return fmt.Sprintf("%d of %d chats counted", done, total) },
+	Shown:     many("1 person found so far", "%d people found so far"),
+	Now:       func(name string) string { return "The AI is reading “" + name + "”" },
+	Rest:      many("Read about 1 more", "Read about the other %d"),
+	MoreToday: func(n int) string { return fmt.Sprintf("Read %d more today", n) },
+	MoreSub:   func(n int) string { return fmt.Sprintf("%d more give the AI up to %d,000 characters of chat", n, n*16) },
+	Since: func(day string) string {
+		return "WeChat on this computer goes back to " + day + ". Older chats are on your phone"
+	},
+	SinceIn: func(app, day string) string { return "The oldest message read in " + app + " is of " + day },
+	Fetch:   "Get older chats", Again: "Count again",
+	Steps: []string{
+		"On this computer, open the WeChat that Shikigami uses and sign in. Keep it on the same Wi-Fi as your phone.",
+		"In WeChat on the phone, open Me, Settings, General, then chat migration and backup. Choose to migrate to a computer and pick the chats. The menus may have other names in your version.",
+		"When it is done, come back here and choose “Count again”.",
+		"You do this in WeChat yourself; Shikigami will not do it for you. Whether it works with the separate WeChat that Shikigami uses has not been tried.",
+	},
+	Next: func(when string) string { return "goes on " + when }, Soon: "goes on once that is over",
 	Total: func(when string) string { return "updated " + when },
 	Never: "Never switched on. It starts reading once you do, and goes on where it stopped if you switch it off and on again", Closed: "You switched it off. What was noted is kept, and it goes on where it stopped",
 	Known: func(n int, when string) string {
@@ -147,14 +204,40 @@ var learnJa = Learn{
 		return "前回：" + ago + "。新しい内容はほとんどありません"
 	},
 	Lead: "式神がチャットを読み、誰が誰で、何の担当か、どう呼んでいるかを覚えて、代わりに返信するときに使います。", LeadSub: "記録はこの Mac にだけ残ります。読むときは選んだ AI を使います。",
-	States: map[string]string{"read": "読み取り中", "wait": "待機中", "done": "完了", "off": "停止中"},
+	States: map[string]string{"read": "読み取り中", "count": "集計中", "wait": "待機中", "done": "完了", "off": "停止中"},
 	Begun:  "始めたばかりです。チャットの数を調べています",
 	Chats: func(done, total int) string {
 		return fmt.Sprintf("チャット %d / %d 件を読みました", done, total)
 	},
 	People: func(done, total int) string { return fmt.Sprintf("%d / %d 人分を読みました", done, total) },
 	Left:   hours("残り約 %d 分", "残り約 %d 時間"),
-	Next:   func(when string) string { return when + " に再開" }, Soon: "終わりしだい再開",
+	Counting: func(app string, nth, total int) string {
+		return fmt.Sprintf("%s を集計中。チャット %d / %d 件目", app, nth, total)
+	},
+	Counted: func(done, total int) string {
+		return fmt.Sprintf("チャット %d / %d 件を数えました", done, total)
+	},
+	Shown:     func(n int) string { return fmt.Sprintf("%d 人を表示済み", n) },
+	Now:       func(name string) string { return "AI が「" + name + "」を読んでいます" },
+	Rest:      func(n int) string { return fmt.Sprintf("残り %d 人も読む", n) },
+	MoreToday: func(n int) string { return fmt.Sprintf("今日あと %d 件読む", n) },
+	MoreSub: func(n int) string {
+		return fmt.Sprintf("あと %d 件で、最大 %g 万字のチャットを AI に渡します", n, float64(n)*1.6)
+	},
+	Since: func(day string) string {
+		return "このパソコンの WeChat の記録は " + day + " からです。それより前はスマートフォンにあります"
+	},
+	SinceIn: func(app, day string) string {
+		return app + " で読めた最も古いメッセージは " + day + " です"
+	},
+	Fetch: "前の記録を取り込む", Again: "数え直す",
+	Steps: []string{
+		"このパソコンで、式神が使う WeChat を開いてログインし、スマートフォンと同じ Wi-Fi につなぎます。",
+		"スマートフォンの WeChat で「自分」「設定」「一般」からチャット履歴の移行とバックアップを開き、パソコンへの移行を選んで、チャットを指定します。メニュー名はバージョンによって違うことがあります。",
+		"終わったらここに戻り、「数え直す」を押します。",
+		"WeChat での操作はご自身で行ってください。式神は代行しません。式神専用の WeChat に移行できるかは、まだ試していません。",
+	},
+	Next: func(when string) string { return when + " に再開" }, Soon: "終わりしだい再開",
 	Total: func(when string) string { return when + " に更新" },
 	Never: "まだオンにしていません。オンにすると読み始め、切ってもまた続きから読みます", Closed: "オフにしています。記録は残っていて、オンにすると続きから読みます",
 	Known: func(n int, when string) string {
@@ -182,12 +265,34 @@ var learnEs = Learn{
 		return "Última lectura " + ago + ", casi nada nuevo"
 	},
 	Lead: "Shikigami lee tus chats para recordar quién es quién, qué lleva y cómo le llamas, y lo usa cuando responde por ti.", LeadSub: "Lo anotado se queda en este Mac. Para leer usa la IA que elegiste.",
-	States: map[string]string{"read": "Leyendo", "wait": "En espera", "done": "Al día", "off": "Parado"},
+	States: map[string]string{"read": "Leyendo", "count": "Contando", "wait": "En espera", "done": "Al día", "off": "Parado"},
 	Begun:  "Acaba de empezar y mira cuántos chats hay",
 	Chats:  func(done, total int) string { return fmt.Sprintf("%d de %d chats leídos", done, total) },
 	People: func(done, total int) string { return fmt.Sprintf("Leído sobre %d de %d personas", done, total) },
 	Left:   hours("quedan unos %d min", "quedan unas %d horas"),
-	Next:   func(when string) string { return "sigue: " + when }, Soon: "sigue en cuanto se pueda",
+	Counting: func(app string, nth, total int) string {
+		return fmt.Sprintf("Contando %s, chat %d de %d", app, nth, total)
+	},
+	Counted:   func(done, total int) string { return fmt.Sprintf("%d de %d chats contados", done, total) },
+	Shown:     many("1 persona encontrada", "%d personas encontradas"),
+	Now:       func(name string) string { return "La IA está leyendo «" + name + "»" },
+	Rest:      many("Leer sobre 1 más", "Leer sobre las otras %d"),
+	MoreToday: func(n int) string { return fmt.Sprintf("Leer %d más hoy", n) },
+	MoreSub: func(n int) string {
+		return fmt.Sprintf("Con %d más, la IA recibe hasta %d.000 caracteres de chat", n, n*16)
+	},
+	Since: func(day string) string {
+		return "WeChat en este ordenador empieza el " + day + ". Lo anterior está en el móvil"
+	},
+	SinceIn: func(app, day string) string { return "El mensaje más antiguo leído en " + app + " es del " + day },
+	Fetch:   "Traer lo anterior", Again: "Contar de nuevo",
+	Steps: []string{
+		"En este ordenador, abre el WeChat que usa Shikigami e inicia sesión, en la misma red Wi-Fi que el móvil.",
+		"En WeChat del móvil, entra en Yo, Ajustes, General y luego en migración y copia de chats. Elige migrar a un ordenador y marca los chats. Los menús pueden llamarse de otra forma en tu versión.",
+		"Al terminar, vuelve aquí y pulsa «Contar de nuevo».",
+		"Lo haces tú en WeChat; Shikigami no lo hace por ti. Aún no se ha probado si funciona con el WeChat aparte que usa Shikigami.",
+	},
+	Next: func(when string) string { return "sigue: " + when }, Soon: "sigue en cuanto se pueda",
 	Total: func(when string) string { return "actualizado: " + when },
 	Never: "Aún sin activar. Al activarlo empieza a leer, y si lo apagas y lo enciendes sigue donde estaba", Closed: "Lo apagaste. Lo anotado se conserva y seguirá donde estaba",
 	Known: func(n int, when string) string {

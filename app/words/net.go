@@ -150,7 +150,7 @@ var netZh = Net{
 	Me:     "我",
 	Known:  "只知道名字",
 
-	More:     func(n int) string { return fmt.Sprintf("还有 %d 人，在名单里看", n) },
+	More:     func(n int) string { return fmt.Sprintf("还有 %d 人", n) },
 	None:     "这里还没有人",
 	NoneSub:  "式神读过聊天以后会自己认识人。\n也可以在下面写一句。",
 	Guess:    "推测",
@@ -284,7 +284,7 @@ var netEn = Net{
 	Me:     "Me",
 	Known:  "Only the name is known",
 
-	More:     func(n int) string { return fmt.Sprintf("%d more, see the list", n) },
+	More:     func(n int) string { return fmt.Sprintf("%d more people", n) },
 	None:     "Nobody here yet",
 	NoneSub:  "Shikigami gets to know people as it reads your chats.\nYou can also write a sentence below.",
 	Guess:    "Guessed",
@@ -416,7 +416,7 @@ var netJa = Net{
 	Me:     "自分",
 	Known:  "名前だけわかっています",
 
-	More:     func(n int) string { return fmt.Sprintf("ほかに %d 人。リストで見られます", n) },
+	More:     func(n int) string { return fmt.Sprintf("ほかに %d 人", n) },
 	None:     "まだ誰もいません",
 	NoneSub:  "チャットを読むうちに、式神が人を覚えていきます。\n下の欄に一言書いても記録できます。",
 	Guess:    "推測",
@@ -552,7 +552,7 @@ var netEs = Net{
 	Me:     "Yo",
 	Known:  "Solo se sabe el nombre",
 
-	More:     func(n int) string { return fmt.Sprintf("%d más en la lista", n) },
+	More:     func(n int) string { return fmt.Sprintf("%d personas más", n) },
 	None:     "Aún no hay nadie",
 	NoneSub:  "Shikigami va conociendo a la gente al leer tus chats.\nTambién puedes escribir una frase abajo.",
 	Guess:    "Supuesto",
