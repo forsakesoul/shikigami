@@ -954,6 +954,10 @@ func (x *Island) haltedCard(b desk.Halted, awaits bool) {
 func (x *Island) stuck() bool { return x.busy.Get() || x.m.locked.Get() }
 
 func (x *Island) askCard(a desk.Ask) {
+	if a.Question != "" {
+		x.chooseCard(a)
+		return
+	}
 	t := x.m.T
 	icon, what := icons.SquareTerminal, t.Island.Act
 	if a.To != "" {

@@ -6,7 +6,7 @@ import { dm } from "../../deliver.ts";
 import { tabAnswers } from "./answer-tab.ts";
 import type { Desk } from "./oncall.ts";
 import type { LarkMessage } from "./chat.ts";
-import { option, type Choice } from "../../choices.ts";
+import { choiceWords, option, read as readChoice, type Choice } from "../../choices.ts";
 import { localeOf, promptLocale, type Locale } from "../../i18n.ts";
 import { selfTyped } from "../../idle.ts";
 import { reaches } from "../../sessions/put-state.ts";
@@ -25,6 +25,8 @@ import { inboundWords, letIn } from "./inbound.ts";
 import { workWords } from "./ask-less.ts";
 import { tellLooser } from "./rule-news.ts";
 import { isHere, ruleNow } from "./rule-now.ts";
+import { ahead, bringBack, picked, waitNote, type Wait } from "./wait.ts";
+import { items, put } from "./board.ts";
 export { asleep, tell };
 export type Ask = {
   id: string;
@@ -63,6 +65,8 @@ export type Ask = {
   inbound?: true;
   /** The options that somebody else was given, and the one they named. */
   choice?: Choice; picked?: number;
+  /** What a session waits for (wait.ts). It is answered with a choice or a sentence, and lifts nothing. */
+  wait?: Wait;
   /** The user was told what came of it. */
   back?: true;
   /** What the user wrote instead of a plain yes or no. */
@@ -216,13 +220,14 @@ const calmWords: Record<Locale, { mark: string; more: (n: number) => string }> =
 /** Whose answer is waited for: in a direct round those who were asked so far. */
 export const waitsFor = (to: Asked): string => to.people.filter((p) => to.posts.some((x) => x.to.includes(p.id))).map((p) => p.name).join(", ");
 /** What the user should know about a request besides its text. */
-export const marks = (a: Pick<Ask, "readOnly" | "blocked" | "mandate" | "final" | "left" | "to" | "moved" | "calm" | "checked" | "advise"> & { owner?: string }, l: Locale): string[] => [...(a.checked ? [workWords[l].checked + a.checked] : []), ...(a.advise ? [workWords[l].advise + a.advise] : []), ...(a.to ? [delegateWords[l].waits(waitsFor(a.to), a.to.title)] : []), ...(a.moved ? [a.moved.no ? delegateWords[l].objected(a.moved.yes ?? "", a.moved.no, a.moved.said) : delegateWords[l].moved(a.moved.names)] : []), ...(a.mandate ? [mandateWords[l].terms(a.mandate.hours, [...(a.owner ? [a.owner] : []), ...a.mandate.with])] : []), ...(a.final ? [freeWords[l].final + a.final] : []), ...(a.left ? [freeWords[l].noted] : []), ...(a.readOnly ? [askWords[l].readOnly] : []), ...(a.blocked ? [askWords[l].blocked] : []), ...(a.calm ? [calmWords[l].mark] : [])];
+export const marks = (a: Pick<Ask, "readOnly" | "blocked" | "mandate" | "final" | "left" | "to" | "moved" | "calm" | "checked" | "advise" | "wait" | "choice"> & { owner?: string }, l: Locale): string[] => [...(a.wait && a.choice ? [a.choice.options.map((_, i) => option(a.choice!, i) + (i === a.choice!.best ? choiceWords[l].best : "")).join("\n")] : []), ...(a.wait ? [thenWords[l] + a.wait.next] : []), ...(a.checked ? [workWords[l].checked + a.checked] : []), ...(a.advise ? [workWords[l].advise + a.advise] : []), ...(a.to ? [delegateWords[l].waits(waitsFor(a.to), a.to.title)] : []), ...(a.moved ? [a.moved.no ? delegateWords[l].objected(a.moved.yes ?? "", a.moved.no, a.moved.said) : delegateWords[l].moved(a.moved.names)] : []), ...(a.mandate ? [mandateWords[l].terms(a.mandate.hours, [...(a.owner ? [a.owner] : []), ...a.mandate.with])] : []), ...(a.final ? [freeWords[l].final + a.final] : []), ...(a.left ? [freeWords[l].noted] : []), ...(a.readOnly ? [askWords[l].readOnly] : []), ...(a.blocked ? [askWords[l].blocked] : []), ...(a.calm ? [calmWords[l].mark] : [])];
+const thenWords: Record<Locale, string> = { zh: "答了以后：", en: "Then: ", ja: "返事のあと: ", es: "Después: " };
 /** What comes before a message that waits for a yes. */
 export const toChat = (title: string, l: Locale): string => words[l].message(title);
 const lang = (desk: Desk): Locale => localeOf(desk.get("locale"));
 
 /** `relayed`: another session asks for the owner. Then what the user allowed the owner does not answer it, and it cannot be allowed for good. */
-export type About = { short?: string; calm?: boolean; readOnly?: boolean; final?: string; noWay?: string; blocked?: boolean; relayed?: boolean; follow?: string; reply?: Ask["reply"]; phone?: Ask["phone"]; mandate?: Ask["mandate"]; widen?: Widen; leave?: Plan; inbound?: true; choice?: Choice; checked?: string; advise?: string; run?: Ask["run_for"]; same?: Ask["same"]; /** The work, where the question to them does not name it. */ what?: string };
+export type About = { short?: string; calm?: boolean; readOnly?: boolean; final?: string; noWay?: string; blocked?: boolean; relayed?: boolean; follow?: string; reply?: Ask["reply"]; phone?: Ask["phone"]; mandate?: Ask["mandate"]; widen?: Widen; leave?: Plan; inbound?: true; choice?: Choice; checked?: string; advise?: string; run?: Ask["run_for"]; same?: Ask["same"]; wait?: Wait; /** The work, where the question to them does not name it. */ what?: string };
 /** Only reads, and the user agreed to that beforehand. */
 export const stands = (desk: Desk, owner: string, about: About, at: number): boolean => about.readOnly === true && !about.blocked && ((!about.relayed && reads(desk, owner, at) !== undefined) || isFree(desk, at));
 /** Put a request to the user. The same open request of the same session is not sent twice. */
@@ -230,9 +235,9 @@ export async function ask(desk: Desk, owner: string, text: string, at = Date.now
   const p = about.phone && deviceWords(about.phone, lang(desk)), body = p ? p.text(about.phone!.name, about.phone!.code.slice(0, 3) + " " + about.phone!.code.slice(3)) : text.trim();
   if (body === "" || body.length > (to || about.run || about.follow || about.reply || about.leave ? 4 * MAX_ASK : MAX_ASK)) throw Error("ask <what you want to do, its effect and how to undo it, at most " + MAX_ASK + " characters> [<session>]");
   if (!desk.isSetUp()) throw Error("On-call is not set up: ask the user in this session");
-  const same = all(desk).find((a) => a.state === "open" && a.owner === owner && (a.text === body || a.parts?.some((x) => x.text === body)) && a.follow === about.follow && a.run_for?.hash === about.run?.hash);
+  const same = about.wait ? undefined : all(desk).find((a) => a.state === "open" && a.owner === owner && (a.text === body || a.parts?.some((x) => x.text === body)) && a.follow === about.follow && a.run_for?.hash === about.run?.hash);
   if (same) return same;
-  const a: Ask = { id: randomUUID().slice(0, 8), owner, text: body, at, state: "open", ...(about.short ? { short: about.short } : {}), ...(to ? { message_for: to } : {}), ...(about.follow ? { follow: about.follow } : {}), ...(about.reply ? { reply: about.reply } : {}), ...(about.inbound ? { inbound: true as const } : {}), ...(about.phone ? { phone: about.phone } : {}), ...(about.mandate ? { mandate: about.mandate } : {}), ...(about.final ? { final: about.final } : {}), ...(about.noWay ? { noWay: about.noWay } : {}), ...(about.readOnly ? { readOnly: true } : {}), ...(about.blocked ? { blocked: true } : {}), ...(about.widen ? { widen: about.widen } : {}), ...(about.leave ? { leave: about.leave } : {}), ...(about.checked ? { checked: about.checked } : {}), ...(about.advise ? { advise: about.advise } : {}), ...(about.run ? { run_for: about.run } : {}), ...(about.same ? { same: about.same } : {}) };
+  const a: Ask = { id: randomUUID().slice(0, 8), owner, text: body, at, state: "open", ...(about.short ? { short: about.short } : {}), ...(to ? { message_for: to } : {}), ...(about.follow ? { follow: about.follow } : {}), ...(about.reply ? { reply: about.reply } : {}), ...(about.inbound ? { inbound: true as const } : {}), ...(about.phone ? { phone: about.phone } : {}), ...(about.mandate ? { mandate: about.mandate } : {}), ...(about.final ? { final: about.final } : {}), ...(about.noWay ? { noWay: about.noWay } : {}), ...(about.readOnly ? { readOnly: true } : {}), ...(about.blocked ? { blocked: true } : {}), ...(about.widen ? { widen: about.widen } : {}), ...(about.leave ? { leave: about.leave } : {}), ...(about.checked ? { checked: about.checked } : {}), ...(about.advise ? { advise: about.advise } : {}), ...(about.run ? { run_for: about.run } : {}), ...(about.same ? { same: about.same } : {}), ...(about.wait ? { wait: about.wait, ...(about.choice ? { choice: about.choice } : {}) } : {}) };
   if (about.calm) {
     if (openAsks(desk).filter((x) => x.calm && x.owner === owner).length >= CALM_MAX) throw Error("Not noted: " + CALM_MAX + " questions of this session wait already. Take back what is settled with oncall ask --drop <id>, or put related ones into one");
     save(desk, { ...a, calm: true });
@@ -388,7 +393,7 @@ export function noticeText(a: Ask, name: string, l: Locale): { title: string; te
 }
 /** May the notification itself take a yes? Only if it says all there is, and nothing about it is risky or hard to undo. */
 export function yesAtOnce(a: Ask): boolean {
-  if (a.state !== "open" || a.phone || a.run_for || a.leave || a.inbound || a.mandate || a.final || a.blocked || a.widen || a.calm || a.to || a.left || a.reply || isGrave(a.text) || (a.short !== undefined && isGrave(a.short))) return false;
+  if (a.state !== "open" || a.wait || a.phone || a.run_for || a.leave || a.inbound || a.mandate || a.final || a.blocked || a.widen || a.calm || a.to || a.left || a.reply || isGrave(a.text) || (a.short !== undefined && isGrave(a.short))) return false;
   return (a.short !== undefined && !a.message_for && !a.follow) || a.text.replace(/\s+/g, " ").trim().replace(/[。；;.]$/, "") === noticeText(a, "", "en").text.replace(/[。；;.]$/, "");
 }
 const replyHow: Record<Locale, string> = {
@@ -403,7 +408,7 @@ function alone(a: Ask, l: Locale): string {
   if (a.leave) return [a.text, "", leaveWords[l].how].join("\n");
   if (a.inbound) return ["🙋 " + a.text, "", inboundWords[l].how].join("\n");
   if (a.reply) return ["🙋 " + a.text, "", replyHow[l]].join("\n");
-  return [w ? w.title(a.owner) : deviceWords(a.phone!, l).title, "", a.text, "", ...marks(a, l), w ? w.how : deviceWords(a.phone!, l).how, ...(a.offer ? [askWords[l].always] : []), ...(a.widen ? [delegateWords[l].widen(a.widen)] : [])].join("\n");
+  return [w ? w.title(a.owner) : deviceWords(a.phone!, l).title, "", a.text, "", ...marks(a, l), a.wait && a.choice ? choiceWords[l].one : w ? w.how : deviceWords(a.phone!, l).how, ...(a.offer ? [askWords[l].always] : []), ...(a.widen ? [delegateWords[l].widen(a.widen)] : [])].join("\n");
 }
 
 /** Requests that are listed together: not those with an answer of their own kind. */
@@ -428,7 +433,7 @@ async function sendPool(desk: Desk, at: number): Promise<void> {
 async function sendList(desk: Desk, now: Ask[], at: number, again = false, key?: string): Promise<boolean> {
   const l = lang(desk), one = now.length === 1, calm = openAsks(desk).filter((a) => a.calm).length;
   const text = one ? [alone(now[0]!, l)]
-    : [pool[l].title(now.length), ...now.flatMap((a, i) => ["", "【" + (i + 1) + "】" + a.owner, a.text, ...marks(a, l)]), "", pool[l].how, ...(calm > 0 ? [calmWords[l].more(calm)] : [])];
+    : [pool[l].title(now.length), ...now.flatMap((a, i) => ["", "【" + (i + 1) + "】" + a.owner, a.text, ...marks(a, l)]), "", pool[l].how, ...(now.some((a) => a.wait && a.choice) ? [choiceWords[l].all] : []), ...(calm > 0 ? [calmWords[l].more(calm)] : [])];
   const message = await toSelf(desk, text.join("\n"), key);
   if (message === undefined) return false;
   if (now.some(listed)) desk.set("asked-at", at);
@@ -524,6 +529,13 @@ export function decide(desk: Desk, id: string, state: Exclude<Ask["state"], "ope
     if (by?.who === "delegate" && !(a.to && still(desk, a.to).some((p) => p.id === by.id))) return false;
     if (a.inbound && by !== undefined && by.who !== "user") return false;
     const who: By | undefined = by ?? (a.to && state !== "expired" ? { who: "user", id: desk.me() } : undefined);
+    if (a.wait) {
+      const p = picked(a, state, said), quiet = a.wait.took !== undefined && (state === "expired" || p.picked === a.wait.took.best && (p.words === undefined || p.words === option(a.choice!, p.picked)));
+      save(desk, { ...a, ...p, via, decided: at, ...(state === "expired" ? { lapsed: true as const } : {}), ...(quiet ? { told: true } : {}) });
+      // It waits for the user no longer; the session ticks it off when it is done.
+      if (items(desk).some((x) => x.id === a.wait!.item)) put(desk, a.wait.item, { waits: null }, at);
+      return true;
+    }
     save(desk, { ...a, state, ...(state === "expired" && !a.to && !a.phone ? { lapsed: true as const } : {}), via, words: said, decided: at, ...(who ? { by: who } : {}), ...(lasting ? { always: true } : {}), ...(wide && widenTo(desk, a.widen!, at) ? { wide: true } : {}) });
     if (state === "yes" && a.mandate) grant(desk, a, a.mandate, at);
     if (lasting) desk.set("reads:" + a.owner, { owner: a.owner, by: desk.me(), at, until: at + READS_MS } satisfies Reads);
@@ -616,6 +628,8 @@ export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
   const over = (a: Ask) => (a.phone ? at > a.phone.until : away && !a.leave ? false : at - Math.max(a.at, a.again ?? 0, a.later ?? 0, a.leave ? 0 : ended) > (a.calm ? CALM_MS : OPEN_MS));
   for (const a of open) if (!a.to && over(a)) decide(desk, a.id, "expired", undefined, undefined, at);
   release(desk, at);
+  if (up) await ahead(desk, at).catch(() => {}); // next look
+  if (up) await bringBack(desk, at).catch(() => {});
   if (up) await tellLooser(desk, lang(desk), (rule, chat) => (isHere(rule) ? ruleNow(desk, rule, chat) : undefined)).catch(() => {}); // next look
   if (up) await sendLate(desk, at).catch(() => {}); // next look
   if (up) await sendPool(desk, at).catch(() => {});
@@ -650,7 +664,10 @@ export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
         continue;
       }
       if (reply) {
-        const n = place(reply)!.n, some = n === undefined ? undefined : numbers(reply.content!);
+        const n = place(reply)!.n, of = waiting.filter((x) => x.shown?.some((s) => s.id === place(reply)!.id)).length;
+        const said = a.wait && a.choice && n !== undefined ? readChoice(reply.content!, a.choice, n, Math.max(of, n)) : undefined;
+        if (said && said !== "unclear" && said.kind === "pick") { decide(desk, a.id, "words", "lark", said.text, at); continue; }
+        const some = n === undefined ? undefined : numbers(reply.content!);
         if (some) decide(desk, a.id, some.includes(n!) ? "yes" : "no", "lark", undefined, at);
         else decide(desk, a.id, "words", "lark", (n === undefined ? "" : pool[lang(desk)].part(n)) + reply.content!.trim().slice(0, 1000), at);
         continue;
@@ -680,6 +697,7 @@ export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
     if (a.state === "open") continue;
     if (at - (a.calm ? a.decided ?? a.at : a.at) > KEEP_MS && (a.decided ?? a.at) < from) { desk.db.run("delete from local where k=?", ["ask:" + a.id]); continue; }
     if (a.told || a.follow || a.reply || a.phone || a.inbound || (a.leave && a.owner === SELF) || (a.left && a.state === "expired") || (a.tries ?? 0) >= TRIES || at - (a.tried ?? 0) < AGAIN_MS) continue;
+    if (a.wait) { passedOn(desk, a, at, reaches(await dm(desk.exec, a.owner, waitNote(desk, a, lang(desk))), a.owner)); continue; }
     if (a.calm) { calm.set(a.owner, [...(calm.get(a.owner) ?? []), a]); continue; }
     const out = await dm(desk.exec, a.owner, answerNote(a, lang(desk)));
     if (a.mandate && a.state === "yes" && !a.tries) for (const other of a.mandate.with) await dm(desk.exec, other, answerNote(a, lang(desk)));
@@ -718,7 +736,7 @@ async function endings(desk: Desk, at: number, me: string, own: () => Promise<La
 /** The user's switch: what can be undone is done without asking. What waits for an answer goes back to its session, to be done or asked anew under that rule. */
 export function letGo(desk: Desk, on: boolean, at = Date.now()): void {
   setFree(desk, on, at);
-  if (on) for (const a of openAsks(desk)) if (listed(a) || a.offer || a.widen || a.mandate) decide(desk, a.id, "words", "tab", freeWords[lang(desk)].back, at);
+  if (on) for (const a of openAsks(desk)) if (!a.wait && (listed(a) || a.offer || a.widen || a.mandate)) decide(desk, a.id, "words", "tab", freeWords[lang(desk)].back, at);
 }
 
 /** Why a single request should not go to the user like this. Sessions tend to ask for each step of one job. */

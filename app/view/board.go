@@ -2,6 +2,7 @@ package view
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -82,12 +83,27 @@ const boardRows = 5
 func (m *Model) board() {
 	t, whole := m.T.Board, ui.NewSignal(false)
 	of := func() []desk.Pending { return m.snap.Get().Board }
+	// Nothing is for the user to do about what waits for somebody else.
+	theirs := func(x desk.Pending) bool { return x.Waits != "" && x.Waits != "me" && !x.Answered }
 	shown := func() []desk.Pending {
 		l := of()
 		if whole.Get() {
 			return l
 		}
+		l = slices.DeleteFunc(slices.Clone(l), theirs)
 		return l[:min(boardRows, len(l))]
+	}
+	rest := func() string {
+		n := 0
+		for _, x := range of() {
+			if theirs(x) {
+				n++
+			}
+		}
+		if len(of())-len(shown()) == n {
+			return t.OnOthers(n)
+		}
+		return t.More(len(of()) - len(shown()))
 	}
 	key := func(x desk.Pending) string {
 		return fmt.Sprint(x.ID, x.What, x.Session, x.Waits, x.Since.Unix(), x.Next, x.Answered)
@@ -98,10 +114,10 @@ func (m *Model) board() {
 				between(func() bool { l := shown(); return len(l) == 0 || key(l[0]) == key(x) })
 				m.pending(x)
 			})
-			ui.Show(func() bool { return !whole.Get() && len(of()) > boardRows }, func() {
-				line()
+			ui.Show(func() bool { return len(of()) > len(shown()) }, func() {
+				ui.Show(func() bool { return len(shown()) > 0 }, line)
 				ui.Row().Style(s.Padding(6, 10)).Children(func() {
-					button(func() string { return t.More(len(of()) - boardRows) }, nil, bare, func() { whole.Set(true) })
+					button(rest, nil, bare, func() { whole.Set(true) })
 				})
 			})
 		})
