@@ -92,7 +92,7 @@ var en = Text{
 	Leaves:    leaveEn,
 	Seek:      seekEn,
 	Calendars: calendarsEn,
-	Away:      awayEn, Handover: handoverEn, Decide: decideEn, Waits: waitsEn, Prons: pronEn,
+	Away:      awayEn, Handover: handoverEn, Decide: decideEn, Waits: waitsEn, Talks: talksEn, Prons: pronEn,
 	Heard: heardEn,
 	Calm:  calmEn, WxNews: weChatEn, Folder: folderEn, Island: islandEn,
 	Daily:  dailyEn,

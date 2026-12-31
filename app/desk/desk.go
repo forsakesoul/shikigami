@@ -115,6 +115,60 @@ type Chat struct {
 	Match, Query string
 	// Account is whose chat this is, where the user has two accounts in its app.
 	Account string
+	// By is who answers there: a session by its address, OnCall, or empty for
+	// nobody. Things are the matters in it that single sessions have.
+	By     string
+	Things []Affair
+	// Giving is what became of giving it to another session, nil for nothing.
+	Giving *Giving
+	// Fixed: only one session can have it, the one that follows it.
+	Fixed bool
+}
+
+// OnCall is the service itself, where a chat has no session.
+const OnCall = "oncall"
+
+// Affair is a matter in a chat. Title and Asked are empty on a phone.
+type Affair struct {
+	ID, Session, Title, Asked string
+	// Waits is them or us, or empty.
+	Waits  string
+	Since  time.Time
+	Giving *Giving
+}
+
+// Giving is a chat or a matter on its way to a session: after the one that has
+// it is done with its turn, or opening with a new session. trouble: nothing
+// changed, and Why says what went wrong.
+type Giving struct{ To, State, Why string }
+
+// Hand is a session that runs on this Mac and can have a chat. Asks is what it
+// needs from the user, not on a phone.
+type Hand struct {
+	ID, Name, Project, Asks string
+	State                   Session
+}
+
+// LastWord is the last message of a chat; Last is nil where there is none to show.
+type LastWord struct {
+	App  App
+	ID   string
+	Last *struct {
+		From string
+		Mine bool
+		Text string
+		Type string
+		At   time.Time
+	}
+}
+
+// Gave is what came of giving a chat or a matter to a session. From is who had
+// it, to give it back. Later: it goes there once that one is done, or the new
+// one is open.
+type Gave struct {
+	From  string
+	Later bool
+	Ask   *Question
 }
 
 // Level is how freely a chat is answered.
@@ -443,6 +497,10 @@ type Snapshot struct {
 	// chats or done. Empty for everybody who did not start in this app.
 	First string
 
+	// Crew are the sessions that chats can go to, nil where shikigami is too old
+	// to say.
+	Crew []Hand
+
 	Asks    []Ask
 	Runs    []PluginRun // agreed to in the last day; none on a phone
 	Blocked []Halted
@@ -742,6 +800,13 @@ const (
 	StopAll   Verb = "all-stop"
 	ForgetAll Verb = "all-forget"
 
+	// Text is the address of the session, OnCall, or NewHand.
+	GiveChat  Verb = "mv-host"
+	GiveThing Verb = "mv-thing"
+	// What waits goes on at once, or not at all; Tag is "thing" for a matter.
+	GiveNow Verb = "mv-now"
+	GiveNot Verb = "mv-no"
+
 	Open  Verb = "open"  // goes back to a session: its tab, or a new one
 	Close Verb = "close" // ends a session; it can be opened again
 	Pin   Verb = "pin"
@@ -770,6 +835,9 @@ const (
 	Begin       Verb = "begin"   // installs shikigami where it is missing, and sets on-call up
 	GoToStep    Verb = "first"   // goes to the step of the first use in Text, "" to end it
 )
+
+// NewHand is a session that is still to open.
+const NewHand = "new"
 
 // Action is a verb and what it is about.
 type Action struct {
@@ -830,6 +898,11 @@ type Service interface {
 	Watch(fn func()) (stop func())
 	// Do acts, or returns the question to ask first and changes nothing.
 	Do(ctx context.Context, a Action) (*Question, error)
+	// Give is Do for GiveChat, GiveThing and GiveNow: it says who had it before.
+	Give(ctx context.Context, a Action) (Gave, error)
+	// Said are the last messages of chats, on this Mac only. One that is left out
+	// is still being read.
+	Said(ctx context.Context, of []Chat) ([]LastWord, error)
 	// Confirm is the user's yes to a question. It fails once the question
 	// expired or something else changed meanwhile.
 	Confirm(ctx context.Context, id string) error

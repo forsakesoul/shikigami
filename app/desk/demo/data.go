@@ -98,6 +98,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 			c.Levels = append(c.Levels, desk.Casual)
 		}
 	}
+	manned(&s, now, lang)
 	s.Contacts = []desk.Contact{
 		{ID: "me", Name: n["me"], Me: true, App: desk.Lark},
 		{ID: "p1", Name: n["c1"], App: desk.Lark, Trusted: true, Tags: []desk.Tag{{ID: "t1", Text: tags[1], Sure: true}}},

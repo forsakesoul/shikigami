@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"image"
 	"io"
 	"log"
 	"os"
@@ -25,6 +26,7 @@ import (
 	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/desk/demo"
 	"github.com/leeguooooo/shikigami/app/desk/link"
+	"github.com/leeguooooo/shikigami/app/internal/screen"
 	"github.com/leeguooooo/shikigami/app/keep"
 	_ "github.com/leeguooooo/shikigami/app/locales" // names the bundle, and says mygo's own texts in Spanish
 	"github.com/leeguooooo/shikigami/app/pair"
@@ -96,6 +98,7 @@ func main() {
 		svc = a.link
 	}
 	a.m = view.NewModel(svc, t, mygo.RunOnMain)
+	a.m.AppIcon = func(app string) image.Image { return screen.Icon(app, 64) }
 	if !*made && !quietly {
 		name, _ := os.Hostname()
 		a.host = pair.NewHost(strings.TrimSuffix(name, ".local"), keep.Secret("phones"), link.Open)

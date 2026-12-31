@@ -12,7 +12,10 @@ import (
 	"github.com/leeguooooo/shikigami/app/icons"
 )
 
-const barHeight = 52
+const (
+	barHeight    = 52
+	sidebarWidth = 213 // and the line beside it
+)
 
 // Main is the app's window.
 func (m *Model) Main() {
@@ -62,9 +65,11 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 					m.skeleton()
 				case failed:
 					// Going back to a session needs nobody to be on call.
-					ui.DynamicOn(func() bool { return m.fault.Get() == desk.NotSetUp && m.page.Get() == pageSessions }, func(only bool) {
+					ui.DynamicOn(func() bool {
+						return m.fault.Get() == desk.NotSetUp && m.page.Get() == pageChats && m.spot.Get() != spotAll
+					}, func(only bool) {
 						if only {
-							m.sessions()
+							m.chats()
 							return
 						}
 						ui.Box().Style(s.Height(barHeight), s.NoShrink(true)).DragWindow()
@@ -89,8 +94,6 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 							m.assist()
 						case pageChats:
 							m.chats()
-						case pageSessions:
-							m.sessions()
 						case pageMail:
 							m.mail()
 						case pageDouyin:
@@ -152,7 +155,7 @@ const guide = "https://github.com/leeguooooo/shikigami#readme"
 
 func (m *Model) sidebar(vibrant ui.Reader[bool]) {
 	t := m.T
-	ui.Column().Style(s.Width(212), s.NoShrink(true), s.Dynamic(func() s.Attr {
+	ui.Column().Style(s.Width(sidebarWidth-1), s.NoShrink(true), s.Dynamic(func() s.Attr {
 		if vibrant.Get() {
 			return s.Background(sideColor)
 		}
@@ -173,6 +176,9 @@ func (m *Model) sidebar(vibrant ui.Reader[bool]) {
 						}
 						return false
 					}, parting)
+				}
+				if p.ID == pageSessions { // it is part of the page of chats
+					continue
 				}
 				ui.Show(p.shows, func() {
 					item := ui.SidebarItem(p.ID, p.Icon, p.Label)
@@ -354,6 +360,11 @@ func (m *Model) skeleton() {
 func (m *Model) asking() {
 	ui.DialogFor(m.question, func(q *desk.Question, panel ui.Element) {
 		w := m.T.Ask[q.Action.Do]
+		if gives := q.Action.Do == desk.GiveChat || q.Action.Do == desk.GiveThing; gives && q.Why == "cover" {
+			w = m.T.Ask[desk.Cover]
+		} else if gives {
+			w = m.T.Talks.Life
+		}
 		if w.Title == nil {
 			return
 		}
@@ -393,6 +404,12 @@ func (m *Model) asking() {
 		}
 		ui.Row().Style(s.Gap(8), s.Justify(s.End), s.Margin(12, 0, 0, 0)).Children(func() {
 			no := button(m.T.Cancel, nil, plain, m.dismiss)
+			if q.Why == "life" {
+				button(m.T.Talks.Apart, nil, plain, func() {
+					m.dismiss()
+					m.giving(desk.Action{Do: q.Action.Do, ID: q.Action.ID, App: q.Action.App, Name: q.Action.Name, Text: desk.NewHand}, carried{do: q.Action.Do, id: q.Action.ID, app: q.Action.App, name: q.Action.Name}, desk.NewHand)
+				})
+			}
 			yes := button(w.Yes, nil, primary, func() {
 				if pick == nil {
 					m.confirm(q)

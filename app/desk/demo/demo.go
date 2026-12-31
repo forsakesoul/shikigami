@@ -187,6 +187,7 @@ func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 		return desk.Snapshot{}, desk.NotSetUp
 	}
 	c := d.s
+	c.Crew = d.crew()
 	c.Asks, c.Chats, c.Rules = slices.Clone(c.Asks), slices.Clone(c.Chats), slices.Clone(c.Rules)
 	c.Contacts, c.Waiting = slices.Clone(c.Contacts), slices.Clone(c.Waiting)
 	c.Blocked, c.Board = slices.Clone(c.Blocked), slices.Clone(c.Board)
@@ -398,6 +399,19 @@ func (d *Service) apply(a desk.Action) error {
 		s.Trial = true
 	case desk.GoLive:
 		s.Trial = false
+	case desk.GiveNot:
+		for i := range s.Chats {
+			c := &s.Chats[i]
+			if c.ID == a.ID {
+				c.Giving = nil
+			}
+			c.Things = slices.Clone(c.Things)
+			for j := range c.Things {
+				if c.Things[j].ID == a.ID {
+					c.Things[j].Giving = nil
+				}
+			}
+		}
 	case desk.Cover, desk.Hold:
 		if d.chat(a.ID) == nil {
 			for _, c := range others(cast[d.lang]) {
@@ -409,6 +423,9 @@ func (d *Service) apply(a desk.Action) error {
 		}
 		if a.Do == desk.Hold {
 			return state(desk.Held)
+		}
+		if c := d.chat(a.ID); c != nil && c.By == "" {
+			c.By = desk.OnCall
 		}
 		return state(desk.Covered)
 	case desk.Leave, desk.Admit:

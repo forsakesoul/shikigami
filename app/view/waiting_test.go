@@ -46,7 +46,7 @@ func TestWaiting(t *testing.T) {
 // The AI writes, the user changes it and sends it, and can take it back.
 func TestAnswerAWait(t *testing.T) {
 	b := open(t, demo.Normal, pageChats)
-	b.m.chatTab.Set(0)
+	b.waits()
 	b.settle()
 	w := b.m.T.Waits
 	of := func(id string) desk.Wait {
@@ -93,8 +93,8 @@ func TestAnswerAWait(t *testing.T) {
 // phone only says it.
 func TestGivenTo(t *testing.T) {
 	check := func(b *bench) {
-		b.m.chatTab.Set(0)
 		b.click(b.m.T.Chats)
+		b.waits()
 		w, g := b.m.T.Waits, *b.m.snap.Peek().Waiting[0].Given
 		text := func() string { return strings.Join(b.tt.Texts(), "\n") }
 		if x := text(); !strings.Contains(x, "交给了「"+g.Name+"」"+w.Now["working"]) || !strings.Contains(x, w.Now["closed"]) {
@@ -122,10 +122,10 @@ func TestGivenTo(t *testing.T) {
 // An older service does not know who waits.
 func TestNoWaits(t *testing.T) {
 	b := open(t, demo.Normal, pageChats)
-	b.m.chatTab.Set(0)
+	b.waits()
 	b.alter(func(s *desk.Snapshot) { s.Waiting = nil })
-	b.has(b.m.T.Covered)
-	if b.tt.HasText(b.m.T.Waits.Tab) {
+	b.has(b.m.T.Talks.All)
+	if b.tt.HasExactText(b.m.T.Waits.Tab) {
 		t.Error("offered")
 	}
 }
@@ -179,7 +179,7 @@ func TestWaitingShots(t *testing.T) {
 	for _, page := range []string{pageHome, pageChats} {
 		for _, dark := range []bool{false, true} {
 			b := open(t, demo.Normal, page)
-			b.m.chatTab.Set(0)
+			b.waits()
 			b.tt = ui.NewTester(b.m.Main, 1080, 760)
 			b.tt.SetDark(dark)
 			save(b, "waiting-"+page+map[bool]string{true: "-dark"}[dark])
@@ -189,7 +189,7 @@ func TestWaitingShots(t *testing.T) {
 		var b *bench
 		if wide {
 			b = open(t, demo.Normal, pageChats)
-			b.m.chatTab.Set(0)
+			b.waits()
 			b.tt = ui.NewTester(b.m.Main, 1080, 760)
 		} else {
 			b = phone(t, demo.Normal, pageHome, "zh-Hans", Remote{})

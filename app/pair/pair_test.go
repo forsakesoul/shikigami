@@ -423,6 +423,18 @@ func TestSiftReply(t *testing.T) {
 	if on, _ := sift([]byte(`{"id":1,"do":"act","act":{"do":"pp-mark","id":"c","tag":"chats","text":"off"}}`)); !strings.Contains(string(on), `"tag":"chats","text":"off"`) {
 		t.Errorf("%s", on)
 	}
+	// Which session answers in a chat, or sees to a matter in it.
+	for _, do := range []string{"mv-host", "mv-thing"} {
+		if on, _ := sift([]byte(`{"id":1,"do":"act","act":{"do":"` + do + `","id":"c","app":"wechat","text":"claude-1a2b3c4d","person":"now"}}`)); !strings.Contains(string(on), `"text":"claude-1a2b3c4d"`) || strings.Contains(string(on), "person") {
+			t.Errorf("%s: %s", do, on)
+		}
+	}
+	if on, _ := sift([]byte(`{"id":1,"do":"act","act":{"do":"mv-no","id":"t","app":"lark","tag":"thing"}}`)); !strings.Contains(string(on), `"tag":"thing"`) {
+		t.Errorf("%s", on)
+	}
+	if on, _ := sift([]byte(`{"id":1,"do":"said","chats":[{"app":"lark","id":"c"}]}`)); on != nil {
+		t.Errorf("a phone reads the last messages: %s", on)
+	}
 	on, _ := sift([]byte(`{"id":1,"do":"act","act":{"do":"agree","id":"a1","text":"x"}}`))
 	if strings.Contains(string(on), "text") {
 		t.Errorf("%s", on)

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -87,6 +88,21 @@ func TestPhoneWaiting(t *testing.T) {
 	}
 }
 
+// rest picks a setting of a chat on a phone, below the sessions that it can go to.
+func (b *bench) rest(id, item string) {
+	b.Helper()
+	c := b.m.chatOf(id)
+	b.click(b.m.T.Talks.Who(c.Name, b.m.calls(b.m.byOf(c), c)))
+	b.tt.Advance(time.Second)
+	b.click(b.m.T.More + " " + c.Name)
+	if err := b.tt.ChooseMenuItem(item); err != nil {
+		b.Fatal(err)
+	}
+	b.settle()
+	b.tt.Advance(time.Second)
+	b.settle()
+}
+
 func TestPhoneSwitches(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("no phone has its fonts, which move what is tapped here")
@@ -103,7 +119,7 @@ func TestPhoneSwitches(t *testing.T) {
 	}
 	b.click("对话")
 	b.click("全部")
-	b.click("接管 林知夏")
+	b.rest("c1", b.m.T.Cover)
 	if b.state("c1") != desk.Held {
 		t.Fatal(b.state("c1"))
 	}
