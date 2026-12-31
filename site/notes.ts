@@ -4,6 +4,11 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "The settings, sorted and searchable": { zh: "设置分了类，能搜了", ja: "設定を整理し、検索できるように", es: "Los ajustes, ordenados y con búsqueda", ko: "설정을 정리하고 검색을 넣었습니다" },
+  "Answer a session without going to its tab": { zh: "不用切标签，直接回会话", ja: "タブへ行かずにセッションへ返事", es: "Responde a una sesión sin ir a su pestaña", ko: "탭으로 가지 않고 세션에 답하기" },
+  "It keeps going when nobody is there": { zh: "人走开了，它照样往下做", ja: "だれもいなくても続きます", es: "Sigue aunque no haya nadie", ko: "아무도 없어도 계속합니다" },
+  "A second AI when the allowance is used up": { zh: "额度用完，换另一家 AI 接着回", ja: "利用枠を使い切ったら、2 つ目の AI が返信", es: "Una segunda IA cuando se agota el cupo", ko: "사용량이 떨어지면 두 번째 AI가 답합니다" },
+  "Smaller changes in 0.101": { zh: "0.101 的其他变化", ja: "0.101 のそのほかの変更", es: "Otros cambios de la 0.101", ko: "0.101의 그 밖의 변경" },
   "Memory is a map": { zh: "记忆变成一张图", ja: "記憶が 1 枚の図になりました", es: "La memoria es un mapa", ko: "기억이 한 장의 지도가 되었습니다" },
   "Shikigami gets to know the people in your chats within a day": { zh: "聊天里的人，一天左右就能认完", ja: "チャットの相手を 1 日ほどで覚えます", es: "Conoce a la gente de tus chats en un día", ko: "채팅 속 사람들을 하루 만에 익힙니다" },
   "Somebody you chose can say go by themselves": { zh: "你指定的人说一句「可以」，事情就能接着做", ja: "任せた人の「いいよ」で進みます", es: "Quien tú elijas puede dar el visto bueno", ko: "맡긴 사람이 먼저 '해도 된다'고 하면 진행합니다" },
@@ -109,6 +114,21 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "The settings, sorted and searchable": {
+    ko: "설정 맨 위에 검색이 있고, 그 아래 여섯 줄로 나뉩니다. 줄마다 지금 상태가 나오고, 로그인이 만료된 것처럼 처리할 일도 거기에 적힙니다. 설정이 하는 일은 그대로입니다.",
+  },
+  "Answer a session without going to its tab": {
+    ko: "세션이 나를 기다리며 멈추면 개요나 휴대폰에서 바로 답할 수 있습니다. 선택지가 있으면 누르고, 없으면 한 문장을 씁니다. 권한 확인은 지금처럼 탭에서 답해야 합니다. 실제 휴대폰에서는 아직 시험하지 않았습니다.",
+  },
+  "It keeps going when nobody is there": {
+    ko: "전원에 연결된 동안 Mac이 잠들지 않게 할 수 있습니다. 한 번 묻고, 동의해야 켜집니다. 메시지를 읽지 못한 시간이 있으면 언제부터 언제까지였고 누가 연락했는지 알려 줍니다. 답장이 갔는지 확실하지 않으면 대화에서 먼저 찾고, 두 번 보내지 않습니다. WeChat 창이 앞에 있어도 답장이 나갑니다. Lark 로그인이 만료되면 다른 채팅 앱으로 알려 줍니다. 대역으로 시험했습니다.",
+  },
+  "A second AI when the allowance is used up": {
+    ko: "설정의 AI와 답장에서 두 번째 AI를 고를 수 있습니다. 첫 번째 AI의 사용량이 떨어지면 대신 답장을 쓰고, 회복되면 돌아옵니다. 대화 내용이 그 AI에도 전달되므로 고르기 전까지는 꺼져 있습니다. 대화마다 뺄 수 있습니다.",
+  },
+  "Smaller changes in 0.101": {
+    ko: "사용량이 떨어져 빠진 일일 보고는 회복된 뒤 씁니다. 오프라인이나 일시 정지 중에 못 읽은 예전 대화는 나중에 읽습니다. 직접 고치고 싶은 이슈에는 `/take`라고 댓글을 달면 맡겨 둡니다.",
+  },
   "Memory is a map": {
     ko: "기억을 열면 가운데에 한 가지가 있습니다. 일, 사람, 단어, 세션, 메모, 날짜 중 하나입니다. 둘레에는 그것과 이어진 것이, 더 바깥에는 거기서 떠오르는 것이 흐리게 놓입니다. 가리키면 왜 이어졌는지 나오고, 누르면 가운데로 옵니다. Esc로 한 걸음 돌아갑니다. 목록도 그대로 있습니다. 휴대폰에는 지도가 없습니다.",
   },

@@ -1,5 +1,21 @@
 # Shikigami for Mac
 
+## 0.45.0
+
+- **The settings are sorted in six groups:** General, Connections, AI and replies, Trust and rules, Devices and backup, About and help. Each line says how it stands, and what needs you, such as a sign-in that ran out, a permission that is missing or an update that failed, is said there. The search above finds a setting in any of the four languages, says where it is and leads straight to it. Every other page that sent you to the settings now does so, too. A phone and another Mac have the same groups with what is there. No setting changed what it does (#747).
+- **Support Shikigami,** a line under About and help, has the codes for WeChat Pay and Alipay and the link to GitHub Sponsors. Every feature stays free, nothing asks for it, and nobody counts who opens it. The phone apps do not have it.
+- **Answer a session that stopped for you** on the Overview, on the Mac or on the phone: press one of the choices it gave, or write a sentence. It goes on without you being at its tab. The session is told that the answer was passed on and not typed there, so it lifts no permission check; those are still answered in the tab. The phone lists these sessions now, too (#762).
+- **The Mac can stay awake for you.** With **Keep the Mac awake while plugged in** under Settings, General it no longer falls asleep by itself while chats are covered. The screen still turns off, and closing the lid still puts it to sleep. It is off until you say so; the Overview asks once (#762).
+- **After a time in which nothing was read,** because the Mac slept, was offline or a chat app was shut for ten minutes or more, one notification says from when to when, and who wrote to you. Nothing comes when nobody did (#762).
+- **A second AI for replies.** Choose one under Settings, AI and replies, and it writes the replies while the allowance of the first is used up. Off until you choose; single chats can be kept out (#762).
+- **Not certain whether a reply went out?** On-call looks for it in the chat for two minutes before it asks you, and goes on by itself when it turns up later or you have answered there yourself.
+- **Requests you never answered** are listed in the daily report of the day they lapsed, instead of vanishing. A report missed because the AI's allowance was used up is written once it is back.
+- **WeChat window left in front?** When nobody is at the Mac, on-call brings the Finder forward so that replies go out, instead of giving up after 30 minutes.
+- **When Lark is signed out,** what went wrong is told in your own chat in another app you use, instead of waiting on the Mac. When the phone cannot reach the Mac, it also says that the Mac may have restarted with nobody signed in.
+- **On-call moves to the background only while you are at the Mac,** the first time and after it got stuck, so that a question from macOS does not wait for hours.
+- **Learning from older chats** no longer leaves out what could not be read while the Mac was offline or the learning was paused.
+- Needs shikigami 0.101.0.
+
 ## 0.44.0
 
 - **Memory is a map now.** One matter, person, word, session, note or date is in the middle, around it what belongs to it, and further out, fainter, what that brings to mind. Point at one and its line says why it is linked and since when; press it and it goes to the middle. The way you took stands above, and Esc or ⌘[ goes one step back. Mention something in the field at the top and press Return to begin there. The list is one press away, and the app remembers which of the two you use (#758).
