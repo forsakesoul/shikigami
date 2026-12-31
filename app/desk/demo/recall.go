@@ -24,6 +24,15 @@ var recalls = map[string]recalled{
 	"es":      {"Compañera de la universidad, ahora lleva el backend de tu equipo. Últimamente, la API de conciliación y una tienda de cerámica en Chiang Mai", "La que cenó a mi lado la última vez", [5]string{"Su prima abrió una tienda de cerámica en Chiang Mai y te mandó una taza azul", "En la excursión se te cayó la botella y bebiste de la suya", "Su gato naranja se comió una esquina del acta", "Dijo «los viernes no se publica, solo té»", "Ayudó a subir el sofá en tu mudanza"}, [3]string{"La tienda de mi prima en Chiang Mai ya abrió, te mandé una taza azul", "Llegó, la uso todos los días", "Tu botella sigue ahí abajo"}, "Excursiones"},
 }
 
+// selves is what two of them said about themselves: a birthday, how to write to
+// them and in which words, and where they work now and did before.
+var selves = map[string][5]string{
+	"zh-Hans": {"我生日快到了，到时候一起吃饭", "打字，别发语音", "以后有事打字吧，语音我经常听不了", "青瓷设计", "云杉科技"},
+	"en":      {"My birthday is coming up, let's have dinner", "Write, no voice messages", "Please write, I often can't listen to voice messages", "Celadon Design", "Spruce Tech"},
+	"ja":      {"もうすぐ誕生日だから、一緒にご飯行こう", "文字で。ボイスメッセージは避ける", "用事は文字でお願い。音声は聞けないことが多くて", "青磁デザイン", "スプルーステック"},
+	"es":      {"Se acerca mi cumpleaños, vamos a cenar", "Por escrito, sin audios", "Mejor por escrito, muchas veces no puedo oír audios", "Celadón Diseño", "Abeto Tech"},
+}
+
 // recall gives two people what they are remembered by.
 func recall(x *desk.Net, now time.Time, lang string) {
 	r := recalls[lang]
@@ -46,8 +55,17 @@ func recall(x *desk.Net, now time.Time, lang string) {
 				{ID: "n2", What: "email", Text: "zhixia@example.com", By: "maybe", App: "lark", At: ago(30)},
 				{ID: "n3", What: "phone", Text: "139 0000 5678", Sure: true, By: "own", App: "wechat", At: ago(400), Old: true},
 			}
+			o := selves[lang]
+			k.Own = []desk.Number{
+				{ID: "o1", What: "birthday", Text: now.AddDate(0, 0, 1).Format("01-02"), Sure: true, By: "read", App: "wechat", At: ago(50), Quote: []desk.Quoted{{Text: o[0]}}},
+				{ID: "o2", What: "habit", Text: o[1], Sure: true, By: "read", App: "lark", At: ago(14), Quote: []desk.Quoted{{Text: o[2]}}},
+			}
 		case "wechat:p6":
 			k.Moments = []desk.Impression{{ID: "m9", Text: r.things[4], At: ago(5), By: "read", Sure: true, App: "wechat"}}
+			k.Own = []desk.Number{
+				{ID: "o3", What: "company", Text: selves[lang][3], Sure: true, By: "read", App: "wechat", At: ago(5)},
+				{ID: "o4", What: "company", Text: selves[lang][4], Sure: true, By: "read", App: "wechat", At: ago(500), Old: true},
+			}
 		}
 	}
 }
@@ -57,11 +75,20 @@ func recall(x *desk.Net, now time.Time, lang string) {
 func remember(x *desk.Net, a desk.Action, now time.Time) (bool, error) {
 	for i := range x.People {
 		k := &x.People[i]
-		k.Moments, k.Contacts = slices.Clone(k.Moments), slices.Clone(k.Contacts)
+		k.Moments, k.Contacts, k.Own = slices.Clone(k.Moments), slices.Clone(k.Contacts), slices.Clone(k.Own)
 		mine := slices.ContainsFunc(k.Sides, func(y desk.Side) bool { return y.Key == a.ID })
 		m := slices.IndexFunc(k.Moments, func(y desk.Impression) bool { return y.ID == a.ID })
 		c := slices.IndexFunc(k.Contacts, func(y desk.Number) bool { return y.ID == a.ID })
+		o := slices.IndexFunc(k.Own, func(y desk.Number) bool { return y.ID == a.ID })
 		switch {
+		case (a.Tag == "birthday" || a.Tag == "company" || a.Tag == "habit") && mine:
+			k.Own = append(k.Own, desk.Number{ID: "own" + a.Text, What: a.Tag, Text: a.Text, Sure: true, By: "said", App: k.Sides[0].App, At: now})
+		case a.Tag == "own" && o >= 0:
+			if a.Text == "" {
+				k.Own = slices.Delete(k.Own, o, o+1)
+			} else {
+				k.Own[o].Text, k.Own[o].Sure, k.Own[o].By = a.Text, true, "said"
+			}
 		case a.Tag == "recall" && mine:
 			k.Moments = slices.Insert(k.Moments, 0, desk.Impression{ID: "own" + a.Text, Text: a.Text, At: now, By: "said", Sure: true, App: k.Sides[0].App})
 		case a.Tag == "gist" && mine:
@@ -90,7 +117,7 @@ func remember(x *desk.Net, a desk.Action, now time.Time) (bool, error) {
 		}
 		return true, nil
 	}
-	if slices.Contains([]string{"recall", "gist", "phone", "email", "moment", "moment-first", "contact"}, a.Tag) {
+	if slices.Contains([]string{"recall", "gist", "phone", "email", "moment", "moment-first", "contact", "own", "birthday", "company", "habit"}, a.Tag) {
 		return true, errGone
 	}
 	return false, nil

@@ -8,6 +8,7 @@
 - Thank you to whoever reported both, with the causes already found in the code.
 - **Impressions bring a person back to mind.** The card begins with who it is in a sentence or two, and below stand concrete things out of your chats, such as "You dropped your bottle on the hike". Click one for the words it rests on. Add your own, change, delete or undo. Searching People for one of them finds the person.
 - **Phone numbers and mail addresses** that somebody gave you in a chat are on their card, with Copy. A session gets one only when you typed the request in Claude Code yourself.
+- **Birthday, company and how somebody wants to be written to,** as they said it themselves in a chat. Birthdays also stand in Dates. "Write, no voice messages" is shown to sessions before they write to that person, with the day it was said, and you can change or delete it. Every one of them can be filled in by hand.
 - **The card is shorter.** What you look for most stands at the top, and the rest is folded.
 - **Names of groups in the graph** no longer cover a picture or a name.
 

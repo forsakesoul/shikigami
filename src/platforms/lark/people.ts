@@ -161,7 +161,7 @@ export function notMet(desk: Store, who: string, chat: string): void {
 }
 /** Somebody out of a group is not to be noted, also not when that group is read again. */
 export function unmeet(desk: Store, who: string): void {
-  desk.db.run("delete from local where substr(k,1,length(?1))=?1 or substr(k,1,length(?3))=?3 or k in (?2,?4,?5) or (k glob 'impress:*' and json_extract(v,'$.key')=?6)", ["apart:" + who + "|", "pron:" + who, "contact:" + who + "|", "gist:" + who, "impress-gone:" + who, who]);
+  desk.db.run("delete from local where substr(k,1,length(?1))=?1 or substr(k,1,length(?3))=?3 or substr(k,1,length(?7))=?7 or k in (?2,?4,?5) or (k glob 'impress:*' and json_extract(v,'$.key')=?6)", ["apart:" + who + "|", "pron:" + who, "contact:" + who + "|", "gist:" + who, "impress-gone:" + who, who, "own:" + who + "|"]);
   desk.set("met:" + who, { who, name: "", chats: [], direct: false, last: 0, no: true } satisfies Met);
 }
 export const metIn = (db: Database): Met[] => (db.query("select v from local where k glob 'met:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Met).filter((m) => !m.no);

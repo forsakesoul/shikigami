@@ -13,6 +13,7 @@ import { mergeNotes, MOMENTS_FORM, momentsPart, takeMoments, type Shown } from "
 import { nickname } from "./names.ts";
 import { draftState } from "./oncall-policy.ts";
 import type { Desk } from "./oncall.ts";
+import { takeOwn } from "./own.ts";
 import { apart, metIn, setApart, type ApartWhat } from "./people.ts";
 import { PARTED, RELATION, relationIn } from "./relation.ts";
 import { dayOf } from "./talk.ts";
@@ -66,7 +67,7 @@ export function studyGroup(main: Desk, reader: Pick<FriendReader, "owner" | "our
 
 const close: Record<Locale, (names: string) => string> = { zh: (n) => "和" + n + "很熟", en: (n) => "Close to " + n, ja: (n) => n + "と親しい", es: (n) => "Se lleva bien con " + n };
 function apply(main: Desk, run: Run, reply: string, now: number): void {
-  const got = JSON.parse(reply.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "")) as { about?: unknown; moments?: unknown }, near = new Map<string, Set<string>>(), here = new Set(metIn(main.db).map((m) => m.who)), done = new Set<string>();
+  const got = JSON.parse(reply.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "")) as { about?: unknown; moments?: unknown; own?: unknown }, near = new Map<string, Set<string>>(), here = new Set(metIn(main.db).map((m) => m.who)), done = new Set<string>();
   const put = (p: Who, what: ApartWhat, value: string) => { if (here.has(p.who)) try { setApart(main, p.who, p.name, what, value, now, "read"); } catch { /* too long, or nothing to note */ } };
   for (const x of (Array.isArray(got.about) ? got.about : []) as { who?: unknown; what?: unknown; value?: unknown; proof?: unknown; kind?: unknown; signs?: unknown }[]) {
     const who = String(x?.who), p = Object.hasOwn(run.people, who) ? run.people[who]! : undefined, value = typeof x?.value === "string" ? x.value : "";
@@ -82,7 +83,11 @@ function apply(main: Desk, run: Run, reply: string, now: number): void {
     else if (x.what === "tone") { if ((TONES as readonly string[]).includes(value) && days("me") >= DAYS && proof.filter((n) => run.by[n - 1] === "me").length >= OWN) put(p, "tone", value); }
     else if (x.what === "close" && value !== who && Object.hasOwn(run.people, value) && days(who) >= DAYS && days(value) >= DAYS) for (const [a, b] of [[who, value], [value, who]] as const) near.set(a, (near.get(a) ?? new Set()).add(run.people[b]!.name));
   }
-  if (run.said) for (const [alias, p] of Object.entries(run.people)) if (here.has(p.who)) takeMoments(main, { key: p.who, name: p.name }, (Array.isArray(got.moments) ? got.moments : []).filter((x) => (x as { who?: unknown } | null)?.who === alias), undefined, run.said, { name: metIn(main.db).find((m) => m.who === p.who)?.groups?.[run.chat] ?? "", group: true }, now);
+  if (run.said) for (const [alias, p] of Object.entries(run.people)) if (here.has(p.who)) {
+    const theirs = (list: unknown) => (Array.isArray(list) ? list : []).filter((x) => (x as { who?: unknown } | null)?.who === alias), room = { name: metIn(main.db).find((m) => m.who === p.who)?.groups?.[run.chat] ?? "", group: true as const };
+    takeMoments(main, { key: p.who, name: p.name }, theirs(got.moments), undefined, run.said, room, now);
+    takeOwn(main, { key: p.who, name: p.name }, theirs(got.own), run.said, room);
+  }
   // What was learned from a direct chat with them says more than this.
   const lang = localeOf(main.get("locale")), [before, after] = close[lang]("|").split("|") as [string, string], notes = apart(main.db);
   for (const [a, names] of near) {
