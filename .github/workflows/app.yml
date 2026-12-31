@@ -89,6 +89,8 @@ jobs:
           sh island/build.sh simulator
           go tool mygo build -platform ios/simulator
           wait "$desktop"
+          # Without the command line, whose size ci.yml looks at. LESSONS.md: raise it only on purpose.
+          cat ../build/darwin-amd64/*.dmg | wc -c | awk '{ mb = $1 / 1048576; printf "%.1f MB for the app, at most 16\n", mb; exit (mb > 16) }'
           wait "$tests"
   app:
     needs: [reuse, vet, native]
