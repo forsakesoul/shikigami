@@ -1,8 +1,6 @@
 package view
 
 import (
-	"strings"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -70,9 +68,14 @@ func (m *Model) mail() {
 			ui.Text(t.MailSub).Style(small, s.Padding(0, 4))
 		})
 		ui.Show(func() bool { r := m.round(); return m.hasRound() && r.Joins && (len(r.Boxes) > 0 || !bare()) }, func() {
-			ui.Row().Style(s.Gap(10), s.Padding(0, 4), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-				ui.Text(func() string { return strings.Join(m.round().Boxes, "  ") }).Style(small, s.Grow(1), s.MinWidth(0))
-				button(t.Round.Connect, nil, plain, m.joinMail).Disabled(m.locked)
+			ui.Column().Style(s.Gap(6), s.Padding(0, 4), s.NoShrink(true)).Children(func() {
+				ui.For(func() []string { return m.round().Boxes }, func(x string) string { return x }, func(x string) {
+					ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+						ui.Text(x).Style(small, oneLine, s.Grow(1), s.MinWidth(0))
+						button(t.Apps.Steps.Cut+"…", nil, plain, func() { m.Do(desk.Action{Do: desk.MailCut, ID: x, Name: x}) }).Label(t.Apps.Steps.Cut + " " + x).Disabled(m.locked)
+					})
+				})
+				ui.Row().Style(s.Justify(s.End)).Children(func() { button(t.Round.Connect, nil, plain, m.joinMail).Disabled(m.locked) })
 			})
 		})
 	})

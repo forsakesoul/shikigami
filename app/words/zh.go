@@ -296,6 +296,7 @@ var zh = Text{
 			return "从现在起，飞书里所有私聊和群的新消息都会用你的账号自动回复。"
 		}, Yes: "接管"},
 		desk.GoLive:        {Title: fixed("开始正式代答？"), Body: body("从现在起，新消息会用你的账号自动回复。"), Yes: "正式代答"},
+		desk.MailCut:       {Title: named("断开 %s？"), Body: body("只从 mail-use 里拿掉。"), Yes: "断开", Danger: true},
 		desk.Unwatch:       {Title: named("不再为「%s」等这封邮件？"), Body: body("来了回信也不会叫醒它。要接着等，得让会话重新盯。邮件本身不动。"), Yes: "不等了"},
 		desk.Leave:         {Title: named("不再跟进「%s」？"), Body: body("你仍在群里，会话也不会关。"), Yes: "不再跟进", Danger: true},
 		desk.Trust:         {Title: named("信任「%s」？"), Body: body("对方托的事，AI 可以直接替你答应、直接做。" + stillAsks), Yes: "信任"},
@@ -334,6 +335,7 @@ var zh = Text{
 		desk.HandSend: fixed("交接单发出去了"), desk.HandMake: fixed("在重新写了"),
 		desk.SetAway: fixed("休假设好了"), desk.EndAbsence: fixed("记下了，已经回来了"), desk.EndAway: fixed("假期结束了"), desk.Unsettle: fixed("已改成不同意，会告诉会话"), desk.SeenAway: fixed("收起了"),
 		desk.Appoint: fixed("设好了"), desk.Unappoint: fixed("撤掉了"),
+		desk.MailCut: fixed("邮箱断开了"),
 		desk.Unwatch: fixed("不等这封邮件了"), desk.ToolFix: fixed("正在带你弄，看一下刚打开的窗口"), desk.MailStart: fixed("开始查新邮件了"),
 		desk.BrowserConnect: fixed("看一下刚打开的 Chrome 窗口，连上以后点刷新"), desk.AccountOff: named("不再接管「%s」"), desk.AccountRemove: named("已移除「%s」"),
 		desk.Reopen: named("「%s」的会话已重新打开"), desk.LearnAll: fixed("开始读了"), desk.StopAll: fixed("已停止"), desk.LearnAgain: fixed("开始重新数了"), desk.LearnMore: fixed("今天接着读"), desk.ForgetAll: fixed("已清掉"), desk.Forget: fixed("已全部忘掉"), desk.OpenCopy: fixed("已恢复，现在全部暂停"), desk.SaveCopy: fixed("备份已存好"), desk.GoBack: fixed("已恢复，现在全部暂停"), desk.SameThing: fixed(memoryZh.SameDone), desk.OtherThing: fixed(memoryZh.OtherDone), desk.SplitThing: fixed(memoryZh.SplitDone), desk.ForgetThing: fixed("已忘掉"), desk.NameThing: fixed("已改名"), desk.Untie: fixed("已断开"),

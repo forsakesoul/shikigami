@@ -299,6 +299,7 @@ var en = Text{
 			return "From now on, new messages in every Lark direct chat and group are answered automatically from your account."
 		}, Yes: "Cover"},
 		desk.GoLive:        {Title: fixed("Answer for real?"), Body: body("From now on, new messages are answered automatically from your account."), Yes: "Answer for real"},
+		desk.MailCut:       {Title: named("Disconnect %s?"), Body: body("It is only taken out of mail-use."), Yes: "Disconnect", Danger: true},
 		desk.Unwatch:       {Title: named("Stop waiting for this mail for “%s”?"), Body: body("An answer no longer wakes the session. To wait again, the session has to watch it anew. The mail itself is not touched."), Yes: "Stop waiting"},
 		desk.Leave:         {Title: named("Stop following “%s”?"), Body: body("You stay in the group, and the session stays open."), Yes: "Stop following", Danger: true},
 		desk.Trust:         {Title: named("Trust “%s”?"), Body: body("The AI may agree to what they ask and do it without asking you." + stillAsksEn), Yes: "Trust"},
@@ -337,6 +338,7 @@ var en = Text{
 		desk.HandSend: fixed("The handover note is sent"), desk.HandMake: fixed("It is being written again"),
 		desk.SetAway: fixed("Your leave is set"), desk.EndAbsence: fixed("Noted, they are back"), desk.EndAway: fixed("Your leave is over"), desk.Unsettle: fixed("Changed to no. The session is told"), desk.SeenAway: fixed("Put away"),
 		desk.Appoint: fixed("Set"), desk.Unappoint: fixed("Ended"),
+		desk.MailCut: fixed("The mailbox is disconnected"),
 		desk.Unwatch: fixed("No longer waiting for that mail"), desk.ToolFix: fixed("Look at the window that just opened, it takes you through it"), desk.MailStart: fixed("Looking for new mail"),
 		desk.BrowserConnect: fixed("Look at the Chrome window that just opened, then refresh"), desk.AccountOff: named("“%s” is no longer covered"), desk.AccountRemove: named("Removed “%s”"),
 		desk.Reopen: named("Reopened the session of “%s”"), desk.LearnAll: fixed("Reading has begun"), desk.StopAll: fixed("Stopped"), desk.LearnAgain: fixed("Counting again"), desk.LearnMore: fixed("Reading on today"), desk.ForgetAll: fixed("Forgotten"), desk.Forget: fixed("Everything is forgotten"), desk.OpenCopy: fixed("Went back. Everything is paused"), desk.SaveCopy: fixed("The copy is saved"), desk.GoBack: fixed("Went back. Everything is paused"), desk.SameThing: fixed(memoryEn.SameDone), desk.OtherThing: fixed(memoryEn.OtherDone), desk.SplitThing: fixed(memoryEn.SplitDone), desk.ForgetThing: fixed("Forgotten"), desk.NameThing: fixed("Renamed"), desk.Untie: fixed("Unlinked"),
