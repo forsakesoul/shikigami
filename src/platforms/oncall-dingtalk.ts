@@ -12,7 +12,7 @@ import { deepFind, dwsPath, dwsRunner, dwsSync, listOf, parseDws } from "./dingt
 import { listenDingtalk } from "./dingtalk/events.ts";
 import { toMessage } from "./dingtalk/normalize.ts";
 import { downloadMedia, mediaIdOf, sweepMedia } from "./dingtalk/media.ts";
-import { PICTURES_MAX } from "./pictures.ts";
+import { PICTURE_PAGE_MS, PICTURES_MAX } from "./pictures.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { block, Unseen, type Block } from "./lark/free.ts";
 import { NotSent, Several } from "./lark/oncall-api.ts";
@@ -98,6 +98,8 @@ export class DingtalkApi extends TalkApi {
   }
 
   protected size = PAGE;
+  /** Pictures that did not come, and when: not asked for again at every read. */
+  private uncame = new Map<string, number>();
   protected async load(chat: string, peer?: string): Promise<LarkMessage[]> {
     if (!DINGTALK_CHAT_RE.test(chat)) throw Error("Invalid DingTalk chat");
     await this.who();
@@ -110,14 +112,18 @@ export class DingtalkApi extends TalkApi {
     // Old pages, ten at most: their pictures are not fetched; a draft is written about what is new.
     return this.turned(listOf(await this.call("chat", "+chat-messages", "--group", chat, "--start", clock(from), "--end", clock(to + 999), "--limit", String(PAGE), "--page-all", "--page-limit", "10", "--no-reactions"), ["messages", "items", "list"]), chat, peer);
   }
-  /** A picture that made it to disk becomes a text message that carries the path in its own field; the prompt gets the picture as an image. One that did not come stays a name. The newest few alone, so that a page does not take long. */
+  /** A picture that made it to disk becomes a text message that carries the path in its own field; the prompt gets the picture as an image. One that did not come stays a name. The newest few alone, and all of them together take at most half a minute; one that did not come is not asked for again at once. */
   private async withPictures(rows: LarkMessage[], chat: string): Promise<LarkMessage[]> {
-    const out: LarkMessage[] = [];
+    const out: LarkMessage[] = [], until = Date.now() + PICTURE_PAGE_MS;
     let left = PICTURES_MAX;
     for (const m of rows) {
-      const id = m.msg_type === "image" && m.sender?.id !== this.owner && left > 0 ? mediaIdOf(m.content) : undefined;
+      // One that did not come lately is not asked for again at every read.
+      const failedLately = m.message_id !== undefined && (this.uncame.get(m.message_id) ?? 0) > Date.now() - 10 * 60_000;
+      const id = m.msg_type === "image" && m.sender?.id !== this.owner && left > 0 && !failedLately ? mediaIdOf(m.content) : undefined;
       if (id !== undefined) left--;
-      const got = id !== undefined && m.message_id ? await downloadMedia(this.run, this.owner, chat, m.message_id, id) : null;
+      const got = id === undefined || !m.message_id || Date.now() > until ? null
+        : await Promise.race([downloadMedia(this.run, this.owner, chat, m.message_id, id), Bun.sleep(Math.max(0, until - Date.now())).then(() => null)]);
+      if (got === null && id !== undefined && m.message_id) this.uncame.set(m.message_id, Date.now());
       out.push(got !== null ? { ...m, msg_type: "text", content: "[图片]", picture: got } : m);
     }
     return out;

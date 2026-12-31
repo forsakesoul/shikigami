@@ -63,6 +63,8 @@ export function sweepMedia(env: NodeJS.ProcessEnv = process.env, maxAgeMs = 7 * 
   const d = mediaDir(env);
   let files: string[];
   try { files = readdirSync(d); } catch { return; }
+  // What a download left half-written goes once it is a day old: dws may still be writing a fresh one.
+  for (const f of files.filter((f) => f.endsWith(".part"))) { const p = join(d, f); try { if (now - statSync(p).mtimeMs > maxAgeMs) unlinkSync(p); } catch { /* next sweep */ } }
   const named = files.filter((f) => !f.endsWith(".part")).map((f) => {
     const p = join(d, f);
     try { const s = statSync(p); return { p, at: s.mtimeMs, size: s.size }; } catch { return null; }

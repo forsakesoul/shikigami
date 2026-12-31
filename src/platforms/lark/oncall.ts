@@ -96,7 +96,7 @@ import { release } from "./handoff.ts";
 import type { Paused } from "./oncall-controls.ts";
 import { carryOver, openNote, shutIn, shutNote, shutOf } from "../shut.ts";
 import { endWhole, handed, UNREAD_MS } from "./absent-holder.ts";
-import type { ChatPlatform } from "../types.ts";
+import { PICTURE_SEEN, type ChatPlatform } from "../types.ts";
 import { canWait, deaf, handedTo, hangs, holder, noteSender, updateState, readState, type Tell, type WakeState } from "../../wake.ts";
 import { change, giveBack, givenBack, givenIn } from "../../host.ts";
 import { ONCALL, thingSent, thingsIn, type Thing } from "../../things.ts";
@@ -108,7 +108,7 @@ import { readSent } from "./sent-log.ts";
 import { lately } from "../../lately.ts";
 import { idsOf, tidyTraces, trace, tracesTable } from "../trace.ts";
 import { adopt, unnamed } from "./moved.ts";
-import { picturesIn, PICTURE_SEEN } from "../pictures.ts";
+import { picturesIn } from "../pictures.ts";
 
 type State = {
   cursor?: string;

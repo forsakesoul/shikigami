@@ -612,3 +612,24 @@ test("old pages fetch no pictures", async () => {
   expect(page.some((x) => x.picture !== undefined)).toBeFalse();
   expect(calls.filter((c) => c.slice(0, 3).join(" ") === "chat message download-media")).toEqual([]);
 });
+
+test("a picture that does not come is not asked for again at every read", async () => {
+  const home = process.env.SHIKIGAMI_HOME;
+  process.env.SHIKIGAMI_HOME = tempDir("ding-home-");
+  // A dws that answers the download with nothing on disk.
+  const born = rows, good = run;
+  const bad: typeof run = async (args) => { calls.push([...args]); return args.slice(0, 3).join(" ") === "chat message download-media" ? ok({ success: true, output: "/nowhere" }) : good(args); };
+  const api = new DingtalkApi(bad, () => ok({ success: true, profiles: [{ corpId: CORP, userId: ME, isCurrent: true }] }));
+  api.owner = CORP + ":" + ME;
+  try {
+    const id = add("[图片消息](mediaId=$nope) 注意", LIN, { messageType: "image" });
+    const target = { chat: CHAT, scope: "person" as const, peer: LIN, name: "Lin", since: 0 };
+    const first = await api.read(target, true);
+    expect(first.messages.find((x) => x.message_id === id)!.picture).toBeUndefined();
+    const second = await api.read(target, true);
+    expect(second.messages.find((x) => x.message_id === id)!.picture).toBeUndefined();
+    expect(calls.filter((c) => c.slice(0, 3).join(" ") === "chat message download-media")).toHaveLength(1);
+  } finally {
+    if (home === undefined) delete process.env.SHIKIGAMI_HOME; else process.env.SHIKIGAMI_HOME = home;
+  }
+});
