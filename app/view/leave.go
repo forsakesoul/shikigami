@@ -479,5 +479,8 @@ func (m *Model) LeaveItem() (label string, do func()) {
 	if x.Away != nil && x.Away.On {
 		return t.On(x.Away.Days), func() { m.Go(pageDates) }
 	}
+	if !m.fits(pageDates) {
+		return "", nil
+	}
 	return t.Menu, func() { m.Go(pageDates) }
 }

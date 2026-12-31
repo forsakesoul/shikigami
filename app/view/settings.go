@@ -78,7 +78,7 @@ func (m *Model) allSettings() {
 		if m.host == nil {
 			m.lookSection()
 		}
-		m.appSection()
+		m.connections()
 		m.receiveSection()
 		if m.host == nil {
 			m.deviceSection()
@@ -87,37 +87,20 @@ func (m *Model) allSettings() {
 		if m.host == nil {
 			m.permitSection()
 		}
-		section(t.TrustSection, func() {
-			ui.Show(func() bool { return at().Free != nil }, func() {
-				setting(t.FreeHand, func() string {
-					if f := at().Free; f != nil && f.On {
-						return t.FreeDone(f.Done)
-					}
-					return t.FreeSub
-				}, func() {
-					m.toggle(t.FreeHand, func() bool { f := at().Free; return f != nil && f.On }, m.pair(desk.Free, desk.Unfree, desk.Lark))
-				})
-				line()
-			})
-			ui.Show(func() bool { return !m.noLark() }, func() {
-				setting(t.TrustAll, t.TrustAllSub, func() {
-					m.toggle(t.TrustAll, func() bool { return at().TrustAll }, m.pair(desk.TrustAll, desk.DistrustAll, desk.Lark))
-				})
-				line()
-			})
-			m.exceptions()
-			m.trustedList()
+		ui.Show(func() bool { return at().Free != nil || m.fits(partTrust) }, func() {
+			m.trustSection()
 		})
 		m.allowed()
-		ui.Show(func() bool { return at().Marks != nil }, m.markSection)
-		m.delegateSection()
+		m.where(partMarks, func() { ui.Show(func() bool { return at().Marks != nil }, m.markSection) })
+		m.where(partDelegates, m.delegateSection)
 		section(t.LearnSection, func() {
 			m.aiSetting()
-			m.folderSetting()
-			m.voiceSetting()
-			m.learnSetting()
+			m.where(partFolder, m.folderSetting)
+			m.where(partVoice, m.voiceSetting)
+			m.where(partLearn, m.learnSetting)
+			ui.Show(func() bool { return !m.fits(partLearn) && at().Learning.Known == 0 }, seamless)
 			ui.Show(func() bool { return at().Learning.Known > 0 }, func() {
-				line()
+				ui.Show(func() bool { return m.fits(partLearn) }, line)
 				setting(t.ForgetAll, t.ForgetSub, func() {
 					button(t.Forget, nil, danger, func() { m.Do(desk.Action{Do: desk.Forget}) }).Disabled(m.locked)
 				})
@@ -134,6 +117,32 @@ func (m *Model) allSettings() {
 		if m.Demo {
 			ui.Text(t.Demo).Style(small, s.TextAlign(s.Center))
 		}
+	})
+}
+
+// trustSection is what goes ahead without asking.
+func (m *Model) trustSection() {
+	t, at := m.T, m.snap.Get
+	section(t.TrustSection, func() {
+		ui.Show(func() bool { return at().Free != nil }, func() {
+			setting(t.FreeHand, func() string {
+				if f := at().Free; f != nil && f.On {
+					return t.FreeDone(f.Done)
+				}
+				return t.FreeSub
+			}, func() {
+				m.toggle(t.FreeHand, func() bool { f := at().Free; return f != nil && f.On }, m.pair(desk.Free, desk.Unfree, desk.Lark))
+			})
+			m.where(partTrust, line)
+		})
+		m.where(partAll, func() {
+			setting(t.TrustAll, t.TrustAllSub, func() {
+				m.toggle(t.TrustAll, func() bool { return at().TrustAll }, m.pair(desk.TrustAll, desk.DistrustAll, desk.Lark))
+			})
+			line()
+			m.exceptions()
+		})
+		m.where(partTrust, m.trustedList)
 	})
 }
 

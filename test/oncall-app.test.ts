@@ -1008,6 +1008,23 @@ test("what is allowed, the plugins and who is left out are listed on the Mac and
   expect(desk.trusted()).toEqual({}); // covered as a colleague, not named
 });
 
+test("the page of a connection is put aside from the Mac only", async () => {
+  s = new AppSession(desk, deps);
+  expect((s.state() as any).aside).toBeUndefined();
+  expect(await act("cn-aside", { id: "mail", text: "on" })).toMatchObject({ error: "unknown" });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  expect((s.state() as any).aside).toEqual([]);
+  expect(await act("cn-aside", { id: "lark", text: "on" })).toMatchObject({ error: "unknown" });
+  await act("cn-aside", { id: "mail", text: "on" });
+  await act("cn-aside", { id: "mail", text: "on" });
+  await act("cn-aside", { id: "wecom", text: "on" });
+  expect((s.state() as any).aside).toEqual(["mail", "wecom"]);
+  await act("cn-aside", { id: "mail", text: "off" });
+  expect((s.state() as any).aside).toEqual(["wecom"]);
+  may = false;
+  expect(await act("cn-aside", { id: "wecom", text: "off" })).toMatchObject({ error: "readonly" });
+});
+
 test("what reads the chats for sessions is set from the Mac only", async () => {
   const did: unknown[][] = [];
   s = new AppSession(desk, { ...deps, receiving: { view: (apps) => ({ apps }), act: (...x) => { did.push(x); return x[1] !== "none"; }, changed: () => {} } });

@@ -70,12 +70,11 @@ func (m *Model) receiveSection() {
 		}
 		return desk.Posts{}
 	}
-	ui.Show(func() bool { return m.receive().X != nil }, func() {
+	// Until it is set up it is among the connections.
+	ui.Show(func() bool { return x().Browser != "" }, func() {
 		section("X", func() {
 			setting(t.XTitle, about("x", func() string {
 				switch p := x(); {
-				case p.Browser == "":
-					return t.XNew
 				case !p.On:
 					return t.XOff
 				case p.Stopped != "":
@@ -104,7 +103,7 @@ func (m *Model) hookSection() {
 	t := m.T.Receive
 	hooks := func() []desk.Hook { return m.receive().Hooks }
 	name := map[string]string{"claude": "Claude Code", "codex": "Codex"}
-	ui.Show(func() bool { return len(hooks()) > 0 && !m.noLark() }, func() {
+	ui.Show(func() bool { return len(hooks()) > 0 && m.fits(partHooks) }, func() {
 		section(t.Hooks, func() {
 			ui.Row().Style(row).Children(func() { ui.Text(t.HooksSub).Style(small) })
 			ui.For(hooks, func(h desk.Hook) string { return h.Host }, func(h desk.Hook) {

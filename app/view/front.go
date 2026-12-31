@@ -25,12 +25,6 @@ func (m *Model) fronted() desk.Front {
 	return desk.Front{}
 }
 
-// showsFront: a bot is connected, or the user went to the page.
-func (m *Model) showsFront() bool {
-	x := m.snap.Get().Front
-	return x != nil && (x.Connected || m.page.Get() == pageFront)
-}
-
 func frontOver(i desk.FrontItem) bool { return i.State == "sent" || i.State == "back" }
 
 // frontRow stands below Telegram among the chat apps: the user's own account
@@ -77,6 +71,7 @@ func (m *Model) frontRow() {
 				return t.RowOn
 			}).Style(small)
 		})
+		m.asideButton(byFront, t.Name)
 		ui.DynamicOn(func() bool { return m.fronted().Connected }, func(on bool) {
 			if !on {
 				button(t.Connect, nil, primary, func() { m.connect(desk.FrontBot) }).Label(t.Connect + " " + t.Bot).Disabled(m.locked)

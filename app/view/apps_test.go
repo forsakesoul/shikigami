@@ -58,7 +58,10 @@ func TestNoLark(t *testing.T) {
 	b.settle()
 	b.has(w.Apps.Who)
 	b.click(w.Apps.GoConnect)
-	b.has(w.Apps.Title, w.Apps.LarkOff, w.Apps.LearnOnly)
+	b.has(w.Apps.Title, w.Apps.LarkOff)
+	if b.tt.HasText(w.Apps.LearnOnly) || b.tt.HasExactText(w.KeepLearning) {
+		t.Error("a setting for what is not connected")
+	}
 	b.click(w.Apps.Connect + " " + w.Net.Apps["lark"])
 	b.has(w.TrustAll)
 	b.m.Go(pageHome)
@@ -77,7 +80,7 @@ func TestAppSection(t *testing.T) {
 	}
 	b.alter(func(s *desk.Snapshot) { s.Apps = nil })
 	b.settle()
-	if b.tt.HasText(w.Apps.Title) {
+	if b.tt.HasText(w.Apps.DingTalkOff) {
 		t.Error("shows apps that it knows nothing of")
 	}
 	b.has(w.TrustAll, w.DelegateSection, w.Notify.Lark)

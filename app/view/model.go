@@ -218,6 +218,11 @@ type Model struct {
 	// Demo: the data is made up.
 	Demo bool
 
+	// Bonds is what was connected when that was last sure, and KeepBonds keeps
+	// it for the next start.
+	Bonds     map[string]bool
+	KeepBonds func(map[string]bool)
+
 	// Phones may connect to this Mac; nil where none can.
 	Phones  Phones
 	phones  *ui.Signal[pair.Status]
@@ -325,7 +330,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {},
 		MacShown: ui.NewSignal(false), MacAccess: ui.NewSignal(""), KeepMac: func(bool) {}, AskMac: func() {}, AllowNotices: func() {},
 		Permits: ui.NewSignalFunc(map[string]string(nil), nil), LookPermits: func() {}, Allow: func(string) {},
-		Appearance: ui.NewSignal(0), say: func(ui.Toast) {},
+		Appearance: ui.NewSignal(0), KeepBonds: func(map[string]bool) {}, say: func(ui.Toast) {},
 		fars: map[string]*far{}, others: ui.NewSignalFunc([]pair.Other(nil), nil), showing: ui.NewSignal(""), meeting: ui.NewSignal(meeting{}), renaming: ui.NewSignal(renamed{}), letting: ui.NewSignal(pair.Phone{}), relief: ui.NewSignal[*change](nil), changing: ui.NewSignal(""),
 		phones: ui.NewSignalFunc(pair.Status{}, nil), linking: ui.NewSignal(false), opening: ui.NewSignal(false), invited: ui.NewSignal(""),
 		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), asked: ui.NewSignal(false), leaving: ui.NewSignal[*planned](nil), memo: ui.NewSignalFunc(memoed{}, func(a, b memoed) bool { return reflect.DeepEqual(a, b) }), memoAsk: ui.NewSignal(""), datesOpen: ui.NewSignal(false), absent: ui.NewSignal[*absent](nil), tuning: ui.NewSignal[*desk.Chat](nil), Stats: ui.NewSignal(desk.Stats{}), Problems: ui.NewSignalFunc(desk.Problems{}, nil), reporting: ui.NewSignal(false), lastCheck: ui.NewSignalFunc(desk.Checkup{}, nil), Browse: browse, letter: ui.NewSignal(false),

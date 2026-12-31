@@ -236,6 +236,8 @@ func (m *Model) status() {
 					return "paused"
 				case m.standby() && len(m.root().others.Get()) > 0: // another Mac may be the one
 					return ""
+				case !m.linked(anything):
+					return ""
 				}
 				return "on"
 			}, func(is string) {

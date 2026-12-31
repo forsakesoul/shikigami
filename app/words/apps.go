@@ -6,7 +6,8 @@ import (
 	"github.com/leeguooooo/shikigami/app/desk"
 )
 
-// Apps is about the chat apps: which are connected, and what needs Lark.
+// Apps is about the chat apps: which are connected, and what needs Lark. Title
+// is that of all connections.
 type Apps struct {
 	Title, On, OnAll                       string
 	OnN                                    func(chats int) string
@@ -40,7 +41,7 @@ var appsZh = Apps{
 	WhatsAppOff: "没有连接。用手机扫码连接，私聊和群都能接管，先只写草稿，不发出去。WhatsApp 不允许非官方客户端，账号有可能被限制", WhatsAppOn: "群逐个选",
 	SlackOff: "没有连接。能接管私聊和频道里 @ 你的，先只写草稿，不发出去", SlackOn: "频道在「管理」里设置", Manage: "管理", Steps: stepsZh,
 	TelegramOff: "没有连接。用你自己的账号扫码连接，能接管私聊和群里提到你的，先只写草稿，不发出去。Telegram 的条款限制 AI，账号有被限制的风险", TelegramOn: "私聊可以全部接管，群逐个选",
-	Title: "聊天软件", On: "已连接，还没有接管对话", OnAll: "已连接，全部接管",
+	Title: "连接", On: "已连接，还没有接管对话", OnAll: "已连接，全部接管",
 	OnN:       func(n int) string { return fmt.Sprintf("已连接，接管了 %d 个对话", n) },
 	SignedOut: "登录过期了，新消息暂时没有人回", LarkOff: "没有连接。连上以后，人不在 Mac 旁边时也能在飞书收到提醒",
 	WeChatOff:  "没有连接。要另装一个专用微信，不碰你平时用的那个，还要申请激活码。微信把自动回复和多开列为外挂，账号可能被处置，重要的号别用",
@@ -57,7 +58,7 @@ var appsEn = Apps{
 	WhatsAppOff: "Not connected. Scan a code with your phone. It covers direct chats and groups, and at first replies are only drafted, not sent. WhatsApp does not allow unofficial programs, so the account may be restricted", WhatsAppOn: "Groups one by one",
 	SlackOff: "Not connected. It covers direct chats and mentions in channels, and at first replies are only drafted, not sent", SlackOn: "Channels are set under Manage", Manage: "Manage", Steps: stepsEn,
 	TelegramOff: "Not connected. You scan a code to connect your own account. It covers direct chats and mentions in groups, and at first replies are only drafted, not sent. Telegram's terms limit AI, and it may restrict your account", TelegramOn: "All direct chats, and groups one by one",
-	Title: "Chat apps", On: "Connected, no chats covered yet", OnAll: "Connected, everything is covered",
+	Title: "Connections", On: "Connected, no chats covered yet", OnAll: "Connected, everything is covered",
 	OnN:       func(n int) string { return "Connected, " + several(n, "chat") + " covered" },
 	SignedOut: "Signed out, so nobody answers new messages for now", LarkOff: "Not connected. With Lark, reminders reach you away from this Mac too",
 	WeChatOff:  "Not connected. It needs a second WeChat, which leaves your everyday one alone, and an activation code. WeChat counts automatic replies and a second WeChat as banned tools and may penalise the account. Do not use one that matters to you",
@@ -74,7 +75,7 @@ var appsJa = Apps{
 	WhatsAppOff: "未接続です。スマホでコードをスキャンして接続します。個人チャットとグループに対応し、最初は下書きだけで送信しません。WhatsApp は非公式のプログラムを認めておらず、アカウントが制限されることがあります", WhatsAppOn: "グループは 1 つずつ選びます",
 	SlackOff: "未接続です。個人チャットと、チャンネルでのメンションに対応します。最初は下書きだけで、送信しません", SlackOn: "チャンネルは「設定」から追加できます", Manage: "設定", Steps: stepsJa,
 	TelegramOff: "未接続です。コードを読み取って自分のアカウントを接続します。個人チャットと、グループでのメンションに対応します。最初は下書きだけで、送信しません。Telegram の規約は AI を制限しており、アカウントが制限されるおそれがあります", TelegramOn: "個人チャットは全部、グループは 1 つずつ選べます",
-	Title: "チャットアプリ", On: "接続済み。対応中のチャットはまだありません", OnAll: "接続済み。すべてに対応中",
+	Title: "接続", On: "接続済み。対応中のチャットはまだありません", OnAll: "接続済み。すべてに対応中",
 	OnN:       func(n int) string { return fmt.Sprintf("接続済み。%d 件のチャットに対応中", n) },
 	SignedOut: "ログインが切れています。新着には返信していません", LarkOff: "未接続です。接続すると、Mac を離れていても Lark に通知が届きます",
 	WeChatOff:  "未接続です。専用の WeChat を別に入れ、有効化コードを申請します。普段の WeChat には触れません。WeChat は自動返信と複数起動を不正ツールとしており、アカウントが処分されるおそれがあります。大切なアカウントでは使わないでください",
@@ -91,7 +92,7 @@ var appsEs = Apps{
 	WhatsAppOff: "Sin conectar. Se conecta escaneando un código con el teléfono. Cubre chats directos y grupos, y al principio solo escribe borradores, no los envía. WhatsApp no permite programas no oficiales y puede restringir la cuenta", WhatsAppOn: "Los grupos, uno a uno",
 	SlackOff: "Sin conectar. Cubre chats directos y menciones en canales, y al principio solo escribe borradores, no los envía", SlackOn: "Los canales se ajustan en Gestionar", Manage: "Gestionar", Steps: stepsEs,
 	TelegramOff: "Sin conectar. Conectas tu propia cuenta escaneando un código. Cubre chats directos y menciones en grupos, y al principio solo escribe borradores, no los envía. Las condiciones de Telegram limitan la IA y podría restringir tu cuenta", TelegramOn: "Todos los chats directos, y los grupos uno a uno",
-	Title: "Apps de chat", On: "Conectado, aún sin chats cubiertos", OnAll: "Conectado, todo cubierto",
+	Title: "Conexiones", On: "Conectado, aún sin chats cubiertos", OnAll: "Conectado, todo cubierto",
 	OnN:       func(n int) string { return "Conectado, " + several(n, "chat") + " en total" },
 	SignedOut: "Sesión cerrada: por ahora nadie responde los mensajes nuevos", LarkOff: "Sin conectar. Con Lark, los avisos te llegan también lejos del Mac",
 	WeChatOff:  "Sin conectar. Necesita un segundo WeChat, que no toca el tuyo de siempre, y un código de activación. WeChat considera herramientas prohibidas las respuestas automáticas y un segundo WeChat, y puede sancionar la cuenta. No uses una que te importe",

@@ -560,6 +560,11 @@ func (d *Service) apply(a desk.Action) error {
 		if len(d.s.Allowed) == n {
 			return errGone
 		}
+	case desk.PutAside:
+		d.s.Aside = slices.DeleteFunc(slices.Clone(d.s.Aside), func(x string) bool { return x == a.ID })
+		if a.Text == "on" {
+			d.s.Aside = append(d.s.Aside, a.ID)
+		}
 	case desk.ReceiveAuto, desk.ReceiveHook, desk.ReceiveX:
 		return received(d.s.Receive, a)
 	case desk.DropPlugin:

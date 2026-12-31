@@ -24,12 +24,6 @@ func (m *Model) relay() desk.Relay {
 	return desk.Relay{}
 }
 
-// showsRelay: it is on, or the user went to the page.
-func (m *Model) showsRelay() bool {
-	x := m.snap.Get().WeCom
-	return x != nil && (x.On || m.page.Get() == pageWeCom)
-}
-
 func (m *Model) wecomName() string { return m.T.WeCom.Name + m.T.Apps.Beta }
 
 // wecomRow stands among the chat apps, where it is turned on.
@@ -59,6 +53,7 @@ func (m *Model) wecomRow() {
 				return t.RowOn
 			}).Style(small)
 		})
+		m.asideButton(byWeCom, t.Name)
 		button(t.See, nil, plain, func() { m.Go(pageWeCom) }).Label(t.See + " " + t.Name)
 	})
 }
