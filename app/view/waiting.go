@@ -2,6 +2,7 @@ package view
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -40,6 +41,12 @@ func waitKey(w desk.Wait) string {
 	}
 	if a := w.Answer; a != nil {
 		k += a.ID + a.State + a.Trouble
+		if a.Alike {
+			k += "alike"
+		}
+	}
+	if g := w.Greeting; g != nil {
+		k += "greeting" + strconv.FormatBool(g.Mass) + strconv.FormatBool(g.Unnamed)
 	}
 	return k
 }
@@ -60,7 +67,8 @@ func (m *Model) waitLine() {
 // those whose question has options to pick.
 func (m *Model) whoWaits() {
 	m.decideFor()
-	m.waitList(func() []desk.Wait { return m.snap.Get().Waiting }, false)
+	m.greetings()
+	m.waitList(func() []desk.Wait { return greeted(m.snap.Get().Waiting, false) }, false)
 	ui.Show(func() bool { x := m.snap.Get(); return len(x.Decide)+len(x.Waiting) == 0 }, func() {
 		nothing(icons.MessagesSquare, m.T.Waits.None, m.T.Waits.NoneSub, nil)
 	})
@@ -132,7 +140,7 @@ func (m *Model) waitRow(w desk.Wait, old bool) {
 	}
 	buttons := func() {
 		if open && w.Answer == nil && !w.Shut {
-			button(t.Write, nil, plain, m.about(c, desk.WriteFor)).Label(t.Write + " " + w.Name).Disabled(m.locked)
+			button(t.Write, nil, plain, m.draftFor(w)).Label(t.Write + " " + w.Name).Disabled(m.locked)
 		}
 		if open && (w.Answer == nil || w.Answer.State == "draft") {
 			skip := func(word string) {
@@ -166,6 +174,9 @@ func (m *Model) waitRow(w desk.Wait, old bool) {
 				}
 			}
 			ui.Text(said).Style(normal, s.MaxLines(3)).Selectable()
+			if note := m.greetNote(w); note != "" {
+				ui.Text(note).Style(small)
+			}
 			if open && w.Given != nil {
 				m.givenTo(*w.Given)
 			}
@@ -231,6 +242,12 @@ func (m *Model) answering(w desk.Wait, a desk.Answer) {
 				button(t.Undo, nil, plain, func() { do(desk.UndoIt, "") }).Label(t.Undo + " " + w.Name).Disabled(m.locked)
 				ui.Text(t.Soon).Style(small, s.MinWidth(0))
 			})
+		case "queued":
+			ui.Text(a.Text).Style(normal).Selectable()
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				button(t.Undo, nil, plain, func() { do(desk.UndoIt, "") }).Label(t.Undo + " " + w.Name).Disabled(m.locked)
+				ui.Text(m.T.Greet.Queued).Style(small, s.MinWidth(0))
+			})
 		case "out":
 			ui.Text(a.Text).Style(normal).Selectable()
 			ui.Text(t.Going).Style(small)
@@ -256,7 +273,13 @@ func (m *Model) answering(w desk.Wait, a desk.Answer) {
 			ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
 				send := w.Moment == nil || w.Moment.Send && !unsure
 				if send {
-					button(t.Send, icons.Send, primary, func() { do(desk.SendIt, ui.Untrack(written)) }).Label(t.Send + " " + w.Name).
+					button(t.Send, icons.Send, primary, func() {
+						if text := ui.Untrack(written); w.Greeting != nil {
+							m.Do(desk.Action{Do: desk.GreetSend, Text: desk.GreetList([]desk.Greet{{ID: w.ID, App: w.App, Text: text}})})
+						} else {
+							do(desk.SendIt, text)
+						}
+					}).Label(t.Send + " " + w.Name).
 						Disabled(func() bool { return m.locked.Get() || written() == "" })
 				}
 				if w.Moment != nil {
@@ -271,7 +294,7 @@ func (m *Model) answering(w desk.Wait, a desk.Answer) {
 					}).Label(t.Copy + " " + w.Name).Disabled(func() bool { return written() == "" })
 				}
 				if !unsure { // it may be there already: no second one
-					button(t.Again, nil, bare, func() { do(desk.WriteFor, "") }).Label(t.Again + " " + w.Name).Disabled(m.locked)
+					button(t.Again, nil, bare, m.draftFor(w)).Label(t.Again + " " + w.Name).Disabled(m.locked)
 				}
 			})
 		}

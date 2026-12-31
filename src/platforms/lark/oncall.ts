@@ -61,6 +61,7 @@ import { commitmentHits } from "./commitment.ts";
 import { leaveView, welcome } from "./leave-back.ts";
 import { askingView, noteAsking } from "./asked-of-me.ts";
 import type { Comment } from "../moments.ts";
+import { calledBy, greetingRules } from "../greetings.ts";
 import { hear, heardIn } from "../waiting.ts";
 import { endOwn, isBack, ownRound, ownSaid, plan as planOf, words as ownWords } from "./own-leave.ts";
 import { stalls } from "./holding.ts";
@@ -1189,10 +1190,10 @@ export class Desk {
     return this.app === "dingtalk" ? picturesIn(messages).flatMap((p) => ["--picture", p]) : [];
   }
   /** Begins a draft that the user asked for and reads before it goes out. Undefined: they have answered meanwhile. Without a run no AI began, and they can still write themselves. */
-  async beginDraft(t: Target): Promise<{ run?: string; upTo: string } | undefined> {
+  async beginDraft(t: Target, greet?: { avoid?: string } | false): Promise<{ run?: string; upTo: string } | undefined> {
     const p = this.plan(), { messages, theirs } = await this.waitsIn(p, t), run = randomUUID();
     if (theirs.length === 0) return undefined;
-    const upTo = messages[0]!.message_id!, prompt = await this.askedFor(t, theirs, await this.earlier(p, t, theirs));
+    const upTo = messages[0]!.message_id!, prompt = (greet ? greetingRules(calledBy((this as { main?: Desk }).main ?? this)(this.app, t.peer), greet.avoid) : "") + await this.askedFor(t, theirs, await this.earlier(p, t, theirs));
     try { return this.agent("spawn", process.cwd(), ...this.pictureArgs(theirs), "--host", "codex", "--via", "headless", "--for", "reply", "--run-id", run, "--", prompt).id === run ? { run, upTo } : { upTo }; } catch { return { upTo }; }
   }
   /** The same for a comment on a post of the user in WeChat Moments. Friends of both can read the answer, so nothing that is noted about anybody goes with it. */

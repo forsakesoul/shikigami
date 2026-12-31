@@ -95,7 +95,7 @@ If that address does not answer, the same script is on GitHub: `curl -fsSL https
 
 <table>
   <tr>
-    <td colspan="2"><strong>People</strong><br>Who is who and who does what, for better replies<br><br><img src="site/assets/people.en.webp" width="100%" alt="People page: a graph of relations and the details of one person"></td>
+    <td colspan="2"><strong>People</strong><br>Who is who, what they are to you and what you call them: replies go by it<br><br><img src="site/assets/people.en.webp" width="100%" alt="People page: a graph of relations and the details of one person"></td>
   </tr>
   <tr>
     <td width="50%" valign="top"><strong>Matters in hand</strong><br>What waits for you and what is in work<br><br><img src="site/assets/board.en.webp" width="100%" alt="Overview with three matters and how far each one is"></td>
