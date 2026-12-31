@@ -146,6 +146,35 @@ func TestFresh(t *testing.T) {
 	}
 }
 
+// What was closed stays closed when the app looks for a new version, by itself
+// or as asked, and also once that one is no longer there (#649).
+func TestClosedStaysClosed(t *testing.T) {
+	b := open(t, demo.Normal, pageHome)
+	w := b.m.T.Update
+	b.m.Updater = &fakeUpdater{}
+	w.News["9.9.9"] = "chats: One"
+	defer delete(w.News, "9.9.9")
+	for title, u := range map[string]Updates{w.Fresh: {Auto: true, Fresh: "9.9.9", Lines: "0"}, w.Undone: {Auto: true, Undone: "9.9.9"}} {
+		b.m.Updates.Set(u)
+		b.settle()
+		b.has(title)
+		b.click(w.Close)
+		for at, change := range []func(*Updates){
+			func(u *Updates) { u.Found = "9.9.10" },
+			func(u *Updates) { u.Found = "9.9.11" },
+			func(u *Updates) { u.Found = "" },
+			func(u *Updates) { u.Busy, u.Asked, u.Hushed = true, true, "" }, // as Update in renew.go
+			func(u *Updates) { u.Busy = false },
+		} {
+			b.m.Updates.Update(func(u Updates) Updates { change(&u); return u })
+			b.settle()
+			if b.tt.HasText(title) {
+				t.Errorf("%q is back after step %d", title, at)
+			}
+		}
+	}
+}
+
 // Homebrew is offered only where it is, and not while it takes over.
 func TestBrew(t *testing.T) {
 	for _, tag := range words.Tags {
