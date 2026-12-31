@@ -562,6 +562,7 @@ shikigami oncall board done 0b1e
 ```
 
 - **You fill in nothing.** Sessions write it. What Shikigami sees itself is there on its own and goes away on its own: a message nobody answered, a request that waits for you, a session that was stopped.
+- **A question that nobody answered** stands there with its words. In a direct chat of Lark it stays for a week, in the other apps and in groups for as long as a session waits for the answer, which is a day unless it said more. After four hours the session is told once, when it next runs a command of its own accord. Nobody is woken for it, and nothing is sent to anybody. Whether to ask again is up to you: "ask Nora again tomorrow at nine" notes a [follow-up](#follow-ups-ask-somebody-later).
 - What a session wrote, the session ticks off; you can too, with ✓ in the app. One that waits for a person, with `--chat`, says when they have answered there, as long as a session waits for an answer in that chat.
 - It stays on this Mac, and what looks like a key is taken out before it is stored. It holds 200 items at most.
 

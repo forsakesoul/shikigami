@@ -975,15 +975,15 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
     const before = state.watches.length;
     const ended = state.watches.filter((w) => w.expires <= now());
     state.watches = state.watches.filter((w) => w.expires > now());
+    for (const w of ended) if (platform.id === "lark" && w.as === "user" && w.p2p === true && w.sole === undefined && !state.watches.some((x) => x.chat === w.chat) &&
+      Object.values(state.senders ?? {}).some((s) => s.chat === w.chat && s.got !== true && s.over !== true && now() - s.at < SENT_KEEP_MS))
+      state.late = { ...state.late, [w.chat]: { read: state.polled["user:" + w.chat] ?? w.created, position: state.chats["user:" + w.chat] ?? w.position ?? -1 } };
     tidyThings(state, now());
     if (state.oncall !== undefined) givenRound(state, now(), (chat) => deps.oncall?.(state, chat) === true);
     // A watch from before reactions were followed starts now: what is already there is not replayed.
     if (platform.reactions === true) for (const w of state.watches) {
       if (typeof w.reactions?.since !== "number" || !Array.isArray(w.reactions.seen)) w.reactions = reactionsSince(now());
     }
-    for (const w of ended) if (platform.id === "lark" && w.as === "user" && w.p2p === true && w.sole === undefined && !state.watches.some((x) => x.chat === w.chat) &&
-      Object.values(state.senders ?? {}).some((s) => s.chat === w.chat && s.got !== true && s.over !== true && now() - s.at < SENT_KEEP_MS))
-      state.late = { ...state.late, [w.chat]: { read: state.polled["user:" + w.chat] ?? w.created, position: state.chats["user:" + w.chat] ?? w.position ?? -1 } };
     const liveThreads = new Set(state.watches.flatMap((w) => [w.thread, w.aside ?? null]).filter((t): t is string => t !== null));
     for (const t of Object.keys(state.threads)) if (!liveThreads.has(t)) delete state.threads[t];
     const liveChats = new Set(state.watches.map((w) => w.as + ":" + w.chat));
