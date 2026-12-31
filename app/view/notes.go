@@ -71,7 +71,11 @@ func (m *Model) notes() {
 				line()
 				m.pickRepo(x)
 			}
+			if x.State == "local" || x.State == "synced" {
+				m.imports(x)
+			}
 		})
+		m.bringing(x)
 	})
 }
 

@@ -115,7 +115,7 @@ func (m *Model) askRow(f desk.Follow) {
 		if over {
 			return
 		}
-		if f.State == "ask" && !m.afar() {
+		if f.State == "ask" {
 			button(t.See, nil, plain, func() { m.Go(pageHome) }).Label(t.See + " " + f.Name)
 		}
 		button(t.Move, icons.Clock, plain, func() {}).Label(t.Move + " " + f.Name).Disabled(m.locked).PopoverMenuButton(func(menu *ui.Menu) { m.otherTimes(menu, f, func() { writing.Set(true) }) })
@@ -142,17 +142,10 @@ func (m *Model) askRow(f desk.Follow) {
 				from = t.From(f.From)
 			}
 			ui.Text(dotted(m.T.Kind(f.App, f.Scope), f.Every, from)).Style(small, oneLine)
-			if onPhone && !over {
-				ui.Row().Style(s.Gap(8), s.Margin(6, 0, 0, 0), s.Wrap(true)).Children(buttons)
-			}
 			ui.Show(writing.Get, func() { m.writeTime(f, func() { writing.Set(false) }) })
 		})
-		if !m.afar() {
-			iconButton(icons.ExternalLink, m.T.OpenChat[f.App]+" "+f.Name, m.about(c, desk.OpenChat))
-		}
-		if !onPhone {
-			buttons()
-		}
+		iconButton(icons.ExternalLink, m.T.OpenChat[f.App]+" "+f.Name, m.about(c, desk.OpenChat))
+		buttons()
 	})
 }
 

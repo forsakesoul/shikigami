@@ -118,7 +118,7 @@ export async function openChat(app: ChatApp, chat: string, address: string | und
   const open = async (...what: string[]) => (await run("open", ...what)) !== null;
   switch (app) {
     case "wechat": return wechat();
-    case "dingtalk": return open("-a", "DingTalk");
+    case "dingtalk": return (await open("-a", "DingTalk")) || open("-b", "dd.work.exclusive4antding");
     case "telegram": return (await open("-a", "Telegram")) || open("-a", "Telegram Desktop");
     case "slack": case "whatsapp": return address !== undefined && open(address);
     case "lark": return (await jump({ kind: "chat", chat }, async () => null, run)) === "ok";
