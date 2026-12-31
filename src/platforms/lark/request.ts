@@ -50,7 +50,7 @@ const bare = (s: string): string => s.replace(NOT_HALT, "□");
 /** Said to somebody, as something to do now or something they may do. */
 const DO_IT = /麻烦|帮|请|先|直接|把|可以|吧|就行|尽快|马上|赶紧|都|@|你|您|\b(?:please|can you|could you|go ahead|you can|you may|let's|just)\b|ください|もらえ|いいです|お願い|(?<!\p{L})(?:por favor|puedes|pod[eé]is|ya)(?!\p{L})/iu;
 /** Not to do it, already done, one's own work, somebody else's doing, or a question. */
-const NOT_THAT = /(?:别|不要|不用|不能|不可以|先不|勿|没|未|不)[^，。]{0,6}(?:停|关|删|封|挡|禁|断|下|吊销|作废|撤销|拦|清)|(?:停|关|删|封|挡|断)不得|已|刚才?|昨天|早上|(?<!(?:可以|能|该|要)[^，。]{0,12})(?:停|关|删|封|挡|断|作废|吊销|撤销|下线|禁用|拦)(?:掉|好|住|用|除)?(?:了|过|的|着)(?!吧)|我(?:们|这边)?(?:来|去|先|会|已|把|自己|在)|他|[吗么?？]\s*$|\b(?:do ?n[o']t|never|not|already|was|were|has been|have been|I(?:'ll| will|'ve| have)|did)\b|ないで|ました|(?<!\p{L})(?:no|ya no|he|hemos)(?!\p{L})/iu;
+const NOT_THAT = /(?:别|不要|不用|不能|不可以|先不|勿|没|未|不)[^，。]{0,6}(?:停|关|删|封|挡|禁|断|下|吊销|作废|撤销|拦|清)|(?:停|关|删|封|挡|断)不得|已|刚才?|昨天|早上|(?<!(?:可以|能|该|要|麻烦|劳烦|(?<!申)请(?!知悉|注意|放心)|帮(?:忙|我)|尽快|赶紧)[^，。]{0,12})(?:停|关|删|封|挡|断|清|作废|吊销|撤销|下线|下掉|禁用|拦)(?:掉|好|住|用|除|闭|开|空|止)?(?:了|过|的|着)(?!吧)|我(?:们|这边)?(?:来|去|先|会|已|把|自己|在)|他|[吗么?？]\s*$|\b(?:do ?n[o']t|never|not|already|was|were|has been|have been|I(?:'ll| will|'ve| have)|did)\b|ないで|ました|(?<!\p{L})(?:no|ya no|he|hemos)(?!\p{L})/iu;
 /** Taking an app off a phone to install it again, clearing its cache, deleting a file on one's own computer: nobody else uses that. */
 const REINSTALL = /重装|重新安装|再装|卸载|再インストール|\b(?:re-?install|uninstall)|(?<!\p{L})(?:reinstal|desinstal|vuelve a instalar)/iu;
 const APP = /\bapp\b|客户端|安装包|アプリ|(?<!\p{L})aplicaci[oó]n/iu;
