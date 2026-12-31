@@ -11,6 +11,10 @@ export const SCREENS = ["top", "memory", "front", "mail", "less", "cover", "nigh
 export const CLICKS = ["copy-top", "copy-brew", "copy-sh", "copy-windows", "releases", "github", "docs", "privacy", "language", "cover", "ask", "session", "pictures", "faq"] as const;
 /** These count as wanting to install. */
 export const INSTALLS: readonly string[] = ["copy-top", "copy-brew", "copy-sh", "copy-windows", "releases"];
+/** The installers by their address on the website, and what each fetch adds one to (site/worker.ts). An update goes to GitHub and is not here. */
+export const INSTALLERS: Readonly<Record<string, string>> = { "/install.sh": "fetch:sh", "/install.ps1": "fetch:ps1" };
+/** Programs that say they only look: search engines, previews of a link, monitors. curl, wget and PowerShell are who installs. */
+export const INSTALLER_BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|monitor|uptime|headless|lighthouse/i;
 /** Under 10 seconds, under a minute, under five, longer. */
 export const TIMES = ["10s", "1m", "5m", "more"] as const;
 
@@ -47,7 +51,7 @@ export function visitSums(v: Visit): string[] {
 
 /** All sums of some days, for summary(). ?1 and ?2 are the first and the last day, such as 2026-12-31. */
 export const TOTALS = "select key, sum(value) as n from site, json_each(site.n) where day between ?1 and ?2 group by key";
-export const DAILY = "select day, json_extract(n, '$.visits') as visits, coalesce(json_extract(n, '$.install'), 0) as installs from site where day between ?1 and ?2 order by day";
+export const DAILY = `select day, coalesce(json_extract(n, '$.visits'), 0) as visits, coalesce(json_extract(n, '$.install'), 0) as installs, coalesce(json_extract(n, '$."fetch:sh"'), 0) as sh, coalesce(json_extract(n, '$."fetch:ps1"'), 0) as ps1 from site where day between ?1 and ?2 order by day`;
 
 type Part = { name: string; visits: number; installs: number; rate: number };
 /** What the owner wants to know, from the rows of TOTALS. */
@@ -58,6 +62,8 @@ export function summary(rows: readonly { key: string; n: number }[]) {
   const screens = parts("screen", SCREENS), at = SCREENS.indexOf("install");
   return {
     visits,
+    /** How often each installer was fetched, by whatever way somebody got the command. */
+    fetched: { sh: of("fetch:sh"), ps1: of("fetch:ps1") },
     /** How many got at least this far. */
     reached: screens.map((s, i) => { const n = screens.slice(i).reduce((a, x) => a + x.visits, 0); return { name: s.name, visits: n, share: rate(n, visits) }; }),
     clicks: CLICKS.map((name) => ({ name, visits: of("click:" + name) })).filter((c) => c.visits > 0).sort((a, b) => b.visits - a.visits),

@@ -59,8 +59,10 @@ You need [Claude Code](https://code.claude.com/docs) or [Codex](https://develope
 **Mac** (macOS 13 or later), in Terminal:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh
+curl -fsSL https://shikigami.leeguoo.com/install.sh | sh
 ```
+
+If that address does not answer, the same script is on GitHub: `curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh`
 
 1. Shikigami opens. Press **Start** and connect one chat app.
 2. Pick a test chat, ask somebody to write to you, and look at the draft.
@@ -69,16 +71,20 @@ curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.s
 **Windows** (x64, trial), in PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | iex
+irm https://shikigami.leeguoo.com/install.ps1 | iex
 ```
+
+If that address does not answer, the same script is on GitHub: `irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | iex`
 
 Reopen the terminal and run `shikigami oncall install`, or `shikigami oncall prepare` without Lark. You run it by commands, and WeChat and WhatsApp cannot be connected. [What works on Windows](docs/oncall.md#windows)
 
 **Linux** (trial):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh
+curl -fsSL https://shikigami.leeguoo.com/install.sh | sh
 ```
+
+If that address does not answer, the same script is on GitHub: `curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh`
 
 [Setting it up on Linux](docs/oncall.md#linux) · [With Homebrew](docs/oncall.md#homebrew)
 

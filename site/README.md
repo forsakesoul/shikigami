@@ -22,7 +22,8 @@ sh site/publish.sh                                   # publishes; --dry-run uplo
 - `assets/*.<language>.webp`: the app's own views with made-up data, `.phone` for narrow screens. `sh site/shots.sh` draws
   them again without opening a window. Needs Go and cwebp.
 
-It is a Cloudflare Worker with static files (`wrangler.toml`). Only the bare address runs a script, `worker.ts`. GitHub Pages is something else: `pair/` on the branch
+It is a Cloudflare Worker with static files (`wrangler.toml`). `worker.ts` runs for the bare address, and for `/install.sh` and `/install.ps1`: it sends them on to the scripts on `main` at GitHub and counts
+the fetch (`../stats/README.md`). If the counting fails, they are sent on all the same. GitHub Pages is something else: `pair/` on the branch
 `gh-pages` opens pairing links in the phone's app and has to stay where it is.
 
 `assets/og.<language>.jpg` is the first screen at 1200×630. Draw it again when the headline or the command changes.
