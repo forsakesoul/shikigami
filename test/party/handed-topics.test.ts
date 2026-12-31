@@ -18,7 +18,7 @@ const BOSS = "claude-aaaa0001", LAMP = "claude-bbbb0002", BUS = "claude-cccc0003
 const local = (t: number) => { const d = new Date(t), two = (n: number) => String(n).padStart(2, "0"); return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()) + " " + two(d.getHours()) + ":" + two(d.getMinutes()); };
 type Root = LarkMessage & { thread_replies?: LarkMessage[] };
 
-function world(follows = true) {
+function world(follows: boolean | "mention" = true) {
   const env = { OCS_HOME: tempDir("handed-"), SHIKIGAMI_HOME: tempDir("handed-home-") }, roots: Root[] = [], woken: { to: string; text: string }[] = [], codes: Delivered[] = [], said: string[] = [], told: string[] = [], nobody: number[] = [], live = new Set([BOSS, LAMP, BUS]);
   let clock = Date.now(), n = 0;
   const all = () => roots.flatMap((r) => [r, ...(r.thread_replies ?? [])]);
@@ -34,7 +34,7 @@ function world(follows = true) {
   const post = (from: string, content: string, more: object = {}): Root => { const m = make(from, content, { message_position: String(roots.length + 1), ...more }); roots.push(m); return m; };
   const reply = (root: Root, from: string, content: string, more: object = {}) => { root.thread_id ??= "omt_" + root.message_id!.slice(3); root.thread_replies ??= []; const m = make(from, content, { thread_id: root.thread_id, thread_message_position: String(root.thread_replies.length + 1), ...more }); root.thread_replies.push(m); return m; };
   const roster = async () => new Map([...live].map((x) => [x, x])), deliver = async (to: string, text: string): Promise<Delivered> => { woken.push({ to, text }); return codes.length > 0 ? codes.shift()! : 0; };
-  if (follows) joinParty({ chat: CHAT, owner: BOSS, cursor: 0, tenant: null, keep: true, all: true }, env, clock);
+  if (follows) joinParty({ chat: CHAT, owner: BOSS, cursor: 0, tenant: null, keep: true, ...(follows === "mention" ? { mentionOnly: true } : { all: true }) }, env, clock);
   /** What a session sends in a topic with party send. */
   const answers = (root: Root, by: string, content: string) => { const m = reply(root, ME, content); endSend(CHAT, { id: m.message_id! }, env, clock, by); return m; };
   const deps = (me: string): TopicDeps => ({ env, run, me: me ? [me] : [], lang: "en", T: handoffMessages("en"), live: roster, deliver, spawn: async () => { live.add("claude-dddd0004"); return { address: "claude-dddd0004" }; }, sleep: async () => {}, say: (x) => { said.push(x); }, tenant: async () => null, post: async () => { const m = post(ME, "The lamp page is slow"); endSend(CHAT, { id: m.message_id! }, env, clock, me); return m.message_id; }, tell: async (x) => { told.push(x); } });
@@ -287,3 +287,18 @@ test("a takeover of the group moves neither the topic nor its session, only whom
   w.reply(lamp, OWEN, "still there?");
   expect(await w.poll()).toEqual([LAMP]);
 });
+
+// #611: the group's session, the topic's and one or two watches all have a claim to one message.
+for (const follows of [true, "mention", false] as const) for (const place of ["a quote of the group session", "a quote of another session", "a quote of the topic's first message", "in the topic", "in the topic, quoting its session", "in a topic nobody has"] as const)
+  test("one message, one wake: " + place + ", " + (follows === false ? "no session follows the group" : follows === true ? "the group with --all" : "the group with --mention-only"), async () => {
+    const w = world(follows), lamp = await w.open(LAMP, "Lamp page"), sent = (by: string) => { const m = w.post(ME, "from " + by); endSend(CHAT, { id: m.message_id! }, w.env, w.at(), by); return m; };
+    const mine = sent(BOSS), other = sent(BUS), said = w.answers(lamp, LAMP, "on it");
+    const at = place === "a quote of another session" ? other : place === "in the topic, quoting its session" ? said : place === "in the topic" || place.includes("first") ? lamp : mine;
+    for (const owner of [BOSS, BUS]) if (place !== "a quote of the topic's first message" || follows !== false) registerWatch({ id: at.message_id!, chat: CHAT, as: "user", owner, ttlMs: 24 * HOUR, chatWide: false }, w.env, w.at());
+    await w.poll(); await w.poll();
+    w.woken.length = 0;
+    if (place.startsWith("a quote")) w.post(OWEN, "it flickers", { reply_to: at.message_id }); else w.reply(place === "in a topic nobody has" ? at as Root : lamp, OWEN, "it flickers", at === said ? { reply_to: said.message_id } : {});
+    const got = [...(await w.poll()), ...(await w.quiet())];
+    expect(got).toHaveLength(1);
+    if (place.includes("the topic")) expect(got).toEqual([LAMP]);
+  }, 30_000);

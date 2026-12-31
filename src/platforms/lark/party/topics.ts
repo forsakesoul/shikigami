@@ -4,7 +4,7 @@
 // until somebody ends them, and not by the rules for all other topics (party.ts), which follow only the newest and let quiet ones go.
 import type { Locale } from "../../../i18n.ts";
 import { topicBegins, topicOn, topicsOn, type Topic, type TopicThing } from "../../../things.ts";
-import { each, missing, noteSender, readState, updateState, type Delivered, type Roster, type WakeState } from "../../../wake.ts";
+import { each, missing, noteSender, readState, registerWatch, removeWatch, updateState, type Delivered, type Roster, type WakeState } from "../../../wake.ts";
 import { CHAT_ID_RE, larkTime, MESSAGE_ID_RE, parseLarkJson, THREAD_ID_RE, type LarkMessage, type LarkRun } from "../chat.ts";
 import { briefing, openSession, type HandoffDeps } from "../handoff.ts";
 import { heldBy } from "../routing.ts";
@@ -16,6 +16,8 @@ const LOOKS = 6;
 const ANSWER_MS = 60_000;
 /** By then a session has noted what it sent; Lark gives the time of a message by the minute. */
 const NOTED_MS = 120_000;
+/** So long a quote of the first message, outside of the topic, is waited for. */
+const QUOTED_MS = 7 * 86_400_000;
 const LOG = 50, SAID = 500;
 
 const cmd = "shikigami lark topic ";
@@ -276,12 +278,15 @@ export async function openTopic(x: { chat: string; id?: string; to?: string; tit
       noteSender(s, root!, { owner: owner!, chat, thing: made.id }, Date.now());
       return made;
     });
+    // Also where no session follows the group: then only a watch has it read.
+    registerWatch({ id: root, chat, as: "user", owner, ttlMs: QUOTED_MS, chatWide: false }, env);
     const known = briefing(env, chat + "-" + root, x.brief, H), note = [T.yours(title, group, chat), T.start(chat, root), T.write(chat, root), T.data, T.report(root), ...(known.length > 0 ? ["", ...known] : [])].join("\n");
     if (mine) deps.say(note);
     else {
       const code = await deps.deliver(owner, note);
       if (code === null || code === 1) {
         updateState(env, (s) => { if (had !== undefined) s.things![t.id] = had; else delete s.things?.[t.id]; if (before !== undefined) s.senders![root!] = before; else delete s.senders?.[root!]; });
+        if (had !== undefined) registerWatch({ id: root, chat, as: "user", owner: had.owner, ttlMs: QUOTED_MS, chatWide: false }, env); else removeWatch(root, env);
         throw new Error(T.undone(owner));
       }
       if (code !== 0 && code !== "deferred") deps.say(T.unsure(owner));
@@ -313,6 +318,7 @@ export async function reportTopic(kind: TopicWord, id: string, text: string, dep
     const all = party(s).topics?.[chat];
     if (all !== undefined && x.topic.thread !== undefined) all.threads[x.topic.thread] = { pos: x.topic.pos, at: now, ours: true };
   });
+  if (kind === "done") removeWatch(topic.root, env);
   if (kind === "note") { deps.say(T.noted); return; }
   const live = await deps.live(), to = [topic.by, follows].find((o) => o !== undefined && !me.includes(o.toLowerCase()) && !missing(o, live));
   if (to === undefined && [topic.by, follows].some((o) => o !== undefined && me.includes(o.toLowerCase()))) deps.say(T.noted); // it sees to the whole itself
