@@ -1,0 +1,161 @@
+// Connecting a mailbox from the window of the Mac app, one step at a time (../step.ts), through mail-use. The user gives
+// the address; mail-use finds the servers and says which code the mailbox wants. The code comes in once, goes to mail-use
+// through its stdin, and is in no argument, answer, error or log.
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import type { Locale } from "../../i18n.ts";
+import { programPath } from "../../program-path.ts";
+import { byUse } from "../../recommended.ts";
+import { toolDeps } from "../../tools.ts";
+import type { Step } from "../step.ts";
+import { isObject, line, mailCliPath, type Json } from "./chat.ts";
+import { mailWords, providerName } from "./signin-words.ts";
+
+type Kind = "code" | "app_password" | "password";
+interface Plan { email: string; kind: Kind; provider: string; like?: string; unconfirmed: boolean; url: string; imap?: string; smtp?: string }
+export interface Found { email: string; from: "mail" | "profile" }
+export interface MailSignInDeps {
+  /** Runs mail-use and reads its JSON; null when there is none or it said nothing. */
+  mail(args: string[], input?: string): Promise<Json | null>;
+  /** Installs mail-use, or a newer one. */
+  bring(): Promise<boolean>;
+  /** The addresses in the user's personal details, those two fields and nothing else. */
+  profile(): Promise<string[]>;
+  /** bitwarden-use is installed. */
+  vault(): boolean;
+}
+
+/** Its output only: what it was given on stdin is in no error. */
+function run(bin: string, args: string[], env: NodeJS.ProcessEnv, input = "", ms = 120_000): Promise<string> {
+  return new Promise((done) => {
+    const p = spawn(bin, args, { env, stdio: ["pipe", "pipe", "ignore"] });
+    let out = "";
+    const timer = setTimeout(() => p.kill("SIGTERM"), ms);
+    p.stdout.on("data", (b: Buffer) => { if (out.length < 1_000_000) out += b.toString("utf8"); });
+    p.stdin.on("error", () => { /* it ended before it read */ });
+    p.on("error", () => { clearTimeout(timer); done(""); });
+    p.on("close", () => { clearTimeout(timer); done(out); });
+    p.stdin.end(input);
+  });
+}
+const json = (s: string): Json | null => { try { const v: unknown = JSON.parse(s); return isObject(v) ? v : null; } catch { return null; } };
+const text = (v: unknown): string => (typeof v === "string" ? v : "");
+
+export const mailSignInDeps = (env: NodeJS.ProcessEnv): MailSignInDeps => ({
+  mail: async (args, input) => { const bin = mailCliPath(env); return bin === null ? null : json(await run(bin, [...args, "--json"], env, input)); },
+  bring: async () => (await byUse("mail-use", env, toolDeps(env), mailCliPath(env) === null ? undefined : ["upgrade", "mail-use", "--json"])) === undefined,
+  async profile() {
+    const at = [".agents", ".claude"].map((d) => join(env.HOME || homedir(), d, "skills", "profile-use", "scripts", "profile_use.py")).find((p) => existsSync(p));
+    const got = at === undefined ? null : json(await run("/usr/bin/python3", [at, "values", "contact.email", "contact.work_email"], env, "", 20_000));
+    return got === null ? [] : [text(got["contact.email"]), text(got["contact.work_email"])];
+  },
+  vault: () => programPath(env, "bitwarden-use") !== null,
+});
+
+const ADDRESS = /^[^@\s"\\]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)+$/i, HOST = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
+const digest = (s: string) => createHash("sha256").update(s).digest("hex");
+
+export class MailSignIn {
+  private plan?: Plan;
+  private store: "" | "bitwarden" = "";
+  /** What was entered before mail-use had to be installed. */
+  private email = "";
+  /** What goes on, or came of it. A newer one takes its place, and what an older one finds is let go of. */
+  private work?: { says: (l: Locale) => string; out?: (l: Locale) => Step };
+  /** Codes that were refused, hashed, while the window is open: a provider locks an account that tries the same again and again. */
+  private refused = new Set<string>();
+  constructor(private d: MailSignInDeps, private connected: () => unknown = () => {}) {}
+
+  async step(key: string, field: string | undefined, l: Locale): Promise<Step> {
+    const w = mailWords[l], plan = this.plan;
+    switch (field) {
+      case "start": case "again": this.stop(); return this.address(l);
+      case "wait": {
+        const at = this.work;
+        if (!at) return this.address(l);
+        if (!at.out) return { done: false, next: "wait", text: at.says(l) };
+        this.work = undefined;
+        return at.out(l);
+      }
+      case "bring": return this.go(l, (m) => mailWords[m].bringing, async () => {
+        if (!(await this.d.bring())) return (m) => ({ ...this.lacking(m), wrong: mailWords[m].notBrought });
+        return this.email === "" ? (m) => this.address(m) : this.look(this.email);
+      });
+      case "see": return this.go(l, (m) => mailWords[m].seeing, async () => { const all = await this.found(); return (m) => this.address(m, all); });
+      case "address": {
+        const email = key.trim();
+        if (!ADDRESS.test(email)) return { ...this.address(l), wrong: w.badAddress };
+        return this.go(l, (m) => mailWords[m].looking, () => this.look(email));
+      }
+      case "servers": {
+        const [imap = "", smtp = ""] = key.split("\n").map((x) => x.trim());
+        if (!plan) return this.address(l);
+        if (!HOST.test(imap) || !HOST.test(smtp)) return { ...this.servers(l), wrong: w.why.no_such_server };
+        this.plan = { ...plan, imap, smtp };
+        return this.code(l);
+      }
+      case "vault": this.store = this.store === "" ? "bitwarden" : ""; return plan ? this.code(l) : this.address(l);
+      case "code": {
+        const secret = key.trim();
+        if (!plan) return this.address(l);
+        if (secret === "" || this.refused.has(digest(secret))) return { ...this.code(l), wrong: w.same };
+        return this.go(l, (m) => mailWords[m].checking, () => this.enter(plan, secret));
+      }
+      default: this.stop(); return { done: false, text: "" };
+    }
+  }
+  stop(): void { this.email = ""; this.plan = undefined; this.work = undefined; this.store = ""; this.refused.clear(); }
+
+  private go(l: Locale, says: (l: Locale) => string, job: () => Promise<(l: Locale) => Step>): Step {
+    const at: NonNullable<MailSignIn["work"]> = (this.work = { says });
+    void job().catch(() => (m: Locale) => ({ ...this.address(m), wrong: mailWords[m].why.failed! })).then((out) => { at.out = out; });
+    return { done: false, next: "wait", text: says(l) };
+  }
+  private address(l: Locale, found?: Found[]): Step {
+    const w = mailWords[l], ask = [{ label: w.address }];
+    if (!found) return { done: false, next: "address", text: w.about, ask, also: { label: w.see, next: "see" } };
+    return { done: false, next: "address", text: found.length === 0 ? w.none : w.pick, ask, pick: found.map((x) => ({ label: x.email + "\n" + w.from[x.from], next: x.email })) };
+  }
+  private lacking(l: Locale): Step { const w = mailWords[l]; return { done: false, next: "bring", text: w.bring, button: w.bringIt }; }
+  private servers(l: Locale): Step { const w = mailWords[l]; return { done: false, next: "servers", text: w.unknown, ask: [{ label: w.imap }, { label: w.smtp }] }; }
+  private code(l: Locale): Step {
+    const w = mailWords[l], p = this.plan!, vault = this.store !== "", name = providerName(p.provider, l) || p.email.slice(p.email.indexOf("@") + 1);
+    return {
+      done: false, next: "code", text: [...(p.unconfirmed ? [w.unconfirmed] : []), w.code[p.kind](name), vault ? w.vaulted : w.kept].join("\n"), ask: [{ label: w.field[p.kind], secret: true, ...(p.like ? { like: p.like } : {}) }],
+      ...(p.url ? { link: { url: p.url, label: w.open(name) } } : {}), ...(this.d.vault() ? { also: { label: vault ? w.toKeychain : w.toVault, next: "vault" } } : {}),
+    };
+  }
+
+  /** Mailboxes on this Mac that mail-use does not have yet. */
+  private async found(): Promise<Found[]> {
+    const [apple, own] = await Promise.all([this.d.mail(["apple-mail", "status"]), this.d.profile().catch(() => [])]);
+    const rows = Array.isArray(apple?.accounts) ? apple.accounts.filter(isObject) : [], had = new Set(rows.filter((x) => x.in_mail_use === true).map((x) => text(x.email).toLowerCase()));
+    const all = [...rows.filter((x) => x.in_apple_mail === true).map((x): Found => ({ email: text(x.email), from: "mail" })), ...own.map((email): Found => ({ email, from: "profile" }))];
+    return all.filter((x) => { const k = x.email.toLowerCase(); return ADDRESS.test(k) && !had.has(k) && had.add(k); }).slice(0, 12);
+  }
+  private async look(email: string): Promise<(l: Locale) => Step> {
+    this.email = email;
+    const r = await this.d.mail(["account", "plan", email]), kind = text(r?.kind);
+    // None here, or one from before it could be asked.
+    if (r === null || kind === "") return (l) => this.lacking(l);
+    if (r.exists === true) return (l) => ({ ...this.address(l), wrong: mailWords[l].had });
+    if (r.error_code === "unsupported_provider") return (l) => ({ ...this.address(l), wrong: r.provider === "outlook" ? mailWords[l].microsoft : mailWords[l].web });
+    const url = text(r.url);
+    this.plan = { email, kind: kind === "code" || kind === "app_password" ? kind : "password", provider: text(r.provider), url: url.startsWith("https://") ? url : "", ...(text(r.like) ? { like: text(r.like) } : {}), unconfirmed: r.unconfirmed === true };
+    return (l) => (r.success === true ? this.code(l) : this.servers(l));
+  }
+  private async enter(p: Plan, secret: string): Promise<(l: Locale) => Step> {
+    const r = await this.d.mail(["account", "add", p.email, "--password-stdin", ...(p.imap && p.smtp ? ["--imap-host", p.imap, "--smtp-host", p.smtp] : []), ...(this.store ? ["--store", this.store] : [])], secret + "\n");
+    if (r?.success === true) {
+      const latest = isObject(r.latest) ? line(r.latest.subject, 60) : "", checked = isObject(r.checked) && isObject(r.checked.smtp) ? r.checked.smtp.success : true;
+      await this.connected();
+      return (l) => { const w = mailWords[l]; return { done: true, text: [latest ? w.done(p.email, latest) : w.empty(p.email), ...(checked === false ? [w.noSending] : []), ...(r.stored === "file" && process.platform === "darwin" ? [w.plain] : [])].join("\n") }; };
+    }
+    const reason = r?.error_code === "secret_store_failed" ? "store" : text(r?.reason);
+    if (r?.error_code === "auth_failed" && reason !== "blocked_for_now") this.refused.add(digest(secret));
+    return (l) => ({ ...this.code(l), wrong: mailWords[l].why[reason] ?? mailWords[l].why.failed! });
+  }
+}

@@ -21,6 +21,10 @@ const (
 	Slack    App = "slack"
 	Telegram App = "telegram"
 	WhatsApp App = "whatsapp"
+
+	// MailApp is the mailboxes. They are connected in the same window, and are
+	// not among the chat apps.
+	MailApp App = "mail"
 )
 
 // Apps are those this app can show. The service leaves out any other.
@@ -1174,6 +1178,10 @@ type Joined struct {
 
 	Button string  // what the button says that sends Next, where not the usual
 	Also   *Choice // another way to go on
+
+	// Pick is what can be clicked instead of typing: a click sends its Next as
+	// if it had been typed. A second line of the label says where it is from.
+	Pick []Choice
 }
 
 // Blank is a field for the user to fill in.

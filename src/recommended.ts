@@ -211,11 +211,11 @@ async function byScript(url: string, d: Pick<ExtraDeps, "env" | "platform">): Pr
   });
 }
 /** One of the "use" family, by their own manager. */
-export async function byUse(id: string, env: Env, t: Pick<ToolDeps, "use" | "bring" | "now" | "wait"> = toolDeps(env)): Promise<Fault | undefined> {
+export async function byUse(id: string, env: Env, t: Pick<ToolDeps, "use" | "bring" | "now" | "wait"> = toolDeps(env), args = ["install", id, "--agents", "--json"]): Promise<Fault | undefined> {
   // One from before its list does not know --agents: a newer one is brought first.
   if ((await t.use(15_000)?.(["catalog", "--help"]))?.code !== 0 && !(await t.bring())) return "download";
   for (const until = t.now() + 10 * 60_000; ; await t.wait(5_000)) {
-    const code = (await t.use(9 * 60_000)?.(["install", id, "--agents", "--json"]))?.code;
+    const code = (await t.use(9 * 60_000)?.(args))?.code;
     if (code === 0) return undefined;
     if (code !== BUSY || t.now() > until) return "failed";
   }
