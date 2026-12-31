@@ -6,9 +6,9 @@ import { larkWake, senderWaker } from "../../src/platforms/lark/cli.ts";
 import { larkMessages } from "../../src/platforms/lark/i18n.ts";
 import { partyNoteText } from "../../src/platforms/lark/party/cli.ts";
 import { beginSend, endSend, joinParty, pollParty, type PartyReport } from "../../src/platforms/lark/party/party.ts";
-import { listTopics, openTopic, pollHanded, reportTopic, topicFor, topicRefused, type TopicDeps } from "../../src/platforms/lark/party/topics.ts";
+import { keepTopic, listTopics, openTopic, pollHanded, reportTopic, topicFor, topicRefused, type TopicDeps } from "../../src/platforms/lark/party/topics.ts";
 import { control, publish } from "../../src/platforms/lark/routing.ts";
-import { dropThings, thingsIn, tidyThings, topicsOn } from "../../src/things.ts";
+import { dropThings, keptFor, thingsIn, tidyThings, topicsOn } from "../../src/things.ts";
 import { pollOnce, readState, registerWatch, updateState, type Delivered } from "../../src/wake.ts";
 import { autoCleanupTempDirs, tempDir } from "../tmp";
 autoCleanupTempDirs();
@@ -18,7 +18,7 @@ const BOSS = "claude-aaaa0001", LAMP = "claude-bbbb0002", BUS = "claude-cccc0003
 const local = (t: number) => { const d = new Date(t), two = (n: number) => String(n).padStart(2, "0"); return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()) + " " + two(d.getHours()) + ":" + two(d.getMinutes()); };
 type Root = LarkMessage & { thread_replies?: LarkMessage[] };
 
-function world(follows = true) {
+function world(follows: boolean | "mention" = true) {
   const env = { OCS_HOME: tempDir("handed-"), SHIKIGAMI_HOME: tempDir("handed-home-") }, roots: Root[] = [], woken: { to: string; text: string }[] = [], codes: Delivered[] = [], said: string[] = [], told: string[] = [], nobody: number[] = [], live = new Set([BOSS, LAMP, BUS]);
   let clock = Date.now(), n = 0;
   const all = () => roots.flatMap((r) => [r, ...(r.thread_replies ?? [])]);
@@ -34,7 +34,7 @@ function world(follows = true) {
   const post = (from: string, content: string, more: object = {}): Root => { const m = make(from, content, { message_position: String(roots.length + 1), ...more }); roots.push(m); return m; };
   const reply = (root: Root, from: string, content: string, more: object = {}) => { root.thread_id ??= "omt_" + root.message_id!.slice(3); root.thread_replies ??= []; const m = make(from, content, { thread_id: root.thread_id, thread_message_position: String(root.thread_replies.length + 1), ...more }); root.thread_replies.push(m); return m; };
   const roster = async () => new Map([...live].map((x) => [x, x])), deliver = async (to: string, text: string): Promise<Delivered> => { woken.push({ to, text }); return codes.length > 0 ? codes.shift()! : 0; };
-  if (follows) joinParty({ chat: CHAT, owner: BOSS, cursor: 0, tenant: null, keep: true, all: true }, env, clock);
+  if (follows) joinParty({ chat: CHAT, owner: BOSS, cursor: 0, tenant: null, keep: true, ...(follows === "mention" ? { mentionOnly: true } : { all: true }) }, env, clock);
   /** What a session sends in a topic with party send. */
   const answers = (root: Root, by: string, content: string) => { const m = reply(root, ME, content); endSend(CHAT, { id: m.message_id! }, env, clock, by); return m; };
   const deps = (me: string): TopicDeps => ({ env, run, me: me ? [me] : [], lang: "en", T: handoffMessages("en"), live: roster, deliver, spawn: async () => { live.add("claude-dddd0004"); return { address: "claude-dddd0004" }; }, sleep: async () => {}, say: (x) => { said.push(x); }, tenant: async () => null, post: async () => { const m = post(ME, "The lamp page is slow"); endSend(CHAT, { id: m.message_id! }, env, clock, me); return m.message_id; }, tell: async (x) => { told.push(x); } });
@@ -286,4 +286,67 @@ test("a takeover of the group moves neither the topic nor its session, only whom
   w.woken.length = 0;
   w.reply(lamp, OWEN, "still there?");
   expect(await w.poll()).toEqual([LAMP]);
+});
+
+// #611: the group's session, the topic's and one or two watches all have a claim to one message.
+for (const follows of [true, "mention", false] as const) for (const place of ["a quote of the group session", "a quote of another session", "a quote of the topic's first message", "in the topic", "in the topic, quoting its session", "in a topic nobody has"] as const)
+  test("one message, one wake: " + place + ", " + (follows === false ? "no session follows the group" : follows === true ? "the group with --all" : "the group with --mention-only"), async () => {
+    const w = world(follows), lamp = await w.open(LAMP, "Lamp page"), sent = (by: string) => { const m = w.post(ME, "from " + by); endSend(CHAT, { id: m.message_id! }, w.env, w.at(), by); return m; };
+    const mine = sent(BOSS), other = sent(BUS), said = w.answers(lamp, LAMP, "on it");
+    const at = place === "a quote of another session" ? other : place === "in the topic, quoting its session" ? said : place === "in the topic" || place.includes("first") ? lamp : mine;
+    for (const owner of [BOSS, BUS]) if (place !== "a quote of the topic's first message" || follows !== false) registerWatch({ id: at.message_id!, chat: CHAT, as: "user", owner, ttlMs: 24 * HOUR, chatWide: false }, w.env, w.at());
+    await w.poll(); await w.poll();
+    w.woken.length = 0;
+    if (place.startsWith("a quote")) w.post(OWEN, "it flickers", { reply_to: at.message_id }); else w.reply(place === "in a topic nobody has" ? at as Root : lamp, OWEN, "it flickers", at === said ? { reply_to: said.message_id } : {});
+    const got = [...(await w.poll()), ...(await w.quiet())];
+    expect(got).toHaveLength(1);
+    if (place.includes("the topic")) expect(got).toEqual([LAMP]);
+  }, 30_000);
+
+test("what must not be touched: the others hear it at once, whoever takes over reads it first, and it is in every wake", async () => {
+  const w = world(), lamp = await w.open(LAMP, "Lamp page"), bus = await w.open(BUS, "Bus times"), id = lamp.message_id!;
+  await keepTopic(id, "the old worker on box 3, kept as evidence", undefined, w.deps(LAMP));
+  expect(w.woken.map((x) => x.to).sort()).toEqual([BOSS, BUS]);
+  expect(w.woken[0]!.text).toContain("> the old worker on box 3");
+  expect(keptFor(w.state(), BUS)).toEqual([{ title: "Lamp page", text: "the old worker on box 3, kept as evidence" }]);
+  expect(keptFor(w.state(), "claude-eeee0005")).toEqual([]);
+  // Only those concerned change it.
+  await expect(keepTopic(id, "x", undefined, w.deps("claude-eeee0005"))).rejects.toThrow("is with " + LAMP);
+  await expect(keepTopic(id, "", "1", w.deps(BUS))).rejects.toThrow("only " + LAMP);
+  await w.poll();
+  w.woken.length = 0;
+  w.reply(bus, OWEN, "line 4?");
+  await w.poll();
+  expect(w.woken[0]!.text).toContain("the old worker on box 3");
+  expect(w.woken[0]!.text).toContain('"Lamp page" (' + LAMP + ")");
+  // Handed on: it comes before anything else that the new session is told to do.
+  w.woken.length = 0;
+  await openTopic({ chat: CHAT, id, to: "claude-dddd0004" }, (w.live.add("claude-dddd0004"), w.deps(BOSS)));
+  const note = w.woken.find((x) => x.to === "claude-dddd0004")!.text;
+  expect(note.indexOf("the old worker")).toBeGreaterThan(0);
+  expect(note.indexOf("the old worker")).toBeLessThan(note.indexOf("Read it first"));
+  // The session is closed: also with the message that goes to another one.
+  await w.poll();
+  w.live.delete("claude-dddd0004"); w.woken.length = 0;
+  w.reply(lamp, OWEN, "can we clean up?");
+  await w.quiet();
+  expect(w.woken.map((x) => x.to)).toEqual([BOSS]);
+  expect(w.woken[0]!.text).toContain("the old worker");
+  await keepTopic(id, "", "1", w.deps(BOSS));
+  expect(topicsOn(w.state()).flatMap((t) => t.topic.keep ?? [])).toEqual([]);
+});
+
+test("a topic alone in its group brings no extra lines, and many entries do not fill the wake", async () => {
+  const w = world(), lamp = await w.open(LAMP, "Lamp page");
+  w.reply(lamp, OWEN, "one");
+  await w.poll();
+  expect(w.woken[0]!.text).not.toContain("under way");
+  expect(w.woken[0]!.text).not.toContain("Do not stop");
+  for (let i = 1; i <= 20; i++) await keepTopic(lamp.message_id!, "thing " + i, undefined, w.deps(LAMP));
+  await expect(keepTopic(lamp.message_id!, "one more", undefined, w.deps(LAMP))).rejects.toThrow("full");
+  w.answers(lamp, LAMP, "ok"); await w.poll(); w.woken.length = 0;
+  w.reply(lamp, OWEN, "two");
+  await w.poll();
+  expect(w.woken[0]!.text).toContain("and 15 more");
+  expect(w.woken[0]!.text).toContain("two");
 });
