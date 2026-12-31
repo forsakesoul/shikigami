@@ -1401,6 +1401,16 @@ test("a sentence is read and nothing is kept, for the Mac alone", async () => {
   expect(await send({ id: 2, do: "taken", at: "soon" })).toMatchObject({ error: "unknown" });
 });
 
+test("a phone gets one day, with what will be asked and nothing of calendars or colleagues", async () => {
+  await send({ id: 1, do: "hello", protocol: PROTOCOL });
+  const day = (m: object = {}) => send({ id: 2, do: "agenda", from: "2026-12-28", days: 1, ids: ["*"], ...m });
+  expect((await day()).ok).toMatchObject({ lark: false, why: "mac", colleagues: false, people: [], events: [], plans: [], leaves: [], before: [], ahead: [] });
+  expect((await day()).ok.circle).toBeUndefined();
+  expect(await day({ days: 7 })).toMatchObject({ error: "unknown" });
+  expect(await day({ keep: ["ou_lin"] })).toMatchObject({ error: "unknown" });
+  expect(await send({ id: 3, do: "act", act: { do: "dt-undo", id: "p1", app: "lark" } })).toMatchObject({ error: "unknown" });
+});
+
 test("the days of the page: whom to show beside them, for the Mac alone", async () => {
   const ask = (m: object) => send({ id: 2, do: "agenda", from: "2026-12-28", days: 7, ids: [], ...m });
   await send({ id: 1, do: "hello", protocol: PROTOCOL });

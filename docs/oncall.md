@@ -248,7 +248,7 @@ Mails are read with [mail-use](platforms.md#mail), and on-call has to be running
 - **Allowance**: at most 40 questions a day, and none when nothing new names a time. When your AI allowance is used up it waits an hour, so that drafts come first.
 - **Where it stays**: the entries and the sentence each came from, on this Mac only, until 30 days after the date.
 
-Phones do not show dates.
+A phone has one day on its Overview: what will be asked and what came of it, a line for each. Turn to other days, or press a line to change the time, skip it or drop it. Your calendar, the dates found in messages and colleagues on leave do not go to the phone, and it says so.
 
 <a id="todos"></a>
 
@@ -654,7 +654,7 @@ An unclear time ("tomorrow at 3") or a name that nobody or several people have i
 
 **Times.** Without a clock time from you, it only sends between 9:00 and 21:00. If the Mac was asleep, it makes up for up to an hour. After that, or when it has become night, it asks you whether to ask now.
 
-The Dates page of the Mac app has them in the week and the day, for every chat app, with how they ended for as long as they are kept, which is 7 days. A repeating one shows every time to come; how its earlier times went is not kept. Click one to change the time, skip one of a repeating question or drop it, or drag it to another time. A paired phone has the list on its Overview. The on-call tab lists them too, with **Change time** and **Cancel**. **Pause everything** and a trial stop them too. Handing chats back does not, since you asked for them separately. They need the on-call service. If it is not installed or not running, the command says so and notes nothing. For agents: `shikigami oncall followup` (`add`, `list`, `move`, `cancel`, `chase`).
+The Dates page of the Mac app has them in the week and the day, for every chat app, with how they ended for as long as they are kept, which is 7 days. A repeating one shows every time to come; how its earlier times went is not kept. Click one to change the time, skip one of a repeating question or drop it, or drag it to another time. A paired phone has them day by day on its Overview. The on-call tab lists them too, with **Change time** and **Cancel**. **Pause everything** and a trial stop them too. Handing chats back does not, since you asked for them separately. They need the on-call service. If it is not installed or not running, the command says so and notes nothing. For agents: `shikigami oncall followup` (`add`, `list`, `move`, `cancel`, `chase`).
 
 WeChat, DingTalk, Slack, Telegram and WhatsApp work the same once on-call is connected to them: `shikigami wechat|dingtalk|slack|telegram|whatsapp oncall followup`, or "Shikigami tomorrow 9am on DingTalk ask Owen …". Without Lark you need not name the app if only one of them knows the name. The person need not be covered. Their numbers start with a letter: w3 is WeChat, d3 DingTalk, s3 Slack, t3 Telegram, h3 WhatsApp. **Show me first** holds there too, and in a chat that you paused you also see the text first. Tags do not apply.
 
