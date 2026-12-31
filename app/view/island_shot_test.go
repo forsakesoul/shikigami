@@ -71,7 +71,7 @@ func TestPlaceShots(t *testing.T) {
 	}
 	for _, lang := range words.Tags {
 		for _, dark := range []bool{false, true} {
-			b := open(t, demo.Normal, pageSettings)
+			b := within(t, demo.Normal, setIsland)
 			b.m.Speak(words.For(lang))
 			b.m.PlaceIsland = func(IslandPlace) error { return nil }
 			b.alter(func(s *desk.Snapshot) { n := *s.Notify; n.Decide = desk.OnIsland; s.Notify = &n })

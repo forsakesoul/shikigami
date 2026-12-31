@@ -12,7 +12,7 @@ import (
 // The Skill that gives replies their voice is chosen in the settings; one that
 // cannot be used says why, and an older shikigami shows nothing of it.
 func TestVoice(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setAI)
 	b.tt = ui.NewTester(b.m.Main, 1080, 5000) // it is far down a long page
 	b.settle()
 	voice := func() *desk.Voice { return b.m.snap.Peek().Voice }

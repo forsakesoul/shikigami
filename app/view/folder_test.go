@@ -19,8 +19,8 @@ func TestFolder(t *testing.T) {
 			page   string
 			folder string
 			shown  bool
-		}{{pageHome, "", false}, {pageHome, "open", false}, {pageHome, "needed", true}, {pageSettings, "", false}, {pageSettings, "open", true}, {pageSettings, "needed", true}} {
-			b := open(t, demo.Normal, x.page)
+		}{{pageHome, "", false}, {pageHome, "open", false}, {pageHome, "needed", true}, {setAI, "", false}, {setAI, "open", true}, {setAI, "needed", true}} {
+			b := within(t, demo.Normal, x.page)
 			b.speak(tag)
 			b.tt = ui.NewTester(b.m.Main, 1080, 5000) // all of it, without scrolling
 			b.alter(func(s *desk.Snapshot) { s.Folder = x.folder })
@@ -49,8 +49,8 @@ func TestFolderShots(t *testing.T) {
 		name, lang string
 		page       string
 		w          float32
-	}{{"folder", "zh-Hans", pageHome, 1080}, {"folder-es", "es", pageHome, 860}, {"folder-set", "zh-Hans", pageSettings, 1080}, {"folder-set-ja", "ja", pageSettings, 860}} {
-		b := open(t, demo.Normal, x.page)
+	}{{"folder", "zh-Hans", pageHome, 1080}, {"folder-es", "es", pageHome, 860}, {"folder-set", "zh-Hans", setAI, 1080}, {"folder-set-ja", "ja", setAI, 860}} {
+		b := within(t, demo.Normal, x.page)
 		b.d.Speak(x.lang)
 		b.m.Speak(words.For(x.lang))
 		b.settle()

@@ -143,7 +143,7 @@ curl -fsSL https://shikigami.leeguoo.com/install.sh | sh
 <details>
 <summary><strong>同事会知道是 AI 么？</strong></summary>
 
-你来定。默认不标，消息看起来就是你发的。想标明，就在「设置 > AI 替我发的消息」里打开，前面会加上「[AI 代发]」，也能按人、按聊天单独设。有人认真问是不是 AI 在回，它不会否认，留给你自己答。[哪些会标，哪些标不了](docs/oncall.zh-CN.md#替你发的消息要不要标明是-ai)
+你来定。默认不标，消息看起来就是你发的。想标明，就在「设置 > AI 和回复 > AI 替我发的消息」里打开，前面会加上「[AI 代发]」，也能按人、按聊天单独设。有人认真问是不是 AI 在回，它不会否认，留给你自己答。[哪些会标，哪些标不了](docs/oncall.zh-CN.md#替你发的消息要不要标明是-ai)
 
 </details>
 
@@ -196,7 +196,7 @@ shikigami oncall 我回来了
 - **[iphone-use](https://github.com/leeguooooo/iphone-use)**：让会话操作真的 iPhone
 - **[Open Cross Session](https://github.com/leeguooooo/open-cross-session)**：让 Claude Code 和 Codex 的会话互相发消息、互相叫醒。式神靠它叫醒你的会话
 
-它和这些工具一起干活。我们做的：[ocs (Open Cross Session)](https://github.com/leeguooooo/open-cross-session)、[wechat-use](https://github.com/leeguooooo/wechat-use)、[mail-use](https://github.com/leeguooooo/mail-use)、[chrome-use](https://github.com/leeguooooo/chrome-use)、[memory-use](https://github.com/leeguooooo/memory-use)、[reminders-use](https://github.com/leeguooooo/reminders-use)、[stop-slop](https://github.com/leeguooooo/stop-slop-zh)。别人做的：[lark-cli](https://github.com/larksuite/cli)、[dws](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli)、[wacli](https://github.com/openclaw/wacli)、[Slack CLI](https://github.com/slackapi/slack-cli)、[Rex](https://www.superlogical.com/rex)、[Codex](https://github.com/openai/codex)、[Claude Code](https://github.com/anthropics/claude-code)、[OpenCode](https://github.com/anomalyco/opencode)、[Pi](https://github.com/earendil-works/pi)、[Antigravity CLI](https://github.com/google-antigravity/antigravity-cli)、[Ollama](https://github.com/ollama/ollama)、[LM Studio](https://lmstudio.ai)、[magpie](https://github.com/yetone/magpie)。App 里看得到哪些已经装在你的电脑上，还有内置的开源软件和许可：设置 → 关于 → 用到的技术。
+它和这些工具一起干活。我们做的：[ocs (Open Cross Session)](https://github.com/leeguooooo/open-cross-session)、[wechat-use](https://github.com/leeguooooo/wechat-use)、[mail-use](https://github.com/leeguooooo/mail-use)、[chrome-use](https://github.com/leeguooooo/chrome-use)、[memory-use](https://github.com/leeguooooo/memory-use)、[reminders-use](https://github.com/leeguooooo/reminders-use)、[stop-slop](https://github.com/leeguooooo/stop-slop-zh)。别人做的：[lark-cli](https://github.com/larksuite/cli)、[dws](https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli)、[wacli](https://github.com/openclaw/wacli)、[Slack CLI](https://github.com/slackapi/slack-cli)、[Rex](https://www.superlogical.com/rex)、[Codex](https://github.com/openai/codex)、[Claude Code](https://github.com/anthropics/claude-code)、[OpenCode](https://github.com/anomalyco/opencode)、[Pi](https://github.com/earendil-works/pi)、[Antigravity CLI](https://github.com/google-antigravity/antigravity-cli)、[Ollama](https://github.com/ollama/ollama)、[LM Studio](https://lmstudio.ai)、[magpie](https://github.com/yetone/magpie)。App 里看得到哪些已经装在你的电脑上，还有内置的开源软件和许可：设置 > 关于和帮助 > 用到的技术。
 
 ## 参与
 

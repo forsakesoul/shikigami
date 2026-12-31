@@ -73,6 +73,8 @@ type Text struct {
 	Prons     Pron
 	Hide      Hide
 	Fit       Fit
+	Shelves   Shelves
+	Support   Support
 	Recall    Recall
 	Island    Island
 	Daily     Daily

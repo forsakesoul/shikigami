@@ -23,7 +23,7 @@ func (b *bench) noted(x *desk.Notes) {
 func (b *bench) startNotes() {
 	b.Helper()
 	w := b.m.T
-	b.m.Go(pageSettings)
+	b.turn(setLinks)
 	b.settle()
 	b.has(w.Fit.Notes)
 	b.click(w.Notes.Start + " " + w.Notes.Title)

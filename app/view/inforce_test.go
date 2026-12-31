@@ -27,7 +27,7 @@ func (b *bench) inPlace(place string) map[string]string {
 // The page lists what the other pages have, says who each is from, and takes
 // it back there.
 func TestRulesInForce(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setTrust)
 	b.tt = ui.NewTester(b.m.Main, 1080, 6000)
 	b.settle()
 	w := b.m.T.InForce
@@ -74,7 +74,7 @@ func TestRulesInForce(t *testing.T) {
 
 // Search, scope and origin narrow it down.
 func TestRulesFilter(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setTrust)
 	b.tt = ui.NewTester(b.m.Main, 1080, 6000)
 	b.settle()
 	b.d.Loosen("c1", "对账脚本", "回短一点")
@@ -105,7 +105,7 @@ func TestRulesFilter(t *testing.T) {
 
 // What the AI learned of somebody can be confirmed or denied, as on the card.
 func TestRulesOfPerson(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setTrust)
 	b.tt.Close() // it would take the card for itself
 	b.tt = ui.NewTester(b.m.Main, 1080, 6000)
 	b.settle()
@@ -163,14 +163,14 @@ func TestRulesFromElsewhere(t *testing.T) {
 	b.settle()
 	b.has("回短一点")
 	b.m.finding.Open.Set(false)
-	b.m.Go(pageSettings)
+	b.turn(setTrust)
 	b.settle()
-	b.has(b.m.T.Appearance) // the settings, not the page left open before
+	b.has(b.m.T.FreeHand, w.Title) // that page, not the one left open before
 }
 
 // With hundreds of people a part shows first, and a press shows the rest.
 func TestManyRules(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setTrust)
 	b.tt = ui.NewTester(b.m.Main, 1080, 12000)
 	b.settle()
 	b.alter(func(x *desk.Snapshot) {
@@ -204,7 +204,7 @@ func TestRulesShots(t *testing.T) {
 		name, lang, place string
 		dark              bool
 	}{{"rules", "zh-Hans", "", false}, {"rules-dark", "zh-Hans", "", true}, {"rules-es", "es", "", false}, {"rules-en", "en", "", false}, {"rules-ja", "ja", "", false}, {"rules-chat", "zh-Hans", "chat:c2", false}, {"rules-set", "zh-Hans", "-", false}, {"rules-tune", "zh-Hans", "+", false}, {"rules-nomore", "zh-Hans", "nomore", false}, {"rules-tools", "zh-Hans", "tools", false}, {"rules-tools-es", "es", "tools", false}, {"rules-set-ja", "ja", "-", false}} {
-		b := open(t, demo.Normal, pageSettings)
+		b := within(t, demo.Normal, setTrust)
 		b.d.Speak(x.lang)
 		b.m.Speak(words.For(x.lang))
 		b.settle()

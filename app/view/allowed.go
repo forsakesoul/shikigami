@@ -72,7 +72,7 @@ func (m *Model) wakes(f desk.Following, who int) string {
 func (m *Model) allowed() {
 	t, at := m.T.Allowed, m.snap.Get
 	ui.Show(func() bool { return at().Allowed != nil }, func() {
-		section(t.Title, func() {
+		plate(func() {
 			ui.For(func() []desk.Allowed { return at().Allowed }, func(x desk.Allowed) desk.Allowed { return x }, func(x desk.Allowed) {
 				title, about := m.allows(x)
 				ui.Row().Style(row, s.Gap(16)).Children(func() {
@@ -93,20 +93,22 @@ func (m *Model) allowed() {
 		})
 	})
 	ui.Show(func() bool { return len(at().Plugins) > 0 }, func() {
-		section(t.Plugins, func() {
-			ui.For(func() []desk.Plugin { return at().Plugins }, func(x desk.Plugin) desk.Plugin { return x }, func(x desk.Plugin) {
-				ui.Row().Style(row, s.Gap(16)).Children(func() {
-					if x.Ready {
-						says(x.Name, x.Description, x.When)
-					} else {
-						says(x.Name, t.Changed)
-					}
-					button(t.Drop, nil, plain, func() { m.Do(desk.Action{Do: desk.DropPlugin, ID: x.Name, Name: x.Name}) }).
-						Label(t.Drop + " " + x.Name).Disabled(m.locked)
+		m.item("plugins", func() {
+			section(t.Plugins, func() {
+				ui.For(func() []desk.Plugin { return at().Plugins }, func(x desk.Plugin) desk.Plugin { return x }, func(x desk.Plugin) {
+					ui.Row().Style(row, s.Gap(16)).Children(func() {
+						if x.Ready {
+							says(x.Name, x.Description, x.When)
+						} else {
+							says(x.Name, t.Changed)
+						}
+						button(t.Drop, nil, plain, func() { m.Do(desk.Action{Do: desk.DropPlugin, ID: x.Name, Name: x.Name}) }).
+							Label(t.Drop + " " + x.Name).Disabled(m.locked)
+					})
+					line()
 				})
-				line()
+				ui.Row().Style(row).Children(func() { ui.Text(t.PluginsSub).Style(small) })
 			})
-			ui.Row().Style(row).Children(func() { ui.Text(t.PluginsSub).Style(small) })
 		})
 	})
 }
@@ -116,13 +118,12 @@ func (m *Model) dayTime(t time.Time) string {
 	return m.T.Dates.Day(t.Local()) + " " + t.Local().Format("15:04")
 }
 
-// exceptions are the colleagues whom "trust all colleagues" leaves out.
-func (m *Model) exceptions() {
+// exceptPage is the colleagues whom "trust all colleagues" leaves out.
+func (m *Model) exceptPage() {
 	t := m.T.Allowed
 	of := func() []desk.Trusted { return m.snap.Get().Except }
 	ui.Show(func() bool { return len(of()) > 0 }, func() {
-		ui.Column().Style(s.Padding(12, 16), s.Gap(8)).Children(func() {
-			ui.Text(t.Except).Style(strong)
+		ui.Column().Style(card, s.Padding(12, 16), s.Gap(8)).Children(func() {
 			ui.Row().Style(s.Wrap(true), s.Gap(8)).Children(func() {
 				ui.For(of, func(x desk.Trusted) string { return x.ID }, func(x desk.Trusted) {
 					ui.Row().Style(s.Gap(6), s.Height(30), s.Padding(0, 2, 0, 5), s.Radius(15), s.Background(quiet), s.NoShrink(true)).Children(func() {
@@ -135,7 +136,6 @@ func (m *Model) exceptions() {
 			})
 			ui.Text(t.ExceptSub).Style(small)
 		})
-		line()
 	})
 }
 

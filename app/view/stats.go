@@ -206,41 +206,43 @@ func (m *Model) countSetting() {
 			ui.DynamicOn(func() statsKey { return statsKey{m.Stats.Get(), m.undone.Get()} }, func(k statsKey) {
 				x := k.Stats
 				on := x.State == desk.StatsOn || x.State == desk.StatsWaits || x.Again
-				setting(t.Setting, func() string {
-					switch x.State {
-					case desk.StatsAsk:
-						if x.Again {
-							return t.Kept
-						}
-						return t.Asks
-					case desk.StatsWaits:
-						return t.Waits(x.At)
-					case desk.StatsOff:
-						return t.Off
-					case desk.StatsBanned:
-						if x.By == "admin" {
-							return t.ByAdmin
-						}
-						return t.Banned
-					}
-					return t.On
-				}, func() {
-					ui.Row().Style(s.Gap(10), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-						if x.Next != "" {
-							button(t.What, nil, plain, func() { m.letter.Set(true) })
-						}
-						v := ui.NewSignal(on)
-						sw := ui.Switch(v, "").Label(t.Setting).Disabled(x.State == desk.StatsBanned).OnChange(func() {
-							if !v.Peek() {
-								m.tellStats("off", nil)
-								return
+				m.item("count", func() {
+					setting(t.Setting, func() string {
+						switch x.State {
+						case desk.StatsAsk:
+							if x.Again {
+								return t.Kept
 							}
-							// Whoever turns it on sees what that means.
-							m.tellStats("on", func() { m.letter.Set(true) })
-						})
-						if x.State == desk.StatsBanned {
-							sw.Tooltip(t.Reason(x.By, x.Path))
+							return t.Asks
+						case desk.StatsWaits:
+							return t.Waits(x.At)
+						case desk.StatsOff:
+							return t.Off
+						case desk.StatsBanned:
+							if x.By == "admin" {
+								return t.ByAdmin
+							}
+							return t.Banned
 						}
+						return t.On
+					}, func() {
+						ui.Row().Style(s.Gap(10), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+							if x.Next != "" {
+								button(t.What, nil, plain, func() { m.letter.Set(true) })
+							}
+							v := ui.NewSignal(on)
+							sw := ui.Switch(v, "").Label(t.Setting).Disabled(x.State == desk.StatsBanned).OnChange(func() {
+								if !v.Peek() {
+									m.tellStats("off", nil)
+									return
+								}
+								// Whoever turns it on sees what that means.
+								m.tellStats("on", func() { m.letter.Set(true) })
+							})
+							if x.State == desk.StatsBanned {
+								sw.Tooltip(t.Reason(x.By, x.Path))
+							}
+						})
 					})
 				})
 			})

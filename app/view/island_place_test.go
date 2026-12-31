@@ -60,7 +60,7 @@ func TestIslandOnOneScreen(t *testing.T) {
 
 func TestPlaceSettings(t *testing.T) {
 	for _, tag := range words.Tags {
-		b := open(t, demo.Normal, pageSettings)
+		b := within(t, demo.Normal, setIsland)
 		if tag != "zh-Hans" {
 			b.m.Speak(words.For(tag))
 		}

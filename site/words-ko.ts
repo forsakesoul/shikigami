@@ -106,7 +106,7 @@ export const ko: typeof zh = {
 
   connectH: "쓰던 채팅 앱을<br>그대로 연결", connectP: "Slack, Telegram, WhatsApp, Lark, WeChat, DingTalk 중 하나만 있으면 됩니다. Lark가 없어도 괜찮습니다. 답장, 결정 요청, 일일 보고서는 어느 앱에서나 됩니다. WeChat은 계정이 제재될 수 있으니 연결하기 전에 <a href='#faq'>자주 묻는 질문</a>을 읽어 주세요.",
   connect: [
-    ["안내대로 누르기", "Settings의 Chat apps에서 연결합니다. WhatsApp은 휴대폰으로 코드를 찍고, WeChat은 Telegram에서 활성화 코드를 신청한 뒤 별도의 WeChat을 설치하고 로그인합니다. 창이 차례로 안내합니다. Telegram은 끝까지 차례로 안내합니다. Slack은 복사된 명령을 보내고 확인을 누른 뒤 코드를 복사합니다."],
+    ["안내대로 누르기", "Settings &gt; Connections에서 연결합니다. WhatsApp은 휴대폰으로 코드를 찍고, WeChat은 Telegram에서 활성화 코드를 신청한 뒤 별도의 WeChat을 설치하고 로그인합니다. 창이 차례로 안내합니다. Telegram은 끝까지 차례로 안내합니다. Slack은 복사된 명령을 보내고 확인을 누른 뒤 코드를 복사합니다."],
     ["먼저 초안만", "막 연결한 앱은 초안만 쓰고 보내지 않습니다. 몇 개 읽어 보고 마음에 들면 실제로 답장하게 합니다."],
     ["끊기면 보입니다", "로그인이 풀린 앱은 메뉴 막대 아이콘에 이름이 나옵니다. 옆의 버튼으로 다시 로그인합니다."],
   ],
@@ -168,6 +168,6 @@ export const ko: typeof zh = {
     ["계정이 제한될 수 있나요?", "네. 보도에 따르면 WeChat은 2026년 12월 3일 공지에서 자동 답장, 여러 개 실행, 키 입력 흉내, 자동화 스크립트를 금지된 프로그램으로 꼽고, 정도에 따라 계정을 제재한다고 했습니다. 시키가미의 대신 답장과 그때 쓰는 별도의 WeChat이 모두 여기에 해당합니다. 중요한 WeChat 계정에는 쓰지 마세요. 초안만 쓰게 하고 직접 보내면 위험은 줄지만, 별도의 WeChat은 계속 실행되므로 없어지지는 않습니다. WhatsApp과 Telegram도 계정을 제한할 수 있습니다. WhatsApp은 비공식 프로그램을 허용하지 않으며, Telegram 약관은 AI의 데이터 이용을 제한합니다. 지켜볼 수 있는 대화 하나로 시작하세요."],
   ],
 
-  foot: [["GitHub", GH], ["당번 안내(영어)", doc("oncall.md")], ["설정(영어)", doc("configuration.md")], ["릴리스", `${GH}/releases`], ["개인정보", "https://shikigami.leeguoo.com/ko/privacy/"], ["개발 참여", `${GH}/blob/main/CONTRIBUTING.md`]],
+  foot: [["GitHub", GH], ["당번 안내(영어)", doc("oncall.md")], ["설정(영어)", doc("configuration.md")], ["릴리스", `${GH}/releases`], ["개인정보", "https://shikigami.leeguoo.com/ko/privacy/"], ["개발 참여", `${GH}/blob/main/CONTRIBUTING.md`], ["후원", `${GH}/blob/main/README.md#support`]],
   bye: "메시지는 내 이름으로 나갑니다. 대화 하나로 시작하세요.",
 };
