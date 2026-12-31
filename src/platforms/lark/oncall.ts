@@ -2005,7 +2005,7 @@ export class Desk {
     const wakes = this.wakes();
     if (wakes === undefined || !handed(readState(process.env, wakes)).some((w) => this.holds(w.chat))) return;
     updateState(process.env, wakes, (state) => {
-      for (const w of handed(state).filter((x) => this.holds(x.chat))) endWhole(state, w);
+      for (const w of handed(state).filter((x) => this.holds(x.chat))) endWhole(state, w, undefined, true);
     });
   }
   /** Nothing went out: a session may have the message. */

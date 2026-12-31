@@ -13,6 +13,8 @@ import type { RoundContext } from "../wake-cli.ts";
 import { endWhole, handed, lookAtHolders, passOn, type Side } from "./lark/absent-holder.ts";
 import { moveBack, moveChat } from "./lark/handoff.ts";
 import { READ } from "./lark/oncall-session.ts";
+import { pass, passMessages } from "./pass.ts";
+import { answering } from "../things.ts";
 import type { ChatPlatform, ChatSource, CliRun, Message } from "./types.ts";
 import { shutIn } from "./shut.ts";
 import { splitChat } from "./wechat/accounts.ts";
@@ -29,14 +31,14 @@ export function sendCommand(app: TakeApp, chat: string, first = ""): string {
   const flag = app === "dingtalk" ? "--group" : app === "slack" ? "--channel" : "--chat";
   return cmd(app) + " send -- " + flag + " " + quote(chat) + " --text '…'" + (app === "dingtalk" ? " --yes" : "");
 }
-const readCommand = (app: TakeApp, chat: string, first = "") => READ[app](app === "dingtalk" ? quote(chat) : chat, selfCommand().map(quote).join(" "), app === "wechat" ? splitChat(chat).account || first : "");
+export const readCommand = (app: TakeApp, chat: string, first = "") => READ[app](app === "dingtalk" ? quote(chat) : chat, selfCommand().map(quote).join(" "), app === "wechat" ? splitChat(chat).account || first : "");
 
 const en = {
-  usage: (a: TakeApp) => "usage: " + cmd(a) + " take <chat|name> [--all]\n       " + cmd(a) + " handoff <chat|name> --to <address> [--brief <file>|-] [--all]\n       " + cmd(a) + " give-back <chat|name>",
+  usage: (a: TakeApp) => "usage: " + cmd(a) + " take <chat|name> [--all]\n       " + cmd(a) + " handoff <chat|name> --to <address> [--brief <file>|-] [--all]\n       " + cmd(a) + " give-back <chat|name>\n       " + cmd(a) + " pass <message id> --to <address> [--note <why>]",
   noSession: "this has to run in an agent session: the chat is given to that session. Nothing changed",
-  held: (owner: string, a: TakeApp, chat: string, me: string) => "nothing changed: " + owner + " has this chat. Only if your user said in this session that you take it over from there: " + cmd(a) + " handoff " + quote(chat) + " --to " + me,
-  refused: (owner: string, a: TakeApp, chat: string, me: string) => "Not sent: " + owner + " has this whole chat, and only that session writes there. Pass on what matters with: ocs dm " + owner + " \"…\". Only if your user said in this session that you take it over: " + cmd(a) + " handoff " + quote(chat) + " --to " + me,
-  which: "Not sent: a session has a whole chat here, and it is not clear which chat this goes to. Give the chat by its id.",
+  held: (owner: string, a: TakeApp, chat: string) => "nothing changed: " + owner + " has this whole chat and is running. For a matter of your own just send: the answer comes to you, and the chat stays there. To have the whole chat, ask that session to hand it over: ocs dm " + owner + " \"…\" (" + cmd(a) + " handoff " + quote(chat) + " --to <your address>). Your user can also move it in the Shikigami app",
+  answering: (owner: string, id: string) => "Not sent: " + id + " is for " + owner + ", and only that session answers it. Pass on what matters with: ocs dm " + owner + " \"…\". Something of your own goes without a quote",
+  covered: (owner: string) => "Not sent: " + owner + " has this whole chat, so on-call writes nothing there",
   channels: "a Slack channel cannot be taken over yet, only a direct chat. In a channel follow one message: shikigami slack watch <channel>/<ts>. Nothing changed",
   empty: (a: TakeApp) => "there is no message in that chat from the last seven days. Send the first one with " + cmd(a) + " send, then take it over. Nothing changed",
   noChat: (why: string) => "could not read the chat: " + why + ". Nothing changed",
@@ -47,8 +49,8 @@ const en = {
   undone: (to: string) => "the message to " + to + " could not be delivered, so the chat went back to where it was",
   done: (name: string, to: string) => "the chat with " + name + " belongs to " + to + " now",
   unsure: (to: string) => "it is not certain that " + to + " saw the message. Look with: ocs peek " + to,
-  yours: (app: string, name: string, chat: string, group: boolean, all: boolean) => "[" + app + "] The whole " + (group ? "group" : "chat with") + " " + name + " (" + chat + ") is yours now (beta). On-call and other sessions no longer write there. " +
-    (!group ? "Every message there wakes you." : all ? "EVERYTHING anybody writes in this group is read and wakes you, also what is not meant for your user." : "Only what mentions your user or answers them wakes you, not the rest."),
+  yours: (app: string, name: string, chat: string, group: boolean, all: boolean) => "[" + app + "] The whole " + (group ? "group" : "chat with") + " " + name + " (" + chat + ") is yours now (beta). On-call no longer writes there. " +
+    (!group ? "Every message there wakes you, except what answers a question of another session." : all ? "EVERYTHING anybody writes in this group is read and wakes you, also what is not meant for your user." : "Only what mentions your user or answers them wakes you, not the rest."),
   repliesOnly: "WhatsApp does not say here who is mentioned: only answers to your user's messages wake you. A plain @ does not. With --all everything in the group is read: ask your user first.",
   open: (ids: readonly string[]) => "Still without an answer: " + ids.join(", "),
   busy: (ids: readonly string[]) => "On-call or another session already began to answer these. Do not answer them unless you are told that nothing went out: " + ids.join(", "),
@@ -61,7 +63,7 @@ const en = {
   finish: (a: TakeApp, chat: string) => "When it is settled: " + cmd(a) + " give-back " + quote(chat) + ". After seven quiet days it goes back by itself; you hear of it a day before.",
   brief: "What you need to know, from the session that hands over:",
   briefFile: (path: string) => "What you need to know, from the session that hands over, is in this file. Read it first: " + path,
-  lost: (app: string, name: string, chat: string, to: string) => "[" + app + "] The chat with " + name + " (" + chat + ") now belongs to " + to + ". It no longer wakes you, and shikigami refuses yours. Do not send a draft you still have: pass it on with ocs dm " + to + " \"…\"",
+  lost: (app: string, name: string, chat: string, to: string) => "[" + app + "] The chat with " + name + " (" + chat + ") now belongs to " + to + ", with your matters there. It no longer wakes you. Do not send a draft you still have: pass it on with ocs dm " + to + " \"…\"",
   notYours: (owner: string) => "nothing changed: " + owner + " has this chat, and only that session gives it back. The user can do it too, by taking back everything",
   nobody: "no session has this chat. Nothing changed",
   returned: (name: string) => "the chat with " + name + " is no longer yours. On-call answers there again if the user has it covered",
@@ -79,11 +81,11 @@ const en = {
 };
 type Texts = typeof en;
 const zh: Texts = {
-  usage: (a) => "用法: " + cmd(a) + " take <聊天|名字> [--all]\n      " + cmd(a) + " handoff <聊天|名字> --to <地址> [--brief <文件>|-] [--all]\n      " + cmd(a) + " give-back <聊天|名字>",
+  usage: (a) => "用法: " + cmd(a) + " take <聊天|名字> [--all]\n      " + cmd(a) + " handoff <聊天|名字> --to <地址> [--brief <文件>|-] [--all]\n      " + cmd(a) + " give-back <聊天|名字>\n      " + cmd(a) + " pass <消息编号> --to <地址> [--note <原因>]",
   noSession: "要在 agent 会话里运行，聊天是交给那个会话的。没有改动",
-  held: (owner, a, chat, me) => "没有改动：这个聊天在 " + owner + " 手里。用户在这个会话里说了由你接过来，才运行：" + cmd(a) + " handoff " + quote(chat) + " --to " + me,
-  refused: (owner, a, chat, me) => "没发出去：这个聊天整个交给了 " + owner + "，只有它能在那里说话。要转告的事用：ocs dm " + owner + " \"…\"。用户在这个会话里说了由你接过来，才运行：" + cmd(a) + " handoff " + quote(chat) + " --to " + me,
-  which: "没发出去：这里有聊天整个交给了会话，这条发给哪个聊天认不出来。请用聊天的编号指定。",
+  held: (owner, a, chat) => "没有改动：这个聊天整个归 " + owner + "，它还在运行。只说你自己的事，直接发就行，对方的回答会叫醒你，聊天还归它。要整个接过来，请它交给你：ocs dm " + owner + " \"…\"（" + cmd(a) + " handoff " + quote(chat) + " --to <你的地址>）。用户也可以在式神 App 里改",
+  answering: (owner, id) => "没发出去：" + id + " 由 " + owner + " 来回，只有它能回这条。要转告的事用：ocs dm " + owner + " \"…\"。你自己的事不引用，直接发",
+  covered: (owner) => "没发出去：这个聊天整个归 " + owner + "，值班不在那里说话",
   channels: "Slack 频道还不能整个接手，只能接手私聊。频道里可以盯一条消息：shikigami slack watch <频道>/<ts>。没有改动",
   empty: (a) => "这个聊天最近七天没有消息。先用 " + cmd(a) + " send 发第一条，再接手。没有改动",
   noChat: (why) => "读不到这个聊天：" + why + "。没有改动",
@@ -94,8 +96,8 @@ const zh: Texts = {
   undone: (to) => "消息没能送到 " + to + "，聊天已经回到原来的状态",
   done: (name, to) => "和 " + name + " 的聊天现在归 " + to,
   unsure: (to) => "不确定 " + to + " 有没有看到这条消息，用 ocs peek " + to + " 看一下",
-  yours: (app, name, chat, group, all) => "[" + app + "] " + (group ? "群「" + name + "」" : "和 " + name + " 的聊天") + "（" + chat + "）整个交给你了（试用）。值班和别的会话不会再在那里说话。" +
-    (!group ? "那里的每条消息都会叫醒你。" : all ? "这个群里所有人说的每一句都会读，都会叫醒你，和用户无关的也一样。" : "只有提到用户或者回复用户的消息会叫醒你，其他的不会。"),
+  yours: (app, name, chat, group, all) => "[" + app + "] " + (group ? "群「" + name + "」" : "和 " + name + " 的聊天") + "（" + chat + "）整个交给你了（试用）。值班不会再在那里说话。" +
+    (!group ? "那里的每条消息都会叫醒你，只有回答别的会话问的那句会去叫醒那个会话。" : all ? "这个群里所有人说的每一句都会读，都会叫醒你，和用户无关的也一样。" : "只有提到用户或者回复用户的消息会叫醒你，其他的不会。"),
   repliesOnly: "这里认不出 WhatsApp 消息 @ 了谁：只有回复用户的消息会叫醒你，单独 @ 用户的不会。加 --all 会读群里所有消息，要先问用户。",
   open: (ids) => "还没人回的：" + ids.join("、"),
   busy: (ids) => "这几条值班或别的会话已经在回，没有通知你说没发出去，就别回：" + ids.join("、"),
@@ -108,7 +110,7 @@ const zh: Texts = {
   finish: (a, chat) => "办完了就交还：" + cmd(a) + " give-back " + quote(chat) + "。连续七天没有消息会自动交还，前一天会先告诉你。",
   brief: "交接的会话要你知道的：",
   briefFile: (path) => "交接的会话要你知道的写在这个文件里，先读：" + path,
-  lost: (app, name, chat, to) => "[" + app + "] 和 " + name + " 的聊天（" + chat + "）现在归 " + to + "。那里的消息不再叫醒你，你发也会被拦下。手上的草稿别发，用 ocs dm " + to + " \"…\" 转过去",
+  lost: (app, name, chat, to) => "[" + app + "] 和 " + name + " 的聊天（" + chat + "）现在归 " + to + "，你在那里没办完的事也归它。那里的消息不再叫醒你。手上的草稿别发，用 ocs dm " + to + " \"…\" 转过去",
   notYours: (owner) => "没有改动：这个聊天在 " + owner + " 手里，只有它能交还。用户也可以用「全部收回」拿回来",
   nobody: "没有会话接手这个聊天。没有改动",
   returned: (name) => "和 " + name + " 的聊天不归你了。用户让值班接管了的话，值班会接着回",
@@ -127,14 +129,10 @@ const zh: Texts = {
 /** Read by sessions. What the user sees is in the App. */
 export const takeTexts = (lang: Locale): Texts => (lang === "zh" ? zh : en);
 
-/** Why a session may not write to this chat: another one has all of it. Undefined: it may. */
-export function takenBy(env: NodeJS.ProcessEnv, P: ChatPlatform, to: { chat?: string; person?: string }, me: () => readonly string[], lang: Locale, now = Date.now()): string | undefined {
-  const app = P.id as TakeApp, T = takeTexts(lang), state = readState(env, P), all = handed(state, now).filter((w) => w.sole.gone === undefined);
-  if (all.length === 0) return undefined;
-  const w = to.chat !== undefined ? holder(state, to.chat, now) : all.find((x) => to.person !== undefined && x.sole.peer === to.person);
-  if (w === undefined) return to.chat !== undefined || (to.person !== undefined && all.every((x) => x.sole.peer !== undefined || x.sole.group)) ? undefined : T.which;
-  const mine = me();
-  return mine.includes(w.owner.toLowerCase()) ? undefined : T.refused(w.owner, app, w.chat, mine[0] ?? "<address>");
+/** Why on-call may not write to this chat: a session has all of it. Undefined: it may. */
+export function takenBy(env: NodeJS.ProcessEnv, P: ChatPlatform, chat: string, me: () => readonly string[], lang: Locale, now = Date.now()): string | undefined {
+  const w = holder(readState(env, P), chat, now);
+  return w === undefined || mineIs(w.owner, me()) ? undefined : takeTexts(lang).covered(w.owner);
 }
 
 export interface Found { chat: string; name: string; peer?: string; group?: true }
@@ -207,7 +205,7 @@ export async function take(d: TakeDeps, what: string, o: { all?: boolean; to?: s
     owner = found;
   }
   const mine = d.me.includes(owner.toLowerCase()), prior = handedTo(readState(env, P), chat), before = prior?.sole?.gone === undefined ? prior : undefined;
-  if (o.to === undefined && before !== undefined && !mineIs(before.owner, d.me)) throw Error(T.held(before.owner, app, chat, d.me[0]!));
+  if (d.me.length > 0 && before !== undefined && !mineIs(before.owner, d.me)) throw Error(T.held(before.owner, app, chat));
   const all = group && (o.all === true || (o.all === undefined && before?.sole?.all === true)), now = Date.now(), source = P.source(d.run), self = await d.self();
   const rows = await recent(source, chat, now, T), top = rows.findLast((m) => P.ids.message.test(m.message_id!));
   if (top === undefined) throw Error(T.empty(app));
@@ -257,7 +255,7 @@ export async function giveBack(d: TakeDeps, what: string): Promise<void> {
   const over = updateState(env, P, (state) => {
     const x = handed(state, now).find((y) => y.chat === w.chat);
     if (x === undefined || x.owner !== w.owner) return false;
-    endWhole(state, x, open);
+    endWhole(state, x, open, d.me.length === 0);
     // The session is told right here.
     if (d.me.length > 0) state.tell = state.tell?.filter((t) => !(t.what === "back" && t.chat === x.chat && t.owner === x.owner));
     return true;
@@ -268,9 +266,21 @@ export async function giveBack(d: TakeDeps, what: string): Promise<void> {
 }
 
 /** `take`, `handoff` and `give-back` of one app. */
-export async function takeCommand(d: TakeDeps, sub: string, rest: readonly string[], o: { all: boolean; to?: string; brief?: string }): Promise<void> {
+export async function takeCommand(d: TakeDeps, sub: string, rest: readonly string[], o: { all: boolean; to?: string; brief?: string; note?: string }): Promise<void> {
   const T = takeTexts(d.lang), app = d.P.id as TakeApp, what = rest[0];
-  if (rest.length !== 1 || !what || (sub === "handoff" && o.to === undefined)) throw Error(T.usage(app));
+  if (rest.length !== 1 || !what || ((sub === "handoff" || sub === "pass") && o.to === undefined)) throw Error(T.usage(app));
+  if (sub === "pass") {
+    if (!d.P.ids.message.test(what)) throw Error(T.usage(app));
+    const first = app === "wechat" ? await d.first?.() ?? "" : "";
+    return pass(what, o.to!, o.note, { env: d.env, P: d.P, run: d.run, self: await d.self(), me: d.me, live: () => d.live(), deliver: d.deliver, say: d.say, T: passMessages(d.lang, app), read: (chat) => readCommand(app, chat, first), follows: () => undefined, forget: () => () => {},
+      stopped: (chat, id) => {
+        const shut = shutIn(d.env, app, { chat }, d.lang), state = readState(d.env, d.P), other = answering(state, id), whole = holder(state, chat);
+        // Outside a session it is the user, who may give it to anybody.
+        const why = shut ?? (d.me.length === 0 ? undefined : other !== undefined ? (mineIs(other, d.me) ? undefined : T.answering(other, id)) : whole !== undefined && !mineIs(whole.owner, d.me) ? T.held(whole.owner, app, chat) : undefined);
+        if (why !== undefined) throw Error(why);
+        return false;
+      } });
+  }
   if (sub === "give-back") return giveBack(d, what);
   let brief: string | undefined;
   if (o.brief !== undefined) try { brief = readFileSync(o.brief === "-" ? 0 : o.brief, "utf8"); } catch { throw Error(T.noBrief(o.brief)); }
