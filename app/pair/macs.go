@@ -36,9 +36,6 @@ type Other struct {
 	Seen time.Time                  `json:"seen,omitzero"`
 	On   map[string]json.RawMessage `json:"on,omitempty"`
 	Stop []string                   `json:"stop,omitempty"`
-	// Let is the scope that the user gave the other one here, by saying that the
-	// numbers agree under a text that names it.
-	Let int `json:"let,omitempty"`
 	// Scope is what this Mac may do there, and Most what it could with a yes
 	// over there. Both are as of the last connection since the app started, and
 	// nothing before.
@@ -255,7 +252,7 @@ func (m *Macs) Pair(ctx context.Context, link string, code func(string), sure <-
 	if err != nil {
 		return err
 	}
-	o := Other{Name: k.Name, Node: k.Node, Address: k.Address, Seen: time.Now(), Let: Everything}
+	o := Other{Name: k.Name, Node: k.Node, Address: k.Address, Seen: time.Now()}
 	select {
 	case <-sure:
 	case <-ctx.Done():
@@ -367,11 +364,8 @@ func (m *Macs) both(ctx context.Context, w *wire, o Other) error {
 	if slices.ContainsFunc(m.Host.Status().Phones, func(p Phone) bool { return p.Key == got.OK.Key }) {
 		return ErrUnpaired
 	}
-	p := Phone{Key: got.OK.Key, Name: o.Name, Since: time.Now(), Mac: true, Scope: o.Let}
-	if o.Let > 0 {
-		p.Agreed = p.Since
-	}
-	if err := m.Host.add(p); err != nil {
+	// What it may do here beyond a phone is a question of its own; see Host.Let.
+	if err := m.Host.add(Phone{Key: got.OK.Key, Name: o.Name, Since: time.Now(), Mac: true}); err != nil {
 		return err
 	}
 	if err := m.edit(o.ID, func(o *Other) { o.Key = got.OK.Key }); err != nil {

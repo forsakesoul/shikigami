@@ -123,6 +123,25 @@ func (m *Model) gather(list []pair.Other) {
 		}
 	}
 	m.others.Set(list)
+	m.offerBack()
+}
+
+// offerBack asks whether a Mac that was just connected from here may do
+// everything on this one. That the numbers agree is no yes to it: the link can
+// have come from somebody else. It waits until that Mac is on the list.
+func (m *Model) offerBack() {
+	if m.joined == "" || m.letting.Peek().Key != "" {
+		return
+	}
+	o := find(m.others.Peek(), func(o pair.Other) bool { return o.ID == m.joined })
+	p := find(m.phones.Peek().Phones, func(p pair.Phone) bool { return o.Key != "" && p.Key == o.Key && p.Mac })
+	if p.Key == "" {
+		return
+	}
+	m.joined = ""
+	if !p.All() {
+		m.letting.Set(pair.Phone{Key: p.Key, Name: o.Called()})
+	}
 }
 
 func (f *far) start() {
@@ -638,6 +657,8 @@ func (m *Model) pairWith(link string) {
 				list := m.others.Peek()
 				if len(list) > 0 {
 					m.say(ui.Toast{Title: t.Paired(list[len(list)-1].Called())})
+					m.joined = list[len(list)-1].ID
+					m.offerBack()
 				}
 			case errors.Is(err, pair.ErrRefused):
 				m.say(ui.Toast{Title: t.Refused, Type: "error"})
