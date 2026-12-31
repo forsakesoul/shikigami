@@ -289,7 +289,7 @@ func (m *Model) also(x dayView) {
 	if x.Of.Key != "" { // there it is among the rest
 		life = nil
 	}
-	if len(x.Decided)+len(x.Steps)+len(life)+len(minor)+len(open) == 0 {
+	if len(x.Decided)+len(x.Lapsed)+len(x.Steps)+len(life)+len(minor)+len(open) == 0 {
 		return
 	}
 	section(t.Besides, func() {
@@ -320,6 +320,14 @@ func (m *Model) also(x dayView) {
 		put(t.Decided, icons.Check, toneGood, sub, len(x.Decided), func() {
 			for _, k := range x.Decided {
 				m.decided(k)
+			}
+		})
+		put(t.Lapsed, icons.Hourglass, toneQuiet, t.LapsedSub, len(x.Lapsed), func() {
+			for _, k := range x.Lapsed {
+				ui.Column().Style(s.Gap(2), s.Padding(6, 0)).Children(func() {
+					ui.Text(k.Text).Style(normal).Selectable()
+					ui.Text(dotted(words.Clock(k.At.Local()), cmp.Or(k.Name, t.Unnamed))).Style(small)
+				})
 			}
 		})
 		put(t.Steps, icons.SquareTerminal, toneAccent, t.StepsSub, len(x.Steps), func() {

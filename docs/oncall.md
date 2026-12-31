@@ -602,7 +602,7 @@ The request appears at the top of the on-call tab. When you are at the Mac it co
 - **Single requests come as one list**, at most every half hour, every two hours while the last one is unanswered, and not between 23:00 and 8:00. The tab shows them at once. 👍 agrees to all, 👎 to none, and a reply such as `1 3` agrees to those and refuses the others.
 - An answer in Lark reaches the session within seconds, and within about 20 seconds once the request is older than an hour.
 - A session that asks a fourth time within a day is told to ask for the kind of work instead.
-- An answer to a single request holds for exactly that request. If the plan changes, the session has to ask again. After three days without an answer the request lapses.
+- An answer to a single request holds for exactly that request. If the plan changes, the session has to ask again. After three days without an answer the request lapses. The daily report of that day in the Mac app lists it under **Never answered**; if you still want it, tell that session.
 - A session that coordinates others can ask for one of them: add its address after the text. The answer goes to that session.
 - `shikigami oncall asked <id>` shows the recorded answer, so a session need not take another agent's word for it.
 - `shikigami oncall asked --others [<words>]` lists what you agreed to in all sessions within the last two weeks: the request, for which sessions, and until when. It is only to look at. A yes stays with the session it was given to, unless you agreed to the kind of work as below. No command adds to the list. It does not prove that you answered yourself: sessions run under your account on this Mac, see below.
