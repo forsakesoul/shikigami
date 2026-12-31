@@ -16,6 +16,9 @@ type Waits struct {
 	Write, Writing, Own, Send, Again, Undo, Soon, Going string
 	NoDraft                                             func(why string) string
 	Trouble                                             map[string]string
+	// A comment in WeChat Moments.
+	Moments, ToMine, Copy, Answered, PutAway, MaybeOut string
+	Post                                               func(text string) string
 }
 
 func givenTo(plain, format string) func(string, string) string {
@@ -37,6 +40,7 @@ func noDraft(plain, format string) func(string) string {
 }
 
 var waitsZh = Waits{
+	Moments: "微信朋友圈", ToMine: "回复了你的评论", Copy: "复制", Answered: "回过了", PutAway: "你收起了", MaybeOut: "不确定有没有发出去，去微信看一眼", Post: named("你发的：%s"),
 	Tab: "等你回", See: "看列表", None: "没有人在等你回", NoneSub: "别人最后说了话、你还没回的聊天，会列在这里", Skip: "不用回",
 	Many: oneOrMany("1 个聊天等你回", "%d 个聊天等你回"), Idle: oneOrMany("1 个不用回", "%d 个不用回"),
 	Why:   map[string]string{"thanks": "对方只是道谢或答应", "seen": "你看过，一天没回", "dropped": "你点了不用回"},
@@ -52,6 +56,7 @@ var waitsZh = Waits{
 }
 
 var waitsEn = Waits{
+	Moments: "WeChat Moments", ToMine: "Answers your comment", Copy: "Copy", Answered: "Answered", PutAway: "you put it away", MaybeOut: "It may have been sent. Look in WeChat", Post: named("Your post: %s"),
 	Tab: "Waiting", See: "Show", None: "Nobody is waiting for you", NoneSub: "Chats where the other side spoke last show up here", Skip: "No reply",
 	Many: oneOrMany("1 chat waits for your reply", "%d chats wait for your reply"), Idle: oneOrMany("1 needs no reply", "%d need no reply"),
 	Why:   map[string]string{"thanks": "only thanks or a yes", "seen": "you read it a day ago", "dropped": "you said no reply"},
@@ -67,6 +72,7 @@ var waitsEn = Waits{
 }
 
 var waitsJa = Waits{
+	Moments: "WeChat モーメンツ", ToMine: "自分のコメントへの返信", Copy: "コピー", Answered: "返信済み", PutAway: "片付けました", MaybeOut: "送れたかどうか不明です。WeChat で確認してください", Post: named("自分の投稿：%s"),
 	Tab: "返信待ち", See: "見る", None: "返信待ちはありません", NoneSub: "相手の発言で止まっているチャットがここに並びます", Skip: "返信不要",
 	Many: oneOrMany("1 件のチャットが返信待ち", "%d 件のチャットが返信待ち"), Idle: oneOrMany("返信不要 1 件", "返信不要 %d 件"),
 	Why:   map[string]string{"thanks": "お礼か了解だけ", "seen": "読んでから 1 日たちました", "dropped": "返信不要にしました"},
@@ -82,6 +88,7 @@ var waitsJa = Waits{
 }
 
 var waitsEs = Waits{
+	Moments: "Momentos de WeChat", ToMine: "Responde a tu comentario", Copy: "Copiar", Answered: "Ya respondí", PutAway: "lo guardaste", MaybeOut: "Quizá se envió. Míralo en WeChat", Post: named("Tu publicación: %s"),
 	Tab: "Esperan", See: "Ver", None: "Nadie espera tu respuesta", NoneSub: "Aquí salen los chats en los que la otra persona habló la última", Skip: "Sin respuesta",
 	Many: oneOrMany("1 chat espera tu respuesta", "%d chats esperan tu respuesta"), Idle: oneOrMany("1 no necesita respuesta", "%d no necesitan respuesta"),
 	Why:   map[string]string{"thanks": "solo gracias o un sí", "seen": "lo leíste hace un día", "dropped": "dijiste que no"},

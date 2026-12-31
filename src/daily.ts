@@ -10,6 +10,7 @@ import { carry, ends, loose, rootOf, type End, type Loose, type Proof } from "./
 import { ASKS, doubtful, home, lines as pairLines, plain, SAME, settle, TABLES, type Pair } from "./daily-kin.ts";
 import type { Locale } from "./i18n.ts";
 import { likeliest } from "./daily-pick.ts";
+import { chosen, choose, lately, NONE, plain as squeezed, refOf, wordOf, type Choices } from "./memory-words.ts";
 import { asked as wordsOf, weigher } from "./pieces.ts";
 import { redact } from "./report.ts";
 import { secretive } from "./secretive.ts";
@@ -61,6 +62,8 @@ export interface Matter {
   id: string; title: string; outcome: string; state: State;
   /** The part of the project it is about. Only in reports in which the outcome is a sentence that can stand alone. */
   topic?: string; stage?: Stage;
+  /** Particular things it is about, by which the page of memory ties matters together. */
+  words?: string[];
   /** Where no session tells it. */
   project?: string;
   /** It tells of a hole in the security of something, which is not for others to read. */
@@ -142,6 +145,10 @@ export class Ledger {
   /** What a project is called. The first name stays, so that it is not another one every day. */
   call(project: string, name: string): void { this.setMark("names", JSON.stringify({ [project]: name, ...this.names() })); }
   names(): Record<string, string> { return JSON.parse(this.mark("names") ?? "{}") as Record<string, string>; }
+  /** What the user calls the words of matters, and which ones they do not want. */
+  choices(): Choices { return JSON.parse(this.mark("words") ?? JSON.stringify(NONE)) as Choices; }
+  /** Another name for a word; undefined: it is not wanted; null: as it was. */
+  choose(ref: string, was: string, name: string | null | undefined): void { this.setMark("words", JSON.stringify(choose(this.choices(), ref, was, name))); }
   /** The project of each session that ever worked. */
   projects(): Map<string, string> { return new Map((this.db.query("select id, project from work where project<>'' order by day").all() as { id: string; project: string }[]).map((r) => [r.id, r.project])); }
 
@@ -167,13 +174,13 @@ export const speak: Record<Locale, string> = { zh: "Chinese", en: "English", ja:
 const nullable = (type: string) => ({ type: [type, "null"] });
 export const SCHEMA = {
   type: "object", additionalProperties: false, required: ["headline", "names", "matters"], properties: { headline: { type: "string" }, names: { type: "array", items: { type: "object", additionalProperties: false, required: ["project", "name"], properties: { project: { type: "string" }, name: { type: "string" } } } }, matters: { type: "array", items: {
-    type: "object", additionalProperties: false, required: ["title", "topic", "outcome", "stage", "guarded", "state", "waits", "people", "lines", "again"], properties: {
-      title: { type: "string" }, topic: { type: "string" }, outcome: { type: "string" }, stage: { type: ["string", "null"], enum: [...STAGES, null] }, guarded: { type: "boolean" }, state: { type: "string", enum: ["done", "open", "waits"] }, waits: nullable("string"),
+    type: "object", additionalProperties: false, required: ["title", "topic", "words", "outcome", "stage", "guarded", "state", "waits", "people", "lines", "again"], properties: {
+      title: { type: "string" }, topic: { type: "string" }, words: { type: "array", items: { type: "string" } }, outcome: { type: "string" }, stage: { type: ["string", "null"], enum: [...STAGES, null] }, guarded: { type: "boolean" }, state: { type: "string", enum: ["done", "open", "waits"] }, waits: nullable("string"),
       people: { type: "array", items: { type: "string" } }, lines: { type: "array", items: { type: "integer" } }, again: nullable("integer"),
     } } } },
 };
 /** The lines of a day as they are asked about, with what each number and key stands for. */
-export interface Asked { sessions?: Record<string, { name: string; project?: string }>; /** What parts of a project were called of late. */ topics?: Record<string, string[]>; /** Projects of which only the folder is known. */ unnamed?: string[]; lines: object[]; at: (Word | Work)[]; people: Map<string, { who: string; name: string }>; before: Matter[];
+export interface Asked { sessions?: Record<string, { name: string; project?: string }>; /** What parts of a project were called of late. */ topics?: Record<string, string[]>; /** Words that matters were given of late, and what the user chose about them. */ words?: string[]; choices?: Choices; life?: boolean; /** Projects of which only the folder is known. */ unnamed?: string[]; lines: object[]; at: (Word | Work)[]; people: Map<string, { who: string; name: string }>; before: Matter[];
   /** Matters of an earlier look at the same day, which keep their ID, and those that are over by now. */
   same?: ReadonlySet<string>; over?: ReadonlySet<string>;
   /** Matters of earlier days that may be one. */
@@ -210,11 +217,14 @@ export function lay(words: readonly Word[], work: readonly Work[], before: reado
   for (const w of likeliest(told.filter((w) => w.commit), COMMITS, (w) => w.project)) { at.push(w); lines.push({ n: at.length, project: w.project, ...(w.merged === undefined ? { commit: w.text } : { merge: w.text, ...(w.merged ? { into: w.merged } : {}) }), ...(w.tag ? { release: w.tag } : {}) }); }
   return { lines, at, people, before: [...before], sessions };
 }
+/** Words that the user took away, of this circle: the last ones. */
+const unwanted = (a: Asked): string[] => Object.entries(a.choices?.no ?? {}).flatMap(([ref, name]) => (ref.startsWith(refOf(a.life === true, "")) ? [name] : [])).slice(-40);
 export function question(a: Asked, lang: Locale, day: string): string {
   return "You are the owner's secretary and report to the owner (me) what you, the assistant, got done on one day. Only read the text below. No actions, tools, shell commands or file changes. " +
-    'Return only JSON {"headline":string,"names":[{"project":string,"name":string}],"matters":[{"title":string,"topic":string,"outcome":string,"stage":"live"|"test"|"merged"|"branch"|null,"guarded":boolean,"state":"done"|"open"|"waits","waits":string|null,"people":[string],"lines":[number],"again":number|null}]' + (a.pairs?.length ? ',"same":[{"pair":number,"one":"yes"|"no"|"unsure"}]' : "") + "}. " +
+    'Return only JSON {"headline":string,"names":[{"project":string,"name":string}],"matters":[{"title":string,"topic":string,"words":[string],"outcome":string,"stage":"live"|"test"|"merged"|"branch"|null,"guarded":boolean,"state":"done"|"open"|"waits","waits":string|null,"people":[string],"lines":[number],"again":number|null}]' + (a.pairs?.length ? ',"same":[{"pair":number,"one":"yes"|"no"|"unsure"}]' : "") + "}. " +
     "matters: what the assistant or a session took part in. Go through all the lines, session by session and chat by chat: each thing that got done, was found out or was decided has its entry, also when a session did many, and none is left out because it was small work for somebody. One entry per matter and never one per message: several messages, and what a session says, a commit and a merge about one change are one matter, and so are the steps towards it, such as tests, reviews and fixes on the way. At most " + MATTERS + ", the most important first. Leave out small talk, greetings, tests of the assistant itself, waiting, what sessions arrange among themselves and what others settled among themselves. A chat with nothing of the kind gives no entry. " +
     "title: a short name for it, at most 24 characters. topic: the part of the product, or the field where there is no project, that it belongs to, as somebody would head a section of a report with it: one or two words, such as sign-in, payments or the website; never the name of the project itself, of a session or a branch. Use one and the same word for all that belongs together, and one under Topics where it fits. A project with more than six matters has three to eight topics, a small one only one or two. " +
+    "words: the particular things it is about, by which the owner would think of it again among all others: a component, a feature, a tool, a product or a place, such as payment gateway, invoice export or calendar sync. At most three, mostly one or two, each as the lines call it and at most 12 characters in Chinese or Japanese, else 24; one under Words where that is the same thing. Not the topic or the project again, no general word such as fix, test, page or plan, nobody's name, no number, sum or date. [] if there is nothing of the kind. " +
     "outcome: the entry itself, read without title and topic: one full plain sentence that says what is different now or what was found out, with the numbers, limits and conditions that the lines give, " + (lang === "zh" || lang === "ja" ? "mostly 25 to 60" : "mostly 60 to 140") + " characters. Write what it means for those who use it, not which files or tests; no name of a branch, file or function, unless that is what it is about. Only what the lines show. Never write done if they only say that it will be. If a matter is not done, the sentence ends with what is still missing. " +
     "stage: how far a change to a product got, only if a line says so: live, it is released or in use for real; test, it is in a test environment; merged, merged and nothing says that it was released; branch, made but not merged. A commit or merge with a release is live, and so is what a session says went out with that release. Else merged is not live, and tests that pass are not test. null if no line says, and for all that is no such change. outcome does not say it again: no word there of merged, released or live. " +
     "guarded: true if it tells of a weakness that somebody could use, such as a page or a key that outsiders can reach, a hole that was found, or how one was closed; else false. " +
@@ -230,6 +240,8 @@ export function question(a: Asked, lang: Locale, day: string): string {
     "Day: " + day + "\nPeople: " + JSON.stringify(Object.fromEntries([...a.people].map(([k, p]) => [k, flat(p.name, 40)]))) +
     (a.sessions && Object.keys(a.sessions).length > 0 ? "\nSessions: " + JSON.stringify(a.sessions) : "") +
     (a.topics && Object.keys(a.topics).length > 0 ? "\nTopics: " + JSON.stringify(a.topics) : "") +
+    (a.words?.length ? "\nWords: " + JSON.stringify(a.words) : "") +
+    (unwanted(a).length > 0 ? "\nNever as words: " + JSON.stringify(unwanted(a)) : "") +
     (a.unnamed?.length ? "\nUnnamed: " + JSON.stringify(a.unnamed) : "") +
     "\nBefore: " + JSON.stringify(a.before.map((m, i) => ({ n: i + 1, title: m.title, with: m.name, outcome: m.outcome, ...(a.over?.has(rootOf(m)) ? { over: true } : {}) }))) +
     (a.pairs?.length ? "\nPairs:\n" + pairLines(a.pairs) : "") +
@@ -248,6 +260,16 @@ export function clean(x: unknown, max: number): string {
 }
 /** Said of a weakness, whatever the AI makes of it. */
 const HOLE = /漏洞|(?:外网|公网).{0,8}(?:访问|打开|可达)|未授权|越权|弱口令|(?:密钥|凭证|密码|令牌).{0,8}(?:泄|暴露|外流)|(?<!内存)泄[露漏]|脆弱性|不正アクセス|漏えい|\b(?:vulnerab\w*|exploit\w*|unauthori[sz]ed|(?<!memory )leak(?:ed|s)?|exposed|CVE-\d+|vulnerabilidad\w*|expuest\w*|filtrad\w*)\b/iu;
+/** The words of a matter. Whatever is wrong with them, the matter stays. */
+function wordsIn(raw: unknown, a: Asked, says: string, not: readonly string[]): string[] {
+  const people = new Set([...a.people.values()].map((p) => squeezed(p.name)).filter((n) => n.length > 1)), text = squeezed(says), known = new Set(a.words?.map(squeezed)), out = new Map<string, string>();
+  for (const x of Array.isArray(raw) ? raw : []) {
+    const w = wordOf(x, people), to = w === "" ? undefined : chosen(a.choices ?? NONE, refOf(a.life === true, w), w), key = squeezed(w);
+    // Not made up: it stands in the lines or in what was said of them, or it is one that was given.
+    if (to && !not.some((n) => squeezed(n) === key) && (known.has(key) || text.includes(key)) && !out.has(to.ref)) out.set(to.ref, to.name);
+  }
+  return [...out.values()].slice(0, 3);
+}
 /** Takes in what projects are called: only a name that stands in the lines about them, and not a sentence. */
 export function takeNames(text: string, a: Asked, ledger: Pick<Ledger, "call">): void {
   let got: { names?: unknown };
@@ -305,11 +327,12 @@ export function take(text: string, a: Asked, day: string, ledger: Pick<Ledger, "
     for (const w of work) if (w.id) by.set(w.id, (by.get(w.id) ?? 0) + 1);
     const session = first ? ledger.sessionIn(day, chat!) : [...by].sort((x, y) => y[1] - x[1])[0]?.[0] ?? (same ? old.session : ""), project = work.find((w) => w.id === session)?.project ? "" : work.find((w) => w.project)?.project ?? "";
     const topic = clean(m.topic, 30), stage = shows(m.stage, refs.map((x) => x.text + (isWork(x) ? (x.merged !== undefined ? " merge " + x.merged : "") + (x.tag ? " release" : "") : "")).join("\n")) ?? (same && m.stage === old.stage ? old.stage : undefined);
+    const terms = wordsIn(m.words, a, [title, outcome, ...refs.map(said)].join("\n"), [topic, project]);
     const waits = m.state !== "waits" ? undefined : m.waits === "me" ? "me" : typeof m.waits === "string" ? a.people.get(m.waits)?.name : undefined;
     if (old) gone.add(m.again as number);
     const root = old && (same ? old.first : rootOf(old));
     out.push({
-      id: same ? old.id : hash(day + "\n" + title + "\n" + (chat ?? session) + "\n" + out.length).slice(0, 12), title, topic, outcome, ...(stage ? { stage } : {}), ...(project ? { project } : {}), ...(m.guarded === true || HOLE.test(title + " " + outcome) ? { guarded: true as const } : {}), ...(commits.length > 0 ? { commits: commits.slice(0, 5).map((w) => flat(w.text, 90)) } : {}), state: m.state === "done" ? "done" : m.state === "waits" && waits !== undefined ? "waits" : "open", ...(waits !== undefined ? { waits: flat(waits, 40) } : {}),
+      id: same ? old.id : hash(day + "\n" + title + "\n" + (chat ?? session) + "\n" + out.length).slice(0, 12), title, topic, ...(terms.length > 0 ? { words: terms } : same && old.words ? { words: old.words } : {}), outcome, ...(stage ? { stage } : {}), ...(project ? { project } : {}), ...(m.guarded === true || HOLE.test(title + " " + outcome) ? { guarded: true as const } : {}), ...(commits.length > 0 ? { commits: commits.slice(0, 5).map((w) => flat(w.text, 90)) } : {}), state: m.state === "done" ? "done" : m.state === "waits" && waits !== undefined ? "waits" : "open", ...(waits !== undefined ? { waits: flat(waits, 40) } : {}),
       who: main?.who ?? chat ?? "", name: flat(main?.name || first?.where || "", 60), group: main === undefined && first !== undefined, others: others.slice(1, 6),
       app: first?.app ?? "", chat: chat ?? "", where: first?.direct ? "" : flat(first?.where ?? "", 60), from: Math.min(...times), to: Math.max(...times), sent: first ? ledger.sentIn(day, chat!) : 0,
       session, sessionName: work.find((w) => w.id === session)?.name ?? nameOf(session), life: first?.life === true, ...(root ? { first: root } : {}),
@@ -398,7 +421,7 @@ export async function make(d: Deps, day: string, signal: AbortSignal): Promise<R
   for (const r of known) for (const m of r.matters) { latest.delete(rootOf(m)); latest.set(rootOf(m), m); }
   // What ended since is told as well, so that it is not taken for something new.
   const same = new Set(old?.matters.map((m) => m.id)), still = new Set(loose(d.ledger, d.now(), 400).map((x) => x.root)), over = new Set([...ends(d.ledger).values()].filter((e) => e.over).map((e) => e.id));
-  const before = [...latest].filter(([k, m]) => same.has(m.id) || still.has(k) || (over.has(k) && from - m.to < OVER)).map(([, m]) => m), out: Matter[] = [], projects = d.ledger.projects(), topics = topicsOf(known, (s) => projects.get(s) ?? ""), called = d.ledger.names();
+  const before = [...latest].filter(([k, m]) => same.has(m.id) || still.has(k) || (over.has(k) && from - m.to < OVER)).map(([, m]) => m), out: Matter[] = [], projects = d.ledger.projects(), topics = topicsOf(known, (s) => projects.get(s) ?? ""), called = d.ledger.names(), choices = d.ledger.choices(), past = known.flatMap((r) => r.matters);
   let headline = "", trouble: Refusal | undefined;
   // Work and private life are two questions, so that neither turns up in the other.
   for (const life of [false, true]) {
@@ -406,7 +429,7 @@ export async function make(d: Deps, day: string, signal: AbortSignal): Promise<R
     if (!mine.some((w) => w.agent) && work.length === 0) { out.push(...had); continue; }
     const text = [...mine, ...work].map((x) => x.text).join("\n"), here = new Set([...mine.map((w) => w.chat), ...work.map((w) => w.id)]);
     // A day that is not over is looked at again and again: what may be one waits for its end.
-    const asked: Asked = { ...lay(mine, work, likely(before.filter((m) => m.life === life), text, here, same)), same, over, ...(life ? {} : { topics, unnamed: [...new Set(work.map((w) => w.project))].filter((p) => p !== "" && !Object.hasOwn(called, p)) }), pairs: partial ? [] : doubtful(d.ledger, d.now(), life) };
+    const asked: Asked = { ...lay(mine, work, likely(before.filter((m) => m.life === life), text, here, same)), same, over, life, choices, words: lately(past, life, choices), ...(life ? {} : { topics, unnamed: [...new Set(work.map((w) => w.project))].filter((p) => p !== "" && !Object.hasOwn(called, p)) }), pairs: partial ? [] : doubtful(d.ledger, d.now(), life) };
     if (asked.lines.length === 0) { out.push(...had); continue; }
     const answer = await d.ask(question(asked, lang, day), asked.pairs?.length ? { ...SCHEMA, required: [...SCHEMA.required, "same"], properties: { ...SCHEMA.properties, same: SAME } } : SCHEMA, signal);
     if (signal.aborted) return null;

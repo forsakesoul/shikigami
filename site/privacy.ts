@@ -19,7 +19,7 @@ export const privacyZh: Policy = {
       "代码是公开的：<a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">服务器和字段名单</a>。",
     ]],
     ["手机 App", [
-      "它显示你自己那台 Mac 上的内容：对话的名字和状态、会话发来的请示，还有某一天的安排：你的飞书日历、从消息里找到或你记下的日期、同事休假。Mac 日历里的安排不会传过来。除了日报、「等你回」的列表和你跟助手的对话，这些内容不存在手机上，断开就没有了。",
+      "它显示你自己那台 Mac 上的内容：对话的名字和状态、会话发来的请示，还有某一天的安排：你的飞书日历、从消息里找到或你记下的日期、同事休假。Mac 日历里的安排不会传过来。除了日报、「等你回」的列表和你跟助手的对话，这些内容不存在手机上，断开就没有了。连了微信时，「等你回」里还有别人在你发的朋友圈下面的留言：谁写的、写了什么、是哪一条朋友圈。它们跟着这个列表一起加密存在手机上。",
       "你在手机上打开「人脉」时，手机按页向 Mac 要名单，点开谁才要谁的卡片：名字、你怎么称呼、提到时用的代词、职位、团队、上级、城市、办公室、是否和你同一间、负责什么、跟你的关系、怎么认识的（可能带群名）、你给这个人记的一句话、聊得多不多、有几个共同的群、写消息的语气，还有对方说过的习惯、所在时区和哪天发现已经离职。印象、手机号、邮箱、生日、公司、头像和聊天原话不会传到手机。这些手机都不存。",
       "手机上只存连接 Mac 用的密钥、那台 Mac 的名字、你选的语言，还有最近看过的 14 份日报、「等你回」的列表和你跟助手最近的对话。密钥在 iPhone 上放在钥匙串里，在 Android 上用系统密钥库加密，不会同步到别的设备。日报、列表和对话是加密的，解除配对时删掉。",
       "Android 如果开着系统备份，可能会把 App 的文件一起备份到你的 Google 账号。里面的密钥、日报、列表和对话都是加密的，能解开它们的密钥只留在手机上。",
@@ -34,7 +34,7 @@ export const privacyZh: Policy = {
     ]],
     ["Mac 上的式神", [
       "消息、草稿和设置存在你自己的 Mac 上。读写消息用的是你自己的飞书、微信、钉钉、Slack、Telegram、WhatsApp 和邮箱账号，那些平台照它们自己的规定处理。",
-      "拟回复、认日程这些事要用 AI：相关的消息会交给你自己安装并登录的 Codex 或 Claude Code，由 OpenAI 或 Anthropic 按你和它们的约定处理。这些功能要你先打开。",
+      "拟回复、认日程这些事要用 AI：相关的消息会交给你自己安装并登录的 Codex 或 Claude Code，由 OpenAI 或 Anthropic 按你和它们的约定处理。这些功能要你先打开。给朋友圈留言写回复时，交给 AI 的是这条留言、你那条朋友圈的文字，和你最近发给对方的几句话，点了「帮我写」才会交。",
       "Mac App 会到 GitHub 检查更新。",
     ]],
     ["Slack", [
@@ -102,7 +102,7 @@ export const privacyEn: Policy = {
     ]],
     ["Shikigami on the Mac", [
       "Messages, drafts and settings are kept on your own Mac. Messages are read and sent with your own Lark, WeChat, DingTalk, Slack, Telegram, WhatsApp and mail accounts, which those services handle under their own terms.",
-      "Drafting replies and finding dates use AI: the messages concerned go to the Codex or Claude Code that you installed and signed in to, and OpenAI or Anthropic handle them under your agreement with them. You turn these features on yourself.",
+      "Drafting replies and finding dates use AI: the messages concerned go to the Codex or Claude Code that you installed and signed in to, and OpenAI or Anthropic handle them under your agreement with them. You turn these features on yourself. For an answer to a comment in WeChat Moments, the AI gets the comment, the text of your post and a few lines you lately wrote to that person, and only once you press Draft a reply.",
       "The Mac app looks for updates on GitHub.",
     ]],
     ["Slack", [
@@ -170,7 +170,7 @@ export const privacyJa: Policy = {
     ]],
     ["Mac の式神", [
       "メッセージ、下書き、設定は自分の Mac に保存します。メッセージの読み書きには自分の Lark、WeChat、DingTalk、Slack、Telegram、WhatsApp、メールのアカウントを使い、各サービスはそれぞれの規約に従って扱います。",
-      "返信の下書きや予定の読み取りには AI を使います。関係するメッセージは、自分でインストールしてログインした Codex または Claude Code に渡り、OpenAI または Anthropic があなたとの契約に従って扱います。これらの機能は自分でオンにするものです。",
+      "返信の下書きや予定の読み取りには AI を使います。関係するメッセージは、自分でインストールしてログインした Codex または Claude Code に渡り、OpenAI または Anthropic があなたとの契約に従って扱います。これらの機能は自分でオンにするものです。WeChat モーメンツのコメントへの返信では、そのコメント、自分の投稿の文章、最近その人に送った数行が AI に渡ります。「下書きを頼む」を押したときだけです。",
       "Mac アプリは GitHub で更新を確認します。",
     ]],
     ["Slack", [
@@ -238,7 +238,7 @@ export const privacyEs: Policy = {
     ]],
     ["Shikigami en el Mac", [
       "Los mensajes, borradores y ajustes se guardan en tu propio Mac. Los mensajes se leen y se envían con tus propias cuentas de Lark, WeChat, DingTalk, Slack, Telegram, WhatsApp y correo, que esos servicios tratan según sus condiciones.",
-      "Redactar respuestas y encontrar fechas usa IA: los mensajes necesarios van al Codex o Claude Code que instalaste y con el que iniciaste sesión, y OpenAI o Anthropic los tratan según tu acuerdo con ellos. Estas funciones las activas tú.",
+      "Redactar respuestas y encontrar fechas usa IA: los mensajes necesarios van al Codex o Claude Code que instalaste y con el que iniciaste sesión, y OpenAI o Anthropic los tratan según tu acuerdo con ellos. Estas funciones las activas tú. Para responder a un comentario en Momentos de WeChat, la IA recibe el comentario, el texto de tu publicación y unas líneas que escribiste hace poco a esa persona, solo cuando pulsas Redactar.",
       "La app para Mac busca actualizaciones en GitHub.",
     ]],
     ["Slack", [
@@ -307,7 +307,7 @@ export const privacyKo: Policy = {
     ]],
     ["Mac의 시키가미", [
       "메시지, 초안, 설정은 내 Mac에 보관합니다. 메시지는 내 Lark, WeChat, DingTalk, Slack, Telegram, WhatsApp, 메일 계정으로 읽고 보내며, 각 서비스는 자체 약관에 따라 처리합니다.",
-      "답장 초안을 쓰고 일정을 찾을 때는 AI를 씁니다. 관련 메시지는 내가 설치하고 로그인한 Codex나 Claude Code로 넘어가고, OpenAI나 Anthropic이 나와 맺은 약관에 따라 처리합니다. 이 기능들은 직접 켜야 합니다.",
+      "답장 초안을 쓰고 일정을 찾을 때는 AI를 씁니다. 관련 메시지는 내가 설치하고 로그인한 Codex나 Claude Code로 넘어가고, OpenAI나 Anthropic이 나와 맺은 약관에 따라 처리합니다. 이 기능들은 직접 켜야 합니다. WeChat 모멘트 댓글에 대한 답글을 쓸 때는 그 댓글, 내 게시물의 글, 최근 그 사람에게 보낸 몇 줄이 AI에 전달되며, 초안 작성 버튼을 눌렀을 때만 전달됩니다.",
       "Mac 앱은 GitHub에서 업데이트를 확인합니다.",
     ]],
     ["Slack", [

@@ -3,6 +3,7 @@
 ## 0.44.0
 
 - **Talk with the assistant on an iPhone.** Tap the microphone, say it, and pause: it is sent, and the answer is read to you. Start to talk, and the reading stops. What was understood stands in the field and can be corrected. It uses the speech recognition and the voices of iOS, without a key or costs. No sound is kept or sent to the Mac; if a language needs Apple's servers, you are asked first. Covering somebody and resuming always need a tap when they were spoken; stopping and pausing are done at once. Not on Android or in the Mac app (#493).
+- **Comments in WeChat Moments.** What others write below your own posts is in the list of who waits, with the post it is about. The AI drafts an answer in your tone with that person when you press Draft a reply; you copy it and paste it in WeChat. It cannot be sent from here yet. It takes wechat-use 1.19.56 or newer (#755).
 
 ## 0.43.0
 
