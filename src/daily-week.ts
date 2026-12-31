@@ -1,7 +1,7 @@
 // Several days of the daily report (daily.ts) as one: what came of everything, each matter once and as it stood last. It is made from
 // the reports alone; nothing that was written in a chat or a session is read again. An AI only puts small things together, once
 // for each week that the user opens. Until then, and where it fails, every matter stands for itself.
-import { after, clean, flat, grounded, numbers, shows, speak, STAGES, type Deps, type Ledger, type Matter, type Report, type Stage } from "./daily.ts";
+import { after, clean, flat, grounded, MENDED, numbers, shows, speak, STAGES, type Deps, type Ledger, type Matter, type Report, type Stage } from "./daily.ts";
 import { rootOf, standings, type Standing } from "./daily-ends.ts";
 import type { Refusal } from "./confined.ts";
 
@@ -32,7 +32,7 @@ export function wanted(l: Ledger, from: string, to: string, now: number): boolea
   const reports = l.raw(from, to).filter((r) => r.matters.length > 0), w = weekOf(l, from, to);
   if (reports.length < 2) return false; // one day is what it is
   if (!w) return true;
-  if (w.trouble !== undefined) return w.tries < TRIES && now - w.made > HOUR;
+  if (w.trouble !== undefined) return (w.tries < TRIES || MENDED.has(w.trouble)) && now - w.made > HOUR;
   return w.basis !== basisOf(reports) && now - w.made > AGAIN;
 }
 

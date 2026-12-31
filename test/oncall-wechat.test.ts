@@ -50,6 +50,7 @@ beforeEach(() => {
   desk.set("plan", { owner: "ou_me", epoch: "one", allSince: 0, targets: { oc_a: { chat: "oc_a", scope: "person", peer: "ou_a", name: "小张", since: 1 } }, excluded: [] });
   desk.set("locale", "zh"); desk.set("heartbeat", Date.now()); desk.set("lastPoll", Date.now());
   wechat = new WechatDesk(new WechatApi("wechat-use", run, (chat) => ({ expected_account: account, resolved_wxid: resolved ?? chat }), 1), tempDir("oncall-wechat-"));
+  wechat.here = async () => true;
   desk.others.push(wechat);
 });
 afterEach(() => { desk.db.close(); wechat.db.close(); if (house === undefined) delete process.env.HOME; else process.env.HOME = house; if (checker === undefined) delete process.env.OCS_STOP_SLOP; else process.env.OCS_STOP_SLOP = checker; if (before === undefined) delete process.env.OCS_HOME; else process.env.OCS_HOME = before; });
@@ -1093,6 +1094,35 @@ test("say never submits if its WeChat stays in front", async () => {
   expect(waits()).toBe(15);
   expect(sent()).toHaveLength(0);
   expect(wechat.get("sends:" + GROUP)).toBeUndefined();
+});
+
+test("its window stayed in front when the user left: the Finder comes before it, and the message goes out", async () => {
+  const { send, move, sent } = await foregroundGroup();
+  const opened: string[][] = [];
+  wechat.exec = async (...c) => { opened.push(c); move("com.apple.finder"); return ""; };
+  wechat.here = async () => false;
+  await send();
+  expect(opened).toEqual([["/usr/bin/open", "-b", "com.apple.finder"]]);
+  expect(sent()).toHaveLength(1);
+});
+
+test("a refused reply moves the window back only while nobody is there, and goes out at the next try", async () => {
+  wechat.api.owner = ME;
+  for (const there of [true, false]) {
+    let front = toolWindow, opened = 0;
+    wechat.front = () => front; wechat.here = async () => there;
+    wechat.exec = async () => { opened++; front = "com.apple.finder"; return ""; };
+    for (const mention of [undefined, "wxid_kai0001"]) {
+      front = toolWindow; opened = 0;
+      sendResult = { code: 2, stdout: '{"ok":false,"status":"send_failed","reason":"wechat_in_foreground","sent":false,"retryable":false}' };
+      const said = mention ? wechat.api.mention(GROUP, "好了", mention) : wechat.api.say(LIN, "Here");
+      await expect(said).rejects.toThrow("wechat_in_foreground");
+      expect(opened).toBe(there ? 0 : 1);
+    }
+    front = "com.apple.Safari"; opened = 0;
+    await wechat.stepBack();
+    expect(opened).toBe(0);
+  }
 });
 
 test("a different WeChat in front does not delay say or cause a retry", async () => {

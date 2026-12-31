@@ -45,6 +45,8 @@ export type Ask = {
   /** A yes covers a kind of work for some hours, of this session and these others (oncall-mandate.ts). */
   mandate?: { hours: number; with: string[] };
   state: "open" | "yes" | "no" | "words" | "expired";
+  /** Nobody answered it in time. */
+  lapsed?: true;
   /** A chat message that waits for the user's yes: it covers this text in this chat, once. */
   message_for?: { chat: string; hash: string; used?: boolean; /** What it is called, for a chat that is not in Lark. */ title?: string };
   /** A plugin run that waits for the user's yes: it covers exactly that run, once (src/plugins.ts). */
@@ -522,7 +524,7 @@ export function decide(desk: Desk, id: string, state: Exclude<Ask["state"], "ope
     if (by?.who === "delegate" && !(a.to && still(desk, a.to).some((p) => p.id === by.id))) return false;
     if (a.inbound && by !== undefined && by.who !== "user") return false;
     const who: By | undefined = by ?? (a.to && state !== "expired" ? { who: "user", id: desk.me() } : undefined);
-    save(desk, { ...a, state, via, words: said, decided: at, ...(who ? { by: who } : {}), ...(lasting ? { always: true } : {}), ...(wide && widenTo(desk, a.widen!, at) ? { wide: true } : {}) });
+    save(desk, { ...a, state, ...(state === "expired" && !a.to && !a.phone ? { lapsed: true as const } : {}), via, words: said, decided: at, ...(who ? { by: who } : {}), ...(lasting ? { always: true } : {}), ...(wide && widenTo(desk, a.widen!, at) ? { wide: true } : {}) });
     if (state === "yes" && a.mandate) grant(desk, a, a.mandate, at);
     if (lasting) desk.set("reads:" + a.owner, { owner: a.owner, by: desk.me(), at, until: at + READS_MS } satisfies Reads);
     if (state === "yes" && a.leave) setOwn(desk, a.leave, at);    return true;

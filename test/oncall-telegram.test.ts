@@ -186,7 +186,7 @@ test("no answer from Telegram: the history decides, and nothing is sent again", 
   tele.over.send = () => { throw "hang"; };
   answer = { reply: "The export is next", why: "" };
   tele.add("And the export?");
-  await rounds(9);
+  await rounds(18);
   expect(tele.sent).toHaveLength(2);
   expect(room()!.status).toBe("review");
 });
