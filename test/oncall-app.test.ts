@@ -6,6 +6,7 @@ import { AppSession, PROTOCOL, testHome, type Deps } from "../src/platforms/lark
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { dayKey } from "../src/platforms/lark/away.ts";
 import { clockText, note, words } from "../src/platforms/lark/followup.ts";
+import type { Exec } from "../src/platforms/lark/oncall-jump.ts";
 import { items, put } from "../src/platforms/lark/board.ts";
 import { openAsks, toChat } from "../src/platforms/lark/oncall-ask.ts";
 import type { Paused } from "../src/platforms/lark/oncall-controls.ts";
@@ -86,6 +87,27 @@ test("a program that is not ours can look, and change nothing, not even with a q
   expect(openAsks(desk)).toHaveLength(1);
   expect(ran).toEqual([]);
   expect((s.state() as any).chats).toHaveLength(2);
+});
+
+test("a session in Rex is shown with Rex in front, and Rex stays where it is when it did not switch", async () => {
+  ask("a1", "发布");
+  let fail = "";
+  const run: Exec = async (...c) => { ran.push(c); return fail !== "" && c.join(" ").includes(fail) ? null : JSON.stringify({ session_id: "s", block: { window_id: "w" } }); };
+  s = new AppSession(desk, { ...deps, run, tabs: () => ({ "claude-a": { block: "block:1" } }) as unknown as ReturnType<Deps["tabs"]> });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  const front = ["open", "-a", "Rex"];
+  for (const id of ["a1", "oc_g"]) {
+    ran = [];
+    expect(await act("session", { id })).toEqual({ id: 1, ok: {} });
+    expect(ran.some((c) => c.join(" ") === "rex window focus w -s s")).toBeTrue();
+    expect(ran.at(-1)).toEqual(front);
+  }
+  fail = "session.select"; ran = [];
+  expect(await act("session", { id: "a1" })).toMatchObject({ error: "blocked" });
+  expect(ran).not.toContainEqual(front);
+  fail = "inspect"; ran = []; // the tab was closed
+  expect(await act("session", { id: "a1" })).toMatchObject({ error: "gone" });
+  expect(ran).not.toContainEqual(front);
 });
 
 test("a session in another terminal is shown there: from a request, a group, a covered chat and a mail, with Rex or without", async () => {

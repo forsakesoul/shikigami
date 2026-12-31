@@ -1148,7 +1148,7 @@ export class AppSession {
       return undefined;
     }
     const to = n.opened(id);
-    if (to.block !== undefined) { await jump({ kind: "pane", block: to.block }, async () => null, this.deps.run); return {}; }
+    if (to.block !== undefined) { await this.toRex({ kind: "pane", block: to.block }); return {}; }
     const other = to.chat ?? to.session;
     if (other === undefined) return { page: to.page ?? "home", ...(to.ask ? { ask: to.ask } : {}) };
     try { await this.open({ do: to.chat ? "chat" : "session", id: other, app: to.app ?? "lark", tag: "", rule: "", person: "" }); return {}; }
@@ -1508,12 +1508,18 @@ export class AppSession {
 
   /** It runs, in whatever terminal, or has a tab in Rex. */
   private canOpen(owner: string, tabs: Tabs): boolean { return this.live.some((l) => l.keys.includes(owner.toLowerCase())) || (this.deps.hasRex() && tabs[owner]?.block !== undefined); }
+  /** Goes to a tab of Rex, and brings Rex to the front once it shows the tab: it may be behind other windows (#656). */
+  private async toRex(to: Parameters<typeof jump>[0], make: Parameters<typeof jump>[1] = async () => null, again?: Parameters<typeof jump>[3]) {
+    const got = await jump(to, make, this.deps.run, again);
+    if (got === "ok") await this.deps.run("open", "-a", "Rex");
+    return got;
+  }
   /** Shows a chat or a session. A new or closed session is only opened for a program that may act. */
   private async open(w: Wish): Promise<Asked | { app: string; tty: string } | undefined> {
     const owner = (o: string) => this.live.find((s) => s.keys.includes(o.toLowerCase()) || s.id === o);
     const tabs = this.deps.tabs(), again = (o: string, n: string) => this.desk.reopen.open(o, n);
     const show = async (to: Parameters<typeof jump>[0], make: Parameters<typeof jump>[1] = async () => null) => {
-      const got = await jump(to, make, this.deps.run, again);
+      const got = await this.toRex(to, make, again);
       if (got !== "ok") throw new Refused(got === "blocked" ? "blocked" : "gone");
       return undefined;
     };
