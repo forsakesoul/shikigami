@@ -340,8 +340,13 @@ test.skipIf(process.platform === "win32")("a task gets a new session in the term
     expect(await open(more, ai)).toEqual({ address: "x-1" });
     expect(asked()).toBe("spawn " + app + (ai ? " --host " + ai : "") + " --no-report --json --title 修登录 -- 先看 README");
   }
-  // Rex is here and does not run.
-  await open({ has: (p) => p === "rex", run: async (...c) => { await run(...c); return c[0] === "rex" ? null : ""; } });
+  // Rex gives no answer. Its server decides: it is there, it is not, or that cannot be told.
+  const silent = (servers: string | null) => open({ has: (p) => p === "rex", run: async (...c) => { await run(...c); return c[0] === "rex" ? null : ""; }, look: (...c) => (c.includes("-xww") ? servers : deps.look(...c)) });
+  for (const servers of ["-zsh\n/Users/x/Library/Application Support/Rex Server.app/Contents/MacOS/rex server run --listen unix:///x\n", null]) {
+    expect(await silent(servers)).toEqual({ address: "x-1" });
+    expect(asked()).toStartWith("spawn " + app);
+  }
+  expect((await silent("-zsh\nrex server logs\nvim /x/rex server running.md\n")).address).toMatch(/^claude-/);
   expect(asked()).toBe("");
 });
 

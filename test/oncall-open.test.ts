@@ -1,5 +1,6 @@
 // `shikigami open <name of a covered chat>`. All names are made up.
 import { beforeEach, expect, test } from "bun:test";
+import { choose } from "../src/ai.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { openChat } from "../src/platforms/oncall-open.ts";
@@ -26,6 +27,16 @@ test("a covered chat gets a session, and the one it has is gone back to", async 
   expect(opened).toEqual(["had"]);
   desk.set("session:oc_owen", { block: "", id: "gone" });
   expect(await openChat("Owen Hart", sessions, desk, true, sys)).toEqual({ how: "started" });
+});
+
+test("after the user chose the other AI a chat gets a new session of it", async () => {
+  const env = { ...process.env, SHIKIGAMI_HOME: tempDir("open-ai-") };
+  choose(env, { id: "codex" });
+  desk.set("session:oc_owen", { block: "", id: "had" });
+  expect(await openChat("Owen Hart", sessions, desk, true, { ...sys, env })).toEqual({ how: "started" });
+  desk.set("session:oc_owen", { block: "", id: "had", agent: "codex" });
+  expect(await openChat("Owen Hart", sessions, desk, true, { ...sys, env })).toEqual({ how: "resumed" });
+  expect(opened).toEqual(["had"]);
 });
 
 test("nothing opens for a session that asks, a name nobody has, or one that two have", async () => {

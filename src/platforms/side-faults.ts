@@ -12,7 +12,7 @@ import { dropThings } from "../things.ts";
 import { permitted } from "./lark/oncall-policy.ts";
 import { asks, TROUBLE } from "./urgent.ts";
 import { clear, tell } from "./lark/notify.ts";
-import { tellOrphans } from "./lark/orphans.ts";
+import { tellHolds, tellOrphans } from "./lark/orphans.ts";
 import { Desk, home } from "./lark/oncall.ts";
 import type { ChatPlatform } from "./types.ts";
 import { SLACK_CHAT } from "./slack/chat.ts";
@@ -130,9 +130,10 @@ export const closedSessions = (app: Side, lang: Locale, self: WakeCli["selfIds"]
     const s = readState(c.env, CHATS[app]);
     if (handed(s).length > 0 || (s.tell ?? []).length > 0) await wholeRound(app, lang, c);
     // Where on-call was never set up nobody could be told: `status` lists it.
-    if (existsSync(join(home(), "desk.sqlite")) && Object.keys(readState(c.env, CHATS[app]).orphans ?? {}).length > 0) {
+    if (existsSync(join(home(), "desk.sqlite")) && (Object.keys(s.orphans ?? {}).length > 0 || Object.keys(s.holds ?? {}).length > 0 || (s.holdsTold ?? []).length > 0)) {
       const main = new Desk();
       try {
+        if (main.isSetUp()) await tellHolds(c.env, lang, Date.now(), { P: CHATS[app], tell: (text, about) => tell(main, text, about), clear: (id) => clear(main, id), log: c.log });
         const sides = new Map<string, Desk | undefined>(), open = (chat: string) => { const dir = sideDir(app, chat); if (!sides.has(dir)) sides.set(dir, existsSync(join(dir, "desk.sqlite")) ? new Desk(undefined, dir) : undefined); return sides.get(dir); };
         try {
           const name = (chat: string) => { const side = open(chat); return side?.plan()?.targets[chat]?.name ?? side?.rooms().find((r) => r.target.chat === chat)?.target.name ?? null; };

@@ -1,11 +1,12 @@
 // `shikigami doctor` for on-call: each cause gets one line and one thing to do, and nothing private is in it.
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { LOCALES } from "../src/i18n.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { checkup, runs, type Seen } from "../src/platforms/oncall-doctor.ts";
+import { rexServer } from "../src/platforms/rex-server.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -109,4 +110,29 @@ test("names the apps in which learning stands still because of the pause", () =>
   expect(look().text).not.toContain("Learning");
   main.set("know", { on: true, at: 0, total: 0, queue: [] });
   expect(look()).toMatchObject({ ok: true, text: expect.stringContaining("Reading chats to know people is paused as well: Slack\n  Run: shikigami oncall resume") });
+});
+
+test("the Rex server: since when, and in whose name, which is no fault of on-call", () => {
+  const since = new Date(2026, 11, 30, 9, 5).getTime(), rex = { version: "1.0.1", since, owner: null };
+  expect(look({ rex }).text).toContain("✓ Rex: server 1.0.1, running since 2026-12-30 09:05, macOS counts it as its own program");
+  for (const l of LOCALES) expect(checkup(main, seen({ rex: { ...rex, owner: "shikigami" } }), l, env)).toMatchObject({ ok: true, text: expect.stringMatching(/· Rex.*1\.0\.1.*2026-12-30 09:05.*shikigami/) });
+  expect(look({ rex: "silent" })).toMatchObject({ ok: true, text: expect.stringContaining("· Rex: the server does not answer") });
+});
+
+test.if(process.platform === "darwin")("the Rex server is asked and never started", async () => {
+  const dir = tempDir("rex-"), rex = join(dir, "rex");
+  const fake = (does: string) => { writeFileSync(rex, '#!/bin/sh\necho "$REX_SERVER|$*" > "' + dir + '/asked"\n' + does + "\n"); chmodSync(rex, 0o755); };
+  const answer = "echo '" + JSON.stringify({ pid: process.pid, started_at: "2026-12-30T01:05:00Z", rex_version: "1.0.1" }) + "'";
+  const before = process.env.REX_SERVER;
+  process.env.REX_SERVER = "tailnet://elsewhere";
+  try {
+    fake(answer);
+    const since = Date.parse("2026-12-30T01:05:00Z");
+    expect(await rexServer(rex, async (pid) => pid)).toEqual({ version: "1.0.1", since, owner: null });
+    expect(readFileSync(join(dir, "asked"), "utf8")).toBe("|--autostart=false server status --json\n");
+    expect(await rexServer(rex, async () => 1)).toEqual({ version: "1.0.1", since, owner: "launchd" });
+    expect(await rexServer(rex, async () => null)).toMatchObject({ owner: "?" });
+    fake("exit 1"); expect(await rexServer(rex)).toBeUndefined();
+    fake("exec sleep 5"); expect(await rexServer(rex, undefined, 200)).toBe("silent");
+  } finally { if (before === undefined) delete process.env.REX_SERVER; else process.env.REX_SERVER = before; }
 });

@@ -8,6 +8,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { selfCommand } from "../../idle.ts";
 import { localeOf } from "../../i18n.ts";
+import { keptAddress, type ChatSession } from "../../sessions/address.ts";
 import { chatOf, hasId, unnamed } from "./no-ids.ts";
 import type { Desk } from "./oncall.ts";
 import type { Paused } from "./oncall-controls.ts";
@@ -56,8 +57,8 @@ function held(desk: Desk): Held[] {
     const c = d.status().coverage, beside = new Set(c.separate.map((x) => x.chat));
     for (const x of c.separate) { const owner = x.owner ?? x.by; if (owner) out.push({ desk: d, chat: x.chat, owner: owner.toLowerCase(), name: x.name }); }
     for (const x of [...c.people, ...c.groups, ...c.review]) {
-      const id = beside.has(x.chat) ? undefined : d.get<{ id?: string } | null>("session:" + x.chat)?.id;
-      if (id) out.push({ desk: d, chat: x.chat, owner: "claude-" + id.slice(0, 8).toLowerCase(), name: x.name });
+      const owner = beside.has(x.chat) ? undefined : keptAddress(d.get<ChatSession | null>("session:" + x.chat));
+      if (owner) out.push({ desk: d, chat: x.chat, owner: owner.toLowerCase(), name: x.name });
     }
   }
   return out;

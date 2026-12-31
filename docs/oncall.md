@@ -812,9 +812,11 @@ shikigami oncall bar --json
 
 ## A session for each chat you hand over
 
-On-call answers messages that arrive after the hand-over. For what was already waiting, handing over one person or group also opens a Claude Code session (Codex when Claude Code is not installed) in a Rex tab named after the chat. The tab is in the Rex window where you typed last, and does not take the place of the one you look at. It reads the recent messages, checks the facts and gives you a draft for each open item. It may look things up, run tests and change code on a branch of its own. It is told to send nothing and change nothing else until you agree in that session. That is an instruction, not an access control, so your agent's own permission settings still matter.
+On-call answers messages that arrive after the hand-over. For what was already waiting, handing over one person or group also opens a session in a Rex tab named after the chat: Codex or Claude Code, whichever you chose under **Which AI** in the settings, else Claude Code, or Codex when that is not installed. The tab is in the Rex window where you typed last, and does not take the place of the one you look at. It reads the recent messages, checks the facts and gives you a draft for each open item. It may look things up, run tests and change code on a branch of its own. It is told to send nothing and change nothing else until you agree in that session. That is an instruction, not an access control, so your agent's own permission settings still matter.
 
 Replies you agree to go out with `shikigami oncall say`, so on-call keeps covering the chat. The session of a WeChat group does not wait for you: it answers by the rules above and asks you only what you have to decide. Covering all chats and drills open no sessions. Without Rex none open.
+
+When its tab was closed, the chat opens again with the same conversation. After you chose the other AI, it gets a new session the next time it opens; one that is still open stays as it is. A session of Codex can be woken once its first turn has begun, a few seconds after it opened. Codex sessions are not [put away](sessions.md#put-away).
 
 ### A new session receives, an old one knows
 
@@ -822,7 +824,7 @@ When the session of a chat is woken, Shikigami compares the message with your ot
 
 Sessions start in the directory on-call was installed from. To use another project, run `shikigami oncall project ~/code/app`.
 
-Claude Code asks in a folder it does not know whether to trust it, and a session would wait there while you are away. Where the project is trusted, nothing changes. Where it is not, confirm it once with the button in the app. Until then, and where on-call has no project, sessions for chats can start in `~/.shikigami/desk`, which you confirm the same way: they are told to read the project's `CLAUDE.md` first and keep what it forbids or wants asked. If a session waits at the question all the same, you get a notification that opens its tab. Shikigami never answers the question for you.
+Claude Code asks in a folder it does not know whether to trust it, and a session would wait there while you are away. With Codex chosen this does not apply, and the app does not ask you to confirm a folder. Where the project is trusted, nothing changes. Where it is not, confirm it once with the button in the app. Until then, and where on-call has no project, sessions for chats can start in `~/.shikigami/desk`, which you confirm the same way: they are told to read the project's `CLAUDE.md` first and keep what it forbids or wants asked. If a session waits at the question all the same, you get a notification that opens its tab. Shikigami never answers the question for you.
 
 ## When on-call is not sure
 
@@ -920,7 +922,7 @@ Control replies use the language of the command. The latest recognized self-chat
 - When reading messages gets stuck and nothing moves for ten minutes, the service starts itself again and goes on within seconds. `stuck` in `shikigami oncall status` says at which step it last stood. **Start on-call** in the app does the same at once.
 - The service remembers for a minute who is logged in to Lark, for reading only. Before every message it asks again, and with another account nothing is sent.
 - No application registration, second computer or separate worker account is required. The service cannot operate during sleep, a closed-lid suspension, logout or expired authentication. It does not guarantee an incident resolution, run deployments, or page a second person.
-- `shikigami doctor` says why on-call does not answer: whether the service runs, which chat apps are signed in, whether it is paused or only writes drafts, and whether the AI works, each with a command that helps. It repairs nothing, and its output has no names, chats or accounts, so it can go into an issue as it is.
+- `shikigami doctor` says why on-call does not answer: whether the service runs, which chat apps are signed in, whether it is paused or only writes drafts, and whether the AI works, each with a command that helps. On a Mac with Rex it also says since when the Rex server runs and in whose name macOS asks for permissions there, for reports of a slow or stuck Mac. It repairs nothing, and its output has no names, chats or accounts, so it can go into an issue as it is.
 - `shikigami oncall status` shows the last poll, heartbeat, active scope, held chats, recent events and healthy minutes observed in the past 24 hours. A healthy minute means at least one successful control check with a recent poll. It does not prove a message was delivered in that minute. Local records are under `~/.shikigami/oncall`. Event metadata expires after seven days. Prompts are deleted when a run ends, its files within a day or so of the next run, and conversations that may be continued after two days. Your model provider keeps its own history.
 
 ## Rehearse with a second account
