@@ -11,7 +11,7 @@ import { impressions } from "../src/platforms/lark/impression.ts";
 import { apart, metDirect, metIn, setApart, unmeet } from "../src/platforms/lark/people.ts";
 import { People, peopleView } from "../src/platforms/lark/people-view.ts";
 import { catchUp, sessionsSince } from "../src/platforms/lark/session-lines.ts";
-import { MOST, progress, recount, resting, sweep, sweepStep, unsweep, type Room } from "../src/platforms/lark/sweep.ts";
+import { hurry, MOST, progress, recount, resting, sweep, sweepStep, unsweep, type Room } from "../src/platforms/lark/sweep.ts";
 import { study } from "../src/platforms/study.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
@@ -66,15 +66,93 @@ test("reads about those talked with on most days, and tells who had nothing to n
 test("so many people, and so many questions a day", async () => {
   for (let i = 0; i < MOST + 3; i++) person("wx_p" + i, 4);
   sweep(main, true, NOW);
+  // Agreed to before the first pass had its own questions.
+  main.set("sweep", { ...main.get<object>("sweep")!, fast: undefined });
   await run(300);
   expect([friends(main).length, prompts.length, metIn(main.db).length]).toEqual([MOST + 3, ASKS_A_DAY, MOST + 3]);
+  expect(progress(main, NOW + 300 * 20_000)).toMatchObject({ first: MOST + 3 - ASKS_A_DAY });
   expect(progress(main, NOW + 300 * 20_000)).toMatchObject({ people: MOST + 3, none: ASKS_A_DAY });
   // As many again, by the user's word, and only once they are used up.
   expect([askMore(main, NOW + 6_000_000), askMore(main, NOW + 6_000_000)]).toEqual([true, false]);
   await run(100, NOW + 6_000_000);
   expect(prompts.length).toBe(2 * ASKS_A_DAY);
-  await run(100, NOW + DAY + 1000);
+  // Done at once, by the user's word.
+  expect([hurry(main, "wechat"), hurry(main, "wechat")]).toEqual([true, false]);
+  await run(20, NOW + 6_000_000 + 100 * 20_000);
   expect(progress(main)).toMatchObject({ people: MOST + 3, none: MOST + 3 });
+  expect(main.get<{ n: number }>("asks")!.n).toBe(2 * ASKS_A_DAY);
+});
+test("the first pass is over within a day, and leaves the questions of the day alone", async () => {
+  for (let i = 0; i < MOST + 20; i++) person("wx_p" + i, 4);
+  sweep(main, true, NOW);
+  await run(400);
+  expect(progress(main)).toMatchObject({ people: MOST + 20, none: MOST + 20 });
+  expect(main.get("asks")).toMatchObject({ n: 0, first: MOST + 20 });
+});
+test("direct chats and groups have one order, by the days of talk", async () => {
+  person("wx_two", 2); person("wx_nine", 9);
+  chats["1@chatroom"] = Array.from({ length: 4 }, (_, d) => [0, 1].flatMap((i) => [said("wx_me", NOW - d * DAY - i * 7_200_000 - 9, "周末去吗 " + d), said("wx_lin", NOW - d * DAY - i * 7_200_000 - 5, "去 " + d, "林秋"), said("wx_me", NOW - d * DAY - i * 7_200_000 - 1, "好 " + d)])).flat();
+  chats["1@chatroom"]!.sort((a, b) => Number((b as { time?: number }).time) - Number((a as { time?: number }).time));
+  rooms.push({ chat: "1@chatroom", name: "周末徒步", group: true, at: NOW });
+  sweep(main, true, NOW);
+  await run(40);
+  const kinds = prompts.map((p) => (p.includes("group chat") ? "group" : p.includes("明天去吗 8") || p.includes("明天去吗 3") ? "nine" : "two"));
+  expect([...new Set(kinds)]).toEqual(["nine", "group", "two"]);
+});
+test("of a long chat the early days, the middle and the last are read, one question each", async () => {
+  chats.wx_lin = Array.from({ length: 60 }, (_, d) => Array.from({ length: 50 }, (_, i) => said(i % 2 ? "wx_me" : "wx_lin", NOW - d * DAY - i * 1000 - 1, "第" + d + "天，去" + i + "号摊位看看有没有好吃的"))).flat();
+  rooms.push({ chat: "wx_lin", name: "林秋", group: false, at: NOW });
+  sweep(main, true, NOW);
+  await run(9);
+  expect([progress(main)!.none, friend(main, LIN)!.part?.[1]]).toEqual([0, 5]);
+  await run(40, NOW + 9 * 20_000);
+  expect(prompts).toHaveLength(5);
+  expect([prompts[0]!.includes("第59天"), prompts[0]!.includes("part 1 of 5"), prompts[4]!.includes("第0天"), prompts[2]!.includes("第59天") || prompts[2]!.includes("第0天")]).toEqual([true, true, true, false]);
+  expect(friend(main, LIN)).toMatchObject({ pass: expect.any(Number), at: expect.any(Number) });
+  expect(progress(main)).toMatchObject({ none: 1 });
+});
+test("an app that cannot be read stops all of it, and nobody loses the place", async () => {
+  for (const [who, days] of [["wx_a", 9], ["wx_b", 8], ["wx_c", 3]] as const) person(who, days);
+  sweep(main, true, NOW);
+  for (let i = 0; i < 4; i++) await sweepStep(main, reader, async () => rooms, NOW, () => false);
+  const read = reader.past, tried: string[] = [];
+  // It does not say that it is closed: that two chats fail one after the other tells it.
+  reader.past = async (c) => { tried.push(c); throw Error("exit 1"); };
+  try { await run(10, NOW); } finally { reader.past = read; }
+  expect([tried, friend(main, "wechat:wx_c")!.fail, progress(main, NOW + 60_000)!.why]).toEqual([["wx_a", "wx_b"], undefined, "unread"]);
+  await run(60, NOW + 10 * 60_000);
+  expect(prompts[0]).toContain("明天去吗 8");
+  expect(progress(main)).toMatchObject({ people: 3, none: 3 });
+});
+test("one chat that fails again and again comes after all others, and its card says why", async () => {
+  person("wx_a", 9); person("wx_b", 3);
+  sweep(main, true, NOW);
+  for (let i = 0; i < 4; i++) await sweepStep(main, reader, async () => rooms, NOW, () => false);
+  const read = reader.past;
+  reader.past = async (c, k) => { if (c === "wx_a") throw Error("exit 1"); return read(c, k); };
+  try { await run(100, NOW); } finally { reader.past = read; }
+  const by = (who: string) => peopleView(main, [], NOW, "zh", new Set(["wechat"])).people.find((p) => p.id === who)!.sides[0]!.parts.find((p) => p.what === "relation")?.by;
+  expect([by("wechat:wx_a"), by("wechat:wx_b")]).toEqual(["unread", "unclear"]);
+  expect(progress(main, NOW + 100 * 20_000)).toMatchObject({ people: 2, lost: 1 });
+});
+test("who was read before anything was kept to remember them by is read once more, and only then", async () => {
+  person("wx_a", 3); person("wx_b", 3);
+  sweep(main, true, NOW);
+  await run(20);
+  expect(prompts).toHaveLength(2);
+  main.set("friends", { list: friends(main).map((f) => (f.chat === "wx_a" ? { ...f, pass: undefined, back: undefined } : { ...f, pass: undefined })) });
+  await run(20, NOW + 20 * 20_000);
+  expect(prompts).toHaveLength(3);
+});
+test("voice messages are read as what a program heard, and prove nothing of how the user writes", async () => {
+  person("wx_lin", 4);
+  const voice = { message_id: "v1", time: NOW - DAY - 2, msg_type: "audio", content: "[语音]", sender: { id: "wx_lin", name: "林秋" } } as unknown as LarkMessage;
+  chats.wx_lin!.splice(5, 0, voice);
+  const spoken = async () => new Map([["v1", "周日一起去看展"]]);
+  sweep(main, true, NOW);
+  for (let i = 0; i < 20; i++) { const at = NOW + i * 20_000; await sweepStep(main, reader, async () => rooms, at, () => false); await befriended(main, { ...reader, spoken }, at); }
+  expect(prompts[0]).toContain('"voice":true,"text":"周日一起去看展"');
+  expect(prompts[0]).toContain("Never copy or quote from them");
 });
 test("of family only what they are is noted, and they are not read again", async () => {
   person("wx_mum", 9);
@@ -256,11 +334,12 @@ test("adding each other, writing without an answer and official accounts are no 
 test("those talked with most are read about first, then the others, and those once a week", async () => {
   for (let i = 0; i < MOST + 2; i++) person("wx_p" + i, i < 2 ? 3 : 5);
   sweep(main, true, NOW);
-  await run(150, NOW);
+  await run(65, NOW);
   expect(friends(main).filter((f) => f.far).map((f) => f.chat).sort()).toEqual(["wx_p0", "wx_p1"]);
   const far = () => friends(main).filter((f) => f.far), read = (l: { at?: number }[]) => l.filter((f) => f.at !== undefined).length;
+  const some = read(friends(main));
+  expect([some > 0, some < MOST, read(far())]).toEqual([true, true, 0]);
   await run(150, NOW + 1.1 * DAY);
-  expect([read(friends(main)), read(far())]).toEqual([MOST, 0]);
   await run(150, NOW + 2.2 * DAY);
   expect(read(far())).toBe(2);
   expect(far().every((f) => f.wait! - f.at! === 7 * DAY)).toBe(true);

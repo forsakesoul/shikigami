@@ -86,7 +86,7 @@ import { readTabs, rexBlockOf, type Tabs } from "./tabs.ts";
 import { EVERYBODY } from "./trust.ts";
 import { learning, paused as held, RULES, type Rule } from "./know.ts";
 import { askMore, befriend, friendsAgain, friendTrouble } from "./friends.ts";
-import { recount, sweep, unsweep, type SideApp } from "./sweep.ts";
+import { hurry, recount, sweep, unsweep, type SideApp } from "./sweep.ts";
 import { signInScript } from "../../confined.ts";
 import { leftIn } from "./left.ts";
 import { People, peopleView, type Contact, type Shown } from "./people-view.ts";
@@ -1147,7 +1147,7 @@ export class AppSession {
       if (verb === "all-stop") { sweep(this.desk, false, this.deps.now(), whole); this.done(); return undefined; }
       // Counting again takes no AI. More questions today are the user's to spend.
       if (verb === "all-again") { if (!recount(this.desk, this.deps.now(), whole)) throw new Refused("gone"); this.done(); return undefined; }
-      if (verb === "all-more") { if (!askMore(this.desk, this.deps.now())) throw new Refused("gone"); this.done(); return undefined; }
+      if (verb === "all-more") { if (!hurry(this.desk, whole) && !askMore(this.desk, this.deps.now())) throw new Refused("gone"); this.done(); return undefined; }
       if (verb === "all-learn" || verb === "all-forget") {
         if (verb === "all-learn" && !this.desk.others.some((d) => d.app === whole)) throw new Refused("gone");
         return this.wonder("", "", async () => { await this.allowed(); if (verb === "all-forget") { unsweep(this.desk, whole); this.deps.backup?.forget(); } else sweep(this.desk, true, this.deps.now(), whole); this.changed(); });

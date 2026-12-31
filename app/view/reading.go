@@ -126,6 +126,10 @@ func (m *Model) readsNow(r desk.Reading) string {
 
 // readingText is the sentence below the name of an app.
 func (m *Model) readingText(r desk.Reading) string {
+	if n := r.Lost; n > 0 && r.State != "off" {
+		r.Lost = 0
+		return dotted(m.readingText(r), m.T.Learn.Lost(n))
+	}
 	l := m.T.Learn
 	switch r.State {
 	case "read":

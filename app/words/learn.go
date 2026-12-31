@@ -29,6 +29,8 @@ type Learn struct {
 	// Rest asks to read about those left out, MoreToday to read on today, and
 	// MoreSub says what that takes.
 	Rest, MoreToday, MoreSub func(n int) string
+	// Lost: so many could not be read, though tried again and again.
+	Lost func(n int) string
 	// Since is how far back WeChat goes on this computer, SinceIn the others.
 	Since   func(day string) string
 	SinceIn func(app, day string) string
@@ -107,6 +109,7 @@ var learnZh = Learn{
 	Now:       func(name string) string { return "AI 正在读「" + name + "」" },
 	Rest:      func(n int) string { return fmt.Sprintf("接着读其余 %d 人", n) },
 	MoreToday: func(n int) string { return fmt.Sprintf("今天再读 %d 个", n) },
+	Lost:      func(n int) string { return fmt.Sprintf("%d 个人读不出来，卡片上写了原因", n) },
 	MoreSub:   func(n int) string { return fmt.Sprintf("会用你的 AI 读 %d 个人的聊天", n) },
 	Since: func(day string) string {
 		return "这台电脑的微信记录从 " + day + "开始，更早的在手机里"
@@ -137,7 +140,7 @@ var learnZh = Learn{
 	InUseSub: "名片上带虚线的就是，看到不对的随时改", See: "看看",
 	One: "只梳理某一个人", OneSub: "打开上面的开关后不用点，聊得多的人会自己读到", Pick: "选人", Shut: "收起",
 	Clear: "清掉梳理出来的", ClearSub: "可以只清一个软件，你自己写的会留着。全部忘掉会连你写的一起删", Choose: "清掉…", ClearOf: named("从%s读到的"),
-	Waits:    map[string]string{"busy": "这台 Mac 正忙", "records": "先翻一遍这台 Mac 上的会话记录，可能要半小时", "unread": "现在读不到{App}", "account": "{App}换了账号，换回来才接着读", "today": "今天的读取次数用完了"},
+	Waits:    map[string]string{"busy": "这台 Mac 正忙", "records": "先翻一遍这台 Mac 上的会话记录，可能要半小时", "unread": "现在读不到{App}", "account": "{App}换了账号，换回来才接着读", "today": "今天的读取次数用完了", "spare": "AI 额度快用完了，剩下的留给你用"},
 	Everyone: "看所有人",
 }
 
@@ -158,6 +161,7 @@ var learnEn = Learn{
 	Now:       func(name string) string { return "The AI is reading “" + name + "”" },
 	Rest:      many("Read about 1 more", "Read about the other %d"),
 	MoreToday: func(n int) string { return fmt.Sprintf("Read %d more today", n) },
+	Lost:      many("1 person could not be read, the card says why", "%d people could not be read, their cards say why"),
 	MoreSub:   func(n int) string { return fmt.Sprintf("Your AI reads the chats of %d people", n) },
 	Since: func(day string) string {
 		return "WeChat on this computer goes back to " + day + ". Older chats are on your phone"
@@ -192,7 +196,7 @@ var learnEn = Learn{
 	InUseSub: "They have a dotted underline on the cards. Change what is wrong at any time", See: "Show",
 	One: "Read about one person only", OneSub: "Not needed with a switch above on: those you talk with most are read anyway", Pick: "Pick", Shut: "Close",
 	Clear: "Clear what was found", ClearSub: "Clear one app, and what you wrote yourself stays. Forgetting everything deletes that too", Choose: "Clear…", ClearOf: named("What was read in %s"),
-	Waits:    map[string]string{"busy": "This Mac is busy", "records": "First it goes through the sessions on this Mac, which can take half an hour", "unread": "{App} cannot be read now", "account": "{App} has another account now. It goes on with the first one", "today": "Today's questions are used up"},
+	Waits:    map[string]string{"busy": "This Mac is busy", "records": "First it goes through the sessions on this Mac, which can take half an hour", "unread": "{App} cannot be read now", "account": "{App} has another account now. It goes on with the first one", "today": "Today's questions are used up", "spare": "Your AI allowance is nearly used up, and the rest is left to you"},
 	Everyone: "Show everyone",
 }
 
@@ -219,7 +223,10 @@ var learnJa = Learn{
 	Now:       func(name string) string { return "AI が「" + name + "」を読んでいます" },
 	Rest:      func(n int) string { return fmt.Sprintf("残り %d 人も読む", n) },
 	MoreToday: func(n int) string { return fmt.Sprintf("今日あと %d 件読む", n) },
-	MoreSub:   func(n int) string { return fmt.Sprintf("選んだ AI が %d 人分のチャットを読みます", n) },
+	Lost: func(n int) string {
+		return fmt.Sprintf("%d 人分は読めませんでした。理由はカードにあります", n)
+	},
+	MoreSub: func(n int) string { return fmt.Sprintf("選んだ AI が %d 人分のチャットを読みます", n) },
 	Since: func(day string) string {
 		return "このパソコンの WeChat の記録は " + day + " からです。それより前はスマートフォンにあります"
 	},
@@ -251,7 +258,7 @@ var learnJa = Learn{
 	InUseSub: "カードでは点線が付いています。違っていればいつでも直せます", See: "見る",
 	One: "1 人だけ読む", OneSub: "上のスイッチがオンなら不要です。よく話す人は自動で読みます", Pick: "選ぶ", Shut: "閉じる",
 	Clear: "読み取った内容を消す", ClearSub: "アプリごとに消せば、自分で書いた内容は残ります。すべて忘れると、それも消えます", Choose: "消す…", ClearOf: named("%s から読み取った内容"),
-	Waits:    map[string]string{"busy": "この Mac が混み合っています", "records": "先にこの Mac のセッション記録を調べます。30 分ほどかかることがあります", "unread": "今は {App} を読めません", "account": "{App} が別のアカウントです。元に戻すと続けます", "today": "今日の回数を使い切りました"},
+	Waits:    map[string]string{"busy": "この Mac が混み合っています", "records": "先にこの Mac のセッション記録を調べます。30 分ほどかかることがあります", "unread": "今は {App} を読めません", "account": "{App} が別のアカウントです。元に戻すと続けます", "today": "今日の回数を使い切りました", "spare": "AI の利用枠が残りわずかなので、残りはあなたのために空けています"},
 	Everyone: "全員を表示",
 }
 
@@ -274,6 +281,7 @@ var learnEs = Learn{
 	Now:       func(name string) string { return "La IA está leyendo «" + name + "»" },
 	Rest:      many("Leer sobre 1 más", "Leer sobre las otras %d"),
 	MoreToday: func(n int) string { return fmt.Sprintf("Leer %d más hoy", n) },
+	Lost:      many("No se pudo leer sobre 1 persona; su tarjeta dice por qué", "No se pudo leer sobre %d personas; sus tarjetas dicen por qué"),
 	MoreSub:   func(n int) string { return fmt.Sprintf("Tu IA lee los chats de %d personas", n) },
 	Since: func(day string) string {
 		return "WeChat en este ordenador empieza el " + day + ". Lo anterior está en el móvil"
@@ -308,6 +316,6 @@ var learnEs = Learn{
 	InUseSub: "Llevan un subrayado de puntos en las tarjetas. Corrígelas cuando quieras", See: "Ver",
 	One: "Leer sobre una sola persona", OneSub: "No hace falta con un interruptor de arriba activado: se lee a quienes más tratas", Pick: "Elegir", Shut: "Cerrar",
 	Clear: "Borrar lo encontrado", ClearSub: "Si borras solo una app, lo que escribiste tú se queda. Olvidarlo todo lo borra también", Choose: "Borrar…", ClearOf: named("Lo leído en %s"),
-	Waits:    map[string]string{"busy": "Este Mac está ocupado", "records": "Primero revisa las sesiones de este Mac; puede tardar media hora", "unread": "Ahora no se puede leer {App}", "account": "{App} tiene otra cuenta. Sigue cuando vuelva la primera", "today": "Se acabaron las preguntas de hoy"},
+	Waits:    map[string]string{"busy": "Este Mac está ocupado", "records": "Primero revisa las sesiones de este Mac; puede tardar media hora", "unread": "Ahora no se puede leer {App}", "account": "{App} tiene otra cuenta. Sigue cuando vuelva la primera", "today": "Se acabaron las preguntas de hoy", "spare": "Queda poca cuota de IA y se reserva para ti"},
 	Everyone: "Ver a todos",
 }

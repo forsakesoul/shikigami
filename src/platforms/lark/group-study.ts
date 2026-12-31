@@ -17,8 +17,9 @@ import { takeOwn } from "./own.ts";
 import { apart, metIn, setApart, type ApartWhat } from "./people.ts";
 import { PARTED, RELATION, relationIn } from "./relation.ts";
 import { dayOf } from "./talk.ts";
+import { troubleIn, type RunTrouble } from "../../run-trouble.ts";
 
-const RUN_MS = 5 * 60_000, LINES = 200, CHARS = 16_000, LINE = 300, ENOUGH = 8, DAYS = 2, OWN = 3;
+const RUN_MS = 5 * 60_000, LINES = 200, CHARS = 16_000, LINE = 300, ENOUGH = 8, DAYS = 2, OWN = 3, AROUND = 4;
 type Who = { who: string; name: string };
 /** by: whose line each one is, "me" only where the user typed it. */
 interface Run { id: string; until: number; chat: string; people: Record<string, Who>; by: string[]; days: string[]; /** The lines that speak of having left a company. */ gone?: number[]; said?: Shown[] }
@@ -40,12 +41,14 @@ export function groupPrompt(lines: object[], moments = ""): string {
 }
 
 /** Asks about one group. found: those who talk with the user there. cut: from then on sessions wrote there. False: there is too little to ask about. */
-export function studyGroup(main: Desk, reader: Pick<FriendReader, "owner" | "ours">, chat: string, rows: readonly LarkMessage[], found: readonly Who[], cut?: number, now = Date.now()): boolean {
+export function studyGroup(main: Desk, reader: Pick<FriendReader, "owner" | "ours">, chat: string, rows: readonly LarkMessage[], found: readonly Who[], cut?: number, now = Date.now(), /** Of the first pass, which has its own questions. */ first = false): boolean {
   const text = rows.filter((m) => !m.deleted && m.msg_type === "text" && m.content?.trim() && m.sender?.id && messageTime(m) !== null).sort((a, b) => messageTime(b)! - messageTime(a)!);
   if (found.length === 0 || text.length < ENOUGH) return false;
   const alias = new Map(found.map((p, i) => [p.who, "p" + (i + 1)])), app = chat.slice(0, chat.indexOf(":") + 1), picked: { m: LarkMessage; text: string }[] = [];
   let size = 0;
-  for (const m of text.slice(0, LINES)) {
+  // Much of what is written in a busy group has nothing to do with the user: what stands around their own lines says more.
+  const near = new Set(text.flatMap((m, i) => (typedBy(reader, m, cut) || (m as { to_me?: boolean }).to_me ? Array.from({ length: 2 * AROUND + 1 }, (_, k) => i - AROUND + k) : [])));
+  for (const m of (text.length > LINES ? text.filter((_, i) => near.has(i)) : text).slice(0, LINES)) {
     const t = redact(m.content!.replace(/\s+/g, " ").trim()).text.slice(0, LINE);
     if ((size += t.length + 40) > CHARS) break;
     picked.unshift({ m, text: t });
@@ -58,10 +61,10 @@ export function studyGroup(main: Desk, reader: Pick<FriendReader, "owner" | "our
   if (new Set(days).size < DAYS) return false;
   const run: Run = { id: randomUUID(), until: now + RUN_MS, chat, people: Object.fromEntries(found.map((p) => [alias.get(p.who)!, { who: p.who, name: p.name }])), by, days, gone: picked.flatMap(({ text: t }, i) => (PARTED.test(t) ? [i + 1] : [])), said: picked.map(({ m, text: t }, i) => ({ id: String(m.message_id), at: messageTime(m)!, by: app + m.sender!.id, mine: m.sender!.id === reader.owner, ...(by[i] === "agent" ? { agent: true } : {}), text: t })) };
   main.set(STUDY, { run });
-  asked(main, now);
+  asked(main, now, false, first);
   try {
     if (main.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--for", "learn", "--run-id", run.id, "--", groupPrompt([...found.map((p) => ({ who: alias.get(p.who), name: p.name })), ...lines], momentsPart(main, localeOf(main.get("locale")), found.map((p) => ({ alias: alias.get(p.who)!, key: p.who })), false))).id !== run.id) throw Error("Run mismatch");
-  } catch { main.set(STUDY, null); throw Error("The AI did not start"); }
+  } catch (e) { main.set(STUDY, null); throw Object.assign(Error("The AI did not start"), { trouble: troubleIn(e) ?? "start" }); }
   return true;
 }
 
@@ -103,15 +106,15 @@ export function stopGroupStudy(main: Desk): void {
   if (run) { try { main.agent("cancel", run.id); } catch { /* over already */ } main.set(STUDY, null); }
 }
 /** Looks whether the AI has answered, for which group, and whether that was of use. */
-export function groupStudied(main: Desk, now = Date.now()): { chat: string; ok: boolean } | undefined {
+export function groupStudied(main: Desk, now = Date.now()): { chat: string; ok: boolean; /** Why nothing came: the AI is out of order. */ why?: RunTrouble } | undefined {
   const run = running(main);
   if (!run) return;
-  let state: ReturnType<typeof draftState> = "wait", reply = "";
-  try { const r = main.agent("result", run.id); state = draftState(r, run.id); reply = String(r.reply ?? ""); } catch { /* judged by the time limit */ }
+  let state: ReturnType<typeof draftState> = "wait", reply = "", why: RunTrouble | undefined;
+  try { const r = main.agent("result", run.id); state = draftState(r, run.id); reply = String(r.reply ?? ""); if (r.state === "failed") why = troubleIn(r); } catch { /* judged by the time limit */ }
   if (state === "wait" && now < run.until) return;
   if (state === "wait") try { main.agent("cancel", run.id); } catch { /* over already */ }
   let ok = false;
   if (state === "ready" || state === "drained") try { apply(main, run, reply, now); ok = true; } catch { /* nothing usable */ }
   main.set(STUDY, null);
-  return { chat: run.chat, ok };
+  return { chat: run.chat, ok, ...(why ? { why } : {}) };
 }
