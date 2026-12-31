@@ -498,3 +498,14 @@ test("a closed Codex session is offered by the address that opens it", async () 
   const says = (owner: string) => /shikigami open (\S+)/.exec(larkMessages("en").senderGone(owner))?.[1];
   expect([says("codex-de08bff7"), says("claude-1a2b3c4d"), says("hermes-1a2b3c4d")]).toEqual(["codex-de08bff7", "1a2b3c4d", undefined]);
 });
+
+test("one that said it waits for the user is listed with its words; one that another session opened only after ten minutes", async () => {
+  const says = (min: number) => JSON.stringify({ type: "assistant", timestamp: new Date(Date.now() - min * 60_000).toISOString(), message: { role: "assistant", content: [{ type: "text", text: "好了。\n\n[ocs-status: needs-user] 选一种分页" }] } }) + "\n";
+  for (const [n, min] of [[1, 2], [2, 2], [3, 11], [4, 2]] as const) { talk(U(n), said("user", "第" + n) + says(min)); runs(n, U(n), n === 4 ? { status: "busy" } : {}); }
+  const run = deps.run;
+  deps.run = async (...c) => (c[0] === "ocs" ? JSON.stringify([2, 3].map((n) => ({ address: "claude-" + U(n).slice(0, 8), spawner: "claude-aaaaaaaa" }))) : run(...c));
+  const s = new Sessions(deps); s.refresh();
+  expect((await s.awaits()).map((a) => [a.id, a.text]).sort()).toEqual([1, 3].map((n) => ["claude-" + U(n).slice(0, 8), "选一种分页"]));
+  const by = Object.fromEntries((await s.list("", true)).items.map((p) => [p.id[0], [p.waits, p.asks]]));
+  expect(by).toEqual({ 1: [true, "选一种分页"], 2: [false, undefined], 3: [true, "选一种分页"], 4: [false, undefined] });
+});

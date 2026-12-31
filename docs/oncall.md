@@ -531,6 +531,8 @@ shikigami oncall board done 0b1e
 
 **Sessions that were stopped.** The permission check of Claude Code sometimes does not let a session take a step until you say so yourself in its tab. Such a session is at the top of what waits for you on the Overview, with what it wants to do, and **Go to** opens the tab. Shikigami does not answer for you and is no way around that check.
 
+**Sessions that stopped to wait for you.** A session that ended its turn with the line `[ocs-status: needs-user]`, as sessions opened with `ocs spawn` do, and to which nobody said anything since, is listed there too, in its own words, and **Go to** opens its tab. It goes away once you type there. One that already sent you a request is not listed twice. One that another session opened is listed only if it still waits after ten minutes, so that the other session can answer first. `shikigami oncall board` and the list of sessions show them as well.
+
 ## Notifications
 
 Everything Shikigami tells you by itself is of one of three kinds. The Mac app shows it; without the app, decisions and faults go to Lark.

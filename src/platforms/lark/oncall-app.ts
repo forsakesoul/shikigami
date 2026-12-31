@@ -37,7 +37,7 @@ import { dropWaiting, waitingView, wantWaiting } from "../waiting.ts";
 import { MAX_SAID, press, say as sayTo, talkView, type Press } from "../talk.ts";
 import { LETTERS } from "../../choices.ts";
 import { Phones, sessionAsks } from "./oncall-phone.ts";
-import { finish, lines, waits, type Seen } from "./board.ts";
+import { finish, lines, unasked, waits, type Seen } from "./board.ts";
 import { cancel, clockText, everyText, type Followed, halted, move, otherTimes, skip, words as followWords } from "./followup.ts";
 import { who } from "../../live.ts";
 import { roster } from "./oncall-absent.ts";
@@ -239,6 +239,8 @@ export interface Deps {
   names?: () => Promise<void>;
   /** The sessions that Claude Code's own check stopped. */
   blocked?: () => Seen["blocked"];
+  /** Sessions that said they wait for the user. */
+  awaits?: () => Promise<Seen["blocked"]>;
   accounts?: Accounts;
   /** What waits in WeCom, for the page of it. */
   wecom?: Accounts;
@@ -1163,7 +1165,7 @@ export class AppSession {
     const { items, hidden, more, reading, old } = await s.list(query, all, LISTED);
     const put = readPuts(process.env);
     return { ...(process.platform === "darwin" ? { putAway: { on: put.on, minutes: Math.round(put.after / 60_000) } } : {}), hidden, reading, more, ...(old ? { old } : {}), items: items.map((p) => ({ id: p.id, name: p.title, agent: p.agent, dir: p.dir, project: p.project, state: p.state, app: p.app, chat: p.chat && this.chatName(p.chat), last: iso(p.last),
-      pinned: p.pinned, missing: p.missing, ...(p.listening ? { listening: true } : {}), ...(p.denied ? { denied: p.denied } : {}), command: typed(p) })) };
+      pinned: p.pinned, missing: p.missing, ...(p.waits ? { waits: true } : {}), ...(p.listening ? { listening: true } : {}), ...(p.denied ? { denied: p.denied } : {}), ...(p.asks ? { asks: p.asks } : {}), command: typed(p) })) };
   }
 
   private done(): void { this.deps.touched(); this.changed(); }
@@ -1462,6 +1464,7 @@ export class AppSession {
     }
   }
   private blocked: Seen["blocked"] = [];
+  private awaits: Seen["blocked"] = [];
   /** What is open, without what waits for the user: that is above it already. */
   private board() {
     const all = lines(this.desk, { state: waits(this.desk), chat: (c) => { const n = this.chatName(c); return n === c ? "" : n; }, blocked: [] }, this.deps.now(), this.locale ?? localeOf(this.desk.get("locale"))).filter((x) => x.own || x.waits !== "me");
@@ -1642,7 +1645,7 @@ export class AppSession {
       ...this.leave(), ...(this.withPeople ? { handover: handoverView(this.desk, this.deps.now()) } : {}), decide: s.asking.map((x) => ({ ...x, at: iso(x.at) })), waiting: this.waiting(k?.tags.people ?? []),
       suggested: this.deciders().flatMap((d) => wishes(d, this.deps.now()).map((x) => ({ ...this.decides(d, x), from: this.sessionName(x.by) }))),
       ...(this.withPeople && this.notices ? { notify: this.notices.view() } : {}),
-      ...(this.withPeople ? { blocked: this.blocked.map((b) => ({ id: b.id, name: b.title, text: b.text, at: iso(b.at) })), board: this.board() } : {}),
+      ...(this.withPeople ? { blocked: this.blocked.map((b) => ({ id: b.id, name: b.title, text: b.text, at: iso(b.at) })), awaits: unasked(this.desk, this.awaits).map((a) => ({ id: a.id, name: a.title, text: a.text, at: iso(a.at) })), board: this.board() } : {}),
       ...(this.withPeople && this.ai() ? { ai: this.ai() } : {}), ...(this.withPeople && this.deps.backup ? { backup: this.deps.backup.view(this.locale ?? localeOf(lark.get("locale"))) } : {}), ...(this.withPeople ? { voice: this.voice() } : {}), ...(this.withPeople && this.deps.tools ? { tools: this.deps.tools.view(this.locale ?? localeOf(lark.get("locale"))) } : {}), ...(this.withPeople && this.deps.extras ? { extras: this.deps.extras.view(this.lang()) } : {}),
       ...(marks ? { marks: { on: marks.on } } : {}), ...(this.withPeople ? { update: updateView() } : {}),
       duty: this.duty(),
@@ -1671,7 +1674,7 @@ export class AppSession {
   }
   private async lookAtTabs(): Promise<void> {
     if (this.withPeople) await this.deps.names?.().catch(() => {});
-    if (this.withPeople) try { this.blocked = this.deps.blocked?.() ?? []; } catch { /* as before */ }
+    if (this.withPeople) try { this.blocked = this.deps.blocked?.() ?? []; this.awaits = await this.deps.awaits?.() ?? []; } catch { /* as before */ }
     await this.lookAtDoings();
   }
   /** Names cost a request to Lark each. */
@@ -1724,7 +1727,7 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
     ...(box ? { tools: box } : {}), ...(extras ? { extras } : {}), outcomes, ...(join && !trying ? { join: join(desk) } : {}), ...(help && !trying ? { help: help(desk) } : {}),
     now: Date.now, mayAct, run: sys.run, running: () => receiverRunning(), touched: () => { if (!trying) touchBar(); }, ...(trying ? { prepare: async () => desk.prepare() } : {}), tabs: () => readTabs(process.env),
     hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts, wecom, front, round, dates, todos, daily: daily?.(desk), memory: memory?.(desk), backup: backup?.(desk), ...(apps ? { apps: () => apps(desk) } : {}),
-    doing: (owner) => mine().history.doing(owner), names: () => mine().tabs(), blocked: () => mine().blocked(), ais: () => findAis(process.env),
+    doing: (owner) => mine().history.doing(owner), names: () => mine().tabs(), blocked: () => mine().blocked(), awaits: () => mine().awaits(), ais: () => findAis(process.env),
   });
   let before = "", greeted = false, looking: Promise<void> | undefined;
   /** What it finds goes out with the next push. */
