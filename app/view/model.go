@@ -169,6 +169,15 @@ type Model struct {
 	// Calendar is whether the app may write the dates into the user's calendar:
 	// granted, unasked or denied, and empty where it does not write them.
 	Calendar *ui.Signal[string]
+	// MacEvents reads what stands in the calendars of this Mac, for the page of
+	// dates and nothing else; nil where there are none. MacShown: the user wants
+	// that, kept by KeepMac. MacAccess is whether macOS lets the app read them,
+	// as in Calendar, and AskMac asks for it or shows where to change it.
+	MacEvents func(ctx context.Context, from, to time.Time) ([]desk.Event, error)
+	MacShown  *ui.Signal[bool]
+	MacAccess *ui.Signal[string]
+	KeepMac   func(on bool)
+	AskMac    func()
 	// chosen are the mails that the user ticked, to go to one session.
 	chosen *ui.Signal[map[string]bool]
 	// AskCalendar has macOS ask the user, or shows where to change it.
@@ -239,6 +248,10 @@ type Model struct {
 	Reporter  func(words ...string) (desk.Problems, error)
 	Problems  *ui.Signal[desk.Problems]
 	reporting *ui.Signal[bool]
+	// rereadAt is when reread last asked both. The clicks are what the user had
+	// them do, so that an answer from before a click does not undo it.
+	rereadAt                   time.Time
+	statsClicks, problemClicks int
 	// Checkup finds out why shikigami does not answer, and tells what it has so
 	// far; nil where there is nothing to look at. lastCheck is what it said, checking
 	// ends the one that runs, and checked is when the last one was through.
@@ -277,7 +290,8 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		saying: ui.NewSignal(""), outbox: ui.NewSignalFunc([]outgoing(nil), nil),
 		day: ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil), yearOn: ui.NewSignal(0), dayGo: ui.NewSignal(""),
 		question: ui.NewSignal[*desk.Question](nil), wanting: ui.NewSignal[*desk.Action](nil), rexFor: ui.NewSignal[*desk.Action](nil), rexKnown: ui.NewSignal(false), steps: ui.NewSignal[*stepped](nil), sending: ui.NewSignal(false), starting: ui.NewSignal(starting{}), finding: command.NewState(),
-		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {}, AllowNotices: func() {},
+		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {},
+		MacShown: ui.NewSignal(false), MacAccess: ui.NewSignal(""), KeepMac: func(bool) {}, AskMac: func() {}, AllowNotices: func() {},
 		Permits: ui.NewSignalFunc(map[string]string(nil), nil), LookPermits: func() {}, Allow: func(string) {},
 		Appearance: ui.NewSignal(0), say: func(ui.Toast) {},
 		fars: map[string]*far{}, others: ui.NewSignalFunc([]pair.Other(nil), nil), showing: ui.NewSignal(""), meeting: ui.NewSignal(meeting{}), renaming: ui.NewSignal(renamed{}), relief: ui.NewSignal[*change](nil), changing: ui.NewSignal(""),
@@ -531,6 +545,10 @@ func (m *Model) done(a desk.Action) {
 		fn = func(string) string { return m.T.Leaves.Started }
 	case desk.NoteAbsence:
 		fn = m.T.Leaves.Changed
+	case desk.PickFor:
+		if a.Tag == "sides" {
+			fn = func(string) string { return m.T.Decide.Set }
+		}
 	}
 	if m.Demo && (a.Do == desk.MailWork || a.Do == desk.OpenSession || a.Do == desk.OpenChat || a.Do == desk.Open) {
 		fn = func(string) string { return m.T.DemoOpen }

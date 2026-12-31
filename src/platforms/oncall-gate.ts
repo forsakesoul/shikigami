@@ -8,6 +8,7 @@ import { handedTo, platformDir, readState } from "../wake.ts";
 import { answersIn, whoAmI } from "../wake-cli.ts";
 import { mayBeLong, tooLong, USUAL_MS, usualTexts } from "./length.ts";
 import { shutWhy } from "./shut.ts";
+import { before, freely } from "./sides.ts";
 import { plainAt, plainAtNow, plainAtWhy } from "./plain-at.ts";
 import { answering } from "../things.ts";
 import { takeTexts } from "./take.ts";
@@ -180,6 +181,7 @@ async function check(g: Gate, env: NodeJS.ProcessEnv, main: () => Desk, running:
     const first = reviewed(desk), stopped = (desk.get("paused") ?? null) !== null;
     const to = where ?? await (await GOES[app]())(g.run, g.kind, g.args), late = asks(to.text);
     if (late !== undefined) return late;
+    let hint: string | undefined;
     const known = [...Object.values(p.targets), ...desk.rooms().map((r) => r.target)], chat = to.chat ?? known.find((t) => to.person !== undefined && t.peer === to.person)?.chat;
     const resting = g.now ? [] : awayAll(env).filter((l) => appOf(l.who) === app && (app !== "wechat" || splitChat(l.who.slice(app.length + 1)).account === mine)), who = [to.person, known.find((t) => t.chat === chat && t.scope === "person")?.peer, chat];
     for (const l of resting) {
@@ -191,6 +193,10 @@ async function check(g: Gate, env: NodeJS.ProcessEnv, main: () => Desk, running:
       if (first.length > 0 || (!g.now && stopped)) return w.which;
     } else {
       if (!g.now && stopped) return w.paused;
+      // The user left the group to on-call, or the session should know that on-call answers there.
+      const side = before(app, chat, () => (g.self ?? whoAmI)(env), state, g.lang, "--now", at, (_a, _c, use) => use(desk));
+      if (side.no !== undefined && !g.now) return side.no;
+      hint = side.hint;
       const texts = new Set(desk.get<string[] | null>("ours") ?? []), ids = new Set((desk.get<{ id: string }[] | null>("sent") ?? []).map((x) => x.id));
       const ours = (id: string, text: string) => ids.has(id) || texts.has(String(Bun.hash(text.replace(/\s+/g, ""))));
       const last = g.now ? undefined : await spoke(g.P, g.run, await g.me(), chat, ours, env, at);
@@ -198,7 +204,7 @@ async function check(g: Gate, env: NodeJS.ProcessEnv, main: () => Desk, running:
       const much = await long({ ...to, chat, person: to.person ?? known.find((t) => t.chat === chat)?.peer }, ours);
       if (much !== undefined) return much;
       // In a trial nothing goes out unseen, also from a session that has the whole chat. One that nobody ever ended or chose does not count.
-      if (first.includes(chat) || (desk.trial() && desk.get("untried") !== true && handedTo(readState(env, g.P), chat, at) !== undefined)) {
+      if (first.includes(chat) || (desk.trial() && desk.get("untried") !== true && handedTo(state, chat, at) !== undefined && !freely(desk, state, chat, at))) {
         if (!running()) return w.off;
         const title = known.find((t) => t.chat === chat)?.name || to.name || chat;
         return async () => {
@@ -209,6 +215,6 @@ async function check(g: Gate, env: NodeJS.ProcessEnv, main: () => Desk, running:
         };
       }
     }
-    return async () => { noteWrote(env, g.P.id, to.text); return undefined; };
+    return async () => { noteWrote(env, g.P.id, to.text); if (hint !== undefined) console.error("shikigami " + app + ": " + hint); return undefined; };
   } finally { desk.db.close(); }
 }

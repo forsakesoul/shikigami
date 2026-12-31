@@ -54,6 +54,32 @@ func TestDecideFor(t *testing.T) {
 	left(0)
 }
 
+func twoSides() desk.Dilemma {
+	return desk.Dilemma{ID: "sides|wechat|1@chatroom", Name: "观鸟周末群", At: time.Now().Add(-6 * time.Minute), Sides: true, Best: -1, Otherwise: "两边照旧",
+		Question: "值班和会话「行程表」都在这个群里回", Background: "现在对方接着「行程表」的话说的归它，其余归值班。",
+		Options: []string{"交给「行程表」，直接发。想收回，在对话页把这个群换回值班", "交给值班，「行程表」不再往这里发", "先都留着，不再提醒"}}
+}
+
+// A group in which two sides answer: options only, nothing goes out to anybody.
+func TestTwoSides(t *testing.T) {
+	b := open(t, demo.Normal, pageChats)
+	b.waits()
+	b.d.Ask(twoSides())
+	b.settle()
+	w := b.m.T.Decide
+	b.has("观鸟周末群", w.Otherwise("两边照旧"))
+	for _, no := range []string{w.Title("观鸟周末群"), w.Sub, w.Skip} {
+		if b.tt.HasText(no) {
+			t.Errorf("%q does not belong here", no)
+		}
+	}
+	b.click(twoSides().Question + " A. " + twoSides().Options[0])
+	if len(b.m.snap.Peek().Decide) != 0 {
+		t.Error("still there")
+	}
+	b.has(w.Set)
+}
+
 func TestDecideForShots(t *testing.T) {
 	dir := os.Getenv("SHOTS")
 	if dir == "" {
@@ -64,7 +90,7 @@ func TestDecideForShots(t *testing.T) {
 		b.waits()
 		b.tt = ui.NewTester(b.m.Main, 1080, 900)
 		b.tt.SetDark(dark)
-		b.d.Ask(asked()...)
+		b.d.Ask(append(asked()[:1], twoSides())...)
 		b.settle()
 		shoot(t, dir+map[bool]string{false: "/decide.png", true: "/decide-dark.png"}[dark], b.tt.Image())
 	}

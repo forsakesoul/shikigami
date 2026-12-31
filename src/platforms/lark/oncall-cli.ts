@@ -73,6 +73,7 @@ import { followTry } from "../try-one.ts";
 import { followAssistant } from "../assistant.ts";
 import { followWaiting } from "../waiting.ts";
 import { followGivings } from "../give.ts";
+import { followSides } from "../sides.ts";
 import { moveHost, moveMatter } from "../move.ts";
 import { followTodos, todosPage } from "../oncall-todos.ts";
 import { dailyPage, followDaily } from "../oncall-daily.ts";
@@ -192,8 +193,10 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     void followMail(desk);
     void followDates(desk);
     void followWaiting(desk);
-    void followGivings(desk, async () => { const data = await who(process.env, () => askOcs(process.env), { need: [] }), all = data && roster(data)?.sessions; return all ? (owner) => all.find((s) => s.keys.includes(owner.toLowerCase()))?.busy === true : undefined; },
-      (g) => (g.kind === "thing" ? moveMatter(g.app, g.id, g.to) : moveHost(g.app, g.chat, g.to)));
+    const crew = async () => { const data = await who(process.env, () => askOcs(process.env), { need: [] }); return data && roster(data)?.sessions; };
+    void followGivings(desk, async () => { const all = await crew(); return all ? (owner) => all.find((s) => s.keys.includes(owner.toLowerCase()))?.busy === true : undefined; },
+      (g) => (g.kind === "thing" ? moveMatter(g.app, g.id, g.to) : moveHost(g.app, g.chat, g.to, undefined, g.group)));
+    void followSides(desk, async () => { const all = await crew(); return all ? (owner) => all.some((s) => s.keys.includes(owner.toLowerCase())) : undefined; });
     void followAnswers(desk);
     void followTry(desk);
     void followAssistant(desk);

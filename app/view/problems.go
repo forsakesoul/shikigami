@@ -20,12 +20,16 @@ func (m *Model) tellProblems(words ...string) {
 	}
 	if len(words) > 0 {
 		m.reporting.Set(true)
+		m.problemClicks++
 	}
+	clicks := m.problemClicks
 	go func() {
 		x, err := m.Reporter(words...)
 		m.post(func() {
 			if len(words) > 0 {
 				m.reporting.Set(false)
+			} else if m.problemClicks != clicks {
+				return // read before the click, whose own answer is newer
 			}
 			if err != nil {
 				if len(words) > 0 {

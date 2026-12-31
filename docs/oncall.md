@@ -127,7 +127,7 @@ You can say how a chat should be answered, for example "only banter, joke back".
 - Drafts that the reply checks would have stopped are marked.
 - At most 10 drafts are started per chat and hour. Drafts and answers stay on this Mac and are deleted after 7 days.
 
-**Answer for real** ends it, after you confirm. The same chats stay covered, from that moment on. `shikigami oncall trial` (or `shikigami wechat|dingtalk|slack|telegram|whatsapp oncall trial`) prints the comparison for an agent, `trial on` and `trial off` switch.
+**Answer for real** ends it, after you confirm. The same chats stay covered, from that moment on. `shikigami oncall trial` (or `shikigami wechat|dingtalk|slack|telegram|whatsapp oncall trial`) prints the comparison for an agent, `trial on` and `trial off` switch. If a session [answers in one of the groups too](handoff.md#when-two-sides-answer-in-one-group), these groups are listed first: in the question that the app asks, and by `trial off`, which ends the trial when it is run once more.
 
 ### How freely it answers
 
@@ -221,10 +221,11 @@ Its **Mail** page lists the mails that [sessions wait for](platforms.md#mail): t
 
 Mails are read with [mail-use](platforms.md#mail), and on-call has to be running. When mail-use is missing, the mailbox login has expired or your AI allowance is used up, the page says so and what to do next. Where a session can help, it gives you a sentence to copy.
 
-**The Dates page of the Mac app** shows a week or a day: your own Lark calendar, what Shikigami will ask for you and how it ended, the dates found in messages, and who is on leave. Without Lark the week has all of that except the calendar.
+**The Dates page of the Mac app** shows a week or a day: your own Lark calendar, what Shikigami will ask for you and how it ended, the dates found in messages, and who is on leave. Without Lark the week has all of that except the calendar; it can show what is in your Mac calendars instead.
 
 - **What is dashed with a fox** is a question that Shikigami will ask. Click it to see whom, what and why, to change the time, to skip one of a repeating question or to drop it. Drag it to another hour or day to move it; the note that follows has **Undo**. If it repeats, a new time counts for all later ones, and dragging changes only the hour. Questions on other days are listed below.
 - **What is in your calendar** can be looked at here and not changed. These are all the calendars in Lark that are your own. Lark does not give out Google or Exchange calendars that are linked to it; when you have such ones, the page says that they are missing. The app reads when you open the page and every ten minutes, and saves none of it. Without the permission for the calendar the page says so, with the button **Allow it**, which asks only for reading calendars and free or busy times. When the sign-in ran out, the button is **Sign in**.
+- **What is in your Mac calendars** does not show until you want it: with **Show Mac calendars** on the page when Lark is not connected, else with the switch behind the gear. The first time, macOS asks whether the app may use Calendar; if it may not, the page says where to change that. The app reads it on this Mac, for this page only. It is not saved, and no AI and no phone gets it. The calendar named Shikigami, birthdays, and what was cancelled or you declined are left out. What has the same title and time in Lark shows once.
 - **Colleagues** adds up to five people. In a week the one you pick has a thin strip beside each day; in a day everybody has a column. It shows only what they let you see, with a title only where they share it. It is there when Lark or DingTalk is connected.
 
 <a id="dates-from-your-messages"></a>

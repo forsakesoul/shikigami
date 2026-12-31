@@ -623,6 +623,8 @@ func (d *Service) apply(a desk.Action) error {
 				s.Mail.Round.Items[i].Working = true
 			}
 		}
+	case desk.MailCalm:
+		s.Mail.Round.Trouble = ""
 	case desk.MailShut:
 		s.Mail.Round.Open = nil
 	case desk.MailOpen, desk.MailNote:

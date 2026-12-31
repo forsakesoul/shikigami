@@ -56,6 +56,8 @@ const (
 	MailShut    Verb = "ml-shut"
 	MailGmail   Verb = "ml-gmail"
 	MailNote    Verb = "ml-note"
+	// MailCalm puts away the notice about what was in the way.
+	MailCalm Verb = "ml-calm"
 	// MailWork opens one session for all the mails named, their IDs joined by
 	// commas, or goes to the one that has them.
 	MailWork Verb = "ml-work"

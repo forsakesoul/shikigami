@@ -1,6 +1,8 @@
 package view
 
 import (
+	"time"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -8,6 +10,20 @@ import (
 	"github.com/leeguooooo/shikigami/app/icons"
 	"github.com/leeguooooo/shikigami/app/words"
 )
+
+// rereadAfter keeps the window and the page that come up together from asking twice.
+const rereadAfter = 3 * time.Second
+
+// reread reads the anonymous count and the noted problems anew, where they
+// show: commands and sessions change both behind the app's back (#650).
+func (m *Model) reread() {
+	if p := m.page.Peek(); p != pageSettings && p != pageDaily || time.Since(m.rereadAt) < rereadAfter {
+		return
+	}
+	m.rereadAt = time.Now()
+	m.ReadStats()
+	m.ReadProblems()
+}
 
 // ReadStats asks how the anonymous count stands.
 func (m *Model) ReadStats() { m.tellStats("", nil) }
@@ -19,10 +35,15 @@ func (m *Model) tellStats(word string, then func()) {
 	if m.Counter == nil {
 		return
 	}
+	if word != "" {
+		m.statsClicks++
+	}
+	clicks := m.statsClicks
 	go func() {
 		x, err := m.Counter(word)
 		m.post(func() {
 			switch {
+			case word == "" && m.statsClicks != clicks: // read before the click, whose own answer is newer
 			case err == nil:
 				m.Stats.Set(x)
 				if x.State != desk.StatsAsk {
