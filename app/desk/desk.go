@@ -770,6 +770,8 @@ type Snapshot struct {
 	// Waiting is who waits for an answer, the longest first. It is nil when
 	// shikigami is too old to say.
 	Waiting []Wait
+	// Greetings are the answers to New Year greetings that still go out.
+	Greetings *Line
 	// Talk is what the user and the assistant said. It is nil when shikigami is
 	// too old to have one.
 	Talk     *Assist
@@ -1096,6 +1098,12 @@ const (
 	UndoIt   Verb = "wt-undo"
 	// NeedsOne has a draft written where on-call saw no need to answer.
 	NeedsOne Verb = "wt-need"
+	// GreetWrite has drafts written for several New Year greetings, GreetSend
+	// sends several, and GreetStop keeps back those that did not go out. Text is
+	// a list of Greet.
+	GreetWrite Verb = "gr-write"
+	GreetSend  Verb = "gr-send"
+	GreetStop  Verb = "gr-stop"
 
 	// Say tells the assistant Text, under an ID that the app makes up: the same
 	// one twice is done once. The others press a button of what it showed, with

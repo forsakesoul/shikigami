@@ -2,6 +2,7 @@
 
 ## 0.44.0
 
+- **New Year greetings together.** Direct chats with nothing but good wishes stand in one group in the list of who waits, in every chat app. One button has a draft written for each, by what they are to you, what you call them and what they wrote; you change them, and one click sends those you ticked. What looks sent to many is marked and not ticked. The service on the Mac sends them one by one, 15 seconds apart and at most 20 an hour in each app, also with the app closed, and stops at 22:00. Nothing is sent that you did not press (#764).
 - **Comments in WeChat Moments.** What others write below your own posts is in the list of who waits, with the post it is about. The AI drafts an answer in your tone with that person when you press Draft a reply; you copy it and paste it in WeChat. It cannot be sent from here yet. It takes wechat-use 1.19.56 or newer (#755).
 
 ## 0.43.0

@@ -20,7 +20,7 @@ import (
 // What a phone may ask for, item by item. Nothing is added here for the sake of
 // another Mac: that one has lists of its own.
 func TestPhoneList(t *testing.T) {
-	const want = "admit agree all ch-learn ch-voice ch-wish cover dd-done dd-open de-drop de-pick de-say direct hold later leave leave-end level limit live mv-host mv-no mv-now mv-thing off pause refuse reopen reply resume retry review tk-again tk-no tk-pick tk-say tk-undo tk-work tk-yes trial unall wt-drop wt-send wt-undo wt-write"
+	const want = "admit agree all ch-learn ch-voice ch-wish cover dd-done dd-open de-drop de-pick de-say direct gr-send gr-stop gr-write hold later leave leave-end level limit live mv-host mv-no mv-now mv-thing off pause refuse reopen reply resume retry review tk-again tk-no tk-pick tk-say tk-undo tk-work tk-yes trial unall wt-drop wt-send wt-undo wt-write"
 	got := []string{}
 	for v := range verbs {
 		got = append(got, v)

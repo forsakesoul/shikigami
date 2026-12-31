@@ -27,6 +27,20 @@ type Wait struct {
 	// Moment is set when it is no chat but a comment on a post of the user in
 	// WeChat Moments.
 	Moment *Remark
+	// Greeting is set when all that waits is a New Year greeting.
+	Greeting *Greeting
+}
+
+// Greeting is what is known of a New Year greeting. Mass: it reads as sent to
+// many. Unnamed: it is not noted what the user calls them.
+type Greeting struct{ Mass, Unnamed bool }
+
+// Line are the answers that the user sent at once and that go out one after
+// the other: how many are left, and when about the last one does. Until Soon
+// none has.
+type Line struct {
+	Left     int
+	By, Soon time.Time
 }
 
 // Remark is the post that somebody commented on.
@@ -52,10 +66,13 @@ type Given struct {
 // Answer is a draft that the user asked for.
 type Answer struct {
 	ID string
-	// State is writing, draft, sending (it can be taken back) or out.
+	// State is writing, draft, sending (it can be taken back), queued (one of a
+	// Line) or out.
 	State string
 	Text  string
 	// Why is what the AI needs to know when it wrote nothing. Trouble says what
 	// went wrong.
 	Why, Trouble string
+	// Alike: nearly the same as what somebody else gets.
+	Alike bool
 }
