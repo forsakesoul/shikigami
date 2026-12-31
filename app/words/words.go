@@ -185,6 +185,7 @@ type Text struct {
 	// Phones, on the Mac.
 	ConnectPhone, ConnectPhoneSub                   string
 	ScanTitle, ScanSub, CopyLink, LinkCopied        string
+	NoApp, NoAppTitle, NoAppSub, HaveApp            string // while there is a TestFlight link
 	AsksToPair                                      func(phone string) string
 	SameCode, Allow, TurnAway, Online, PhoneTrouble string
 	PairedAgo                                       func(ago string) string

@@ -33,6 +33,7 @@ import { sideStyle, sideStyleCommand } from "./side-style.ts";
 import { sideDelegate } from "./side-deputy.ts";
 import { study, STUDY_MS } from "./study.ts";
 import { tidyTraces } from "./trace.ts";
+import type { Comment } from "./moments.ts";
 import { heardIn, type Heard } from "./waiting.ts";
 import type { StyleSource } from "./lark/style.ts";
 import { Desk, home, receiverRunning } from "./lark/oncall.ts";
@@ -249,6 +250,21 @@ export class WechatApi implements DeskApi {
       this.heard(heardIn(s, messages, this.owner).map((x) => (x.mine ? x : { ...x, seen: true })));
       this.asked.set(s.chat, s.at);
     }
+  }
+  /** Comments of others below the user's own posts in Moments. What friends say to each other there is not for the user. */
+  async comments(from: number, known: ReadonlySet<string>): Promise<Comment[] | undefined> {
+    const rows = await this.rows("sns-notifications", "-n", "200");
+    if (rows.some((x) => !("comment_id" in x))) return undefined; // from before wechat-use 1.19.56
+    const word = (v: unknown): string => (typeof v === "string" ? v.trim() : ""), ID = /^[\w-]{1,64}$/;
+    const out = rows.flatMap((x): Comment[] => {
+      const post = word(x.post_id), comment = word(x.comment_id), by = word(x.from_wxid), to = word(x.reply_to_wxid), text = word(x.content), at = (Number(x.create_time) || 0) * 1000;
+      if (x.action_type !== "comment" || !ID.test(post) || !ID.test(comment) || text === "" || at < from || x.post_author_wxid !== this.owner || by === this.owner || !WECHAT_CHAT_RE.test(by) || (to !== "" && to !== this.owner)) return [];
+      return [{ id: this.id("sns:" + post + ":" + comment), post, comment, who: this.id(by), name: word(x.from_nickname) || by, text: text.slice(0, 300), at, said: "", ...(to !== "" ? { mine: true as const } : {}) }];
+    }).filter((c) => !known.has(c.id));
+    if (out.length === 0) return out;
+    const said = await this.rows("sns-feed", "-n", "200").then((all) => new Map(all.filter((x) => x.wxid === this.owner).map((x) => [word(x.id), word(x.content_text) || word(x.title)])), () => new Map<string, string>());
+    const names = await this.remarks([...new Set(out.map((c) => c.who))]).catch(() => new Map<string, string>());
+    return out.map((c) => ({ ...c, name: names.get(c.who) ?? c.name, said: (said.get(c.post) ?? "").slice(0, 300) }));
   }
   /** How many are in a group. */
   async size(chat: string): Promise<number> { return (await this.rows("members", this.raw(chat))).length; }

@@ -1,11 +1,12 @@
 # Shikigami for Mac
 
-## next
+## 0.44.0
 
 - **Memory is a map now.** One matter, person, word, session, note or date is in the middle, around it what belongs to it, and further out, fainter, what that brings to mind. Point at one and its line says why it is linked and since when; press it and it goes to the middle. The way you took stands above, and Esc or ⌘[ goes one step back. Mention something in the field at the top and press Return to begin there. What nothing is linked to yet says why. The list is one press away, and the app remembers which of the two you use (#758).
 - **Words on the map** can get another name, also that of another word, which makes them one. A word you do not want goes away for good, from the daily report too. Both can be taken back (#758).
 - Another of your Macs that allows everything shows the map as well, and you can press there what you can press here. A phone does not get it.
 - Needs a newer shikigami for the map. With an older one the page is the list, as before.
+- **Comments in WeChat Moments.** What others write below your own posts is in the list of who waits, with the post it is about. The AI drafts an answer in your tone with that person when you press Draft a reply; you copy it and paste it in WeChat. It cannot be sent from here yet. It takes wechat-use 1.19.56 or newer (#755).
 
 ## 0.43.0
 

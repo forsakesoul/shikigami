@@ -218,7 +218,7 @@ export const guidesEn: Guide[] = [{
       "Write in the chat and it stops there. Drafts not sent yet are cancelled, and the list says when it goes on.",
       "The five minutes count from your last message. What the customer says meanwhile is dealt with after that.",
       "To keep a chat to yourself, switch it off. No AI gets in until you switch it on again.",
-      "To take everything back in Lark, send yourself a line that you are back, and you get a short handover. In the app, press Pause.",
+      "To take everything back in Lark, send yourself “Shikigami take back”, and you get a short handover. In the app, press Pause.",
       "A message that is already on its way may still arrive.",
     ])],
     ["When not to use it", list("ul", [

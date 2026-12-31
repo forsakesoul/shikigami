@@ -2,6 +2,7 @@
 // app that on-call does not read by itself is asked now and then, and only while the user has Shikigami's app in front of them.
 import { unmark } from "../mark.ts";
 import { messageTime } from "../wake.ts";
+import { commentOf, commentsIn, lookForComments, markComment, tidyComments } from "./moments.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import type { Target } from "./lark/oncall-policy.ts";
 import type { Desk } from "./lark/oncall.ts";
@@ -11,7 +12,7 @@ export interface Heard { chat: string; scope: Target["scope"]; name: string; min
 /** at: the last message that waits, from: the first. mine, drop: up to then the user answered, or wants no more of it. */
 interface Wait extends Omit<Heard, "mine" | "unsure"> { from: number; mine: number; drop: number; /** Nothing but thanks and the like. */ thanks: boolean }
 export type Idle = "thanks" | "seen" | "dropped";
-export interface Waiting { id: string; app: Desk["app"]; account?: string; scope: Target["scope"]; name: string; who: string; /** The id of the other one in a direct chat. */ peer?: string; text: string; type: string; at: number; from: number; idle?: Idle }
+export interface Waiting { id: string; app: Desk["app"]; account?: string; scope: Target["scope"]; name: string; who: string; /** The id of the other one in a direct chat. */ peer?: string; text: string; type: string; at: number; from: number; idle?: Idle; /** A comment on a post of the user in WeChat Moments (moments.ts): the post, whether it answers a comment of theirs, and whether an answer can be sent from here. */ moment?: { post: string; mine: boolean; send: boolean } }
 
 const KEY = "waits:", WANTED = "waits-wanted", LOOKED = "waits-looked", TRIED = "waits-tried";
 const DAY = 86_400_000, KEEP_MS = 7 * DAY, FIRST_MS = 3 * DAY, WANTED_MS = 90_000;
@@ -89,7 +90,10 @@ export function wantWaiting(main: Desk, now: number): void { if (now - (main.get
 /** One look at the apps that are due. */
 export async function lookForWaiting(main: Desk, now = Date.now()): Promise<void> {
   if (now - (main.get<number>(WANTED) ?? 0) > WANTED_MS) return;
-  await Promise.all([main, ...main.others].map(async (d) => {
+  const all = [main, ...main.others];
+  // Beside the chats, which wait for nothing here.
+  const comments = all.map(async (d) => { if (d.plan()) await lookForComments(d, now).catch(() => {}); });
+  await Promise.all(all.map(async (d) => {
     const p = d.plan() as ReturnType<Desk["plan"]> | undefined, last = d.get<number>(LOOKED) ?? 0;
     if (!p || !d.api.glance || now - Math.max(last, d.get<number>(TRIED) ?? 0) < everyMs(d.app)) return;
     // Under "cover all" its own rounds bring everything; only what was there before is asked for, once. In WeChat they do not
@@ -103,6 +107,7 @@ export async function lookForWaiting(main: Desk, now = Date.now()): Promise<void
       d.set(LOOKED, now);
     } catch { /* what is known stays, and it is tried again */ }
   }));
+  await Promise.all(comments);
 }
 export async function followWaiting(main: Desk): Promise<void> {
   for (let tidied = 0; !main.stopping; await Bun.sleep(5_000)) {
@@ -114,7 +119,7 @@ export async function followWaiting(main: Desk): Promise<void> {
 const FIRST = /老板|上级|领导|主管|客户|甲方|上司|顧客|取引先|お客|\b(?:boss|manager|customer|client|jefe|jefa|cliente)\b/i;
 /** The list, those the user tagged as their boss or a customer first, then who has waited longest. asking: chats whose question is shown with its options. */
 export function waitingView(desks: readonly Desk[], now: number, tagsOf: (desk: Desk, peer: string) => readonly string[], asking: ReadonlySet<string>): Waiting[] {
-  const out: (Waiting & { first: boolean })[] = [];
+  const out: (Waiting & { first: boolean })[] = desks.flatMap((d) => commentsIn(d, now).map((w) => ({ ...w, first: false })));
   for (const d of desks) for (const { v } of d.db.query("select v from local where k glob 'waits:*' and v!='null'").all() as { v: string }[]) {
     const w = JSON.parse(v) as Wait;
     if (now - w.at > KEEP_MS || w.at <= w.mine || asking.has(w.chat)) continue;
@@ -126,6 +131,7 @@ export function waitingView(desks: readonly Desk[], now: number, tagsOf: (desk: 
 }
 /** No answer needed. It comes back when they write again. */
 export function dropWaiting(desk: Desk, chat: string): boolean {
+  if (commentOf(desk, chat)) return markComment(desk, chat, { drop: true });
   const w = desk.get<Wait | null>(KEY + chat);
   if (!w || w.at <= Math.max(w.mine, w.drop)) return false;
   desk.set(KEY + chat, { ...w, drop: w.at });
@@ -133,6 +139,7 @@ export function dropWaiting(desk: Desk, chat: string): boolean {
 }
 /** It needs one after all. */
 export function undropWaiting(desk: Desk, chat: string): boolean {
+  if (commentOf(desk, chat)) return markComment(desk, chat, { drop: false });
   const w = desk.get<Wait | null>(KEY + chat);
   if (!w || w.drop === 0 || w.at > w.drop) return false;
   desk.set(KEY + chat, { ...w, drop: 0 });
@@ -140,5 +147,6 @@ export function undropWaiting(desk: Desk, chat: string): boolean {
 }
 /** Nothing older is shown, so nothing older is kept. */
 export function tidyWaiting(desk: Desk, now: number): void {
+  tidyComments(desk, now);
   desk.db.run("delete from local where k glob 'waits:*' and max(json_extract(v,'$.at'),json_extract(v,'$.mine'))<?", [now - KEEP_MS]);
 }

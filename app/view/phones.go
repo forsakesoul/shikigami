@@ -12,6 +12,7 @@ import (
 
 	"github.com/leeguooooo/shikigami/app/icons"
 	"github.com/leeguooooo/shikigami/app/pair"
+	"github.com/leeguooooo/shikigami/app/words"
 )
 
 // Phones is the Mac's list of phones; see pair.Host.
@@ -72,19 +73,33 @@ func (m *Model) pairing() {
 	}
 	type shown struct {
 		link, key, name, code string
-		mac                   bool
+		mac, get              bool
 	}
+	get := ui.NewSignal(false) // the app itself first
 	now := func() shown {
 		x := m.phones.Get()
 		if a := x.Asking; a != nil {
 			return shown{key: a.Key, name: a.Name, code: a.Code, mac: a.Mac}
 		}
-		return shown{link: x.Link}
+		return shown{link: x.Link, get: get.Get()}
 	}
 	ui.Dialog(m.linking, func(panel ui.Element) {
 		panel.Label(title).Style(s.Width(400), s.Padding(24), s.Radius(14))
 		ui.DynamicOn(now, func(x shown) {
 			ui.Column().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				if x.get {
+					ui.Text(t.NoAppTitle).Style(heading)
+					code(words.TestFlight, 264)
+					ui.Text(t.NoAppSub).Style(small, s.TextAlign(s.Center))
+					ui.Row().Style(s.Gap(8), s.Margin(12, 0, 0, 0)).Children(func() {
+						button(t.CopyLink, icons.Copy, plain, func() {
+							mygo.Clipboard.WriteText(words.TestFlight)
+							m.say(ui.Toast{Title: t.Copied})
+						})
+						button(t.HaveApp, nil, primary, func() { get.Set(false) }).Focus()
+					})
+					return
+				}
 				if x.key == "" {
 					ui.Text(t.ScanTitle).Style(heading)
 					code(x.link, 264)
@@ -96,6 +111,9 @@ func (m *Model) pairing() {
 						})
 						button(t.Cancel, nil, plain, func() { m.linking.Set(false) }).Focus()
 					})
+					if words.TestFlight != "" {
+						button(t.NoApp, nil, bare, func() { get.Set(true) })
+					}
 					return
 				}
 				ui.Text(t.AsksToPair(x.name)).Style(heading, s.TextAlign(s.Center))
@@ -130,6 +148,7 @@ func (m *Model) pairing() {
 	// Closed in any way, no phone can ask any more.
 	ui.Watch(m.linking.Get, func(open, was bool) {
 		if was && !open {
+			get.Set(false)
 			go m.Phones.CloseLink()
 		}
 	})
