@@ -94,6 +94,8 @@ type Slip struct {
 	Site    *Login `json:"site,omitempty"`
 	Guarded bool   `json:"guarded,omitempty"`
 	Why     string `json:"why,omitempty"`
+	// Same is the kind of work that can be agreed to as well.
+	Same *Routine `json:"same,omitempty"`
 	// Raw is all of that as it was written.
 	Raw string `json:"-"`
 }
@@ -103,6 +105,9 @@ func (x Slip) Asks() Ask {
 	a := Ask{ID: x.Ask, From: x.From, Text: x.Text}
 	if x.Site != nil {
 		a.Site = LoginAsk{Login: *x.Site, Project: x.Project, Why: x.Why, Guarded: x.Guarded}
+	}
+	if x.Same != nil {
+		a.Same = *x.Same
 	}
 	return a
 }

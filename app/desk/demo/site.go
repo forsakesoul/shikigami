@@ -92,6 +92,9 @@ func (d *Service) Slip(ctx context.Context, ask string) (desk.Slip, error) {
 	if a.Site.Host != "" {
 		x.Text, x.Site, x.Project, x.Guarded, x.Why = "", &a.Site.Login, a.Site.Project, a.Site.Guarded, a.Site.Why
 	}
+	if a.Same.Text != "" {
+		x.Same = &a.Same
+	}
 	return x, nil
 }
 
@@ -103,6 +106,10 @@ func (d *Service) Sign(ctx context.Context, x desk.Slip, choice, _ string) error
 		return errGone
 	}
 	a := d.s.Asks[i]
+	if text, until, ok := desk.SameOf(choice); ok {
+		d.mu.Unlock()
+		return d.Share(ctx, a, text, until)
+	}
 	if x.Site != nil {
 		d.mu.Unlock()
 		return d.Enter(ctx, a, choice, d.Now().Add(desk.PhoneProject))
