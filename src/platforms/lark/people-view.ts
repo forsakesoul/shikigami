@@ -7,7 +7,7 @@ import { clean, key, phrase, projectKey, unphrase } from "./duty.ts";
 import { amend, facts, heir, judge, reach, setTag, usable, type Fact } from "./know.ts";
 import { dayFound, leftIn, loose, type Gone } from "./left.ts";
 import { befriend, friend, friends, refriend } from "./friends.ts";
-import { progress, rest } from "./sweep.ts";
+import { progress, rest, studied, type SideApp } from "./sweep.ts";
 import { awayAt, endLeave, leaves, leaveSaid, setLeave, spanText } from "./away.ts";
 import { dayOf, spoken, type Spoken } from "./talk.ts";
 import { alike, APART, apart, appNamed, appOf, CIRCLES, circleOf, HIDDEN, hiddenApps, HOME, clearedIn, link, metIn, move, nameKey, part, personOf, persons, setApart, unlink, unmeet, type ApartWhat, type AppName, type Circle, placeAtWork, placedAtWork } from "./people.ts";
@@ -115,6 +115,7 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
     const n = noted(k).find((x) => x.what === "relation"), kind = n && (n.kind ?? kindOf(n.text));
     return k.endsWith("@openim") || (kind !== undefined && TRADE.has(kind)) || (whose.get(k)?.accounts ?? []).some((a) => HOME[a.app] === "work" && !gone.has(a.key));
   };
+  const studies = new Map<AppName, ReturnType<typeof studied>>(), studyOf = (k: string) => { const app = appOf(k); if (app === "lark" || !beside.has(app)) return undefined; const s = studies.get(app) ?? studied(desk, app as SideApp); studies.set(app, s); return s(k); };
   const near = (k: string): boolean => moved[k] !== "none" && (whose.get(k)?.accounts.map((a) => a.key) ?? [k]).some(close);
   const marks = shownMarks()?.people ?? {};
   const roomsOf = (k: string) => Object.entries(metBy.get(k)?.groups ?? {}).map(([chat, name]) => ({ chat, name })), larkRooms = (k: string) => Object.entries(metBy.get(k)?.rooms ?? {}).map(([chat, name]) => ({ chat, name }));
@@ -128,7 +129,10 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
     const at: Kind | undefined = works.some((w) => (traitBy.get(w) ?? []).some((t) => t.by === "book" && t.state === "on") && !gone.has(w)) ? "colleague" : works.some((w) => gone.has(w)) ? "former" : undefined;
     if (at) return [{ what: "relation", text: company[lang][at], sure: false, by: "company", kind: at }];
     if (n) return [{ what: "relation", text: n.text, sure: false, by: "read", ...(kind ? { kind } : {}), ...(n.why ? { why: n.why } : {}) }];
-    return !cleared && friendBy.get(k)?.at !== undefined ? [{ what: "relation", text: "", sure: false, by: "unclear" }] : [];
+    if (cleared) return [];
+    // Not read yet, could not be read, and read without finding anything are three things.
+    const x = studyOf(k), by = x === undefined ? friendBy.get(k)?.at !== undefined ? "unclear" : undefined : x.state === "fail" ? (x.why === "ai" ? "noanswer" : "unread") : x.state === "none" ? "unclear" : x.state;
+    return by === undefined ? [] : [{ what: "relation", text: "", sure: false, by }];
   };
   const side = (k: string, name: string): Side => {
     const own = traitBy.get(k) ?? [], c = cardOf(traitsOf(k), k, now), lark = appOf(k) === "lark";
