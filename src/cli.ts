@@ -8,7 +8,7 @@ import { parseArgs } from "node:util";
 import { APPS, detectLang, isChatApp, type Locale } from "./i18n.ts";
 import { sendMessages } from "./i18n-send.ts";
 import { invoke } from "./invoke.ts";
-import { backup, chatPlatform, onCallDoctor, openChat, platformCommand, pluginConsent } from "./platforms/index.ts";
+import { backup, chatPlatform, onCallDoctor, onCallCheckup, openChat, platformCommand, pluginConsent } from "./platforms/index.ts";
 import { Service } from "./service.ts";
 import { beginService, resumeService, serviceStatus } from "./lease.ts";
 import { binaryStamp, cmdAuto, cmdToBrew, cmdUpgrade, tellTwo, upgradeHelp } from "./upgrade.ts";
@@ -58,6 +58,7 @@ async function main() {
   if (cmd === REPORT_COMMAND) { process.umask(0o077); return settle(); }
   if (cmd === STATS_COMMAND) { await sendDaily(); return; }
   if (cmd === ASK_COMMAND) return console.log(JSON.stringify(askPrograms()));
+  if (cmd === "_checkup") { process.umask(0o077); return onCallCheckup(); }
   if (cmd === PUT_AWAY_COMMAND) { process.umask(0o077); return keep(); }
   if (cmd === "upgrade") {
     if (args.some((a) => a === "--help" || a === "-h")) { console.log(upgradeHelp()); return; } // asking must not install

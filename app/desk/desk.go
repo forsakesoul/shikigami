@@ -657,6 +657,10 @@ type Verb string
 const (
 	// Renew brings an old shikigami up to date. The app does that itself.
 	Renew Verb = "renew"
+	// Skip starts shikigami without a chat app that holds it up, until the app is
+	// opened again, and Unskip takes that back. The app does both itself.
+	Skip   Verb = "skip"
+	Unskip Verb = "unskip"
 
 	Pause      Verb = "pause"
 	Resume     Verb = "resume"

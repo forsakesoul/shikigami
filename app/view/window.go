@@ -77,6 +77,10 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 								m.welcome(why)
 								return
 							}
+							if why == desk.Silent && !m.afar() && m.Checkup != nil {
+								m.unanswered()
+								return
+							}
 							m.failure(why)
 						})
 					})

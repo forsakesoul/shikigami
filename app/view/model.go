@@ -219,6 +219,13 @@ type Model struct {
 	Reporter  func(words ...string) (desk.Problems, error)
 	Problems  *ui.Signal[desk.Problems]
 	reporting *ui.Signal[bool]
+	// Checkup finds out why shikigami does not answer, and tells what it has so
+	// far; nil where there is nothing to look at. lastCheck is what it said, checking
+	// ends the one that runs, and checked is when the last one was through.
+	Checkup   func(ctx context.Context, told func(desk.Checkup))
+	lastCheck *ui.Signal[desk.Checkup]
+	checking  context.CancelFunc
+	checked   time.Time
 	// Browse opens a page in the browser.
 	Browse func(page string) error
 	// leaving is the user's own leave in its window, and absent a colleague's.
@@ -255,7 +262,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		Appearance: ui.NewSignal(0), say: func(ui.Toast) {},
 		fars: map[string]*far{}, others: ui.NewSignalFunc([]pair.Other(nil), nil), showing: ui.NewSignal(""), meeting: ui.NewSignal(meeting{}), renaming: ui.NewSignal(renamed{}), relief: ui.NewSignal[*change](nil), changing: ui.NewSignal(""),
 		phones: ui.NewSignalFunc(pair.Status{}, nil), linking: ui.NewSignal(false), opening: ui.NewSignal(false), invited: ui.NewSignal(""),
-		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), leaving: ui.NewSignal[*planned](nil), memo: ui.NewSignalFunc(memoed{}, func(a, b memoed) bool { return reflect.DeepEqual(a, b) }), memoAsk: ui.NewSignal(""), datesOpen: ui.NewSignal(false), absent: ui.NewSignal[*absent](nil), tuning: ui.NewSignal[*desk.Chat](nil), Stats: ui.NewSignal(desk.Stats{}), Problems: ui.NewSignalFunc(desk.Problems{}, nil), reporting: ui.NewSignal(false), Browse: browse, letter: ui.NewSignal(false),
+		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), leaving: ui.NewSignal[*planned](nil), memo: ui.NewSignalFunc(memoed{}, func(a, b memoed) bool { return reflect.DeepEqual(a, b) }), memoAsk: ui.NewSignal(""), datesOpen: ui.NewSignal(false), absent: ui.NewSignal[*absent](nil), tuning: ui.NewSignal[*desk.Chat](nil), Stats: ui.NewSignal(desk.Stats{}), Problems: ui.NewSignalFunc(desk.Problems{}, nil), reporting: ui.NewSignal(false), lastCheck: ui.NewSignalFunc(desk.Checkup{}, nil), Browse: browse, letter: ui.NewSignal(false),
 	}
 }
 
@@ -342,6 +349,7 @@ func (m *Model) Stop() {
 // Reload shows the wait again, has the service see to what is wrong, and reads
 // anew.
 func (m *Model) Reload() {
+	m.forget()
 	m.phase.Set(loading)
 	go func() {
 		_, err := m.svc.Do(context.Background(), desk.Action{Do: desk.Retry})
@@ -374,8 +382,12 @@ func (m *Model) load() {
 				errors.As(err, &fault)
 				m.fault.Set(fault)
 				m.phase.Set(failed)
+				if fault == desk.Silent {
+					m.lookInto()
+				}
 				return
 			}
+			m.forget()
 			m.locked.Set(got.ReadOnly)
 			m.now.Set(time.Now())
 			m.snap.Set(got)

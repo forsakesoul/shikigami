@@ -159,6 +159,8 @@ func (m *Model) appRow(app desk.App, r *risk) {
 	about := func() string {
 		c, x := now(), m.snap.Get()
 		switch {
+		case c.State == "skipped":
+			return m.T.Stuck.Skipped
 		case c.State == "unfit":
 			return t.Unfit
 		case app == desk.WeChat && c.State == "signin":
@@ -215,7 +217,7 @@ func (m *Model) appRow(app desk.App, r *risk) {
 				return "trouble"
 			} else if c.Connected {
 				return "on"
-			} else if c.State == "unfit" {
+			} else if c.State == "unfit" || c.State == "skipped" {
 				return "unfit"
 			}
 			return ""
@@ -239,6 +241,12 @@ func (m *Model) appRow(app desk.App, r *risk) {
 			c := now()
 			if c.State == "unfit" {
 				return "" // nothing to press helps
+			}
+			if c.State == "skipped" {
+				if m.afar() { // it was skipped on the Mac, and is taken back there
+					return ""
+				}
+				return "unskip"
 			}
 			if slices.Contains(windowed, app) && c.State != "trouble" && c.State != "unclear" && !m.afar() {
 				switch {
@@ -281,6 +289,8 @@ func (m *Model) appRow(app desk.App, r *risk) {
 		}, func(k string) {
 			label := m.T.Net.Apps[string(app)]
 			switch k {
+			case "unskip":
+				button(m.T.Stuck.Unskip, nil, plain, do(desk.Unskip)).Label(m.T.Stuck.Unskip + " " + label)
 			case "retry":
 				button(t.SignIn, nil, primary, do(desk.Retry)).Label(t.SignIn + " " + label).Disabled(m.locked)
 			case "see":

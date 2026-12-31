@@ -287,6 +287,10 @@ func (d *Service) Do(ctx context.Context, a desk.Action) (*desk.Question, error)
 	if err := d.wait(ctx); err != nil {
 		return nil, err
 	}
+	if a.Do == desk.Skip {
+		d.Show(Normal)
+		return nil, nil
+	}
 	if a.Do == desk.OpenCopy {
 		if err := fits(a.Text); err != nil {
 			return nil, err

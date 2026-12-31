@@ -85,6 +85,7 @@ var zh = Text{
 	Calendars: calendarsZh,
 	Away:      awayZh, Handover: handoverZh, Decide: decideZh, Waits: waitsZh, Prons: pronZh,
 	Heard: heardZh,
+	Stuck: stuckZh,
 	Calm:  calmZh, WxNews: weChatZh, Folder: folderZh, Island: islandZh,
 	Daily:  dailyZh,
 	Year:   yearZh,
