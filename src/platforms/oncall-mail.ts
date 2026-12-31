@@ -6,10 +6,14 @@ import type { Desk } from "./lark/oncall.ts";
 import type { MailRound } from "./lark/oncall-app.ts";
 import { jump } from "./lark/oncall-jump.ts";
 import { sessionWith } from "./lark/oncall-session.ts";
-import { accounts, mailCliPath, refuseMail } from "./mail/chat.ts";
+import { accounts, isObject, mailCliPath, refuseMail } from "./mail/chat.ts";
 import { dayOf, note } from "../dates.ts";
 import { begin, DAYS, dismiss, locate, look, noted, reopen, round, stop, trouble, working, workPrompt, type Deps, type Trouble } from "./mail/round.ts";
 import { cliRunner } from "./run.ts";
+import { chatPlatform } from "./index.ts";
+import { readState, removeWatch } from "../wake.ts";
+import { mailSignInDeps, type MailSignInDeps } from "./mail/signin.ts";
+import { mailWords } from "./mail/signin-words.ts";
 
 const mailUse = (env: NodeJS.ProcessEnv) => { const bin = mailCliPath(env); return bin === null ? null : cliRunner(bin, env, 90_000, refuseMail); };
 
@@ -36,7 +40,7 @@ const AT_ONCE = 30;
 const iso = (at?: number) => (at ? new Date(at).toISOString() : undefined);
 /** The page's part of it. Whether the app may press the buttons was checked before. */
 export function mailRound(running: () => boolean, env: NodeJS.ProcessEnv = process.env, mail: Deps["mail"] = () => mailUse(env), now: () => number = Date.now,
-  browse: (url: string) => Promise<boolean> = async (url) => (await Bun.spawn(["/usr/bin/open", url]).exited) === 0): MailRound {
+  browse: (url: string) => Promise<boolean> = async (url) => (await Bun.spawn(["/usr/bin/open", url]).exited) === 0, tool: Pick<MailSignInDeps, "mail" | "note"> = mailSignInDeps(env)): MailRound {
   /** The mail the user looks at. It is in this program's memory only. */
   let open: { id: string; text: string } | undefined;
   let opening = false;
@@ -57,6 +61,20 @@ export function mailRound(running: () => boolean, env: NodeJS.ProcessEnv = proce
     },
     async act(verb, id, locale, room) {
       const no = (why: Trouble) => { trouble(env, why, now()); return undefined; };
+      if (verb === "ml-cut") {
+        // Without --confirm it only says which one it is. One from before 4.2 cannot do it.
+        const at = await tool.mail(["account", "remove", id]), box = isObject(at?.account) ? at.account : undefined;
+        if (at?.error_code === "account_not_found") { await lookAtBoxes(env, mail, now()); return "gone"; }
+        if (at?.dry_run !== true || typeof box?.id !== "string") return "failed";
+        const account = box.id, P = chatPlatform("mail"), waits = () => readState(env, P).watches.filter((w) => w.chat === account), w = mailWords[locale].cut, n = waits().filter((x) => x.expires > now()).length;
+        return { name: id, detail: [...(n > 0 ? [w.waits(n)] : []), w.pages, w.others, w.code, w.kept, w.still].join("\n"), do: async () => {
+          if ((await tool.mail(["account", "remove", account, "--confirm"]))?.success !== true) return "failed";
+          for (const x of waits()) removeWatch(x.id, env, P);
+          await tool.note(id, null).catch(() => false);
+          await lookAtBoxes(env, mail, now());
+          return undefined;
+        } };
+      }
       if (verb === "ml-stop") { stop(env, now()); return undefined; }
       if (verb === "ml-calm") { trouble(env, undefined, now()); return undefined; }
       if (verb === "ml-dismiss") return dismiss(env, id, now()) ? undefined : "gone";

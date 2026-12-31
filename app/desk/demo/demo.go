@@ -324,6 +324,8 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 				return x.Subject, true
 			}
 		}
+	case desk.MailCut:
+		return words.For(d.lang).Ask[desk.Unwatch].Body(""), true
 	case desk.MailRound:
 		// Asked once, about the mailboxes it may read.
 		return mailbox, d.s.Mail.Round.Last.IsZero()
@@ -707,6 +709,8 @@ func (d *Service) apply(a desk.Action) error {
 		return d.keep(a.Text)
 	case desk.DateUndo:
 		return d.takeBack(a.ID)
+	case desk.MailCut:
+		s.Mail.Round.Boxes = slices.DeleteFunc(slices.Clone(s.Mail.Round.Boxes), func(x string) bool { return x == a.ID })
 	case desk.MailStart:
 		s.Mail.Trouble = ""
 	case desk.MailRound:

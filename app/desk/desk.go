@@ -1254,4 +1254,6 @@ type Blank struct {
 }
 
 // Link is a page for the user to open. Copy goes to the clipboard first.
-type Link struct{ URL, Label, Copy string }
+//
+// With Next the service opens it: the button sends that step instead.
+type Link struct{ URL, Label, Copy, Next string }
