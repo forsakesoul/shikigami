@@ -6,9 +6,11 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { LARK_DEFAULT_INTERVAL_S, LARK_OLD_INTERVAL_S } from "./chat.ts";
 import { Desk, home, receiverRunning } from "./oncall.ts";
+import { servicePlist } from "./oncall-bar.ts";
 import { unitProgram } from "./oncall-systemd.ts";
 import { runsThis, serviceRecord } from "./oncall-task.ts";
 import { brewed, program, sameProgram } from "../../brew.ts";
+import { loadAgain, moveOut } from "./service-place.ts";
 import { cmdSkill } from "../../skill.ts";
 import { codeStamp, type PollerRecord } from "../../wake-cli.ts";
 
@@ -144,13 +146,16 @@ async function refreshReceiver(t: Words, w: Waiting): Promise<void> {
   if (role === null) return;
   const desk = new Desk();
   try {
-    const pid = desk.get<number>("pid");
-    if (!pid || !w.owned(pid, "desk") || !desk.get("generation")) return;
+    const pid = desk.get<number>("pid"), plist = servicePlist();
+    let moved = false;
+    if (process.platform === "darwin") try { moved = moveOut(desk, plist); } catch (e) { console.error(String(e)); /* it runs as before */ }
+    if (!pid || !w.owned(pid, "desk") || !desk.get("generation")) { if (moved) loadAgain(plist); return; }
     // The supervisor restarts the receiver using the new binary.
     // In-flight sends are reconciled from the durable outbox, never replayed.
     desk.set("generation", randomUUID());
     // It still runs the old code itself. The receiver lives in Rex and is not stopped by this.
-    if (role === "supervise" || desk.get("supervisor")) {
+    if (moved) loadAgain(plist);
+    else if (role === "supervise" || desk.get("supervisor")) {
       const restarted = spawnSync(
         "/bin/launchctl",
         ["kickstart", "-k", "gui/" + process.getuid!() + "/com.leeguooooo.shikigami.oncall"],

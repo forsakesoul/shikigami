@@ -13,6 +13,7 @@ import { sure } from "./know.ts";
 import { keyOf } from "./people.ts";
 import { awayLines } from "./away.ts";
 import { argsFor, atDoor, readFirst, roomFor } from "./room.ts";
+import { SET_UP_IN } from "./service-place.ts";
 import { pronounLine } from "./pronoun.ts";
 import { safe } from "./oncall-menu.ts";
 import { pluginHint } from "../../plugins.ts";
@@ -141,10 +142,9 @@ const trustNote = (chat: string, zh: boolean, self: string, app: Desk["app"], ac
 /** Is the person of this chat, or the whole chat, trusted? */
 const trustsChat = (desk: Desk, chat: string): boolean => desk.trustOf(chat).on;
 
-/** Where sessions start: the project the user set, else the receiver's own directory. */
+/** Where sessions start: the project the user set, else the one on-call was set up in, else the receiver's own directory. */
 export function project(desk: Desk): string {
-  const dir = desk.get<string>("project");
-  return dir && existsSync(dir) ? dir : process.cwd();
+  return [desk.get<string>("project"), desk.get<string>(SET_UP_IN)].find((dir) => dir && existsSync(dir)) || process.cwd();
 }
 export function setProject(desk: Desk, dir: string): string {
   const path = resolve(dir.replace(/^~(?=\/|$)/, homedir()));
