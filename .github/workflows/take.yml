@@ -1,0 +1,29 @@
+name: Taken issues
+# Somebody ticks "I want to fix this myself" or comments /take: the issue is kept for them. See .github/take.sh.
+on:
+  issues: { types: [opened, edited] }
+  issue_comment: { types: [created] }
+  schedule: [{ cron: "17 3 * * *" }]
+  workflow_dispatch:
+concurrency: { group: "take-${{ github.event.issue.number || 'all' }}" }
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+jobs:
+  take:
+    if: ${{ !github.event.issue || (!github.event.issue.pull_request && github.event.issue.state == 'open' && (github.event_name == 'issues' || startsWith(github.event.comment.body, '/'))) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false, sparse-checkout: .github }
+      - run: sh .github/take.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          NUMBER: ${{ github.event.issue.number }}
+          WHO: ${{ github.event.comment.user.login || github.event.issue.user.login }}
+          TEXT: ${{ github.event.comment.body || github.event.issue.body }}
+          LABELS: ${{ join(github.event.issue.labels.*.name, ' ') }}
