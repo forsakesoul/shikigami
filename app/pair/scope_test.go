@@ -170,11 +170,12 @@ func TestNoted(t *testing.T) {
 	got := []string{}
 	h.Did = func(p Phone, what string) { got = append(got, p.Name+": "+what) }
 	for _, key := range []string{"mac", "phone"} {
-		for _, line := range []string{`{"id":1,"do":"hello"}`, `{"id":2,"do":"act","act":{"do":"reply","text":"secret"}}`, `{"id":3,"do":"shift","step":"take"}`} {
+		for _, line := range []string{`{"id":1,"do":"hello"}`, `{"id":2,"do":"act","act":{"do":"reply","text":"secret"}}`, `{"id":3,"do":"shift","step":"take"}`,
+			`{"id":4,"do":"free","ids":["x"]}`, `{"id":5,"do":"free","ids":["x"],"keep":true}`, `{"id":6,"do":"agenda","keep":[]}`, `{"id":7,"do":"confirm","question":"x"}`, `{"id":8,"do":"act","act":{"do":"tl-list"}}`} {
 			h.note(key, []byte(line))
 		}
 	}
-	if strings.Join(got, ", ") != "Studio: reply, Studio: shift take" {
+	if strings.Join(got, ", ") != "Studio: reply, Studio: shift take, Studio: free, Studio: agenda, Studio: confirm" {
 		t.Errorf("%q", got)
 	}
 }

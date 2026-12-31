@@ -11,6 +11,7 @@ import (
 
 	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/icons"
+	"github.com/leeguooooo/shikigami/app/pair"
 )
 
 const (
@@ -31,7 +32,15 @@ func (m *Model) Main() {
 		return s.Attr{}
 	}))
 	ui.DynamicOn(m.spoken.Get, func(string) {
-		ui.DynamicOn(m.showing.Get, func(id string) { m.looked(id).window(vibrant) })
+		type seen struct {
+			id    string
+			whole bool
+		}
+		ui.DynamicOn(func() seen {
+			id := m.showing.Get()
+			o := find(m.others.Get(), func(o pair.Other) bool { return o.ID == id })
+			return seen{id, o.Scope >= pair.Everything}
+		}, func(x seen) { m.looked(x.id).window(vibrant) })
 		m.dialogs()
 	})
 }
@@ -125,7 +134,7 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 							m.settings()
 						default:
 							ui.DynamicOn(func() string { return m.snap.Get().First }, func(at string) {
-								if at == "" {
+								if at == "" || m.host != nil {
 									m.home()
 									return
 								}
@@ -140,6 +149,10 @@ func (m *Model) window(vibrant ui.Reader[bool]) {
 	})
 	if m.host != nil {
 		m.asking()
+		m.leaveDialog()
+		m.stepDialog()
+		m.choosing()
+		m.rexDialog()
 		m.absentDialog()
 		m.tuneDialog()
 	}

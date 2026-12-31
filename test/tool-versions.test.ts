@@ -15,5 +15,9 @@ test("a newer version and one that is gone are said, and nothing else", async ()
   expect(await check([tool], (async () => { throw Error("offline"); }) as unknown as typeof fetch)).toEqual([]);
 });
 test("every file that is looked for is one of the version held to", () => {
-  for (const t of TOOLS) { expect(t.files).toHaveLength(4); for (const f of t.files) expect(f).toContain(t.version); }
+  for (const t of TOOLS) {
+    expect(t.files).toHaveLength(t.repo === "openclaw/wacli" ? 5 : 4);
+    if (t.repo === "openclaw/wacli") expect(t.files).toContain(`https://github.com/openclaw/wacli/releases/download/v${t.version}/wacli_${t.version}_windows_amd64.zip`);
+    for (const f of t.files) expect(f).toContain(t.version);
+  }
 });

@@ -158,7 +158,7 @@ test("whatsapp · a download is kept only when it is the file that is written do
   } finally { p.sha256 = real; }
   expect(await install(env, { ...deps, fetch: (async () => new Response("", { status: 404 })) as unknown as typeof fetch })).toEqual({ lacks: "download" });
   expect([tooOld("darwin", "23.6.0"), tooOld("darwin", "24.0.0"), tooOld("linux", "6.1")]).toEqual([true, false, false]);
-  expect([cannot("darwin", "arm64", "23.0.0"), cannot("darwin", "arm64", "25.0.0"), cannot("win32", "x64"), cannot("linux", "arm64")]).toEqual(["macos", undefined, "system", undefined]);
+  expect([cannot("darwin", "arm64", "23.0.0"), cannot("darwin", "arm64", "25.0.0"), cannot("win32", "x64"), cannot("win32", "arm64"), cannot("linux", "arm64")]).toEqual(["macos", undefined, undefined, "system", undefined]);
 });
 
 test("whatsapp · the listener rings, says when a chat can rest, and starts again only later", async () => {

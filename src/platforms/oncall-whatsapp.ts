@@ -167,7 +167,7 @@ export function whatsappDesk(env: NodeJS.ProcessEnv = process.env): WhatsappDesk
   const who = (): CliResult => {
     const b = bin();
     if (b === null) return none;
-    const r = spawnSync(b, ["--store", storeDir(env), "--json", "--read-only", "auth", "status"], { env: childEnv(b, env), encoding: "utf8", timeout: 5_000 });
+    const r = spawnSync(b, ["--store", storeDir(env), "--json", "--read-only", "auth", "status"], { windowsHide: true, env: childEnv(b, env), encoding: "utf8", timeout: 5_000 });
     return { code: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
   };
   return new WhatsappDesk(new WhatsappApi(run, who, undefined, undefined, async () => { const b = bin(); return b === null ? none : wacliRunner(b, env, LOOK_MS)(["auth", "status"]); }), undefined, (_owner, ring) => listenWhatsapp({ bin: bin() ?? "wacli", env, ring, log: (line) => console.error(line) }));

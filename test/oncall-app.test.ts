@@ -91,6 +91,16 @@ test("a program that is not ours can look, and change nothing, not even with a q
   expect((s.state() as any).chats).toHaveLength(2);
 });
 
+test("another Mac that may do everything sees what stands here, without what belongs to the screen of this Mac", async () => {
+  const seen = async (more: object) => { s = new AppSession(desk, deps); await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true, ...more }); return s.state() as Record<string, unknown>; };
+  const here = await seen({}), far = await seen({ far: true, phones: true });
+  const ofScreen = ["weChatNews", "folder", "screen", "held", "first", "try", "update"];
+  expect(Object.keys(here).filter((k) => !(k in far) && !ofScreen.includes(k))).toEqual([]);
+  expect(Object.keys(far).filter((k) => ofScreen.includes(k) || !(k in here))).toEqual([]);
+  expect(here).toHaveProperty("update");
+  expect(s.phones).toBeUndefined();
+});
+
 test("a session in Rex is shown with Rex in front, and Rex stays where it is when it did not switch", async () => {
   ask("a1", "发布");
   let fail = "";

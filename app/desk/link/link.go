@@ -610,7 +610,7 @@ func (p *proc) call(ctx context.Context, m map[string]any) (answer, error) {
 		case "unclear":
 			return a, &desk.Unclear{Say: a.Message}
 		}
-		failed := &desk.Failed{Code: a.Error, Maybe: a.Maybe && changes(m)}
+		failed := &desk.Failed{Code: a.Error, Maybe: a.Maybe && desk.Changes(m)}
 		if a.Message != a.Error {
 			failed.Reason = desk.Plain(a.Message)
 		}

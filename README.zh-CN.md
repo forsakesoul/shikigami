@@ -1,7 +1,5 @@
 <p align="center">
-  <a href="https://shikigami.leeguoo.com/"><img src="docs/assets/handoff.png" width="100%" alt="从朝阳到星夜，一根红线连接手中的纸飞机与式神狐狸"></a><br><br>
-  <a href="https://shikigami.leeguoo.com/"><img src="docs/assets/asleep.zh-CN.webp" width="86%" alt="示意动画：凌晨 2:47 你睡着了，小林问登录是不是挂了，式神用你的账号要 request ID；小林再问今晚能不能发版，它停下等你；早上你看到替你回了 1 条，1 件等你定"></a><br>
-  <sub>你睡着时它替你回，要不要发版等你醒来定。示意动画，对话是编的。</sub>
+  <a href="https://shikigami.leeguoo.com/"><img src="docs/assets/handoff.png" width="100%" alt="从朝阳到星夜，一根红线连接手中的纸飞机与式神狐狸"></a>
 </p>
 
 <h1 align="center">Shikigami · 式神</h1>
@@ -39,7 +37,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/demo.zh-CN.gif" width="100%" alt="示意动画：小林在群里说登录报 500，式神用你的账号要 request ID；问题解决后不再回；问到要不要发版时停下等你；你自己说话后它不出声">
+  <a href="https://shikigami.leeguoo.com/"><img src="docs/assets/asleep.zh-CN.webp" width="100%" alt="示意动画：凌晨 2:47 你睡着了，小林问登录是不是挂了，式神用你的账号要 request ID；小林再问今晚能不能发版，它停下等你；早上你看到替你回了 1 条，1 件等你定"></a><br>
+  <sub>你睡着时它替你回，要不要发版等你醒来定。示意动画，对话是编的。</sub>
 </p>
 
 式神跑在你自己的电脑上，回复由你已经装好的 **Claude Code** 或 **Codex** 来写。你开会、睡觉或者手上有事时，它接着回消息；你一开口，它就让开。

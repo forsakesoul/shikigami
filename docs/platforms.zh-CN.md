@@ -218,7 +218,7 @@ Telegram 用你本人的账号，通过 [GramJS](https://github.com/gram-js/gram
 **WhatsApp 不允许非官方客户端，你的账号有可能被限制或封禁**，见 [WhatsApp 的说明](https://faq.whatsapp.com/1217634902127718)。连接前会先讲明这一点，你同意才连。
 
 1. 在 Mac App 的「设置 > 连接」里点 WhatsApp 的「连接」，或者在你自己的终端里运行 `shikigami whatsapp connect`。看完风险说明，同意。
-2. 没有 wacli 时，式神从它的 GitHub Release 下载固定版本（0.31.0），校验值对得上才用。也可以先 `brew install openclaw/tap/wacli`。macOS 要 15 或更新，Linux 要 x64 或 arm64。Windows 暂不支持。
+2. 没有 wacli 时，式神从它的 GitHub Release 下载固定版本（0.31.0），校验值对得上才用。也可以先 `brew install openclaw/tap/wacli`。macOS 要 15 或更新，Linux 要 x64 或 arm64，Windows 要 x64。
 3. 在手机上打开 设置 > 已关联的设备 > 关联设备，扫码。码隔一会儿会换，窗口里总是最新的。
 
 连上后[值班](oncall.zh-CN.md#whatsapp)可以代答私聊和你选的群，一开始是待命和试写。
