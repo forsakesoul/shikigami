@@ -77,7 +77,7 @@ var atHome = map[string]string{
 	"me-start": "signs in to GitHub", "me-hub": "signs in to GitHub", "me-new": "signs in to GitHub", "me-connect": "signs in to GitHub",
 	"session": "opens a window there", "open": "opens a window there", "ch-usual": "opens a window there", "tr-open": "opens a window there", "bg-show": "opens a window there",
 	"rc-open": "opens a window there", "dy-open": "opens a window there", "dy-visit": "opens a window there", "me-open": "opens a window there", "ml-gmail": "opens a window there",
-	"sm-give": "takes the proof of the user in the window there", "st-give": "takes the proof of the user in the window there",
+	"sm-give": "takes the proof of the user in the window there", "st-give": "takes the proof of the user in the window there", "sealed": "comes from the app there, which checked a phone's signature",
 	"wc-take": "takes the clipboard there",
 	"bk-save": "takes a file there", "bk-open": "takes a file there", "fd-file": "takes a file there", "me-in-folder": "takes a file there", "me-in-web": "takes a file there",
 	"nt-open": "is for a notification there", "nt-yes": "is for a notification there", "nt-no": "is for a notification there", "nt-test": "is for a notification there",

@@ -3,15 +3,36 @@
 // Lark. Only the signed app gets that answer, and it is about one phone and the six digits that the phone shows.
 import { randomUUID } from "node:crypto";
 import { ask, decide, openAsks, phoneAsks, type Ask } from "./oncall-ask.ts";
+import { endFromPhones } from "./site-grants.ts";
+import type { Locale } from "../../i18n.ts";
 import type { Desk } from "./oncall.ts";
 
 /** Opens the phone's app from a mail or a chat. The address is behind the #, which a browser never sends. */
 export const PAIR_PAGE = "https://leeguooooo.github.io/shikigami/pair/";
 const SCHEME = "shikigami-pair:", WANT = "phone:want";
+/** The user lost their phone: the app has to forget what its phones may agree to. */
+const LOST = "phone:lost";
 const START_MS = 5_000, WAIT_MS = 60_000;
 /** A link that a session waits for, and what the app says to it. */
 type Want = { id: string; at: number; seen?: boolean; link?: string; until?: number; error?: string };
 const drop = (desk: Desk): void => { desk.db.run("delete from local where k=?", [WANT]); };
+
+const LOSS = [
+  /^(?:我的?)?手机(?:丢了|不见了|找不到了|被偷了?|掉了)$/u,
+  /^(?:(?:i['’]?ve |i )?lost my phone|(?:my )?phone (?:is |was )?(?:lost|stolen))$/iu,
+  /^(?:スマホ|携帯|iPhone)(?:を)?(?:なくした|なくしました|失くした|失くしました|紛失した|紛失しました|盗まれた|盗まれました)$/iu,
+  /^(?:he perdido|perd[ií]) (?:el|mi) (?:m[oó]vil|tel[eé]fono|celular)$|^me (?:han robado|robaron) el (?:m[oó]vil|tel[eé]fono|celular)$/iu,
+];
+/** Whether the user says so. It has to be called by name: "I lost my phone" alone may be a note. Whoever else says it only causes more questions. */
+export const lostSaid = (text: string): boolean => { const s = /^(?:式神|shikigami)[\s，,:：、]*(.+?)[\s。.!！]*$/iu.exec(text.trim())?.[1]; return s !== undefined && LOSS.some((x) => x.test(s)); };
+export const lostWords: Record<Locale, string> = {
+  zh: "已收回：手机上批过的网站登录都不算了，手机也不能再替你同意登录和高风险的事。式神 App 没在运行的话，等它打开时处理完。那台手机还连着 Mac，回到 Mac 后在「设置 > 设备」里断开它。",
+  en: "Taken back: website sign-ins that were agreed to on a phone no longer hold, and no phone can agree to sign-ins or high-risk work for you. If the Shikigami app is not running, it finishes this when it opens. The phone is still connected to the Mac: disconnect it there in Settings > Devices.",
+  ja: "取り消しました。スマホで承認したサイトへのログインは無効になり、スマホからログインや高リスクの作業を承認することもできません。式神 App が動いていない場合は、次に開いたときに完了します。そのスマホはまだ Mac につながっています。Mac の「設定 > デバイス」で切断してください。",
+  es: "Retirado: los inicios de sesión aceptados en un móvil ya no valen, y ningún móvil puede aceptar por ti inicios de sesión ni tareas de alto riesgo. Si la app Shikigami no está abierta, lo termina al abrirse. El móvil sigue conectado al Mac: desconéctalo allí en Ajustes > Dispositivos.",
+};
+/** What is in force ends here and now; the app does the rest. */
+export function lostPhone(desk: Desk, at = Date.now()): void { desk.set(LOST, at); endFromPhones(desk, at); }
 
 export interface Around { now: () => number; sleep: (ms: number) => Promise<unknown>; /** Starts the Mac app if it does not run. */ start: () => Promise<unknown>; /** The service reads answers in Lark. */ running: () => boolean }
 /** `oncall phone`: a link that pairs one phone, once the user agrees. */
@@ -52,6 +73,7 @@ export class Phones {
       this.desk.set(WANT, { ...w, seen: true });
       this.deps.say({ event: "phone", want: true });
     }
+    if (this.desk.get(LOST) != null && (await this.deps.mayAct())) { this.deps.say({ event: "phone", lost: true }); this.desk.db.run("delete from local where k=?", [LOST]); }
     for (const a of phoneAsks(this.desk)) {
       if (a.state === "open" || a.told || !(await this.deps.mayAct())) continue;
       this.desk.set("ask:" + a.id, { ...a, told: true } satisfies Ask);

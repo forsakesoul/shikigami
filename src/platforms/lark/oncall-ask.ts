@@ -392,6 +392,8 @@ export function yesAtOnce(a: Ask): boolean {
   if (a.state !== "open" || a.site || a.phone || a.run_for || a.leave || a.inbound || a.mandate || a.final || a.blocked || a.widen || a.calm || a.to || a.left || a.reply || isGrave(a.text) || (a.short !== undefined && isGrave(a.short))) return false;
   return (a.short !== undefined && !a.message_for && !a.follow) || a.text.replace(/\s+/g, " ").trim().replace(/[。；;.]$/, "") === noticeText(a, "", "en").text.replace(/[。；;.]$/, "");
 }
+/** What deletes, spends, gives access or goes live. A phone that the Mac knows by a key of its own proves the user for it. */
+export const heavy = (a: Ask): boolean => !a.site && (a.final !== undefined || a.blocked === true || a.mandate !== undefined || a.inbound === true || (!a.message_for && (isGrave(a.text) || (a.short !== undefined && isGrave(a.short)))));
 const replyHow: Record<Locale, string> = {
   zh: "直接回复这条消息，说怎么答，我来写好发过去。👍 是答应，👎 是不用回。",
   en: "Reply to this message with what to say, and I write it and send it. 👍 means yes to them, 👎 means no answer is needed.",

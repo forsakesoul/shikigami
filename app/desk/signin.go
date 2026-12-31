@@ -1,6 +1,10 @@
 package desk
 
-import "time"
+import (
+	"context"
+	"errors"
+	"time"
+)
 
 // Login is where a session wants to sign in, and with which login of the user's
 // password manager. Name is the login's, masked; nothing secret is in it.
@@ -33,6 +37,10 @@ type Grant struct {
 	At      time.Time `json:"at"`
 	Until   time.Time `json:"until,omitzero"`
 	Last    time.Time `json:"last,omitzero"`
+	// Phone is the one that it was agreed to on, if not on the Mac.
+	Phone string `json:"phone,omitempty"`
+	// Pair is the key that phone is paired with.
+	Pair string `json:"pair,omitempty"`
 }
 
 // grantIdle is how long one without an end holds when nobody uses it.
@@ -61,3 +69,61 @@ const (
 
 // AgreeSite gives a Grant; see Service.Enter.
 const AgreeSite Verb = "st-give"
+
+var (
+	// ErrSealGone: the phone's faces or fingers changed, and its key ended.
+	ErrSealGone = errors.New("seal gone")
+	// ErrNoFace: the phone knows no face or finger, or has no safe place for a key.
+	ErrNoFace = errors.New("no face")
+	// ErrMacOld: the app on the Mac knows nothing of a phone that agrees.
+	ErrMacOld = errors.New("the Mac's app is too old")
+)
+
+// Slip is what the user reads on their phone, and what the phone signs. The Mac
+// writes it, and knows it again by the nonce.
+type Slip struct {
+	Nonce string `json:"nonce"`
+	Mac   string `json:"mac"`
+	// Phone is the key it is written for.
+	Phone string `json:"phone"`
+	Ask   string `json:"ask"`
+	From  string `json:"from"`
+	// Text is the whole request of a session, or empty for a sign-in.
+	Text    string `json:"text,omitempty"`
+	Project string `json:"project,omitempty"`
+	Site    *Login `json:"site,omitempty"`
+	Guarded bool   `json:"guarded,omitempty"`
+	Why     string `json:"why,omitempty"`
+	// Raw is all of that as it was written.
+	Raw string `json:"-"`
+}
+
+// Asks is the slip as a request to show.
+func (x Slip) Asks() Ask {
+	a := Ask{ID: x.Ask, From: x.From, Text: x.Text}
+	if x.Site != nil {
+		a.Site = LoginAsk{Login: *x.Site, Project: x.Project, Why: x.Why, Guarded: x.Guarded}
+	}
+	return a
+}
+
+// Seals is how a phone agrees for the user, with a key that only their face or
+// finger opens; see pair.Host.
+type Seals interface {
+	// CanSeal: this is such a phone.
+	CanSeal() bool
+	// Sealed tells whether the Mac takes this phone's word. It asks nobody.
+	Sealed(ctx context.Context) (bool, error)
+	// Seal shows this phone to the user at the Mac, the first time that it is
+	// called. State is on, wait or no, and code what both screens show meanwhile.
+	Seal(ctx context.Context, first bool) (state, code string, err error)
+	Slip(ctx context.Context, ask string) (Slip, error)
+	// Sign has the phone look for its owner, saying why, and agrees.
+	Sign(ctx context.Context, x Slip, choice, why string) error
+}
+
+// PhoneProject is how long a yes for a whole project holds from a phone.
+const PhoneProject = 7 * 24 * time.Hour
+
+// AgreeSealed is a yes that a phone signed, from the app that checked it.
+const AgreeSealed Verb = "sealed"

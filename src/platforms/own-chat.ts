@@ -13,6 +13,7 @@ import { isGrave } from "./lark/oncall-delegate.ts";
 import { welcome } from "./lark/leave-back.ts";
 import { endOwn, leaveNow, ownSaid, planAlone, setText, ten, words as leaveWords, type Said } from "./lark/own-leave.ts";
 import { amend, asleep, awayOn, choice, notices, toSelf } from "./lark/notify.ts";
+import { lostPhone, lostSaid, lostWords } from "./lark/oncall-phone.ts";
 import { withoutIds } from "./lark/no-ids.ts";
 import type { Desk } from "./lark/oncall.ts";
 import { wroteHere } from "./oncall-gate.ts";
@@ -193,9 +194,11 @@ async function hear(main: Desk, at: number): Promise<void> {
       const heard = main.get<string[]>("own-heard") ?? [], key = app + ":" + m.id, x = answerIn(m.text);
       const wish = x === undefined && m.at >= begun && /^(?:式神|shikigami)[\s,，:：]/i.test(m.text) ? wanted(m.text) : undefined;
       const off = x === undefined && !wish && m.at >= begun ? ownSaid(m.text, m.at) : undefined;
-      if ((!x && !wish && !off) || heard.includes(key)) continue;
+      const lost = x === undefined && m.at >= begun && lostSaid(m.text);
+      if ((!x && !wish && !off && !lost) || heard.includes(key)) continue;
       main.set("own-heard", [...heard, key].slice(-HEARD)); // before it counts: never twice
       if (wish) { const text = await byMessage(main, wish, language(m.text), at).catch(() => undefined); if (text) await chat.send(text, randomUUID()).catch(() => {}); }
+      if (lost) { lostPhone(main, at); await chat.send(lostWords[language(m.text)], randomUUID()).catch(() => {}); continue; }
       if (off) await leaveSaid(main, desk.app as Side, off, (text) => chat.send(text, randomUUID()).catch(() => {}), at);
       if (!x) continue;
       // As it stood when they wrote. Some apps only know whole seconds.

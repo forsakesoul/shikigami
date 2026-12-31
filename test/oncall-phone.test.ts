@@ -3,9 +3,10 @@ import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { join } from "node:path";
 import { AppSession, PROTOCOL, type Deps } from "../src/platforms/lark/oncall-app.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
-import { decide, openAsks, phoneAsks, pollAsks, type Ask } from "../src/platforms/lark/oncall-ask.ts";
-import { PAIR_PAGE, phone, Phones } from "../src/platforms/lark/oncall-phone.ts";
+import { decide, heavy, openAsks, phoneAsks, pollAsks, type Ask } from "../src/platforms/lark/oncall-ask.ts";
+import { lostPhone, lostSaid, PAIR_PAGE, phone, Phones } from "../src/platforms/lark/oncall-phone.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
+import { Sites } from "../src/platforms/lark/site-grants.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -125,4 +126,51 @@ test("a paired phone neither sees the request nor answers it, and cannot speak f
   may = false; // another program took the app's place
   await app.look();
   expect(answers()).toEqual([]);
+});
+
+test("a lost phone: said by name in four languages, and the app hears it once, also later", async () => {
+  for (const s of ["式神 手机丢了", "式神，我的手机不见了。", "shikigami I lost my phone", "Shikigami: my phone was stolen!", "式神 スマホをなくしました", "shikigami he perdido el móvil", "式神 me han robado el teléfono"]) expect([s, lostSaid(s)]).toEqual([s, true]);
+  for (const s of ["手机丢了", "式神 问下小林手机丢了没", "式神 手机没丢", "式神 手机丢了吗？", "shikigami ask Owen if he lost my phone", "式神 接管小林"]) expect([s, lostSaid(s)]).toEqual([s, false]);
+  may = false;
+  lostPhone(desk, now);
+  await app.look();
+  expect(said).toEqual([]);
+  may = true;
+  await app.look(); await app.look();
+  expect(said).toEqual([{ event: "phone", lost: true }]);
+});
+
+const of = (text: string, more: Partial<Ask> = {}) => ({ id: "x", owner: "claude-aaaa0001", text, at: now, state: "open", ...more }) as Ask;
+test("what weighs is told apart from the rest", () => {
+  for (const t of ["把旧备份删掉", "续费一年域名", "给小林开仓库的管理员权限", "更换签名密钥", "发布到生产环境", "Delete the old backups", "Buy the domain for a year", "Deploy to production", "古いバックアップを削除する", "Borrar las copias antiguas"]) expect([t, heavy(of(t))]).toEqual([t, true]);
+  for (const t of ["跑一遍单元测试", "把报表发到我自己的邮箱草稿里", "Run the tests again", "Read the build log"]) expect([t, heavy(of(t))]).toEqual([t, false]);
+  expect(heavy(of("Run it", { final: "the old table is gone" }))).toBe(true);
+  expect(heavy(of("看测试环境的日志", { mandate: { hours: 4, with: [] } }))).toBe(true);
+  // A message to somebody is read by the user as it goes out.
+  expect(heavy(of("密码改好了，权限也开了", { message_for: { chat: "oc_x", hash: "h" } }))).toBe(false);
+});
+
+const session = () => new AppSession(desk, { now: () => now, mayAct: async () => true, run: async () => "", running: () => true, touched: () => {}, tabs: () => ({}), hasRex: () => false } as unknown as Deps);
+test("a phone's plain yes does for small things alone, where the Mac can take a signed one", async () => {
+  for (const [id, text] of [["big", "Delete the old backups"], ["small", "Run the tests"], ["bad", "Delete everything"]] as const) desk.set("ask:" + id, of(text, { id }));
+  const act = (s: AppSession, a: object) => s.handle(JSON.stringify({ id: 1, do: "act", act: a })) as Promise<any>;
+  const hello = async (more: object) => { const s = session(); await s.handle(JSON.stringify({ id: 0, do: "hello", protocol: PROTOCOL, locale: "en", ...more })); return s; };
+  const told = await hello({ folks: true, seal: true });
+  expect((told.state() as any).asks.map((a: any) => [a.id, a.heavy ?? false])).toEqual([["big", true], ["small", false], ["bad", true]]);
+  const no = await act(told, { do: "agree", id: "big" });
+  expect(no.error).toBe("seal");
+  expect(no.message).toContain("phone's settings"); // where to register
+  expect((await act(told, { do: "agree", id: "small" })).ask.question).toBeString();
+  expect((await act(told, { do: "refuse", id: "bad" })).error).toBeUndefined();
+  // On a Mac that cannot take a signature all stays as it was.
+  const plain = await hello({ folks: true });
+  expect((await act(plain, { do: "agree", id: "big" })).ask.question).toBeString();
+  // The signed one comes from the app's window alone, and to what stood there.
+  expect((await act(told, { do: "sealed", id: "big", request: "Delete the old backups" })).error).toBe("readonly");
+  const mac = await hello({ people: true });
+  mac.sites = new Sites(desk, { now: () => now, mayAct: async () => true, say: () => {} });
+  expect((await act(mac, { do: "sealed", id: "big", request: "Delete all" })).error).toBe("gone");
+  expect(desk.get<Ask>("ask:big")!.state).toBe("open");
+  expect((await act(mac, { do: "sealed", id: "big", request: "Delete the old backups" })).error).toBeUndefined();
+  expect(desk.get<Ask>("ask:big")!.state).toBe("yes");
 });

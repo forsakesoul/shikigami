@@ -339,7 +339,13 @@ func (m *Model) ask(a desk.Ask) {
 			m.signInButton(a)
 			return
 		}
-		button(t.AgreeDots, nil, primary, func() { m.Do(desk.Action{Do: desk.Agree, ID: a.ID, Name: a.From}) }).Disabled(m.locked)
+		button(t.AgreeDots, nil, primary, func() {
+			if m.weighty(a) {
+				m.agreeHere(a.ID)
+				return
+			}
+			m.Do(desk.Action{Do: desk.Agree, ID: a.ID, Name: a.From})
+		}).Disabled(m.locked)
 	}
 	if onPhone {
 		ui.Column().Style(s.Padding(14, 16), s.Gap(6)).Children(func() {

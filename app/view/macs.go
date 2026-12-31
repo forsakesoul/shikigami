@@ -546,10 +546,18 @@ func (m *Model) deviceSection() {
 			}
 			m.device(icon, func() string { return p.Name }, func() string {
 				if m.phones.Get().Online[p.Key] {
+					if m.sealedPhone(p.Key) {
+						return dotted(t.Online, m.T.Seal.Can)
+					}
 					return dotted(t.Online, m.mayHere(p.Key))
 				}
-				return dotted(t.PairedAgo(m.ago(p.Since)()), m.mayHere(p.Key))
+				can := ""
+				if m.sealedPhone(p.Key) {
+					can = m.T.Seal.Can
+				}
+				return dotted(t.PairedAgo(m.ago(p.Since)()), m.mayHere(p.Key), can)
 			}, func() {
+				m.sealBack(p.Key, p.Name)
 				m.letButton(p.Key, p.Name)
 				button(w.Part, nil, danger, func() { m.carry(func() error { return m.Phones.Remove(p.Key) }) }).Label(w.Part + " " + p.Name)
 			})

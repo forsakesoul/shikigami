@@ -360,6 +360,43 @@ func (p *phones) Let(key string, all bool) error {
 	return nil
 }
 
+func (p *phones) Seal(code string, yes bool) error {
+	p.mu.Lock()
+	x := p.now
+	if x.Sealing == nil || x.Sealing.Code != code {
+		p.mu.Unlock()
+		return desk.ErrGone
+	}
+	if yes && p.stranger {
+		p.mu.Unlock()
+		return desk.ErrNotOwner
+	}
+	x.Phones = slices.Clone(x.Phones)
+	for i := range x.Phones {
+		if yes && x.Phones[i].Key == x.Sealing.Key {
+			x.Phones[i].Seal = "s"
+		}
+	}
+	x.Sealing = nil
+	p.mu.Unlock()
+	p.set(x)
+	return nil
+}
+
+func (p *phones) Unseal(key string) error {
+	p.mu.Lock()
+	x := p.now
+	x.Phones = slices.Clone(x.Phones)
+	for i := range x.Phones {
+		if x.Phones[i].Key == key {
+			x.Phones[i].Seal = ""
+		}
+	}
+	p.mu.Unlock()
+	p.set(x)
+	return nil
+}
+
 func (p *phones) NotNow(string) {
 	p.mu.Lock()
 	x := p.now

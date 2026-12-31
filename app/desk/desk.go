@@ -313,6 +313,8 @@ type Allowed struct {
 	Kind, ID, Who, Text, To string
 	At, Until, Last         time.Time
 	Count                   int
+	// Phone is the one that it was agreed to on, if not on the Mac.
+	Phone string
 }
 
 // Plugin is a program of the user's that sessions can hand a job to. It is not
@@ -373,6 +375,9 @@ type Ask struct {
 	// Once: one yes is enough where all of Text shows. The service decides
 	// that, and again when the yes comes.
 	Once bool
+	// Heavy: it deletes, spends, gives access or goes live. A phone agrees to it
+	// with Seals alone.
+	Heavy bool
 	// Final is what of it cannot be undone, in the session's words.
 	Final string
 	// Same is the kind of work that the user can agree to as well; empty where

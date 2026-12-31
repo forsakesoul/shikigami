@@ -103,7 +103,7 @@ var zh = Text{
 	Heard:   heardZh,
 	Stuck:   stuckZh,
 	Origin:  originZh,
-	Allowed: allowedZh, Same: sameZh, SignIn: signInZh,
+	Allowed: allowedZh, Same: sameZh, SignIn: signInZh, Seal: sealZh,
 	InForce: inForceZh, NoMore: noMoreZh, Receive: receiveZh,
 	Calm: calmZh, WxNews: weChatZh, Folder: folderZh, Island: islandZh,
 	Daily:  dailyZh,

@@ -59,6 +59,7 @@ func (m *Model) allSettings() {
 			m.rulesRow()
 			m.lookSection()
 			m.aloudSection()
+			m.sealSection()
 			m.macSection()
 			m.aboutSection()
 			return

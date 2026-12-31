@@ -38,6 +38,9 @@ type Phone struct {
 	// Scope is what the user agreed to beyond what a phone may, and Agreed when.
 	Scope  int       `json:"scope,omitempty"`
 	Agreed time.Time `json:"agreed,omitzero"`
+	// Seal is the key that a phone agrees with for the user, since Sealed.
+	Seal   string    `json:"seal,omitempty"`
+	Sealed time.Time `json:"sealed,omitzero"`
 }
 
 // All tells whether it may see and do everything.
@@ -81,6 +84,8 @@ type Status struct {
 	Asking *Asking
 	// Wants is the key of a paired Mac that asks to do everything.
 	Wants string
+	// Sealing is the phone whose seal waits for the user.
+	Sealing *Sealing
 }
 
 // tunnel is what Host needs of tailcat.
@@ -115,6 +120,15 @@ type Host struct {
 	// everything on it. Without it none may.
 	Prove func(name string) error
 
+	// ProveSeal is the same before a phone may agree for the user. Asked finds a
+	// request, Give is told of a yes that a phone signed, and Took that a phone,
+	// or with an empty key every one, agrees to nothing any more. Without Give no
+	// phone can.
+	ProveSeal func(name string) error
+	Asked     func(id string) (desk.Ask, bool)
+	Give      func(a desk.Ask, choice string, by Phone) error
+	Took      func(key string)
+
 	// listen is replaced in tests.
 	listen func(ctx context.Context, h *Host, k *kept) (tunnel, error)
 	now    func() time.Time
@@ -134,6 +148,10 @@ type Host struct {
 	wants     string
 	wantsTill time.Time
 	asks      map[string][]time.Time
+	// sealed waits for the user, and slips are what phones may sign now.
+	sealed   *Sealing
+	sealAsks map[string][]time.Time
+	slips    map[string]slip
 }
 
 // asked outlives the connection of its phone: to answer in Lark, the user may
@@ -506,11 +524,15 @@ func (h *Host) remove(key string, old retiredMac) error {
 		h.mu.Unlock()
 		return err
 	}
+	h.forgetSeal(key)
 	if c := h.conns[key]; c != nil {
 		_ = c.Close()
 	}
 	t := h.tunnel
 	h.mu.Unlock()
+	if h.Took != nil {
+		h.Took(key)
+	}
 	if t != nil {
 		t.Drop(key)
 	}
@@ -538,6 +560,10 @@ func (h *Host) Status() Status {
 	}
 	if h.now().Before(h.wantsTill) && slices.ContainsFunc(s.Phones, func(p Phone) bool { return p.Key == h.wants }) {
 		s.Wants = h.wants
+	}
+	if x := h.sealed; x != nil && h.now().Before(x.till) {
+		at := *x
+		s.Sealing = &at
 	}
 	return s
 }
@@ -853,6 +879,9 @@ func (h *Host) relay(c net.Conn, in *bufio.Scanner, to *out, key string, all boo
 			return
 		}
 		answer, ours := h.own(key, in.Bytes())
+		if !ours {
+			answer, ours = h.seals(key, in.Bytes())
+		}
 		if !ours && all {
 			answer, ours = h.picture(in.Bytes())
 		}
@@ -865,6 +894,9 @@ func (h *Host) relay(c net.Conn, in *bufio.Scanner, to *out, key string, all boo
 		}
 		if !ours && on == nil {
 			on, answer = sift(in.Bytes())
+			if on != nil {
+				on = h.greets(key, on)
+			}
 		}
 		if ours && answer == nil {
 			return

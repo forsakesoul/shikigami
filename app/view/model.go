@@ -272,6 +272,11 @@ type Model struct {
 	relief   *ui.Signal[*change]
 	sharing  *ui.Signal[*sharing]
 	entering *ui.Signal[*entering]
+	// sealing is the registering of this phone, sealOn whether it is, as on or
+	// off, and sealAsk the phone that asks this Mac.
+	sealing  *ui.Signal[*sealing]
+	sealOn   *ui.Signal[string]
+	sealAsk  *ui.Signal[sealAsk]
 	changing *ui.Signal[string]
 	shifted  time.Time
 	cutOff   string
@@ -345,7 +350,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		MacShown: ui.NewSignal(false), MacAccess: ui.NewSignal(""), KeepMac: func(bool) {}, AskMac: func() {}, AllowNotices: func() {},
 		Permits: ui.NewSignalFunc(map[string]string(nil), nil), LookPermits: func() {}, Allow: func(string) {},
 		Appearance: ui.NewSignal(0), MemoryList: ui.NewSignal(0), KeepMemoryList: func(bool) {}, KeepBonds: func(map[string]bool) {}, say: func(ui.Toast) {},
-		fars: map[string]*far{}, others: ui.NewSignalFunc([]pair.Other(nil), nil), showing: ui.NewSignal(""), meeting: ui.NewSignal(meeting{}), renaming: ui.NewSignal(renamed{}), letting: ui.NewSignal(pair.Phone{}), relief: ui.NewSignal[*change](nil), sharing: ui.NewSignal[*sharing](nil), entering: ui.NewSignal[*entering](nil), changing: ui.NewSignal(""),
+		fars: map[string]*far{}, others: ui.NewSignalFunc([]pair.Other(nil), nil), showing: ui.NewSignal(""), meeting: ui.NewSignal(meeting{}), renaming: ui.NewSignal(renamed{}), letting: ui.NewSignal(pair.Phone{}), relief: ui.NewSignal[*change](nil), sharing: ui.NewSignal[*sharing](nil), entering: ui.NewSignal[*entering](nil), sealing: ui.NewSignal[*sealing](nil), sealOn: ui.NewSignal(""), sealAsk: ui.NewSignal(sealAsk{}), changing: ui.NewSignal(""),
 		phones: ui.NewSignalFunc(pair.Status{}, nil), linking: ui.NewSignal(false), opening: ui.NewSignal(false), invited: ui.NewSignal(""),
 		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), asked: ui.NewSignal(false), leaving: ui.NewSignal[*planned](nil), memo: ui.NewSignalFunc(memoed{}, func(a, b memoed) bool { return reflect.DeepEqual(a, b) }), memoAsk: ui.NewSignal(""), datesOpen: ui.NewSignal(false), absent: ui.NewSignal[*absent](nil), tuning: ui.NewSignal[*desk.Chat](nil), Stats: ui.NewSignal(desk.Stats{}), Problems: ui.NewSignalFunc(desk.Problems{}, nil), reporting: ui.NewSignal(false), lastCheck: ui.NewSignalFunc(desk.Checkup{}, nil), Browse: browse, letter: ui.NewSignal(false),
 	}
@@ -735,6 +740,10 @@ func (m *Model) copy(command string) {
 
 // Ask shows a whole request, to be agreed to or left.
 func (m *Model) Ask(id string) {
+	if a, ok := m.askOf(id); ok && m.weighty(a) {
+		m.agreeHere(id)
+		return
+	}
 	if a, ok := m.signsIn(id); ok {
 		m.signIn(a)
 		return

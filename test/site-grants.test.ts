@@ -4,6 +4,8 @@ import { decide, type Ask } from "../src/platforms/lark/oncall-ask.ts";
 import { covering, endGrant, entries, grants, guarded, heldUntil, HOLD_MS, IDLE_MS, isSite, mayEnter, Sites, type Choice, type Grant, type Site } from "../src/platforms/lark/site-grants.ts";
 import { didSignIn, signin, siteWords } from "../src/platforms/lark/signin.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
+import { lostPhone } from "../src/platforms/lark/oncall-phone.ts";
+import { permits } from "../src/platforms/lark/permits.ts";
 import type { CliRun } from "../src/platforms/types.ts";
 import { LOCALES } from "../src/i18n.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -22,7 +24,7 @@ const run: CliRun = async (args) => { calls.push([...args]); return { code: 0, s
 const go = async (o: { me?: string; project?: string } = {}) => { out = []; await signin(desk, ["tab1", "--why", "to read the build log", "--project", o.project ?? "Atlas"], () => o.me ?? ONE, { run, now: Date.now, wait: tick, print: (s) => out.push(s), manager: "bitwarden" }); return out.join("\n"); };
 const open = () => (desk.db.query("select v from local where k glob 'ask:*' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Ask).filter((a) => a.state === "open");
 const at = (s: Site) => { const web = (h: string) => (h.startsWith("http://") ? h : "https://" + h); page = { success: true, data: { host: "whatever", ...(s.frame ? { frame: web(s.frame) } : {}), item: s.item, name: s.name, origin: web(s.host) } }; };
-const give = (a: Ask, choice: Choice, seen: Partial<{ project: string; site: Site; request: string }> = {}) => { const g = app.give(a.id, { project: a.site!.project, site: a.site!.at, request: a.text, ...seen }, (x) => x.text, choice, Date.now() + 60 * MIN); if (typeof g === "object") { kept.push(g); told(); } return g; };
+const give = (a: Ask, choice: Choice, seen: Partial<{ project: string; site: Site; request: string }> = {}) => { const g = app.give(a.id, { project: a.site!.project, site: a.site!.at, request: a.text, ...seen }, (x) => x.text, choice, choice === "today" ? Date.now() + 60 * MIN : 0); if (typeof g === "object") { kept.push(g); told(); } return g; };
 beforeEach(() => {
   setSystemTime(new Date(2026, 11, 30, 10));
   process.env.OCS_HOME = tempDir("site-ocs-");
@@ -202,4 +204,19 @@ test("what the browser says is not believed blindly, and the question is there i
   await expect(go()).rejects.toThrow("unknown flag");
   await expect(signin(desk, ["tab1"], () => ONE, { run })).rejects.toThrow("--why");
   for (const l of LOCALES) expect(siteWords[l].text({ ...HUB, frame: "login.example.net" }, "Atlas", "why")).toMatch(/app\.example\.com[\s\S]*login\.example\.net[\s\S]*Atlas[\s\S]*Example[\s\S]*why/);
+});
+test("a yes for a whole project from a phone ends after seven days at the latest, and with the phone", async () => {
+  await go();
+  const [a] = open(), seen = { project: "Atlas", site: HUB, request: a!.text };
+  expect(app.give(a!.id, seen, (x) => x.text, "project", Date.now() + 8 * DAY)).toBe("gone");
+  const g = app.give(a!.id, seen, (x) => x.text, "project", Date.now() + 7 * DAY) as Grant;
+  expect(g).toMatchObject({ project: "Atlas", until: Date.now() + 7 * DAY });
+  kept = [{ ...g, phone: "iPhone" }, { id: "mac", project: "Atlas", site: OTHER, at: Date.now() }];
+  told();
+  expect(await go()).toContain("Signed in");
+  expect(permits(desk).find((p) => p.id === g.id)).toMatchObject({ kind: "site", phone: "iPhone" });
+  lostPhone(desk);
+  expect(grants(desk).map((x) => x.id)).toEqual(["mac"]);
+  await app.look();
+  expect(kept.map((x) => x.id)).toEqual(["mac"]); // the app forgot it
 });

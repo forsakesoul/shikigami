@@ -77,7 +77,8 @@ func TestMadeWithOldService(t *testing.T) {
 func TestMadeWithEverywhere(t *testing.T) {
 	for _, tag := range words.Tags {
 		b := phone(t, demo.Normal, pageSettings, tag, Remote{})
-		b.click(b.m.T.Made.Title)
+		b.m.madeOn.Set(madeAll) // its row is further down than the screen
+		b.settle()
 		b.has("lark-cli")
 		if b.tt.HasText(b.m.T.Made.OpenTools) {
 			t.Error("a phone has no page of tools")
