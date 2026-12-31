@@ -2,11 +2,10 @@
 
 ## 0.44.0
 
-- **Memory is a map now.** One matter, person, word, session, note or date is in the middle, around it what belongs to it, and further out, fainter, what that brings to mind. Point at one and its line says why it is linked and since when; press it and it goes to the middle. The way you took stands above, and Esc or ⌘[ goes one step back. Mention something in the field at the top and press Return to begin there. What nothing is linked to yet says why. The list is one press away, and the app remembers which of the two you use (#758).
-- **Words on the map** can get another name, also that of another word, which makes them one. A word you do not want goes away for good, from the daily report too. Both can be taken back (#758).
-- Another of your Macs that allows everything shows the map as well, and you can press there what you can press here. A phone does not get it.
-- Needs a newer shikigami for the map. With an older one the page is the list, as before.
 - **Comments in WeChat Moments.** What others write below your own posts is in the list of who waits, with the post it is about. The AI drafts an answer in your tone with that person when you press Draft a reply; you copy it and paste it in WeChat. It cannot be sent from here yet. It takes wechat-use 1.19.56 or newer (#755).
+- **One group on the People page.** Pick it at the top, or click its purple name in the graph, and the graph and the list keep only the people you know there. The search finds groups by name too. Names of Lark groups appear once on-call has read the group again (#760).
+- **Unsorted** has a place of its own at the top of People while there is anybody. Clients on WeChat, Telegram or WhatsApp can go with work, one by one or several at once. That is for this page only: your chats with them stay private, and no session for work sees them (#760).
+- **A search in the graph** lays out those who match anew, also the ones that were not drawn. "N more people" now counts only the circle you look at (#760).
 
 ## 0.43.0
 

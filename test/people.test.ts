@@ -126,13 +126,51 @@ test("family is never put on a card for work, and a name that several have is no
   expect(people.hear("顾言调到成都了")).toEqual({ noted: [], unclear: ["顾言调到成都了"] });
 });
 
-test("the user can move an account, but nothing into work", () => {
+test("the user can move an account, but none of Lark", () => {
   expect(circleOf(desk, dy.key)).toBe("fans");
   link(desk, lark, dy, "said", now);
   people.move([dy.key], "life");
   expect(circleOf(desk, dy.key)).toBe("life");
-  expect(() => people.move([dy.key], "work")).toThrow();
   expect(() => people.move([GU], "life")).toThrow();
+});
+
+test("somebody of a private app is with work on the page only", () => {
+  const mum = "wechat:wx_mum", openim = "wechat:123@openim";
+  contacts.push({ key: openim, app: "wechat", name: "编造客户" });
+  const side = (name: string) => one(name)[0]!.sides[0]!;
+  people.move([mum, openim], "work");
+  for (const [k, name] of [[mum, "林秋"], [openim, "编造客户"]] as const) {
+    expect(side(name)).toMatchObject({ circle: "work", placed: true });
+    expect(side(name).unsorted).toBeUndefined();
+    // What decides what a session for work may see does not know of it.
+    expect(circleOf(desk, k)).toBe("life");
+  }
+  setApart(desk, mum, "林秋", "about", "一起钓鱼", now);
+  expect(background(desk, new Set([mum, GU]), now, "林秋")).not.toContain("钓鱼");
+  people.move([mum], "life");
+  expect(side("林秋")).toMatchObject({ circle: "life" });
+  expect(side("林秋").placed).toBeUndefined();
+  people.move([openim], "none");
+  expect(side("编造客户")).toMatchObject({ circle: "life", unsorted: true });
+});
+
+test("the groups of Lark are known by name, and the last names are kept", () => {
+  const who = [{ who: GU, name: "顾言" }, { who: LU, name: "陆小满" }];
+  meeting(desk, who, "oc_a", now, undefined, "编造一组");
+  meeting(desk, [who[0]!], "oc_direct", now);
+  meeting(desk, [who[0]!], "oc_a", now, undefined, "编造一组改名");
+  meeting(desk, [who[0]!], "oc_a", now);
+  expect(one("顾言").find((p) => p.sides[0]!.app === "lark")!.rooms).toEqual([{ chat: "oc_a", name: "编造一组改名" }]);
+  expect(one("陆小满")[0]!.rooms).toEqual([{ chat: "oc_a", name: "编造一组" }]);
+  // Nobody can be left out for it: that is for those known only from a group beside Lark.
+  expect(one("陆小满")[0]!.drop).toBeUndefined();
+});
+
+test("who is not sent is counted by circle", () => {
+  for (let i = 0; i < 1003; i++) contacts.push({ key: "wechat:m" + i, app: "wechat", name: "编造" + i });
+  const v = view();
+  expect(v.hidden).toBe(7);
+  expect(Object.values(v.hiddenIn).reduce((a, b) => a + b, 0)).toBe(7);
 });
 test("a social account goes with the person's other accounts, and makes nobody a fan", () => {
   const dc = { app: "discord" as const, key: "discord:@gu", name: "gu" }, mum = { app: "wechat" as const, key: "wechat:wx_mum", name: "林秋" };

@@ -105,8 +105,8 @@ func (w *webbing) list() {
 			})
 			ui.For(w.ranks, func(r tier) tier { return r }, func(r tier) {
 				group := ui.Column().Style(s.NoShrink(true))
-				if r.ring == ringLeft && w.toLeft || r.circle == desk.Unsorted && w.toUnsorted {
-					w.toLeft, w.toUnsorted = w.toLeft && r.ring != ringLeft, false
+				if r.ring == ringLeft && w.toLeft {
+					w.toLeft = false
 					w.post(func() { group.ScrollIntoView(ui.ScrollIntoViewOptions{Align: s.Start}) })
 				}
 				group.Children(func() {
@@ -214,7 +214,9 @@ func (w *webbing) together() {
 	t := w.T.Net
 	first := "team"
 	if !ui.Untrack(func() bool {
-		return slices.ContainsFunc(w.web().People, func(k desk.Known) bool { return w.picked.Get()[k.ID] && k.In(desk.Work) })
+		return slices.ContainsFunc(w.web().People, func(k desk.Known) bool {
+			return w.picked.Get()[k.ID] && slices.ContainsFunc(k.Sides, func(x desk.Side) bool { return x.Circle == desk.Work && !x.Placed })
+		})
 	}) {
 		first = "circle"
 	}
@@ -228,13 +230,13 @@ func (w *webbing) together() {
 			}
 			for _, x := range k.Sides {
 				if what.Get() == "circle" {
-					if x.App != "lark" && x.Circle != desk.Work {
+					if x.App != "lark" && (x.Circle != desk.Work || x.Placed) {
 						out = append(out, x.Key)
 					}
 					continue
 				}
 				// How somebody is mentioned is the same for work and private life.
-				if x.Circle == desk.Work || what.Get() == "pron" {
+				if x.Circle == desk.Work && !x.Placed || what.Get() == "pron" {
 					out = append(out, x.Key)
 					break
 				}
@@ -280,7 +282,7 @@ func (w *webbing) partName(what string) string {
 // names are the choices of a part that is not written freely.
 func (w *webbing) names(what string) map[string]string {
 	t := w.T.Net
-	return map[string]map[string]string{"tone": t.Tones, "care": t.Cares, "near": t.Near, "pron": w.T.Prons.Names, "circle": {string(desk.Life): t.Life, string(desk.Unsorted): w.T.Hide.Unsorted, string(desk.Fans): t.Fans}}[what]
+	return map[string]map[string]string{"tone": t.Tones, "care": t.Cares, "near": t.Near, "pron": w.T.Prons.Names, "circle": {string(desk.Life): t.Life, string(desk.Work): t.Work, string(desk.Unsorted): w.T.Hide.Unsorted, string(desk.Fans): t.Fans}}[what]
 }
 
 // orders are those choices in their order, without an audience where there is
@@ -289,7 +291,7 @@ func (w *webbing) orders(what string) []string {
 	if what != "circle" {
 		return ordered(what)
 	}
-	out := []string{string(desk.Life), string(desk.Unsorted)}
+	out := []string{string(desk.Life), string(desk.Work), string(desk.Unsorted)}
 	if ui.Untrack(w.fans) {
 		out = append(out, string(desk.Fans))
 	}

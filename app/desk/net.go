@@ -11,6 +11,9 @@ type Net struct {
 	Mine   []Duty // what the user does, and how they write
 	People []Known
 	Hidden int // more than are sent
+	// HiddenIn is how many of them are in each circle. Nil with a service that
+	// does not tell.
+	HiddenIn map[Circle]int
 	// Counted tells how far the counting is: done, counting, or off while the
 	// learning is. Empty with a service that does not count. So many days as
 	// Often in the last 30 make the inner ring.
@@ -144,8 +147,9 @@ type Known struct {
 	Left string
 	// Loose is what they had in hand and nobody has now.
 	Loose *Loose
-	// Rooms are the groups beside Lark in which they talk with the user. Drop:
-	// they are known only from there, and can be left out.
+	// Rooms are the groups in which they talk with the user, in Lark those that
+	// were read. Drop: they are known only from one beside Lark, and can be left
+	// out.
 	Rooms []Room
 	Drop  bool
 	// Gist is who it is, in a sentence or two, and Moments what brings them back
@@ -224,9 +228,12 @@ type Side struct {
 	Circle    Circle
 	App       string
 	Key, Name string
-	Parts     []Part
-	Duties    []Duty
-	Tags      []Tag
+	// Placed: the user put them with work on this page only. The chats with them
+	// stay private.
+	Placed bool
+	Parts  []Part
+	Duties []Duty
+	Tags   []Tag
 	// Learn tells whether the chat there is read; nil where it cannot be.
 	Learn *Study
 	// Mark is on or off where they have their own setting for Marks.
