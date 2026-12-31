@@ -42,7 +42,7 @@ import { LastSaid, type Wanted } from "../last-said.ts";
 import { endings, missedOne, stepsOf } from "../trace.ts";
 import { carry, claim, forget as endGiving, givingOf, givings, note as noteGiving, openFor, type Giving, type Opening } from "../give.ts";
 import { moveHost, moveMatter } from "../move.ts";
-import { bothIn, isSides, pickOf, question, settle, type Both } from "../sides.ts";
+import { bothIn, isSides, listed, pickOf, question, settle, type Both } from "../sides.ts";
 import { chatView } from "../../things.ts";
 import { taskSession } from "../../sessions/task.ts";
 import { liveAddresses } from "../../wake-cli.ts";
@@ -1430,7 +1430,11 @@ export class AppSession {
       case "resume": return each({ do: "resume" }, paused);
       case "trial": return each({ do: "trial" }, (d) => !d.trial());
       // An app still on its first trial goes live only when nothing else is meant.
-      case "live": { const proven = all.some((d) => d.trial() && !d.untried()); return each({ do: "live" }, (d) => d.trial() && !(proven && d.untried())); }
+      case "live": {
+        const proven = all.some((d) => d.trial() && !d.untried()), ends = (d: Desk) => d.trial() && !(proven && d.untried());
+        const detail = listed(this.sides().filter((x) => ends(x.desk)), (o) => this.sessionName(this.addressIn(o)), this.locale ?? localeOf(lark.get("locale")));
+        return { ...each({ do: "live" }, ends), ...(detail ? { detail } : {}) };
+      }
       case "all": case "unall": return { parts: [{ desk: this.on(w.app, w.id && w.id + "~"), act: { do: w.do } }] }; // id: of two accounts the one that is not the first
       case "trustall": return { parts: [{ desk: lark, act: { do: "trust", id: EVERYBODY, name: "" } }] };
       case "distrustall": return { parts: [{ desk: lark, act: { do: "distrust", id: EVERYBODY, name: "" } }] };

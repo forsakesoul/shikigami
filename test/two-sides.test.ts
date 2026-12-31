@@ -6,6 +6,7 @@ import { chatPlatform } from "../src/platforms/index.ts";
 import { AppSession, type Deps } from "../src/platforms/lark/oncall-app.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { setReview } from "../src/platforms/lark/know.ts";
+import { trial } from "../src/platforms/lark/oncall-session.ts";
 import { Desk, home } from "../src/platforms/lark/oncall.ts";
 import { gate } from "../src/platforms/oncall-gate.ts";
 import { moveHost, type MoveDeps } from "../src/platforms/move.ts";
@@ -38,7 +39,7 @@ afterEach(() => { for (const d of new Set([main, desk])) d?.db.close(); });
 function cover(which: ChatApp, scope: "group" | "person" = "group"): void {
   app = which; chat = GROUP[app];
   desk = app === "lark" ? main : Object.assign(new Desk(undefined, sideDir(app, chat)), { app, wake: state });
-  if (app !== "lark") main.others.push(desk);
+  if (app !== "lark") { main.others.push(desk); desk.api.identity = () => "ou_me"; }
   for (const d of new Set([main, desk])) { d.set("plan", { owner: "ou_me", epoch: "one", allSince: 0, targets: d === desk ? { [chat]: { chat, scope, name: "Birds", since: 1 } } : {}, excluded: [] }); d.set("heartbeat", NOON); d.set("lastPoll", NOON); }
   s = new AppSession(main, { now: () => Date.now(), mayAct: async () => true, running: () => true, touched: () => {}, tabs: () => ({}), hasRex: () => true, sessions: () => ({}),
     run: async (...a: string[]) => { if (a[1] === "dm") told.push(a.slice(-2).join(" ")); return ""; },
@@ -140,6 +141,23 @@ test("at the command: a word at first, held in a trial until the user gave the g
   expect(await go()).toBeString();
   setReview(desk, chat, false); desk.set("sides:" + chat, { owner: SHOP, at: 1, pick: "oncall" }); change((x) => { x.watches = []; });
   expect(await go()).toContain("left this group to on-call");
+});
+for (const which of ["lark", "wechat"] as const) test(which + ": before a trial ends, the app and the command list the groups that two sides answer in", async () => {
+  cover(which); desk.set("trial", true);
+  const live = () => ask({ do: "act", act: { do: "live" } });
+  expect((await live()).ask?.detail).toBeUndefined();
+  often();
+  expect((await live()).ask.detail).toContain("· Birds · ");
+  expect(() => trial(desk, ["off"])).toThrow("answer in: Birds (" + chat + "), " + SHOP);
+  expect(desk.trial()).toBe(true);
+  // Another group since then is listed again; what the user settled is not.
+  await pick("C");
+  expect((await live()).ask?.detail).toBeUndefined();
+  trial(desk, ["off"]);
+  expect(desk.trial()).toBe(false);
+  desk.set("trial", true); desk.set("sides:" + chat, null);
+  trial(desk, ["off"]); // run once more after the list
+  expect(desk.trial()).toBe(false);
 });
 test("a direct chat does not count, nor what on-call or the user wrote", () => {
   cover("telegram", "person"); often();

@@ -53,15 +53,15 @@ export function bothIn(desk: Desk, live: (owner: string) => boolean, now = Date.
   });
 }
 
-const words: Record<Locale, { title: (group: string) => string; look: string; asks: (session: string) => string; now: (session: string) => string; session: (session: string) => string; oncall: (session: string) => string; both: string; otherwise: string }> = {
+const words: Record<Locale, { title: (group: string) => string; look: string; asks: (session: string) => string; now: (session: string) => string; session: (session: string) => string; oncall: (session: string) => string; both: string; otherwise: string; list: string }> = {
   zh: { title: (g) => "「" + g + "」有两边在回", look: "值班和一个会话都在这个群里回。在式神 App 的「对话 › 等你回」里选一边。", asks: (x) => "值班和会话「" + x + "」都在这个群里回", now: (x) => "现在对方接着「" + x + "」的话说的归它，其余归值班。",
-    session: (x) => "交给「" + x + "」，直接发。想收回，在对话页把这个群换回值班", oncall: (x) => "交给值班，「" + x + "」不再往这里发", both: "先都留着，不再提醒", otherwise: "两边照旧" },
+    session: (x) => "交给「" + x + "」，直接发。想收回，在对话页把这个群换回值班", oncall: (x) => "交给值班，「" + x + "」不再往这里发", both: "先都留着，不再提醒", otherwise: "两边照旧", list: "这些群现在有两边在回。正式代答以后，对方发一条可能收到两个回复。可以先取消，在「对话 › 等你回」里选好一边：" },
   en: { title: (g) => "Two sides answer in " + g, look: "On-call and a session both answer in this group. Pick one in the Shikigami app under Chats › Waiting.", asks: (x) => "On-call and the session “" + x + "” both answer here", now: (x) => "What answers “" + x + "” goes to it, the rest to on-call.",
-    session: (x) => "“" + x + "” takes it and sends without asking. To take it back, give the group to on-call on the Chats page", oncall: (x) => "On-call takes it, “" + x + "” stops writing here", both: "Keep both, do not remind me", otherwise: "both go on" },
+    session: (x) => "“" + x + "” takes it and sends without asking. To take it back, give the group to on-call on the Chats page", oncall: (x) => "On-call takes it, “" + x + "” stops writing here", both: "Keep both, do not remind me", otherwise: "both go on", list: "Two sides answer in these groups now. Once on-call answers for real, people there may get two replies to one message. You can cancel and pick a side first under Chats › Waiting:" },
   ja: { title: (g) => "「" + g + "」に二者が返信しています", look: "当番とセッションの両方がこのグループで返信しています。式神アプリの「チャット › 返信待ち」でどちらかを選んでください。", asks: (x) => "当番とセッション「" + x + "」の両方が返信しています", now: (x) => "「" + x + "」への返事はそのセッションに、ほかは当番に届きます。",
-    session: (x) => "「" + x + "」に任せ、確認なしで送る。戻すときは、チャットのページでこのグループを当番に替えます", oncall: (x) => "当番に任せ、「" + x + "」はここに書かない", both: "このまま両方、もう知らせない", otherwise: "両方そのまま" },
+    session: (x) => "「" + x + "」に任せ、確認なしで送る。戻すときは、チャットのページでこのグループを当番に替えます", oncall: (x) => "当番に任せ、「" + x + "」はここに書かない", both: "このまま両方、もう知らせない", otherwise: "両方そのまま", list: "次のグループでは今、二者が返信しています。本番にすると、1 通に 2 つの返信が届くことがあります。いったんキャンセルして「チャット › 返信待ち」で先に選べます：" },
   es: { title: (g) => "En " + g + " responden dos", look: "La guardia y una sesión responden en este grupo. Elige una en la app Shikigami, en Chats › Esperan.", asks: (x) => "Aquí responden la guardia y la sesión «" + x + "»", now: (x) => "Lo que responde a «" + x + "» le llega a ella; el resto, a la guardia.",
-    session: (x) => "Se lo queda «" + x + "» y envía sin preguntar. Para recuperarlo, dale el grupo a la guardia en la página Chats", oncall: (x) => "Se lo queda la guardia; «" + x + "» deja de escribir aquí", both: "Dejar las dos, sin más avisos", otherwise: "siguen las dos" },
+    session: (x) => "Se lo queda «" + x + "» y envía sin preguntar. Para recuperarlo, dale el grupo a la guardia en la página Chats", oncall: (x) => "Se lo queda la guardia; «" + x + "» deja de escribir aquí", both: "Dejar las dos, sin más avisos", otherwise: "siguen las dos", list: "En estos grupos responden dos ahora. Si la guardia responde de verdad, puede haber dos respuestas a un mismo mensaje. Puedes cancelar y elegir antes en Chats › Esperan:" },
 };
 /** Read by the session. */
 const told = {
@@ -83,6 +83,9 @@ export function pickOf(id: string, at: number): { app: ChatApp; chat: string; pi
 }
 export const isSides = (id: string): boolean => id.startsWith(ID);
 const notice = (x: Both) => "sides:" + x.app + ":" + x.chat;
+
+/** Shown before a trial ends; undefined where nothing is open. `session`: its name for the user. */
+export const listed = (rows: Both[], session: (owner: string) => string, l: Locale): string | undefined => (rows.length === 0 ? undefined : [words[l].list, ...rows.map((x) => "· " + x.name + " · " + APPS[x.app][l] + " · " + session(x.owner))].join("\n"));
 
 /** The user picked. For a session the chat has changed hands by now. */
 export async function settle(main: Desk, desk: Desk, x: Both, pick: Pick, deliver: (owner: string, text: string) => Promise<unknown>, lang: Locale, now = Date.now()): Promise<void> {
