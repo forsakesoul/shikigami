@@ -5,6 +5,7 @@
     "": {
       "name": "shikigami",
       "dependencies": {
+        "@cryptography/aes": "file:./packages/aes",
         "telegram": "2.26.22",
       },
       "devDependencies": {
@@ -14,8 +15,11 @@
       },
     },
   },
+  "overrides": {
+    "@cryptography/aes": "file:./packages/aes",
+  },
   "packages": {
-    "@cryptography/aes": ["@cryptography/aes@0.1.1", "", {}, "sha512-PcYz4FDGblO6tM2kSC+VzhhK62vml6k6/YAkiWtyPvrgJVfnDRoHGDtKn5UiaRRUrvUTTocBpvc2rRgTCqxjsg=="],
+    "@cryptography/aes": ["@cryptography/aes@file:packages/aes", {}],
 
     "@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
 
@@ -156,5 +160,7 @@
     "write-file-atomic": ["write-file-atomic@1.3.4", "", { "dependencies": { "graceful-fs": "^4.1.11", "imurmurhash": "^0.1.4", "slide": "^1.1.5" } }, "sha512-SdrHoC/yVBPpV0Xq/mUZQIpW2sWXAShb/V4pomcJXh92RuaO+f3UTWItiR3Px+pLnV2PvC2/bfn5cwr5X6Vfxw=="],
 
     "yaeti": ["yaeti@0.0.6", "", {}, "sha512-MvQa//+KcZCUkBTIC9blM+CU9J2GzuTytsOUwf2lidtvkx/6gnEp1QvJv34t9vdjhFmha/mUiNDbN0D0mJWdug=="],
+
+    "telegram/@cryptography/aes": ["@cryptography/aes@file:./packages/aes", {}],
   }
 }
