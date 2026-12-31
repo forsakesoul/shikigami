@@ -101,7 +101,9 @@ import { voiceIn } from "../../chat-voice.ts";
 import { larkStyle, type StyleSource } from "./style.ts";
 import { confined, troubleOf } from "../../confined.ts";
 import { troubleSaid } from "../../ai-old.ts";
-import { whyRun } from "../../run-trouble.ts";
+import { whyRun, type RunTrouble } from "../../run-trouble.ts";
+import { AI_NAME, choiceOf, type AiId } from "../../ai.ts";
+import { gaveOut, spareOf, stepsIn, wrote } from "../../ai-spare.ts";
 import { binding, control, giveUp, held, isAnswer, publish } from "./routing.ts";
 import { release } from "./handoff.ts";
 import type { Paused } from "./oncall-controls.ts";
@@ -206,6 +208,14 @@ const UNSURE_MS = 2 * 60_000, LOOK_AGAIN_MS = 60_000;
 const unsure = (r: State): boolean => r.status === "review" && r.why === "sent" && r.pending !== undefined && now() - r.at < AGAIN_FOR_MS;
 /** How often a refused reply is tried again, and for how long. */
 const AGAIN_MS = 15_000, AGAIN_FOR_MS = 30 * 60_000;
+/** Chats that the second AI stays out of (ai-spare.ts). */
+export const FIRST_AI = "first-ai:";
+const SPARE: Record<Locale, Record<"spare" | "first", (first: string, now: string) => { title: string; body: string }>> = {
+  en: { spare: (f, n) => ({ title: n + " writes the replies for now", body: "Your " + f + " allowance is used up. " + f + " takes over again once it is back." }), first: (f) => ({ title: f + " writes the replies again", body: "Your allowance is back." }) },
+  zh: { spare: (f, n) => ({ title: "先由 " + n + " 写回复", body: f + " 的额度用完了，恢复后会换回来。" }), first: (f) => ({ title: "换回 " + f + " 写回复了", body: "额度已经恢复。" }) },
+  ja: { spare: (f, n) => ({ title: "いまは " + n + " が返信を書いています", body: f + " の利用枠を使い切りました。回復したら " + f + " に戻ります。" }), first: (f) => ({ title: f + " がまた返信を書いています", body: "利用枠が回復しました。" }) },
+  es: { spare: (f, n) => ({ title: "Por ahora " + n + " escribe las respuestas", body: "Se agotó tu cupo de " + f + ". Cuando vuelva, seguirá " + f + "." }), first: (f) => ({ title: f + " vuelve a escribir las respuestas", body: "Tu cupo ha vuelto." }) },
+};
 /** With the AI allowance used up, the same message is tried again this often, as long as an answer would not come late. A new one is tried at once. */
 const QUOTA_MS = 10 * 60_000, QUOTA_SAID_MS = 86_400_000;
 /** Messages before the new ones that a first draft gets to see. */
@@ -1536,7 +1546,7 @@ export class Desk {
       // A conversation from before a note was released, changed or taken back still knows the old.
       const voice = voiceOf(), here = this.voiceOfChat(t), mark = here === "" ? markOf(voice) : "chat:" + hash(here);
       // As with notes: a conversation that was started with another voice still writes in it.
-      const resumed = !!r.previous && r.turns % 8 !== 0 && (r.notes ?? "") === notes.mark && r.voice === mark && this.ended(r.previous);
+      const resumed = !!r.previous && r.turns % 8 !== 0 && (r.notes ?? "") === notes.mark && r.voice === mark && this.ended(r.previous) && this.sameAi(r.previous, t.chat);
       r.notes = notes.mark || undefined;
       const earlier = resumed || d ? "" : await this.earlier(p, t, fresh);
       if (!this.available(p, t)) return;
@@ -1565,6 +1575,7 @@ export class Desk {
                 "--host",
                 "codex",
                 "--keep",
+                ...this.spareFlag(t.chat),
               ]),
           "--via",
           "headless",
@@ -1580,7 +1591,9 @@ export class Desk {
         this.save(p, r, "drafting");
       } catch (error) {
         r.run = undefined;
-        this.save(p, r, "review", whyRun(troubleOf(error)));
+        const why = troubleOf(error), spare = !resumed && this.maySpare(t.chat) ? stepsIn(process.env) : undefined;
+        if (spare) gaveOut(process.env, spare.id, why);
+        this.save(p, r, "review", spare ? "quota" : whyRun(why));
       }
       return;
     }
@@ -1600,8 +1613,10 @@ export class Desk {
     if (outcome === "review") {
       r.previous = undefined;
       r.run = undefined;
-      return this.save(p, r, "review", whyRun(result.trouble));
+      const on = this.ranOut(t.chat, result);
+      return on === "again" ? this.save(p, r, "changed") : this.save(p, r, "review", on === "spare" ? "quota" : whyRun(result.trouble));
     }
+    this.wroteWith(result);
     let reply: unknown, why: unknown, waiting: unknown, look: unknown, decide: unknown, replies: unknown, matter: unknown, of: unknown, urgent: unknown, n: unknown;
     try {
       ({ reply, why, waiting, look, decide, replies, matter, of, urgent, n } = JSON.parse(result.reply));
@@ -1844,13 +1859,15 @@ export class Desk {
       Object.assign(r, { run: id, runVoice: voice.mark, relay: true, pending: top.message_id, fingerprint: print, until: now() + 180000, look: undefined, wants: undefined } satisfies Partial<State>);
       this.save(p, r, "starting");
       try {
-        if (this.agent("spawn", process.cwd(), ...this.pictureArgs(theirs), "--host", "codex", "--via", "headless", "--for", "reply", "--run-id", id, "--", prompt).id !== id) throw Error("Run mismatch");
+        if (this.agent("spawn", process.cwd(), ...this.pictureArgs(theirs), "--host", "codex", "--via", "headless", "--for", "reply", ...this.spareFlag(t.chat), "--run-id", id, "--", prompt).id !== id) throw Error("Run mismatch");
         this.save(p, r, "drafting");
       } catch { r.run = r.relay = undefined; this.save(p, r, "silent"); }
       return;
     }
     const result = this.agent("result", r.run), outcome = draftState(result, r.run), id = r.run;
     if (outcome === "wait") return;
+    if (outcome === "review") this.ranOut(t.chat, result);
+    else this.wroteWith(result);
     let reply: unknown;
     if (outcome !== "review") try { ({ reply } = JSON.parse(result.reply)); } catch { /* once more */ }
     r.run = r.relay = r.previous = undefined;
@@ -1892,6 +1909,29 @@ export class Desk {
     }
   }
   /** An answer can be read before its process has ended, but only an ended one can be continued. */
+  /** May the second AI write here, once the user has named one? Not in a chat that they kept to the first. */
+  maySpare(chat: string): boolean { return spareOf(process.env) !== undefined && this.get<boolean | null>(FIRST_AI + chat) !== true; }
+  private spareFlag(chat: string): string[] { return this.maySpare(chat) ? ["--spare"] : []; }
+  /** A conversation goes on with the AI it was begun with, so with another one in charge a new one is begun. */
+  private sameAi(run: string, chat: string): boolean {
+    try {
+      const host = this.agent("status", run).host, now = ((this.maySpare(chat) ? stepsIn(process.env) : undefined) ?? choiceOf(process.env))?.id;
+      return host === undefined || now === undefined || host === now;
+    } catch { return false; }
+  }
+  /** Notes which AI could not write. again: the second one takes this message at once. spare: it was that one, and the first is what the chat waits for. */
+  private ranOut(chat: string, r: { host?: string; trouble?: RunTrouble }): "again" | "spare" | undefined {
+    const spare = r.host !== undefined && r.host === spareOf(process.env)?.id;
+    return gaveOut(process.env, r.host, r.trouble) && this.maySpare(chat) ? "again" : spare ? "spare" : undefined;
+  }
+  /** The user hears once that the second AI took over, and once that the first is back. */
+  private wroteWith(r: { host?: string }): void {
+    const now = wrote(process.env, r.host), first = choiceOf(process.env)?.id;
+    if (now === undefined || first === undefined) return;
+    const main = (this as { main?: Desk }).main ?? this, name = AI_NAME[r.host as AiId], w = SPARE[localeOf(main.get("locale"))][now](AI_NAME[first], name);
+    clear(main, "spare-ai");
+    void tell(main, w.title + "\n" + w.body, { tier: "fyi", id: "spare-ai", title: w.title, body: w.body, open: { page: "settings" } }).catch(() => {});
+  }
   private ended(run: string): boolean {
     try {
       return this.agent("status", run).state === "ended";

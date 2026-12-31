@@ -1,6 +1,9 @@
 package desk
 
-import "slices"
+import (
+	"slices"
+	"time"
+)
 
 // AI is the program that reads and writes for the user: one of those found on
 // the Mac.
@@ -21,9 +24,18 @@ type AI struct {
 	// Sort is what becomes of a message for which no rule names a session and
 	// a model does: "auto", "hint" or "off". Empty: an older Shikigami.
 	Sort string
+	// Spare writes the replies while the allowance of this one is used up; nil
+	// where the user named none. Since is set while it does.
+	Spare *SpareAI
 	// Spent is what the questions in the background took; nil from an older
 	// Shikigami.
 	Spent *AISpent
+}
+
+// SpareAI is the second one.
+type SpareAI struct {
+	ID, Name, Model string
+	Since           time.Time
 }
 
 // AISpent is what the AI was asked for the user, today and in the last seven
@@ -66,6 +78,10 @@ const (
 	UseAI Verb = "ai-set"
 	// SmallAI has the small model sort and find, or not: Text is "on" or "off".
 	SmallAI Verb = "ai-small"
+	// UseSpare names the second one, with the model in Text; no ID for none.
+	// SpareIn lets it write in the chat with the ID, or not: Text is "on" or "off".
+	UseSpare Verb = "ai-spare"
+	SpareIn  Verb = "ch-spare"
 	// SortBy has Text "auto", "hint" or "off", see AI.Sort.
 	SortBy Verb = "ai-sort"
 	// LookAI looks again for what is there.

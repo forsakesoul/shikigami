@@ -179,6 +179,7 @@ func (m *Model) knobs(t *words.Text) (out []knob) {
 			}
 			add(true, setAI, "which ai", a.Setting, append(names, a.SettingSub, a.Model)...)
 			add(x.AI.Small != "", setAI, "small", a.Small, a.SmallSub(x.AI.Small))
+			add(len(spares(x.AI)) > 0, setAI, "spare", a.Spare, a.SpareSub)
 			add(x.AI.Spent != nil && len(x.AI.Spent.Week) > 0, setAI, "spent", a.Spent, a.Week, a.SpentNote)
 			add(m.sorts(), setAI, "sort", a.Sort, a.SortSub)
 		}

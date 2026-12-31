@@ -10,6 +10,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSy
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { agyEnv, agyHome, aiFor, AI_NAME, canLink, choiceOf, codexHome, codexSettings, envFor, findAis, lacksKey, LIGHT, namedIn, ownCodexLogin, placeOf, programOf, SERVED, type Ai, type AiId } from "./ai.ts";
+import { stepsIn } from "./ai-spare.ts";
 import { featureOf, minus, note, noteAllowance, used, type Allowance, type Feature, type Used } from "./ai-use.ts";
 import { agyId, OTHERS, type Other } from "./confined-others.ts";
 import { forgetOld, noteOld } from "./ai-old.ts";
@@ -231,11 +232,11 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     return { ...more, state: "failed", code: Number(code) || 1, reply: "", trouble };
   };
   /** schema: what the answer has to look like, as JSON. */
-  const start = (id: string, prompt: string, { schema, light, what, ...how }: { what: Feature; session?: string; from?: string; keep?: boolean; schema?: string; /** Sorting and finding: with the small model, unless the user wants their own. */ light?: boolean; /** Pictures that go with a reply's prompt as images (DingTalk); the session gets no tool for them. */ pictures?: string[] }) => {
+  const start = (id: string, prompt: string, { schema, light, what, spare, ...how }: { what: Feature; /** The second AI may write it while the first one's allowance is used up (ai-spare.ts). */ spare?: boolean; session?: string; from?: string; keep?: boolean; schema?: string; /** Sorting and finding: with the small model, unless the user wants their own. */ light?: boolean; /** Pictures that go with a reply's prompt as images (DingTalk); the session gets no tool for them. */ pictures?: string[] }) => {
     const mine = env(), dir = dirOf(id);
     if (existsSync(dir)) throw Error("There is such a run already");
     // A conversation goes on with whom it was begun.
-    const ai = how.session ? aiOf(dirOf(how.from!)) : pick(mine);
+    const ai = how.session ? aiOf(dirOf(how.from!)) : (spare ? stepsIn(mine) : undefined) ?? pick(mine);
     if (ai === undefined) { // none, or one that is not ready: then say what it lacks
       const why = findAis(mine).find((x) => x.why)?.why;
       throw new NotStarted(why === undefined ? "start" : why === "key" ? "key" : "signin");
@@ -352,7 +353,7 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     if (id === undefined) throw Error("--run-id is missing");
     const what = featureOf(flag("--for"));
     const pictures = each("--picture");
-    if (op === "spawn") return start(id, prompt, { what, keep: args.slice(0, end).includes("--keep"), light: args.slice(0, end).includes("--light"), ...(schema ? { schema } : {}), ...(pictures.length ? { pictures } : {}) });
+    if (op === "spawn") return start(id, prompt, { what, keep: args.slice(0, end).includes("--keep"), light: args.slice(0, end).includes("--light"), spare: args.slice(0, end).includes("--spare"), ...(schema ? { schema } : {}), ...(pictures.length ? { pictures } : {}) });
     const before = look(first);
     if (before.state !== "ended" || !("session" in before)) throw Error("Nothing to go on with");
     return start(id, prompt, { what, session: before.session as string, from: first, ...(pictures.length ? { pictures } : {}) });
