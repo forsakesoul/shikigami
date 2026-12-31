@@ -17,6 +17,7 @@ import { pass, passMessages } from "./pass.ts";
 import { ONCALL, answering } from "../things.ts";
 import type { ChatPlatform, ChatSource, CliRun, Message } from "./types.ts";
 import { shutIn } from "./shut.ts";
+import { wishFor } from "./sides.ts";
 import { splitChat } from "./wechat/accounts.ts";
 
 export type TakeApp = Exclude<ChatApp, "lark">;
@@ -231,7 +232,7 @@ export async function take(d: TakeDeps, what: string, o: { all?: boolean; to?: s
   });
   const first = app === "wechat" ? await d.first?.() ?? "" : "", how = beside(env, { chat, person: peer === undefined ? undefined : app + ":" + peer }, inChinese(T.data));
   const note = [T.yours(title, name, chat, group, all), ...(group && !all && app === "whatsapp" ? [T.repliesOnly] : []), ...(open.length > 0 ? [T.open(open)] : []), ...(busy.length > 0 ? [T.busy(busy)] : []), ...(open.length + busy.length === 0 ? [T.none] : []),
-    T.read(readCommand(app, chat, first)), T.write(sendCommand(app, chat, first)), ...(how ? [how] : []), T.rules, T.data, ...(by !== undefined ? [T.report(by)] : []), T.finish(app, chat), ...briefing(d, chat, o.brief, T, how)].join("\n");
+    T.read(readCommand(app, chat, first)), T.write(sendCommand(app, chat, first)), ...[wishFor(app, chat, inChinese(T.data) ? "zh" : "en"), how].filter(Boolean), T.rules, T.data, ...(by !== undefined ? [T.report(by)] : []), T.finish(app, chat), ...briefing(d, chat, o.brief, T, how)].join("\n");
   if (mine) d.say(note);
   else {
     const code = await d.deliver(owner, note);

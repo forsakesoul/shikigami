@@ -42,6 +42,7 @@ import { LastSaid, type Wanted } from "../last-said.ts";
 import { endings, missedOne, stepsOf } from "../trace.ts";
 import { carry, claim, forget as endGiving, givingOf, givings, note as noteGiving, openFor, type Giving, type Opening } from "../give.ts";
 import { moveHost, moveMatter } from "../move.ts";
+import { bothIn, isSides, pickOf, question, settle, type Both } from "../sides.ts";
 import { chatView } from "../../things.ts";
 import { taskSession } from "../../sessions/task.ts";
 import { liveAddresses } from "../../wake-cli.ts";
@@ -692,13 +693,13 @@ export class AppSession {
         this.done();
       });
     }
-    const g: Giving = { kind, app: d.app, chat, id: w.id, to, from: had, state: "opening", at: this.deps.now() };
+    const g: Giving = { kind, app: d.app, chat, id: w.id, to, from: had, state: "opening", at: this.deps.now(), ...(kind === "host" && d === this.desk && !person && !member?.party ? { group: name } : {}) };
     // Somebody from private life, whose chat a session of work would read.
     const who = person ? this.whoIn(d, chat) : undefined;
     if (had === "" && to !== "new" && w.person === "" && who !== undefined && circleOf(this.desk, who) === "life") return this.wonder(name, "life", async () => { await this.allowed(); await this.give(verb, { ...w, person: "ok" }, to); });
     // It is at work, maybe on an answer there: that one goes out first.
     if (had !== "" && w.person !== "now" && this.live.find((l) => l.id === had)?.busy) { noteGiving(this.desk, { ...g, state: "after" }); this.done(); return { from, later: true }; }
-    const move = async (x: Giving) => (x.kind === "thing" ? matter(x.app, x.id, x.to) : host(x.app, x.chat, x.to));
+    const move = async (x: Giving) => (x.kind === "thing" ? matter(x.app, x.id, x.to) : host(x.app, x.chat, x.to, undefined, x.group));
     if (to !== "new") { try { await move(g); } catch (e) { throw failed(e); } endGiving(this.desk, g); this.done(); return { from }; }
     if (givingOf(this.desk, g)?.state === "opening" && this.deps.now() - givingOf(this.desk, g)!.at < 2 * 60_000) throw new Refused("failed", "It is opening already");
     noteGiving(this.desk, g);
@@ -1098,10 +1099,23 @@ export class AppSession {
   }
   /** Somebody else's session asked the user. What they pick or write goes to that person from their own account. */
   private async decideFor(verb: Verb, id: string, said: string): Promise<undefined> {
+    if (isSides(id)) return this.pickSide(id, verb === "de-pick" ? said : "");
     if (verb === "de-drop") { if (!dropAsking(this.desk, id, this.deps.now())) throw new Refused("gone"); this.done(); return undefined; }
     const at = LETTERS.indexOf(said);
     if (said === "" || (verb === "de-pick" && (said.length !== 1 || at < 0))) throw new Refused("unknown");
     if (!(await answerAsking(this.desk, id, verb === "de-pick" ? { pick: at } : { said }, this.deps.now()))) throw new Refused("gone", "Already answered");
+    this.done();
+    return undefined;
+  }
+  /** Groups that on-call and a session both answer in (sides.ts). */
+  private sides(): (Both & { desk: Desk })[] {
+    return this.desks.filter((d) => d.plan()).flatMap((desk) => bothIn(desk, (owner) => this.live.some((l) => l.keys.includes(owner.toLowerCase())), this.deps.now(), this.stateIn(desk)).map((x) => ({ ...x, desk })));
+  }
+  private async pickSide(id: string, letter: string): Promise<undefined> {
+    const got = letter.length === 1 ? pickOf(id, LETTERS.indexOf(letter)) : undefined, x = got && this.sides().find((x) => x.app === got.app && x.chat === got.chat);
+    if (!got || !x) throw new Refused("gone");
+    if (got.pick === "session") await this.give("mv-host", { do: "mv-host", id: x.chat, app: x.app, tag: "", rule: "", person: "" }, this.addressIn(x.owner));
+    await settle(this.desk, x.desk, x, got.pick, (owner, text) => this.deps.run("ocs", "dm", "--json", "--as", "shikigami", "--", owner, text), this.locale ?? localeOf(this.desk.get("locale")), this.deps.now());
     this.done();
     return undefined;
   }
@@ -2000,7 +2014,7 @@ export class AppSession {
       chats: this.desks.filter(this.shows).flatMap((d) => this.chats(d, tabs)), crew: this.crew(), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), readings: readings(this.desk, this.deps.now()).map((r) => ({ ...r, ...(r.next ? { next: iso(r.next) } : {}), ...(r.last ? { last: iso(r.last) } : {}) })), doubts: doubts(this.desk, this.deps.now()), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), ...(this.withPeople && this.deps.todos ? { todos: this.deps.todos.view() } : {}), ...(this.withPeople && this.deps.memory ? { memory: {} } : {}), douyin: this.deps.accounts?.view(), ...(this.withPeople && this.deps.wecom ? { wecom: this.deps.wecom.view() } : {}), ...(this.withPeople && this.deps.front ? { front: this.fronted() } : {}),
       follow: this.follows(),
       delegates: this.deciders().flatMap((d) => settings(d).map((x) => ({ ...this.decides(d, x), grave: x.grave === true }))),
-      ...this.leave(), ...(this.withPeople ? { handover: handoverView(this.desk, this.deps.now()) } : {}), decide: s.asking.map((x) => ({ ...x, at: iso(x.at) })), waiting: this.waiting(k?.tags.people ?? []),
+      ...this.leave(), ...(this.withPeople ? { handover: handoverView(this.desk, this.deps.now()) } : {}), decide: [...s.asking, ...this.sides().map((x) => question(x, this.sessionName(this.addressIn(x.owner)), this.locale ?? localeOf(this.desk.get("locale"))))].map((x) => ({ ...x, at: iso(x.at) })), waiting: this.waiting(k?.tags.people ?? []),
       suggested: this.deciders().flatMap((d) => wishes(d, this.deps.now()).map((x) => ({ ...this.decides(d, x), from: this.sessionName(x.by) }))),
       ...(this.withPeople && this.notices ? { notify: this.notices.view() } : {}),
       ...(this.withPeople ? { pulse: this.pulse() } : {}),
