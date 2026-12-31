@@ -183,6 +183,8 @@ latest messages are yours.
 
 ### Fewer and shorter wakes
 
+- A direct chat joined this way is not collected: every message of the other person wakes the session at once, whichever flags
+  were given.
 - In an `--all` group, what people say to each other is collected for three minutes and arrives as one wake, or together
   with the next message that cannot wait. It is kept in the state file, so a restart loses nothing, and it goes to
   whichever session follows the group by then.

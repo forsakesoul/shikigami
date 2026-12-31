@@ -428,6 +428,8 @@ const LOOK_MS = 90_000, SENT_MS = 10 * 60_000, WAITING_KEEP = 50;
 
 /** How a wake went: `ocs dm`'s exit code, null = it never started, "deferred" = it comes when the busy session's turn ends. */
 export type Delivered = number | null | "timeout" | "deferred";
+/** For the log: a wake that waits for the end of a turn, or for a session to come back, has woken nobody yet. */
+export const wokeOrQueued = (state: WakeState, code: Delivered, owner: string): string => (code === "deferred" ? "queued until its turn ends: " : state.parked[owner] !== undefined ? "parked, no live session: " : "woke ") + owner;
 
 export interface ParkedWakes { since: number; last: number; count: number }
 
@@ -909,7 +911,7 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
   }
   if (!retry) {
     report.delivered++;
-    deps.log("woke " + watch.owner + " for " + id + " (dm exit " + String(code) + ")");
+    deps.log(wokeOrQueued(readState(env, platform), code, watch.owner) + " for " + id + " (dm exit " + String(code) + ")");
     return "done";
   }
   report.failed++;
@@ -1421,7 +1423,7 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
     });
     if (retry) report.failed++;
     else if (code !== "timeout") report.delivered++;
-    deps.log((retry ? "reaction wake failed for " : code === "timeout" ? "no answer in time from ocs, not resent, for a reaction on " : "woke " + owner + " for a reaction on ") + item.watch.id + " (dm exit " + String(code) + ")");
+    deps.log((retry ? "reaction wake failed for " : code === "timeout" ? "no answer in time from ocs, not resent, for a reaction on " : wokeOrQueued(readState(env, platform), code, owner) + " for a reaction on ") + item.watch.id + " (dm exit " + String(code) + ")");
   } });
   return report;
 }
