@@ -162,6 +162,27 @@ func (d *Service) Ask(q ...desk.Dilemma) {
 	d.changed()
 }
 
+// unfollow sets a rule back to the default.
+func unfollow(c *desk.Chat, rule string) {
+	c.Origins = maps.Clone(c.Origins)
+	delete(c.Origins, rule)
+	if c.Follow == nil {
+		return
+	}
+	f := *c.Follow
+	switch rule {
+	case "wish":
+		f.Wish = ""
+	case "acks":
+		f.Acks = false
+	case "results":
+		f.Results = 0
+	case "trust":
+		f.Trusted = false
+	}
+	c.Follow = &f
+}
+
 // Loosen has a session set a wish and a higher number in a chat.
 func (d *Service) Loosen(id, who, wish string) {
 	d.mu.Lock()
@@ -171,6 +192,29 @@ func (d *Service) Loosen(id, who, wish string) {
 		c.Origins = map[string]desk.Origin{"wish": o, "limit": o, "mark": {By: "user"}}
 		c.Wish, c.Limit, c.Mark = &wish, &desk.Limit{Most: 30}, "on"
 		d.s.Loosened = []desk.Looser{{Chat: id, Name: c.Name, App: c.App, Rule: "limit", Who: who, From: "10", To: "30", At: o.At}}
+	}
+	d.mu.Unlock()
+	d.changed()
+}
+
+// Allow has some things allowed: a job, reading, a note, and what comes into
+// Claude, with a plugin and a colleague left out. The session of the chat is
+// woken by less than usual.
+func (d *Service) Allow(id, who, job, note, wish string) {
+	d.mu.Lock()
+	d.fill()
+	now := time.Now()
+	d.s.Allowed = []desk.Allowed{
+		{Kind: "mandate", ID: "m1", Who: who, Text: job, At: now.Add(-3 * time.Hour), Until: now.Add(21 * time.Hour), Count: 4, Last: now.Add(-time.Hour)},
+		{Kind: "reads", ID: "r1", Who: who, Until: now.Add(100 * time.Hour), Count: 12},
+		{Kind: "note", ID: "n1", Text: note, At: now},
+		{Kind: "inbound", ID: "claude"},
+	}
+	d.s.Plugins = []desk.Plugin{{Name: "crew", Description: job, Ready: true, Added: now}, {Name: "old-crew", Added: now}}
+	d.s.TrustAll, d.s.Except = true, []desk.Trusted{{ID: "o9", Name: who, App: desk.Lark}}
+	if c := d.chat(id); c != nil {
+		c.Follow = &desk.Following{Wakes: "all", Words: []string{"deploy"}, Bots: "2", Keep: true, Acks: true, Results: 5, Trusted: true, Told: "shikigami lark party read oc_demo", Wish: wish}
+		c.Origins = map[string]desk.Origin{"acks": {By: "session", Who: who, At: now}, "results": {By: "user", At: now}, "trust": {}}
 	}
 	d.mu.Unlock()
 	d.changed()
@@ -205,6 +249,7 @@ func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 	c := d.s
 	c.Crew = d.crew()
 	c.Loosened = slices.Clone(c.Loosened)
+	c.Allowed, c.Plugins, c.Except = slices.Clone(c.Allowed), slices.Clone(c.Plugins), slices.Clone(c.Except)
 	c.Asks, c.Chats, c.Rules = slices.Clone(c.Asks), slices.Clone(c.Chats), slices.Clone(c.Rules)
 	c.Contacts, c.Waiting = slices.Clone(c.Contacts), slices.Clone(c.Waiting)
 	c.Blocked, c.Board = slices.Clone(c.Blocked), slices.Clone(c.Board)
@@ -271,7 +316,7 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 		return "", true
 	case desk.HandOver:
 		return find(d.s.Net.Web.Sessions, a.Person), true
-	case desk.CoverAll, desk.GoLive, desk.Leave, desk.Trust, desk.TrustAll, desk.Free, desk.Learn, desk.Forget, desk.LearnAll, desk.ForgetAll, desk.ForgetThing, desk.GoBack, desk.OpenCopy, desk.AccountOn, desk.AccountRemove:
+	case desk.CoverAll, desk.GoLive, desk.Leave, desk.Trust, desk.TrustAll, desk.Include, desk.DropPlugin, desk.Free, desk.Learn, desk.Forget, desk.LearnAll, desk.ForgetAll, desk.ForgetThing, desk.GoBack, desk.OpenCopy, desk.AccountOn, desk.AccountRemove:
 		return "", true
 	case desk.Unwatch:
 		for _, x := range d.s.Mail.Items {
@@ -487,6 +532,22 @@ func (d *Service) apply(a desk.Action) error {
 			to.Before = c.Voice.Text
 		}
 		c.Voice = &to
+	case desk.Disallow:
+		n := len(d.s.Allowed)
+		d.s.Allowed = slices.DeleteFunc(d.s.Allowed, func(x desk.Allowed) bool { return x.ID == a.ID && x.Kind == a.Tag })
+		if len(d.s.Allowed) == n {
+			return errGone
+		}
+	case desk.DropPlugin:
+		d.s.Plugins = slices.DeleteFunc(d.s.Plugins, func(x desk.Plugin) bool { return x.Name == a.ID })
+	case desk.Include:
+		d.s.Except = slices.DeleteFunc(d.s.Except, func(x desk.Trusted) bool { return x.ID == a.ID })
+	case desk.RulePlain:
+		c := d.chat(a.ID)
+		if c == nil || c.Follow == nil {
+			return errGone
+		}
+		unfollow(c, a.Text)
 	case desk.RuleBack, desk.RuleKeep:
 		c := d.chat(a.ID)
 		if c == nil || c.Origins[a.Text].By != "session" {
@@ -496,7 +557,7 @@ func (d *Service) apply(a desk.Action) error {
 		if a.Do == desk.RuleKeep {
 			c.Origins[a.Text] = desk.Origin{By: "user", At: time.Now()}
 		} else {
-			delete(c.Origins, a.Text)
+			unfollow(c, a.Text)
 			if a.Text == "wish" {
 				c.Wish = new(string)
 			}

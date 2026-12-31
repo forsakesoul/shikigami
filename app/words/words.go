@@ -52,6 +52,7 @@ type Text struct {
 	Notify    Notify
 	Calm      Calm
 	Origin    Origin
+	Allowed   Allowed
 	WxNews    WeChatNews
 	Folder    Folder
 	Away      Away

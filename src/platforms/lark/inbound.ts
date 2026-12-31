@@ -1,6 +1,6 @@
 // Claude Code can hold what other programs send to a session until the user approves it (src/held.ts). Shikigami asks once
 // whether to let such messages in from now on. ocs writes the setting, after a yes of the user and never before (#645).
-import { readFileSync } from "node:fs";
+import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { localeOf, type Locale } from "../../i18n.ts";
@@ -23,6 +23,16 @@ const lang = (desk: Desk): Locale => localeOf(desk.get("locale"));
 /** The setting is there already: then a project of its own holds the messages, and a yes would change nothing. */
 export function letsIn(home = homedir()): boolean {
   try { return (JSON.parse(readFileSync(join(home, ".claude", "settings.json"), "utf8")) as { crossSessionInbound?: unknown }).crossSessionInbound === "accept"; } catch { return false; }
+}
+/** The user takes the yes back in the app: that one setting goes, and the file is copied first. False when it could not be done. */
+export function shutInbound(home = homedir(), at = Date.now()): boolean {
+  const path = join(home, ".claude", "settings.json");
+  try {
+    const { crossSessionInbound: _, ...rest } = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+    copyFileSync(path, path + ".shikigami-backup-" + at);
+    writeFileSync(path, JSON.stringify(rest, null, 2) + "\n"); // in place: it may be a link to where the user keeps such files
+  } catch { return false; }
+  return !letsIn(home);
 }
 /** Asks once for this computer. True while the question waits for an answer. */
 export async function offerInbound(desk: Desk, at = Date.now(), there: () => boolean = letsIn): Promise<boolean> {

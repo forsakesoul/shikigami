@@ -128,6 +128,9 @@ type Chat struct {
 	// Origins is who set what is not the default here, by the rule: wish, limit
 	// or mark. Nil: shikigami is too old to say.
 	Origins map[string]Origin
+	// Follow is how a session follows a group in Lark. Nil: none does,
+	// shikigami is too old to say, and on a phone.
+	Follow *Following
 	// Match is the other name that a search found the chat by, and Query what
 	// was looked for, in lower case.
 	Match, Query string
@@ -251,6 +254,37 @@ type Origin struct {
 	// By is user or session, and empty where nobody noted it.
 	By, Who string
 	At      time.Time
+}
+
+// Following is how a session follows a chat: what wakes it, and what it is told.
+type Following struct {
+	Wakes   string   // all, or mine for what is addressed to the user
+	Words   []string // these wake it too
+	Bots    string   // empty for none, all, or how many
+	Keep    bool     // not only until a week goes by without a message
+	Acks    bool     // "got it" wakes nobody
+	Results int      // for so many minutes mere results are collected
+	Trusted bool
+	Told    string // what it reads with a message
+	Wish    string // what the user wants there; it got that with the chat
+}
+
+// Allowed is something the user allowed that is in force now and is no setting
+// of its own. Kind is mandate, reads, note or inbound. Who are the sessions,
+// Text the scope or the note, and To who may be told of a note, empty for every
+// colleague. At, Until and Last are zero where nobody knows or there is none.
+type Allowed struct {
+	Kind, ID, Who, Text, To string
+	At, Until, Last         time.Time
+	Count                   int
+}
+
+// Plugin is a program of the user's that sessions can hand a job to. It is not
+// Ready when its files are no longer the ones the user agreed to.
+type Plugin struct {
+	Name, Description, When string
+	Ready                   bool
+	Added                   time.Time
 }
 
 // Looser is a rule that a session changed so that more goes out, until the user
@@ -682,6 +716,12 @@ type Snapshot struct {
 	Talk     *Assist
 	TrustAll bool
 	Trusts   []Trusted
+	// Except are the colleagues that TrustAll leaves out.
+	Except []Trusted
+	// Allowed is nil when shikigami is too old to say, and on a phone, and so
+	// is Plugins, which is nil too when the list cannot be read.
+	Allowed  []Allowed
+	Plugins  []Plugin
 	Learning Learning
 
 	// Mail is nil when shikigami is too old to say.
@@ -927,6 +967,15 @@ const (
 	// the user's own. Text is the rule.
 	RuleBack Verb = "ch-back"
 	RuleKeep Verb = "ch-keep"
+	// RulePlain sets trust, acks or results of a chat that a session follows
+	// back to the default. Text is the rule.
+	RulePlain Verb = "ch-plain"
+	// Disallow takes back what is Allowed: its Kind is the Tag.
+	Disallow Verb = "pm-end"
+	// DropPlugin takes a Plugin off the list, by its name in ID.
+	DropPlugin Verb = "pl-drop"
+	// Include ends that a colleague is left out of TrustAll.
+	Include Verb = "unexcept"
 	// LearnVoice learns from one chat how the user writes there. Text is empty
 	// to begin, or again, use, stop, or drop and one of the Examples.
 	LearnVoice Verb = "ch-learn"
