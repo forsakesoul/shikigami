@@ -83,7 +83,7 @@ var ja = Text{
 	Leaves:    leaveJa,
 	Seek:      seekJa,
 	Calendars: calendarsJa,
-	Away:      awayJa, Handover: handoverJa, Decide: decideJa, Waits: waitsJa, Talks: talksJa, Prons: pronJa, Hide: hideJa, Recall: recallJa,
+	Away:      awayJa, Handover: handoverJa, Decide: decideJa, Waits: waitsJa, Talks: talksJa, Prons: pronJa, Hide: hideJa, Fit: fitJa, Recall: recallJa,
 	Heard:   heardJa,
 	Stuck:   stuckJa,
 	Origin:  originJa,

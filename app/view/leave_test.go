@@ -303,5 +303,8 @@ func TestLeaveDirectoryWithoutLark(t *testing.T) {
 	b.click(b.m.T.Leaves.Person)
 	b.tt.Type("没有这个人")
 	b.settleFor(500 * time.Millisecond)
-	b.has(b.m.T.Seek.NoLark)
+	if b.tt.HasText(b.m.T.Seek.NoLark) {
+		t.Error("names an app that is not connected")
+	}
+	b.has("没找到「没有这个人」")
 }

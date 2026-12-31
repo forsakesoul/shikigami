@@ -24,36 +24,41 @@ type Place struct {
 	// Group: a line parts the pages of one from the next.
 	Group int
 
-	// there tells that the page exists, and shows that it has a place in the
-	// sidebar. An app that is not connected has none, and the search finds it.
+	// there tells that the page can be found by search, and shows that it has a
+	// place in the sidebar too. fit.go says which goes with what is connected.
 	there, shows func() bool
 }
 
 func (m *Model) places() []Place {
 	t := m.T
-	always := func() bool { return true }
-	has := func(is func(desk.Snapshot) bool) func() bool { return func() bool { return is(m.snap.Get()) } }
-	mail := has(func(x desk.Snapshot) bool { return x.Mail != nil })
-	dates := has(func(x desk.Snapshot) bool { return x.Dates != nil || x.Absent != nil || x.Follow != nil })
-	talks := has(func(x desk.Snapshot) bool { return x.Talk != nil })
-	todos := has(func(x desk.Snapshot) bool { return x.Todos != nil })
-	tools := has(func(x desk.Snapshot) bool { return x.Tools != nil })
+	// An older shikigami does not have every page.
+	always := func(desk.Snapshot) bool { return true }
+	mail := func(x desk.Snapshot) bool { return x.Mail != nil }
+	dates := func(x desk.Snapshot) bool { return x.Dates != nil || x.Absent != nil || x.Follow != nil }
+	talks := func(x desk.Snapshot) bool { return x.Talk != nil }
+	todos := func(x desk.Snapshot) bool { return x.Todos != nil }
+	tools := func(x desk.Snapshot) bool { return x.Tools != nil }
+	remembers := func(desk.Snapshot) bool { return m.remembers() }
+	place := func(id, label string, icon *ui.SVG, key ui.Key, group int, has func(desk.Snapshot) bool) Place {
+		return Place{id, label, icon, key, group,
+			func() bool { return has(m.snap.Get()) && m.fits(id) }, func() bool { return has(m.snap.Get()) && m.placed(id) }}
+	}
 	all := []Place{
-		{pageHome, t.Home, icons.House, ui.Key1, 0, always, always},
-		{pageAssist, t.Assist.Title, icons.Sparkles, 0, 0, talks, talks},
-		{pageChats, t.Chats, icons.MessagesSquare, ui.Key2, 0, always, always},
-		{pageSessions, t.Sessions2, icons.SquareTerminal, ui.Key3, 0, always, always},
-		{pagePeople, t.People, icons.Users, ui.Key4, 0, always, always},
-		{pageDaily, t.Daily.Title, icons.BookOpen, ui.Key5, 1, always, always},
-		{pageTodos, t.Todos.Title, icons.ClipboardList, ui.Key6, 1, todos, todos},
-		{pageDates, t.Dates.Title, icons.CalendarDays, ui.Key7, 1, dates, dates},
-		{pageMemory, t.Memory.Title, icons.Brain, 0, 1, m.remembers, m.remembers},
-		{pageTools, t.Tools.Title, icons.Blocks, ui.Key8, 1, tools, tools},
-		{pageMail, t.Mail, icons.Mail, ui.Key9, 2, mail, mail},
-		{pageDouyin, t.Douyin.Name, icons.MessageCircle, 0, 2, has(func(x desk.Snapshot) bool { return x.Douyin != nil }), m.showsSite},
-		{pageWeCom, t.WeCom.Name, icons.MessageCircle, 0, 2, has(func(x desk.Snapshot) bool { return x.WeCom != nil }), m.showsRelay},
-		{pageFront, t.Front.Name, icons.MessagesSquare, 0, 2, has(func(x desk.Snapshot) bool { return x.Front != nil }), m.showsFront},
-		{pageSettings, t.Settings, icons.Settings, ui.KeyComma, 3, always, always},
+		place(pageHome, t.Home, icons.House, ui.Key1, 0, always),
+		place(pageAssist, t.Assist.Title, icons.Sparkles, 0, 0, talks),
+		place(pageChats, t.Chats, icons.MessagesSquare, ui.Key2, 0, always),
+		place(pageSessions, t.Sessions2, icons.SquareTerminal, ui.Key3, 0, always),
+		place(pagePeople, t.People, icons.Users, ui.Key4, 0, always),
+		place(pageDaily, t.Daily.Title, icons.BookOpen, ui.Key5, 1, always),
+		place(pageTodos, t.Todos.Title, icons.ClipboardList, ui.Key6, 1, todos),
+		place(pageDates, t.Dates.Title, icons.CalendarDays, ui.Key7, 1, dates),
+		place(pageMemory, t.Memory.Title, icons.Brain, 0, 1, remembers),
+		place(pageTools, t.Tools.Title, icons.Blocks, ui.Key8, 1, tools),
+		place(pageMail, t.Mail, icons.Mail, ui.Key9, 2, mail),
+		place(pageDouyin, t.Douyin.Name, icons.MessageCircle, 0, 2, func(x desk.Snapshot) bool { return x.Douyin != nil }),
+		place(pageWeCom, t.WeCom.Name, icons.MessageCircle, 0, 2, func(x desk.Snapshot) bool { return x.WeCom != nil }),
+		place(pageFront, t.Front.Name, icons.MessagesSquare, 0, 2, func(x desk.Snapshot) bool { return x.Front != nil }),
+		place(pageSettings, t.Settings, icons.Settings, ui.KeyComma, 3, always),
 	}
 	if m.host != nil && m.narrow() {
 		return slices.DeleteFunc(all, func(p Place) bool { return !slices.Contains(farPages, p.ID) })

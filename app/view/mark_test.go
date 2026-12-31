@@ -15,7 +15,7 @@ import (
 // The setting shows what others will see, holds at once, and is taken back below.
 func TestMark(t *testing.T) {
 	b := open(t, demo.Normal, pageSettings)
-	b.tt = ui.NewTester(b.m.Main, 1000, 2400)
+	b.tt = ui.NewTester(b.m.Main, 1000, 3400)
 	b.settle()
 	w := b.m.T.Net
 	b.has(w.MarkTitle, w.MarkOnSub, w.MarkWord+w.MarkOnEg, w.MarkOffSub, w.MarkOffEg)
