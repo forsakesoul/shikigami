@@ -70,6 +70,8 @@ func TestNotesWhileItGoesOn(t *testing.T) {
 	}
 	b.noted(&desk.Notes{State: "local", Doing: "login", Code: "AB12-CD34"})
 	b.has("AB12-CD34", n.Code, n.Stop)
+	b.noted(&desk.Notes{State: "failed", Said: "PermissionError"})
+	b.has(n.Broken, "PermissionError", b.m.T.AI.Again)
 	b.noted(&desk.Notes{State: "old"})
 	b.has(n.Old, n.Update)
 	// Nothing is said while it is not known, or where there is nothing to say.

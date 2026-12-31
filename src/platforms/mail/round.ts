@@ -9,7 +9,8 @@ import type { Locale } from "../../i18n.ts";
 import type { Answer, Asker, Refusal } from "../../confined.ts";
 import { secretive, SECRETS } from "../../secretive.ts";
 import { kept } from "../../kept.ts";
-import type { CliRun } from "../types.ts";
+import { saidBy } from "../../said.ts";
+import type { ChatError, CliRun } from "../types.ts";
 import { accounts, day, inboxSince, isObject, line, mailId, mailJson, mailRefs, mailThread, sentPath, showAll, type Json, type MailAccount } from "./chat.ts";
 
 const DAY = 86_400_000;
@@ -22,7 +23,7 @@ const BEAT_MS = 10_000, GONE_MS = 2 * 60_000, PICKED_UP_MS = 60_000;
 
 export type Kind = "reply" | "due" | "missed";
 /** no_cli: no mail-use. no_account: none set up in it. unread: no mailbox could be read. service: on-call does not run. cut: the round ended halfway. */
-export type Trouble = "no_cli" | "no_account" | "unread" | "service" | "cut" | Exclude<Refusal, "stopped">;
+export type Trouble = /** mail-use failed; `said` has what it said. */ "tool" | "no_cli" | "no_account" | "unread" | "service" | "cut" | Exclude<Refusal, "stopped">;
 export interface Item {
   /** A hash of the mail's place, and of its thread. */
   id: string;
@@ -57,6 +58,7 @@ export interface Round {
   /** The last round. stopped: by the user, before its end. cut: there were more mails than one round takes. */
   last?: { at: number; read: number; withheld: number; more?: true; stopped?: true; unread?: string[] };
   trouble?: Trouble;
+  said?: string;
   seen: Record<string, number>;
   items: Item[];
   /** The rules by which mails were withheld. Findings from older ones are judged once more. */
@@ -78,7 +80,7 @@ export function begin(env: NodeJS.ProcessEnv, agreed: string[], locale: Locale, 
   change(env, now, (s) => {
     s.agreed = [...new Set([...(s.agreed ?? []), ...agreed])];
     s.run ??= { id: randomUUID(), at: now, beat: now, step: "wait", done: 0, total: 0, locale };
-    s.trouble = undefined;
+    s.trouble = s.said = undefined;
   });
 }
 /** What was found so far stays. The service notices that its run is gone. */
@@ -89,7 +91,9 @@ export function stop(env: NodeJS.ProcessEnv, now: number): void {
 export function dismiss(env: NodeJS.ProcessEnv, id: string, now: number): boolean {
   return change(env, now, (s) => { const n = s.items.length; s.items = s.items.filter((x) => x.id !== id); return s.items.length < n; });
 }
-export function trouble(env: NodeJS.ProcessEnv, why: Trouble | undefined, now: number): void { change(env, now, (s) => { s.trouble = why; }); }
+export function trouble(env: NodeJS.ProcessEnv, why: Trouble | undefined, now: number, said?: string): void { change(env, now, (s) => { s.trouble = why; s.said = said; }); }
+/** Why no mailbox could be read: a sign-in that ended is for the user, anything else is a fault of mail-use, or of the way to the server. */
+export const unreadBy = (e: ChatError): { why: Trouble; said?: string } => (e.exit === 127 ? { why: "no_cli" } : e.auth ? { why: "unread" } : { why: "tool", said: saidBy(e.message) });
 
 // ---- reading
 
@@ -251,23 +255,25 @@ async function go(d: Deps, run: { agreed: string[]; locale: Locale }, mine: (fn:
   const mail = d.mail(), now = d.now(), since = now - DAYS * DAY;
   if (mail === null) return "no_cli";
   const all = await accounts(mail);
-  if (!all.ok) return all.error.exit === 127 ? "no_cli" : "unread";
+  const stuck = (e: ChatError): Trouble => { const { why, said } = unreadBy(e); mine((s) => { s.said = said; }); return why; };
+  if (!all.ok) return stuck(all.error);
   const boxes = all.value.filter((a) => run.agreed.includes(a.id)), own = new Set(all.value.map((a) => a.email));
   if (boxes.length === 0) return "no_account";
   if (!mine((s) => { if (s.rules !== RULES) { for (const x of s.items) if (x.withheld) delete s.seen[x.id]; s.rules = RULES; } })) return;
   const voice = voiceOf(d.env);
   const seen = look(d.env, now).seen, letters: Letter[] = [], unread: string[] = [], replied = new Map<string, number>();
+  let bad: ChatError | undefined;
   for (const account of boxes) {
     if (signal.aborted) return;
     const r = await inboxSince(mail, account.id, since);
-    if (!r.ok) { unread.push(account.email); continue; }
+    if (!r.ok) { unread.push(account.email); if (!bad?.auth) bad = r.error; continue; }
     for (const row of r.value.rows) {
       const at = Date.parse(text(row.date).replace(" ", "T")), address = addressOf(row.from), key = hash(text(row.gid) + "\n" + text(row.message_id));
       if (seen[key] === undefined && !own.has(address) && !(at < since)) letters.push({ row, key, account, at: Number.isNaN(at) ? now : at, address });
     }
     for (const [id, when] of await answered(mail, account.id, since)) replied.set(id, when);
   }
-  if (unread.length === boxes.length) return "unread";
+  if (bad && unread.length === boxes.length) return stuck(bad);
   letters.sort((a, b) => b.at - a.at);
   const more = letters.length > MOST, list = letters.slice(0, MOST);
   let withheld = 0, done = 0;

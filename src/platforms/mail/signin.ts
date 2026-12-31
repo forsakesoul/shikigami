@@ -8,7 +8,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Locale } from "../../i18n.ts";
 import { programPath } from "../../program-path.ts";
-import { byUse } from "../../recommended.ts";
+import { byUse, type Fault } from "../../recommended.ts";
+import { saidBy } from "../../said.ts";
 import { toolDeps } from "../../tools.ts";
 import { findNotes } from "../../notes-dir.ts";
 import type { Step } from "../step.ts";
@@ -20,10 +21,10 @@ type Kind = "code" | "app_password" | "password";
 interface Plan { email: string; kind: Kind; provider: string; like?: string; unconfirmed: boolean; url: string; imap?: string; smtp?: string }
 export interface Found { email: string; from: "mail" | "profile" }
 export interface MailSignInDeps {
-  /** Runs mail-use and reads its JSON; null when there is none or it said nothing. */
+  /** Runs mail-use and reads its JSON; null only when there is no mail-use. Without an answer the error is no_answer. */
   mail(args: string[], input?: string): Promise<Json | null>;
   /** Installs mail-use, or a newer one. */
-  bring(): Promise<boolean>;
+  bring(): Promise<Fault | undefined>;
   /** The addresses in the user's personal details, those two fields and nothing else. */
   profile(): Promise<string[]>;
   /** Keeps a note with memory-use, or takes it away again; false where that is not set up. Never the code. */
@@ -36,16 +37,17 @@ export interface MailSignInDeps {
   vault(): boolean;
 }
 
-/** Its output only: what it was given on stdin is in no error. */
-function run(bin: string, args: string[], env: NodeJS.ProcessEnv, input = "", ms = 120_000): Promise<string> {
+/** err is what it printed there or how it ended. That may repeat what it was given on stdin. */
+function run(bin: string, args: string[], env: NodeJS.ProcessEnv, input = "", ms = 120_000): Promise<{ out: string; err: string }> {
   return new Promise((done) => {
-    const p = spawn(bin, args, { env, stdio: ["pipe", "pipe", "ignore"] });
-    let out = "";
-    const timer = setTimeout(() => p.kill("SIGTERM"), ms);
+    const p = spawn(bin, args, { env, stdio: ["pipe", "pipe", "pipe"] });
+    let out = "", err = "", late = false;
+    const timer = setTimeout(() => { late = true; p.kill("SIGTERM"); }, ms);
     p.stdout.on("data", (b: Buffer) => { if (out.length < 1_000_000) out += b.toString("utf8"); });
+    p.stderr.on("data", (b: Buffer) => { err = (err + b.toString("utf8")).slice(-4_000); });
     p.stdin.on("error", () => { /* it ended before it read */ });
-    p.on("error", () => { clearTimeout(timer); done(""); });
-    p.on("close", () => { clearTimeout(timer); done(out); });
+    p.on("error", (e) => { clearTimeout(timer); done({ out: "", err: e.message }); });
+    p.on("close", (code, signal) => { clearTimeout(timer); done({ out, err: late ? "no answer within " + ms / 1000 + " s" : err.trim() || "exit " + (code ?? signal) }); });
     p.stdin.end(input);
   });
 }
@@ -53,18 +55,18 @@ const json = (s: string): Json | null => { try { const v: unknown = JSON.parse(s
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
 
 export const mailSignInDeps = (env: NodeJS.ProcessEnv): MailSignInDeps => ({
-  mail: async (args, input) => { const bin = mailCliPath(env); return bin === null ? null : json(await run(bin, [...args, "--json"], env, input)); },
-  bring: async () => (await byUse("mail-use", env, toolDeps(env), mailCliPath(env) === null ? "install" : "upgrade")) === undefined,
+  mail: async (args, input) => { const bin = mailCliPath(env); if (bin === null) return null; const r = await run(bin, [...args, "--json"], env, input); return json(r.out) ?? { success: false, error_code: "no_answer", error: saidBy(r.err, input ?? "") }; },
+  bring: () => byUse("mail-use", env, toolDeps(env), mailCliPath(env) === null ? "install" : "upgrade"),
   async profile() {
     const at = [".agents", ".claude"].map((d) => join(env.HOME || homedir(), d, "skills", "profile-use", "scripts", "profile_use.py")).find((p) => existsSync(p));
-    const got = at === undefined ? null : json(await run("/usr/bin/python3", [at, "values", "contact.email", "contact.work_email"], env, "", 20_000));
+    const got = at === undefined ? null : json((await run("/usr/bin/python3", [at, "values", "contact.email", "contact.work_email"], env, "", 20_000)).out);
     return got === null ? [] : [text(got["contact.email"]), text(got["contact.work_email"])];
   },
   async note(address, what) {
     const bin = programPath(env, "memory-use");
     if (bin === null || findNotes(env) === null) return false;
     const key = ["--key", "shikigami-mailbox-" + address.toLowerCase()], quiet = { ...env, MEMORY_USE_NO_UPDATE_CHECK: "1" };
-    return json(await run(bin, what === null ? ["forget", ...key] : ["note", "--title", what.title, "--body", what.body, "--source", "Shikigami", ...key], quiet, "", 20_000))?.committed === true;
+    return json((await run(bin, what === null ? ["forget", ...key] : ["note", "--title", what.title, "--body", what.body, "--source", "Shikigami", ...key], quiet, "", 20_000)).out)?.committed === true;
   },
   walk: () => walker(env),
   open: (url) => { spawn("/usr/bin/open", [url], { stdio: "ignore" }).on("error", () => {}); },
@@ -76,6 +78,14 @@ const ADDRESS = /^[^@\s"\\]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)+$/i, HOST = /^[a-z0-9
 const LOCALES: Locale[] = ["zh", "en", "ja", "es"];
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 
+/** What mail-use said was wrong. A mail-use that is there and fails is not one that is missing: installing it again does not help. */
+const broke = (r: Json, l: Locale, secret = ""): string => {
+  const w = mailWords[l], why = saidBy(text(r.error) || text(r.error_code), secret);
+  return w.broke(why) + (/\b(?:EACCES|EPERM|EROFS)\b|permission denied/i.test(why) ? "\n" + w.noWrite : "");
+};
+/** One from before it could be asked. */
+const tooOld = (r: Json): boolean => r.success === true || /unknown (?:command|option)/i.test(text(r.error));
+
 const nameOf = (p: Plan, l: Locale): string => providerName(p.provider, l) || p.email.slice(p.email.indexOf("@") + 1);
 
 export class MailSignIn {
@@ -83,6 +93,8 @@ export class MailSignIn {
   private store: "" | "bitwarden" = "";
   /** What was entered before mail-use had to be installed. */
   private email = "";
+  /** There is a mail-use, from before it could do this. */
+  private old = false;
   /** What goes on, or came of it. A newer one takes its place, and what an older one finds is let go of. */
   private work?: { says: (l: Locale) => string; out?: (l: Locale) => Step };
   /** Codes that were refused, hashed, while the window is open: a provider locks an account that tries the same again and again. */
@@ -103,10 +115,11 @@ export class MailSignIn {
         return at.out(l);
       }
       case "bring": return this.go(l, (m) => mailWords[m].bringing, async () => {
-        if (!(await this.d.bring())) return (m) => ({ ...this.lacking(m), wrong: mailWords[m].notBrought });
+        const fault = await this.d.bring();
+        if (fault) return (m) => ({ ...this.lacking(m), wrong: fault === "download" ? mailWords[m].notBrought : mailWords[m].notInstalled });
         return this.email === "" ? (m) => this.address(m) : this.look(this.email);
       });
-      case "see": return this.go(l, (m) => mailWords[m].seeing, async () => { const all = await this.found(); return (m) => this.address(m, all); });
+      case "see": return this.go(l, (m) => mailWords[m].seeing, async () => { const { all, bad } = await this.found(); return (m) => ({ ...this.address(m, all), ...(bad ? { wrong: broke(bad, m) } : {}) }); });
       case "address": {
         const email = key.trim();
         if (!ADDRESS.test(email)) return { ...this.address(l), wrong: w.badAddress };
@@ -148,7 +161,7 @@ export class MailSignIn {
     if (!found) return { done: false, next: "address", text: w.about, ask, also: { label: w.see, next: "see" } };
     return { done: false, next: "address", text: found.length === 0 ? w.none : w.pick, ask, pick: found.map((x) => ({ label: x.email + "\n" + w.from[x.from], next: x.email })) };
   }
-  private lacking(l: Locale): Step { const w = mailWords[l]; return { done: false, next: "bring", text: w.bring, button: w.bringIt }; }
+  private lacking(l: Locale): Step { const w = mailWords[l]; return { done: false, next: "bring", text: this.old ? w.renew : w.bring, button: this.old ? w.renewIt : w.bringIt }; }
   private servers(l: Locale): Step { const w = mailWords[l]; return { done: false, next: "servers", text: w.unknown, ask: [{ label: w.imap }, { label: w.smtp }] }; }
   private code(l: Locale): Step {
     const w = mailWords[l], p = this.plan!, vault = this.store !== "", name = nameOf(p, l), path = pathOf(p.provider), walks = path.length > 0 && this.d.walk() !== null;
@@ -158,20 +171,22 @@ export class MailSignIn {
     };
   }
 
-  /** Mailboxes on this Mac that mail-use does not have yet. */
-  private async found(): Promise<Found[]> {
+  /** Mailboxes on this Mac that mail-use does not have yet. bad: mail-use could not look. */
+  private async found(): Promise<{ all: Found[]; bad?: Json }> {
     const [apple, own] = await Promise.all([this.d.mail(["apple-mail", "status"]), this.d.profile().catch(() => [])]);
     const rows = Array.isArray(apple?.accounts) ? apple.accounts.filter(isObject) : [], had = new Set(rows.filter((x) => x.in_mail_use === true).map((x) => text(x.email).toLowerCase()));
     const all = [...rows.filter((x) => x.in_apple_mail === true).map((x): Found => ({ email: text(x.email), from: "mail" })), ...own.map((email): Found => ({ email, from: "profile" }))];
-    return all.filter((x) => { const k = x.email.toLowerCase(); return ADDRESS.test(k) && !had.has(k) && had.add(k); }).slice(0, 12);
+    const bad = apple !== null && apple.success === false && !tooOld(apple) ? { bad: apple } : {};
+    return { ...bad, all: all.filter((x) => { const k = x.email.toLowerCase(); return ADDRESS.test(k) && !had.has(k) && had.add(k); }).slice(0, 12) };
   }
   private async look(email: string): Promise<(l: Locale) => Step> {
     this.email = email;
     const r = await this.d.mail(["account", "plan", email]), kind = text(r?.kind);
-    // None here, or one from before it could be asked.
-    if (r === null || kind === "") return (l) => this.lacking(l);
+    this.old = r !== null && kind === "" && tooOld(r);
+    if (r === null || this.old) return (l) => this.lacking(l);
     if (r.exists === true) return (l) => ({ ...this.address(l), wrong: mailWords[l].had });
     if (r.error_code === "unsupported_provider") return (l) => ({ ...this.address(l), wrong: r.provider === "outlook" ? mailWords[l].microsoft : mailWords[l].web });
+    if (kind === "") return (l) => ({ ...this.address(l), wrong: broke(r, l) });
     const url = text(r.url);
     this.plan = { email, kind: kind === "code" || kind === "app_password" ? kind : "password", provider: text(r.provider), url: url.startsWith("https://") ? url : "", ...(text(r.like) ? { like: text(r.like) } : {}), unconfirmed: r.unconfirmed === true };
     return (l) => (r.success === true ? this.code(l) : this.servers(l));
@@ -185,8 +200,9 @@ export class MailSignIn {
       const m = mailWords[l], noted = await this.d.note(p.email, m.note(p.email, nameOf(p, l), m.field[p.kind])).catch(() => false);
       return (l) => { const w = mailWords[l]; return { done: true, text: [latest ? w.done(p.email, latest) : w.empty(p.email), ...(checked === false ? [w.noSending] : []), ...(noted ? [w.noted] : []), ...(r.stored === "file" && process.platform === "darwin" ? [w.plain] : [])].join("\n") }; };
     }
-    const reason = r?.error_code === "secret_store_failed" ? "store" : text(r?.reason);
-    if (r?.error_code === "auth_failed" && reason !== "blocked_for_now") this.refused.add(digest(secret));
-    return (l) => ({ ...this.code(l), wrong: mailWords[l].why[reason] ?? mailWords[l].why.failed! });
+    if (r === null) { this.old = false; return (l) => this.lacking(l); }
+    const reason = r.error_code === "secret_store_failed" ? "store" : text(r.reason);
+    if (r.error_code === "auth_failed" && reason !== "blocked_for_now") this.refused.add(digest(secret));
+    return (l) => ({ ...this.code(l), wrong: mailWords[l].why[reason] ?? broke(r, l, secret) });
   }
 }

@@ -7,6 +7,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { bodyOf, folder, read, sources, webMemory, type Existing, type Found, type Source } from "./notes-import.ts";
 import { byUse, getGh, type Fault } from "./recommended.ts";
+import { saidBy } from "./said.ts";
 import { toolEnv, type Asks } from "./tools.ts";
 import SHIPPED from "./tools-list.json";
 import type { Locale } from "./i18n.ts";
@@ -38,7 +39,7 @@ export interface NotesDeps {
 /** How the notes stand, as `memory-use status --json` has it. */
 interface Status { dir: string; mode: "none" | "local" | "synced"; repo: string | null; notes: number; last_sync: string | null; waiting: number; problem: string | null }
 export type Doing = "apple" | "install" | "update" | "start" | "gh" | "login" | "repos" | "create" | "connect" | "sync" | "read" | "import" | "undo";
-type Trouble = { what: Doing | "folder" | "web"; why?: "public" | "secret" | "login" | "offline" | "download" };
+type Trouble = { what: Doing | "folder" | "web"; why?: "public" | "secret" | "login" | "offline" | "download"; /** What the program said, where there is no why. */ said?: string };
 /** An import that was made: its notes have keys that begin with import/<id>/. */
 interface Batch { id: string; count: number }
 
@@ -52,7 +53,7 @@ async function run(bin: string | null, args: string[], env: Env, ms: number, sig
     const read = async (from: ReadableStream<Uint8Array>) => { let all = ""; const d = new TextDecoder(); for await (const part of from as unknown as AsyncIterable<Uint8Array>) { all += d.decode(part, { stream: true }); heard?.(all); } return all; };
     const [out, err, code] = await Promise.all([read(p.stdout), read(p.stderr), p.exited]);
     return { code, out, err };
-  } catch { return { code: null, out: "", err: "" }; }
+  } catch (e) { return { code: null, out: "", err: e instanceof Error ? e.message : "" }; }
 }
 /** The code that gh prints for the page where the user signs in. */
 export const codeIn = (text: string): string | undefined => /\b[A-Z0-9]{4}-[A-Z0-9]{4}\b/.exec(text)?.[0];
@@ -121,6 +122,9 @@ export function repoIn(text: string): string | undefined {
   // An address with a password in it would end up in a file.
   return /^(?:https:\/\/[^\s@]+|ssh:\/\/\S+|git@[\w.-]+:\S+)$/.test(t) ? t : undefined;
 }
+/** One from before it had this command. */
+const unknown = (r: Said): boolean => r.code === 2 && /invalid choice|unrecognized arguments/i.test(r.err);
+const sayOf = (r: Said | null): string => saidBy(r?.err || r?.out || "") || (r === null ? "" : r.code === null ? "no answer" : "exit " + r.code);
 const whyNot = (text: string): Trouble["why"] => (/is public/i.test(text) ? "public" : /possible secrets/i.test(text) ? "secret" : /gh is missing or logged out|authentication failed|could not read username/i.test(text) ? "login" : /could not resolve|timed out|network is/i.test(text) ? "offline" : undefined);
 
 export class Notes {
@@ -128,6 +132,8 @@ export class Notes {
   /** One from before it could start without a repository. */
   private old = false;
   private here = false;
+  /** It is there and gave no answer that can be read, and nothing is known from before: what it said. */
+  private bad: string | undefined;
   private read = 0;
   private looking: Promise<void> | undefined;
   private doing: Doing | undefined;
@@ -149,7 +155,7 @@ export class Notes {
   private async lookNow(): Promise<void> {
     if (!this.deps.fits) return;
     const r = await this.deps.run(["status", "--json"], 30_000);
-    this.here = r !== null; this.old = false;
+    this.here = r !== null; this.old = false; this.bad = undefined;
     if (r === null) { this.status = undefined; return; }
     try {
       const s = JSON.parse(r.out) as Status;
@@ -157,8 +163,8 @@ export class Notes {
       this.status = s;
       this.batches = s.mode === "none" ? [] : batchesOf(await this.notes());
     } catch {
-      // argparse ends with 2 for a command that it does not know. Anything else is a bad moment: what was known stays.
-      if (r.code === 2) { this.old = true; this.status = undefined; }
+      // argparse says so of a command that it does not know. Anything else is a bad moment: what was known stays.
+      if (unknown(r)) { this.old = true; this.status = undefined; } else if (!this.status) this.bad = sayOf(r);
     }
   }
   /** Only here, and how many: for the one reminder that they are nowhere else. */
@@ -167,9 +173,9 @@ export class Notes {
   view(): object | undefined {
     if (!this.deps.fits) return undefined;
     const s = this.status, home = homedir();
-    const state = this.read === 0 ? "looking" : this.old ? "old" : !this.here || !s || s.mode === "none" ? "none" : s.mode;
+    const state = this.read === 0 ? "looking" : this.old ? "old" : this.bad !== undefined ? "failed" : !this.here || !s || s.mode === "none" ? "none" : s.mode;
     return {
-      state, ...(this.doing ? { doing: this.doing } : {}), ...(this.code ? { code: this.code } : {}), ...(this.trouble ? { trouble: this.trouble } : {}), ...(this.repos ? { picking: true, repos: this.repos } : {}),
+      state, ...(this.bad ? { said: this.bad } : {}), ...(this.doing ? { doing: this.doing } : {}), ...(this.code ? { code: this.code } : {}), ...(this.trouble ? { trouble: this.trouble } : {}), ...(this.repos ? { picking: true, repos: this.repos } : {}),
       ...(this.batches.length > 0 ? { batches: this.batches } : {}), ...(this.ended ? { ended: this.ended } : {}), ...(this.from ? { import: this.showImport() } : {}),
       ...(s && s.mode !== "none" ? { dir: s.dir.startsWith(home + "/") ? "~" + s.dir.slice(home.length) : s.dir, count: s.notes, repo: s.repo ?? "", waiting: s.waiting, problem: s.problem ?? "", ...(s.last_sync && !Number.isNaN(Date.parse(s.last_sync)) ? { last: new Date(s.last_sync).toISOString() } : {}) } : {}),
     };
@@ -179,7 +185,7 @@ export class Notes {
 
   async act(verb: string, words: string, l: Locale): Promise<Ended | Asks> {
     const w = WORDS[l], n = this.status?.notes ?? 0;
-    if (verb === "me-look") { if (!this.doing && this.deps.now() - this.read > AGE_MS) void this.look(); return undefined; }
+    if (verb === "me-look") { if (!this.doing && (this.bad !== undefined || this.deps.now() - this.read > AGE_MS)) void this.look(); return undefined; }
     if (verb === "me-calm") { this.trouble = undefined; this.repos = undefined; this.ended = undefined; this.changed(); return undefined; }
     if (verb === "me-stop") { this.stop?.abort(); return undefined; }
     if (verb === "me-open") {
@@ -238,7 +244,7 @@ export class Notes {
         for (const until = this.deps.now() + APPLE_MS; await this.deps.lacks(); await this.deps.wait(STEP_MS)) if (signal.aborted || this.deps.now() > until) return { what: "apple" };
       }
       let had = await this.deps.run(["status", "--json"], 30_000);
-      if (had === null || had.code === 2) {
+      if (had === null || unknown(had)) {
         this.step("install");
         const f = await this.deps.put(had !== null);
         if (f) return { what: "install", ...(f === "download" ? { why: f } : {}) };
@@ -247,7 +253,7 @@ export class Notes {
       had = await this.deps.run(["init", "--local", "--yes"], 120_000);
       // What it ends with also counts other things that are not in order. Whether there are notes now is what matters.
       await this.look();
-      if (!this.status || this.status.mode === "none") return { what: "start" };
+      if (!this.status || this.status.mode === "none") return { what: "start", ...(had?.code !== 0 ? { said: sayOf(had) } : {}) };
       const from = sources(this.env, this.home); // asked at once, so that nobody has to look for it
       if (from.length > 0) this.from = from;
       return undefined;
@@ -318,7 +324,7 @@ export class Notes {
     await this.look();
     if (this.status?.mode === "synced") { this.repos = undefined; return undefined; }
     const why = whyNot(r?.err ?? "");
-    return { what: "connect", ...(why ? { why } : {}) };
+    return { what: "connect", ...(why ? { why } : { said: sayOf(r) }) };
   }
 
   // ---- bringing in what other AIs know ----

@@ -5,8 +5,9 @@ import "time"
 // Notes are those that the user's AI keeps with memory-use.
 type Notes struct {
 	// State is looking, none, local or synced; old when memory-use is too old
-	// to say.
-	State string
+	// to say, and failed when it is there and gave no answer. Said is what it
+	// said then.
+	State, Said string
 	// Doing is what goes on: apple, install, update, start, gh, login, repos,
 	// create, connect or sync. Code is what the user types in on GitHub's page.
 	Doing, Code string
@@ -82,8 +83,8 @@ type NotesEntry struct {
 type NotesConflict struct{ ID, Title, Path, Old, New, Pick string }
 
 // NotesTrouble is what did not work, as in Doing. Why is public, secret, login,
-// offline, download, or empty.
-type NotesTrouble struct{ What, Why string }
+// offline, download, or empty; then Said may have what the program said.
+type NotesTrouble struct{ What, Why, Said string }
 
 type NotesRepo struct {
 	Name  string

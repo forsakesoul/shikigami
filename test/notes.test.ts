@@ -56,6 +56,20 @@ test("one press and a yes: installed, started, and found at once", async () => {
   expect(view().doing).toBeUndefined();
 });
 
+test("a memory-use that fails is not one that has to be set up", async () => {
+  const run = deps.run, broken = { code: 1 as number | null, out: "", err: "Traceback\nPermissionError: [Errno 13] Permission denied: 'state.json'" };
+  deps.run = async () => broken;
+  await act("me-look");
+  expect(view()).toEqual({ state: "failed", said: "PermissionError: [Errno 13] Permission denied: 'state.json'" });
+  broken.code = 2; // its own fault, not a command that it does not know
+  await act("me-look");
+  expect(view().state).toBe("failed");
+  mode = "local"; deps.run = run;
+  await act("me-look");
+  expect(view()).toMatchObject({ state: "local", count: 3 });
+  expect(view().said).toBeUndefined();
+});
+
 test("without git and python3 it says that Apple's window comes, waits for it and goes on", async () => {
   apple = 3;
   const q = await yes("me-start");

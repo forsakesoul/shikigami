@@ -76,7 +76,7 @@ const en = {
   choose: (id: string) => "not filed: pick one. Same problem: shikigami report submit " + id + " --issue <n> (adds a comment). Different problem: --new. Keep --yes if you used it.",
   filed: (url: string) => "Filed: " + url,
   already: (url: string) => "Already filed: " + url,
-  open: (url: string) => "Not filed: gh is missing, signed out or offline. The user can open this page and submit it (a long text is cut):\n" + url,
+  open: (url: string, why: string) => "Not filed: " + (why === "" ? "gh gave no answer" : why === "gone" ? "gh is not installed" : "gh failed (" + why + ")") + ". The user can open this page and submit it (a long text is cut):\n" + url,
   failed: (detail: string) => "gh failed, and the report may or may not have gone out. Check the tracker before trying again: " + detail,
   noIssue: (n: string, detail: string) => "not filed: could not read issue #" + n + ": " + detail,
   waiting: (n: number) => "shikigami: " + n + " report draft(s) from your agents wait for you: shikigami report list",
@@ -107,7 +107,7 @@ const zh: typeof en = {
   choose: (id) => "没有提交，请选一个。同一个问题：shikigami report submit " + id + " --issue <编号>（补一条评论）。不同的问题：加 --new。之前带了 --yes 的继续带上。",
   filed: (url) => "已提交：" + url,
   already: (url) => "之前已经提交过：" + url,
-  open: (url) => "没有提交：gh 没装、没登录或连不上。用户可以打开这个页面自己提交（内容太长会截断）：\n" + url,
+  open: (url, why) => "没有提交：" + (why === "" ? "gh 没有回答" : why === "gone" ? "没装 gh" : "gh 出错了（" + why + "）") + "。用户可以打开这个页面自己提交（内容太长会截断）：\n" + url,
   failed: (detail) => "gh 执行失败，不确定有没有提交出去。重试前先去 issue 列表看一眼：" + detail,
   noIssue: (n, detail) => "没有提交：读不到 issue #" + n + "：" + detail,
   waiting: (n) => "shikigami: 有 " + n + " 份 AI 写的反馈草稿等你看：shikigami report list",
@@ -138,7 +138,7 @@ const ja: typeof en = {
   choose: (id) => "提出していません。どちらかを選んでください。同じ問題なら shikigami report submit " + id + " --issue <番号>（コメントを追加）、別の問題なら --new。--yes を付けていた場合はそのまま付けてください。",
   filed: (url) => "提出しました: " + url,
   already: (url) => "すでに提出済みです: " + url,
-  open: (url) => "提出していません。gh がない、未ログイン、またはオフラインです。ユーザーがこのページを開いて提出できます（長い文章は途中で切れます）:\n" + url,
+  open: (url, why) => "提出していません。" + (why === "" ? "gh から応答がありません" : why === "gone" ? "gh が入っていません" : "gh でエラーが起きました（" + why + "）") + "。ユーザーがこのページを開いて提出できます（長い文章は途中で切れます）:\n" + url,
   failed: (detail) => "gh が失敗しました。提出できたかどうか分かりません。やり直す前に issue 一覧を確認してください: " + detail,
   noIssue: (n, detail) => "提出していません。issue #" + n + " を読めませんでした: " + detail,
   waiting: (n) => "shikigami: エージェントが書いた報告の下書きが " + n + " 件あります: shikigami report list",
@@ -169,7 +169,7 @@ const es: typeof en = {
   choose: (id) => "no enviado: elige una opción. Mismo problema: shikigami report submit " + id + " --issue <n> (añade un comentario). Otro problema: --new. Mantén --yes si lo usaste.",
   filed: (url) => "Enviado: " + url,
   already: (url) => "Ya se había enviado: " + url,
-  open: (url) => "No enviado: gh no está, no tiene sesión o no hay conexión. El usuario puede abrir esta página y enviarlo (un texto largo se corta):\n" + url,
+  open: (url, why) => "No enviado: " + (why === "" ? "gh no respondió" : why === "gone" ? "gh no está instalado" : "gh falló (" + why + ")") + ". El usuario puede abrir esta página y enviarlo (un texto largo se corta):\n" + url,
   failed: (detail) => "gh falló y no se sabe si el informe salió. Mira la lista de issues antes de repetir: " + detail,
   noIssue: (n, detail) => "no enviado: no se pudo leer el issue #" + n + ": " + detail,
   waiting: (n) => "shikigami: tienes " + n + " borrador(es) de informe de tus agentes: shikigami report list",
@@ -298,13 +298,13 @@ export function ghRun(env: Env) {
     return { ok: r.status === 0, out: r.stdout ?? "", detail: (r.stderr || String(r.error ?? "")).trim().slice(0, 500) };
   };
 }
-export type Sent = { url: string; before?: true } | { open: string } | { related: Issue[] } | { failed: string } | { unread: string };
+export type Sent = { url: string; before?: true } | { open: string; /** What gh said; "gone" where there is none. */ why: string } | { related: Issue[] } | { failed: string } | { unread: string };
 /** Opens the issue, or adds to one. Whatever got there before is found by its mark and not sent twice. */
 export function fileDraft(store: Reports, draft: Draft, how: { issue?: string; fresh?: boolean }, env: Env): Sent {
   const gh = ghRun(env), repo = store.repo, listed = gh(["issue", "list", "--repo", repo, "--state", "open", "--limit", "500", "--json", "number,title,url,body"]);
   let issues: Issue[] | null = null;
   if (listed.ok) try { const list = JSON.parse(listed.out) as unknown; issues = Array.isArray(list) ? (list as Issue[]) : null; } catch { /* not a list */ }
-  if (issues === null) return { open: how.issue ? "https://github.com/" + repo + "/issues/" + how.issue : prefillUrl(repo, draft.title, draft.body) };
+  if (issues === null) return { why: /ENOENT/.test(listed.detail) ? "gone" : redact(listed.detail.split("\n")[0]!).text, open: how.issue ? "https://github.com/" + repo + "/issues/" + how.issue : prefillUrl(repo, draft.title, draft.body) };
   const done = (url: string) => { store.change(draft.id, { url }); return url; };
   const mine = issues.find((i) => i.body?.includes(marker(draft.id)));
   if (mine !== undefined) return { url: done(mine.url), before: true };
@@ -475,7 +475,7 @@ export function cmdReport(args: string[], deps: ReportDeps): number {
   // Also with "auto": what goes out by itself was looked through first, and is counted (report-out.ts).
   if (!values.yes) { err(L.consent(draft.id)); return 4; }
   const got = fileDraft(store, draft, { ...(values.issue !== undefined ? { issue: values.issue } : {}), ...(values.new ? { fresh: true } : {}) }, env);
-  if ("open" in got) { log(L.open(got.open)); return 2; }
+  if ("open" in got) { log(L.open(got.open, got.why)); return 2; }
   if ("unread" in got) { err(L.noIssue(values.issue!, got.unread)); return 2; }
   if ("related" in got) { log(L.related); for (const i of got.related) log("  #" + i.number + "  " + i.title + "  " + i.url); err(L.choose(draft.id)); return 4; }
   if ("failed" in got) { err(L.failed(got.failed)); return 3; }
