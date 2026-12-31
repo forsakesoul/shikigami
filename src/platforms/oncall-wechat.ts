@@ -555,7 +555,7 @@ export class WechatDesk extends Desk {
     return out;
   }
   /** What the user typed themselves in the chats they named, for `style`. */
-  style(main: Desk): StyleSource {
+  override style(main: Desk): StyleSource {
     const ours = new Set(this.ours());
     return sideStyle(this, main, { isChat: (id) => WECHAT_CHAT_RE.test(id) && this.holds(id), ours: (m) => ours.has(print(m.content ?? "")), past: async (chat, since) => { const messages = await this.api.past(chat, 500); return { messages, complete: messages.length < 500 || messages.some((m) => (messageTime(m) ?? since) < since) }; } });
   }

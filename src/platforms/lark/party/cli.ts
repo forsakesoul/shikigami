@@ -18,7 +18,7 @@ import { slips, slipText } from "../names.ts";
 import { meetHits, misfits, misfitText } from "../meet.ts";
 import { haltHits, requestHits } from "../request.ts";
 import { checkProfile, needsCheck, recentTexts, sameWords, slopHits } from "./check.ts";
-import { outOfScale } from "../../length.ts";
+import { offScale } from "../../length.ts";
 import { closeSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { LOCALES, type Locale } from "../../../i18n.ts";
 import { reportMessages } from "../../../report.ts";
@@ -444,7 +444,7 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
   if (disturbed.length > 0) refusals.push(leaveText(lang, disturbed));
   const upward = requests.length > 0 && (await to(care.superiors));
   const shown = !care.review && !upward && (await to(care.first));
-  const scale = parsed.flags.has("long") ? null : outOfScale(body, (await recentLookup).others);
+  const scale = parsed.flags.has("long") ? null : offScale(body, (await recentLookup).others, { chat }, env);
   if (scale !== null) refusals.push(L.partyTooLong(scale.chars, scale.usual));
   if (parsed.flags.has("check")) {
     const p = party(readState(env)), m = groupFor(readState(env), chat)!;

@@ -49,7 +49,7 @@ const monday = (ms: number) => { const d = new Date(ms); d.setDate(d.getDate() -
 export function readConversation(messages: readonly LarkMessage[], o: {
   self: string; scene: Kind; author: (m: LarkMessage) => Author; since: number | null; clean: (text: string) => string;
 }) {
-  const samples: Sample[] = [], corrections: Correction[] = [], weeks: Week[] = [];
+  const samples: Sample[] = [], corrections: Correction[] = [], weeks: Week[] = [], turns: string[][] = [];
   const skipped = { agent: 0, ai: 0, opened: 0 };
   const rows = messages.filter(isText).map((m) => ({ m, at: messageTime(m) ?? 0, own: m.sender?.id === o.self, bot: m.sender?.sender_type === "app" }));
   const authors = rows.map((r) => (r.own ? o.author(r.m) : null));
@@ -86,12 +86,13 @@ export function readConversation(messages: readonly LarkMessage[], o: {
       }
     } else {
       const context = contextOf(i);
+      turns.push(turn.map(text));
       if (context.length === 0) skipped.opened += 1;
       else samples.push({ thread, date: day(rows[i]!.at), scene: o.scene, basis: o.since !== null && rows[i]!.at >= o.since ? "recorded" : "filtered", context, reply: turn.map(text) });
     }
     i = end;
   }
-  return { samples, corrections, weeks, skipped };
+  return { samples, corrections, weeks, skipped, turns };
 }
 
 /** Where the samples come from. One for each app: what it leaves out is the same for all of them. Messages have the
@@ -159,6 +160,49 @@ export function larkStyle(run: LarkRun, self: string): StyleSource {
   };
 }
 
+/** What the owner typed in one chat, and what was said before it. known: as for styleCommand. */
+export async function typedIn(source: StyleSource, chat: string, scene: Kind, since: number, env: NodeJS.ProcessEnv, known: ReadonlySet<string>) {
+  const { self } = source, log = readSent(env), plainly = (rows: readonly LarkMessage[]) => unmarked(rows, self);
+  const out = { samples: [] as Sample[], corrections: [] as Correction[], weeks: [] as Week[], turns: [] as string[][], incomplete: [] as string[], skipped: { agent: 0, ai: 0, opened: 0, template: 0 } };
+  const main = await source.read(chat, since);
+  if (!main.complete) out.incomplete.push("a chat was too long to read whole");
+  const threads = source.thread === undefined ? [] : [...new Set(main.messages.map((m) => m.thread_id).filter((t): t is string => typeof t === "string" && t !== ""))];
+  if (threads.length > THREADS) out.incomplete.push("threads");
+  const conversations = [plainly(main.messages)];
+  for (const t of threads.slice(-THREADS)) {
+    const listed = await source.thread!(chat, t);
+    if (listed !== null) conversations.push(plainly(listed)); else out.incomplete.push("a thread could not be read");
+  }
+  const all = conversations.flat();
+  const names = [...new Set(all.map((m) => m.sender?.name ?? "").filter((n) => n.length >= 2))].sort((a, b) => b.length - a.length);
+  const clean = (text: string) => {
+    let t = text.replace(/\s+$/g, "");
+    for (const n of names) t = t.replaceAll(n, "[name]");
+    t = redact(t.replace(/@[\p{L}\p{N}_.-]+/gu, "@[name]")).text;
+    return t.length > TEXT_MAX ? t.slice(0, TEXT_MAX) + " …" : t;
+  };
+  // The same longer text typed again and again is a template, not a way of speaking.
+  const repeats = new Map<string, number>();
+  for (const m of new Map(all.map((m) => [m.message_id, m])).values()) if (m.sender?.id === self && (m.content ?? "").trim().length >= 8) repeats.set(m.content!.trim(), (repeats.get(m.content!.trim()) ?? 0) + 1);
+  const author = (m: LarkMessage): Author => {
+    const id = String(m.message_id);
+    if (m.marked === true || known.has(id) || log.has(id, m.content ?? "", messageTime(m))) return "agent";
+    return readsAsAi(plain(m.content ?? ""), env) ? "ai" : "typed";
+  };
+  const used = new Set<string>();
+  for (const c of conversations) {
+    // A thread's root is in the main stream too: count it once.
+    const own = c.filter((m) => m.sender?.id !== self || !used.has(String(m.message_id)));
+    for (const m of c) used.add(String(m.message_id));
+    const templated = own.filter((m) => m.sender?.id === self && (repeats.get((m.content ?? "").trim()) ?? 0) >= 3);
+    out.skipped.template += templated.length;
+    const r = readConversation(own.filter((m) => !templated.includes(m)).sort((a, b) => (messageTime(a) ?? 0) - (messageTime(b) ?? 0)), { self, scene, author, since: source.recorded === false ? null : log.since, clean });
+    out.samples.push(...r.samples); out.turns.push(...r.turns); out.corrections.push(...r.corrections); out.weeks.push(...r.weeks);
+    for (const k of ["agent", "ai", "opened"] as const) out.skipped[k] += r.skipped[k];
+  }
+  return out;
+}
+
 /** known: own message ids the wake and party state recorded as sent by an agent, before there was a send log. */
 export async function styleCommand(rest: string[], flags: ReadonlyMap<string, string | true>, lang: Locale, env: NodeJS.ProcessEnv, source: StyleSource | undefined, known: ReadonlySet<string>, now = Date.now()): Promise<Record<string, unknown>> {
   const [action, ...named] = rest;
@@ -182,49 +226,17 @@ export async function styleCommand(rest: string[], flags: ReadonlyMap<string, st
     for (const c of direct.slice(0, DIRECT_CHATS)) chats.set(c, "direct");
   }
 
-  const log = readSent(env), plainly = (rows: readonly LarkMessage[]) => unmarked(rows, self);
+  const log = readSent(env);
   const totals = { samples: [] as Sample[], corrections: [] as Correction[], weeks: [] as Week[], skipped: { agent: 0, ai: 0, opened: 0, template: 0 } };
   for (const [chat, scene] of chats) {
-    const main = await source.read(chat, since).catch((error: unknown) => {
+    const one = await typedIn(source, chat, scene, since, env, known).catch((error: unknown) => {
       if (named.includes(chat)) throw error;
       return null; // one direct chat of many
     });
-    if (main === null) { incomplete.push("a direct chat could not be read"); continue; }
-    if (!main.complete) incomplete.push("a chat was too long to read whole");
-    const threads = source.thread === undefined ? [] : [...new Set(main.messages.map((m) => m.thread_id).filter((t): t is string => typeof t === "string" && t !== ""))];
-    if (threads.length > THREADS) incomplete.push("threads");
-    const conversations = [plainly(main.messages)];
-    for (const t of threads.slice(-THREADS)) {
-      const listed = await source.thread!(chat, t);
-      if (listed !== null) conversations.push(plainly(listed)); else incomplete.push("a thread could not be read");
-    }
-    const all = conversations.flat();
-    const names = [...new Set(all.map((m) => m.sender?.name ?? "").filter((n) => n.length >= 2))].sort((a, b) => b.length - a.length);
-    const clean = (text: string) => {
-      let t = text.replace(/\s+$/g, "");
-      for (const n of names) t = t.replaceAll(n, "[name]");
-      t = redact(t.replace(/@[\p{L}\p{N}_.-]+/gu, "@[name]")).text;
-      return t.length > TEXT_MAX ? t.slice(0, TEXT_MAX) + " …" : t;
-    };
-    // The same longer text typed again and again is a template, not a way of speaking.
-    const repeats = new Map<string, number>();
-    for (const m of new Map(all.map((m) => [m.message_id, m])).values()) if (m.sender?.id === self && (m.content ?? "").trim().length >= 8) repeats.set(m.content!.trim(), (repeats.get(m.content!.trim()) ?? 0) + 1);
-    const author = (m: LarkMessage): Author => {
-      const id = String(m.message_id);
-      if (m.marked === true || known.has(id) || log.has(id, m.content ?? "", messageTime(m))) return "agent";
-      return readsAsAi(plain(m.content ?? ""), env) ? "ai" : "typed";
-    };
-    const used = new Set<string>();
-    for (const c of conversations) {
-      // A thread's root is in the main stream too: count it once.
-      const own = c.filter((m) => m.sender?.id !== self || !used.has(String(m.message_id)));
-      for (const m of c) used.add(String(m.message_id));
-      const templated = own.filter((m) => m.sender?.id === self && (repeats.get((m.content ?? "").trim()) ?? 0) >= 3);
-      totals.skipped.template += templated.length;
-      const r = readConversation(own.filter((m) => !templated.includes(m)).sort((a, b) => (messageTime(a) ?? 0) - (messageTime(b) ?? 0)), { self, scene, author, since: source.recorded === false ? null : log.since, clean });
-      totals.samples.push(...r.samples); totals.corrections.push(...r.corrections); totals.weeks.push(...r.weeks);
-      for (const k of ["agent", "ai", "opened"] as const) totals.skipped[k] += r.skipped[k];
-    }
+    if (one === null) { incomplete.push("a direct chat could not be read"); continue; }
+    incomplete.push(...one.incomplete);
+    totals.samples.push(...one.samples); totals.corrections.push(...one.corrections); totals.weeks.push(...one.weeks);
+    for (const k of ["agent", "ai", "opened", "template"] as const) totals.skipped[k] += one.skipped[k];
   }
   const weeks = new Map<string, Week>();
   for (const w of totals.weeks) {

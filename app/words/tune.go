@@ -29,9 +29,45 @@ type Speak struct {
 	Edit, Write, Save, Cancel, Before, Back, Return string
 	This, Wants                                     [2]string // a person, a group
 	Hint, WantsHint                                 string
+	Learn                                           SpeakLearn
+}
+
+// SpeakLearn is learning how the user writes from one chat. Asks says before the
+// press what happens. Found has the days, the messages, the characters in one
+// and how many come in a row.
+type SpeakLearn struct {
+	Item, Again, Asks, Reading, Writing, Stop string
+	Title, Unsent                             string
+	Found                                     func(days, n, usual, turn int) string
+	Now, Then, Was, Examples, ExamplesSub     string
+	Drop                                      func(example string) string
+	Use, No, Leave, Few, Failed, Retry, OK    string
+	FewSub                                    func(days, n int) string
+	From                                      func(date string, n int) string
 }
 
 var speakZh = Speak{
+	Learn: SpeakLearn{
+		Item: "学我在这里怎么说话", Again: "重新学", Asks: "学的时候只读这个聊天最近 30 天的消息，你打的字太少就读到 90 天。读到的内容会交给你选的 AI 总结，什么都不会发出去。",
+		Reading: "在读你在这里打过的消息…", Writing: "在试着按你的写法回几句，要一两分钟…", Stop: "不学了",
+		Title: "像你吗？", Unsent: "都没有发出去",
+		Found: func(days, n, usual, turn int) string {
+			in := "一次发 1 条"
+			if turn > 1 {
+				in = "一次发 1 到 " + strconv.Itoa(turn) + " 条"
+			}
+			return "读了 " + strconv.Itoa(days) + " 天的消息，你自己打了 " + strconv.Itoa(n) + " 条，平时一条 " + strconv.Itoa(usual) + " 个字，" + in + "。看得出是 AI 代发、转发和长段粘贴的没算进去。"
+		},
+		Now: "现在的写法", Then: "学了以后", Was: "你当时回的", Examples: "会存下的例子", ExamplesSub: "只存在这台 Mac，不带到别的聊天。不合适的可以去掉。",
+		Drop: func(e string) string { return "去掉：" + e }, Use: "像，就用这个", No: "再写一次", Leave: "不要了",
+		Few: "你在这里打的字太少，学不出来", FewSub: func(days, n int) string {
+			return strconv.Itoa(days) + " 天里只有 " + strconv.Itoa(n) + " 条是你自己打的，不够学。先按现在的写法来，也可以自己写一份。"
+		},
+		Failed: "这次没学成，什么都没改。", Retry: "再试一次", OK: "知道了",
+		From: func(date string, n int) string {
+			return date + "从你自己打的 " + strconv.Itoa(n) + " 条里学的"
+		},
+	},
 	Item: "在这里怎么说话", Gets: "AI 在这里写消息时，拿到的就是下面这些。",
 	Usual: "你平时的写法", NoUsual: "你还没写过平时怎么说话，AI 按一般的写法来。",
 	Marked: "这里的消息带 AI 标记，所以 AI 不学你的口气。", None: "没有", Long: "太长了，AI 收不全。最多约 200 个字。",
@@ -42,6 +78,27 @@ var speakZh = Speak{
 }
 
 var speakEn = Speak{
+	Learn: SpeakLearn{
+		Item: "Learn how I write here", Again: "Learn again", Asks: "This reads only this chat, the last 30 days, or 90 if you typed little. The AI you chose sums up what was read. Nothing is sent to anybody in the chat.",
+		Reading: "Reading what you typed here…", Writing: "Trying a few answers in your way, a minute or two…", Stop: "Stop",
+		Title: "Sounds like you?", Unsent: "None of this was sent",
+		Found: func(days, n, usual, turn int) string {
+			in := "one at a time"
+			if turn > 1 {
+				in = "one to " + strconv.Itoa(turn) + " at a time"
+			}
+			return "In " + strconv.Itoa(days) + " days you typed " + strconv.Itoa(n) + " messages yourself, usually " + strconv.Itoa(usual) + " characters, " + in + ". What looks sent by an AI, forwarded or pasted was left out."
+		},
+		Now: "Now", Then: "After learning", Was: "What you answered", Examples: "Examples that are kept", ExamplesSub: "Only on this Mac, and for no other chat. Take out what does not fit.",
+		Drop: func(e string) string { return "Take out: " + e }, Use: "That's me, use it", No: "Try again", Leave: "Leave it",
+		Few: "You typed too little here to learn from", FewSub: func(days, n int) string {
+			return "Messages you typed yourself in " + strconv.Itoa(days) + " days: " + strconv.Itoa(n) + ". That is not enough. It stays as it is now, or you write one yourself."
+		},
+		Failed: "That did not work. Nothing was changed.", Retry: "Try again", OK: "OK",
+		From: func(date string, n int) string {
+			return "Learnt on " + date + " from " + strconv.Itoa(n) + " messages you typed"
+		},
+	},
 	Item: "How you write here", Gets: "This is what an AI gets when it writes here.",
 	Usual: "How you usually write", NoUsual: "You have not noted how you usually write. The AI writes plainly.",
 	Marked: "Messages here carry the AI mark, so the AI does not write in your voice.", None: "Nothing", Long: "Too long to reach the AI whole. At most about 600 letters.",
@@ -52,6 +109,27 @@ var speakEn = Speak{
 }
 
 var speakJa = Speak{
+	Learn: SpeakLearn{
+		Item: "ここでの話し方を学ばせる", Again: "学び直す", Asks: "読むのはこのチャットだけで、直近 30 日分です。あなたの発言が少なければ 90 日分まで読みます。読んだ内容は、選んである AI がまとめます。相手には何も送りません。",
+		Reading: "ここであなたが打ったメッセージを読んでいます…", Writing: "あなたの書き方で返信を試しています。1、2 分かかります…", Stop: "やめる",
+		Title: "あなたらしいですか？", Unsent: "どれも送信していません",
+		Found: func(days, n, usual, turn int) string {
+			in := "一度に 1 通"
+			if turn > 1 {
+				in = "一度に 1〜" + strconv.Itoa(turn) + " 通"
+			}
+			return strconv.Itoa(days) + " 日間で、あなたが打ったのは " + strconv.Itoa(n) + " 通。普段は " + strconv.Itoa(usual) + " 文字ほどで、" + in + "です。AI の代筆らしいもの、転送、長い貼り付けは除きました。"
+		},
+		Now: "今の書き方", Then: "学んだあと", Was: "あなたの実際の返信", Examples: "保存する例", ExamplesSub: "この Mac だけに保存し、ほかのチャットでは使いません。合わないものは外せます。",
+		Drop: func(e string) string { return "外す：" + e }, Use: "自分らしい、これを使う", No: "もう一度", Leave: "使わない",
+		Few: "ここでの発言が少なく、学べません", FewSub: func(days, n int) string {
+			return strconv.Itoa(days) + " 日間であなたが打ったのは " + strconv.Itoa(n) + " 通だけで、足りません。今の書き方のままにします。自分で書くこともできます。"
+		},
+		Failed: "うまくいきませんでした。何も変えていません。", Retry: "もう一度試す", OK: "わかりました",
+		From: func(date string, n int) string {
+			return date + "に、あなたが打った " + strconv.Itoa(n) + " 通から学びました"
+		},
+	},
 	Item: "ここでの話し方", Gets: "AI がここで書くときに受け取るのは、次の内容です。",
 	Usual: "普段の書き方", NoUsual: "普段の書き方のメモはまだありません。AI は一般的な書き方をします。",
 	Marked: "ここのメッセージには AI の印が付くため、AI はあなたの口調をまねません。", None: "なし", Long: "長すぎて AI に全部は届きません。約 200 文字までです。",
@@ -62,6 +140,27 @@ var speakJa = Speak{
 }
 
 var speakEs = Speak{
+	Learn: SpeakLearn{
+		Item: "Aprender cómo escribo aquí", Again: "Aprender de nuevo", Asks: "Solo lee este chat, los últimos 30 días, o 90 si escribiste poco. La IA que elegiste resume lo leído. No se envía nada a nadie del chat.",
+		Reading: "Leyendo lo que escribiste aquí…", Writing: "Probando respuestas a tu manera, uno o dos minutos…", Stop: "Parar",
+		Title: "¿Suena a ti?", Unsent: "Nada de esto se envió",
+		Found: func(days, n, usual, turn int) string {
+			in := "de uno en uno"
+			if turn > 1 {
+				in = "de uno a " + strconv.Itoa(turn) + " seguidos"
+			}
+			return "En " + strconv.Itoa(days) + " días escribiste tú " + strconv.Itoa(n) + " mensajes, normalmente de " + strconv.Itoa(usual) + " caracteres, " + in + ". Se dejó fuera lo que parece enviado por una IA, reenviado o pegado."
+		},
+		Now: "Ahora", Then: "Después de aprender", Was: "Lo que respondiste", Examples: "Ejemplos que se guardan", ExamplesSub: "Solo en este Mac y para ningún otro chat. Quita los que no encajen.",
+		Drop: func(e string) string { return "Quitar: " + e }, Use: "Soy yo, usar esto", No: "Otra vez", Leave: "Dejarlo",
+		Few: "Escribiste muy poco aquí para aprender", FewSub: func(days, n int) string {
+			return "Mensajes escritos por ti en " + strconv.Itoa(days) + " días: " + strconv.Itoa(n) + ". No bastan. Sigue como ahora, o escribe una tú."
+		},
+		Failed: "No salió bien. No se cambió nada.", Retry: "Reintentar", OK: "Entendido",
+		From: func(date string, n int) string {
+			return "Aprendido el " + date + " de " + strconv.Itoa(n) + " mensajes tuyos"
+		},
+	},
 	Item: "Cómo escribes aquí", Gets: "Esto es lo que recibe una IA cuando escribe aquí.",
 	Usual: "Cómo escribes normalmente", NoUsual: "Aún no has anotado cómo escribes. La IA escribe de forma neutra.",
 	Marked: "Los mensajes de aquí llevan la marca de IA, así que la IA no imita tu forma de escribir.", None: "Nada", Long: "Demasiado largo para que la IA lo reciba entero. Unas 600 letras como máximo.",

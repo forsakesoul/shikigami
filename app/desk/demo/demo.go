@@ -471,6 +471,30 @@ func (d *Service) apply(a desk.Action) error {
 		}
 		c.Voice = &to
 	case desk.OpenUsual:
+	case desk.LearnVoice:
+		c := d.chat(a.ID)
+		if c == nil {
+			return errGone
+		}
+		drop, dropped := strings.CutPrefix(a.Text, "drop ")
+		switch l := c.Learn; {
+		case a.Text == "stop":
+			c.Learn = nil
+		case a.Text == "" || a.Text == "again":
+			c.Learn = learnt(d.lang)
+		case l == nil:
+			return errGone
+		case dropped:
+			next := *l
+			next.Examples = slices.DeleteFunc(slices.Clone(l.Examples), func(e string) bool { return e == drop })
+			c.Learn = &next
+		case a.Text == "use":
+			to := desk.ChatVoice{Text: strings.Join(append([]string{learntRules[d.lang]}, l.Examples...), "\n"), At: time.Now(), Learnt: l.N}
+			if c.Voice != nil {
+				to.Before = c.Voice.Text
+			}
+			c.Voice, c.Learn = &to, nil
+		}
 	case desk.ChatLimit:
 		c := d.chat(a.ID)
 		if c == nil || c.Limit == nil {

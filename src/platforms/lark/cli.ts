@@ -649,7 +649,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     // Asking others for something, or giving them work, needs a reason first, as in a group (party/cli.ts).
     const requests = as === "user" && !parsed.flags.has("anyway") && (flag("need")?.trim().length ?? 0) < 8 ? requestHits(draft ?? "") : [];
     if (requests.length > 0) { console.error(partyMessages(lang).partyRequest(requests.map((x) => "· " + x).join("\n"))); process.exitCode = 4; return; }
-    const long = as === "user" && !parsed.flags.has("anyway") && mayBeLong(draft ?? "") ? await overLong(draft!, args, at.chat, run, env, lang).catch(() => undefined) : undefined;
+    const long = as === "user" && !parsed.flags.has("anyway") && mayBeLong(draft ?? "", env) ? await overLong(draft!, args, at.chat, run, env, lang).catch(() => undefined) : undefined;
     if (long !== undefined) { console.error("shikigami lark: " + long); process.exitCode = 4; return; }
     if (as === "user") {
       const open = readState(env), person = flagOf(args, "--user-id"), busy = (open.queue?.length ?? 0) > 0 || Object.keys(open.things ?? {}).length > 0;

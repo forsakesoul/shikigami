@@ -938,6 +938,20 @@ test("how the user writes in one chat: set by them, taken back, and nothing lost
   expect(chat("oc_lin")).toMatchObject({ voice: { text: "", before: "更短" }, wish: "" });
 });
 
+test("learning from a chat: for one that is covered and without the mark, and a stop leaves nothing", async () => {
+  const waits = Promise.withResolvers<never>();
+  desk.style = () => ({ self: "ou_me", isChat: () => true, kind: async () => "direct", direct: async () => ({ chats: [], more: false }), read: () => waits.promise });
+  expect(await act("ch-learn", { id: "oc_nobody", app: "lark" })).toMatchObject({ error: "gone" });
+  setMark("chats", ["oc_lin"], true, process.env);
+  expect(await act("ch-learn", { id: "oc_lin", app: "lark" })).toMatchObject({ error: "unknown" });
+  setMark("chats", ["oc_lin"], null, process.env);
+  await act("ch-learn", { id: "oc_lin", app: "lark" });
+  expect(chat("oc_lin")).toMatchObject({ learn: { state: "reading" } });
+  for (const text of ["use", "drop x", "nonsense"]) expect(await act("ch-learn", { id: "oc_lin", app: "lark", text })).toMatchObject({ error: "gone" });
+  await act("ch-learn", { id: "oc_lin", app: "lark", text: "stop" });
+  expect(chat("oc_lin")).not.toHaveProperty("learn");
+});
+
 test("sessions go by their title and say what they do, for the window on this Mac and never for a phone", async () => {
   deps.doing = (id) => (id === "claude-a" ? { id: "a", title: "八月对账", dir: "/work/ledger", text: "差三笔，等补单", from: "summary", at: now - 7_200_000, last: now, stale: true } : undefined);
   (s as any).live = [{ id: "claude-a", name: "ledger-a9", project: "ledger", busy: false, keys: ["claude-a"] }];

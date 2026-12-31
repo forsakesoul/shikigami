@@ -259,6 +259,58 @@ func TestSpeak(t *testing.T) {
 	}
 }
 
+// Learning it from the chat: shown before it is kept, and left without a trace.
+func TestSpeakLearn(t *testing.T) {
+	for _, small := range []bool{false, true} {
+		b := (*bench)(nil)
+		if small {
+			b = phone(t, demo.Normal, pageChats, "zh-Hans", Remote{})
+			b.m.chatTab.Set(1)
+			b.settle()
+		} else {
+			b = open(t, demo.Normal, pageChats)
+		}
+		w := b.m.T.Tune.Speak
+		l := w.Learn
+		b.tune("c7")
+		b.click(w.Item)
+		b.has(l.Asks)
+		b.click(l.Item)
+		got := b.m.chatOf("c7").Learn
+		b.has(l.Title, l.Unsent, l.Now, l.Then, l.Was, got.Tries[0].Now, got.Tries[2].Was, got.Examples[0])
+		b.click(l.Leave)
+		if c := b.m.chatOf("c7"); c.Learn != nil || c.Voice != nil {
+			t.Fatalf("%+v", c)
+		}
+		b.click(l.Item)
+		if small {
+			b.tt.Scroll(ui.Point{X: 195, Y: 500}, 0, 3000)
+			b.settle()
+		}
+		b.click(l.Drop(got.Examples[0]))
+		if b.tt.HasText(got.Examples[0]) {
+			t.Error("the example is still there")
+		}
+		b.click(l.Use)
+		v := b.m.chatOf("c7").Voice
+		if v == nil || strings.Contains(v.Text, got.Examples[0]) || !strings.Contains(v.Text, got.Examples[1]) {
+			t.Fatalf("%+v", v)
+		}
+		b.has(w.This[1], v.Text, l.Again)
+		b.with("c7", func(c *desk.Chat) { c.Learn = &desk.VoiceStudy{State: "writing"} })
+		b.has(l.Writing, l.Stop)
+		b.with("c7", func(c *desk.Chat) { c.Learn = &desk.VoiceStudy{State: "failed"} })
+		b.has(l.Failed, l.Retry)
+		b.with("c7", func(c *desk.Chat) { c.Learn = &desk.VoiceStudy{State: "few", Days: 90, N: 6} })
+		b.has(l.Few, l.FewSub(90, 6))
+		b.click(w.Write)
+		if b.m.chatOf("c7").Learn != nil {
+			t.Error("it still says that there is too little")
+		}
+		b.has(w.Save)
+	}
+}
+
 // An older shikigami does not know of it.
 func TestSpeakUnknown(t *testing.T) {
 	b := open(t, demo.Normal, pageChats)
@@ -296,6 +348,11 @@ func TestSpeakShots(t *testing.T) {
 		shoot(t, dir+"/speak-3-"+name+".png", b.tt.Image())
 		b.click(w.Edit + " " + w.This[1])
 		shoot(t, dir+"/speak-4-"+name+".png", b.tt.Image())
+		b.click(w.Cancel)
+		b.click(w.Learn.Item)
+		shoot(t, dir+"/speak-5-"+name+".png", b.tt.Image())
+		b.click(w.Learn.Use)
+		shoot(t, dir+"/speak-6-"+name+".png", b.tt.Image())
 	}
 	for _, dark := range []bool{false, true} {
 		b := open(t, demo.Normal, pageChats)

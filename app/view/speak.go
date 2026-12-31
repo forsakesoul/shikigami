@@ -2,6 +2,7 @@ package view
 
 import (
 	"strings"
+	"time"
 	"unicode/utf16"
 
 	s "github.com/egoist/mygo/style"
@@ -49,6 +50,7 @@ func (m *Model) speak(c desk.Chat, now func() desk.Chat) {
 	}
 	editing := ui.NewSignal("") // or voice, or wish
 	set := func(do desk.Verb, text string) { m.Do(desk.Action{Do: do, ID: c.ID, App: c.App, Text: text}) }
+	learn := func(what string) func() { return func() { set(desk.LearnVoice, what) } }
 	usual := func() string {
 		if u := m.snap.Get().Usual; u != nil {
 			return *u
@@ -94,6 +96,9 @@ func (m *Model) speak(c desk.Chat, now func() desk.Chat) {
 	type seen struct {
 		editing, own, before, usual, wish string
 		marked, wishes                    bool
+		learning                          string // a stage of it, or empty
+		learnt                            int
+		at                                time.Time
 	}
 	ui.DynamicOn(func() seen {
 		x := now()
@@ -103,7 +108,10 @@ func (m *Model) speak(c desk.Chat, now func() desk.Chat) {
 		}
 		at.own, at.usual, at.wish = ownVoice(x), usual(), wish()
 		if x.Voice != nil {
-			at.before = x.Voice.Before
+			at.before, at.learnt, at.at = x.Voice.Before, x.Voice.Learnt, x.Voice.At
+		}
+		if x.Learn != nil {
+			at.learning = x.Learn.State
 		}
 		return at
 	}, func(x seen) {
@@ -125,6 +133,10 @@ func (m *Model) speak(c desk.Chat, now func() desk.Chat) {
 				})
 				return
 			}
+			if x.learning != "" && !x.marked {
+				m.learning(c, x.learning, now, learn, func() { learn("stop")(); editing.Set("voice") })
+				return
+			}
 			if x.marked {
 				ui.Text(t.Marked).Style(small)
 			} else {
@@ -134,6 +146,9 @@ func (m *Model) speak(c desk.Chat, now func() desk.Chat) {
 					case x.own != "":
 						head(t.This[who], func() { editing.Set("voice") })
 						says(x.own)
+						if x.learnt > 0 {
+							ui.Text(t.Learn.From(m.T.Dates.Day(x.at.Local()), x.learnt)).Style(small)
+						}
 					case x.usual != "":
 						edit := func() { set(desk.OpenUsual, "") }
 						if m.afar() { // it is a file on the Mac
@@ -161,6 +176,11 @@ func (m *Model) speak(c desk.Chat, now func() desk.Chat) {
 				return
 			}
 			ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
+				if x.learnt > 0 {
+					button(t.Learn.Again, nil, plain, learn("")).Disabled(m.locked)
+				} else {
+					button(t.Learn.Item, nil, plain, learn("")).Disabled(m.locked)
+				}
 				if x.own == "" {
 					button(t.Write, nil, plain, func() { editing.Set("voice") }).Disabled(m.locked)
 				}
@@ -171,6 +191,95 @@ func (m *Model) speak(c desk.Chat, now func() desk.Chat) {
 					button(t.Back, nil, bare, func() { set(desk.SetVoice, "") }).Disabled(m.locked)
 				}
 			})
+			ui.Text(t.Learn.Asks).Style(small)
 		})
+	})
+}
+
+// learning is what comes of learning from a chat: how far it is, and then the
+// same questions answered as now, as it would be, and as the user did.
+func (m *Model) learning(c desk.Chat, state string, now func() desk.Chat, learn func(string) func(), write func()) {
+	t := m.T.Tune.Speak
+	l := t.Learn
+	row := func(fn func()) { ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(fn) }
+	got := ui.Untrack(now).Learn
+	switch state {
+	case "reading", "writing":
+		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+			ui.Spinner().Style(s.Width(14), s.Height(14), s.NoShrink(true))
+			ui.Text(map[string]string{"reading": l.Reading, "writing": l.Writing}[state]).Style(s.FontSize(13), s.MinWidth(0))
+		})
+		row(func() { button(l.Stop, nil, plain, learn("stop")) })
+	case "few":
+		ui.Column().Style(card, s.Padding(12, 14), s.Gap(4)).Children(func() {
+			ui.Text(l.Few).Style(strong)
+			ui.Text(l.FewSub(got.Days, got.N)).Style(small)
+		})
+		row(func() {
+			button(t.Write, nil, plain, write).Disabled(m.locked)
+			button(l.OK, nil, bare, learn("stop"))
+		})
+	case "failed":
+		ui.Text(l.Failed).Style(s.FontSize(13))
+		row(func() {
+			button(l.Retry, nil, plain, learn("")).Disabled(m.locked)
+			button(l.OK, nil, bare, learn("stop"))
+		})
+	case "ready":
+		ui.Text(l.Found(got.Days, got.N, got.Usual, got.Turn)).Style(small)
+		cell := func(name, text string, tint s.Color) {
+			ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Padding(8, 11), s.Gap(3), s.Radius(8), s.Background(tint)).Children(func() {
+				ui.Text(name).Style(small)
+				ui.Text(text).Style(s.FontSize(13))
+			})
+		}
+		for _, x := range got.Tries {
+			ui.Column().Style(s.Gap(6)).Children(func() {
+				ui.Text(x.Q).Style(s.FontSize(13), s.FontWeight(s.Medium))
+				if onPhone {
+					ui.Row().Children(func() { cell(l.Now, x.Now, quiet) })
+				}
+				ui.Row().Style(s.Gap(8), s.Align(s.Stretch)).Children(func() {
+					if !onPhone {
+						cell(l.Now, x.Now, quiet)
+					}
+					cell(l.Then, x.Then, accentTint)
+					cell(l.Was, x.Was, quiet)
+				})
+			})
+		}
+		ui.DynamicOn(func() string {
+			if x := now().Learn; x != nil {
+				return strings.Join(x.Examples, "\n")
+			}
+			return ""
+		}, func(all string) {
+			if all == "" {
+				return
+			}
+			ui.Column().Style(s.Gap(6)).Children(func() {
+				ui.Text(l.Examples).Style(strong)
+				ui.Text(l.ExamplesSub).Style(small)
+				for _, e := range strings.Split(all, "\n") {
+					ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Padding(0, 14, 0, 0)).Children(func() { // the scroll bar is there
+						ui.Text(e).Style(s.FontSize(13), s.Grow(1), s.MinWidth(0))
+						iconButton(icons.X, l.Drop(e), learn("drop "+e)).Disabled(m.locked)
+					})
+				}
+			})
+		})
+	}
+}
+
+// decide stays in sight below the answers: whether they sound like the user.
+func (m *Model) decide(c desk.Chat) {
+	l := m.T.Tune.Speak.Learn
+	learn := func(what string) func() {
+		return func() { m.Do(desk.Action{Do: desk.LearnVoice, ID: c.ID, App: c.App, Text: what}) }
+	}
+	ui.Row().Style(s.Gap(8), s.Wrap(true), s.NoShrink(true)).Children(func() {
+		button(l.Use, nil, primary, learn("use")).Disabled(m.locked)
+		button(l.No, nil, plain, learn("again")).Disabled(m.locked)
+		button(l.Leave, nil, bare, learn("stop"))
 	})
 }
