@@ -32,7 +32,7 @@ const seconds = (v: unknown): number => (typeof v === "number" && Number.isFinit
 function why(text: string): Trouble {
   if (/receive_unavailable/.test(text)) return "busy";
   if (/unknown (?:sub)?command|unrecognized|invalid choice|未知(?:的)?(?:子)?命令|no such (?:sub)?command/i.test(text)) return "old";
-  return /not logged in|未登录|wechat-use init|not running|未运行|live account/i.test(text) ? "closed" : "failed";
+  return /WXS-TARGET-OFFLINE|not logged in|未登录|wechat-use init|not running|未运行|live account/i.test(text) ? "closed" : "failed";
 }
 async function ask(run: CliRun, args: string[]): Promise<Record<string, unknown>> {
   const r = await run(args);

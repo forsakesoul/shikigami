@@ -19,6 +19,7 @@ import type { ChatPlatform, ChatSource, CliRun, Message } from "./types.ts";
 import { shutIn } from "./shut.ts";
 import { wishFor } from "./sides.ts";
 import { splitChat } from "./wechat/accounts.ts";
+import { firstAccount } from "./wechat/chat.ts";
 
 export type TakeApp = Exclude<ChatApp, "lark">;
 /** The user is told a day before a quiet chat goes back by itself. */
@@ -27,12 +28,12 @@ const WARN_MS = 24 * 3_600_000, LOOK_EVERY_MS = 20_000, END_MS = 5 * 60_000, OPE
 const quote = (s: string) => (/^[\w./@-]+$/.test(s) ? s : "'" + s.replaceAll("'", "'\\''") + "'");
 const cmd = (app: TakeApp) => "shikigami " + app;
 /** How a session writes to a chat of this app. */
-export function sendCommand(app: TakeApp, chat: string, first = ""): string {
+export function sendCommand(app: TakeApp, chat: string, first = app === "wechat" ? firstAccount() : ""): string {
   if (app === "wechat") { const { account, chat: raw } = splitChat(chat), from = account || first; return "shikigami wechat send -- " + (from ? "--account " + quote(from) + " " : "") + "--recipient " + quote(raw) + " --text '…'"; }
   const flag = app === "dingtalk" ? "--group" : app === "slack" ? "--channel" : "--chat";
   return cmd(app) + " send -- " + flag + " " + quote(chat) + " --text '…'" + (app === "dingtalk" ? " --yes" : "");
 }
-export const readCommand = (app: TakeApp, chat: string, first = "") => READ[app](app === "dingtalk" ? quote(chat) : chat, selfCommand().map(quote).join(" "), app === "wechat" ? splitChat(chat).account || first : "");
+export const readCommand = (app: TakeApp, chat: string, first = app === "wechat" ? firstAccount() : "") => READ[app](app === "dingtalk" ? quote(chat) : chat, selfCommand().map(quote).join(" "), app === "wechat" ? splitChat(chat).account || first : "");
 
 const en = {
   usage: (a: TakeApp) => "usage: " + cmd(a) + " take <chat|name> [--all]\n       " + cmd(a) + " handoff <chat|name> --to <address> [--brief <file>|-] [--all]\n       " + cmd(a) + " give-back <chat|name>\n       " + cmd(a) + " pass <message id> --to <address> [--note <why>]",

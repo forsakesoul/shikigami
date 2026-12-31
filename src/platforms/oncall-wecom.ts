@@ -15,7 +15,9 @@ import type { Accounts } from "./lark/oncall-app.ts";
 import { appropriateLanguage, draftState } from "./lark/oncall-policy.ts";
 import { stopRun, type Desk } from "./lark/oncall.ts";
 import { cliRunner } from "./run.ts";
-import { wechatCliPath } from "./wechat/chat.ts";
+import { as, told, unclear } from "./wechat/accounts.ts";
+import { accountsOf, wechatCliPath } from "./wechat/chat.ts";
+import type { CliRun } from "./types.ts";
 import { TELL_AFTER, Wecom } from "./wecom/desk.ts";
 import { wecomSource, type Source } from "./wecom/source.ts";
 import type { Item, Line, Seen } from "./wecom/state.ts";
@@ -24,8 +26,15 @@ import { wecomTexts } from "./wecom/words.ts";
 const AT_ONCE = 2, AN_HOUR = 30, DRAFT_MS = 3 * 60_000, LOOK_MS = 30_000, DRAFTS_MS = 5_000;
 export const REPLY_MAX = 2_000;
 
+/** With two WeChats it is read in the first, the one that was here before. */
+export const inFirst = (run: CliRun, env: NodeJS.ProcessEnv): CliRun => async (args) => {
+  const r = await run(args);
+  if (r.code === 0 || !unclear(told(r))) return r;
+  const { first } = await accountsOf(run, env);
+  return first ? as(run, first.id)(args) : r;
+};
 /** It is read by wechat-use; null where that is not installed. */
-const source = (env: NodeJS.ProcessEnv): Source | null => { const bin = wechatCliPath(env); return bin === null ? null : wecomSource(cliRunner(bin, env, 60_000)); };
+const source = (env: NodeJS.ProcessEnv): Source | null => { const bin = wechatCliPath(env); return bin === null ? null : wecomSource(inFirst(cliRunner(bin, env, 60_000), env)); };
 export const ownWecom = (env: NodeJS.ProcessEnv = process.env): Wecom => new Wecom(env, () => source(env));
 
 const said = (l: Line) => ({ from: l.mine ? "owner" : l.from, text: l.kind ? "[" + l.kind + "]" : l.text });

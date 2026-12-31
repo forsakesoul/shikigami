@@ -81,7 +81,7 @@ export const helping = (main: Desk) => ({
   /** Brings the app that on-call works with to the front. For WeChat never the user's everyday one. */
   async show(app: string, chat = ""): Promise<boolean> {
     const all = main.others.filter((d): d is WechatDesk => d instanceof WechatDesk && d.app === app);
-    return (await (all.find((d) => chat !== "" && d.holds(chat)) ?? all[0])?.api.open(true)) ?? false;
+    return (await (all.find((d) => chat !== "" && d.holds(chat)) ?? (all.length > 1 ? all.find((d) => d.get("failing")) : undefined) ?? all[0])?.api.open(true)) ?? false;
   },
   /** What Terminal has to run to install it and set it up, or to sign in again. */
   setup(app: string, l: Locale, state?: string): string | undefined {

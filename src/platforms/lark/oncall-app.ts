@@ -387,12 +387,18 @@ export class AppSession {
   }
   /** Connected, and yet it cannot be read for a while: nobody is answered there. A lost sign-in has a state of its own. */
   private sideTrouble(app: string): { state: "trouble"; how: string } | undefined {
-    if (this.standing.find((s) => s.app === app)?.state === "signin") return undefined;
-    for (const d of this.desk.others.filter((x) => x.app === app && x.plan())) {
-      const how = d.get<string | null>("error"), since = d.get<number | null>("failing");
-      if (how && since && this.deps.now() - since >= 2 * 60_000) return { state: "trouble", how: (d.label ? d.label + ": " : "") + how };
-    }
-    return undefined;
+    const desks = this.desk.others.filter((x) => x.app === app && x.plan()), x = this.standing.find((s) => s.app === app), out = x?.state === "signin";
+    // Of two accounts one can be signed out while the other goes on, so that is said by name.
+    const named = desks.filter((d) => d.label);
+    if (out && named.length < 2) return undefined;
+    const why = desks.flatMap((d) => { const how = this.failing(d); return how ? [(d.label ? d.label + ": " : "") + how] : []; });
+    if (why.length === 0 && out && x?.how) why.push(named[0]!.label + ": " + x.how);
+    return why.length > 0 ? { state: "trouble", how: named.length < 2 ? why[0]! : why.join(" · ") } : undefined;
+  }
+  /** Why it could not be read for a while. */
+  private failing(d: Desk): string | undefined {
+    const how = d.get<string | null>("error"), since = d.get<number | null>("failing");
+    return how && since && this.deps.now() - since >= 2 * 60_000 ? how : undefined;
   }
   private apps() {
     const fault = this.fault();
@@ -1363,7 +1369,7 @@ export class AppSession {
   }
   private fit(d: Desk): boolean {
     const fault = this.fault();
-    return !d.trial() && fault !== "stopped" && fault !== "setup" && (d.app === "lark" ? fault !== "lark" : !this.sideTrouble(d.app));
+    return !d.trial() && fault !== "stopped" && fault !== "setup" && (d.app === "lark" ? fault !== "lark" : d.label ? !this.failing(d) : !this.sideTrouble(d.app));
   }
   /** The accounts here, for another Mac of the user. */
   private duty(): object[] {

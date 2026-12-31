@@ -1,7 +1,8 @@
 // Two dedicated WeChats on one Mac (#299), against a stand-in for wechat-use: names and ids are made up.
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { join } from "node:path";
 import { moreWechats, chosen, WechatApi, WechatDesk, wechatTrouble } from "../src/platforms/oncall-wechat.ts";
-import { firstOf, joinChat, signedIn, splitChat, told } from "../src/platforms/wechat/accounts.ts";
+import { firstOf, joinChat, signedIn, splitChat, toName, told } from "../src/platforms/wechat/accounts.ts";
 import { WECHAT_CHAT, WECHAT_CHAT_RE, accountsOf, find, wechatChatSource } from "../src/platforms/wechat/chat.ts";
 import { goes, route, send } from "../src/platforms/wechat/cli.ts";
 import { widen, withApps, type SideDesk } from "../src/platforms/oncall-apps.ts";
@@ -12,6 +13,11 @@ import { Desk } from "../src/platforms/lark/oncall.ts";
 import { registerWatch } from "../src/wake.ts";
 import type { CliRun } from "../src/platforms/types.ts";
 import { LOCALES } from "../src/i18n.ts";
+import { AppSession } from "../src/platforms/lark/oncall-app.ts";
+import { helping } from "../src/platforms/oncall-apps.ts";
+import { inFirst } from "../src/platforms/oncall-wecom.ts";
+import { Unread, wecomSource } from "../src/platforms/wecom/source.ts";
+import { readCommand, sendCommand } from "../src/platforms/take.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -271,3 +277,108 @@ test("several desks of one app stand beside the main one", () => {
   expect(x.main).toBe(main);
   for (const d of [main, x, y]) d.db.close();
 });
+
+/** What wechat-use prints once a second copy is there: `configured` on every row. */
+const marked = (now: string[]) => ({ accounts: both.accounts.map((a) => ({ ...a, configured: now.includes(a.wxid) })) });
+const strict: CliRun = async (args) => { // refuses without a name, whoever is signed in
+  if (args[0] === "accounts" || args[0] === "--account") return answer(args);
+  calls.push([...args]);
+  return fail("WXS-TARGET-AMBIGUOUS", "配置了两个专用微信", { instances: [{ account: A, bundle_id: COPY, pid: 1, logged_in: true }, { bundle_id: COPY + "2", logged_in: false }] });
+};
+
+test("a second WeChat that nobody signed in to yet: the first goes on, by its name", async () => {
+  listed = marked([A]);
+  expect([toName(listed).map((a) => a.id), toName({ accounts: both.accounts.slice(0, 2) }), toName(marked([]))]).toEqual([[A], [], []]);
+  one.db.close(); one = still(new First(new WechatApi("wechat-use", strict, rehearse(() => A), 1, () => false))); one.main = desk; desk.others = [one];
+  expect(await second()).toBeUndefined();
+  expect([one.api.pin, one.label]).toEqual([A, ""]); // nothing to tell apart in the app
+  await one.command("cover 小林"); await one.round(desk);
+  expect(one.get("error")).toBeNull();
+  await one.api.say(LIN, "好的");
+  const got = await wechatChatSource(strict).listChat("user", LIN, new Date(0).toISOString());
+  expect(got.ok).toBeTrue();
+  expect((await quiet(() => send(strict, "send", ["--text", "好的", "--recipient", LIN], "zh"))).got).toMatchObject({ id: "12", chat: LIN });
+  expect(await route(strict, ["x", joinChat(B, LIN)], "en")).toContain("no WeChat account " + B);
+  expect(calls.filter((c) => c[0] !== "accounts").every((c) => c[0] === "--account" && c[1] === A)).toBeTrue();
+}, 20_000);
+
+test("commands that sessions are given name the first account too, as long as there are two", async () => {
+  const both2 = () => [sendCommand("wechat", LIN), readCommand("wechat", LIN), sendCommand("wechat", joinChat(B, LIN))];
+  // The stand-in's desk is where on-call has its own.
+  const at = join(process.env.SHIKIGAMI_HOME!, "oncall", "wechat"); one.db.close();
+  one = still(new First(new WechatApi("wechat-use", run, rehearse(() => A), 1, () => false), at)); one.main = desk; desk.others = [one];
+  listed = { accounts: both.accounts.slice(0, 2) };
+  await one.api.accounts(); one.named([]);
+  expect(both2().slice(0, 2).some((c) => c.includes("--account"))).toBeFalse();
+  one.named(signedIn(both), signedIn(both)[0]);
+  const { firstAccount } = await import("../src/platforms/wechat/chat.ts");
+  expect(firstAccount()).toBe(A);
+  const [w, r, w2] = both2();
+  expect([w, r]).toEqual([expect.stringContaining("--account " + A + " --recipient"), expect.stringContaining("--account " + A + " history")]);
+  expect(w2).toContain("--account " + B);
+  one.named([]);
+  expect(both2()[0]).not.toContain("--account");
+});
+
+test("WeCom is read in the first account, and a closed one is said to be closed", async () => {
+  const wecom: CliRun = async (args) => { const r = await strict(args); return r.code === 0 && args.includes("wecom") ? { code: 0, stdout: JSON.stringify({ v: 1, account: args[1], state: "none" }), stderr: "" } : r; };
+  expect(await wecomSource(inFirst(wecom, process.env)).chats(0)).toEqual({ account: A, chats: null });
+  offline = A;
+  const why = await wecomSource(inFirst((args) => (args[0] === "accounts" ? answer(args) : wecom(args)), process.env)).chats(0).catch((e) => (e as Unread).why);
+  expect(why).toBe("closed");
+  calls = [];
+  const single: CliRun = async (args) => { calls.push([...args]); return { code: 0, stdout: JSON.stringify({ v: 1, account: A, state: "none" }), stderr: "" }; };
+  await wecomSource(inFirst(single, process.env)).chats(0);
+  expect(calls.map((c) => c.slice(0, 2))).toEqual([["wecom", "chats"]]); // one account: the one command as before
+});
+
+test("the app names the account that is out, and the other can still send", async () => {
+  const two = await second();
+  await one.command("cover 小林"); await two.command("cover 小林");
+  const app = new AppSession(desk, { now: () => Date.now(), shows: () => true } as never) as unknown as { standing: object[]; sideTrouble(a: string): unknown; fit(d: Desk): boolean; fault(): string };
+  app.fault = () => "";
+  for (const d of [one, two]) d.trial = () => false;
+  expect(app.sideTrouble("wechat")).toBeUndefined();
+  two.set("error", "微信没打开"); two.set("failing", Date.now() - 3 * 60_000);
+  expect(app.sideTrouble("wechat")).toEqual({ state: "trouble", how: "客服: 微信没打开" });
+  expect([app.fit(one), app.fit(two)]).toEqual([true, false]);
+  // The first is out: that is what the look at WeChat itself says.
+  two.set("error", null); two.set("failing", null);
+  app.standing = [{ app: "wechat", state: "signin", how: "微信没登录" }];
+  expect(app.sideTrouble("wechat")).toEqual({ state: "trouble", how: "工作: 微信没登录" });
+  for (const d of [one, two]) { d.set("error", "微信没打开"); d.set("failing", Date.now() - 3 * 60_000); }
+  expect(app.sideTrouble("wechat")).toEqual({ state: "trouble", how: "工作: 微信没打开 · 客服: 微信没打开" });
+  // With one account the sign-in has its own row, as before.
+  desk.others = [one]; one.label = "";
+  expect(app.sideTrouble("wechat")).toBeUndefined();
+});
+
+test("Open brings the WeChat of that chat to the front, or the one that is out", async () => {
+  const two = await second(), opened: string[] = [];
+  for (const d of [one, two]) (d.api as unknown as { launch: (a: string) => boolean }).launch = (a) => { opened.push(a); return true; };
+  (one.api as unknown as { base: CliRun }).base = async (args) => (args.includes("clone") ? { code: 0, stdout: JSON.stringify({ managed: { app_path: "/Applications/One.app" } }), stderr: "" } : answer(args));
+  const { show } = helping(desk);
+  await show("wechat", LIN); await show("wechat", joinChat(B, LIN)); await show("wechat");
+  two.set("failing", 1); await show("wechat");
+  expect(opened).toEqual(["/Applications/One.app", COPY + "2", "/Applications/One.app", COPY + "2"]);
+});
+
+test("one account: the same commands and the same view, with an older wechat-use and with a new one", async () => {
+  const seen: unknown[] = [];
+  const older: CliRun = async (args) => (args[0] === "accounts" ? { code: 2, stdout: "", stderr: "unknown command" } : answer(args));
+  for (const r of [older, ((args) => answer(args)) as CliRun]) {
+    listed = { accounts: both.accounts.slice(0, 2) }; calls = [];
+    const main = new Desk(undefined, tempDir("two-wechats-one-")), d = still(new First(new WechatApi("wechat-use", r, rehearse(() => A), 1, () => false)));
+    main.set("locale", "zh"); d.main = main; main.others.push(d);
+    await widen(main, { wechat: { more: moreWechats } });
+    await d.command("cover 小林"); await d.round(main); await d.api.say(LIN, "好的");
+    await wechatChatSource(r).listChat("user", LIN, new Date(0).toISOString());
+    await quiet(() => send(r, "send", ["--text", "好的", "--recipient", LIN], "zh"));
+    const v = screen(main.status(), "zh", { icon: () => undefined, pane: () => undefined, names: new Map() }, [{ s: d.status(), app: "wechat" as const, links: { icon: () => undefined, pane: () => undefined, names: new Map(), target: (c: string) => d.plan().targets[c], account: d.acct, called: d.called("zh") } }]);
+    seen.push({ calls: calls.filter((c) => c[0] !== "accounts").map((c) => c.map((x, i) => (/^(?:--request-id|--since)$/.test(c[i - 1] ?? "") ? "*" : x))), text: v.text.split("最近进展")[0]!.replace(/\d+:\d+/g, "*"), says: [d.label, d.ref, d.api.pin, d.called("zh"), main.others.length, sendCommand("wechat", LIN)] });
+    main.db.close(); d.db.close();
+  }
+  expect(seen[1]).toEqual(seen[0]);
+  expect(JSON.stringify(seen)).not.toContain("--account");
+  expect((seen[0] as { says: unknown[] }).says).toEqual(["", "wechat", "", "微信", 1, "shikigami wechat send -- --recipient " + LIN + " --text '…'"]);
+}, 20_000);
