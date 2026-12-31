@@ -123,6 +123,34 @@ func TestNobodyInPrivateLife(t *testing.T) {
 	b.has("新朋0", "新朋1")
 }
 
+// An empty private life offers to put in those the user has talked with, in one
+// step, and nobody else.
+func TestPutIn(t *testing.T) {
+	b := tall(t)
+	w := b.m.T
+	b.alter(func(s *desk.Snapshot) { s.Net = &desk.Net{Readings: s.Net.Readings, Counted: s.Net.Counted} })
+	b.newcomers(5)
+	b.alter(func(s *desk.Snapshot) {
+		n := *s.Net
+		n.People = slices.Clone(n.People)
+		for i := range 3 {
+			n.People[i].Could = true
+		}
+		s.Net = &n
+	})
+	b.click(w.Net.Life)
+	b.click(w.Hide.PutIn(3))
+	in := 0
+	for _, k := range b.m.web().People {
+		if k.In(desk.Life) {
+			in++
+		}
+	}
+	if in != 3 || b.tt.HasExactText(w.Hide.NoLife) {
+		t.Error(in, b.tt.Texts())
+	}
+}
+
 // What is not known of somebody is one line, until it is opened.
 func TestFill(t *testing.T) {
 	b := tall(t)
