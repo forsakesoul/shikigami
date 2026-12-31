@@ -16,6 +16,7 @@ import { localeOf, type Locale } from "../../i18n.ts";
 import { draftState } from "./oncall-policy.ts";
 import { unknownPlace, WHATS, applyAbout, cardLine, cardOf, everybody, fetched, isEmpty, ME, orgText, ownCity, partsIn, setTrait, traitsIn, type Card, type Trait, type What } from "./card.ts";
 import { heardPronouns, onlyOne, pronounOf, pronounPrompt, pronouns, PRONOUNS, setPronoun } from "./pronoun.ts";
+import { takeContacts } from "./contact.ts";
 import { appNamed, appOf, APPS, circleOf, FORGOT, HOME, keyOf, link, type AppName, meeting, nameKey, ownAccounts, personOf, persons, setApart, unlink } from "./people.ts";
 import { AREAS, LONGEST, PARTS, areaName, areasIn, areaOf, clean, corrected, covers, fit, inArea, key, named, phrase, projectKey, rejects, samePlace, sameText, single, surely, undoes, type Duty, type Part } from "./duty.ts";
 import { awayAt, leaves, namedAway, untilText, type Leave } from "./away.ts";
@@ -66,7 +67,7 @@ export type Fact = {
   doubt?: boolean;
 };
 /** to: read only what is older. parts: how often this stretch was cut because it did not fit into one reading. */
-type Job = { chat: string; name: string; since: number; to?: number; parts?: number };
+type Job = { chat: string; name: string; /** With one person. */ direct?: true; since: number; to?: number; parts?: number };
 /** The way back through the last year, a month at a time, the newest first. */
 type Past = { from: number; /** everything after this has been looked at or is in the queue */ to: number; queue: Job[]; day: string; used: number; wait?: number; /** the user wants it */ year?: boolean };
 export type Learning = {
@@ -228,7 +229,7 @@ export function stop(desk: Desk): void {
 export function forget(desk: Desk): void {
   stop(desk);
   stopGroupStudy(desk); forgetLines(desk.db);
-  desk.db.run("delete from local where k glob 'talk-wechat~*' or k glob 'fact:*' or k glob 'learned:*' or k glob 'trait:*' or k glob 'person:*' or k glob 'apart:*' or k glob 'pron:*' or k glob 'met:*' or k glob 'heard:*' or k glob 'sweep:*' or k in ('circles','unlinked','left','heirless','heard-no','talk'," + APPS.map((a) => "'talk-" + a + "',").join("") + "'know','projects','tidy','book','cards','past','friends','sweep','doubts-no') or k glob 'groups-*'");
+  desk.db.run("delete from local where k glob 'talk-wechat~*' or k glob 'fact:*' or k glob 'learned:*' or k glob 'trait:*' or k glob 'person:*' or k glob 'apart:*' or k glob 'pron:*' or k glob 'contact:*' or k glob 'met:*' or k glob 'heard:*' or k glob 'sweep:*' or k in ('circles','unlinked','left','heirless','heard-no','talk'," + APPS.map((a) => "'talk-" + a + "',").join("") + "'know','projects','tidy','book','cards','past','friends','sweep','doubts-no') or k glob 'groups-*'");
   desk.set(FORGOT, Date.now());
   forgetFaces(desk);
 }
@@ -272,7 +273,7 @@ function duty(desk: Desk, d: Partial<Duty>): Duty {
 
 export interface Reader {
   /** Chats where the user wrote since then, the busiest first. */
-  chats(since: number, to?: number): Promise<{ chat: string; name: string }[]>;
+  chats(since: number, to?: number): Promise<{ chat: string; name: string; direct?: true }[]>;
   /** Newest first, at most MESSAGES. */
   read(chat: string, since: number, to?: number): Promise<LarkMessage[]>;
   /** Did an agent send this under the user's name? */
@@ -285,12 +286,12 @@ export function larkReader(desk: Desk, env: NodeJS.ProcessEnv = process.env): Re
   let log = readSent(env), at = Date.now();
   return {
     async chats(since, to) {
-      const found = new Map<string, { chat: string; name: string; n: number }>();
+      const found = new Map<string, { chat: string; name: string; direct?: true; n: number }>();
       for (let page = 0, token = ""; page < 40; page++) {
         const r = await desk.api.get("im", "+messages-search", "--sender", desk.plan().owner, "--start", iso(since), ...(to ? ["--end", iso(to)] : []), "--page-size", "50", "--no-reactions", ...(token ? ["--page-token", token] : []));
-        for (const m of (r.messages ?? []) as (LarkMessage & { chat_name?: string })[]) {
+        for (const m of (r.messages ?? []) as (LarkMessage & { chat_name?: string; chat_type?: string })[]) {
           if (typeof m.chat_id !== "string" || !/^oc_\w+$/.test(m.chat_id) || m.chat_id === desk.get("self")) continue;
-          const c = found.get(m.chat_id) ?? { chat: m.chat_id, name: m.chat_name ?? "", n: 0 };
+          const c = found.get(m.chat_id) ?? { chat: m.chat_id, name: m.chat_name ?? "", ...(m.chat_type === "p2p" ? { direct: true as const } : {}), n: 0 };
           c.n++;
           found.set(m.chat_id, c);
         }
@@ -651,6 +652,8 @@ async function one(desk: Desk, reader: Reader, job: Job, rest: Learning, now: nu
     shown.push({ n: lines.length, at: new Date(at).toISOString().slice(0, 10), who: names.get(id), ...(agent ? { agent: true } : {}), ...(edited ? { edited: true } : {}), text });
   }
   meeting(desk, Object.values(people), job.chat, messageTime(rows[0]!) ?? now);
+  // In a chat of another app they are found where its people are counted.
+  if (!beside) takeContacts(desk, "lark", messages, me ?? ME, { name: job.name, direct: job.direct === true });
   // Somebody who names their own account elsewhere: no guess, so it needs no question.
   for (const { row } of picked) if (row.sender!.id !== me && /^ou_\w+$/.test(row.sender!.id!)) for (const x of ownAccounts(row.content!))
     link(desk, { app: "lark", key: row.sender!.id!, name: row.sender!.name || row.sender!.id! }, x, "own", now);

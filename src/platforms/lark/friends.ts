@@ -11,6 +11,7 @@ import { key } from "./duty.ts";
 import type { LarkMessage } from "./chat.ts";
 import type { Desk } from "./oncall.ts";
 import { draftState } from "./oncall-policy.ts";
+import { takeContacts } from "./contact.ts";
 import { apart, appOf, circleOf, HOME, metIn, setApart, type ApartWhat, type AppName } from "./people.ts";
 import { heardPronouns } from "./pronoun.ts";
 import { family, fromRemark, hintsOf, kindOf, near, PARTED, RELATION, relationIn, vaguer, type Relation } from "./relation.ts";
@@ -184,6 +185,7 @@ export async function befriended(desk: Desk, reader: FriendReader, now = Date.no
   cut ??= f.cut;
   // Switched off while the chat was being read, or another app was faster.
   if (!friend(desk, f.key) || of(desk).run) return;
+  takeContacts(desk, app, messages, reader.owner, { name: f.name, direct: true, who: f.key });
   const from = f.read ?? (first ? (all?.wide ? 0 : now - 2 * FIRST) : now - FIRST), rows = messages.filter((m) => (!f.auto || cut === undefined || (messageTime(m) ?? 0) < cut) && !m.deleted && m.msg_type === "text" && m.content?.trim() && m.sender?.id && (messageTime(m) ?? 0) > from);
   if (f.auto) change({ days: [...new Set([...(f.days ?? []), ...messages.flatMap((m) => (typedBy(reader, m, cut) ? [dayText(messageTime(m)!)] : []))])].sort().slice(-90) });
   if (cut !== undefined) change({ cut });
