@@ -250,6 +250,28 @@ func TestTry(t *testing.T) {
 	}
 }
 
+// The Mac leads to the iPhone's app only while there is a public link.
+func TestGetTheApp(t *testing.T) {
+	defer func(was string) { words.TestFlight = was }(words.TestFlight)
+	for _, link := range []string{"", "https://testflight.apple.com/join/Abc123"} {
+		words.TestFlight = link
+		b, _ := several(t, demo.Normal, "en")
+		b.m.Phones.(*phones).now.Link = aLink
+		b.m.Linked()
+		b.settle()
+		if got := b.tt.HasText(b.m.T.NoApp); got != (link != "") {
+			t.Fatalf("link %q, offered: %v", link, got)
+		}
+		if link == "" {
+			continue
+		}
+		b.click(b.m.T.NoApp)
+		b.has(b.m.T.NoAppTitle)
+		b.click(b.m.T.HaveApp)
+		b.has(b.m.T.ScanTitle)
+	}
+}
+
 func TestNoCamera(t *testing.T) {
 	b := phone(t, demo.Normal, pageHome, "en", Remote{Scan: func(func(string)) (func(), func(), error) { return nil, nil, errors.New("no") }})
 	b.m.fault.Set(desk.Unpaired)
