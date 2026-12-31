@@ -194,6 +194,10 @@ func TestAgendaKnownOnly(t *testing.T) {
 	timed, _ = b.m.laid(at.AddDate(1, 0, 0), 7, desk.Agenda{Plans: []desk.Agreed{}, Events: []desk.Event{
 		{Title: "x", From: at.AddDate(1, 0, 0).Add(23 * time.Hour), To: at.AddDate(1, 0, 1).Add(time.Hour)}, {Title: "y", From: at.AddDate(1, 0, 3).Add(9 * time.Hour), To: at.AddDate(1, 0, 3).Add(9*time.Hour + 5*time.Minute)},
 	}})
+	late := at.AddDate(1, 0, 0).Add(23*time.Hour + 50*time.Minute)
+	if x, _ := b.m.laid(at.AddDate(1, 0, 0), 1, desk.Agenda{Plans: []desk.Agreed{}, Events: []desk.Event{{Title: "z", From: late, To: late.Add(5 * time.Minute)}}}); len(x) != 1 || x[0].to != 24 || clockOf(x[0].clock) != "23:50" {
+		t.Errorf("%+v", x)
+	}
 	if len(timed) != 3 || timed[0].to != 24 || timed[1].from != 0 || timed[1].to != 1 || timed[2].to != 9.5 {
 		t.Errorf("%+v", timed)
 	}

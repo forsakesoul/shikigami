@@ -47,6 +47,7 @@ const (
 type piece struct {
 	day        int
 	from, to   float32
+	clock      float32 // when it begins; one just before midnight is drawn a little earlier
 	kind       kind
 	title, sub string
 	event      desk.Event
@@ -201,6 +202,7 @@ func (m *Model) laid(first time.Time, n int, x desk.Agenda) (timed []piece, whol
 			if to.Before(end) {
 				p.to = hourOf(to)
 			}
+			p.clock = p.from
 			// Less than half an hour has no room for a word.
 			p.to = max(p.to, p.from+.5)
 			if p.to > 24 {
@@ -793,7 +795,7 @@ func (m *Model) pieceOf(p piece, first time.Time, low float32, week bool) {
 		look = append(look, s.BorderColor(hairline))
 	}
 	fox := p.kind >= toAsk
-	name := dotted(m.T.Dates.Day(first.AddDate(0, 0, p.day))+" "+clockOf(p.from), p.title, p.sub)
+	name := dotted(m.T.Dates.Day(first.AddDate(0, 0, p.day))+" "+clockOf(p.clock), p.title, p.sub)
 	b.Label(name).Tooltip(name)
 	if fox && p.kind != settledAsk && !p.again {
 		held := new(float32)
