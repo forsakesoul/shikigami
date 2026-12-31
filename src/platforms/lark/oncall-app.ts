@@ -9,7 +9,7 @@ import { cpus, homedir, loadavg, userInfo } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { version } from "../../../package.json";
-import { running, Sessions, systemDeps, Trouble, typed } from "../../sessions/index.ts";
+import { running, Sessions, spotOf, systemDeps, Trouble, typed, type Spot } from "../../sessions/index.ts";
 import { ensureKeeper } from "../../sessions/put-away.ts";
 import { changePuts, readPuts } from "../../sessions/put-state.ts";
 import { projectOf, type Doing } from "../../sessions/history.ts";
@@ -55,7 +55,7 @@ import { job, jobPrompt, keep, type Job } from "../job.ts";
 import { change as changeTalk, entries as talkEntries, MAX_SAID, press, say as sayTo, talkView, type Part as TalkPart, type Press } from "../talk.ts";
 import { LETTERS } from "../../choices.ts";
 import { Phones, sessionAsks } from "./oncall-phone.ts";
-import { finish, lines, unasked, waits, type Seen } from "./board.ts";
+import { finish, lines, seenAwaits, unasked, waits, type Seen } from "./board.ts";
 import { doubts, readings, skipDoubt } from "./reading.ts";
 import { cancel, clockText, everyText, type Followed, halted, move, otherTimes, skip, words as followWords } from "./followup.ts";
 import { who } from "../../live.ts";
@@ -141,7 +141,7 @@ const voiced = (v: ChatVoice | undefined, here: boolean) => {
   const lines = v.text.split("\n"), own = here || !v.learnt ? lines : lines.filter((l) => !l.includes(" → ")), hidden = lines.length - own.length;
   return { voice: { text: own.join("\n"), before: here || !v.learnt || !v.before.includes(" → ") ? v.before : "", at: new Date(v.at).toISOString(), ...(hidden ? { hidden } : {}), ...(v.learnt?.at === v.at ? { learnt: v.learnt.n } : {}) } };
 };
-class Refused extends Error { constructor(public code: Code, message: string = code) { super(message); } }
+class Refused extends Error { constructor(public code: Code, message: string = code, public at?: Spot) { super(message); } }
 
 /** When the user was told what WeChat announced on December 3, 2026 about automatic replies. Those who had connected it before are told once. */
 const WECHAT_NEWS = "wechat-news";
@@ -153,7 +153,7 @@ const ACTING = ["mv-host", "mv-thing", "mv-now", "mv-no", "pause", "resume", "al
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-calm", "ml-cut", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "fu-move", "fu-skip", "fu-cancel", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow", "dt-new",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
   "fd-cover", "fd-uncover", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-hide", "pp-heard", "pp-skip", "all-learn", "all-stop", "all-forget", "all-again", "all-more", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "bk-back", "bk-save", "bk-open", "pa-on", "pa-off", "wx-seen", "up-seen", "tr-open", "tr-one", "tr-next", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "wt-need", "tk-say", "tk-pick", "tk-yes", "tk-no", "tk-undo", "tk-again", "tk-work", "bg-show", "bg-again", "mw-look", "me-look", "me-start", "me-update", "me-open", "me-sync", "me-hub", "me-new", "me-connect", "me-stop", "me-calm", "me-in-look", "me-in-shut", "me-in-back", "me-in-from", "me-in-folder", "me-in-web", "me-in-paste", "me-in-read", "me-in-open", "me-in-all", "me-in-group", "me-in-one", "me-in-pick", "me-in-take", "me-in-undo"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-hide", "pp-heard", "pp-skip", "all-learn", "all-stop", "all-forget", "all-again", "all-more", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "bk-back", "bk-save", "bk-open", "pa-on", "pa-off", "wx-seen", "up-seen", "tr-open", "tr-one", "tr-next", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "aw-seen", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "wt-need", "tk-say", "tk-pick", "tk-yes", "tk-no", "tk-undo", "tk-again", "tk-work", "bg-show", "bg-again", "mw-look", "me-look", "me-start", "me-update", "me-open", "me-sync", "me-hub", "me-new", "me-connect", "me-stop", "me-calm", "me-in-look", "me-in-shut", "me-in-back", "me-in-from", "me-in-folder", "me-in-web", "me-in-paste", "me-in-read", "me-in-open", "me-in-all", "me-in-group", "me-in-one", "me-in-pick", "me-in-take", "me-in-undo"] as const;
 type Standing = { app: string; state: string; how?: string };
 type Standings = Standing[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
@@ -538,7 +538,8 @@ export class AppSession {
       }
     } catch (error) {
       const known = error instanceof Refused ? error.code : error instanceof Trouble ? (error.code === "args" ? "failed" : error.code) : error instanceof SyntaxError ? "unknown" : "failed";
-      return { id, error: known, message: error instanceof Error && !(error instanceof SyntaxError) ? error.message.slice(0, 200) : "" }; // a syntax error quotes the line, which may hold a key
+      const at = this.withPeople && (error instanceof Refused || error instanceof Trouble) ? error.at : undefined;
+      return { id, error: known, ...(at ? { at } : {}), message: error instanceof Error && !(error instanceof SyntaxError) ? error.message.slice(0, 200) : "" }; // a syntax error quotes the line, which may hold a key
     }
   }
 
@@ -993,6 +994,7 @@ export class AppSession {
       if (verb === "wt-need") return this.needs(this.on(wish.app, wish.id), wish.id);
       if (verb.startsWith("wt-")) return this.onWait(verb, this.on(wish.app, wish.id), wish.id, text(a.text, 2_000).trim());
       if (verb === "bd-done") { if (!finish(this.desk, wish.id)) throw new Refused("gone"); this.changed(); return undefined; }
+      if (verb === "aw-seen") { if (!seenAwaits(this.desk, this.awaits, wish.id)) throw new Refused("gone"); this.changed(); return undefined; }
       if (verb === "dd-done" || verb === "dd-open") { if (!this.deps.daily?.mark(wish.id, verb === "dd-done")) throw new Refused("gone"); this.changed(); return undefined; }
       if (verb.startsWith("mm-")) return this.remembered(verb, wish.id, wish.tag, verb === "mm-cut" ? text(a.text, 400) : text(a.text));
       if (verb === "tr-one" || verb === "tr-next") {
@@ -1645,7 +1647,8 @@ export class AppSession {
     const tabs = this.deps.tabs(), again = (o: string, n: string) => this.desk.reopen.open(o, n);
     const show = async (to: Parameters<typeof jump>[0], make: Parameters<typeof jump>[1] = async () => null) => {
       const got = await this.toRex(to, make, again);
-      if (got !== "ok") throw new Refused(got === "blocked" ? "blocked" : "gone");
+      if (got === "blocked") { const block = to.kind === "pane" ? to.block : kept?.block; throw new Refused("blocked", undefined, block ? await spotOf(block, this.deps.run) : undefined); }
+      if (got !== "ok") throw new Refused("gone");
       return undefined;
     };
     if (w.do === "chat") {

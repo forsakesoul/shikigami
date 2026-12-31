@@ -11,6 +11,8 @@ import { selfIds } from "./dingtalk/cli.ts";
 import { deepFind, dwsPath, dwsRunner, dwsSync, listOf, parseDws } from "./dingtalk/dws.ts";
 import { listenDingtalk } from "./dingtalk/events.ts";
 import { toMessage } from "./dingtalk/normalize.ts";
+import { downloadMedia, mediaIdOf, sweepMedia } from "./dingtalk/media.ts";
+import { PICTURE_PAGE_MS, picturesIn, PICTURES_MAX } from "./pictures.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { block, Unseen, type Block } from "./lark/free.ts";
 import { NotSent, Several } from "./lark/oncall-api.ts";
@@ -96,16 +98,37 @@ export class DingtalkApi extends TalkApi {
   }
 
   protected size = PAGE;
+  /** Pictures that did not come, and when: not asked for again at every read. */
+  private uncame = new Map<string, number>();
   protected async load(chat: string, peer?: string): Promise<LarkMessage[]> {
     if (!DINGTALK_CHAT_RE.test(chat)) throw Error("Invalid DingTalk chat");
     await this.who();
     if (peer === undefined) await this.sureOfSelf();
-    return this.turned(listOf(await this.call("chat", "+chat-messages", "--group", chat, "--limit", String(PAGE), "--no-reactions"), ["messages", "items", "list"]), chat, peer);
+    return this.withPictures(await this.turned(listOf(await this.call("chat", "+chat-messages", "--group", chat, "--limit", String(PAGE), "--no-reactions"), ["messages", "items", "list"]), chat, peer), chat);
   }
   async during(chat: string, from: number, to: number, peer?: string): Promise<LarkMessage[]> {
     if (!DINGTALK_CHAT_RE.test(chat)) throw Error("Invalid DingTalk chat");
     await this.who();
+    // Old pages, ten at most: their pictures are not fetched; a draft is written about what is new.
     return this.turned(listOf(await this.call("chat", "+chat-messages", "--group", chat, "--start", clock(from), "--end", clock(to + 999), "--limit", String(PAGE), "--page-all", "--page-limit", "10", "--no-reactions"), ["messages", "items", "list"]), chat, peer);
+  }
+  /** A picture that made it to disk becomes a text message that carries the path in its own field; the prompt gets the picture as an image. One that did not come stays a name. The newest few alone, and all of them together take at most half a minute; one that did not come is not asked for again at once. */
+  private async withPictures(rows: LarkMessage[], chat: string): Promise<LarkMessage[]> {
+    const out: LarkMessage[] = [], until = Date.now() + PICTURE_PAGE_MS;
+    let left = PICTURES_MAX;
+    for (const m of rows) {
+      // One that did not come lately is not asked for again at every read.
+      const failedLately = m.message_id !== undefined && (this.uncame.get(m.message_id) ?? 0) > Date.now() - 10 * 60_000;
+      const id = m.msg_type === "image" && m.sender?.id !== this.owner && left > 0 && !failedLately ? mediaIdOf(m.content) : undefined;
+      if (id !== undefined) left--;
+      const got = id === undefined || !m.message_id || Date.now() > until ? null
+        : await Promise.race([downloadMedia(this.run, this.owner, chat, m.message_id, id), Bun.sleep(Math.max(0, until - Date.now())).then(() => null)]);
+      if (got === null && id !== undefined && m.message_id) this.uncame.set(m.message_id, Date.now());
+      const seen: LarkMessage = { ...m, msg_type: "text", content: "[图片]", ...(got === null ? {} : { picture: got }) };
+      // One too large to go with a prompt is not said to be there.
+      out.push(picturesIn([seen]).length > 0 ? seen : m);
+    }
+    return out;
   }
   /** Newest first, with the user's own messages under the owner. */
   private turned(rows: Json[], chat: string, peer?: string): LarkMessage[] {
@@ -322,6 +345,8 @@ export class DingtalkDesk extends TalkDesk<DingtalkApi> {
 export function dingtalkDesk(env: NodeJS.ProcessEnv = process.env): DingtalkDesk | null {
   const bin = dwsPath(env);
   if (bin === null) return null;
+  // Old pictures go without holding the start up.
+  setTimeout(() => { try { sweepMedia(env); } catch { /* next start */ } }, 30_000).unref?.();
   // The whole service waits for this one, Lark and WeChat too: it only reads this computer, and gets little time.
   const sync = dwsSync(bin, env, 5_000), who = ["profile", "list", "--format", "json"];
   return new DingtalkDesk(new DingtalkApi(dwsRunner(bin, env), () => sync(who), undefined, () => dwsRunner(bin, env, LOOK_MS)(who)), undefined,

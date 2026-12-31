@@ -514,6 +514,10 @@ func (m *Model) words(err error) string {
 	if errors.As(err, &moved) {
 		return m.T.Moved(moved.Dir)
 	}
+	var shut *desk.Shut
+	if errors.As(err, &shut) {
+		return m.T.Board.Where(shut.Window, shut.Tab, shut.Name) + "\n" + m.T.Blocked
+	}
 	var unclear *desk.Unclear
 	if errors.As(err, &unclear) && unclear.Say != "" {
 		return unclear.Say
@@ -534,6 +538,11 @@ func (m *Model) fail(err error) {
 	var at *desk.Elsewhere
 	if errors.As(err, &at) {
 		m.say(ui.Toast{Title: m.T.Elsewhere(at.App, at.TTY)})
+		return
+	}
+	var shut *desk.Shut
+	if errors.As(err, &shut) { // it takes a while to look for the tab
+		m.say(ui.Toast{Title: m.T.Board.Where(shut.Window, shut.Tab, shut.Name), Description: m.T.Blocked, Type: "error", Timeout: 20 * time.Second})
 		return
 	}
 	m.say(ui.Toast{Title: m.words(err), Type: "error"})

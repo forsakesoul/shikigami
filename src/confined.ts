@@ -18,6 +18,7 @@ import { RUN_COMMAND } from "./run-windows.ts";
 import { forgetShell } from "./shell-env.ts";
 import { lately } from "./lately.ts";
 import { kindOf, troubleIn, type RunTrouble } from "./run-trouble.ts";
+import { PICTURE_SEEN } from "./platforms/types.ts";
 
 /** Longest life of a run, also when the service that wanted it is gone. */
 const LIFE_S = 600, DAY = 864e5, ID = /^[\w-]{8,64}$/;
@@ -39,12 +40,14 @@ export class NotStarted extends Error {
 }
 export const troubleOf = (error: unknown): RunTrouble => troubleIn(error) ?? "start";
 
-/** The arguments, or null when this Codex cannot be confined. session: go on with that conversation. keep: it may be gone on with. */
-export function confinedArgs(help: string, features: string, how: { session?: string; keep?: boolean; schema?: string; model?: string } = {}): string[] | null {
+/** The arguments, or null when this Codex cannot be confined. session: go on with that conversation. keep: it may be gone on with. pictures: files that go with the prompt as images; the session gets no tool for them. */
+export function confinedArgs(help: string, features: string, how: { session?: string; keep?: boolean; schema?: string; model?: string; pictures?: string[] } = {}): string[] | null {
   const known = features.split("\n").map((l) => l.trim().split(/\s{2,}/)).filter((x) => x.length === 3) as [string, string, string][];
   if (NEEDS.some((f) => !help.includes(f)) || !known.some(([name]) => name === "shell_tool")) return null;
+  if (how.pictures?.length && !/-i, --image/.test(help)) return null;
   const off = known.filter(([name, stage, on]) => name === "shell_tool" || (stage !== "removed" && on === "true" && !PLUMBING.has(name))).map(([name]) => name);
   return ["exec", ...(how.session ? ["resume"] : []), "--json", "--skip-git-repo-check", ...(how.keep || how.session ? [] : ["--ephemeral"]), ...(how.session ? [] : ["--no-subagents"]), "--web-search", "disabled", ...(how.model ? ["-m", how.model, "-c", 'model_reasoning_effort="medium"'] : []),
+    ...(how.pictures ?? []).flatMap((p) => ["-i", p]),
     ...['sandbox_mode="read-only"', 'approval_policy="never"', "project_doc_max_bytes=0", "skills.include_instructions=false", "skills.bundled.enabled=false", 'history.persistence="none"'].flatMap((c) => ["-c", c]),
     ...off.flatMap((f) => ["--disable", f]), ...(how.schema ? ["--output-schema", how.schema] : []), ...(how.session ? [how.session] : []), "-"];
 }
@@ -174,7 +177,7 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     return { ...more, state: "failed", code: Number(code) || 1, reply: "", trouble };
   };
   /** schema: what the answer has to look like, as JSON. */
-  const start = (id: string, prompt: string, { schema, light, what, ...how }: { what: Feature; session?: string; from?: string; keep?: boolean; schema?: string; /** Sorting and finding: with the small model, unless the user wants their own. */ light?: boolean }) => {
+  const start = (id: string, prompt: string, { schema, light, what, ...how }: { what: Feature; session?: string; from?: string; keep?: boolean; schema?: string; /** Sorting and finding: with the small model, unless the user wants their own. */ light?: boolean; /** Pictures that go with a reply's prompt as images (DingTalk); the session gets no tool for them. */ pictures?: string[] }) => {
     const mine = env(), dir = dirOf(id);
     if (existsSync(dir)) throw Error("There is such a run already");
     // A conversation goes on with whom it was begun.
@@ -214,21 +217,24 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     p.unref();
     return { id };
   };
-  const begin = (id: string, dir: string, e: NodeJS.ProcessEnv, ai: Ai, other: Other, prompt: string, schema: string | undefined, how: { session?: string; from?: string; keep?: boolean }, what: Feature) => {
+  const begin = (id: string, dir: string, e: NodeJS.ProcessEnv, ai: Ai, other: Other, prompt: string, schema: string | undefined, how: { session?: string; from?: string; keep?: boolean; pictures?: string[] }, what: Feature) => {
     const bin = SERVED[ai.id] ? "curl" : programOf(ai.id, e);
     if (bin === null) throw new NotStarted("start");
+    // Pictures go in with the prompt as images, where the AI takes them that way; the others are told they see none.
+    const pictures = ai.id === "claude" ? (how.pictures ?? []) : [];
     let ready: ReturnType<Other["ready"]>;
-    try { ready = other.ready(bin, e, ai); } catch { throw new NotStarted("start"); }
+    try { ready = other.ready(bin, e, ai, pictures); } catch { throw new NotStarted("start"); }
     if (ready === null) throw new NotStarted("old");
     tidy(e);
     mkdirSync(join(dir, "empty"), { recursive: true, mode: 0o700 });
-    const before = how.from ? text(join(dirOf(how.from), "talk")) + "\n\nYour answer was:\n" + look(how.from).reply + "\n\nNow go on with this:\n" : "";
-    const all = before + prompt, asked = schema ? all + "\n\nAnswer with one JSON value and nothing else. It has to fit this JSON schema:\n" + schema : all;
+    // What was said before is told again as text: its pictures are not sent a second time.
+    const before = (how.from ? text(join(dirOf(how.from), "talk")) + "\n\nYour answer was:\n" + look(how.from).reply + "\n\nNow go on with this:\n" : "").replaceAll(PICTURE_SEEN, "[picture, not visible to you]");
+    const all = pictures.length ? before + prompt : (before + prompt).replaceAll(PICTURE_SEEN, "[picture, not visible to you]"), asked = schema ? all + "\n\nAnswer with one JSON value and nothing else. It has to fit this JSON schema:\n" + schema : all;
     writeFileSync(join(dir, "ai"), JSON.stringify({ id: ai.id, ...(ai.model ? { model: ai.model } : {}) } satisfies Ai), { mode: 0o600 });
     if (ai.light) writeFileSync(join(dir, "light"), ai.light, { mode: 0o600 });
     writeFileSync(join(dir, "for"), what, { mode: 0o600 });
     if (how.keep || how.from) writeFileSync(join(dir, "talk"), all, { mode: 0o600 });
-    writeFileSync(join(dir, "prompt"), other.body ? other.body(asked, ai) : asked, { mode: 0o600 });
+    writeFileSync(join(dir, "prompt"), other.body ? other.body(asked, ai, pictures) : asked, { mode: 0o600 });
     for (const f of ["out", "err"]) writeFileSync(join(dir, f), "", { mode: 0o600 });
     return go(id, dir, bin, ready.args, ready.env);
   };
@@ -250,12 +256,15 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
   };
   function begun(op: string, first: string, args: string[], end: number, flag: (f: string) => string | undefined) {
     const id = flag("--run-id"), prompt = args.slice(end + 1).join(" "), schema = flag("--schema");
+    /** Every value of a flag that may be said more than once, before the text. */
+    const each = (f: string) => args.slice(0, end).flatMap((a, i) => (a === f ? [args[i + 1]] : []));
     if (id === undefined) throw Error("--run-id is missing");
     const what = featureOf(flag("--for"));
-    if (op === "spawn") return start(id, prompt, { what, keep: args.slice(0, end).includes("--keep"), light: args.slice(0, end).includes("--light"), ...(schema ? { schema } : {}) });
+    const pictures = each("--picture");
+    if (op === "spawn") return start(id, prompt, { what, keep: args.slice(0, end).includes("--keep"), light: args.slice(0, end).includes("--light"), ...(schema ? { schema } : {}), ...(pictures.length ? { pictures } : {}) });
     const before = look(first);
     if (before.state !== "ended" || !("session" in before)) throw Error("Nothing to go on with");
-    return start(id, prompt, { what, session: before.session as string, from: first });
+    return start(id, prompt, { what, session: before.session as string, from: first, ...(pictures.length ? { pictures } : {}) });
   }
 }
 /** Windows removes no file that is still open, and the last processes of a run may need a moment to go. */

@@ -120,6 +120,8 @@ type answer struct {
 	Error string
 	// Message is the directory, when that is what is gone.
 	Message string
+	// At is where the tab is that Rex did not switch to.
+	At *desk.Shut
 
 	Event string
 	State *desk.Snapshot
@@ -581,6 +583,9 @@ func (p *proc) call(ctx context.Context, m map[string]any) (answer, error) {
 		case "readonly":
 			return a, desk.ErrReadOnly
 		case "blocked":
+			if a.At != nil {
+				return a, a.At
+			}
 			return a, desk.ErrBlocked
 		case "gone":
 			return a, desk.ErrGone

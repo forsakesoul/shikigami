@@ -906,6 +906,9 @@ func (x *Island) haltedCard(b desk.Halted, awaits bool) {
 	x.top(icon, toneWait, b.Name, what, b.At, nil)
 	said(func() { ui.Text(b.Text).Style(normal, s.MaxLines(lines)) })
 	buttons(func() {
+		if awaits {
+			big(t.Board.Seen, plain, func() { x.act(desk.Action{Do: desk.SeenWait, ID: b.ID}, x.rest) }).Disabled(x.stuck)
+		}
 		// Only their own word in that tab lets it go on.
 		big(there, primary, func() { x.act(desk.Action{Do: desk.Open, ID: b.ID, Name: b.Name}, x.rest) })
 	})
