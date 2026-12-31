@@ -441,27 +441,29 @@ func (m *Model) settingsHome() {
 
 func (m *Model) generalPage() {
 	t := m.T
-	plate(func() {
-		m.item("language", func() {
-			ui.Row().Style(row).Children(func() {
-				ui.Icon(icons.Globe).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
-				ui.Text(t.Tongue()).Style(strong, s.Grow(1))
-				ui.SelectNamed(m.Language, append([]string{""}, words.Tags...), func(tag string) string {
-					if tag == "" {
-						return t.Appearances[0]
-					}
-					return words.Names[tag]
-				}).Label(t.Language).Style(s.Width(200)).OnChange(func() { m.Choose(m.Language.Peek()) })
+	if m.host == nil { // another Mac keeps its own
+		plate(func() {
+			m.item("language", func() {
+				ui.Row().Style(row).Children(func() {
+					ui.Icon(icons.Globe).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
+					ui.Text(t.Tongue()).Style(strong, s.Grow(1))
+					ui.SelectNamed(m.Language, append([]string{""}, words.Tags...), func(tag string) string {
+						if tag == "" {
+							return t.Appearances[0]
+						}
+						return words.Names[tag]
+					}).Label(t.Language).Style(s.Width(200)).OnChange(func() { m.Choose(m.Language.Peek()) })
+				})
+			})
+			line()
+			m.item("look", func() {
+				ui.Row().Style(row).Children(func() {
+					ui.Text(t.Appearance).Style(strong, s.Grow(1))
+					ui.Segmented(m.Appearance, t.Appearances[:]...).Label(t.Appearance)
+				})
 			})
 		})
-		line()
-		m.item("look", func() {
-			ui.Row().Style(row).Children(func() {
-				ui.Text(t.Appearance).Style(strong, s.Grow(1))
-				ui.Segmented(m.Appearance, t.Appearances[:]...).Label(t.Appearance)
-			})
-		})
-	})
+	}
 	if m.Updater != nil && !m.afar() {
 		m.updateSection()
 	}
