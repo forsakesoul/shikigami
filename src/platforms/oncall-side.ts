@@ -6,6 +6,7 @@ import { APPS, localeOf, type ChatApp, type Locale } from "../i18n.ts";
 import { ownTerminal } from "./lark/own-terminal.ts";
 import { ANY, type TalkEars } from "../wake-cli.ts";
 import { messageTime, readState, type Watch } from "../wake.ts";
+import { lately } from "../lately.ts";
 import { AppTrouble } from "./app-trouble.ts";
 import { away } from "./lark/away.ts";
 import { free, hereNow } from "./lark/free.ts";
@@ -31,7 +32,7 @@ import type { Room } from "./lark/sweep.ts";
 import type { Heard } from "./waiting.ts";
 import type { StyleSource } from "./lark/style.ts";
 import type { ChatPlatform } from "./types.ts";
-import { sayTrouble, stopWaiting, withoutClosed } from "./side-faults.ts";
+import { sayTrouble, stopWaiting, TROUBLE_MS, withoutClosed } from "./side-faults.ts";
 
 /** Without events a chat is read this often, and right after a send until the message shows. */
 const PLAIN_MS = 10_000;
@@ -364,6 +365,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
       const lang = localeOf(main.get("locale")), since = this.get<number>("failing") ?? Date.now(), owner = main.me();
       this.set("failing", since);
       this.set("error", this.reason(e, lang));
+      if (Date.now() - since >= TROUBLE_MS) lately(e instanceof AppTrouble && e.login ? "login" : "read");
       if (e instanceof AppTrouble && e.login && !this.get("asked-login") && Date.now() - since > LOGIN_MS) {
         this.set("asked-login", true);
         main.set("alert:" + this.app + ":login", { text: this.words.login(lang), name: APPS[this.app][lang], id: randomUUID(), owner });

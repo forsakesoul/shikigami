@@ -9,6 +9,7 @@ import { setup } from "./lark/oncall-setup.ts";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { invoke } from "../invoke.ts";
+import { lately } from "../lately.ts";
 import { outgoing, unmark, unmarked } from "../mark.ts";
 import type { Word } from "../daily.ts";
 import { messageTime, readState } from "../wake.ts";
@@ -37,7 +38,7 @@ import type { Hit } from "./lark/oncall-menu.ts";
 import { cliRunner } from "./run.ts";
 import type { OwnChat } from "./own-chat.ts";
 import type { CliRun } from "./types.ts";
-import { sayTrouble, stopWaiting, withoutClosed } from "./side-faults.ts";
+import { sayTrouble, stopWaiting, TROUBLE_MS, withoutClosed } from "./side-faults.ts";
 import { ORIGINAL, accountWords, as, firstOf, joinChat, signedIn, splitChat, title, told, type Account, unclear, type Told } from "./wechat/accounts.ts";
 import { later } from "./later.ts";
 import { answered, LOOK_MS } from "./look.ts";
@@ -634,7 +635,10 @@ export class WechatDesk extends Desk {
         if (e instanceof WechatTrouble && e.closed) text = (await this.revive(main, since).catch(() => undefined)) ?? text;
         if (!BUSY.test(text) || Date.now() - since > BUSY_MS) this.set("error", text);
         const p = this.plan() as ReturnType<Desk["plan"]> | undefined;
-        if (p && (p.allSince > 0 || Object.keys(p.targets).length > 0)) sayTrouble(this, main, since, localeOf(main.get("locale")));
+        if (p && (p.allSince > 0 || Object.keys(p.targets).length > 0)) {
+          if (Date.now() - since >= TROUBLE_MS) lately(text === setup[localeOf(main.get("locale"))].wechatLogin ? "login" : "read");
+          sayTrouble(this, main, since, localeOf(main.get("locale")));
+        }
       }
     }
     this.observe(!this.get("error"));

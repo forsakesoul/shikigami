@@ -1,5 +1,6 @@
 // An answer that the user asks for in the app, reads and sends themselves. Made-up people; nothing was tried with a real account.
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { answers, answerView, askAnswer, dropAnswer, goAnswer, pressAnswer, undoAnswer, UNDO_MS } from "../src/platforms/answer.ts";
 import type { LarkMessage } from "../src/platforms/lark/chat.ts";
@@ -189,4 +190,22 @@ test("the app: draft, send, undo, and the ten seconds end in its own process", a
   await Bun.sleep(20);
   await answers(desk);
   expect(sent).toEqual(["At four"]);
+});
+
+test("for the anonymous count: that something was sent, or could not be, and nothing for what was kept back", async () => {
+  const home = process.env.SHIKIGAMI_HOME, dir = tempDir("answer-home-"), noted = () => (existsSync(join(dir, "lately")) ? readdirSync(join(dir, "lately")).sort() : []);
+  process.env.SHIKIGAMI_HOME = dir;
+  try {
+    writeFileSync(join(dir, "stats.json"), '{"on":true,"asked":2,"seen":1}');
+    await draft();
+    fail = new Kept("pace"); await send("At three");
+    between = () => { add(LIN, "Or at four?"); }; await send("At three"); // they wrote meanwhile
+    expect(noted()).toEqual([]);
+    between = () => {}; fail = new NotSent("offline");
+    askAnswer(desk, CHAT, Date.now()); await answers(desk); await answers(desk);
+    await send("At three");
+    expect(noted()).toEqual(["send"]);
+    fail = undefined; await send("At three");
+    expect([sent, noted()]).toEqual([["At three"], ["send", "sent"]]);
+  } finally { if (home === undefined) delete process.env.SHIKIGAMI_HOME; else process.env.SHIKIGAMI_HOME = home; }
 });

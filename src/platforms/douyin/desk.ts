@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { answer, chromeThere, chromeUsePath, evaluate, evaluateLong, inTab, inner, isObject, ownChromeRunner, reach, type Json, type Pace } from "../chrome.ts";
+import { lately } from "../../lately.ts";
 import { outgoing, unmark } from "../../mark.ts";
 import { claim, freeAt, line } from "../check.ts";
 import { everythingPaused } from "../paused.ts";
@@ -284,7 +285,7 @@ export class Douyin {
         for (let i = 0; i < CONFIRM; i++) {
           await this.deps.wait(2500);
           const after = await replies();
-          if (typeof after !== "string" && after.some((t) => plain(t) === plain(text))) { mine((x) => { x.state = "sent"; }); return null; }
+          if (typeof after !== "string" && after.some((t) => plain(t) === plain(text))) { mine((x) => { x.state = "sent"; }); lately("sent"); return null; }
         }
         mine((x) => { x.state = "unknown"; });
         return null;

@@ -6,6 +6,7 @@ import { checked, week, type Report } from "../stats/fields.ts";
 import server, { type Env } from "../stats/worker.ts";
 
 const good: Report = { v: 1, shikigami: "0.85.0", app: "0.27.0", system: "darwin", chip: "arm64", language: "zh", chats: ["lark", "wechat"], oncall: true, first_this_week: true, first_this_month: false, installed: "before" };
+const full: Report = { ...good, v: 2, step: "oncall", sent: true, drafted: false, faults: ["read", "ai"], ai: "both" };
 let db: Database, open = true, asked: string[] = [], said: unknown[] = [];
 const env: Env = {
   DB: { prepare: (sql) => ({ bind: (...v) => ({ run: async () => db.query(sql).run(...(v as string[])) }) }) },
@@ -32,6 +33,15 @@ test("a report becomes sums and is not kept itself", async () => {
   });
 });
 
+test("reports of the first and of the second explanation are both taken", async () => {
+  expect([await send(good), await send(full), await send({ ...full, sent: false, drafted: true, faults: [], ai: "codex", step: "installed" })]).toEqual([204, 204, 204]);
+  const n = JSON.parse(kept()[0]!.n);
+  expect(n.computers).toBe(3);
+  expect(Object.fromEntries(Object.entries(n).filter(([k]) => /^(step|sent|drafted|fault|ai):/.test(k)))).toEqual({
+    "step:oncall": 1, "step:installed": 1, "sent:yes": 1, "sent:no": 1, "drafted:no": 1, "drafted:yes": 1, "fault:read": 1, "fault:ai": 1, "fault:none": 1, "ai:both": 1, "ai:codex": 1,
+  });
+});
+
 test("neither the address nor the User-Agent is stored or printed", async () => {
   await send(good);
   expect(asked).toEqual(["203.0.113.7"]); // only the limiter gets it
@@ -42,7 +52,7 @@ test("neither the address nor the User-Agent is stored or printed", async () => 
 test("one field more or less, or a value that is not on the list, is refused", async () => {
   const { oncall: _, ...less } = good;
   for (const bad of [
-    { ...good, id: "x" }, less, { ...good, v: 2 }, { ...good, shikigami: "0.85.0-me" }, { ...good, shikigami: "1.2.3\"" }, { ...good, app: null }, { ...good, system: "Darwin" }, { ...good, chip: "arm" },
+    { ...good, id: "x" }, less, { ...good, v: 2 }, { ...good, v: 3 }, { ...good, v: 0 }, { ...good, v: "1" }, { ...full, v: 1 }, { ...good, step: "oncall" }, { ...full, v: 3 }, { ...full, step: "paid" }, { ...full, sent: 3 }, { ...full, faults: ["ECONNRESET at 10.0.0.1"] }, { ...full, faults: ["ai", "ai"] }, { ...full, ai: "gpt" }, { ...good, shikigami: "0.85.0-me" }, { ...good, shikigami: "1.2.3\"" }, { ...good, app: null }, { ...good, system: "Darwin" }, { ...good, chip: "arm" },
     { ...good, language: "zh-CN" }, { ...good, chats: ["lark", "lark"] }, { ...good, chats: ["Company"] }, { ...good, chats: "lark" }, { ...good, oncall: 1 }, { ...good, first_this_week: "true" },
     { ...good, installed: "2026-W51" }, { ...good, installed: "2099-W01" }, { ...good, installed: "2027-W60" }, [good], null, "no json",
   ]) expect(await send(bad)).toBe(400);

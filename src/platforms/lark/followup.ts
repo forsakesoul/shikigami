@@ -23,6 +23,7 @@ import { atClock, awayAt, backOn, dayText, namedAway, type Leave } from "./away.
 import { sayState, stateOf, type State } from "./free.ts";
 import { addressOf } from "./reopen.ts";
 import { readSent, textHash } from "./sent-log.ts";
+import { lately } from "../../lately.ts";
 import { binding, control, digest } from "./routing.ts";
 import { later } from "../later.ts";
 import { deniesAi } from "../../mark.ts";
@@ -682,6 +683,7 @@ async function deliver(main: Desk, desk: Desk, f: Followup, at: number): Promise
     if (error instanceof Moved) return put(desk, { ...f, state: "set", go: at }); // somebody wrote: look again
     if (error instanceof Kept) return fail(main, desk, next, "pace", at, error.message + "\n" + text);
     if (error instanceof NotSent) {
+      lately("send");
       const refused = f.refused ?? at;
       return at - refused > FRONT ? fail(main, desk, next, desk.app === "wechat" ? "front" : "unsent", at) : put(desk, { ...next, state: "ready", sending: undefined, refused, tried: at, key: randomUUID() });
     }
@@ -693,6 +695,7 @@ function sent(desk: Desk, f: Followup, id: string | undefined, at: number): void
   const then = f.repeat ? nextTime(f.repeat, Math.max(at, f.due)) ?? undefined : f.chase ? dayAfter(f.due, at) : undefined;
   put(desk, { ...fresh(f), state: "waiting", result: undefined, why: undefined, then, looked: at, sent: { at: f.sending ?? at, ...(id ? { id } : {}), text: f.text! } });
   desk.event(f.chat, "followup");
+  lately("sent");
 }
 const isSent = (desk: Desk, f: Followup) => (m: LarkMessage) => (f.sent?.id !== undefined && m.message_id === f.sent.id) || (m.sender?.id === desk.plan().owner && textHash(m.content ?? "") === f.hashes?.[0]);
 /** The answer to a send was lost. Look for the message, never send it twice. */

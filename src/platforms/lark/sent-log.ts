@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ocsHome } from "../../store.ts";
+import { lately } from "../../lately.ts";
 import { unmark } from "../../mark.ts";
 import { sessionAddress } from "../../sessions/address.ts";
 
@@ -30,6 +31,7 @@ export function recordSent(env: NodeJS.ProcessEnv, sent: { ids?: readonly string
   try {
     const ids = (sent.ids ?? []).filter((id) => /^[A-Za-z0-9+/=_.:-]{4,200}$/.test(id));
     if (ids.length === 0 && !sent.text) return;
+    lately("sent", env);
     if (process.env.NODE_ENV === "test" && !env.OCS_HOME) return; // bun test never writes to the real home
     mkdirSync(join(ocsHome(env), "lark"), { recursive: true, mode: 0o700 });
     appendFileSync(logPath(env), JSON.stringify({ at: now, ...(sessionIn(env) ? { by: sessionIn(env) } : {}), ...(ids.length > 0 ? { ids } : {}), ...(sent.text ? { h: textHash(sent.text) } : {}), ...(sent.to ? { to: sent.to } : {}) }) + "\n", { mode: 0o600 });
