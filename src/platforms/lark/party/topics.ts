@@ -5,7 +5,7 @@
 import type { Locale } from "../../../i18n.ts";
 import { topicBegins, topicOn, topicsOn, type Topic, type TopicThing } from "../../../things.ts";
 import { each, missing, noteSender, readState, updateState, type Delivered, type Roster, type WakeState } from "../../../wake.ts";
-import { CHAT_ID_RE, MESSAGE_ID_RE, parseLarkJson, THREAD_ID_RE, type LarkMessage, type LarkRun } from "../chat.ts";
+import { CHAT_ID_RE, larkTime, MESSAGE_ID_RE, parseLarkJson, THREAD_ID_RE, type LarkMessage, type LarkRun } from "../chat.ts";
 import { briefing, openSession, type HandoffDeps } from "../handoff.ts";
 import { heldBy } from "../routing.ts";
 import { countTurn, deliverTo, groupFor, party, PENDING_MS, skipsAck, stillOpen, TOPIC_MS, wakesUs, type Kept, type PartyPollDeps, type PartyReport } from "./party.ts";
@@ -14,6 +14,8 @@ import { countTurn, deliverTo, groupFor, party, PENDING_MS, skipsAck, stillOpen,
 const LOOKS = 6;
 /** Then the last wake should have been answered, or have arrived. */
 const ANSWER_MS = 60_000;
+/** By then a session has noted what it sent; Lark gives the time of a message by the minute. */
+const NOTED_MS = 120_000;
 const LOG = 50, SAID = 500;
 
 const cmd = "shikigami lark topic ";
@@ -185,8 +187,11 @@ async function look(deps: HandedDeps, self: string, t: TopicThing, /** Undefined
   if (group === undefined || replies.length === 0) return;
   // What the user typed there themselves answers what came before. A session's own message does not: it may not have seen that yet.
   const sending = p.pending[chat] !== undefined && now() - p.pending[chat]! < PENDING_MS;
-  const typed = sending ? -1 : Math.max(-1, ...own.filter((m) => !p.sent.includes(m.message_id!) && (state.senders?.[m.message_id!] === undefined || state.senders[m.message_id!]!.got === true)).map(place));
-  const news = replies.filter((m) => place(m) > pos), about = deps.text.topic?.(t.title) ?? "", batch: Kept[] = [];
+  const byHand = sending ? [] : own.filter((m) => !p.sent.includes(m.message_id!) && (state.senders?.[m.message_id!] === undefined || state.senders[m.message_id!]!.got === true)), typed = Math.max(-1, ...byHand.map(place));
+  const news = replies.filter((m) => place(m) > pos);
+  // It may still be a session's that has not noted it yet: what came before waits until that is certain.
+  if (byHand.some((m) => now() - (larkTime(m.create_time) ?? 0) < NOTED_MS && news.some((x) => x.sender?.id !== self && place(x) < place(m)))) return;
+  const about = deps.text.topic?.(t.title) ?? "", batch: Kept[] = [];
   for (const m of news) {
     if (place(m) <= typed || skipsAck(state, chat, m)) continue;
     const kind = wakesUs({ ...m, reply_to: id }, group, self, new Set([id]), deps.selfBot);

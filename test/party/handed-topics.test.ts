@@ -15,6 +15,7 @@ autoCleanupTempDirs();
 
 const ME = "ou_me000001", OWEN = "ou_owen00001", CHAT = "oc_group00001", MIN = 60_000, HOUR = 60 * MIN;
 const BOSS = "claude-aaaa0001", LAMP = "claude-bbbb0002", BUS = "claude-cccc0003";
+const local = (t: number) => { const d = new Date(t), two = (n: number) => String(n).padStart(2, "0"); return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()) + " " + two(d.getHours()) + ":" + two(d.getMinutes()); };
 type Root = LarkMessage & { thread_replies?: LarkMessage[] };
 
 function world(follows = true) {
@@ -29,7 +30,7 @@ function world(follows = true) {
     if (args[1] === "+threads-messages-list") return ok({ messages: [...(roots.find((r) => r.thread_id === after("--thread"))?.thread_replies ?? [])].reverse().slice(0, args.includes("--page-all") ? 500 : Number(after("--page-size"))) });
     return ok({ messages: args.includes("desc") ? [...roots].reverse().slice(0, 50) : roots });
   };
-  const make = (from: string, content: string, more: object) => ({ message_id: "om_m" + String(++n).padStart(6, "0"), chat_id: CHAT, msg_type: "text", content, create_time: String(clock), sender: { id: from, name: from === ME ? "me" : "Owen", sender_type: "user" }, ...more }) as unknown as LarkMessage;
+  const make = (from: string, content: string, more: object) => ({ message_id: "om_m" + String(++n).padStart(6, "0"), chat_id: CHAT, msg_type: "text", content, create_time: local(clock), sender: { id: from, name: from === ME ? "me" : "Owen", sender_type: "user" }, ...more }) as unknown as LarkMessage;
   const post = (from: string, content: string, more: object = {}): Root => { const m = make(from, content, { message_position: String(roots.length + 1), ...more }); roots.push(m); return m; };
   const reply = (root: Root, from: string, content: string, more: object = {}) => { root.thread_id ??= "omt_" + root.message_id!.slice(3); root.thread_replies ??= []; const m = make(from, content, { thread_id: root.thread_id, thread_message_position: String(root.thread_replies.length + 1), ...more }); root.thread_replies.push(m); return m; };
   const roster = async () => new Map([...live].map((x) => [x, x])), deliver = async (to: string, text: string): Promise<Delivered> => { woken.push({ to, text }); return codes.length > 0 ? codes.shift()! : 0; };
@@ -101,6 +102,13 @@ test("a long burst loses nothing, and what a session wrote does not hide what it
   w.reply(lamp, OWEN, "and now?");
   w.reply(lamp, ME, "I will call you");
   expect(await w.poll()).toEqual([]);
+  expect(await w.quiet()).toEqual([]);
+  // A session's answer that is read before the session has noted it is not taken for the user's.
+  w.reply(lamp, OWEN, "which page?");
+  const m = w.reply(lamp, ME, "the first");
+  expect(await w.poll()).toEqual([]);
+  endSend(CHAT, { id: m.message_id! }, w.env, w.at(), LAMP);
+  expect(await w.poll()).toEqual([LAMP]);
 });
 
 test("stuck, a decision and the end wake the one that gave the topic away; a note is only kept", async () => {
