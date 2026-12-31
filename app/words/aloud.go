@@ -10,6 +10,8 @@ type Aloud struct {
 	OnScreen, Tap string
 	// Resume asks before on-call goes on, when that was only said.
 	Resume Question
+	// Nods are said by turns when an answer takes a while.
+	Nods []string
 	// Stop ends a sentence that is read, and Gap is between two.
 	Stop, Gap string
 	// Before the sound goes to Apple, and before a language is loaded.
@@ -25,7 +27,7 @@ type Aloud struct {
 var aloudZh = Aloud{
 	Start: "说话", End: "结束说话", Close: "收起", Change: "改一下", Settings: "去打开",
 	Opening: "正在打开话筒…", Hearing: "在听，直接说", Pausing: "说完停一下就发", Waiting: "在办了，可以接着说", Reading: "在读回答，你一开口就停", Fixing: "先不听了。改好点发送",
-	OnScreen: "要做的话，在屏幕上点", Tap: "这一步光说不算，要在屏幕上点", Resume: Question{Title: fixed("恢复值班？"), Body: body("接管着的聊天会重新用你的账号自动回复。"), Yes: "恢复"}, Stop: "。", Gap: "",
+	OnScreen: "要做的话，在屏幕上点", Tap: "这一步光说不算，要在屏幕上点", Nods: []string{"我看下", "稍等，我查一下", "我看看", "马上，在查了"}, Resume: Question{Title: fixed("恢复值班？"), Body: body("接管着的聊天会重新用你的账号自动回复。"), Yes: "恢复"}, Stop: "。", Gap: "",
 	AppleTitle: "这个语言要联网识别", AppleSub: "这台 iPhone 自己识别不了。同意的话，你说的声音会发给 Apple 转成文字。式神不录音，也不存声音。随时能在设置里关掉。", AppleYes: "同意，开始说",
 	FetchTitle: "先下载一次语音识别", FetchSub: "从 Apple 下载，只要一次。以后就在这台 iPhone 上识别，声音不会发出去。", FetchYes: "下载", Fetching: "正在下载语音识别…",
 	Over: map[string]string{
@@ -41,7 +43,7 @@ var aloudZh = Aloud{
 var aloudEn = Aloud{
 	Start: "Talk", End: "Stop talking", Close: "Close", Change: "Change", Settings: "Turn on",
 	Opening: "Opening the microphone…", Hearing: "Listening, just talk", Pausing: "Pause, and it is sent", Waiting: "Working on it. You can go on talking", Reading: "Reading the answer. Talk and it stops", Fixing: "Not listening. Correct it, then press Send",
-	OnScreen: "To do it, tap on the screen", Tap: "Saying it is not enough for this. Tap it on the screen", Resume: Question{Title: fixed("Resume on-call?"), Body: body("The chats that are covered get answers from your account again."), Yes: "Resume"}, Stop: ".", Gap: " ",
+	OnScreen: "To do it, tap on the screen", Tap: "Saying it is not enough for this. Tap it on the screen", Nods: []string{"Let me look", "One moment, I am checking", "Let me see", "Looking it up now"}, Resume: Question{Title: fixed("Resume on-call?"), Body: body("The chats that are covered get answers from your account again."), Yes: "Resume"}, Stop: ".", Gap: " ",
 	AppleTitle: "This language needs the internet", AppleSub: "This iPhone cannot understand it by itself. If you agree, the sound of your voice goes to Apple and comes back as text. Shikigami records and keeps no sound. You can turn this off in the settings.", AppleYes: "Agree and talk",
 	FetchTitle: "Load speech recognition once", FetchSub: "It comes from Apple, one time. From then on this iPhone understands you by itself, and no sound leaves it.", FetchYes: "Load", Fetching: "Loading speech recognition…",
 	Over: map[string]string{
@@ -57,7 +59,7 @@ var aloudEn = Aloud{
 var aloudJa = Aloud{
 	Start: "話す", End: "話すのをやめる", Close: "閉じる", Change: "直す", Settings: "オンにする",
 	Opening: "マイクを準備しています…", Hearing: "聞いています。そのままどうぞ", Pausing: "話し終えて少し待つと送ります", Waiting: "処理しています。続けて話せます", Reading: "答えを読んでいます。話し始めると止まります", Fixing: "聞くのを止めました。直したら送信してください",
-	OnScreen: "実行するには画面をタップしてください", Tap: "これは声だけでは実行しません。画面をタップしてください", Resume: Question{Title: fixed("当番を再開しますか？"), Body: body("対応中のチャットに、あなたのアカウントでの自動返信を再開します。"), Yes: "再開"}, Stop: "。", Gap: "",
+	OnScreen: "実行するには画面をタップしてください", Tap: "これは声だけでは実行しません。画面をタップしてください", Nods: []string{"見てみますね", "少々お待ちください", "確認します", "いま調べています"}, Resume: Question{Title: fixed("当番を再開しますか？"), Body: body("対応中のチャットに、あなたのアカウントでの自動返信を再開します。"), Yes: "再開"}, Stop: "。", Gap: "",
 	AppleTitle: "この言語の認識にはネットが必要です", AppleSub: "この iPhone だけでは認識できません。同意すると、話した音声が Apple に送られ、文字になって戻ります。式神は録音せず、音声も保存しません。設定でいつでもオフにできます。", AppleYes: "同意して話す",
 	FetchTitle: "音声認識を一度だけダウンロード", FetchSub: "Apple から一度だけ取得します。その後はこの iPhone だけで認識し、音声は外に出ません。", FetchYes: "ダウンロード", Fetching: "音声認識をダウンロードしています…",
 	Over: map[string]string{
@@ -73,7 +75,7 @@ var aloudJa = Aloud{
 var aloudEs = Aloud{
 	Start: "Hablar", End: "Dejar de hablar", Close: "Cerrar", Change: "Corregir", Settings: "Activar",
 	Opening: "Abriendo el micrófono…", Hearing: "Te escucho, habla", Pausing: "Haz una pausa y se envía", Waiting: "En ello. Puedes seguir hablando", Reading: "Leyendo la respuesta. Si hablas, se calla", Fixing: "Ya no escucho. Corrígelo y pulsa Enviar",
-	OnScreen: "Para hacerlo, toca en la pantalla", Tap: "Para esto no basta con decirlo. Tócalo en la pantalla", Resume: Question{Title: fixed("¿Reanudar la guardia?"), Body: body("Los chats cubiertos volverán a tener respuestas desde tu cuenta."), Yes: "Reanudar"}, Stop: ".", Gap: " ",
+	OnScreen: "Para hacerlo, toca en la pantalla", Tap: "Para esto no basta con decirlo. Tócalo en la pantalla", Nods: []string{"Déjame ver", "Un momento, lo miro", "Voy a verlo", "Lo estoy buscando"}, Resume: Question{Title: fixed("¿Reanudar la guardia?"), Body: body("Los chats cubiertos volverán a tener respuestas desde tu cuenta."), Yes: "Reanudar"}, Stop: ".", Gap: " ",
 	AppleTitle: "Este idioma necesita internet", AppleSub: "Este iPhone no lo entiende por sí solo. Si aceptas, el sonido de tu voz va a Apple y vuelve como texto. Shikigami no graba ni guarda sonido. Puedes desactivarlo en los ajustes.", AppleYes: "Aceptar y hablar",
 	FetchTitle: "Descarga el reconocimiento de voz", FetchSub: "Viene de Apple, una sola vez. Después este iPhone te entiende por sí solo y el sonido no sale de él.", FetchYes: "Descargar", Fetching: "Descargando el reconocimiento de voz…",
 	Over: map[string]string{

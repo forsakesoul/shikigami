@@ -99,7 +99,7 @@ var zh = Text{
 	Leaves:    leaveZh,
 	Seek:      seekZh,
 	Calendars: calendarsZh,
-	Away:      awayZh, Handover: handoverZh, Decide: decideZh, Waits: waitsZh, Talks: talksZh, Prons: pronZh, Hide: hideZh, Fit: fitZh, Shelves: shelvesZh, Support: supportZh, Recall: recallZh,
+	Away:      awayZh, Handover: handoverZh, Decide: decideZh, Waits: waitsZh, Greet: greetZh, Talks: talksZh, Prons: pronZh, Hide: hideZh, Fit: fitZh, Shelves: shelvesZh, Support: supportZh, Recall: recallZh,
 	Heard:   heardZh,
 	Stuck:   stuckZh,
 	Origin:  originZh,

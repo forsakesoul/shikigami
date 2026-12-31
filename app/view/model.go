@@ -73,6 +73,9 @@ type Model struct {
 	undone *ui.Signal[int]
 	// answers is what the user is writing to questions without hurry, by ID.
 	answers map[string]*ui.Signal[string]
+	// ticks are the New Year greetings to answer, and greetOpen shows them.
+	ticks     map[string]*ui.Signal[bool]
+	greetOpen *ui.Signal[bool]
 
 	page *ui.Signal[string]
 	// toolOn is the ID of the tool whose page is open, empty for all.
@@ -335,7 +338,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		packing:  ui.NewSignal[*packing](nil),
 		IslandAt: ui.NewSignal(IslandPlace{}), Screens: ui.NewSignalFunc([]Screen(nil), slices.Equal),
 		snap: ui.NewSignalFunc(desk.Snapshot{}, nil), phase: ui.NewSignal(loading), fault: ui.NewSignal(desk.NoFault), locked: ui.NewSignal(false), now: ui.NewSignal(time.Now()), undone: ui.NewSignal(0),
-		page: ui.NewSignal(pageHome), chatTab: ui.NewSignal(0), spot: ui.NewSignal(spotAll), unfolded: ui.NewSignal(false), talkScope: ui.NewSignal(0), unrolled: ui.NewSignal(""), lastWords: ui.NewSignalFunc(map[string]desk.LastWord{}, nil), lifted: ui.NewSignal(carried{}), appIcons: map[desk.App]*ui.Bitmap{}, toolOn: ui.NewSignal(""), madeOn: ui.NewSignal(""), aim: ui.NewSignal(""), supporting: ui.NewSignal(false), madeFind: ui.NewSignal(""), peopleTab: ui.NewSignal(0), lookedBy: ui.NewSignal(""), onlyGuesses: ui.NewSignal(false), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{}, newFaces: ui.NewSignal(0),
+		page: ui.NewSignal(pageHome), chatTab: ui.NewSignal(0), greetOpen: ui.NewSignal(false), spot: ui.NewSignal(spotAll), unfolded: ui.NewSignal(false), talkScope: ui.NewSignal(0), unrolled: ui.NewSignal(""), lastWords: ui.NewSignalFunc(map[string]desk.LastWord{}, nil), lifted: ui.NewSignal(carried{}), appIcons: map[desk.App]*ui.Bitmap{}, toolOn: ui.NewSignal(""), madeOn: ui.NewSignal(""), aim: ui.NewSignal(""), supporting: ui.NewSignal(false), madeFind: ui.NewSignal(""), peopleTab: ui.NewSignal(0), lookedBy: ui.NewSignal(""), onlyGuesses: ui.NewSignal(false), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{}, newFaces: ui.NewSignal(0),
 		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), unread: ui.NewSignal(false), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
 		agenda: ui.NewSignalFunc(calendar{}, nil), moved: map[string]string{},
 		aloud: newAloud(), saying: ui.NewSignal(""), outbox: ui.NewSignalFunc([]outgoing(nil), nil),

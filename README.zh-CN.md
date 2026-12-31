@@ -95,7 +95,7 @@ curl -fsSL https://shikigami.leeguoo.com/install.sh | sh
 
 <table>
   <tr>
-    <td colspan="2"><strong>人脉</strong><br>谁是谁、谁负责什么，回消息时用得上<br><br><img src="site/assets/people.zh.webp" width="100%" alt="人脉页：关系图和一个人的资料"></td>
+    <td colspan="2"><strong>人脉</strong><br>谁是谁、跟你什么关系、平时怎么称呼，回消息时照着来<br><br><img src="site/assets/people.zh.webp" width="100%" alt="人脉页：关系图和一个人的资料"></td>
   </tr>
   <tr>
     <td width="50%" valign="top"><strong>待办和进度</strong><br>等你定的、在办的、别人回了的，都在一处<br><br><img src="site/assets/board.zh.webp" width="100%" alt="总览：在办的三件事，各自到了哪一步"></td>
