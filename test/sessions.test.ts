@@ -504,6 +504,27 @@ test("a closed Codex session is offered by the address that opens it", async () 
   expect([says("codex-de08bff7"), says("claude-1a2b3c4d"), says("hermes-1a2b3c4d")]).toEqual(["codex-de08bff7", "1a2b3c4d", undefined]);
 });
 
+test("a Codex desktop or IDE session is found by its hashed OCS address, while subagents stay out", async () => {
+  const { Database } = await import("bun:sqlite");
+  const { codexAddress } = await import("../src/sessions/address.ts");
+  const dir = join(at.codex, "sessions");
+  mkdirSync(dir, { recursive: true });
+  const m = (role: string, text: string) => JSON.stringify({ timestamp: new Date((clock += 1000)).toISOString(), type: "response_item", payload: { type: "message", role, content: [{ type: "input_text", text }] } }) + "\n";
+  writeFileSync(join(dir, "rollout-" + U(1) + ".jsonl"), m("user", "查一下对账") + m("assistant", "好"));
+  writeFileSync(join(dir, "rollout-" + U(2) + ".jsonl"), m("user", "子任务"));
+  const db = new Database(join(at.codex, "state_5.sqlite"), { create: true });
+  db.exec("create table threads(id,cwd,title,first_user_message,source,thread_source,archived,name)");
+  db.query("insert into threads values(?,?,?,?,?,?,?,?)").run(U(1), app, "账单核对", "查一下对账", "vscode", "user", 0, null);
+  db.query("insert into threads values(?,?,?,?,?,?,?,?)").run(U(2), app, "子代理", "子任务", '{"subagent":{}}', "subagent", 0, null);
+  db.close();
+  const h = new History(at);
+  h.read();
+  expect(h.find(codexAddress(U(1)))).toMatchObject([{ id: U(1), title: "账单核对" }]);
+  expect(h.doing(codexAddress(U(1)))).toMatchObject({ id: U(1), title: "账单核对" });
+  expect(h.find(codexAddress(U(2)))).toEqual([]);
+  h.close();
+});
+
 test("one that said it waits for the user is listed with its words; one that another session opened only after ten minutes", async () => {
   const says = (min: number) => JSON.stringify({ type: "assistant", timestamp: new Date(Date.now() - min * 60_000).toISOString(), message: { role: "assistant", content: [{ type: "text", text: "好了。\n\n[ocs-status: needs-user] 选一种分页" }] } }) + "\n";
   for (const [n, min] of [[1, 2], [2, 2], [3, 11], [4, 2]] as const) { talk(U(n), said("user", "第" + n) + says(min)); runs(n, U(n), n === 4 ? { status: "busy" } : {}); }
