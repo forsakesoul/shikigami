@@ -31,7 +31,7 @@ import type { DeskNote } from "../desk.ts";
 // recorded is never mistaken for you typing.
 import { CUT_BYTES, cutLine, lateLine, repeatLine, sentAt } from "../../../local-time.ts";
 import { handing, landed, markOut, told as repeated, unclear } from "../../../unsettled.ts";
-import { alsoHere, canWait, claimOf, clip, LEAST_BYTES, isQuiet, each, moveSenders, noteGiven, noteSender, originLine, originOf, readState, sameSession, updateState, WAKE_BYTES, whereIs, withHabits, within, type AlsoHere, type Claim, type Delivered, type PollDeps } from "../../../wake.ts";
+import { alsoHere, canWait, claimOf, clip, LEAST_BYTES, isQuiet, each, moveSenders, noteGiven, noteSender, originLine, originOf, ownerIs, readState, sameSession, updateState, WAKE_BYTES, whereIs, withHabits, within, type AlsoHere, type Claim, type Delivered, type PollDeps } from "../../../wake.ts";
 import type { Activity } from "../../types.ts";
 import { CHAT_ID_RE, THREAD_ID_RE, larkTime, parseLarkJson, type LarkError, type LarkMessage, type LarkRun, type LarkState, LARK_CHAT } from "../chat.ts";
 
@@ -166,7 +166,7 @@ export interface PartyState {
    * and whether it concerns the user. */
   topics?: Record<string, { looked: number; threads: Record<string, { pos: number; at: number; ours: boolean }> }>;
   /** chat → the newest message addressed to the user that woke the session, until somebody answers or the session was reminded once. */
-  unanswered?: Record<string, { id: string; pos: number; at: number; owner: string; /** Who wrote it, and who else was @-mentioned in it. */ by?: string; others?: string[]; /** Words for the group were refused since. */ refused?: true }>;
+  unanswered?: Record<string, { id: string; pos: number; at: number; owner: string; /** Who wrote it, and who else was @-mentioned in it. */ by?: string; others?: string[]; /** The wake surely reached the session. */ sure?: true }>;
   /** chat → sending has stopped and the user was told. */
   stopped?: Record<string, true>;
   /** Asks the user answered 👍: a reply to one carries out their decision, so it may commit them. */
@@ -505,8 +505,6 @@ export interface PartyPollDeps {
   digestMs?: number;
   /** The context of the session behind an address, when it can be told. */
   context?: (owner: string) => Context | null;
-  /** Since when the session behind an address has rested; null while it works, or when that cannot be told. */
-  rested?: (owner: string) => number | null;
   /** Whether the turn in which that session read this message is over, also when it works on something else since. */
   turnOver?: (owner: string, id: string) => boolean;
   /** Our own app id (lark-cli's appId): its messages never wake, even with --bots. */
@@ -731,7 +729,8 @@ function dropKept(env: NodeJS.ProcessEnv, chat: string, sent: { items: readonly 
 
 /** A session told to answer first may start working all the same, or have its few words refused and go on without them.
  * A minute after the wake, with no word and no reaction from the user's account, it is reminded: once, never again for that message.
- * Not when somebody else it was put to has answered, and not when the session ended its turn since: it read the message and chose silence (#128). */
+ * Only if the wake may not have arrived, or the session has been closed since: one that got it is not woken twice for it (#583).
+ * Not when somebody else it was put to has answered, and not when the session is seen to have read it (#128). */
 const STABLE = /-[0-9a-f]{8}$/i;
 const ANSWER_MS = 60_000, REMIND_UNTIL_MS = 10 * 60_000;
 async function remindOnce(deps: PartyPollDeps, member: PartyMember, listed: readonly LarkMessage[], self: string): Promise<void> {
@@ -750,7 +749,12 @@ async function remindOnce(deps: PartyPollDeps, member: PartyMember, listed: read
   if (others) { drop(); return; }
   const sending = party(state).pending[chat];
   if (now() - open.at < ANSWER_MS || (sending !== undefined && now() - sending < PENDING_MS)) return; // the answer is on its way
-  if (open.refused !== true && ((deps.rested?.(member.owner) ?? 0) > open.at || deps.turnOver?.(member.owner, open.id) === true)) { drop(); return; }
+  if (deps.turnOver?.(member.owner, open.id) === true) { drop(); return; }
+  if (open.sure === true) {
+    const at = deps.roster === undefined ? "here" : ownerIs(env, member.owner, await deps.roster([member.owner]), now());
+    if (at === "hold") return;
+    if (at === "here") { drop(); return; }
+  }
   try {
     const found = parseLarkJson(await deps.run(["im", "reactions", "list", "--as", "user", "--params", JSON.stringify({ message_id: open.id, page_size: 50 }), "--format", "json"]));
     if (!found.ok) return; // not known: look again next round
@@ -936,11 +940,6 @@ export async function reactAs(run: LarkRun, id: string, emoji: string): Promise<
 const onlyAnswers = (m: LarkMessage, wait: Wait | undefined, now: number): boolean => wait !== undefined && now - wait.at < WAIT_MS &&
   (wait.of.length === 0 || (m.sender?.id !== undefined && wait.of.includes(m.sender.id))) && !asks(plainText(m)) && !TROUBLE.test(plainText(m));
 
-/** The words of the session for the group were refused: it has not chosen silence. */
-export function noteRefused(chat: string, env: NodeJS.ProcessEnv): void {
-  if (party(readState(env)).unanswered?.[chat] !== undefined) updateState(env, (state) => { const u = party(state).unanswered?.[chat]; if (u !== undefined) u.refused = true; });
-}
-
 /** Does this message in a chat that a session follows wait for an answer from the user's side? For one whose session is closed (oncall-absent.ts). */
 export function wantsAnswer(state: LarkState, chat: string, m: LarkMessage, self: string, direct: boolean): boolean {
   const p = party(state), member = p.members.find((x) => x.chat === chat);
@@ -1039,7 +1038,7 @@ async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], member: Part
       if (items.some((x) => x.kind !== "message")) noteGiven(state, m.chat, member.owner, keys.at(-1)!, deps.now());
       const wait = party(state).waits?.[member.chat];
       const last = items.filter((x) => x.kind !== "message" && x.held !== true && x.message.goes_on_from === undefined && !onlyToAll(x.message, deps.selfUser) && !byAgent(x.message, deps.env) && !(x.kind === "reply" && onlyAnswers(x.message, wait, deps.now()))).at(-1)?.message, pos = last === undefined ? null : num(last.message_position);
-      if (standIn && last !== undefined && pos !== null) { const p = party(state); p.unanswered = { ...p.unanswered, [m.chat]: { id: String(last.message_id), pos, at: deps.now(), owner: m.owner, by: last.sender?.id, others: mentionsOf(last).flatMap((x) => (x.id?.startsWith("ou_") && x.id !== deps.selfUser ? [x.id] : [])) } }; }
+      if (standIn && last !== undefined && pos !== null) { const p = party(state); p.unanswered = { ...p.unanswered, [m.chat]: { id: String(last.message_id), pos, at: deps.now(), owner: m.owner, ...((code === 0 || code === "deferred") && state.parked[m.owner] === undefined ? { sure: true as const } : {}), by: last.sender?.id, others: mentionsOf(last).flatMap((x) => (x.id?.startsWith("ou_") && x.id !== deps.selfUser ? [x.id] : [])) } }; }
       // Only a wake that surely arrived has told the rules.
       if (code === 0) noteTold(state, member.owner, tells, context, deps.now());
     } }

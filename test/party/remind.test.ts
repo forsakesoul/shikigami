@@ -1,9 +1,9 @@
-// Answer first, then work: a session that said nothing a minute after the wake is reminded once.
+// Answer first, then work: when nothing shows that the wake arrived, or its session has been closed, it is repeated once after a minute.
 import { expect, test } from "bun:test";
 import { partyNoteText } from "../../src/platforms/lark/party/cli.ts";
 import { joinParty, noteReaction, party, pollParty, type PartyPollDeps } from "../../src/platforms/lark/party/party.ts";
 import type { LarkMessage, LarkRun } from "../../src/platforms/lark/chat.ts";
-import { readState } from "../../src/wake.ts";
+import { noteWake, readState, type Delivered, type Roster } from "../../src/wake.ts";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chooseVoice, dropVoice } from "../../src/voice.ts";
@@ -24,7 +24,7 @@ function group(over: Partial<PartyPollDeps> = {}, all = true) {
     return { code: 0, stdout: JSON.stringify({ ok: true, data }), stderr: "" };
   };
   joinParty({ chat: CHAT, owner: OWNER, cursor: 0, tenant: null, all }, env, clock);
-  const deps: PartyPollDeps = { env, run, now: () => clock, log: () => {}, text: partyNoteText("en"), selfUser: ME, deliver: async (_o, text) => { woken.push(text); return 0; }, ...over };
+  const deps: PartyPollDeps = { env, run, now: () => clock, log: () => {}, text: partyNoteText("en"), selfUser: ME, deliver: async (_o, text) => { woken.push(text); return 3; }, ...over }; // 3: ocs cannot say whether it arrived
   return { env, chat, woken, reactions, asked, at: () => clock, round: async (ms = 0) => { clock += ms; return pollParty(deps); } };
 }
 
@@ -41,6 +41,34 @@ test("no answer a minute after the wake: one reminder, never a second", async ()
   expect(g.woken[1]).toContain("party send " + CHAT + " --reply-to om_msg1");
   await g.round(90_000);
   expect(g.woken).toHaveLength(2);
+});
+
+test("a wake that surely arrived is not repeated, one that did not is (#583)", async () => {
+  for (const [code, parked, times] of [[0, false, 1], ["deferred", false, 1], [0, true, 2], [2, false, 2], [3, false, 2], ["timeout", false, 2]] as [Delivered, boolean, number][]) {
+    let g: ReturnType<typeof group>;
+    g = group({ roster: async () => new Map([[OWNER, OWNER]]), deliver: async (owner, text) => { g.woken.push(text); if (parked) noteWake(g.env, owner, "parked", g.at()); return code; } });
+    g.chat.push(said(1, "@leo look at the server", toMe));
+    await g.round();
+    for (const ms of [61_000, 21_000, 61_000]) await g.round(ms);
+    expect([code, parked, g.woken.length]).toEqual([code, parked, times]);
+    expect(open(g)).toBeUndefined();
+  }
+});
+
+test("it arrived, but its session was closed since: repeated once; closed and opened again, it is the same session", async () => {
+  for (const back of [false, true]) {
+    let live: Roster = new Map([[OWNER, OWNER]]);
+    const woken: string[] = [], g = group({ roster: async () => live, deliver: async (_o, text) => { woken.push(text); return 0; } });
+    g.chat.push(said(1, "@leo look at the server", toMe));
+    await g.round();
+    live = new Map();
+    await g.round(61_000);
+    expect(woken).toHaveLength(1); // one miss may be a mistake
+    if (back) live = new Map([[OWNER, OWNER]]);
+    await g.round(21_000);
+    await g.round(21_000);
+    expect(woken).toHaveLength(back ? 1 : 2);
+  }
 });
 
 test("a word, a reaction or the user typing it themselves is an answer", async () => {

@@ -37,7 +37,6 @@ import { readTabs, refreshTabs, rexBlockOf } from "./tabs.ts";
 import { recordSent } from "./sent-log.ts";
 import { larkStyle, styleCommand } from "./style.ts";
 import { installLarkHook, larkHookCommand, larkHookTargets, uninstallLarkHook } from "./hooks.ts";
-import { restedSince } from "../../live.ts";
 import type { AutostartPlan } from "../../lan-autostart.ts";
 import type { PollerService } from "../../poller-service.ts";
 import {
@@ -216,7 +215,6 @@ export function larkWake(lang: Locale): WakeCli {
         context: (owner) => claudeMemory(owner, c.env),
         roster: (need) => liveAddresses(c.env, undefined, undefined, { need, sure: true }),
         toSender: senderWaker({ ...c, now: Date.now }, lang),
-        rested: (owner) => restedSince(owner, c.env),
         turnOver: (owner, id) => turnOver(owner, id, c.env),
         deliver: c.deliver,
         onError: async (error) => {
