@@ -33,6 +33,8 @@ const (
 
 	lineMax   = 256 << 10
 	phonesMax = 8
+	// asksMost is how often an hour a Mac can ask to do everything.
+	asksMost = 3
 )
 
 var (
@@ -49,7 +51,15 @@ type greeting struct {
 	Name  string `json:"name"`
 	// Mac: it is no phone but another Mac, which can be looked at in turn.
 	Mac bool `json:"mac,omitempty"`
+	// Scope is the widest that this app knows what to do with.
+	Scope int `json:"scope,omitempty"`
 }
+
+// Everything is the scope of a Mac that the user let see and do all that can be
+// done on this one, whom to trust included. Whoever has none does what a phone
+// may. It is written down with the yes: should a later app let a Mac do more
+// than the user read then, that gets a higher number, and is asked for anew.
+const Everything = 1
 
 // verdict is what the Mac says to it, before anything else. With a code the
 // user has to agree first, and another verdict follows.
@@ -60,6 +70,10 @@ type verdict struct {
 	// Beats: say every now and then that you still wait, and get this again.
 	Beats  bool `json:"beats,omitempty"`
 	Paired bool `json:"paired,omitempty"`
+	// Scope is what the user let this one do, and Most what they could: nothing
+	// with an app from before this.
+	Scope int `json:"scope,omitempty"`
+	Most  int `json:"most,omitempty"`
 }
 
 // verbs are the actions a phone may ask for. Left out is what shows something

@@ -126,7 +126,7 @@ var updateEn = Update{
 	Fresh: "Updated", What: "What this version brought", See: "Show", This: "This version",
 	Brew: "Switch", BrewSub: "Homebrew is on this Mac. It can keep Shikigami and the app up to date. Settings and covered chats stay; on-call restarts once.", Brewing: "Switching to Homebrew…", Brewed: "Homebrew looks after the updates now", BrewFailed: "That did not work. Updates go on as before",
 	News: map[string]string{
-		"next":   "sessions: On Windows, replies on X can wake a session. Email replies need a Windows build of mail-use",
+		"next":   "settings: Let another of your Macs see and do everything on this one, with one click here. Settings, Devices says what each may do, and takes it back\nsessions: On Windows, replies on X can wake a session. Email replies need a Windows build of mail-use",
 		"0.42.0": "home: When something does not work, the reason stands below in small print. If it is not known whether it was done, the app says so",
 		"0.41.0": "settings: The island at the left, at the right or on a screen without a notch is a small capsule below the menu bar now, with the fox and what goes on. An open card floats there too\nchats: Choose Say less for a group: jokes and praise get no answer, and what can wait goes out some minutes later. Each group shows how much the AI said today",
 		"0.40.0": "settings: Rules in force lists what you set, what the AI learned and what a session wrote. Search it, and take most of them back there\nsettings: Have messages of each app received from login on, with one switch each. X has its switches too\ndates: On a phone, the day by day list also has your Lark calendar, the dates noted here and who is on leave\npeople: What you said no to, such as two accounts being one person, is listed and can be asked again",
@@ -205,7 +205,7 @@ var updateZh = Update{
 	Fresh: "更新好了", What: "这一版多了什么", See: "查看", This: "这一版",
 	Brew: "换过去", BrewSub: "这台 Mac 装了 Homebrew，可以改由它更新式神和 App。设置和接管范围不变，值班会重启一次。", Brewing: "正在换到 Homebrew…", Brewed: "换好了，以后由 Homebrew 更新", BrewFailed: "没换成，还是照原来的方式更新，不影响使用",
 	News: map[string]string{
-		"next":   "sessions: 在 Windows 上，X 的回复也能叫醒会话了。等邮件回复还需要 Windows 版 mail-use",
+		"next":   "settings: 点一下就能让你的另一台 Mac 在这台上看全部、做全部。「设备」里写着每台能做什么、什么时候同意的，随时能改回来\nsessions: 在 Windows 上，X 的回复也能叫醒会话了。等邮件回复还需要 Windows 版 mail-use",
 		"0.42.0": "home: 没做成的时候，下面会用小字写出原因。不确定做没做成的，也会直接告诉你",
 		"0.41.0": "settings: 灵动岛靠左、靠右或在没有刘海的屏幕上时，平时是菜单栏下面一颗小胶囊，看得到小狐狸和状态。展开的卡片也离开菜单栏一点，不再像被盖住\nchats: 群里嫌 AI 话多，就在「怎么回」选「少说话」：玩笑和夸奖不接，不急的隔几分钟再回。每个群写着今天 AI 说了几条、占几成",
 		"0.40.0": "settings: 第一行「现在生效的规则」，你定的、AI 学来的、会话写的都在这里，能搜，大多数能当场撤\nsettings: 开机后自动收消息，每个聊天软件一个开关。X 也有开关了\ndates: 手机上按天列的安排，也有飞书日历、记下的日期和同事休假\npeople: 你说过「不是同一个人」「不用记」的，列在「梳理」里，可以放回来再问",
@@ -284,7 +284,7 @@ var updateJa = Update{
 	Fresh: "更新しました", What: "この版で増えたこと", See: "見る", This: "この版",
 	Brew: "切り替える", BrewSub: "この Mac には Homebrew があります。式神とアプリの更新を任せられます。設定と対応範囲はそのままで、当番が一度だけ再起動します。", Brewing: "Homebrew に切り替えています…", Brewed: "切り替えました。これからは Homebrew が更新します", BrewFailed: "切り替えられませんでした。更新は今までどおり続きます",
 	News: map[string]string{
-		"next":   "sessions: Windows でも X の返信でセッションが再開します。メールの返信には Windows 版の mail-use が必要です",
+		"next":   "settings: 1 回押すだけで、ほかの自分の Mac からこの Mac のすべてを見て操作できます。各 Mac に何を許可したかは「デバイス」に出て、いつでも戻せます\nsessions: Windows でも X の返信でセッションが再開します。メールの返信には Windows 版の mail-use が必要です",
 		"0.42.0": "home: うまくいかなかったときは、理由が下に小さく出ます。実行されたか分からない場合も、そう伝えます",
 		"0.41.0": "settings: アイランドを左や右に置いたとき、またはノッチのない画面では、メニューバーの下に小さなカプセルで出ます。キツネと今の様子が見え、開いたカードもメニューバーから少し離れます\nchats: グループの返信のしかたに「控えめ」が加わりました。冗談や称賛には返さず、急がないものは数分おいて送ります。今日 AI が何件書いたかもグループごとに出ます",
 		"0.40.0": "settings: 「有効なルール」に、自分で決めたもの、AI が覚えたもの、セッションが書いたものが並びます。検索でき、ほとんどはその場で取り消せます\nsettings: ログイン後の自動受信をアプリごとに切り替えられます。X にもスイッチがあります\ndates: スマホの日ごとの一覧に、Lark のカレンダー、記録した日程、同僚の休暇も出ます\npeople: 「別の人」などと答えたものが一覧になり、また聞くように戻せます",
@@ -363,7 +363,7 @@ var updateEs = Update{
 	Fresh: "Actualizada", What: "Qué trae esta versión", See: "Ver", This: "Esta versión",
 	Brew: "Cambiar", BrewSub: "Este Mac tiene Homebrew, que puede mantener al día Shikigami y la app. Los ajustes y los chats cubiertos no cambian; la guardia se reinicia una vez.", Brewing: "Cambiando a Homebrew…", Brewed: "Ahora Homebrew se encarga de actualizar", BrewFailed: "No se pudo cambiar. Las actualizaciones siguen como antes",
 	News: map[string]string{
-		"next":   "sessions: En Windows, las respuestas en X reactivan la sesión. Para el correo hace falta una versión de mail-use para Windows",
+		"next":   "settings: Con un clic aquí, otro de tus Macs puede verlo y hacerlo todo en este. En Dispositivos se ve qué puede hacer cada uno y se retira\nsessions: En Windows, las respuestas en X reactivan la sesión. Para el correo hace falta una versión de mail-use para Windows",
 		"0.42.0": "home: Cuando algo no funciona, debajo se lee el motivo en letra pequeña. Si no se sabe si se hizo, también lo dice",
 		"0.41.0": "settings: A la izquierda, a la derecha o en una pantalla sin muesca, la isla es ahora una pequeña cápsula bajo la barra de menús, con el zorro y lo que pasa. La tarjeta abierta también flota ahí\nchats: Elige Hablar menos en un grupo: no responde a bromas ni halagos, y lo que no corre prisa sale unos minutos después. Cada grupo muestra cuánto escribió hoy la IA",
 		"0.40.0": "settings: Reglas en vigor reúne lo que pusiste tú, lo que aprendió la IA y lo que escribió una sesión. Se busca, y casi todo se quita allí mismo\nsettings: Recibe los mensajes de cada app al iniciar sesión, con un interruptor para cada una. X también tiene los suyos\ndates: En el móvil, la lista por días incluye tu calendario de Lark, las fechas anotadas y quién está de vacaciones\npeople: Lo que rechazaste, como que dos cuentas sean la misma persona, está en una lista y puede volver a preguntarse",
