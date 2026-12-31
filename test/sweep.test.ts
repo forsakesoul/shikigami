@@ -124,6 +124,33 @@ test("an app that cannot be read stops all of it, and nobody loses the place", a
   expect(prompts[0]).toContain("明天去吗 8");
   expect(progress(main)).toMatchObject({ people: 3, none: 3 });
 });
+test("older messages that came from the phone are counted by themselves, and only they are read", async () => {
+  person("wx_lin", 9);
+  sweep(main, true, NOW);
+  await run(20);
+  expect(prompts).toHaveLength(1);
+  const asked: string[] = [], with_ = { ...reader, older: async (c: string, before: number) => { asked.push(c); return chats[c]!.some((m) => Number((m as { time?: number }).time) < before); } };
+  const go = async (steps: number, from: number) => { for (let i = 0; i < steps; i++) { await sweepStep(main, with_, async () => rooms, from + i * 20_000, () => false); await befriended(main, with_, from + i * 20_000); } };
+  await go(60, NOW + 3_600_000);
+  expect([prompts.length, asked.length > 0, asked.length < 5]).toEqual([1, true, true]);
+  chats.wx_lin!.push(...Array.from({ length: 6 }, (_, d) => [said("wx_me", NOW - (100 + d) * DAY - 1, "搬家那天 " + d), said("wx_lin", NOW - (100 + d) * DAY - 2, "我来帮忙 " + d)]).flat());
+  await go(120, NOW + 3 * 3_600_000);
+  expect(prompts).toHaveLength(2);
+  expect([prompts[1]!.includes("搬家那天 5"), prompts[1]!.includes("明天去吗")]).toEqual([true, false]);
+  await go(120, NOW + 5 * 3_600_000);
+  expect(prompts).toHaveLength(2);
+});
+test("the button takes those left out too, and says so only once", async () => {
+  for (let i = 0; i < MOST + 5; i++) person("wx_p" + i, 4);
+  sweep(main, true, NOW);
+  main.set("sweep", { ...main.get<object>("sweep")!, wide: undefined, fast: undefined });
+  await run(60);
+  expect(progress(main, NOW)).toMatchObject({ more: 5, first: expect.any(Number) });
+  expect(hurry(main, "wechat")).toBe(true);
+  await run(100, NOW + 60 * 20_000);
+  expect([friends(main).length, progress(main)!.more, progress(main)!.none]).toEqual([MOST + 5, undefined, MOST + 5]);
+  expect(hurry(main, "wechat")).toBe(false);
+});
 test("one chat that fails again and again comes after all others, and its card says why", async () => {
   person("wx_a", 9); person("wx_b", 3);
   sweep(main, true, NOW);

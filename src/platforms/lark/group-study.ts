@@ -8,7 +8,7 @@ import { messageTime } from "../../wake.ts";
 import { TONES } from "./card.ts";
 import type { LarkMessage } from "./chat.ts";
 import { key } from "./duty.ts";
-import { asked, friend, noteRelation, typedBy, type FriendReader } from "./friends.ts";
+import { asked, friend, noSmall, noteRelation, smallMay, typedBy, type FriendReader } from "./friends.ts";
 import { mergeNotes, MOMENTS_FORM, momentsPart, takeMoments, type Shown } from "./impression.ts";
 import { nickname } from "./names.ts";
 import { draftState } from "./oncall-policy.ts";
@@ -22,7 +22,7 @@ import { troubleIn, type RunTrouble } from "../../run-trouble.ts";
 const RUN_MS = 5 * 60_000, LINES = 200, CHARS = 16_000, LINE = 300, ENOUGH = 8, DAYS = 2, OWN = 3, AROUND = 4;
 type Who = { who: string; name: string };
 /** by: whose line each one is, "me" only where the user typed it. */
-interface Run { id: string; until: number; chat: string; people: Record<string, Who>; by: string[]; days: string[]; /** The lines that speak of having left a company. */ gone?: number[]; said?: Shown[] }
+interface Run { id: string; light?: true; until: number; chat: string; people: Record<string, Who>; by: string[]; days: string[]; /** The lines that speak of having left a company. */ gone?: number[]; said?: Shown[] }
 const STUDY = "groupstudy";
 const running = (main: Desk): Run | undefined => main.get<{ run?: Run } | null>(STUDY)?.run;
 export const studying = (main: Desk): boolean => running(main) !== undefined;
@@ -59,11 +59,12 @@ export function studyGroup(main: Desk, reader: Pick<FriendReader, "owner" | "our
     return { n: i + 1, at: days[i], who, ...(agent ? { agent: true } : {}), text: t };
   });
   if (new Set(days).size < DAYS) return false;
-  const run: Run = { id: randomUUID(), until: now + RUN_MS, chat, people: Object.fromEntries(found.map((p) => [alias.get(p.who)!, { who: p.who, name: p.name }])), by, days, gone: picked.flatMap(({ text: t }, i) => (PARTED.test(t) ? [i + 1] : [])), said: picked.map(({ m, text: t }, i) => ({ id: String(m.message_id), at: messageTime(m)!, by: app + m.sender!.id, mine: m.sender!.id === reader.owner, ...(by[i] === "agent" ? { agent: true } : {}), text: t })) };
+  const small = first && smallMay(now);
+  const run: Run = { id: randomUUID(), ...(small ? { light: true as const } : {}), until: now + RUN_MS, chat, people: Object.fromEntries(found.map((p) => [alias.get(p.who)!, { who: p.who, name: p.name }])), by, days, gone: picked.flatMap(({ text: t }, i) => (PARTED.test(t) ? [i + 1] : [])), said: picked.map(({ m, text: t }, i) => ({ id: String(m.message_id), at: messageTime(m)!, by: app + m.sender!.id, mine: m.sender!.id === reader.owner, ...(by[i] === "agent" ? { agent: true } : {}), text: t })) };
   main.set(STUDY, { run });
   asked(main, now, false, first);
   try {
-    if (main.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--for", "learn", "--run-id", run.id, "--", groupPrompt([...found.map((p) => ({ who: alias.get(p.who), name: p.name })), ...lines], momentsPart(main, localeOf(main.get("locale")), found.map((p) => ({ alias: alias.get(p.who)!, key: p.who })), false))).id !== run.id) throw Error("Run mismatch");
+    if (main.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--for", "learn", ...(small ? ["--light"] : []), "--run-id", run.id, "--", groupPrompt([...found.map((p) => ({ who: alias.get(p.who), name: p.name })), ...lines], momentsPart(main, localeOf(main.get("locale")), found.map((p) => ({ alias: alias.get(p.who)!, key: p.who })), false))).id !== run.id) throw Error("Run mismatch");
   } catch (e) { main.set(STUDY, null); throw Object.assign(Error("The AI did not start"), { trouble: troubleIn(e) ?? "start" }); }
   return true;
 }
@@ -106,15 +107,15 @@ export function stopGroupStudy(main: Desk): void {
   if (run) { try { main.agent("cancel", run.id); } catch { /* over already */ } main.set(STUDY, null); }
 }
 /** Looks whether the AI has answered, for which group, and whether that was of use. */
-export function groupStudied(main: Desk, now = Date.now()): { chat: string; ok: boolean; /** Why nothing came: the AI is out of order. */ why?: RunTrouble } | undefined {
+export function groupStudied(main: Desk, now = Date.now()): { chat: string; ok: boolean; /** Why nothing came: the AI is out of order. */ why?: RunTrouble; /** Only the small model may not be used: it is asked again without it. */ again?: true } | undefined {
   const run = running(main);
   if (!run) return;
   let state: ReturnType<typeof draftState> = "wait", reply = "", why: RunTrouble | undefined;
-  try { const r = main.agent("result", run.id); state = draftState(r, run.id); reply = String(r.reply ?? ""); if (r.state === "failed") why = troubleIn(r); } catch { /* judged by the time limit */ }
+  try { const r = main.agent("result", run.id); state = draftState(r, run.id); reply = String(r.reply ?? ""); if (r.state === "failed") why = troubleIn(r); if (why === "model" && run.light) noSmall(now); } catch { /* judged by the time limit */ }
   if (state === "wait" && now < run.until) return;
   if (state === "wait") try { main.agent("cancel", run.id); } catch { /* over already */ }
   let ok = false;
   if (state === "ready" || state === "drained") try { apply(main, run, reply, now); ok = true; } catch { /* nothing usable */ }
   main.set(STUDY, null);
-  return { chat: run.chat, ok, ...(why ? { why } : {}) };
+  return { chat: run.chat, ok, ...(why ? { why } : {}), ...(why === "model" && run.light ? { again: true as const } : {}) };
 }

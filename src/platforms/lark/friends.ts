@@ -20,16 +20,16 @@ import { family, fromRemark, hintsOf, kindOf, near, PARTED, RELATION, relationIn
 import { readsAsAi } from "./style.ts";
 import { troubleIn, type RunTrouble } from "../../run-trouble.ts";
 import { aiFor, type Ai } from "../../ai.ts";
-import { nearlyUsed } from "../../ai-use.ts";
+import { allowance, type Allowance } from "../../ai-use.ts";
 import { later } from "../later.ts";
 
 /** key: their account. chat: the direct chat with them there. peer: their ID, where it is not the chat's. since: when the user named them. read: the newest message that was read.
  *  auto: found by the reading of the whole app (sweep.ts), days: when the user wrote to them. cut: from then on sessions wrote there. kin: family, so nothing else is read. */
 export interface Friend { key: string; chat: string; peer?: string; name: string; since: number; read?: number; at?: number; wait?: number; auto?: true; days?: string[]; cut?: number; kin?: true; /** Not among those talked with most: read after them, and looked at again once a week. */ far?: true; /** When the old chat was read once more for what brings them back to mind. Not again, whatever came of it. */ back?: number;
-  /** So many questions their chat is worth, by the days and by how much there is. */ want?: number; /** The first pass: so many parts were read, of so many, up to that message. */ part?: [done: number, of: number, upTo: number]; /** When the first pass over this chat was done. */ pass?: number; /** Reading failed so often in a row. It is tried again soon, and after some times later than all others. */ fail?: Fail }
+  /** So many questions their chat is worth, by the days and by how much there is. */ want?: number; /** The first pass: so many parts were read, of so many, up to that message. */ part?: [done: number, of: number, upTo: number]; /** When the first pass over this chat was done. */ pass?: number; /** The oldest message there was then. */ start?: number; /** Older ones came later, such as from the phone: only what is before that is still to be read. */ early?: number; /** Reading failed so often in a row. It is tried again soon, and after some times later than all others. */ fail?: Fail }
 /** unread: the app did not give the chat. ai: nothing usable came back. */
 export interface Fail { n: number; why: "unread" | "ai"; at: number; until: number }
-interface Run { id: string; key: string; until: number; upTo: number; mine: number[]; lines: number; /** The day of each line. */ days?: string[]; /** The lines that speak of having left a company. */ gone?: number[]; /** The remark says what they are. */ settled?: true; said?: Shown[]; /** Only for that: nothing else is taken from it. */ old?: true; /** Of the first pass: the nth part of so many. */ part?: [nth: number, of: number] }
+interface Run { id: string; key: string; until: number; upTo: number; mine: number[]; lines: number; /** The day of each line. */ days?: string[]; /** The lines that speak of having left a company. */ gone?: number[]; /** The remark says what they are. */ settled?: true; said?: Shown[]; /** Only for that: nothing else is taken from it. */ old?: true; /** Of the first pass: the nth part of so many. */ part?: [nth: number, of: number]; /** The oldest message there is. */ start?: number; /** Older than what is known already, which stays. */ early?: true; light?: true }
 interface Friends { list: Friend[]; run?: Run; /** Why the reading rests, since when: the AI is out of order. */ trouble?: { why: RunTrouble; at: number } }
 /** Where the reading of a whole app is kept (sweep.ts). */
 export const sweepKey = (app: AppName): string => (app === "wechat" ? "sweep" : "sweep:" + app);
@@ -45,6 +45,8 @@ export interface FriendReader {
   cut?(chat: string, rows: readonly LarkMessage[]): number | undefined;
   /** Is all known that this needs, back to then? If not, it goes on finding out for a while, and is asked again the next time. */
   ready?(since: number, /** How long it may take now. */ ms?: number): Promise<boolean>;
+  /** Is there anything in this chat from before then? */
+  older?(chat: string, before: number): Promise<boolean>;
   /** What was said in the voice messages of that time, by the id of the message, where this computer can write it down. */
   spoken?(chat: string, from: number, to: number): Promise<ReadonlyMap<string, string>>;
   /** The names the user gave the people of these chats, where the app has such. */
@@ -71,12 +73,16 @@ interface Asks { day: number; n: number; old?: number; /** So many more than usu
 const today = (desk: Desk, now: number): Asks | undefined => { const a = desk.get<Asks | null>("asks"); return a && now - a.day < DAY && now >= a.day ? a : undefined; };
 /** When there are questions again, once those of the day are used up. */
 export const asksAgain = (desk: Desk): number | undefined => { const a = desk.get<{ day: number } | null>("asks"); return a ? a.day + DAY : undefined; };
-/** first: for the first pass, where the user agreed to have it done at once. */
-export const mayAsk = (desk: Desk, now: number, first = false): boolean => { const a = today(desk, now); return first ? (a?.first ?? 0) < FIRST_A_DAY && spare(now) === undefined : (a?.n ?? 0) < ASKS_A_DAY + (a?.more ?? 0); };
-/** Hardly anything is left of the user's allowance: until when the first pass waits. */
-export const spare = (now: number): number | undefined => {
+/** What can wait leaves the last tenth of the allowance to the user. Where they pressed the button for it, it goes on until hardly anything is left. */
+export const NEAR = 0.9, LAST = 0.97;
+/** first: for the first pass, where the user agreed to have it done at once, up to so much of the allowance. */
+export const mayAsk = (desk: Desk, now: number, first?: number): boolean => { const a = today(desk, now); return first !== undefined ? (a?.first ?? 0) < FIRST_A_DAY && spare(now, first) === undefined : (a?.n ?? 0) < ASKS_A_DAY + (a?.more ?? 0); };
+/** So much of the user's allowance is used: until when the first pass waits. */
+export const spare = (now: number, most = NEAR): number | undefined => { const a = allowed(now); return a && a.used >= most ? a.until : undefined; };
+/** What the chosen AI says of the allowance. */
+export const allowed = (now: number): Allowance | undefined => {
   if (now < mine.at || now - mine.at > 60_000) mine = { id: aiFor(process.env)?.id, at: now };
-  return nearlyUsed(process.env, mine.id, now);
+  return allowance(process.env, mine.id, now);
 };
 let mine: { id?: Ai["id"]; at: number } = { at: 0 };
 /** As many again today: the user asked for it. False: today's are not used up. */
@@ -102,7 +108,7 @@ export function personal(desk: Desk, k: string): boolean {
   return friend(desk, k)?.kin === true || apart(desk.db).some((n) => n.key === k && n.what === "relation" && (n.kind === "family" || n.kind === "friend" || n.kind === "classmate" || near(n.text)));
 }
 /** Is their chat still to be read by the first pass? Who was read before anything was kept to bring them back to mind is read once more. */
-export const unpassed = (f: Friend): boolean => !f.kin && f.pass === undefined && !(f.at !== undefined && (f.back ?? 0) > 0 && f.part === undefined && (f.want ?? partsFor(f.days?.length ?? 0)) === 1);
+export const unpassed = (f: Friend): boolean => !f.kin && f.pass === undefined && (f.early !== undefined || !(f.at !== undefined && (f.back ?? 0) > 0 && f.part === undefined && (f.want ?? partsFor(f.days?.length ?? 0)) === 1));
 /** So many questions are left of it. */
 export const passLeft = (f: Friend): number => (unpassed(f) ? Math.max(1, (f.part?.[1] ?? f.want ?? 1) - (f.part?.[0] ?? 0)) : 0);
 const stuck = (f: Friend): boolean => (f.fail?.n ?? 0) >= STUCK;
@@ -164,7 +170,7 @@ export const aiRests = (desk: Desk, now: number): boolean => { const t = of(desk
 /** The AI was seen to: go on at once. */
 export function friendsAgain(desk: Desk): void { const s = of(desk); if (s.trouble) desk.set("friends", { ...s, trouble: undefined } satisfies Friends); }
 /** The user's word, for one person. Off keeps what was noted: they can clear it line by line. */
-export function befriend(desk: Desk, f: Pick<Friend, "key" | "chat" | "peer" | "name" | "auto" | "days" | "cut" | "far" | "want">, on: boolean, now = Date.now()): void {
+export function befriend(desk: Desk, f: Pick<Friend, "key" | "chat" | "peer" | "name" | "auto" | "days" | "cut" | "far" | "want" | "start">, on: boolean, now = Date.now()): void {
   const s = of(desk);
   if (!on) {
     if (s.run?.key === f.key) try { desk.agent("cancel", s.run.id); } catch { /* over already */ }
@@ -172,7 +178,7 @@ export function befriend(desk: Desk, f: Pick<Friend, "key" | "chat" | "peer" | "
   } else if (s.list.some((x) => x.key === f.key)) {
     // Named by the user now, not only found.
     if (!f.auto) desk.set("friends", { ...s, list: s.list.map((x) => (x.key === f.key ? { ...x, auto: undefined, days: undefined, far: undefined } : x)) } satisfies Friends);
-    else desk.set("friends", { ...s, list: s.list.map((x) => (x.key === f.key && x.auto ? { ...x, far: f.far, want: f.want ?? x.want, days: [...new Set([...(x.days ?? []), ...(f.days ?? [])])].sort().slice(-180) } : x)) } satisfies Friends);
+    else desk.set("friends", { ...s, list: s.list.map((x) => (x.key === f.key && x.auto ? { ...x, ...(x.pass !== undefined && x.start !== undefined && f.start !== undefined && f.start < x.start - DAY ? { pass: undefined, early: x.start } : {}), far: f.far, want: f.want ?? x.want, days: [...new Set([...(x.days ?? []), ...(f.days ?? [])])].sort().slice(-180) } : x)) } satisfies Friends);
   } else desk.set("friends", { ...s, list: [...s.list, { key: f.key, chat: f.chat, ...(f.peer === undefined ? {} : { peer: f.peer }), name: f.name, since: now, ...(f.auto ? { auto: true, days: f.days ?? [], ...(f.far ? { far: true as const } : {}), ...(f.want ? { want: f.want } : {}) } : {}), ...(f.cut === undefined ? {} : { cut: f.cut }) }] } satisfies Friends);
 }
 
@@ -205,14 +211,16 @@ export function byRemark(desk: Desk, k: string, name: string, remark: string | u
 
 function apply(desk: Desk, f: Friend, run: Run, reply: string, now: number): void {
   const got = JSON.parse(reply.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "")) as { about?: unknown; moments?: unknown; gist?: unknown; own?: unknown }, seen = new Set<string>();
-  const memories = () => { if (run.said) { takeMoments(desk, f, got.moments, got.gist, run.said, { name: f.name }, now); takeOwn(desk, f, got.own, run.said, { name: f.name }); } };
+  // What is known already is newer than this.
+  const had = new Set(run.early ? apart(desk.db).filter((n) => n.key === f.key).map((n) => n.what) : []);
+  const memories = () => { if (run.said) { takeMoments(desk, f, got.moments, run.early && desk.get("gist:" + f.key) ? undefined : got.gist, run.said, { name: f.name }, now); takeOwn(desk, f, got.own, run.said, { name: f.name }); } };
   if (run.old) return memories();
   const kin = (Array.isArray(got.about) ? got.about : []).some((x) => x?.what === "relation" && (x.kind === "family" || (typeof x.value === "string" && family(x.value))));
   // Of family nothing else is noted: nobody forgets who they are.
   if (!kin) memories();
   for (const x of (Array.isArray(got.about) ? got.about : []) as { what?: unknown; value?: unknown; proof?: unknown; kind?: unknown; signs?: unknown }[]) {
     const what = READ.find((w) => w === x?.what), value = typeof x?.value === "string" ? x.value : "", proof = Array.isArray(x?.proof) ? x.proof : [];
-    if (what === undefined || seen.has(what) || value.trim() === "" || proof.length === 0 || !proof.every((n) => Number.isInteger(n) && n >= 1 && n <= run.lines)) continue;
+    if (what === undefined || seen.has(what) || had.has(what) || value.trim() === "" || proof.length === 0 || !proof.every((n) => Number.isInteger(n) && n >= 1 && n <= run.lines)) continue;
     if (what === "tone" && (!(TONES as readonly string[]).includes(value) || new Set(proof.filter((n) => run.mine.includes(n))).size < OWN)) continue;
     const nick = what === "call" ? nickname(value) : value;
     if (nick === undefined || (what === "call" && (key(nick) === key(f.name) || new Set(proof.flatMap((n) => (run.mine.includes(n) ? [run.days?.[(n as number) - 1]] : []))).size < 2))) continue;
@@ -227,6 +235,10 @@ function apply(desk: Desk, f: Friend, run: Run, reply: string, now: number): voi
   }
 }
 
+/** Until then the small model is not asked. */
+let own = 0;
+export const smallMay = (now: number): boolean => now >= own;
+export const noSmall = (now: number): void => { own = now + DAY; };
 /** One step in one app: look at the running reading, whatever app it is of, or start the next one. After the first pass each person at most once a day. */
 export async function befriended(desk: Desk, reader: FriendReader, now = Date.now(), app: AppName = "wechat", /** The computer has much to do: whom the user did not name can wait. */ rests: () => boolean = () => false): Promise<void> {
   const s = of(desk);
@@ -236,6 +248,8 @@ export async function befriended(desk: Desk, reader: FriendReader, now = Date.no
     try { const r = desk.agent("result", run.id); state = draftState(r, run.id); reply = String(r.reply ?? ""); if (r.state === "failed") why = troubleIn(r); } catch { /* judged by the time limit */ }
     if (state === "wait" && now < run.until) return;
     if (state === "wait") try { desk.agent("cancel", run.id); } catch { /* over already */ }
+    // This account may not use the small model: the user's own does it for a day.
+    if (why === "model" && run.light) { noSmall(now); return desk.set("friends", { list: s.list } satisfies Friends); }
     // It would fail for the next one too: all of them wait, and nobody counts as looked at.
     if (why !== undefined && why !== "failed") return desk.set("friends", { list: s.list, trouble: { why, at: now } } satisfies Friends);
     let ok = false;
@@ -246,16 +260,16 @@ export async function befriended(desk: Desk, reader: FriendReader, now = Date.no
     if (run.part) {
       const [nth, all] = run.part;
       return put((x) => (!ok ? { fail: failing(x, "ai", now) } : nth < all ? { part: [nth, all, run.upTo], fail: undefined, ...kin(x) }
-        : { part: undefined, fail: undefined, pass: now, at: now, back: now, read: run.upTo, wait: now + (x.far ? 7 : 1) * DAY, ...kin(x) }));
+        : { part: undefined, early: undefined, fail: undefined, pass: now, ...(run.start === undefined ? {} : { start: run.start }), at: now, back: now, read: Math.max(x.read ?? 0, run.upTo), wait: now + (x.far ? 7 : 1) * DAY, ...kin(x) }));
     }
     return put((x) => ({ ...(ok || !x.auto ? { at: now } : {}), wait: now + (x.far && ok ? 7 : 1) * DAY, ...(ok ? { read: run.upTo } : {}), ...(ok && x.read === undefined ? { back: now } : {}), ...kin(x) }));
   }
   if (aiRests(desk, now) || unreadable(desk, app, now) !== undefined || reader.owner === "") return;
   mergeNotes(desk, now);
-  const all = desk.get<{ on?: boolean; wide?: true; fast?: true } | null>(sweepKey(app)), sweeping = all?.on === true, passes = (x: Friend) => sweeping && unpassed(x);
+  const all = desk.get<{ on?: boolean; wide?: true; fast?: true; full?: true } | null>(sweepKey(app)), sweeping = all?.on === true, passes = (x: Friend) => sweeping && unpassed(x);
   // Whoever the user named comes first, then the first pass, those talked with most before all others. A chat that failed keeps its place, unless it failed again and again.
   const turn = (x: Friend) => (!x.auto && x.at === undefined ? 0 : passes(x) ? (stuck(x) ? 2 : 1) : !x.auto ? 0 : 3), days = (x: Friend) => (passes(x) ? x.days?.length ?? 0 : 0);
-  const here = s.list.filter((x) => appOf(x.key) === app && reader.holds?.(x.chat) !== false && (!x.auto || sweeping)), usual = mayAsk(desk, now), quick = all?.fast ? mayAsk(desk, now, true) : usual;
+  const here = s.list.filter((x) => appOf(x.key) === app && reader.holds?.(x.chat) !== false && (!x.auto || sweeping)), usual = mayAsk(desk, now), quick = all?.fast ? mayAsk(desk, now, all.full ? LAST : NEAR) : usual;
   // One question at a time: a group may be read about now.
   const group = desk.get<{ run?: unknown } | null>("groupstudy")?.run !== undefined;
   const due = here.filter((x) => !x.kin && now >= Math.max(x.fail?.until ?? 0, passes(x) ? 0 : x.wait ?? 0) && (passes(x) ? quick && !group : usual)).sort((a, b) => turn(a) - turn(b) || days(b) - days(a))[0];
@@ -286,7 +300,8 @@ export async function befriended(desk: Desk, reader: FriendReader, now = Date.no
   // Switched off while the chat was being read, or another app was faster.
   if (!friend(desk, f.key) || of(desk).run) return;
   takeContacts(desk, app, messages, reader.owner, { name: f.name, direct: true, who: f.key });
-  const from = old ? 0 : pass ? (all?.wide || !f.auto ? 0 : now - 2 * FIRST) : f.read ?? (first ? (all?.wide ? 0 : now - 2 * FIRST) : now - FIRST), upTo = pass && f.part ? f.part[2] : Infinity;
+  const from = old ? 0 : pass ? (all?.wide || !f.auto ? 0 : now - 2 * FIRST) : f.read ?? (first ? (all?.wide ? 0 : now - 2 * FIRST) : now - FIRST), upTo = pass ? f.part?.[2] ?? (f.early === undefined ? Infinity : f.early - 1) : Infinity;
+  const start = pass ? messages.reduce((a, m) => Math.min(a, messageTime(m) ?? a), now) : undefined;
   const inTime = (m: LarkMessage) => (!f.auto || cut === undefined || (messageTime(m) ?? 0) < cut) && !m.deleted && !!m.sender?.id && (messageTime(m) ?? 0) > from && (messageTime(m) ?? 0) <= upTo;
   const rows = messages.filter((m) => inTime(m) && m.msg_type === "text" && m.content?.trim());
   const typed = [...new Set([...(f.days ?? []), ...messages.flatMap((m) => (typedBy(reader, m, cut) ? [dayText(messageTime(m)!)] : []))])].sort().slice(-180);
@@ -295,14 +310,14 @@ export async function befriended(desk: Desk, reader: FriendReader, now = Date.no
   if (rows.length < ENOUGH) {
     // Part of what WeChat has cannot be opened now: that is not the same as never having talked.
     if ((messages as { partial?: true }).partial && !old) return change({ fail: failing(f, "unread", now) });
-    return change(old ? { back: now } : { at: now, wait: now + (f.far ? 7 : 1) * DAY, fail: undefined, ...(pass ? { pass: now, part: undefined } : {}) });
+    return change(old ? { back: now } : { at: now, wait: now + (f.far ? 7 : 1) * DAY, fail: undefined, ...(pass ? { pass: now, part: undefined, early: undefined, start } : {}) });
   }
   // The parts stay as they were cut the first time, whatever is written meanwhile.
   const parts = partsOf(rows, pass ? f.part?.[1] ?? partsFor(typed.length) : 1), nth = pass ? Math.min((f.part?.[0] ?? 0) + 1, parts.length) : 1, newest = pass ? f.part?.[2] ?? messageTime(rows[0]!)! : messageTime(rows[0]!)!;
   if (pass) change({ want: parts.length });
   let picked: { m: LarkMessage; text: string; voice?: true }[] = parts[nth - 1]!;
   if (first && reader.spoken) {
-    const start = messageTime(picked[0]!.m)!, end = messageTime(picked.at(-1)!.m)!, voices = messages.filter((m) => m.msg_type === "audio" && inTime(m) && messageTime(m)! >= start && messageTime(m)! <= end).slice(0, VOICES);
+    const first = messageTime(picked[0]!.m)!, last = messageTime(picked.at(-1)!.m)!, voices = messages.filter((m) => m.msg_type === "audio" && inTime(m) && messageTime(m)! >= first && messageTime(m)! <= last).slice(0, VOICES);
     if (voices.length > 0) {
       const said = await reader.spoken(f.chat, messageTime(voices.at(-1)!)!, messageTime(voices[0]!)!).catch(() => new Map<string, string>());
       if (!friend(desk, f.key) || of(desk).run) return;
@@ -318,12 +333,13 @@ export async function befriended(desk: Desk, reader: FriendReader, now = Date.no
     if (own && !agent && !voice) mine.push(lines.length);
   }
   heardPronouns(desk, app, mine.map((n) => ({ id: String(picked[n - 1]!.m.message_id), text: picked[n - 1]!.text })), f.key);
-  const part = pass ? [nth, parts.length] as [number, number] : undefined;
-  const run: Run = { id: randomUUID(), key: f.key, until: now + RUN_MS, upTo: newest, mine, lines: lines.length, days: picked.map(({ m }) => dayText(messageTime(m)!)), gone: picked.flatMap(({ text }, i) => (PARTED.test(text) ? [i + 1] : [])), ...(settled ? { settled } : {}), said, ...(old ? { old: true as const } : {}), ...(part ? { part } : {}) };
+  // There is much of it, and it is only sorting and finding: the small model does it.
+  const part = pass ? [nth, parts.length] as [number, number] : undefined, small = pass && smallMay(now);
+  const run: Run = { id: randomUUID(), key: f.key, until: now + RUN_MS, upTo: newest, mine, lines: lines.length, days: picked.map(({ m }) => dayText(messageTime(m)!)), gone: picked.flatMap(({ text }, i) => (PARTED.test(text) ? [i + 1] : [])), ...(settled ? { settled } : {}), said, ...(old ? { old: true as const } : {}), ...(part ? { part, start } : {}), ...(pass && f.early !== undefined ? { early: true as const } : {}), ...(small ? { light: true as const } : {}) };
   desk.set("friends", { list: of(desk).list, run } satisfies Friends);
   asked(desk, now, old, pass && all?.fast === true);
   try {
-    if (desk.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--for", "learn", "--run-id", run.id, "--", friendPrompt(localeOf(desk.get("locale")), lines, hintsOf(remark ?? "", Object.values(metIn(desk.db).find((m) => m.who === f.key)?.groups ?? {})), momentsPart(desk, localeOf(desk.get("locale")), [{ key: f.key }], true), old, part)).id !== run.id) throw Error("Run mismatch");
+    if (desk.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--for", "learn", ...(small ? ["--light"] : []), "--run-id", run.id, "--", friendPrompt(localeOf(desk.get("locale")), lines, hintsOf(remark ?? "", Object.values(metIn(desk.db).find((m) => m.who === f.key)?.groups ?? {})), momentsPart(desk, localeOf(desk.get("locale")), [{ key: f.key }], true), old, part && f.early !== undefined ? [part[0], part[1] + 1] : part)).id !== run.id) throw Error("Run mismatch");
   } catch (e) { desk.set("friends", { list: of(desk).list, trouble: { why: troubleIn(e) ?? "start", at: now } } satisfies Friends); }
 }
 

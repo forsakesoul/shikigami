@@ -120,20 +120,11 @@ func (w *webbing) readingRow(a desk.App) {
 					return float64(r.Done) / float64(r.Total)
 				}).Label(t.Net.Apps[string(a)]).Style(s.Margin(4, 0, 0, 0), s.MaxWidth(420))
 			})
-			ui.DynamicOn(func() int { return at().Asks }, func(n int) {
-				if n > 0 {
-					w.spend(t.Learn.MoreToday(n), t.Learn.MoreSub(n), desk.Action{Do: desk.LearnMore, App: a})
-				}
-			})
-			// One offer at a time: first today's have to go on.
-			ui.DynamicOn(func() int {
-				if r := at(); r.Asks == 0 {
-					return r.More
-				}
-				return 0
-			}, func(n int) {
-				if n > 0 {
-					w.spend(t.Learn.Rest(n), "", desk.Action{Do: desk.LearnAll, App: a})
+			// One offer at a time: first today's have to go on. What it takes stands
+			// beside it, so pressing it is the answer and nothing more is asked.
+			ui.DynamicOn(func() [2]string { r := at(); return [2]string{w.offer(r), w.takes(r)} }, func(x [2]string) {
+				if x[0] != "" {
+					w.spend(x[0], x[1], desk.Action{Do: desk.LearnMore, App: a})
 				}
 			})
 			w.reaches(a, at, how)

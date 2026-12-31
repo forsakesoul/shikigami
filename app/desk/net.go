@@ -287,7 +287,12 @@ type Reading struct {
 	More  int // so many more could be read about, once the user agrees
 	Asks  int // so many questions can be added today: a day's are used up, or the first pass would be over at once
 	Lost  int // so many could not be read, though tried again and again
-	Last  time.Time
+	// First is how many questions the first pass takes, when all of it is wanted
+	// at once. Spare percent of the AI allowance are left, until then it counts;
+	// no Until: the AI does not say.
+	First, Spare int
+	Until        time.Time
+	Last         time.Time
 }
 
 // Doubt asks whether the one with the Key reports to the Boss. Split: it was

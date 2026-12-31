@@ -57,13 +57,13 @@ function sums(list: readonly Entry[]): Spent["week"] {
 }
 /** How much of the user's allowance is used, 0 to 1, where an AI says so by itself, and until when that counts. */
 export interface Allowance { used: number; until: number }
-const NEAR = 0.9, allowanceFile = (env: NodeJS.ProcessEnv, ai: Ai["id"]) => join(placeOf(env), "allowance-" + ai + ".json");
+const allowanceFile = (env: NodeJS.ProcessEnv, ai: Ai["id"]) => join(placeOf(env), "allowance-" + ai + ".json");
 export function noteAllowance(env: NodeJS.ProcessEnv, ai: Ai["id"], a: Allowance | undefined): void {
   if (a) try { mkdirSync(placeOf(env), { recursive: true, mode: 0o700 }); writeFileSync(allowanceFile(env, ai), JSON.stringify(a), { mode: 0o600 }); } catch { /* a full disk */ }
 }
-/** What can wait leaves the rest of the allowance to the user. Until when; undefined: there is enough, or the AI does not say. */
-export function nearlyUsed(env: NodeJS.ProcessEnv, ai: Ai["id"] | undefined, now = Date.now()): number | undefined {
-  try { const a = JSON.parse(readFileSync(allowanceFile(env, ai!), "utf8")) as Allowance; return a.used >= NEAR && now < a.until ? a.until : undefined; } catch { return undefined; }
+/** What the AI said last, as long as it holds. */
+export function allowance(env: NodeJS.ProcessEnv, ai: Ai["id"] | undefined, now = Date.now()): Allowance | undefined {
+  try { const a = JSON.parse(readFileSync(allowanceFile(env, ai!), "utf8")) as Allowance; return now < a.until ? a : undefined; } catch { return undefined; }
 }
 let had: { key: string; is: Spent } | undefined;
 /** Today and the last seven days. Read again only when something was added. */
