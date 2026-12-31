@@ -29,7 +29,7 @@ import { APPS, type ChatApp } from "./i18n.ts";
 import { voiceOf } from "./voice.ts";
 import { ONCALL, begins, moveThings, onlyAsked, thingCame, thingSent, thingsIn, tidyThings, typedThere, type Said, type Thing } from "./things.ts";
 import type { Queued } from "./queue.ts";
-import { closedRound, giveBack, givenBack, givenRound, giveOncall, hostOf, follower, inherit, type Given } from "./host.ts";
+import { closedRound, giveBack, givenBack, givenRound, giveOncall, hostOf, follower, inherit, wentOn, type Given } from "./host.ts";
 import type { Line, Sorted, Verdict } from "./triage.ts";
 import type { Activity, ChatError, ChatPlatform, ChatSource, CliRun, Identity, Message, Reaction } from "./platforms/types.ts";
 
@@ -1195,6 +1195,8 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
       if (!desk && claim === undefined && deps.sort !== undefined && (await alsoHere(state, chat, routed.owner, now(), deps.roster)).length > 0) return unsettled(state, m, routed, String(m.message_id), listed);
     }
     claim ??= asked();
+    // In a group on-call reads for itself.
+    if (claim?.owner === ONCALL && all.every((w) => w.p2p === false)) return null;
     if (claim === undefined) return routed === null ? null : desk ? forOncall(m, routed) : wake(m, routed, inThread);
     const grouped = deps.grouped?.(state, chat, m, deps.selfIds) === true, theirs = claimWatch(state, claim, all[0]!.as);
     if (grouped && !inThread) return "done"; // the group's own round knows whose it is
@@ -1272,7 +1274,8 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
     let complete = !partial || lastRead > 0;
     for (const m of messages) {
       if (!skip(m, watchIds, as) && (meant === undefined || meant.has(String(m.message_id)))) {
-        const watch = routeChatMessage(readState(env, platform).watches.filter((w) => w.as + ":" + w.chat === key), m, platform.matches);
+        const state = readState(env, platform), watch = routeChatMessage(state.watches.filter((w) => w.as + ":" + w.chat === key), m, platform.matches)
+          ?? (as === "user" && watches[0]!.p2p === false ? wentOn(state, chat, m, listed, (x) => own(x, as), now()) : null);
         const went = await deliverOne(m, watches, watch, false, listed);
         if (went === null) deps.log("not routed: " + String(m.message_id) + " in " + chat + " is not a reply to a watched message (watch with --wide for every message)");
         else if (went === "retry") { complete = false; break; }
