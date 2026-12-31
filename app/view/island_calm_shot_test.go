@@ -13,11 +13,32 @@ import (
 
 	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/desk/demo"
+	"github.com/leeguooooo/shikigami/app/words"
 )
+
+// glassOn is about what the system's glass looks like, which the tester does
+// not draw.
+func glassOn(out *image.RGBA, r ui.Rect, k int, dark bool) {
+	c := color.RGBA{246, 247, 249, 255}
+	if dark {
+		c = color.RGBA{66, 69, 76, 255}
+	}
+	round := float64(r.H) / 2
+	for y := range int(r.H) * k {
+		for x := range int(r.W) * k {
+			px, py := (float64(x)+0.5)/float64(k), (float64(y)+0.5)/float64(k)
+			dx := max(round-px, px-(float64(r.W)-round), 0)
+			if dx*dx+(py-round)*(py-round) <= round*round {
+				out.SetRGBA(int(r.X)*k+x, int(r.Y)*k+y, c)
+			}
+		}
+	}
+}
 
 // onScreen puts the island on something like a screen: a menu bar, a notch if
 // there is one, and a window with its title below.
-func onScreen(in image.Image, set Setting, dark bool, height int) image.Image {
+func onScreen(b0 *islandBench, set Setting, dark bool, height int) image.Image {
+	in := b0.tt.Image()
 	b := in.Bounds()
 	k := b.Dx() / IslandWidth
 	out := image.NewRGBA(image.Rect(0, 0, b.Dx(), height*k))
@@ -42,8 +63,16 @@ func onScreen(in image.Image, set Setting, dark bool, height int) image.Image {
 	if set.notched() {
 		fill(IslandWidth/2-int(set.Notch[0])/2, 0, int(set.Notch[0]), top-2, color.Black)
 	}
+	if l := ui.Untrack(b0.x.parts); ui.Untrack(b0.x.frosted) && len(l) == 1 {
+		glassOn(out, l[0], k, dark)
+	}
 	draw.Draw(out, out.Bounds(), in, b.Min, draw.Over)
 	return out
+}
+
+// islandKinds are the places it can be at.
+var islandKinds = map[string]Setting{
+	"notch": {Notch: [2]float32{200, 38}}, "plain": {Bar: 26}, "left": {Bar: 38, Side: Left}, "right": {Bar: 38, Side: Right}, "nobar": {Side: Right},
 }
 
 func TestIslandCalmShots(t *testing.T) {
@@ -88,8 +117,8 @@ func TestIslandCalmShots(t *testing.T) {
 		{"6-paused", demo.Paused, func(b *islandBench) { b.alter(calm) }},
 		{"7-down", demo.Normal, func(b *islandBench) { b.alter(calm); b.m.fault.Set(desk.Silent); b.m.phase.Set(failed) }},
 	}
-	for _, lang := range []string{"zh-Hans", "en"} {
-		for kind, set := range map[string]Setting{"notch": {Notch: [2]float32{200, 38}}, "plain": {Bar: 26}} {
+	for _, lang := range words.Tags {
+		for kind, set := range islandKinds {
 			for _, dark := range []bool{false, true} {
 				// Marks one below the other, cards two in a row.
 				var marks, cards []image.Image
@@ -99,16 +128,17 @@ func TestIslandCalmShots(t *testing.T) {
 					b.x.place()
 					b.tt.SetScale(2)
 					b.tt.SetDark(dark)
+					b.tt.SetNativeGlass(kind != "right") // an older system has none
 					st.do(b)
 					b.x.seen["awaits:s3"] = true
 					b.x.over = false
 					b.x.rest()
 					b.tt.Advance(time.Second)
-					marks = append(marks, onScreen(b.tt.Image(), set, dark, 80))
+					marks = append(marks, onScreen(b, set, dark, 80))
 					b.tt.MoveTo(ui.Point{X: IslandWidth / 2, Y: 10})
 					b.x.show(full)
 					b.tt.Advance(time.Second)
-					cards = append(cards, onScreen(b.tt.Image(), set, dark, 290))
+					cards = append(cards, onScreen(b, set, dark, 290))
 				}
 				name := lang + "-" + kind
 				if dark {

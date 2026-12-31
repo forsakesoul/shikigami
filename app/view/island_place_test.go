@@ -34,7 +34,7 @@ func TestIslandAtASide(t *testing.T) {
 				t.Errorf("%s %s: %v from the side and %v from the top", side, why, gap, l[0].Y)
 			}
 		}
-		edges("open", 38)
+		edges("open", 38+floatGap)
 		b.tt.Advance(time.Second)
 		b.click(b.m.T.Island.Others(3))
 		b.at(full, "a press on what is drawn")
@@ -43,7 +43,7 @@ func TestIslandAtASide(t *testing.T) {
 		b.settle()
 		b.at(mark, "nobody looks")
 		b.tt.Advance(time.Second)
-		edges("mark", 38+map[bool]float32{true: 3}[ui.Untrack(b.x.frosted)])
+		edges("mark", 38+floatGap)
 		b.on(Setting{Slim: true, Side: side})
 		edges("line", 0)
 	}
@@ -86,7 +86,7 @@ func TestPlaceSettings(t *testing.T) {
 			t.Fatal(kept)
 		}
 		fails = errors.New("disk full")
-		b.click(w.Sides[1])
+		b.click(w.Sides[0])
 		if b.m.IslandAt.Peek().Side != Right {
 			t.Error("shows a place that was not kept")
 		}
