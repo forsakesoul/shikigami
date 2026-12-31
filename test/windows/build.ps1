@@ -23,3 +23,4 @@ foreach ($File in $Slop, "$Slop.sha256") { Invoke-WebRequest "https://github.com
 Invoke-Build { bun build --compile test/windows/fake-lark.ts --outfile "$To/lark-cli.exe" }
 Invoke-Build { bun build --compile test/windows/fake-claude.ts --outfile "$To/claude.exe" }
 Invoke-Build { bun build --compile test/windows/fake-ocs.ts --outfile "$To/ocs.exe" }
+Invoke-Build { bun build --compile test/windows/fake-replies.ts --outfile "$To/fake-replies.exe" }
