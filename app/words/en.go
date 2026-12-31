@@ -159,7 +159,7 @@ var en = Text{
 		desk.TooOld:   {"Shikigami is too old", "This app needs a newer version.\nOn-call moves to it by itself, and the covered chats stay the same.", "Update Shikigami"},
 		desk.AppOld:   {"This app is too old", "Shikigami was updated, and this app does not know the new version yet.\nPlease update the app; on an iPhone, in TestFlight or the App Store. On-call goes on as before.", "Look again"},
 		desk.Silent:   {"Cannot reach Shikigami", "It may be updating. The app keeps trying.\nThe on-call tab in the terminal is not affected.", "Try again"},
-		desk.Far:      {"Cannot reach your Mac", "Check that the Mac is awake and online, and that Shikigami is running there.\nIf you removed this phone on the Mac, pair it again.", "Try again"},
+		desk.Far:      {"Cannot reach your Mac", "It may be asleep or offline, or it restarted and nobody has signed in yet. Once somebody signs in, Shikigami goes on by itself.\nIf you removed this phone on the Mac, pair it again.", "Try again"},
 		desk.Unpaired: {"Connect to your Mac", "Open Shikigami on the Mac, go to Settings > Devices and backup and choose “Show code and link”. Then scan it here. Away from the Mac, ask a session for the login link of your phone and open it.", "Scan"},
 	},
 	HowTo:  "Installation guide",

@@ -166,7 +166,7 @@ func (m *Model) report(x dayView) {
 	}
 	m.top(x)
 	open := openOf(x)
-	if len(x.Matters)+len(x.Decided)+len(x.Open)+len(x.Steps) == 0 {
+	if len(x.Matters)+len(x.Decided)+len(x.Lapsed)+len(x.Open)+len(x.Steps) == 0 {
 		title, sub := t.Quiet, ""
 		switch {
 		case x.Gone:

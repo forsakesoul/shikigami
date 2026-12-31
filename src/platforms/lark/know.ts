@@ -68,8 +68,8 @@ export type Fact = {
   /** Newer messages speak against something the user confirmed. */
   doubt?: boolean;
 };
-/** to: read only what is older. parts: how often this stretch was cut because it did not fit into one reading. */
-type Job = { chat: string; name: string; /** With one person. */ direct?: true; since: number; to?: number; parts?: number };
+/** to: read only what is older. parts: how often this stretch was cut because it did not fit into one reading. failed: how often it could not be read. */
+type Job = { chat: string; name: string; /** With one person. */ direct?: true; since: number; to?: number; parts?: number; failed?: number };
 /** The way back through the last year, a month at a time, the newest first. */
 type Past = { from: number; /** everything after this has been looked at or is in the queue */ to: number; queue: Job[]; day: string; used: number; wait?: number; /** the user wants it */ year?: boolean };
 export type Learning = {
@@ -92,7 +92,7 @@ export type Learning = {
 };
 const DAY = 86_400_000;
 export const FIRST_DAYS = 30;
-const ROUND_MS = 4 * 3_600_000, RUN_MS = 5 * 60_000, PROBE_MS = 2 * 60_000, STALE_MS = 60 * DAY, REST_MS = 3_600_000;
+const ROUND_MS = 4 * 3_600_000, RUN_MS = 5 * 60_000, PROBE_MS = 2 * 60_000, STALE_MS = 60 * DAY, REST_MS = 3_600_000, UNREAD = 12;
 export const MESSAGES = 300;
 const CHATS = 40, CHARS = 24_000, LINE = 300, ENOUGH = 6, TEXT = 120, TAG = 16, KEPT = 5, DAYS = 40;
 /** History: how far back, how many chats of a month, how often one stretch is continued, and how many readings a day. */
@@ -629,9 +629,16 @@ async function back(desk: Desk, reader: Reader, l: Learning, now: number, still:
 }
 /** Reads one stretch of a chat. `rest` is what stands once that is under way. */
 async function one(desk: Desk, reader: Reader, job: Job, rest: Learning, now: number, still: () => boolean, old = false): Promise<void> {
+  // On the way back nothing leads to this stretch a second time, so it stays in the queue until it was read.
+  const keep = (more: Partial<Past>, last = false) => { const p = past(desk); if (old && p) desk.set("past", { ...p, queue: last ? [...p.queue, { ...job, failed: (job.failed ?? 0) + 1 }] : [job, ...p.queue], ...more } satisfies Past); };
   let messages: LarkMessage[];
-  try { messages = await reader.read(job.chat, job.since, job.to); } catch { if (still()) put(desk, rest); return; }
-  if (!still()) return;
+  try { messages = await reader.read(job.chat, job.since, job.to); } catch {
+    if (!still()) return keep({});
+    // Offline, most likely. A chat that is gone is let go after some hours.
+    if ((job.failed ?? 0) + 1 < UNREAD) keep({ wait: now + REST_MS }, true);
+    return put(desk, rest);
+  }
+  if (!still()) return keep({});
   const me = desk.plan()?.owner, beside = aside(job.chat);
   const rows = messages.filter((m) => !m.deleted && (m.msg_type === "text" || m.msg_type === "post") && m.content?.trim() && m.sender?.id && m.sender.sender_type !== "app" && (messageTime(m) ?? 0) > job.since && (job.to === undefined || (messageTime(m) ?? 0) < job.to));
   if (rows.length < ENOUGH) return put(desk, rest);

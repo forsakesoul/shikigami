@@ -64,7 +64,7 @@ test("a written answer is passed on as words, not as a yes; no answer lapses", a
   mine = [];
   const b = await ask(desk, S, "删掉测试表");
   await pollAsks(desk, Date.now() + 4 * 86_400_000);
-  expect(stored(b.id).state).toBe("expired");
+  expect(stored(b.id)).toMatchObject({ state: "expired", lapsed: true });
   expect(answerNote(stored(b.id), "en")).toContain("do not do it");
 });
 
