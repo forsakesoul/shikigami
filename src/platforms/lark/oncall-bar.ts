@@ -120,7 +120,12 @@ export function touchBar(home = homedir()): void {
 export async function openLink(desk: Desk, url: string, run: Exec = exec, wechat: (chat: string) => Promise<boolean> = async () => false): Promise<boolean> {
   if (url === "shikigami://oncall/open") {
     const block = desk.get<string | null>("block");
-    return !!block && (await jump({ kind: "pane", block }, async () => null, run)) === "ok";
+    if (block && (await jump({ kind: "pane", block }, async () => null, run)) !== "gone") return true;
+    const vars = ["PATH", "SHIKIGAMI_HOME"].filter((k) => process.env[k]).flatMap((k) => ["--env", k]);
+    const out = await run("rex", "run", "--json", "--shell", "none", ...vars, "--cwd", homedir(), "--", ...selfCommand(), "lark", "oncall", "watch");
+    if (out === null) return false;
+    const made = (JSON.parse(out) as { block_ids?: string[] }).block_ids?.[0];
+    return made !== undefined && (await jump({ kind: "pane", block: made }, async () => null, run)) === "ok";
   }
   const wanted = /^shikigami:\/\/oncall\/chat\?t=([A-Za-z0-9_-]{32})$/.exec(url)?.[1];
   if (wanted !== undefined) {

@@ -3,7 +3,8 @@ import { detectLang, localeOf } from "../../i18n.ts";
 import { backgroundName } from "../../background-name.ts";
 import { setup } from "./oncall-setup.ts";
 import { rexApp } from "./tabs.ts";
-import { rexInstead } from "./rex-later.ts";
+import { BY_APP, rexInstead } from "./rex-later.ts";
+import { BY, startByApp, usableApp, watchApp } from "./by-app.ts";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   unlinkSync,
@@ -11,13 +12,14 @@ import {
   writeFileSync,
   existsSync,
   readFileSync,
+  statSync,
 } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { ownRunner } from "../../own-process.ts";
 import { cliRunner } from "../run.ts";
 import { selfCommand } from "../../idle.ts";
-import { brewed } from "../../brew.ts";
+import { brewed, program } from "../../brew.ts";
 import { startable, watchProgram } from "../../brew-watch.ts";
 import { cmdSkill } from "../../skill.ts";
 import { packUp } from "./pack-up.ts";
@@ -42,7 +44,7 @@ import { leave } from "./own-leave-cli.ts";
 import { know } from "./know.ts";
 import { memory } from "./memory.ts";
 import { app } from "./oncall-app.ts";
-import { showScreen } from "./oncall-screen.ts";
+import { followSessions, showScreen } from "./oncall-screen.ts";
 import { bar, linksWork, openLink, removeLinks, serviceLabel, servicePlist, touchBar, watchBar } from "./oncall-bar.ts";
 import { endTask, installTask, removeTask, serviceRecord, startTask, taskOn } from "./oncall-task.ts";
 import { hasSystemd, installUnit, lingers, removeUnit, startUnit, stopUnit, systemdWords, unitState, unitText } from "./oncall-systemd.ts";
@@ -133,6 +135,8 @@ async function onLinux(desk: Desk, op: string, drill: Parameters<Desk["configure
   }
   console.log((op === "prepare" ? prepared(desk) : t.installed) + (lingers() === false ? "\n" + w.linger : ""));
 }
+/** Tells one version of this program from the next. */
+const stampOf = (): string => { const s = statSync(program(), { throwIfNoEntry: false }); return s ? s.ino + " " + s.mtimeMs : ""; };
 const label = serviceLabel;
 const xml = (x: string) =>
   "<string>" +
@@ -176,6 +180,8 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   const op = said === "install" && rest.length === 0 && !desk.plan() && larkCliPath() === null ? "prepare" : said;
   if (op === "serve") {
     const serving = desk.serve();
+    desk.set("by", process.env[BY] ?? null);
+    desk.set("program", stampOf());
     followApps(desk);
     void followDouyin(desk);
     void followWecom(desk);
@@ -193,15 +199,17 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     void followHandover(desk, asking());
     void followBackup(desk);
     void followMoved(desk);
+    followSessions(desk);
     showScreen(desk);
     return serving;
   }
   if (op === "supervise") {
-    const rex = rest[0];
-    if (!rex || !existsSync(rex)) throw Error(t.rex);
+    const rex = rest[0] === BY_APP ? undefined : rest[0];
+    const hasRex = rex !== undefined && existsSync(rex);
+    if (!hasRex && usableApp(desk) === null) throw Error(t.rex);
     // Even "session ls" can start the Rex server. Otherwise macOS can attribute
     // access by every restored terminal to the on-call login item.
-    const runRex = (ms: number) => ownRunner(rex, process.env, ms, cliRunner(rex, process.env, ms));
+    const runRex = (ms: number) => ownRunner(rex!, process.env, ms, cliRunner(rex!, process.env, ms));
     const session = "shikigami-oncall";
     const argv = [
       "--cwd",
@@ -218,14 +226,26 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       "oncall",
       "serve",
     ];
-    const changed = watchBar(desk), program = watchProgram();
-    let tabs = 0;
+    const changed = watchBar(desk), is = watchProgram();
+    const byApp = watchApp(desk);
+    let tabs = 0, tries = 0, started: Awaited<ReturnType<typeof startByApp>> = null;
     while (true) {
       changed();
-      if (program() === "gone" && !receiverRunning()) await packUp(desk); // a receiver that runs does it
+      if (is() === "gone" && !receiverRunning()) await packUp(desk); // a receiver that runs does it
       if (!startable()) { await Bun.sleep(5000); continue; }
       const state = desk.status();
-      if (!receiverRunning()) {
+      const running = receiverRunning(), app = running ? null : usableApp(desk);
+      if (running && desk.get("by") === "app") tries = 0;
+      // Its launcher ended without it: macOS no longer knows for whom it reads.
+      const alone = started !== null && started.ended() !== undefined;
+      if (alone) started = null;
+      if (running && ((alone && desk.get("by") === "app") || byApp())) desk.restartReceiver();
+      else if (app !== null) {
+        started = ++tries > 3 ? null : await startByApp(desk, app, join(home(), "error.log"));
+        if (started === null) { tries = 0; desk.set("appFailed", Date.now()); continue; } // the tab, or without either
+        await Bun.sleep(12_000);
+      } else if (!running) {
+        if (!hasRex) throw Error(t.rex);
         // It worked without Rex before, and does so again after the next start.
         if (moved !== null && ++tabs > 3) throw Error(t.rexTab);
         const listed = await runRex(15_000)(["session", "ls", "--json"]);
@@ -241,6 +261,16 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       else if (!state.online && !state.deaf && !state.error) desk.set("error", desk.standsStill() ? NO_ROUND : OVERDUE);
       await Bun.sleep(5000);
     }
+  }
+  if (op === "watch") {
+    if (!process.stdout.isTTY || !process.stdin.isTTY) throw Error(t.watch);
+    showScreen(desk);
+    const now = desk.get("program");
+    process.on("exit", () => { if (process.env.REX_BLOCK && desk.get("block") === process.env.REX_BLOCK) desk.set("block", null); });
+    // What it draws and what its buttons do belong to one version.
+    while (desk.get("program") === now) await Bun.sleep(5000);
+    console.log(t.renewed);
+    process.exit(0);
   }
   if (!op || op === "status")
     return console.log(JSON.stringify({ ...(await desk.details()), others: othersStatus(desk) }));

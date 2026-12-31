@@ -2,6 +2,7 @@
 
 ## Next
 
+- **On-call runs in the background** instead of in a tab of Rex that comes back when you close it. It moves by itself once no reply is being written. To look at it: `shikigami oncall watch`. Needs the next version of shikigami.
 - **The anonymous count asks first, in a window of its own.** It lists every item, says that everything works without it, and has two equal answers. After a no it does not ask again. Four items are new: how far the setup got, whether anything was sent or drafted that day, which kinds of fault there were, and Claude or Codex. Whoever agreed before is asked for those: until then it reports what it did before, and a no ends all of it.
 - **People appear as soon as their chat is counted.** Counting no longer waits for a busy Mac, goes back as far as this computer has chats, and it is enough that both sides wrote. What an earlier version had counted is kept.
 - **The AI goes on after the 40 you talk with most,** still with at most 20 questions a day. If you agreed to 40 in an older version, it asks you first. "Read 20 more today" goes on when the day's questions are used up.

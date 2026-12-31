@@ -6,7 +6,7 @@ let notes: Map<string, unknown>, at: number, asked: number, d: RexDeps;
 const desk = { get: <T>(k: string) => notes.get(k) as T | undefined, set: (k: string, v: unknown) => { notes.set(k, v); } };
 beforeEach(() => {
   notes = new Map(); at = 10 * 3600_000; asked = 0;
-  d = { now: () => at, mine: () => true, rex: () => "/x/rex", answers: async () => { asked++; return true; }, busy: () => false };
+  d = { now: () => at, mine: () => true, rex: () => "/x/rex", answers: async () => { asked++; return true; }, busy: () => false, app: () => null };
 });
 
 test("it ends for Rex only in a quiet moment, once Rex answers", async () => {
