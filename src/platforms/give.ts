@@ -30,14 +30,14 @@ export const forget = (main: Desk, x: Pick<Giving, "kind" | "app" | "id">): void
 
 export type Move = (g: Giving) => Promise<unknown>;
 /** The service: what waited for a session goes on once that is done, or is gone. `busy` undefined: it cannot be told now. */
-export async function lookAtGivings(main: Desk, busy: () => Promise<((owner: string) => boolean) | undefined>, move: Move, now = Date.now()): Promise<void> {
-  const list = givings(main, now).filter((g) => g.state === "after");
+export async function lookAtGivings(main: Desk, busy: () => Promise<((owner: string) => boolean) | undefined>, move: Move, now: () => number = Date.now): Promise<void> {
+  const list = givings(main, now()).filter((g) => g.state === "after");
   if (list.length === 0) return;
   const works = await busy();
   if (works) for (const g of list) if (!works(g.from) && claim(main, g)) await carry(main, g, move, now);
 }
-export async function carry(main: Desk, g: Giving, move: Move, now = Date.now()): Promise<void> {
-  try { await move(g); } catch (e) { note(main, { ...g, state: "trouble", why: e instanceof Error ? e.message.slice(0, 200) : "", at: now }); }
+export async function carry(main: Desk, g: Giving, move: Move, now: () => number = Date.now): Promise<void> {
+  try { await move(g); } catch (e) { note(main, { ...g, state: "trouble", why: e instanceof Error ? e.message.slice(0, 200) : "", at: now() }); }
 }
 export async function followGivings(main: Desk, busy: Parameters<typeof lookAtGivings>[1], move: Move): Promise<void> {
   while (!main.stopping) { await lookAtGivings(main, busy, move).catch(() => {}); await Bun.sleep(LOOK_MS); }

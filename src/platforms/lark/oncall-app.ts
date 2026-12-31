@@ -39,7 +39,7 @@ import { askTry, endTry, startTry, tryNow, tryView } from "../try-one.ts";
 import { answersNow, answerView, askAnswer, dropAnswer, goAnswer, pressAnswer, shutFor, UNDO_MS, undoAnswer } from "../answer.ts";
 import { dropWaiting, waitingView, waitOf, wantWaiting } from "../waiting.ts";
 import { LastSaid, type Wanted } from "../last-said.ts";
-import { endings, missedOne, stepsOf } from "../trace.ts";
+import { endedAfter, endings, missedOne, stepsOf, type Ending } from "../trace.ts";
 import { carry, claim, forget as endGiving, givingOf, givings, note as noteGiving, openFor, type Giving, type Opening } from "../give.ts";
 import { moveHost, moveMatter } from "../move.ts";
 import { chatView } from "../../things.ts";
@@ -640,9 +640,14 @@ export class AppSession {
     return there ? this.addressIn(owner) : this.covers(d, chat, person) ? "oncall" : "";
   }
   /** That, the matters of single sessions, and what is on its way to another one. A phone gets no words of anybody. */
-  private hosted(d: Desk, chat: string, group: boolean): object {
+  private hosted(d: Desk, chat: string, group: boolean, end?: Ending): object {
     const things = chatView(this.stateIn(d), d.app, chat, null, this.deps.now()).things, giving = this.read ? (this.read.giving ??= givings(this.desk, this.deps.now())) : givings(this.desk, this.deps.now()), by = this.hostOf(d, chat, !group);
-    const way = (kind: Giving["kind"], id: string) => { const g = giving.find((x) => x.kind === kind && x.app === d.app && x.id === id); return g ? { giving: { to: g.to, state: g.state, ...(g.why ? { why: g.why } : {}) } } : {}; };
+    const way = (kind: Giving["kind"], id: string) => {
+      const g = giving.find((x) => x.kind === kind && x.app === d.app && x.id === id);
+      if (!g) return {};
+      if (kind === "host" && g.state === "trouble" && ((end && end.at > g.at && ["sent", "quiet", "you", "trouble"].includes(end.is)) || endedAfter(d, chat, g.at))) return {};
+      return { giving: { to: g.to, state: g.state, ...(g.why ? { why: g.why } : {}) } };
+    };
     return { ...(by ? { by } : {}), ...way("host", chat), ...(d.app === "slack" && group ? { fixed: true } : {}),
       ...(things.length > 0 ? { things: things.map((t) => ({ id: t.id, session: this.addressIn(t.session), ...(t.waits ? { waits: t.waits } : {}), since: iso(t.since), ...way("thing", t.id), ...(this.withPeople ? { title: t.title, ...(t.asked ? { asked: t.asked } : {}) } : {}) })) } : {}) };
   }
@@ -706,7 +711,7 @@ export class AppSession {
     this.done();
     const own = had && this.deps.tabs()[had]?.start?.cwd, open = G?.open ?? { start: (title, task, dir) => taskSession(title, task, dir, process.env), live: () => liveAddresses(process.env) };
     // It takes as long as Claude Code needs to start: the row says so meanwhile.
-    void carry(this.desk, g, async (x) => { const at = await openFor(name, [...(own ? [own] : []), project(this.desk), deskDir(process.env)], this.lang(), open); await move({ ...x, to: at }); endGiving(this.desk, x); }, this.deps.now()).then(() => this.done());
+    void carry(this.desk, g, async (x) => { const at = await openFor(name, [...(own ? [own] : []), project(this.desk), deskDir(process.env)], this.lang(), open); await move({ ...x, to: at }); endGiving(this.desk, x); }, () => this.deps.now()).then(() => this.done());
     return { from, later: true };
   }
   private last = new LastSaid(() => this.deps.now());
@@ -1748,14 +1753,15 @@ export class AppSession {
     const paused = d.get<Paused | null>("paused"), stopped = new Set(paused?.groups.map((g) => g.chat));
     const out = new Map<string, object>(), marks = shownMarks(), voices = chatVoices(), learning = learningHere(this.desk, this.learner ??= new ChatLearner(this.desk)), ends = endings(d, this.deps.now());
     // Why, and what a message was about, stays on this Mac: a phone gets no more than the outcome.
-    const ended = (chat: string, state: string) => { const e = ends.get(chat); return !e || (state !== "covered" && state !== "stuck") ? {} : { ending: this.withPeople ? { ...e, at: iso(e.at) } : { is: e.is, at: iso(e.at) } }; };
+    const ended = (e: Ending | undefined) => (!e ? {} : { ending: this.withPeople ? { ...e, at: iso(e.at) } : { is: e.is, at: iso(e.at) } });
     const markOf = (chat: string, person: boolean) => marks?.chats[chat] ?? (person ? marks?.people[this.whoIn(d, chat) ?? ""] : undefined);
     const put = (chat: string, name: string, scope: string, state: string, more: object = {}) => {
       if (out.has(chat)) return;
       const r = rooms.get(chat), followed = "followed" in more, own = markOf(chat, scope === "person");
       const most = this.hourly(d, chat, followed, followed || r?.why === "limit"), why = state === "stuck" ? { reason: r?.why ?? (r?.status === "unread" ? "unread" : "run") } : {};
       const levels = this.levels(scope === "person" ? "person" : "group", followed), manner = mannerOf(d, chat);
-      out.set(chat, { id: chat, name: this.names.get(chat) || name || (d === this.desk ? chat : unnamed(d.app, scope !== "person", this.lang())), app: d.app, ...(d.label ? { account: d.label } : {}), scope: scope === "person" ? "person" : "group", state, ...why, ...(this.withPeople && scope === "person" ? { who: this.whoIn(d, chat) } : {}), trusted: d.trustOf(chat).on, ...(own === undefined ? {} : { mark: own ? "on" : "off" }), ...(marks && isMarked({ chat, person: scope === "person" ? this.whoIn(d, chat) : undefined }) ? { marked: true } : {}), ...voiced(voices[chat], this.withPeople), ...(learning(chat) ? { learn: learning(chat) } : {}), ...(followed ? {} : { wish: d.get<string | null>("note:" + chat) ?? "" }), level: levels.includes(manner) ? manner : "normal", levels, review: manner === "careful", ...(most ? { limit: { most: most.most ?? 0, ...(most.until === undefined ? {} : { until: clockMinute(most.until) }), ...(followed && d === this.desk ? { free: true } : {}) } } : {}), last: iso(r?.at), session: this.chatSession(d, chat), ...ended(chat, state), ...this.hosted(d, chat, scope !== "person"), ...more });
+      const end = state === "covered" || state === "stuck" ? ends.get(chat) : undefined;
+      out.set(chat, { id: chat, name: this.names.get(chat) || name || (d === this.desk ? chat : unnamed(d.app, scope !== "person", this.lang())), app: d.app, ...(d.label ? { account: d.label } : {}), scope: scope === "person" ? "person" : "group", state, ...why, ...(this.withPeople && scope === "person" ? { who: this.whoIn(d, chat) } : {}), trusted: d.trustOf(chat).on, ...(own === undefined ? {} : { mark: own ? "on" : "off" }), ...(marks && isMarked({ chat, person: scope === "person" ? this.whoIn(d, chat) : undefined }) ? { marked: true } : {}), ...voiced(voices[chat], this.withPeople), ...(learning(chat) ? { learn: learning(chat) } : {}), ...(followed ? {} : { wish: d.get<string | null>("note:" + chat) ?? "" }), level: levels.includes(manner) ? manner : "normal", levels, review: manner === "careful", ...(most ? { limit: { most: most.most ?? 0, ...(most.until === undefined ? {} : { until: clockMinute(most.until) }), ...(followed && d === this.desk ? { free: true } : {}) } } : {}), last: iso(r?.at), session: this.chatSession(d, chat), ...ended(end), ...this.hosted(d, chat, scope !== "person", end), ...more });
     };
     for (const x of v.separate) {
       // One that a session wrote in and waits for, or was handed, is just as taken: on-call stays out of it.

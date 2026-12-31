@@ -76,6 +76,11 @@ export function endings(desk: Desk, now: number): Map<string, Ending> {
   return new Map(rows.filter((r) => !desk.isShut(r.chat)).map((r) => [r.chat, { is: r.state, ...(r.why ? { why: r.why } : {}), ...(r.note ? { text: r.note } : {}), at: r.at }]));
 }
 
+/** Whether this chat finished handling a message strictly after `after`. */
+export function endedAfter(desk: Desk, chat: string, after: number): boolean {
+  return desk.db.query("select 1 from traces where chat=? and at>? and state in ('sent','quiet','you','trouble') limit 1").get(chat, after) !== null;
+}
+
 /** How the last message of a chat was dealt with, with what was said read from the chat now. */
 export async function stepsOf(desk: Desk, t: Omit<Target, "since">, now: number): Promise<Step[]> {
   if (desk.isShut(t.chat)) return [];
