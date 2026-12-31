@@ -151,6 +151,8 @@ export async function markTabs(old: Tabs, members: readonly TabMember[], unread:
 
 export function rexBlockOf(pid: number): string | null {
   const ps = spawnSync("/bin/ps", ["eww", "-o", "command=", "-p", String(pid)], { encoding: "utf8", timeout: 5_000 });
+  // All that runs in herdr has the mark of the tab that its server was started in.
+  if (/\sTERM_PROGRAM=herdr(?:\s|$)/.test(ps.stdout ?? "") && !/\sTMUX=/.test(ps.stdout ?? "")) return null;
   return /(?:^|\s)REX_BLOCK=(block:[0-9a-f-]{36})(?:\s|$)/.exec(ps.stdout ?? "")?.[1]
     // macOS does not show the environment of a shell, which is what waits in the tab of a session that is put away.
     ?? listening(process.env).find((p) => p.holder === pid)?.block ?? null;
