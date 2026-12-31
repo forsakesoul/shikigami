@@ -36,15 +36,13 @@ func (m *Model) replied(p desk.Outcome, shut func() bool, press func(do desk.Ver
 			return
 		}
 		x := p.Things[0]
-		switch is := t.Is[p.Is]; {
-		case p.Is == "session" && p.By != "":
-			say(t.BySession(x.Name, p.By))
-		case is != nil:
-			say(is(x.Name))
+		is := t.Is[p.Is]
+		if p.Is == "session" && p.By != "" {
+			is = t.BySession(p.By)
 		}
 		boxed(func() {
 			ui.Row().Style(row).Children(func() {
-				m.oneOf(x, "")
+				m.oneOf(x, is)
 				if p.State == "open" {
 					button(t.CoverIt, nil, plain, func() { press(desk.SayYes, "") }).Label(t.CoverIt + " " + x.Name).Style(s.NoShrink(true)).Disabled(shut)
 				}
@@ -53,6 +51,7 @@ func (m *Model) replied(p desk.Outcome, shut func() bool, press func(do desk.Ver
 		aside(!p.Until.IsZero(), m.T.YoursUntil(p.Until))
 		aside(p.Paused, t.WhilePaused)
 		aside(p.Trial, t.Trial)
+		aside(len(p.Silent) > 0, t.Silent(m.appNames(p.Silent)))
 	case "app":
 		switch p.Is {
 		case "unlinked":
@@ -134,11 +133,53 @@ func (m *Model) replied(p desk.Outcome, shut func() bool, press func(do desk.Ver
 	case "which":
 		say(t.WhichOne)
 	case "missing":
+		// Without all of them nobody can say that there is none.
+		if len(p.Silent) > 0 {
+			m.oneThing(icons.CircleAlert, toneWait, t.Unsure(p.Name), t.Silent(m.appNames(p.Silent)), func() {
+				button(t.Again, nil, plain, func() { press(desk.SayAgain, "") }).Label(t.Again + " " + p.Name).Style(s.NoShrink(true)).Disabled(shut)
+			})
+			return
+		}
 		if fn := t.Missing[p.Act]; fn != nil {
 			say(fn(p.Name, app))
 		}
-		aside(len(p.Silent) > 0, t.Silent(m.appNames(p.Silent)))
 	}
+}
+
+// oneThing is a card with one thing on it, and perhaps a button beside that.
+func (m *Model) oneThing(icon *ui.SVG, look tone, title, sub string, more func()) {
+	boxed(func() {
+		ui.Row().Style(row).Children(func() {
+			glyph(icon, look, 32)
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+				ui.Text(title).Style(strong)
+				if sub != "" {
+					ui.Text(sub).Style(small)
+				}
+			})
+			if more != nil {
+				more()
+			}
+		})
+	})
+}
+
+// appLinks open the chat apps themselves.
+var appLinks = map[desk.App]string{desk.Lark: "lark://", desk.WeChat: "weixin://", desk.DingTalk: "dingtalk://", desk.Slack: "slack://", desk.Telegram: "tg://", desk.WhatsApp: "whatsapp://"}
+
+// notHere is what the assistant cannot do, with the way to where it is done.
+func (m *Model) notHere(p desk.Outcome) {
+	t, sub, more := m.T.Assist, "", (func())(nil)
+	open := func(name string, fn func()) func() {
+		return func() { button(t.ToApp(name), nil, plain, fn).Style(s.NoShrink(true)) }
+	}
+	if x := find(m.Places(), func(x Place) bool { return x.ID == p.Page }); x.ID != "" {
+		sub, more = t.OnPage(x.Label), open(x.Label, func() { m.Go(x.ID) })
+	} else if p.Page == "" && len(p.Apps) == 1 && appLinks[p.Apps[0]] != "" {
+		name := m.appNames(p.Apps)
+		sub, more = t.InApp(name), open(name, func() { openLink(appLinks[p.Apps[0]]) })
+	}
+	m.oneThing(icons.CircleAlert, toneWait, t.Page, sub, more)
 }
 
 func (m *Model) whoms(all []desk.Whom) {

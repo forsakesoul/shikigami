@@ -40,24 +40,16 @@ type Net struct {
 	SettleN                           func(n int) string
 	Whys                              map[string]func(n int) string
 	AllRight, NotAll, Others, FindOne string
-	// All is the learning from all of WeChat. AllDone: about so many of so many people,
-	// about none others nothing was found, and the oldest message there is.
-	AllSub, AllOnce, AllOff, AllWho string
-	AllCount                        func(n, of int) string
-	AllDone                         func(n, of, none int, since time.Time) string
 	// Meet offers to learn from the chats, where nobody is known yet.
 	Meet, MeetSub, LearnThem string
 	// LearnHere is what learning reads where Lark is not connected.
 	LearnHere string
 	// These name the chat app.
 	MeetFrom, FindFriend, Study func(app string) string
-	// ReadAll has the AI go through the chats once; ReadOn does it again.
-	ReadAll, ReadOn, Halt, TryAgain, SoonRead, ReadWhat, NotRead                                                                                                                                                                                       string
-	Picked                                                                                                                                                                                                                                             func(n int) string
-	LastRead                                                                                                                                                                                                                                           func(ago string) string
+	// ReadAll has the AI go through the chats.
+	ReadAll, TryAgain                                                                                                                                                                                                                                  string
 	Troubles                                                                                                                                                                                                                                           map[string]string
-	Progress                                                                                                                                                                                                                                           func(known, all int) string
-	Sources, From, StudySub, StudyOn, StudyOff, YouSaid, YouSaidSub, Book, BookSub, WeChatSub, FansFrom, FansSub, Never                                                                                                                                string
+	Sources, StudySub, StudyOn, StudyOff, Never                                                                                                                                                                                                        string
 	Sessions, NoWeb, NoWebSub, Someone, SomeGroup, Closed, Drop, Dropped                                                                                                                                                                               string
 	HandTo                                                                                                                                                                                                                                             func(string) string
 	Idle                                                                                                                                                                                                                                               func(int) string
@@ -85,7 +77,7 @@ var netZh = Net{
 		return fmt.Sprintf("%s已离职，原来向这个人汇报的 %d 个人，现在归谁？", boss, n)
 	},
 	WhoIs: named("你跟别人说的「%s」是谁？"), WhichWay: named("「%s」是当面叫，还是跟别人提起时叫？"), Nobody: "都不是", NoNick: "不用昵称", ToFace: "当面叫", ToOthers: "跟别人提起",
-	Rings: map[int]string{1: "常聊", 2: "聊过", 3: "没聊过"}, Counting: "正在数聊天记录", CountOff: "从飞书学过以后，才知道跟谁常聊", NotCounted: "还没数到", NeverTalked: "没单独聊过",
+	Rings: map[int]string{1: "常聊", 2: "聊过", 3: "没聊过"}, Counting: "正在数聊天记录", CountOff: "飞书读过以后，才知道跟谁常聊", NotCounted: "还没数到", NeverTalked: "没单独聊过",
 	OftenIs: func(n int) string { return fmt.Sprintf("常聊 · 近 30 天 %d 天以上", n) }, Together: func(n int) string { return fmt.Sprintf("同在 %d 个群", n) }, NeverBut: func(n int) string { return fmt.Sprintf("没单独聊过，同在 %d 个群", n) },
 	Talked: func(n int, last string) string {
 		return fmt.Sprintf("近 30 天私聊了 %d 天，上次是%s", n, last)
@@ -126,44 +118,15 @@ var netZh = Net{
 	Whys:     map[string]func(int) string{"rule": func(int) string { return "从你选的推出来的" }, "team": func(n int) string { return fmt.Sprintf("同团队 %d 人向这个人汇报", n) }, "leads": func(n int) string { return fmt.Sprintf("%d 个团队的负责人向这个人汇报", n) }, "many": func(n int) string { return fmt.Sprintf("%d 人向这个人汇报", n) }, "title": func(int) string { return "看职位像负责人" }, "mate": func(int) string { return "同一个团队" }, "lately": func(int) string { return "最近说过话" }},
 	AllRight: "对", NotAll: "不全是", Others: "其他人", FindOne: "搜名字",
 	Meet: "先让式神认识你身边的人", MeetSub: "读过聊天，才画得出谁管什么、谁跟你常聊。只读，不发消息，结果只存在这台 Mac。",
-	MeetFrom: named("从%s挑人"), FindFriend: named("在%s里搜名字"), LearnThem: "学习这个人",
-	LearnHere: "只读交给式神接管的聊天，和你选了要学习的人。认出是家人朋友的，这里不读；你单独选来学习的，还是会学。内容交给你选的 AI 处理，用的是你在那里的额度。结果只存在这台 Mac。",
-	ReadWhat:  "读什么", NotRead: "还不能读",
-	Picked: func(n int) string {
-		if n == 0 {
-			return "选人"
-		}
-		return fmt.Sprintf("已选 %d 人", n)
-	},
-	ReadAll: "开始读", ReadOn: "再读一遍", Halt: "停", TryAgain: "再试一次", SoonRead: "正在数聊天",
-	LastRead:   func(ago string) string { return "上次 " + ago },
-	Troubles:   map[string]string{"quota": "{AI} 额度用完了", "key": "{AI} 缺 key", "net": "{AI} 连不上它的服务器，检查网络和代理", "model": "{AI} 现在的模型用不了", "signin": "{AI} 没有登录", "start": "{AI} 打不开", "old": "{AI} 版本太旧，要先升级", "failed": "连着几次没读成", "lark": "飞书没有登录", "stopped": "值班服务没在运行"},
-	Progress:   func(known, all int) string { return fmt.Sprintf("已认识 %d / %d 人", known, all) },
-	Sources:    "学习",
-	From:       "资料从哪里来",
-	Study:      named("从%s聊天里学习"),
-	StudySub:   "只读你们两个人的私聊。学习每天最多一次，内容交给写草稿的模型，结果只存在这台 Mac，只在你们的私聊里写回复时用。值班在那里替你回过话的，式神日报也会把聊天交给你选的 AI 整理。",
-	StudyOn:    "会开始读你们的私聊",
-	StudyOff:   "不再读你们的私聊。记下的还在，可以逐条清掉",
-	YouSaid:    "你说的",
-	YouSaidSub: "最优先，不会被推测改掉",
-	Book:       "飞书通讯录",
-	BookSub:    "每周核对一次部门，跟着上面的学习开关",
-	AllSub:     "读一遍这台 Mac 上的微信记录，学和你聊得多的人。也可以在下面搜名字，只学一个人", AllOnce: "全部学一次", AllOff: "已停，学到的还在", AllWho: "看学到了谁",
-	AllCount: func(n, of int) string { return fmt.Sprintf("正在数和谁聊得多，%d / %d 个聊天", n, of) },
-	AllDone: func(n, of, none int, since time.Time) string {
-		out := fmt.Sprintf("学了 %d / %d", n, of)
-		if none > 0 {
-			out += fmt.Sprintf("，另有 %d 人看过，没有可记的", none)
-		}
-		if !since.IsZero() {
-			out += fmt.Sprintf("。这台 Mac 上最早的微信记录是 %d 年 %d 月 %d 日", since.Year(), int(since.Month()), since.Day())
-		}
-		return out
-	},
-	WeChatSub: "只读你点名的人，和你交出去接管的群。在下面搜名字，点一下就开始",
-	FansFrom:  "抖音评论",
-	FansSub:   "数谁评论过、多久来一次。评论多的时候，每天让模型归纳一次大家在说什么",
+	MeetFrom: named("从%s开始"), FindFriend: named("在%s里搜名字"), LearnThem: "梳理这个人",
+	LearnHere: "只读交给式神接管的聊天，和你选了要梳理的人。认出是家人朋友的，这里不读；你单独选来梳理的，还是会读。内容交给你选的 AI 处理，用的是你在那里的额度。结果只存在这台 Mac。",
+	ReadAll:   "开始读", TryAgain: "再试一次",
+	Troubles:  map[string]string{"quota": "{AI} 额度用完了", "key": "{AI} 缺 key", "net": "{AI} 连不上它的服务器，检查网络和代理", "model": "{AI} 现在的模型用不了", "signin": "{AI} 没有登录", "start": "{AI} 打不开", "old": "{AI} 版本太旧，要先升级", "failed": "连着几次没读成", "lark": "飞书没有登录", "stopped": "值班服务没在运行"},
+	Sources:   "梳理",
+	Study:     named("读%s里的私聊"),
+	StudySub:  "只读你们两个人的私聊。每天最多读一次，内容交给写草稿的模型，结果只存在这台 Mac，只在你们的私聊里写回复时用。值班在那里替你回过话的，式神日报也会把聊天交给你选的 AI 整理。",
+	StudyOn:   "会开始读你们的私聊",
+	StudyOff:  "不再读你们的私聊。记下的还在，可以逐条清掉",
 	Never:     "还没有读过",
 	Sessions:  "会话图",
 	NoWeb:     "没有会话在跟进对话",
@@ -289,44 +252,15 @@ var netEn = Net{
 	Whys:     map[string]func(int) string{"rule": func(int) string { return "Follows from what you chose" }, "team": func(n int) string { return fmt.Sprintf("Has reports in the same team: %d", n) }, "leads": func(n int) string { return fmt.Sprintf("Team leaders who report there: %d", n) }, "many": func(n int) string { return fmt.Sprintf("Has reports: %d", n) }, "title": func(int) string { return "The title sounds like a leader" }, "mate": func(int) string { return "Same team" }, "lately": func(int) string { return "You talked lately" }},
 	AllRight: "Yes, all", NotAll: "Not all", Others: "Others", FindOne: "Find a name",
 	Meet: "Let Shikigami get to know your people", MeetSub: "Who does what and whom you talk to often comes from your chats. It only reads, sends nothing, and keeps the result on this Mac.",
-	MeetFrom: named("Choose from %s"), FindFriend: named("Find somebody in %s"), LearnThem: "Learn",
-	LearnHere: "It reads only chats that Shikigami covers and people you chose to learn from. People known to be family or friends are not read here; those you chose are still learned from. The text goes to the AI you choose and counts against your allowance there. The result stays on this Mac.",
-	ReadWhat:  "What to read", NotRead: "not possible yet",
-	Picked: func(n int) string {
-		if n == 0 {
-			return "choose people"
-		}
-		return fmt.Sprintf("%d chosen", n)
-	},
-	ReadAll: "Start reading", ReadOn: "Read again", Halt: "Stop", TryAgain: "Try again", SoonRead: "Counting your chats",
-	LastRead:   func(ago string) string { return "Last read " + ago },
-	Troubles:   map[string]string{"quota": "Your {AI} allowance is used up", "key": "{AI} has no key", "net": "{AI} cannot reach its server: check the network and the proxy", "model": "{AI} cannot use its current model", "signin": "{AI} is not signed in", "start": "{AI} does not start", "old": "{AI} is too old, upgrade it first", "failed": "Several readings failed", "lark": "Lark is not signed in", "stopped": "On-call is not running"},
-	Progress:   func(known, all int) string { return fmt.Sprintf("%d of %d people known so far", known, all) },
-	Sources:    "Learning",
-	From:       "Where it comes from",
-	Study:      named("Learn from %s"),
-	StudySub:   "Reads only your direct chat with them. It learns once a day at most. The text goes to the model that writes drafts. What it finds stays on this Mac and is only used to answer them there. If on-call has answered them for you, the daily report also gives the chat to the AI you chose.",
-	StudyOn:    "Your direct chat with them will be read",
-	StudyOff:   "Your direct chat with them is no longer read. What was noted stays, and you can clear it line by line",
-	YouSaid:    "What you say",
-	YouSaidSub: "Goes first. No guess changes it",
-	Book:       "Lark contacts",
-	BookSub:    "Departments, once a week, while the switch above is on",
-	AllSub:     "Goes through the WeChat history on this Mac once and learns about the people you talk with most. Or find a single person below", AllOnce: "Learn from all", AllOff: "Stopped. What was learned is still here", AllWho: "See who",
-	AllCount: func(n, of int) string { return fmt.Sprintf("Counting whom you talk with most: %d of %d chats", n, of) },
-	AllDone: func(n, of, none int, since time.Time) string {
-		out := fmt.Sprintf("Learned about %d of %d", n, of)
-		if none > 0 {
-			out += fmt.Sprintf(". Read %d more with nothing to note", none)
-		}
-		if !since.IsZero() {
-			out += ". The oldest message on this Mac is from " + since.Format("January 2, 2006")
-		}
-		return out
-	},
-	WeChatSub: "Only people you name, and groups you hand over. Find them below, one click starts it",
-	FansFrom:  "Douyin comments",
-	FansSub:   "Counts who comments and how often. With many comments, a model sums up once a day what people say",
+	MeetFrom: named("Start with %s"), FindFriend: named("Find somebody in %s"), LearnThem: "Read",
+	LearnHere: "It reads only chats that Shikigami covers and people you chose. People known to be family or friends are not read here; those you chose still are. The text goes to the AI you choose and counts against your allowance there. The result stays on this Mac.",
+	ReadAll:   "Start reading", TryAgain: "Try again",
+	Troubles:  map[string]string{"quota": "Your {AI} allowance is used up", "key": "{AI} has no key", "net": "{AI} cannot reach its server: check the network and the proxy", "model": "{AI} cannot use its current model", "signin": "{AI} is not signed in", "start": "{AI} does not start", "old": "{AI} is too old, upgrade it first", "failed": "Several readings failed", "lark": "Lark is not signed in", "stopped": "On-call is not running"},
+	Sources:   "Reading",
+	Study:     named("Read your direct chat in %s"),
+	StudySub:  "Reads only your direct chat with them. It is read once a day at most. The text goes to the model that writes drafts. What it finds stays on this Mac and is only used to answer them there. If on-call has answered them for you, the daily report also gives the chat to the AI you chose.",
+	StudyOn:   "Your direct chat with them will be read",
+	StudyOff:  "Your direct chat with them is no longer read. What was noted stays, and you can clear it line by line",
 	Never:     "Not read yet",
 	Sessions:  "Sessions",
 	NoWeb:     "No session follows a chat",
@@ -407,7 +341,7 @@ var netJa = Net{
 		return fmt.Sprintf("%sさんは退職しました。部下だった %d 人の今の上司は誰ですか？", boss, n)
 	},
 	WhoIs: named("他の人に話した「%s」は誰ですか？"), WhichWay: named("「%s」は本人への呼び方ですか、他の人に話すときですか？"), Nobody: "どれも違う", NoNick: "あだ名なし", ToFace: "本人への呼び方", ToOthers: "他の人に話すとき",
-	Rings: map[int]string{1: "よく話す", 2: "話したことがある", 3: "話したことがない"}, Counting: "チャットを数えています", CountOff: "Lark から学ぶと、よく話す相手がわかります", NotCounted: "まだ数えていません", NeverTalked: "直接話したことはありません",
+	Rings: map[int]string{1: "よく話す", 2: "話したことがある", 3: "話したことがない"}, Counting: "チャットを数えています", CountOff: "Lark を読み取ると、よく話す相手がわかります", NotCounted: "まだ数えていません", NeverTalked: "直接話したことはありません",
 	OftenIs: func(n int) string { return fmt.Sprintf("よく話す · 直近 30 日で %d 日以上", n) }, Together: func(n int) string { return fmt.Sprintf("同じグループ：%d", n) }, NeverBut: func(n int) string {
 		return fmt.Sprintf("直接話したことはありません。同じグループ：%d", n)
 	},
@@ -450,46 +384,15 @@ var netJa = Net{
 	Whys:     map[string]func(int) string{"rule": func(int) string { return "選んだ内容から推測" }, "team": func(n int) string { return fmt.Sprintf("同じチームに部下 %d 人", n) }, "leads": func(n int) string { return fmt.Sprintf("%d チームのリーダーの上司", n) }, "many": func(n int) string { return fmt.Sprintf("部下 %d 人", n) }, "title": func(int) string { return "役職がリーダーらしい" }, "mate": func(int) string { return "同じチーム" }, "lately": func(int) string { return "最近話した" }},
 	AllRight: "はい", NotAll: "一部違う", Others: "ほかの人", FindOne: "名前で探す",
 	Meet: "まず式神にまわりの人を覚えてもらう", MeetSub: "誰が何の担当か、誰とよく話すかは、チャットを読むとわかります。読むだけで送信はせず、結果はこの Mac にだけ残ります。",
-	MeetFrom: named("%s から選ぶ"), FindFriend: named("%s で名前を検索"), LearnThem: "この人を学ぶ",
-	LearnHere: "式神が担当するチャットと、学ぶ相手に選んだ人だけを読みます。家族や友人と分かった人はここでは読みませんが、学ぶ相手に選んだ人からは学びます。内容は選んだ AI に渡され、その利用枠を使います。結果はこの Mac だけに保存します。",
-	ReadWhat:  "読む対象", NotRead: "まだ読めません",
-	Picked: func(n int) string {
-		if n == 0 {
-			return "人を選ぶ"
-		}
-		return fmt.Sprintf("%d 人を選択中", n)
-	},
-	ReadAll: "読み始める", ReadOn: "もう一度読む", Halt: "止める", TryAgain: "やり直す", SoonRead: "チャットを数えています",
-	LastRead:   func(ago string) string { return "前回：" + ago },
-	Troubles:   map[string]string{"quota": "{AI} の利用枠を使い切りました", "key": "{AI} のキーがありません", "net": "{AI} がサーバーに接続できません。ネットワークとプロキシを確認してください", "model": "{AI} の今のモデルが使えません", "signin": "{AI} にログインしていません", "start": "{AI} を起動できません", "old": "{AI} が古いため、更新が必要です", "failed": "続けて読み取りに失敗しました", "lark": "Lark にログインしていません", "stopped": "当番サービスが動いていません"},
-	Progress:   func(known, all int) string { return fmt.Sprintf("%[2]d 人中 %[1]d 人を把握", known, all) },
-	Sources:    "学ぶ",
-	From:       "情報の出どころ",
-	Study:      named("%s から学ぶ"),
-	StudySub:   "この人との個人チャットだけを読みます。学習は多くて 1 日 1 回です。内容は下書き用のモデルに渡り、結果はこの Mac だけに保存され、そこでこの人に返信するときだけ使います。当番が代わりに返信した場合は、日報でもこのチャットを選んだ AI に渡してまとめます。",
-	StudyOn:    "この人との個人チャットを読み始めます",
-	StudyOff:   "この人との個人チャットはもう読みません。記録は残り、1 つずつ消せます",
-	YouSaid:    "あなたの言葉",
-	YouSaidSub: "最優先です。推測で変わることはありません",
-	Book:       "Lark の連絡先",
-	BookSub:    "上の設定がオンの間、週に 1 回部署を確認します",
-	AllSub:     "この Mac にある WeChat の履歴を一度読み、よく話す人を学びます。下で名前を検索して、1 人だけ学ぶこともできます", AllOnce: "全体から一度学ぶ", AllOff: "停止中です。学んだ内容は残っています", AllWho: "学んだ人を見る",
-	AllCount: func(n, of int) string {
-		return fmt.Sprintf("よく話す人を数えています：%d / %d 件のチャット", n, of)
-	},
-	AllDone: func(n, of, none int, since time.Time) string {
-		out := fmt.Sprintf("%d / %d 人を学習しました", n, of)
-		if none > 0 {
-			out += fmt.Sprintf("。ほかに %d 人は、読みましたが記録することがありませんでした", none)
-		}
-		if !since.IsZero() {
-			out += fmt.Sprintf("。この Mac にある最も古いメッセージは %d 年 %d 月 %d 日です", since.Year(), int(since.Month()), since.Day())
-		}
-		return out
-	},
-	WeChatSub: "あなたが選んだ人と、対応を任せたグループだけです。下で名前を検索し、押すと始まります",
-	FansFrom:  "Douyin のコメント",
-	FansSub:   "誰がどのくらいコメントしたかを数えます。多いときは、話題を 1 日 1 回モデルがまとめます",
+	MeetFrom: named("%s から始める"), FindFriend: named("%s で名前を検索"), LearnThem: "この人を読む",
+	LearnHere: "式神が担当するチャットと、自分で選んだ人だけを読みます。家族や友人と分かった人はここでは読みませんが、自分で選んだ人は読みます。内容は選んだ AI に渡され、その利用枠を使います。結果はこの Mac だけに保存します。",
+	ReadAll:   "読み始める", TryAgain: "やり直す",
+	Troubles:  map[string]string{"quota": "{AI} の利用枠を使い切りました", "key": "{AI} のキーがありません", "net": "{AI} がサーバーに接続できません。ネットワークとプロキシを確認してください", "model": "{AI} の今のモデルが使えません", "signin": "{AI} にログインしていません", "start": "{AI} を起動できません", "old": "{AI} が古いため、更新が必要です", "failed": "続けて読み取りに失敗しました", "lark": "Lark にログインしていません", "stopped": "当番サービスが動いていません"},
+	Sources:   "読み取り",
+	Study:     named("%s の個人チャットを読む"),
+	StudySub:  "この人との個人チャットだけを読みます。読むのは多くて 1 日 1 回です。内容は下書き用のモデルに渡り、結果はこの Mac だけに保存され、そこでこの人に返信するときだけ使います。当番が代わりに返信した場合は、日報でもこのチャットを選んだ AI に渡してまとめます。",
+	StudyOn:   "この人との個人チャットを読み始めます",
+	StudyOff:  "この人との個人チャットはもう読みません。記録は残り、1 つずつ消せます",
 	Never:     "まだ読んでいません",
 	Sessions:  "セッション図",
 	NoWeb:     "チャットを担当しているセッションはありません",
@@ -617,44 +520,15 @@ var netEs = Net{
 	Whys:     map[string]func(int) string{"rule": func(int) string { return "Se deduce de lo que elegiste" }, "team": func(n int) string { return fmt.Sprintf("A su cargo en el mismo equipo: %d", n) }, "leads": func(n int) string { return fmt.Sprintf("Responsables de equipo a su cargo: %d", n) }, "many": func(n int) string { return fmt.Sprintf("A su cargo: %d", n) }, "title": func(int) string { return "Su cargo parece de responsable" }, "mate": func(int) string { return "Mismo equipo" }, "lately": func(int) string { return "Hablasteis hace poco" }},
 	AllRight: "Sí, todos", NotAll: "No todos", Others: "Otras personas", FindOne: "Buscar un nombre",
 	Meet: "Deja que Shikigami conozca a tu gente", MeetSub: "Quién hace qué y con quién hablas a menudo sale de tus chats. Solo lee, no envía nada y el resultado se queda en este Mac.",
-	MeetFrom: named("Elegir de %s"), FindFriend: named("Buscar a alguien en %s"), LearnThem: "Aprender",
-	LearnHere: "Lee solo los chats que cubre Shikigami y a las personas que elegiste para aprender. A quien se sabe que es familia o amigo no se le lee aquí; de quien elegiste sí se aprende. El texto va a la IA que elijas y gasta tu cuota. El resultado se queda en este Mac.",
-	ReadWhat:  "Qué leer", NotRead: "aún no es posible",
-	Picked: func(n int) string {
-		if n == 0 {
-			return "elegir personas"
-		}
-		return fmt.Sprintf("%d elegidas", n)
-	},
-	ReadAll: "Empezar a leer", ReadOn: "Leer otra vez", Halt: "Parar", TryAgain: "Reintentar", SoonRead: "Contando tus chats",
-	LastRead:   func(ago string) string { return "Última lectura: " + ago },
-	Troubles:   map[string]string{"quota": "Se agotó tu cuota de {AI}", "key": "A {AI} le falta la clave", "net": "{AI} no llega a su servidor: revisa la red y el proxy", "model": "{AI} no puede usar su modelo actual", "signin": "{AI} no tiene la sesión iniciada", "start": "{AI} no arranca", "old": "{AI} es demasiado antiguo, actualízalo", "failed": "Fallaron varias lecturas seguidas", "lark": "Lark no tiene la sesión iniciada", "stopped": "La guardia no está en marcha"},
-	Progress:   func(known, all int) string { return fmt.Sprintf("%d de %d personas conocidas", known, all) },
-	Sources:    "Aprendizaje",
-	From:       "De dónde sale",
-	Study:      named("Aprender de %s"),
-	StudySub:   "Lee solo tu chat directo con esa persona. Aprende como mucho una vez al día. El texto va al modelo que redacta los borradores. Lo que encuentra se queda en este Mac y solo se usa para responderle allí. Si la guardia le ha respondido por ti, el informe diario también pasa el chat a la IA que elegiste.",
-	StudyOn:    "Se leerá tu chat directo con esa persona",
-	StudyOff:   "Ya no se lee tu chat directo con esa persona. Lo anotado se queda y puedes borrarlo línea a línea",
-	YouSaid:    "Lo que dices tú",
-	YouSaidSub: "Tiene prioridad. Ninguna suposición lo cambia",
-	Book:       "Contactos de Lark",
-	BookSub:    "Los departamentos, una vez por semana, con el ajuste de arriba activado",
-	AllSub:     "Recorre una vez el historial de WeChat de este Mac y aprende de las personas con las que más hablas. O busca abajo a una sola", AllOnce: "Aprender de todo", AllOff: "Detenido. Lo aprendido sigue aquí", AllWho: "Ver a quién",
-	AllCount: func(n, of int) string { return fmt.Sprintf("Contando con quién hablas más: %d de %d chats", n, of) },
-	AllDone: func(n, of, none int, since time.Time) string {
-		out := fmt.Sprintf("Aprendido de %d de %d", n, of)
-		if none > 0 {
-			out += fmt.Sprintf(". Otras %d leídas, sin nada que anotar", none)
-		}
-		if !since.IsZero() {
-			out += fmt.Sprintf(". El mensaje más antiguo de este Mac es del %d/%d/%d", since.Day(), int(since.Month()), since.Year())
-		}
-		return out
-	},
-	WeChatSub: "Solo personas que elijas y grupos que cedas. Búscalas abajo y basta un clic",
-	FansFrom:  "Comentarios de Douyin",
-	FansSub:   "Cuenta quién comenta y con qué frecuencia. Si hay muchos, un modelo resume una vez al día de qué se habla",
+	MeetFrom: named("Empezar con %s"), FindFriend: named("Buscar a alguien en %s"), LearnThem: "Leer",
+	LearnHere: "Lee solo los chats que cubre Shikigami y a las personas que elegiste. A quien se sabe que es familia o amigo no se le lee aquí; a quien elegiste sí. El texto va a la IA que elijas y gasta tu cuota. El resultado se queda en este Mac.",
+	ReadAll:   "Empezar a leer", TryAgain: "Reintentar",
+	Troubles:  map[string]string{"quota": "Se agotó tu cuota de {AI}", "key": "A {AI} le falta la clave", "net": "{AI} no llega a su servidor: revisa la red y el proxy", "model": "{AI} no puede usar su modelo actual", "signin": "{AI} no tiene la sesión iniciada", "start": "{AI} no arranca", "old": "{AI} es demasiado antiguo, actualízalo", "failed": "Fallaron varias lecturas seguidas", "lark": "Lark no tiene la sesión iniciada", "stopped": "La guardia no está en marcha"},
+	Sources:   "Lectura",
+	Study:     named("Leer vuestro chat directo de %s"),
+	StudySub:  "Lee solo tu chat directo con esa persona. Se lee como mucho una vez al día. El texto va al modelo que redacta los borradores. Lo que encuentra se queda en este Mac y solo se usa para responderle allí. Si la guardia le ha respondido por ti, el informe diario también pasa el chat a la IA que elegiste.",
+	StudyOn:   "Se leerá tu chat directo con esa persona",
+	StudyOff:  "Ya no se lee tu chat directo con esa persona. Lo anotado se queda y puedes borrarlo línea a línea",
 	Never:     "Aún sin leer",
 	Sessions:  "Sesiones",
 	NoWeb:     "Ninguna sesión sigue un chat",

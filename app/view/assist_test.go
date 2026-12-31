@@ -194,10 +194,10 @@ func TestAssistWords(t *testing.T) {
 			w := b.m.T.Assist
 			b.has(w.CoveredN(12), w.More(10), w.AllIn[desk.WeChat], w.WhilePaused, w.None, w.Which("Lin"), w.Moved, w.Already["pause"](""), w.Nobody("Lin"), w.Failed, w.Page, w.Later, w.Unclear, w.Instead, w.Lost, w.Working, w.Late)
 			app := func(a desk.App) string { return b.m.T.Net.Apps[string(a)] }
-			b.has(w.NoneIn(app(desk.Telegram)), w.Is["off"](b.m.chatOf("c2").Name), w.Trial, w.BySession(b.m.chatOf("c1").Name, "Atlas"), w.NotLinked(app(desk.Slack)), w.SomeIn(app(desk.WhatsApp), 1), w.SignIn(app(desk.WhatsApp)),
-				w.Missing["covered"]("Lin", app(desk.Telegram)+w.Between+app(desk.Slack)), w.Silent(app(desk.Slack)), w.WhichOne, w.Day["yesterday"](1), w.Due(1), "It shipped.", "Atlas 2", w.Left, "Trial", w.Missing["matter"]("Lin", ""), w.Missing["help"]("", ""))
+			b.has(w.NoneIn(app(desk.Telegram)), w.Is["off"], w.Trial, w.BySession("Atlas"), w.NotLinked(app(desk.Slack)), w.SomeIn(app(desk.WhatsApp), 1), w.SignIn(app(desk.WhatsApp)),
+				w.Unsure("Lin"), w.Silent(app(desk.Slack)), w.Again, w.Newer, w.WhichOne, w.Day["yesterday"](1), w.Due(1), "It shipped.", "Atlas 2", w.Left, "Trial", w.Missing["matter"]("Lin", ""), w.Missing["help"]("", ""))
 			for _, x := range []string{"covered", "session", "yours", "stuck", "held", "off"} {
-				if w.Is[x] == nil {
+				if w.Is[x] == "" {
 					t.Error(x)
 				}
 			}
@@ -217,6 +217,64 @@ func TestAssistWords(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// staged is a sentence with several things in it: under way, done, and with
+// an app that did not answer.
+func staged(b *bench) []desk.Spoken {
+	c := b.m.chatOf("c1")
+	x, birds := desk.Whom{ID: c.ID, App: c.App, Name: c.Name}, desk.Whom{ID: "tg-1", App: desk.Telegram, Name: "Birds"}
+	ms := func(n int) *int { return &n }
+	read, find := desk.Stage{Do: "read", N: 3, Ms: ms(6100)}, desk.Stage{Do: "find", App: desk.Telegram, Name: "Birds", Ms: ms(5900)}
+	run := find
+	run.Ms = nil
+	slow := desk.Stage{Do: "find", App: desk.Slack, Name: "Birds", Ms: ms(15000), Late: true}
+	waits, state := desk.Outcome{Kind: "waiting", Of: []string{"A 1"}, Total: 1, Things: []desk.Whom{x}}, desk.Outcome{Kind: "state", Of: []string{"B 1", "B 2"}, Is: "off", Act: "cover", State: "open", Things: []desk.Whom{birds}}
+	page := desk.Outcome{Kind: "page", Of: []string{"C 1"}, Name: "C 1", Apps: []desk.App{desk.Telegram}}
+	return []desk.Spoken{
+		{ID: "s1", Said: "A 1 B 1 C 1", State: "working", At: time.Now().Add(-12 * time.Second), Steps: []desk.Stage{read, run}, Parts: []desk.Outcome{waits}},
+		{ID: "s2", Said: "A 1 B 1 C 1", State: "done", At: time.Now().Add(-time.Minute), Steps: []desk.Stage{read, find}, Took: 12300, Parts: []desk.Outcome{waits, state, page}},
+		{ID: "s3", Said: "B 1", State: "done", At: time.Now(), Steps: []desk.Stage{slow}, Took: 15000, Parts: []desk.Outcome{{Kind: "missing", Act: "covered", Name: "Birds", Silent: []desk.App{desk.Slack}}}},
+	}
+}
+
+// What is under way is shown with the cards that are there already; afterwards
+// it is one line, which opens.
+func TestAssistSteps(t *testing.T) {
+	for _, small := range []bool{false, true} {
+		b := (*bench)(nil)
+		if small {
+			b = phone(t, demo.Normal, pageAssist, "zh-Hans", Remote{})
+		} else {
+			b = open(t, demo.Normal, pageAssist)
+		}
+		w, only := b.m.T.Assist, func(i int) {
+			b.alter(func(s *desk.Snapshot) { s.Talk = &desk.Assist{Entries: staged(b)[i : i+1]} })
+		}
+		only(0)
+		b.has(w.Read(3), w.Find("Telegram", "Birds"), w.SoFar(12), "A 1", b.m.T.Waits.Many(1))
+		only(1)
+		b.has(w.Took(12), "B 1 · B 2", w.Is["off"], "C 1", w.InApp("Telegram"))
+		if b.tt.HasText(w.Read(3)) {
+			t.Error("open by itself")
+		}
+		b.click(w.Took(12))
+		b.has(w.Read(3), w.Secs(6))
+		only(2)
+		b.has(w.Took(15), w.Unsure("Birds"), w.Silent("Slack"))
+		if b.tt.HasText(w.Missing["covered"]("Birds", "")) {
+			t.Error("said that there is none")
+		}
+		link, was := "", openLink
+		openLink = func(url string) { link = url }
+		only(1)
+		b.click(w.ToApp("Telegram"))
+		openLink = was
+		if link != "tg://" {
+			t.Error(link)
+		}
+		phoneOff()
 	}
 }
 
@@ -243,6 +301,10 @@ func TestAssistShots(t *testing.T) {
 				b.alter(func(s *desk.Snapshot) { s.Talk = &desk.Assist{Entries: []desk.Spoken{e}} })
 				shoot(t, dir+"/assist-phone-q"+itoa(i+1)+"-"+tag+".png", b.tt.Image())
 			}
+			for i, e := range staged(b) {
+				b.alter(func(s *desk.Snapshot) { s.Talk = &desk.Assist{Entries: []desk.Spoken{e}} })
+				shoot(t, dir+"/steps-phone-"+itoa(i+1)+"-"+tag+".png", b.tt.Image())
+			}
 			b.m.KeptTalk = &memoryTalk{assistEntries(b)[10:], time.Now()}
 			b.m.phase.Set(failed)
 			b.m.fault.Set(desk.Far)
@@ -257,6 +319,8 @@ func TestAssistShots(t *testing.T) {
 		b.tt.SetDark(dark)
 		play(b)
 		shoot(t, dir+"/assist-mac"+map[bool]string{true: "-dark"}[dark]+".png", b.tt.Image())
+		b.alter(func(s *desk.Snapshot) { s.Talk = &desk.Assist{Entries: staged(b)} })
+		shoot(t, dir+"/steps-mac"+map[bool]string{true: "-dark"}[dark]+".png", b.tt.Image())
 	}
 }
 
@@ -266,7 +330,7 @@ func TestAnswers(t *testing.T) {
 	b := open(t, demo.Normal, pageAssist)
 	w := b.m.T.Assist
 	b.tells("苏木接管了么")
-	b.has(w.Is["off"]("苏木"))
+	b.has(w.Is["off"])
 	b.click(w.CoverIt + " 苏木")
 	b.has("接管「苏木」？")
 	if b.state("o1") != "" {

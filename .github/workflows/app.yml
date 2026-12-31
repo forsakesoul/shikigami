@@ -90,8 +90,21 @@ jobs:
           go tool mygo build -platform ios/simulator
           wait "$desktop"
           wait "$tests"
+  android:
+    needs: reuse
+    if: ${{ !cancelled() && needs.reuse.outputs.match != 'true' }}
+    runs-on: ubuntu-24.04 # has the SDK, the NDK and a JDK
+    defaults:
+      run:
+        working-directory: app/phone
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: app/go.mod, cache-dependency-path: app/go.sum }
+      - run: go tool mygo build -platform android/arm64
   app:
-    needs: [reuse, vet, native]
+    needs: [reuse, vet, native, android]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
@@ -99,3 +112,4 @@ jobs:
           if [ "${{ needs.reuse.outputs.match }}" = true ]; then exit 0; fi
           test "${{ needs.vet.result }}" = success
           test "${{ needs.native.result }}" = success
+          test "${{ needs.android.result }}" = success

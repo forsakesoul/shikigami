@@ -176,6 +176,10 @@ func main() {
 // count keeps how the anonymous count stands: shikigami may be installed or
 // updated later, and its command can turn the count off too.
 func (a *app) count() {
+	// A new Mac gets the command in the app's first minutes, and is asked then.
+	for _, err := link.Installed(); err != nil; _, err = link.Installed() {
+		time.Sleep(5 * time.Second)
+	}
 	for {
 		a.m.ReadStats()
 		a.m.ReadProblems()
@@ -216,6 +220,7 @@ func (a *app) ready() {
 	a.win.OnClose(func(e *mygo.CloseEvent) {
 		if !e.Quitting {
 			e.PreventDefault()
+			a.m.CloseCount()
 			a.win.Hide()
 		}
 	})

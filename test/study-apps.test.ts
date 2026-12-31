@@ -1,7 +1,8 @@
 // Without Lark: DingTalk and Slack learn about the people the user names, as WeChat does, and answers know it.
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
-import { befriend, friends } from "../src/platforms/lark/friends.ts";
+import { befriend, friends, sweepKey } from "../src/platforms/lark/friends.ts";
+import { progress, sweep, unsweep } from "../src/platforms/lark/sweep.ts";
 import { setApart, apart, link, move } from "../src/platforms/lark/people.ts";
 import { setLeave } from "../src/platforms/lark/away.ts";
 import { People, peopleView } from "../src/platforms/lark/people-view.ts";
@@ -83,6 +84,20 @@ for (const app of ["dingtalk", "slack", "telegram", "whatsapp"] as const) {
     expect(p.people[0]).toMatchObject({ talk: { ring: 1 }, sides: [{ learn: { on: true } }] });
     forget(main);
     expect([friends(main), apart(main.db), main.get("talk-" + app) ?? null]).toEqual([[], [], null]);
+  });
+  test(app + ": with its switch on, those talked with are found and read about without being named", async () => {
+    start();
+    side.api.recent = async (scope) => (scope === "person" ? [target] : []);
+    sweep(main, true, Date.now(), app);
+    const now = Date.now;
+    try { for (let i = 0; i < 12; i++) { Date.now = () => now() + 1; main.set(sweepKey(app), { ...main.get<object>(sweepKey(app))!, wait: undefined, rested: true }); await side.study(main); } } finally { Date.now = now; }
+    expect(friends(main)).toMatchObject([{ key, chat, auto: true }]);
+    expect(prompts).toHaveLength(1);
+    expect(apart(main.db).map((n) => [n.key, n.what])).toContainEqual([key, "tone"]);
+    // WeChat has its own switch, and nothing of it was begun.
+    expect([main.get("sweep") ?? null, progress(main, Date.now(), app)!.learned]).toEqual([null, 1]);
+    unsweep(main, app);
+    expect([friends(main), apart(main.db), main.get(sweepKey(app)) ?? null]).toEqual([[], [], null]);
   });
   test(app + ": who does what is noted without Lark, by the name in that app, and answers there know it", async () => {
     start();

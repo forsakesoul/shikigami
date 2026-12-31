@@ -1,6 +1,6 @@
 // Appicon draws the app's icon and the picture in its window from the
 // project's own artwork, the fox in the README:
-// go run ./internal/appicon ../docs/assets/shikigami.png resources/icon.png icons/fox.png
+// go run ./internal/appicon ../docs/assets/shikigami.png resources/icon.png icons/fox.png resources/android.png
 package main
 
 import (
@@ -21,6 +21,8 @@ const size, tile, corner = 1024, 824, 186
 func main() {
 	fox := cut(load(os.Args[1]))
 	save(os.Args[3], at(fox, 208, 208))
+	// Android's launchers cut this one to a shape of theirs, on a color of mygo.json.
+	save(os.Args[4], at(fox, 432, 220))
 	// The fox, then the tile painted behind it: macOS wants the margin around
 	// the tile.
 	img := at(fox, size, 640)

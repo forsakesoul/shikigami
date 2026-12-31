@@ -24,13 +24,6 @@ type Site struct {
 type Fanfare struct {
 	Waiting, Own                int // comments not answered, and those worth the user's own words
 	Fresh, Regular, Back, Quiet int // people
-	Topics                      []Topic
-}
-
-// Topic is what several people write about.
-type Topic struct {
-	Text string
-	N    int
 }
 
 // Browser is a user of Chrome.
@@ -71,6 +64,7 @@ const (
 type Comment struct {
 	ID, Account       string
 	Title, From, Text string
+	Who               string // From's key, for their picture
 	At                time.Time
 	State             string
 	Drafting          bool

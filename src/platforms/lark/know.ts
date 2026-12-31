@@ -79,6 +79,8 @@ export type Learning = {
   asked?: number;
   /** The computer had much to do: the next chat beside Lark is read then. */
   wait?: number;
+  /** When the last chats were begun, newest last: how long the rest takes goes by it. */
+  ticks?: number[];
   /** Why the reading rests, since when. */
   trouble?: { why: RunTrouble; at: number };
   /** A reading came to nothing and did not say why: the AI is asked something harmless, to tell a chat that breaks the answer from an AI that is out of order. */
@@ -181,9 +183,17 @@ export const paused = (main: Desk, desk: Desk = main): boolean => [main, desk].s
 /** Without Lark the others are all there is. */
 const held = (desk: Desk): boolean => { const all = desk.others.filter((d) => d.plan()); return paused(desk) || (!desk.plan() && all.length > 0 && all.every((d) => paused(desk, d))); };
 
+const TICKS = 12, SURE = 5;
+export const tick = (ticks: number[] | undefined, now: number): number[] => [...(ticks ?? []), now].slice(-TICKS);
+/** So many minutes for so many more, by the pace of the last ones. Undefined while there are too few to tell. */
+export function minutes(ticks: readonly number[] | undefined, left: number): number | undefined {
+  if (!ticks || ticks.length <= SURE || left <= 0) return undefined;
+  return Math.max(1, Math.round(((ticks.at(-1)! - ticks[0]!) / (ticks.length - 1)) * left / 60_000));
+}
 export function start(desk: Desk, now = Date.now()): void {
-  // Learned before: go on from there. The first time, the last 30 days.
-  put(desk, { ...learning(desk), on: true, at: 0, queue: [], total: 0, run: undefined, probe: undefined, trouble: undefined });
+  // Stopped halfway: the chats that were left come next. Otherwise a look at once at what is new; the first time, the last 30 days.
+  const l = learning(desk), left = l.queue.length > 0;
+  put(desk, { ...l, on: true, ...(left ? {} : { at: 0, total: 0 }), run: undefined, probe: undefined, trouble: undefined, wait: undefined, ticks: undefined });
   if (past(desk) === null) desk.set("past", begin(desk, now));
 }
 /** The user does not want to wait for the next round, or tries again after trouble. */
@@ -209,12 +219,16 @@ export function stop(desk: Desk): void {
   const t = desk.get<Tidy | null>("tidy");
   for (const run of [l.run, l.probe, t?.run]) if (run) try { desk.agent("cancel", run.id); } catch { /* over already */ }
   if (t?.run) desk.set("tidy", { done: t.done, later: t.later } satisfies Tidy);
-  put(desk, { ...l, on: false, queue: [], total: 0, run: undefined, probe: undefined, trouble: undefined });
+  // The chat that was being read is read again.
+  const cut = l.run ?? l.probe, p = past(desk);
+  if (cut?.past && p) desk.set("past", { ...p, queue: [cut.job, ...p.queue] } satisfies Past);
+  const queue = [...(cut && !cut.past ? [cut.job] : []), ...l.queue];
+  put(desk, { ...l, on: false, queue, total: queue.length > 0 ? l.total : 0, run: undefined, probe: undefined, trouble: undefined, wait: undefined, ticks: undefined });
 }
 export function forget(desk: Desk): void {
   stop(desk);
   stopGroupStudy(desk); forgetLines(desk.db);
-  desk.db.run("delete from local where k glob 'talk-wechat~*' or k glob 'fact:*' or k glob 'learned:*' or k glob 'trait:*' or k glob 'person:*' or k glob 'apart:*' or k glob 'pron:*' or k glob 'met:*' or k glob 'heard:*' or k in ('circles','unlinked','left','heirless','heard-no','talk'," + APPS.map((a) => "'talk-" + a + "',").join("") + "'know','projects','tidy','book','cards','past','friends','sweep') or k glob 'groups-*'");
+  desk.db.run("delete from local where k glob 'talk-wechat~*' or k glob 'fact:*' or k glob 'learned:*' or k glob 'trait:*' or k glob 'person:*' or k glob 'apart:*' or k glob 'pron:*' or k glob 'met:*' or k glob 'heard:*' or k glob 'sweep:*' or k in ('circles','unlinked','left','heirless','heard-no','talk'," + APPS.map((a) => "'talk-" + a + "',").join("") + "'know','projects','tidy','book','cards','past','friends','sweep','doubts-no') or k glob 'groups-*'");
   desk.set(FORGOT, Date.now());
   forgetFaces(desk);
 }
@@ -578,7 +592,7 @@ export async function learn(desk: Desk, reader: Reader, now = Date.now(), full =
     const chats = await reader.chats(l.at === 0 ? since : Math.max(since, l.at - 7 * DAY));
     if (!still()) return;
     const queue = chats.map((c) => ({ ...c, since: Math.max(since, desk.get<number>("learned:" + c.chat) ?? 0) }));
-    return put(desk, { ...l, at: now, queue, total: queue.length, asked: 0, wait: undefined });
+    return put(desk, { ...l, at: now, queue, total: queue.length, asked: 0, wait: undefined, ticks: undefined });
   }
   if (aside(job.chat)) {
     // No more questions than for Lark alone, and Lark's next round is not kept waiting. The rest is read in the next one.
@@ -588,7 +602,7 @@ export async function learn(desk: Desk, reader: Reader, now = Date.now(), full =
     if (now < (l.wait ?? 0)) return;
     l = { ...l, wait: undefined };
   }
-  await one(desk, reader, job, { ...l, queue: l.queue.slice(1) }, now, still);
+  await one(desk, reader, job, { ...l, queue: l.queue.slice(1), ticks: tick(l.ticks, now) }, now, still);
 }
 /** The next step back through the year, while there is nothing new to read. */
 async function back(desk: Desk, reader: Reader, l: Learning, now: number, still: () => boolean): Promise<void> {

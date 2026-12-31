@@ -14,7 +14,7 @@ import { beginService, resumeService, serviceStatus } from "./lease.ts";
 import { binaryStamp, cmdAuto, cmdToBrew, cmdUpgrade, tellTwo, upgradeHelp } from "./upgrade.ts";
 import { isHook, keepCurrent, maybeNotice, updateCheck, UPDATE_CHECK_COMMAND } from "./auto-update.ts";
 import { cmdPlace, PLACE_COMMAND } from "./bundled.ts";
-import { cmdStats, explain, keepCounted, sendDaily, STATS_COMMAND } from "./stats.ts";
+import { askHere, cmdStats, explain, keepCounted, sendDaily, STATS_COMMAND } from "./stats.ts";
 import { cmdSkill } from "./skill.ts";
 import { cmdVoice } from "./voice-cli.ts";
 import { cmdPlugin } from "./plugins.ts";
@@ -68,6 +68,7 @@ async function main() {
     return;
   }
   if (cmd === "backup") { process.umask(0o077); process.exitCode = await backup(args, detectLang()); return; }
+  if (cmd === "stats" && args[0] === "ask" && args.length === 1) { await askHere(); process.exit(0); } // for the installers
   if (cmd === "stats") { process.exitCode = cmdStats(args); return; }
   if (cmd === "skill") {
     process.exitCode = cmdSkill(args, detectLang());

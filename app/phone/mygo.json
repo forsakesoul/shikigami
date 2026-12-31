@@ -6,6 +6,11 @@
   "out": "build",
   "icon": "../resources/icon.png",
   "urlSchemes": ["shikigami-pair"],
+  "android": {
+    "adaptiveIcon": { "foreground": "../resources/android.png", "background": "#2d457c" },
+    "splash": "#f5f6f8",
+    "splashDark": "#17181b"
+  },
   "ios": {
     "distribution": "unsigned",
     "team": "6ZPXG4KVVS",

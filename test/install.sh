@@ -70,6 +70,8 @@ test "$(cat "$skill")" = mine
 rm "$skill"
 SHIKIGAMI_INSTALL_SKILL=0 sh "$root/install.sh"
 [ ! -e "$skill" ]
+# At the end it asks a person, and nobody else, about the anonymous count.
+if command -v python3 >/dev/null 2>&1; then python3 "$root/test/install-asks.py" "$root/install.sh" "$tmp/shikigami"; fi
 # The third way in: the Mac app brings the same program along. It ends where the installer does, without a network.
 apphome="$tmp/apphome"
 mkdir -p "$apphome/.claude" "$tmp/App/Contents/Resources/bin"

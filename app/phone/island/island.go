@@ -1,6 +1,6 @@
 // Package island shows what waits for the user in the Dynamic Island and on the
-// lock screen of an iPhone. It stays there when the app is left. Elsewhere it
-// does nothing.
+// lock screen of an iPhone. It stays there when the app is left. On Android it is
+// a notification of what is new since then. Elsewhere it does nothing.
 package island
 
 import (

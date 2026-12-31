@@ -192,7 +192,7 @@ bun src/cli.ts help
 
 ### The anonymous count
 
-Once a day at most, each computer reports the versions of Shikigami and its app, system and chip, language, which kinds of chat app are connected, whether on-call is on, the week it was installed in, and whether this is the first time this week and this month. It sends no id, account or name and nothing from your chats, and the server keeps only sums. The first report goes out 24 hours after you saw the explanation, in the Mac app or in your own terminal, and never without that.
+Once a day at most, each computer reports the versions of Shikigami and its app, system and chip, language, which kinds of chat app are connected, whether on-call is on, the week it was installed in, and whether this is the first time this week and this month. Also how far the setup got, whether anything was sent and whether anything was drafted in the last day, which kinds of fault there were, and whether it uses Claude or Codex. It sends no id, account or name, nothing from your chats and not what an error said, and the server keeps only sums. It is sent only if you say yes, for the first time 24 hours later. The Mac app asks once in a window when its first setup is done; without the app, the installer asks once in your terminal. Closing the window, just pressing Return or not answering within 30 seconds sends nothing. After a no you are not asked again, and everything works the same. What a later version adds is asked of those who agreed before. Until they choose the report stays as it was, and a no ends all of it.
 
 ```sh
 shikigami stats show   # the next report, letter for letter

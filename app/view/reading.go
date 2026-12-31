@@ -1,104 +1,179 @@
 package view
 
 import (
+	"slices"
+	"time"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/leeguooooo/shikigami/app/desk"
-	"github.com/leeguooooo/shikigami/app/icons"
 )
 
-// reading is where the reading of chats stands, always in the same place: a
-// button to begin, how far it is and one to stop, or when it was and one to
-// do it again. What keeps it from reading is said here too.
-func (w *webbing) reading() {
-	t := w.T.Net
-	type stand struct {
-		on, busy, soon, held bool
-		trouble              string
-	}
-	now := func() stand {
-		x := w.snap.Get()
-		l := x.Learning
-		// Somebody named in another app may wait for it too.
-		st := stand{on: l.On, trouble: w.learnTrouble()}
-		if l.On && w.held(desk.Lark) {
-			st.held, st.trouble = true, ""
+// readings is where the reading is in each app. What keeps all of it from
+// going on is known before the service says so.
+func (m *Model) readings() []desk.Reading {
+	x := m.snap.Get()
+	out := slices.Clone(m.web().Readings)
+	for i := range out {
+		r := &out[i]
+		if !r.On {
+			continue
 		}
-		st.busy = l.On && !st.held && st.trouble == "" && l.Total > 0
-		st.soon = l.On && !st.held && st.trouble == "" && !st.busy && l.Last.IsZero()
-		return st
-	}
-	do := func(v desk.Verb) func() { return func() { w.Do(desk.Action{Do: v, App: desk.Lark}) } }
-	say := func(text func() string, bad bool) {
-		e := ui.Text(text).Style(small, s.NoWrap(true))
-		if bad {
-			e.Style(s.TextColor(s.Palette.Danger))
+		switch {
+		case x.Fault == desk.Stopped:
+			r.State, r.Why = "off", string(desk.Stopped)
+		case x.Fault == desk.LarkOffline && r.App == desk.Lark:
+			r.State, r.Why = "off", string(desk.LarkOffline)
+		case x.Paused:
+			r.State, r.Why = "off", "paused"
 		}
 	}
-	ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true), s.Wrap(true), s.MaxWidth(s.Fill)).Children(func() {
-		ui.DynamicOn(now, func(x stand) {
-			switch {
-			case x.held:
-				say(w.heldText, false)
-				w.goOnButton()
-			case !x.on && x.trouble == "": // meet() offers it
-			case x.trouble != "":
-				say(func() string { return w.ai(t.Troubles[x.trouble]) }, true)
-				if x.trouble == string(desk.LarkOffline) && !onPhone {
-					button(w.T.FaultFix[desk.LarkOffline], nil, plain, func() { w.connect(desk.Lark) }).Disabled(w.locked)
-				} else if x.trouble == string(desk.LarkOffline) || x.trouble == string(desk.Stopped) {
-					button(w.T.FaultFix[desk.Fault(x.trouble)], nil, plain, do(desk.Retry)).Disabled(w.locked)
-				} else {
-					if x.trouble != "quota" && x.trouble != "failed" && !onPhone {
-						button(w.T.AI.HowTo, nil, plain, func() { w.Go(pageSettings) })
-					}
-					if !x.on {
-						return
-					}
-					button(t.TryAgain, nil, plain, do(desk.ReadNow)).Disabled(w.locked)
-				}
-			case x.busy, x.soon:
-				say(func() string {
-					if x.soon {
-						return t.SoonRead
-					}
-					return dotted(t.Progress(w.progress()), w.T.Learn.Waits[w.snap.Get().Learning.Why])
-				}, false)
-				button(t.Halt, nil, plain, do(desk.StopRead)).Disabled(w.locked)
-			default:
-				say(func() string {
-					l := w.snap.Get().Learning
-					if l.Nothing {
-						return w.T.Learn.Nothing(w.ago(l.Last)())
-					}
-					return t.LastRead(w.ago(l.Last)())
-				}, false)
-				button(t.ReadOn, nil, plain, do(desk.ReadNow)).Disabled(w.locked)
-			}
-		})
-		w.guessButton(func() { w.circle.Set(0); w.query.Set(""); w.edit.Set(""); w.chosen.Set("") })
-		if !onPhone {
-			button(t.ReadWhat, icons.ChevronDown, plain, nil).Disabled(w.locked).Menu(func(menu *ui.Menu) { ui.Untrack(func() bool { w.readWhat(menu); return true }) })
-		}
-	})
+	return out
 }
 
-// readWhat lists every place that can be read, with what is on. For the other
-// chat apps it leads to where the people are named: nobody else there is read.
-func (w *webbing) readWhat(menu *ui.Menu) {
-	t, x := w.T.Net, w.snap.Get()
-	do := desk.Learn
-	if x.Learning.On {
-		do = desk.StopRead
+// at is a time of today by the clock, and of another day with that day.
+func (m *Model) at(t time.Time) string {
+	if t.IsZero() {
+		return ""
 	}
-	menu.Item(w.T.KeepLearning).Checked(x.Learning.On).Disabled(w.appless()).OnClick(func() { w.Do(desk.Action{Do: do, App: desk.Lark}) })
-	for _, a := range w.learnApps() {
-		n := len(w.studied(a))
-		menu.Item(dotted(t.Apps[string(a)], t.Picked(n))).Checked(n > 0).OnClick(w.toLearning)
+	t = t.Local()
+	clock, now := t.Format("15:04"), m.now.Get().Local()
+	if t.Format(time.DateOnly) == now.Format(time.DateOnly) {
+		return clock
 	}
-	if len(w.site().Accounts) > 0 {
-		menu.Item(t.FansFrom).Checked(true).OnClick(w.toLearning)
+	return m.T.Dates.Day(t) + " " + clock
+}
+
+// far is how much of it was read, and nothing while that is not known.
+func (m *Model) far(r desk.Reading) string {
+	switch {
+	case r.Total == 0:
+		return ""
+	case r.Of == "people":
+		return m.T.Learn.People(r.Done, r.Total)
 	}
-	menu.Item(dotted(t.Apps["mail"], t.NotRead)).Disabled(true)
+	return m.T.Learn.Chats(r.Done, r.Total)
+}
+
+func (m *Model) goesOn(r desk.Reading) string {
+	if when := m.at(r.Next); when != "" {
+		return m.T.Learn.Next(when)
+	}
+	if r.Why == "records" { // that is part of it
+		return ""
+	}
+	return m.T.Learn.Soon
+}
+
+// whyOff is why it is off.
+func (m *Model) whyOff(r desk.Reading) string {
+	l := m.T.Learn
+	switch r.Why {
+	case "never":
+		return l.Never
+	case "closed":
+		return l.Closed
+	case "paused":
+		return m.heldText()
+	case "account":
+		return l.Wait(r.Why, m.T.Net.Apps[string(r.App)])
+	}
+	return m.ai(m.T.Net.Troubles[r.Why])
+}
+
+// readingText is the sentence below the name of an app.
+func (m *Model) readingText(r desk.Reading) string {
+	l := m.T.Learn
+	switch r.State {
+	case "read":
+		if r.Total == 0 {
+			return l.Begun
+		}
+		if r.Minutes > 0 {
+			return dotted(m.far(r), l.Left(r.Minutes))
+		}
+		return m.far(r)
+	case "wait":
+		return dotted(l.Wait(r.Why, m.T.Net.Apps[string(r.App)]), m.goesOn(r), m.far(r))
+	case "done":
+		return l.Known(r.Known, m.at(r.Last))
+	}
+	if r.Named > 0 && !r.On {
+		return dotted(m.whyOff(r), l.Named(r.Named))
+	}
+	return dotted(m.whyOff(r), m.far(r))
+}
+
+// total is all the apps in one line: what is being read, else what waits, what
+// stands still, or when it was done.
+func (m *Model) total() (text string, bad bool) {
+	l, all := m.T.Learn, m.readings()
+	of := func(state string) (out []desk.Reading) {
+		for _, r := range all {
+			if r.On && r.State == state {
+				out = append(out, r)
+			}
+		}
+		return out
+	}
+	if rs := of("read"); len(rs) > 0 {
+		sum := desk.Reading{Of: "chats"}
+		for _, r := range rs {
+			if r.Of == "people" && len(rs) == 1 {
+				sum = r
+			} else if r.Of != "people" {
+				sum.Done, sum.Total = sum.Done+r.Done, sum.Total+r.Total
+			}
+		}
+		return dotted(l.States["read"], m.far(sum)), false
+	}
+	if rs := of("wait"); len(rs) > 0 {
+		first := slices.MinFunc(rs, func(a, b desk.Reading) int {
+			if a.Next.IsZero() != b.Next.IsZero() {
+				if a.Next.IsZero() {
+					return 1
+				}
+				return -1
+			}
+			return a.Next.Compare(b.Next)
+		})
+		return dotted(l.States["wait"], m.goesOn(first)), false
+	}
+	if rs := of("off"); len(rs) > 0 {
+		return dotted(l.States["off"], m.whyOff(rs[0])), rs[0].Why != "paused"
+	}
+	if rs := of("done"); len(rs) > 0 {
+		last := slices.MaxFunc(rs, func(a, b desk.Reading) int { return a.Last.Compare(b.Last) }).Last
+		if last.IsZero() {
+			return l.States["done"], false
+		}
+		return dotted(l.States["done"], l.Total(m.at(last))), false
+	}
+	return "", false
+}
+
+// reading is the one line about it beside the title. It leads to where it can
+// be changed.
+func (w *webbing) reading() {
+	type said struct {
+		text string
+		bad  bool
+	}
+	ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true), s.Wrap(true), s.MaxWidth(s.Fill)).Children(func() {
+		ui.DynamicOn(func() said { text, bad := w.total(); return said{text, bad} }, func(x said) {
+			if x.text == "" { // meet() offers it
+				return
+			}
+			ui.ButtonBase().Label(x.text).OnClick(w.toLearning).Style(s.Padding(2, 6), s.Radius(6), s.Hover(s.Background(quiet))).Children(func() {
+				e := ui.Text(x.text).Style(small, oneLine)
+				if x.bad {
+					e.Style(s.TextColor(s.Palette.Danger))
+				}
+			})
+		})
+		ui.Show(w.unsure, func() {
+			button(w.T.Learn.Everyone, nil, plain, func() { w.onlyGuesses.Set(false) })
+		})
+	})
 }

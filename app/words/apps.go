@@ -49,7 +49,7 @@ var appsZh = Apps{
 	Unclear: "没有连接，暂时查不到现在的状态",
 	Connect: "连接", SignIn: "登录", See: "看说明", Again: "再看一次", GoConnect: "去连接",
 	Who: "连上聊天软件，就能整理谁负责什么", WhoSub: "连上任意一个就行，连上后从聊天里整理。",
-	LearnOnly: "还没有连上聊天软件，连上任意一个就能学。在会话里说一句谁负责什么，也会记下",
+	LearnOnly: "还没有连上聊天软件，连上任意一个就行。在会话里说一句谁负责什么，也会记下",
 }
 
 var appsEn = Apps{

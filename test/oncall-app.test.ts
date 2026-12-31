@@ -9,6 +9,7 @@ import { clockText, note, words } from "../src/platforms/lark/followup.ts";
 import { items, put } from "../src/platforms/lark/board.ts";
 import { openAsks, toChat } from "../src/platforms/lark/oncall-ask.ts";
 import type { Paused } from "../src/platforms/lark/oncall-controls.ts";
+import { link, move } from "../src/platforms/lark/people.ts";
 import { facts, setTag } from "../src/platforms/lark/know.ts";
 import type { Plan, Target } from "../src/platforms/lark/oncall-policy.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
@@ -670,6 +671,18 @@ test("the accounts of another site: shown when they are handed in, and covering 
   expect(did).toEqual(["on a", "dy-send c thanks"]);
 });
 
+test("the page of people: who only comments on Douyin is not there, whom the user moved or linked is", async () => {
+  const fans = ["ann", "bea", "cleo"].map((n) => ({ key: "douyin:@" + n, app: "douyin" as const, name: n }));
+  s = new AppSession(desk, { ...deps, accounts: { view: () => undefined, fans: () => fans, act: async () => undefined } });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  const shown = () => ((s.state() as any).people.people as { accounts: { key: string }[]; sides: { circle: string }[] }[]).filter((p) => p.accounts.some((a) => a.key.startsWith("douyin:")));
+  expect(shown()).toEqual([]);
+  // Moved before, when they were all listed.
+  move(desk, "douyin:@bea", "life");
+  expect(shown().map((p) => [p.accounts.map((a) => a.key), p.sides[0]!.circle])).toEqual([[["douyin:@bea"], "life"]]);
+  link(desk, { app: "lark", key: "ou_lin", name: "小林" }, { app: "douyin", key: "douyin:@cleo", name: "cleo" }, "said", now);
+  expect(shown().flatMap((p) => p.accounts.map((a) => a.key)).sort()).toEqual(["douyin:@bea", "douyin:@cleo", "ou_lin"]);
+});
 test("the page of people: a change answers with how to take it back, and a sentence with what was noted", async () => {
   await send({ id: 1, do: "hello", protocol: PROTOCOL });
   expect(s.state()).not.toHaveProperty("people"); // a phone and an older app do not ask for them

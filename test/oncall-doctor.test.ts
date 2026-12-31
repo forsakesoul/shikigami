@@ -108,5 +108,5 @@ test("names the apps in which learning stands still because of the pause", () =>
   side.set("paused", { groups: [] });
   expect(look().text).not.toContain("Learning");
   main.set("know", { on: true, at: 0, total: 0, queue: [] });
-  expect(look()).toMatchObject({ ok: true, text: expect.stringContaining("Learning is paused as well: Slack\n  Run: shikigami oncall resume") });
+  expect(look()).toMatchObject({ ok: true, text: expect.stringContaining("Reading chats to know people is paused as well: Slack\n  Run: shikigami oncall resume") });
 });
