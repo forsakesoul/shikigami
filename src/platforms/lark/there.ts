@@ -13,7 +13,7 @@ const NAMES: Record<string, string> = {
   "Asia/Bangkok": "曼谷 清迈 普吉 Phuket Chiang_Mai 泰国 Thailand Tailandia", "Asia/Kuala_Lumpur": "吉隆坡", "Asia/Jakarta": "雅加达", "Asia/Manila": "马尼拉 菲律宾 Philippines", "Asia/Ho_Chi_Minh": "胡志明 胡志明市 河内 Hanoi 越南 Vietnam",
   "Asia/Kolkata": "孟买 德里 新德里 班加罗尔 Mumbai Delhi New_Delhi Bangalore Bengaluru 印度 India", "Asia/Dubai": "迪拜 阿布扎比 Abu_Dhabi", "Europe/Istanbul": "伊斯坦布尔", "Europe/Moscow": "莫斯科",
   "Europe/London": "伦敦 曼彻斯特 爱丁堡 Manchester Edinburgh 英国 UK Londres", "Europe/Dublin": "都柏林 爱尔兰 Ireland", "Europe/Paris": "巴黎 里昂 Lyon", "Europe/Berlin": "柏林 慕尼黑 汉堡 法兰克福 Munich Hamburg Frankfurt 德国 Germany Alemania", "Europe/Madrid": "马德里 巴塞罗那 Barcelona Valencia Sevilla",
-  "Europe/Lisbon": "里斯本 波尔图 Porto Lisboa", "Europe/Rome": "罗马 米兰 Milan Milano Roma 意大利 Italy Italia", "Europe/Amsterdam": "阿姆斯特丹 荷兰", "Europe/Zurich": "苏黎世 日内瓦 Geneva 瑞士 Switzerland Suiza", "Europe/Vienna": "维也纳", "Europe/Stockholm": "斯德哥尔摩",
+  "Europe/Lisbon": "里斯本 波尔图 Porto Lisboa", "Europe/Rome": "罗马 米兰 Milan Milano Roma 意大利 Italy Italia", "Europe/Amsterdam": "阿姆斯特丹 荷兰", "Europe/Zurich": "苏黎世 日内瓦 Geneva 瑞士 Switzerland Suiza", "Europe/Vienna": "维也纳", "Europe/Stockholm": "斯德哥尔摩 ストックホルム Estocolmo",
   "America/New_York": "纽约 波士顿 华盛顿 迈阿密 亚特兰大 Boston Miami Atlanta Nueva_York", "America/Chicago": "芝加哥 休斯敦 达拉斯 奥斯汀 Houston Dallas Austin", "America/Denver": "丹佛",
   "America/Los_Angeles": "旧金山 洛杉矶 西雅图 硅谷 San_Francisco Seattle San_Diego Silicon_Valley", "America/Toronto": "多伦多 蒙特利尔 Montreal", "America/Vancouver": "温哥华", "America/Mexico_City": "墨西哥城 Ciudad_de_México CDMX",
   "America/Argentina/Buenos_Aires": "布宜诺斯艾利斯", "America/Sao_Paulo": "圣保罗", "America/Bogota": "波哥大", "America/Lima": "利马",

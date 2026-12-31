@@ -3,6 +3,7 @@
 ## 0.39.0
 
 - **Birthday, company and how somebody wants to be written to,** as they said it themselves in a chat. Birthdays also stand in Dates. "Write, no voice messages" is shown to sessions before they write to that person, with the day it was said, and you can change or delete it. Every one of them can be filled in by hand.
+- **What time it is for somebody elsewhere** stands on their card when their city is known. A question that would reach them at night says so; you decide whether to move it.
 
 ## 0.38.0
 

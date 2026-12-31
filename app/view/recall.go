@@ -250,10 +250,16 @@ func (w *webbing) about(now func() desk.Known) {
 			ui.Row().Style(s.Gap(6), s.Padding(4, 0)).Children(func() {
 				ui.Text(w.T.Recall.There).Style(s.FontSize(13), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted), s.Width(partWide), s.NoShrink(true))
 				ui.Text(func() string {
-					if now().ZoneGuess {
-						return dotted(clock(), w.T.Recall.Likely)
+					k, city, guess := now(), "", ""
+					for _, x := range k.Sides {
+						if city == "" {
+							city = x.Of("city").Text
+						}
 					}
-					return clock()
+					if k.ZoneGuess {
+						guess = w.T.Recall.Likely
+					}
+					return dotted(clock(), strings.TrimSpace(guess+" "+city))
 				}).Style(s.FontSize(13), s.LineHeight(1.5), digits)
 			})
 		})

@@ -5,6 +5,7 @@ import (
 	"os"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -151,7 +152,12 @@ func TestRecallShots(t *testing.T) {
 			b.m.Go(pageDates)
 			b.settle()
 			shot(b, "birthday")
+			b.m.Go(pagePeople)
 		}
+		b.m.openCard = "p3"
+		b.tt = ui.NewTester(b.m.Main, 1080, 860)
+		b.settle()
+		shot(b, "there-"+lang)
 	}
 }
 
@@ -187,3 +193,45 @@ func TestOwn(t *testing.T) {
 		t.Error("still in the calendar")
 	}
 }
+
+// The clock of somebody elsewhere, and a question that would reach them at
+// night. Where the clocks agree nothing is said.
+func TestThere(t *testing.T) {
+	was := time.Local
+	defer func() { time.Local = was }()
+	time.Local, _ = time.LoadLocation("Asia/Shanghai")
+	k := desk.Known{Zone: "Europe/London"}
+	winter := time.Date(2026, 12, 23, 9, 30, 0, 0, time.Local)
+	if at, ok := there(k, winter); !ok || at.Format("15:04") != "01:30" {
+		t.Error(at, ok)
+	}
+	if at, ok := there(k, winter.AddDate(0, 7, 0)); !ok || at.Format("15:04") != "02:30" {
+		t.Error(at, ok)
+	}
+	for _, zone := range []string{"", "Asia/Hong_Kong", "Nowhere/Else"} {
+		if _, ok := there(desk.Known{Zone: zone}, winter); ok {
+			t.Error(zone)
+		}
+	}
+	b := tall(t)
+	w := b.m.T.Recall
+	f := desk.Follow{Who: "p3", State: "set", Due: winter}
+	if got := b.m.followNote(f); got != w.Night("02:30") {
+		t.Error(got)
+	}
+	f.Due = winter.Add(6 * time.Hour)
+	if got := b.m.followNote(f); got != "" {
+		t.Error(got)
+	}
+	f.Who, f.Due = "p1", winter
+	if got := b.m.followNote(f); got != "" {
+		t.Error(got)
+	}
+	b.click("Theo Lindqvist")
+	b.has(w.There)
+	b.click("林知夏")
+	if b.shown(w.There) {
+		t.Error("a clock for somebody here")
+	}
+}
+
