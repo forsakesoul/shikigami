@@ -134,7 +134,7 @@ type deaf struct {
 }
 
 func (d *deaf) Do(ctx context.Context, a desk.Action) (*desk.Question, error) {
-	if a.Do == desk.Say {
+	if a.Do == desk.Say || a.Do == desk.Hear {
 		d.ids = append(d.ids, a.ID)
 		if d.off {
 			return nil, errors.New("offline")

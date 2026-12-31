@@ -19,6 +19,10 @@ import (
 
 // phone opens the app as a phone shows it.
 func phone(t *testing.T, scene demo.Scene, page, tag string, r Remote) *bench {
+	return phoneWith(t, scene, page, tag, r, func(*Model) {})
+}
+
+func phoneWith(t *testing.T, scene demo.Scene, page, tag string, r Remote, set func(*Model)) *bench {
 	d, h, st, n, sm := display, heading, strong, normal, small
 	ForPhone()
 	t.Cleanup(func() {
@@ -29,6 +33,7 @@ func phone(t *testing.T, scene demo.Scene, page, tag string, r Remote) *bench {
 	b.d.Delay = 0
 	b.m = NewModel(b.d, words.For(tag), func(fn func()) { b.todo <- fn })
 	b.m.page.Set(page)
+	set(b.m)
 	if r.Mac == nil {
 		r.Mac = func() string { return "Studio" }
 	}
