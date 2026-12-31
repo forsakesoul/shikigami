@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"image"
 	"io"
 	"log"
 	"os"
@@ -25,6 +26,7 @@ import (
 	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/desk/demo"
 	"github.com/leeguooooo/shikigami/app/desk/link"
+	"github.com/leeguooooo/shikigami/app/internal/screen"
 	"github.com/leeguooooo/shikigami/app/keep"
 	_ "github.com/leeguooooo/shikigami/app/locales" // names the bundle, and says mygo's own texts in Spanish
 	"github.com/leeguooooo/shikigami/app/pair"
@@ -96,6 +98,12 @@ func main() {
 		svc = a.link
 	}
 	a.m = view.NewModel(svc, t, mygo.RunOnMain)
+	if *made {
+		a.m.Checkup = a.demo.Checkup
+	} else {
+		a.m.Checkup = a.link.Checkup
+	}
+	a.m.AppIcon = func(app string) image.Image { return screen.Icon(app, 64) }
 	if !*made && !quietly {
 		name, _ := os.Hostname()
 		a.host = pair.NewHost(strings.TrimSuffix(name, ".local"), keep.Secret("phones"), link.Open)
@@ -176,6 +184,10 @@ func main() {
 // count keeps how the anonymous count stands: shikigami may be installed or
 // updated later, and its command can turn the count off too.
 func (a *app) count() {
+	// A new Mac gets the command in the app's first minutes, and is asked then.
+	for _, err := link.Installed(); err != nil; _, err = link.Installed() {
+		time.Sleep(5 * time.Second)
+	}
 	for {
 		a.m.ReadStats()
 		a.m.ReadProblems()
@@ -216,6 +228,7 @@ func (a *app) ready() {
 	a.win.OnClose(func(e *mygo.CloseEvent) {
 		if !e.Quitting {
 			e.PreventDefault()
+			a.m.CloseCount()
 			a.win.Hide()
 		}
 	})

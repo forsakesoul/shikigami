@@ -26,6 +26,7 @@ func (m *Model) home() {
 		m.hero()
 		m.twiceNote()
 		m.behind()
+		m.late()
 		m.weChatNews()
 		m.folderCard()
 		m.noNotices()

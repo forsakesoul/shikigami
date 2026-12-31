@@ -33,7 +33,19 @@ func fake(kind string) {
 		if kind == "broken" {
 			os.Exit(1)
 		}
+		fmt.Println("shikigami 1.2.3")
 		return
+	case "_checkup":
+		if kind == "hangs" || kind == "quits" {
+			fmt.Println(`{"what":"update","state":"idle"}`)
+			if kind == "hangs" {
+				fmt.Println(`{"what":"data","state":"ok"}`)
+			}
+			fmt.Println(`{"what":"app","name":"dingtalk","state":"ready"}`)
+			return
+		}
+		os.Exit(1) // one from before this
+	case "lark oncall app skip wechat":
 	case "upgrade":
 		_ = os.WriteFile(file, nil, 0o600)
 		return
@@ -50,6 +62,15 @@ func fake(kind string) {
 		os.Exit(1)
 	}
 	say := func(format string, a ...any) { fmt.Printf(format+"\n", a...) }
+	if kind == "hangs" && args == "lark oncall app" {
+		say(`{"event":"step","step":"data"}`)
+		say(`{"event":"step","step":"wechat"}`)
+		time.Sleep(time.Minute)
+	}
+	if kind == "quits" {
+		say(`{"event":"step","step":"data"}`)
+		os.Exit(7)
+	}
 	in := bufio.NewScanner(os.Stdin)
 	for in.Scan() {
 		var m struct {

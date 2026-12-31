@@ -101,19 +101,11 @@ func (m *Model) sessions() {
 		return fold(m.past.Get().Items, m.now.Get(), m.wanted.Get() != "", open.Get())
 	}, nil)
 	at := func(name string) group { return find(groups.Get(), func(g group) bool { return g.name == name }) }
-	ui.Watch(func() string { return fmt.Sprint(m.all.Get(), m.wanted.Get()) }, func(_, before string) {
-		if before == "" {
-			m.remember(0)
-		} else {
-			m.remember(200 * time.Millisecond)
-		}
-	})
-
 	column(t.Sessions2, nil)
 	sheet(func() {
 		m.offerRex()
 		ui.Column().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
-			ui.SearchField(m.wanted).Placeholder(t.SearchSessions).Label(t.SearchSessions).Style(s.Height(34))
+			ui.SearchField(m.wanted).Placeholder(t.SearchSessions).Label(t.SearchSessions).Style(s.Height(34)).Focus()
 			ui.Box().Style(s.Padding(0, 4)).Children(func() { ui.Text(t.SessionsSub).Style(small) })
 		})
 		ui.Show(m.unread.Get, func() {
@@ -134,25 +126,6 @@ func (m *Model) sessions() {
 			ui.Row().Style(s.Gap(10), s.Padding(0, 4), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 				ui.Spinner().Style(s.Width(14), s.Height(14))
 				ui.Text(t.ReadingSessions).Style(small)
-			})
-		})
-		ui.Show(func() bool { return m.past.Get().PutAway != nil && m.wanted.Get() == "" }, func() {
-			at := func() desk.PutAway {
-				if p := m.past.Get().PutAway; p != nil {
-					return *p
-				}
-				return desk.PutAway{}
-			}
-			ui.Column().Style(card).Children(func() {
-				setting(t.PutAway, func() string { return t.PutAwaySub(at().Minutes) }, func() {
-					m.toggle(t.PutAway, func() bool { return at().On }, func(on bool) {
-						do := desk.PutAwayOff
-						if on {
-							do = desk.PutAwayOn
-						}
-						m.Do(desk.Action{Do: do})
-					})
-				})
 			})
 		})
 		ui.For(groups.Get, func(g group) string { return g.name }, func(g group) {
@@ -210,6 +183,34 @@ func (m *Model) sessions() {
 		})
 		ui.Show(func() bool { return m.past.Get().More > 0 }, func() {
 			ui.Text(func() string { return t.MoreSessions(m.past.Get().More) }).Style(small, s.Padding(0, 4))
+		})
+	})
+}
+
+// putAway is the switch for closing sessions that only wait. What the list of
+// them says of it is asked for as the settings show.
+func (m *Model) putAway() {
+	t := m.T
+	if ui.Untrack(m.past.Get).PutAway == nil {
+		m.remember(0)
+	}
+	at := func() desk.PutAway {
+		if p := m.past.Get().PutAway; p != nil {
+			return *p
+		}
+		return desk.PutAway{}
+	}
+	ui.Show(func() bool { return m.past.Get().PutAway != nil }, func() {
+		section(t.Sessions2, func() {
+			setting(t.PutAway, func() string { return t.PutAwaySub(at().Minutes) }, func() {
+				m.toggle(t.PutAway, func() bool { return at().On }, func(on bool) {
+					do := desk.PutAwayOff
+					if on {
+						do = desk.PutAwayOn
+					}
+					m.Do(desk.Action{Do: do})
+				})
+			})
 		})
 	})
 }

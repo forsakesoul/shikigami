@@ -108,6 +108,10 @@ func main() {
 		select {
 		case <-heard:
 			time.Sleep(2 * time.Second) // for the view and the island to have it
+			// Android starts the app without its window, so nothing there tells.
+			if runtime.GOOS == "android" {
+				return tell(ctx, m)
+			}
 		case <-ctx.Done():
 		}
 		return nil
@@ -174,6 +178,24 @@ func main() {
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// tell says outside of the app what waits for the user.
+func tell(ctx context.Context, m *view.Model) error {
+	var show func() error
+	done := make(chan struct{})
+	mygo.RunOnMain(func() {
+		defer close(done)
+		if w, ok := m.Waiting(); ok {
+			title := m.WaitingTitle(len(w.IDs))
+			show = func() error { return island.Show(ctx, title, w) }
+		}
+	})
+	<-done
+	if show == nil {
+		return nil
+	}
+	return show()
 }
 
 // device is what the Mac calls this phone. The system no longer tells apps the

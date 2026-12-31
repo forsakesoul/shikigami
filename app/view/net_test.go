@@ -177,30 +177,44 @@ func TestPeopleBefore(t *testing.T) {
 	b.has("人", "标签规则", "林知夏")
 }
 
-// One place says where the reading stands, and what can be done about it.
+// One line says where the reading stands, and leads to what can be done about it.
 func TestReading(t *testing.T) {
 	b := open(t, demo.Normal, pagePeople)
-	set := func(l desk.Learning, f desk.Fault) {
-		b.alter(func(s *desk.Snapshot) { s.Learning, s.Fault = l, f })
+	w, l, now := b.m.T, b.m.T.Learn, time.Now()
+	set := func(f desk.Fault, all ...desk.Reading) {
+		b.alter(func(s *desk.Snapshot) {
+			n := *s.Net
+			n.Readings = all
+			s.Net, s.Fault, s.Learning = &n, f, desk.Learning{On: len(all) > 0 && all[0].On}
+		})
 		b.settle()
 	}
-	w, now := b.m.T.Net, time.Now()
-	set(desk.Learning{}, desk.NoFault)
-	b.has(w.ReadAll)
-	b.click(w.ReadAll)
-	b.has("Claude Code")
-	set(desk.Learning{On: true}, desk.NoFault)
-	b.has(w.SoonRead, w.Halt, w.ReadWhat)
-	set(desk.Learning{On: true, Done: 3, Total: 9, Last: now}, desk.NoFault)
-	b.has("已认识", w.Halt)
-	set(desk.Learning{On: true, Last: now}, desk.NoFault)
-	b.has("上次", w.ReadOn)
-	for _, x := range []string{"quota", "model", "signin", "key", "net", "start", "old", "failed"} {
-		set(desk.Learning{On: true, Done: 3, Total: 9, Trouble: x}, desk.NoFault)
-		b.has(words.Named(w.Troubles[x], "Claude Code"), w.TryAgain)
+	lark := func(state, why string) desk.Reading {
+		return desk.Reading{App: desk.Lark, On: true, State: state, Why: why}
 	}
-	set(desk.Learning{On: true, Last: now}, desk.LarkOffline)
-	b.has(w.Troubles["lark"], b.m.T.FaultFix[desk.LarkOffline])
+	set(desk.NoFault, desk.Reading{App: desk.Lark, State: "off", Why: "never"})
+	b.has(w.Net.ReadAll)
+	b.click(w.Net.ReadAll)
+	b.has("Claude Code")
+	b.click(w.Cancel)
+	read, wechat := lark("read", ""), desk.Reading{App: desk.WeChat, On: true, State: "read", Done: 36, Total: 210, Of: "chats"}
+	read.Done, read.Total, read.Of = 128, 342, "chats"
+	set(desk.NoFault, read, wechat)
+	b.has(l.Chats(164, 552))
+	b.click(dotted(l.States["read"], l.Chats(164, 552)))
+	if b.m.peopleTab.Peek() != 4 {
+		t.Fatal("leads nowhere")
+	}
+	for _, x := range []string{"quota", "model", "signin", "key", "net", "start", "old", "failed"} {
+		set(desk.NoFault, lark("off", x))
+		b.has(words.Named(w.Net.Troubles[x], "Claude Code"), w.Net.TryAgain)
+	}
+	done := lark("done", "")
+	done.Last = now
+	set(desk.LarkOffline, done)
+	b.has(w.Net.Troubles["lark"], w.FaultFix[desk.LarkOffline])
+	set(desk.NoFault, done)
+	b.has(dotted(l.States["done"], l.Total(b.m.at(now))))
 }
 
 // staffed is a company of three levels, partly known and partly guessed.

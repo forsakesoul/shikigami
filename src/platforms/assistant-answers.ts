@@ -22,10 +22,12 @@ import { appOf } from "./lark/people.ts";
 import { bare, like } from "./named.ts";
 import { dailyPage } from "./oncall-daily.ts";
 import { answer, folk, sourcesOf } from "./oncall-memory.ts";
-import type { Day, Look, Part, Row, Thing } from "./talk.ts";
+import type { Day, Look, Part, Row, Step, Thing } from "./talk.ts";
 
 /** Rows of a list, and how long an app may look for a name. */
-const SHOWN = 10, FIND_MS = 20_000;
+const SHOWN = 10, FIND_MS = 15_000;
+/** Does a piece of work and writes down that it is under way. late: it came to no end. */
+export type Under = <T>(s: Pick<Step, "do" | "app" | "name">, work: () => Promise<T>, late?: (x: T) => boolean) => Promise<T>;
 export interface Question { act: "waiting" | "covered" | Look | "matter" | "day" | "due" | "help"; who?: string; nth?: number; app?: ChatApp; day?: Day }
 /** Where the answers come from, besides on-call itself. */
 export interface Sources { matters(): Matters; daily: Pick<DailyPage, "view">; doing(id: string): Doing | undefined }
@@ -43,7 +45,10 @@ const named = (t: { name: string }) => [t.name];
 export const on = (c: { state: string }): boolean => c.state === "covered" || c.state === "stuck";
 
 export class Answers {
-  constructor(private desk: Desk, private s: AppSession, private ask: Asker, private now: () => number, private from: () => Sources) {}
+  constructor(private desk: Desk, private s: AppSession, private ask: Asker, private now: () => number, private from: () => Sources, private step: Under = (_, work) => work()) {}
+  /** What the apps found for this sentence: several things in it are often about the same group. */
+  private searched = new Map<string, Promise<{ got: Found[]; late: boolean }>>();
+  fresh(): void { this.searched.clear(); }
   private get state(): State { return this.s.state() as State; }
   private get lang(): Locale { return localeOf(this.desk.get("locale")); }
   private desks(app?: ChatApp): Desk[] { return [this.desk, ...this.desk.others].filter((d) => d.plan() && (app === undefined || d.app === app)); }
@@ -60,13 +65,13 @@ export class Answers {
       }
       case "covered": return who ? this.covered(who, q.app) : q.app ? [this.app(q.app)] : last ? [this.about(last)] : [{ kind: "which" }];
       case "person": return who ? this.person(who, q.app) : last ? [this.card(last)] : [{ kind: "which" }];
-      case "matter": return who ? this.matter(who, said) : [{ kind: "which" }];
+      case "matter": return who ? this.step({ do: "matter", name: who }, () => this.matter(who, said)) : [{ kind: "which" }];
       case "day": return [this.day(q.day ?? "today", who)];
       case "due": {
         const all = like0((this.state.follow ?? []).filter((f) => f.state !== "done" && (q.app === undefined || f.app === q.app)), who).sort((a, b) => (a.due ?? "").localeCompare(b.due ?? ""));
         return [{ kind: "due", total: all.length, ...(who ? { name: who } : {}), rows: all.slice(0, SHOWN).map((f) => ({ title: f.name, line: flat(f.what, 80), app: f.app, ...(f.due ? { at: f.due } : {}) })) }];
       }
-      case "help": return this.help(said, who);
+      case "help": return this.step({ do: "help" }, () => this.help(said, who));
     }
   }
   /** One that the user picked. */
@@ -93,26 +98,33 @@ export class Answers {
     if (at?.is === "unlinked") return [at];
     const rows = like((this.state.chats ?? []).filter((c) => app === undefined || c.app === app), who, named), { found, silent } = rows.length > 0 ? { found: [], silent: [] } : await this.look(who, app ? [app] : this.apps);
     const hits: (Thing & { state?: string })[] = rows.length > 0 ? rows : found;
-    // "No, nobody there" comes first, and then the one that was asked about.
-    const none = at?.is === "none" && !found.some(on) ? [at] : [];
-    if (hits.length === 1) return [...none, this.about(hits[0]!, found[0])];
-    if (hits.length > 1) return [...none, { kind: "pick", act: "covered", name: who, things: hits.slice(0, SHOWN).map((t) => ({ ...thing(t), is: t.state === "covered" || t.state === "stuck" ? "covered" : "off" })), total: hits.length, state: "open" }];
-    const missing: Part = { kind: "missing", act: "covered", name: who, apps: app ? [app] : this.apps, ...(silent.length ? { silent } : {}) };
-    // A group of that name in another app is worth a word: it may be the one that was meant.
+    // Where one did not answer, there may be another of that name.
+    const unsure = silent.length ? { silent } : {};
+    if (hits.length === 1) return [{ ...this.about(hits[0]!, found[0]), ...unsure }];
+    if (hits.length > 1) return [{ kind: "pick", act: "covered", name: who, things: hits.slice(0, SHOWN).map((t) => ({ ...thing(t), is: t.state === "covered" || t.state === "stuck" ? "covered" : "off" })), total: hits.length, state: "open", ...unsure }];
+    const missing: Part = { kind: "missing", act: "covered", name: who, apps: app ? [app] : this.apps, ...unsure };
+    // "No, nobody there" comes first. A group of that name in another app is worth a word: it may be the one that was meant.
     const elsewhere = app ? like(this.state.chats ?? [], who, named) : [];
-    return [...none, missing, ...(elsewhere.length === 1 ? [this.about(elsewhere[0]!)] : [])];
+    return [...(at?.is === "none" ? [at] : []), missing, ...(elsewhere.length === 1 ? [this.about(elsewhere[0]!)] : [])];
   }
   /** Asks the apps for chats by a name; silent are those that gave no answer. */
   async look(who: string, apps: ChatApp[]): Promise<{ found: Found[]; silent: ChatApp[] }> {
-    const silent = new Set<ChatApp>(), ask = async (q: string) => (await Promise.all(apps.flatMap((app) => (["person", "group"] as const).map(async (scope) => {
-      const got = await Promise.race([this.s.find(app, scope, q).catch(() => undefined), Bun.sleep(FIND_MS).then(() => undefined)]);
-      if (got === undefined) silent.add(app);
-      return (got ?? []) as unknown as Found[];
-    })))).flat();
+    const silent = new Set<ChatApp>(), end = Bun.sleep(FIND_MS).then(() => undefined);
+    const ask = async (q: string) => (await Promise.all(apps.map(async (app) => { const { got, late } = await this.search(app, q, who, end); if (late) silent.add(app); return got; }))).flat();
     const hits = async (q: string) => { const seen = new Set<string>(); return like(await ask(q), who, named).filter((t) => !seen.has(t.app + t.id) && seen.add(t.app + t.id)); };
     const found = await hits(who), word = who.split(/[^\p{L}\p{N}]+/u).sort((a, b) => b.length - a.length)[0] ?? "";
     // An app may not find "wechat-use" by "wechat use".
     return { found: found.length > 0 || word === "" || word === who.trim() ? found : await hits(word), silent: [...silent] };
+  }
+  private search(app: ChatApp, q: string, name: string, end: Promise<undefined>): Promise<{ got: Found[]; late: boolean }> {
+    const key = app + "\n" + q, had = this.searched.get(key);
+    if (had) return had;
+    const looking = this.step({ do: "find", app, name }, async () => {
+      const got = await Promise.race([this.s.seek(app, q).catch(() => undefined), end]);
+      return { got: got ?? [], late: got === undefined };
+    }, (x) => x.late);
+    this.searched.set(key, looking);
+    return looking;
   }
 
   // ---- people ----

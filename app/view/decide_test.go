@@ -24,7 +24,7 @@ func asked() []desk.Dilemma {
 // was answered is gone.
 func TestDecideFor(t *testing.T) {
 	b := open(t, demo.Normal, pageChats)
-	b.m.chatTab.Set(0)
+	b.waits()
 	b.settle()
 	w := b.m.T.Decide
 	if b.tt.HasText(w.Sub) {
@@ -61,7 +61,7 @@ func TestDecideForShots(t *testing.T) {
 	}
 	for _, dark := range []bool{false, true} {
 		b := open(t, demo.Normal, pageChats)
-		b.m.chatTab.Set(0)
+		b.waits()
 		b.tt = ui.NewTester(b.m.Main, 1080, 900)
 		b.tt.SetDark(dark)
 		b.d.Ask(asked()...)

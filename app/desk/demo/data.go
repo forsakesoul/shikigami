@@ -98,6 +98,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 			c.Levels = append(c.Levels, desk.Casual)
 		}
 	}
+	manned(&s, now, lang)
 	s.Contacts = []desk.Contact{
 		{ID: "me", Name: n["me"], Me: true, App: desk.Lark},
 		{ID: "p1", Name: n["c1"], App: desk.Lark, Trusted: true, Tags: []desk.Tag{{ID: "t1", Text: tags[1], Sure: true}}},
@@ -146,6 +147,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 		withoutLark(&s)
 		s.Apps[1] = desk.Connection{App: desk.WeChat, State: "missing"}
 		s.Apps[0].State = "missing"
+		s.Net.Readings = nil
 		s.Chats, s.Contacts, s.Asks, s.Runs, s.Board, s.Blocked, s.Trusts, s.Trial, s.WeChatReady = nil, nil, nil, nil, nil, nil, nil, true, false
 	}
 	return s
@@ -167,6 +169,8 @@ func withoutLark(s *desk.Snapshot) {
 	}
 	n := *s.Net
 	n.Asks, n.Nicks, n.Org, n.Gone, n.Web = nil, nil, desk.Org{}, nil, desk.Web{}
+	n.Doubts = nil
+	n.Readings = slices.DeleteFunc(slices.Clone(n.Readings), func(r desk.Reading) bool { return r.App == desk.Lark })
 	n.People = slices.DeleteFunc(slices.Clone(n.People), func(k desk.Known) bool {
 		return !slices.ContainsFunc(k.Sides, func(x desk.Side) bool { return strings.HasPrefix(x.Key, "wechat:") }) || len(k.Sides) > 1
 	})

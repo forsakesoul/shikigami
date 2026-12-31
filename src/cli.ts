@@ -8,13 +8,13 @@ import { parseArgs } from "node:util";
 import { APPS, detectLang, isChatApp, type Locale } from "./i18n.ts";
 import { sendMessages } from "./i18n-send.ts";
 import { invoke } from "./invoke.ts";
-import { backup, chatPlatform, onCallDoctor, openChat, platformCommand, pluginConsent } from "./platforms/index.ts";
+import { backup, chatPlatform, onCallDoctor, onCallCheckup, openChat, platformCommand, pluginConsent } from "./platforms/index.ts";
 import { Service } from "./service.ts";
 import { beginService, resumeService, serviceStatus } from "./lease.ts";
 import { binaryStamp, cmdAuto, cmdToBrew, cmdUpgrade, tellTwo, upgradeHelp } from "./upgrade.ts";
 import { isHook, keepCurrent, maybeNotice, updateCheck, UPDATE_CHECK_COMMAND } from "./auto-update.ts";
 import { cmdPlace, PLACE_COMMAND } from "./bundled.ts";
-import { cmdStats, explain, keepCounted, sendDaily, STATS_COMMAND } from "./stats.ts";
+import { askHere, cmdStats, explain, keepCounted, sendDaily, STATS_COMMAND } from "./stats.ts";
 import { cmdSkill } from "./skill.ts";
 import { cmdVoice } from "./voice-cli.ts";
 import { cmdPlugin } from "./plugins.ts";
@@ -58,6 +58,7 @@ async function main() {
   if (cmd === REPORT_COMMAND) { process.umask(0o077); return settle(); }
   if (cmd === STATS_COMMAND) { await sendDaily(); return; }
   if (cmd === ASK_COMMAND) return console.log(JSON.stringify(askPrograms()));
+  if (cmd === "_checkup") { process.umask(0o077); return onCallCheckup(); }
   if (cmd === PUT_AWAY_COMMAND) { process.umask(0o077); return keep(); }
   if (cmd === "upgrade") {
     if (args.some((a) => a === "--help" || a === "-h")) { console.log(upgradeHelp()); return; } // asking must not install
@@ -68,6 +69,7 @@ async function main() {
     return;
   }
   if (cmd === "backup") { process.umask(0o077); process.exitCode = await backup(args, detectLang()); return; }
+  if (cmd === "stats" && args[0] === "ask" && args.length === 1) { await askHere(); process.exit(0); } // for the installers
   if (cmd === "stats") { process.exitCode = cmdStats(args); return; }
   if (cmd === "skill") {
     process.exitCode = cmdSkill(args, detectLang());

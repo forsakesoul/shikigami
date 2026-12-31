@@ -4,6 +4,7 @@ import { sendMessages } from "../../i18n-send.ts";
 import { apartIn, isMarked, outgoing, unsureWho, wentBare } from "../../mark.ts";
 import { wakeMessages } from "../../i18n-wake.ts";
 import { WAKE_SPEC, wakeCommand, wakeCommands, type Sent, type WakeCli } from "../../wake-cli.ts";
+import { lately } from "../../lately.ts";
 import { cliRunner } from "../run.ts";
 import type { Goes } from "../oncall-gate.ts";
 import { closedSessions } from "../side-faults.ts";
@@ -169,6 +170,7 @@ export function wechatWake(lang: Locale): WakeCli {
     },
     ...closedSessions("wechat", lang, async () => ({ user: WECHAT_SELF })),
     send: (run, kind, args) => send(run, kind, args, lang),
+    sent: async (_sent, env) => lately("sent", env),
   };
 }
 

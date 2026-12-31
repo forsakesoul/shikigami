@@ -77,7 +77,6 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 		met(of(3, 70, at("lark", "o2", n["o2"], read("team", w["t1"]))), 2),
 		met(of(3, 80, at("lark", "o3", n["o3"], read("title", w["design"]))), 2),
 		met(of(3, 90, at("lark", "o4", n["o4"])), 1),
-		met(of(3, 95, at("douyin", "douyin:v3", n["v3"])), 1),
 	}, Asks: []desk.Alike{{A: "o2", B: "wechat:o8", Name: n["o2"], Other: n["o2"]}}}
 	guess := func(to, name string) desk.Part { return desk.Part{What: "boss", Text: name, To: to, By: "title"} }
 	for i := range x.People {
@@ -131,15 +130,29 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 			}
 		}
 	}
+	x.Readings = []desk.Reading{{App: desk.Lark, On: true, State: "done", Known: 7, Last: now.Add(-140 * time.Minute)}, {App: desk.WeChat, Named: 1, State: "off", Why: "never"}}
+	x.Doubts = []desk.Doubt{{Key: "o3", Name: n["o3"], Boss: "p7", BossName: n["p7"]}}
 	return x
 }
 
-// swept is the people with that much learned from WeChat.
-func swept(x *desk.Net, to *desk.Sweep) *desk.Net {
+// reads is the people with the reading of one app changed.
+func reads(x *desk.Net, app desk.App, to func(*desk.Reading)) *desk.Net {
 	y := *x
-	y.Sweep = to
+	y.Readings = slices.Clone(x.Readings)
+	for i := range y.Readings {
+		if r := &y.Readings[i]; r.App == app || app == "" && r.App == desk.WeChat {
+			to(r)
+		}
+	}
 	return &y
 }
+
+// settled takes the question about somebody away.
+func settled(x *desk.Net, key string) {
+	x.Doubts = slices.DeleteFunc(slices.Clone(x.Doubts), func(d desk.Doubt) bool { return d.Key == key })
+}
+
+func closed(r *desk.Reading) { r.On, r.State, r.Why, r.Next = false, "off", "closed", time.Time{} }
 
 // unasked takes those who are settled out of the questions.
 func unasked(x *desk.Net, keys []string) {
@@ -281,7 +294,10 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 		if a.Tag == "boss" {
 			unasked(x, strings.Split(a.ID, ","))
 		}
+	case desk.NoteSkip:
+		settled(x, a.ID)
 	case desk.NoteSettle:
+		settled(x, a.ID+a.Text)
 		_, lead := at(a.Person)
 		if lead == nil {
 			return got, errGone

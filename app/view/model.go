@@ -3,8 +3,10 @@
 package view
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"image"
 	"reflect"
 	"slices"
 	"strings"
@@ -90,8 +92,6 @@ type Model struct {
 	past *ui.Signal[desk.History]
 	// unread: the last search failed, and past is from before it.
 	unread *ui.Signal[bool]
-	// bare: there never was a session on this Mac.
-	bare   *ui.Signal[bool]
 	wanted *ui.Signal[string]
 	all    *ui.Signal[bool]
 	look   context.CancelFunc
@@ -118,7 +118,19 @@ type Model struct {
 	Kept      Kept
 	// chatTab is the list that shows on the page of chats: who waits, all,
 	// people, groups. KeptWaits is set on a phone only.
-	chatTab   *ui.Signal[int]
+	chatTab *ui.Signal[int]
+	// spot is whose chats show on that page of a Mac (talks.go), unfolded that
+	// the idle sessions do, and talkScope 1 for people and 2 for groups only.
+	// lastWords are the last messages by app and chat, and lifted what is being
+	// dragged. AppIcon is the icon of a chat app as it is installed here, or nil.
+	spot      *ui.Signal[string]
+	unfolded  *ui.Signal[bool]
+	talkScope *ui.Signal[int]
+	lastWords *ui.Signal[map[string]desk.LastWord]
+	hearing   context.CancelFunc
+	lifted    *ui.Signal[carried]
+	AppIcon   func(app string) image.Image
+	appIcons  map[desk.App]*ui.Bitmap
 	KeptWaits KeptWaits
 	// saying is what the user is writing to the assistant, and outbox what they
 	// sent and the Mac has not shown yet. KeptTalk is set on a phone only.
@@ -215,10 +227,21 @@ type Model struct {
 	Counter func(word string) (desk.Stats, error)
 	Stats   *ui.Signal[desk.Stats]
 	letter  *ui.Signal[bool]
+	// asked: the window that asks about it shows. popped: it came by itself once
+	// since the app started.
+	asked  *ui.Signal[bool]
+	popped bool
 	// Reporter does the same for the problems that sessions noted (problems.go).
 	Reporter  func(words ...string) (desk.Problems, error)
 	Problems  *ui.Signal[desk.Problems]
 	reporting *ui.Signal[bool]
+	// Checkup finds out why shikigami does not answer, and tells what it has so
+	// far; nil where there is nothing to look at. lastCheck is what it said, checking
+	// ends the one that runs, and checked is when the last one was through.
+	Checkup   func(ctx context.Context, told func(desk.Checkup))
+	lastCheck *ui.Signal[desk.Checkup]
+	checking  context.CancelFunc
+	checked   time.Time
 	// Browse opens a page in the browser.
 	Browse func(page string) error
 	// leaving is the user's own leave in its window, and absent a colleague's.
@@ -244,8 +267,8 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		svc: svc, T: t, post: post, spoken: ui.NewSignal(t.Locale), Language: ui.NewSignal(""), Choose: func(string) {},
 		packing: ui.NewSignal[*packing](nil),
 		snap:    ui.NewSignalFunc(desk.Snapshot{}, nil), phase: ui.NewSignal(loading), fault: ui.NewSignal(desk.NoFault), locked: ui.NewSignal(false), now: ui.NewSignal(time.Now()), undone: ui.NewSignal(0),
-		page: ui.NewSignal(pageHome), chatTab: ui.NewSignal(0), toolOn: ui.NewSignal(""), peopleTab: ui.NewSignal(0), onlyGuesses: ui.NewSignal(false), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
-		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), unread: ui.NewSignal(false), bare: ui.NewSignal(false), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
+		page: ui.NewSignal(pageHome), chatTab: ui.NewSignal(0), spot: ui.NewSignal(spotAll), unfolded: ui.NewSignal(false), talkScope: ui.NewSignal(0), lastWords: ui.NewSignalFunc(map[string]desk.LastWord{}, nil), lifted: ui.NewSignal(carried{}), appIcons: map[desk.App]*ui.Bitmap{}, toolOn: ui.NewSignal(""), peopleTab: ui.NewSignal(0), onlyGuesses: ui.NewSignal(false), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
+		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), unread: ui.NewSignal(false), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
 		agenda: ui.NewSignalFunc(calendar{}, nil), moved: map[string]string{},
 		saying: ui.NewSignal(""), outbox: ui.NewSignalFunc([]outgoing(nil), nil),
 		day: ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil), yearOn: ui.NewSignal(0), dayGo: ui.NewSignal(""),
@@ -255,7 +278,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		Appearance: ui.NewSignal(0), say: func(ui.Toast) {},
 		fars: map[string]*far{}, others: ui.NewSignalFunc([]pair.Other(nil), nil), showing: ui.NewSignal(""), meeting: ui.NewSignal(meeting{}), renaming: ui.NewSignal(renamed{}), relief: ui.NewSignal[*change](nil), changing: ui.NewSignal(""),
 		phones: ui.NewSignalFunc(pair.Status{}, nil), linking: ui.NewSignal(false), opening: ui.NewSignal(false), invited: ui.NewSignal(""),
-		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), leaving: ui.NewSignal[*planned](nil), memo: ui.NewSignalFunc(memoed{}, func(a, b memoed) bool { return reflect.DeepEqual(a, b) }), memoAsk: ui.NewSignal(""), datesOpen: ui.NewSignal(false), absent: ui.NewSignal[*absent](nil), tuning: ui.NewSignal[*desk.Chat](nil), Stats: ui.NewSignal(desk.Stats{}), Problems: ui.NewSignalFunc(desk.Problems{}, nil), reporting: ui.NewSignal(false), Browse: browse, letter: ui.NewSignal(false),
+		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), asked: ui.NewSignal(false), leaving: ui.NewSignal[*planned](nil), memo: ui.NewSignalFunc(memoed{}, func(a, b memoed) bool { return reflect.DeepEqual(a, b) }), memoAsk: ui.NewSignal(""), datesOpen: ui.NewSignal(false), absent: ui.NewSignal[*absent](nil), tuning: ui.NewSignal[*desk.Chat](nil), Stats: ui.NewSignal(desk.Stats{}), Problems: ui.NewSignalFunc(desk.Problems{}, nil), reporting: ui.NewSignal(false), lastCheck: ui.NewSignalFunc(desk.Checkup{}, nil), Browse: browse, letter: ui.NewSignal(false),
 	}
 }
 
@@ -264,11 +287,8 @@ func (m *Model) Start() {
 	m.stop = m.svc.Watch(func() {
 		m.post(func() {
 			m.load()
-			if m.bare.Peek() {
-				m.anySession()
-			}
 			switch m.page.Peek() {
-			case pageSessions:
+			case pageChats:
 				m.remember(0)
 			case pageDaily:
 				m.again()
@@ -280,26 +300,14 @@ func (m *Model) Start() {
 		})
 	})
 	m.load()
-	m.anySession()
 }
-
-// anySession finds out whether there is one at all.
-func (m *Model) anySession() {
-	go func() {
-		got, err := m.svc.Sessions(context.Background(), "", false)
-		if err != nil || got.Reading || got.Old {
-			return
-		}
-		m.post(func() { m.bare.Set(len(got.Items) == 0 && got.Hidden == 0) })
-	}()
-}
-
-// showsSessions: somebody who only chats has none, and the page takes no room.
-func (m *Model) showsSessions() bool { return !m.bare.Get() || m.page.Get() == pageSessions }
 
 // remember looks up the sessions for the page of them, after a while: the
 // next letter may already be on its way.
 func (m *Model) remember(after time.Duration) {
+	if m.afar() {
+		return
+	}
 	if m.look != nil {
 		m.look()
 	}
@@ -323,7 +331,7 @@ func (m *Model) remember(after time.Duration) {
 				return
 			}
 			m.past.Set(got)
-			if got.Reading && m.page.Peek() == pageSessions {
+			if got.Reading && m.page.Peek() == pageChats {
 				m.remember(2 * time.Second)
 			}
 		})
@@ -337,11 +345,15 @@ func (m *Model) Stop() {
 	if m.cancel != nil {
 		m.cancel()
 	}
+	if m.hearing != nil {
+		m.hearing()
+	}
 }
 
 // Reload shows the wait again, has the service see to what is wrong, and reads
 // anew.
 func (m *Model) Reload() {
+	m.forget()
 	m.phase.Set(loading)
 	go func() {
 		_, err := m.svc.Do(context.Background(), desk.Action{Do: desk.Retry})
@@ -374,8 +386,12 @@ func (m *Model) load() {
 				errors.As(err, &fault)
 				m.fault.Set(fault)
 				m.phase.Set(failed)
+				if fault == desk.Silent {
+					m.lookInto()
+				}
 				return
 			}
+			m.forget()
 			m.locked.Set(got.ReadOnly)
 			m.now.Set(time.Now())
 			m.snap.Set(got)
@@ -488,11 +504,14 @@ func (m *Model) fail(err error) {
 }
 
 func (m *Model) done(a desk.Action) {
-	if a.Do == desk.Learn && m.held(desk.Lark) || a.Do == desk.LearnAll && m.held(desk.WeChat) {
+	if a.Do == desk.Learn && m.held(desk.Lark) || a.Do == desk.LearnAll && m.held(cmp.Or(a.App, desk.WeChat)) {
 		m.say(ui.Toast{Title: m.heldText(), Action: m.T.ResumeAll, OnAction: m.goOn})
 		return
 	}
 	fn := m.T.Done[a.Do]
+	if a.Do == desk.GiveChat || a.Do == desk.GiveThing {
+		fn = func(name string) string { return m.T.Talks.Gave(name, m.calls(a.Text, desk.Chat{})) }
+	}
 	switch a.Do {
 	case desk.SetAway:
 		m.leaving.Set(nil)
@@ -571,6 +590,12 @@ func (m *Model) Go(page string) {
 	if m.day.Peek().Of.Key != "" {
 		m.dayOf(subject{}, "")
 	}
+	if page == pageSessions {
+		page = pageChats
+		m.spot.Set(spotPast)
+	} else if page == pageChats && m.spot.Peek() == spotPast {
+		m.spot.Set(spotAll)
+	}
 	m.page.Set(page)
 	// An AI that was signed in to meanwhile is found.
 	if x := m.snap.Peek().AI; page == pageHome && x != nil && !x.Usable() && !m.locked.Peek() {
@@ -592,7 +617,7 @@ func (m *Model) Toggle() {
 
 // Find opens the search of everything.
 func (m *Model) Find() {
-	if m.page.Peek() != pageSessions {
+	if m.page.Peek() != pageChats {
 		m.remember(0)
 	}
 	m.finding.Open.Set(true)

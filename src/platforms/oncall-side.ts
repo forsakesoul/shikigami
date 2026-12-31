@@ -6,6 +6,7 @@ import { APPS, localeOf, type ChatApp, type Locale } from "../i18n.ts";
 import { ownTerminal } from "./lark/own-terminal.ts";
 import { ANY, type TalkEars } from "../wake-cli.ts";
 import { messageTime, readState, type Watch } from "../wake.ts";
+import { lately } from "../lately.ts";
 import { AppTrouble } from "./app-trouble.ts";
 import { away } from "./lark/away.ts";
 import { free, hereNow } from "./lark/free.ts";
@@ -27,10 +28,11 @@ import { absentBeside, dutiesBeside, restingBeside } from "./lark/know.ts";
 import { sideStyle, sideStyleCommand } from "./side-style.ts";
 import { sideDelegate } from "./side-deputy.ts";
 import { study, STUDY_MS } from "./study.ts";
+import type { Room } from "./lark/sweep.ts";
 import type { Heard } from "./waiting.ts";
 import type { StyleSource } from "./lark/style.ts";
 import type { ChatPlatform } from "./types.ts";
-import { sayTrouble, stopWaiting, withoutClosed } from "./side-faults.ts";
+import { sayTrouble, stopWaiting, TROUBLE_MS, withoutClosed } from "./side-faults.ts";
 
 /** Without events a chat is read this often, and right after a send until the message shows. */
 const PLAIN_MS = 10_000;
@@ -363,6 +365,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
       const lang = localeOf(main.get("locale")), since = this.get<number>("failing") ?? Date.now(), owner = main.me();
       this.set("failing", since);
       this.set("error", this.reason(e, lang));
+      if (Date.now() - since >= TROUBLE_MS) lately(e instanceof AppTrouble && e.login ? "login" : "read");
       if (e instanceof AppTrouble && e.login && !this.get("asked-login") && Date.now() - since > LOGIN_MS) {
         this.set("asked-login", true);
         main.set("alert:" + this.app + ":login", { text: this.words.login(lang), name: APPS[this.app][lang], id: randomUUID(), owner });
@@ -391,8 +394,13 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     return study(this, main, () => {
       if (!this.api.owner) this.ready();
       const api = this.api;
-      return { past: (c) => { const f = friends(main).find((x) => x.chat === c)!; return api.theirs(c, f.peer ?? f.key.slice(this.app.length + 1)); }, get owner() { return api.owner; }, ours: (text) => api.sent().some((x) => x.text === text),
+      return { past: (c, _n, peer) => { const f = friends(main).find((x) => x.chat === c); return api.theirs(c, peer ?? (f ? f.peer ?? f.key.slice(this.app.length + 1) : c)); }, get owner() { return api.owner; }, ours: (text) => api.sent().some((x) => x.text === text),
         group: (c, since) => api.inGroup(c, since), size: async () => undefined, title: async (c) => (await api.recent("group")).find((t) => t.chat === c)?.name ?? "" };
+    }, undefined, async () => {
+      // These apps tell the latest chats, not all there are.
+      const out: Room[] = [];
+      for (const scope of ["person", "group"] as const) for (const t of await this.api.recent(scope)) out.push({ chat: t.chat, name: t.name, group: scope === "group", at: Date.now(), ...(t.peer && t.peer !== t.chat ? { peer: t.peer } : {}) });
+      return out;
     });
   }
   async follow(main: Desk): Promise<void> {

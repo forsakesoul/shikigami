@@ -1,7 +1,8 @@
 import { conversationBrief } from "../../conversation-brief.ts";
 import { ME } from "./card.ts";
 import { APPS, CHAT_APPS, detectLang, localeOf, promptLocale, type ChatApp } from "../../i18n.ts";
-import { keepCurrent } from "../../auto-update.ts";
+import { version } from "../../../package.json";
+import { keepCurrent, overdue } from "../../auto-update.ts";
 import { keepCounted } from "../../stats.ts";
 import { follow as followProgram, watchProgram } from "../../brew-watch.ts";
 import { rexArrived } from "./rex-later.ts";
@@ -104,6 +105,7 @@ import { People } from "./people-view.ts";
 import { selfNote } from "./self-note.ts";
 import { later } from "../later.ts";
 import { readSent } from "./sent-log.ts";
+import { lately } from "../../lately.ts";
 import { adopt, unnamed } from "./moved.ts";
 
 type State = {
@@ -1995,7 +1997,9 @@ export class Desk {
         throw Error("Conversation changed");
     };
     const landed = flying(this, runId, t.chat, pressed ? undefined : reply);
+    let going = false;
     try { await this.api.send(t, about, reply, runId, guard, () => {
+      going = true;
       const wakes = this.wakes();
       if (wakes !== undefined) {
         // In the lock that sessions take a chat in: whoever comes first has the message. "sending" is written before the lock
@@ -2033,7 +2037,11 @@ export class Desk {
           }
         });
       sending();
-    }, pressed); } finally { landed(); }
+    }, pressed); lately("sent"); } catch (e) {
+      // Kept back is no trouble, and neither is a chat that went on meanwhile.
+      if (e instanceof NotSent ? !(e instanceof Kept) : going && !(e instanceof Given)) lately("send");
+      throw e;
+    } finally { landed(); }
   }
   /** Did it come for a session that was closed by then? */
   private missed(t: Target, id: string): boolean {
@@ -2401,10 +2409,13 @@ export class Desk {
           now() - (this.get<number>("lastPoll") || 0) < 90000;
         this.observe(good);
         cut = good ? 0 : cut + 1;
+        if (cut >= CUT_OFF) lately(/login|auth|token|credential/i.test(String(this.get("error") ?? "")) ? "login" : "read");
         const w = copy[localeOf(this.get("locale"))];
         try {
           if (good) clear(this, "lark");
           else if (cut === CUT_OFF) await tell(this, w.cutOff + "\n" + w.cutOffHow, { id: "lark", tier: "fault", title: w.cutOff, body: w.cutOffHow });
+          const late = overdue(version, localeOf(this.get("locale")));
+          if (late) await tell(this, late.title + "\n" + late.text, { tier: "fyi", title: late.title, body: late.text });
           await carry(this);
         } catch { /* the next look */ }
         this.db.run("delete from events where at<?", [now() - 7 * 86400000]);

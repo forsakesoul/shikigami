@@ -75,6 +75,7 @@ jobs:
           sh cli.sh "$RUNNER_TEMP/cli" || { [ $? = 75 ] && exit 0; exit 1; }
           codesign --force -s - -o runtime --entitlements cli.entitlements.plist "$RUNNER_TEMP/cli/shikigami-x64"
           sh cli.sh --try "$RUNNER_TEMP/cli/shikigami-x64"
+      - run: sh archives_test.sh
       - name: Test and build on one Mac
         shell: bash
         run: |
@@ -89,9 +90,24 @@ jobs:
           sh island/build.sh simulator
           go tool mygo build -platform ios/simulator
           wait "$desktop"
+          # Without the command line, whose size ci.yml looks at. LESSONS.md: raise it only on purpose.
+          cat ../build/darwin-amd64/*.dmg | wc -c | awk '{ mb = $1 / 1048576; printf "%.1f MB for the app, at most 16\n", mb; exit (mb > 16) }'
           wait "$tests"
+  android:
+    needs: reuse
+    if: ${{ !cancelled() && needs.reuse.outputs.match != 'true' }}
+    runs-on: ubuntu-24.04 # has the SDK, the NDK and a JDK
+    defaults:
+      run:
+        working-directory: app/phone
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: app/go.mod, cache-dependency-path: app/go.sum }
+      - run: go tool mygo build -platform android/arm64
   app:
-    needs: [reuse, vet, native]
+    needs: [reuse, vet, native, android]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
@@ -99,3 +115,4 @@ jobs:
           if [ "${{ needs.reuse.outputs.match }}" = true ]; then exit 0; fi
           test "${{ needs.vet.result }}" = success
           test "${{ needs.native.result }}" = success
+          test "${{ needs.android.result }}" = success

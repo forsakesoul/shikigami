@@ -18,15 +18,21 @@ const DAY = 86_400_000, KEEP_MS = 7 * DAY, FIRST_MS = 3 * DAY, WANTED_MS = 90_00
 /** How often an app is asked that on-call does not read by itself. WeChat copies its whole list of chats for it. */
 export const everyMs = (app: string): number => (app === "wechat" ? 5 : 2) * 60_000;
 
-const THANKS = /^(?:好的?[呀啊哦呢了的]?|好嘞|行|嗯+|哦+|收到|谢谢你?|多谢|感谢|辛苦了?|明白了?|知道了|了解|没事了?|不用了|ok(?:ay)?|k|thanks?(?: you| a lot)?|thx|got it|noted|sure|great|perfect|will do|ありがとう(?:ございます|ございました)?|了解(?:です|しました|いたしました)?|承知(?:です|しました|いたしました)|分かりました|わかりました|はい|(?:muchas )?gracias|vale|entendido|perfecto|de acuerdo)$/i;
+const THANKS = /^(?:好的?[呀啊哦呢了的]?|好嘞|行|嗯+|哦+|收到|谢谢你?|多谢|感谢|辛苦了?|明白了?|知道了|了解了?|理解了?|懂了|清楚了?|可以了?|可以的|没问题|没事了?|没关系|不用了|不客气|客气了?|好[滴哒]|嗯呢|谢啦|辛苦啦|ok(?:ay)?|k|thanks?(?: you| a lot)?|thx|got it|noted|sure|great|perfect|will do|understood|no (?:problem|worries)|np|sounds good|makes sense|(?:(?:i'?m|we'?re) )?(?:on it|looking into it|checking)|ありがとう(?:ございます|ございました)?|了解(?:です|しました|いたしました)?|承知(?:です|しました|いたしました)|分かりました|わかりました|はい|理解しました|大丈夫です|問題(?:ない|ありません)です?|(?:muchas )?gracias|vale|entendido|perfecto|de acuerdo|sin problema|está bien|de nada)$/i;
+/** They are at it themselves: "嗯嗯，小林在查了". Only beside a yes, or of themselves: "the boss is looking" alone may well want an answer. */
+const AT_IT = /^(?!.*[你您吗呢])(我们?|咱们?)?.{0,12}?(?:正?在)(?:查|看|处理|弄|改|修|跟进?|排查|确认)(?:了|着|中|呢)$/;
+/** Whoever asked has it settled: no answer is needed to the question before it either. */
+const SETTLED = /^(?:(?:已经|现在|又|我)*(?:可以|好|解决|搞定|弄好|找到|没事)了|不用了|never ?mind|solved|fixed(?: it)?|(?:it )?works(?: now)?|found it|解決しました|もう大丈夫です|solucionado|resuelto|ya está|ya funciona)$/i;
 /** Nothing to answer: thanks, a yes, or only a picture face. */
 export function onlyThanks(type: string, text: string): boolean {
   if (type === "sticker") return true;
   if (type !== "text" || text.trim() === "" || /[?？¿]/.test(text)) return false;
-  const thanks = (x: string) => THANKS.test(x.trim());
-  // Faces come as a picture letter or as a name in brackets.
-  return text.replace(/\[[^\[\]\s]{1,12}\]/g, "").split(/[，,。.！!~～、;；\n]+/).map((x) => x.replace(/[^\p{L}\p{N} ]/gu, "").trim()).filter(Boolean).every((x) => thanks(x) || x.split(/ +/).every(thanks));
+  const thanks = (x: string) => THANKS.test(x) || THANKS.test(x.replace(/^(.{1,3}?)\1+$/u, "$1")) || SETTLED.test(x), all = clauses(text), yes = (x: string) => thanks(x) || x.split(/ +/).every(thanks);
+  return all.every((x) => yes(x) || (AT_IT.test(x) && (AT_IT.exec(x)![1] !== undefined || all.some(yes))));
 }
+/** Without whom it names at its start. Faces come as a picture letter or as a name in brackets. */
+const clauses = (text: string): string[] => text.replace(/^\s*(?:@\S+\s+)+/, "").replace(/\[[^\[\]\s]{1,12}\]/g, "").split(/[，,。.！!~～、;；\n]+/).map((x) => x.replace(/[^\p{L}\p{N}' ]/gu, "").trim()).filter(Boolean);
+const settles = (type: string, text: string): boolean => type === "text" && onlyThanks(type, text) && clauses(text).some((x) => SETTLED.test(x));
 
 /** Notes what was said. It may come again, and in any order. */
 export function hear(desk: Desk, rows: readonly Heard[]): void {
@@ -45,10 +51,10 @@ export function hear(desk: Desk, rows: readonly Heard[]): void {
       if (x.mine) { w = { ...(w ?? { ...x, at: 0, from: 0, drop: 0, thanks: false }), mine: Math.max(w?.mine ?? 0, x.at) }; continue; }
       if (w && x.at <= Math.max(w.mine, w.drop, w.at)) continue;
       const thanks = onlyThanks(x.type, x.text);
-      // "Thanks" after a question does not answer the question.
-      if (w && open && thanks && !w.thanks) { w = { ...w, at: x.at, seen: undefined }; continue; }
+      // "Thanks" after a question does not answer the question. "It works now" does.
+      if (w && open && thanks && !w.thanks && !settles(x.type, x.text)) { w = { ...w, at: x.at, seen: undefined }; continue; }
       const { mine: _, unsure: _u, ...said } = x;
-      w = { ...said, text: unmark(x.text).trim().slice(0, 300), name: x.name || w?.name || "", from: open && !w!.thanks ? w!.from : x.at, mine: w?.mine ?? 0, drop: w?.drop ?? 0, thanks };
+      w = { ...said, text: unmark(x.text).trim().slice(0, 300), name: x.name || w?.name || "", from: open && !w!.thanks && !thanks ? w!.from : x.at, mine: w?.mine ?? 0, drop: w?.drop ?? 0, thanks };
     }
     if (w && JSON.stringify(w) !== JSON.stringify(old)) desk.set(KEY + chat, w);
   }
@@ -113,7 +119,7 @@ export function waitingView(desks: readonly Desk[], now: number, tagsOf: (desk: 
     const w = JSON.parse(v) as Wait;
     if (now - w.at > KEEP_MS || w.at <= w.mine || asking.has(w.chat)) continue;
     // Read in the app itself, and left alone for a day: they do not mean to answer.
-    const idle: Idle | undefined = w.at <= w.drop ? "dropped" : w.thanks ? "thanks" : w.seen && now - w.at > DAY ? "seen" : undefined;
+    const idle: Idle | undefined = w.at <= w.drop ? "dropped" : w.thanks || onlyThanks(w.type, w.text) ? "thanks" : w.seen && now - w.at > DAY ? "seen" : undefined;
     out.push({ id: w.chat, app: d.app, ...(d.label ? { account: d.label } : {}), scope: w.scope, name: w.name || w.who, who: w.who, ...(w.peer ? { peer: w.peer } : {}), text: w.type === "text" || w.type === "post" ? w.text : "", type: w.type, at: w.at, from: w.from, ...(idle ? { idle } : {}), first: w.peer !== undefined && tagsOf(d, w.peer).some((t) => FIRST.test(t)) });
   }
   return out.sort((a, b) => Number(!!a.idle) - Number(!!b.idle) || Number(b.first) - Number(a.first) || a.from - b.from).slice(0, 100).map(({ first: _, ...x }) => x);

@@ -1,5 +1,9 @@
 # Shikigami for Mac
 
+## Next
+
+- **The anonymous count asks first, in a window of its own.** It lists every item, says that everything works without it, and has two equal answers. After a no it does not ask again. Four items are new: how far the setup got, whether anything was sent or drafted that day, which kinds of fault there were, and Claude or Codex. Whoever agreed before is asked for those: until then it reports what it did before, and a no ends all of it.
+
 ## 0.35.0
 
 - **The daily report reads from top to bottom.** What waits for you comes first, then each project with one full sentence for each matter and how far it got. A week can be shown too. The last seven days are written anew once.

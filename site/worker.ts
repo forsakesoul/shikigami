@@ -1,8 +1,9 @@
-// Two things. /install.sh and /install.ps1 lead to the scripts on GitHub, and how often each was fetched is counted.
+// Three things. /latest.json says the newest version and what each brought; nobody is counted there. /install.sh and /install.ps1 lead to the scripts on GitHub, and how often each was fetched is counted.
 // And "/": Chinese is there, the others under /en/, /ja/, /es/ and /ko/. Whoever reads no Chinese goes to their own, unless
 // they chose. A crawler sends no Accept-Language and gets the page at the address it asked for, so every language stays findable.
 import { INSTALLERS, INSTALLER_BOT } from "../stats/site.ts";
 import { statement, type Env as Stats } from "../stats/worker.ts";
+import { newest } from "./latest.ts";
 
 type Env = { ASSETS: { fetch(request: Request): Promise<Response> } } & Partial<Stats>;
 type Context = { waitUntil(work: Promise<unknown>): void };
@@ -38,6 +39,11 @@ export default {
       const counted = fetched(script, request, env); // nobody waits for it
       ctx?.waitUntil(counted);
       return new Response(null, { status: 302, headers: { Location: SCRIPTS + url.pathname, "Cache-Control": "no-store" } });
+    }
+    if (url.pathname === "/latest.json") {
+      const [page, latest] = await Promise.all([env.ASSETS.fetch(request), newest()]);
+      if (!page.ok) return page;
+      return Response.json({ ...(latest ? { latest } : {}), versions: await page.json() }, { headers: { "Cache-Control": "no-store" } });
     }
     const from = request.headers.get("Referer");
     // From a page of this site it was the link to Chinese, also where scripts and cookies are off.

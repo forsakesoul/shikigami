@@ -26,13 +26,17 @@ func Stats(word string) (desk.Stats, error) {
 		more = append(more, word)
 	}
 	cmd := how.command(ctx, more...)
-	cmd.Env = asUser(cmd.Env)
+	cmd.Env = append(asUser(cmd.Env), explains)
 	b, err := cmd.Output()
 	if err != nil {
 		return desk.Stats{}, err // also a shikigami that does not count yet
 	}
 	return readStats(b)
 }
+
+// The explanation in words/stats.go is the second one. Shikigami takes a yes
+// for no more than that. Raise it with the words, when src/stats.ts does.
+const explains = "SHIKIGAMI_EXPLAINS=2"
 
 // Shikigami lets no session say yes. This is a click of the user, also when a
 // session started the app and its variables are still there. src/stats.ts has

@@ -371,10 +371,11 @@ func TestSift(t *testing.T) {
 		`{"id":1,"do":"act","act":{"do":"bd-done","id":"0a1b"}}`:        "readonly",
 		`{"do":"ping"}`:            "pong",
 		`{"id":1,"do":"sessions"}`: "unknown",
-		`{"id":1,"do":"act","act":{"do":"open","id":"s"}}`:         "readonly",
-		`{"id":1,"do":"act","act":{"do":"trust","id":"c"}}`:        "readonly",
-		`{"id":1,"do":"act","act":{"do":"retry","rule":"all"}}`:    "on",
-		`{"id":1,"do":"act","act":{"do":"pause","do":"trustall"}}`: "readonly",
+		`{"id":1,"do":"said","chats":[{"app":"lark","id":"oc_1"}]}`: "unknown", // what was said last stays on the Mac
+		`{"id":1,"do":"act","act":{"do":"open","id":"s"}}`:          "readonly",
+		`{"id":1,"do":"act","act":{"do":"trust","id":"c"}}`:         "readonly",
+		`{"id":1,"do":"act","act":{"do":"retry","rule":"all"}}`:     "on",
+		`{"id":1,"do":"act","act":{"do":"pause","do":"trustall"}}`:  "readonly",
 		`nonsense`: "unknown",
 		`{"id":1,"do":"act","act":{"do":"cover","id":"c","tag":"x","rule":"off"},"x":1}`: "on",
 	} {
@@ -421,6 +422,18 @@ func TestSiftReply(t *testing.T) {
 	}
 	if on, _ := sift([]byte(`{"id":1,"do":"act","act":{"do":"pp-mark","id":"c","tag":"chats","text":"off"}}`)); !strings.Contains(string(on), `"tag":"chats","text":"off"`) {
 		t.Errorf("%s", on)
+	}
+	// Which session answers in a chat, or sees to a matter in it.
+	for _, do := range []string{"mv-host", "mv-thing"} {
+		if on, _ := sift([]byte(`{"id":1,"do":"act","act":{"do":"` + do + `","id":"c","app":"wechat","text":"claude-1a2b3c4d","person":"now"}}`)); !strings.Contains(string(on), `"text":"claude-1a2b3c4d"`) || strings.Contains(string(on), "person") {
+			t.Errorf("%s: %s", do, on)
+		}
+	}
+	if on, _ := sift([]byte(`{"id":1,"do":"act","act":{"do":"mv-no","id":"t","app":"lark","tag":"thing"}}`)); !strings.Contains(string(on), `"tag":"thing"`) {
+		t.Errorf("%s", on)
+	}
+	if on, _ := sift([]byte(`{"id":1,"do":"said","chats":[{"app":"lark","id":"c"}]}`)); on != nil {
+		t.Errorf("a phone reads the last messages: %s", on)
 	}
 	on, _ := sift([]byte(`{"id":1,"do":"act","act":{"do":"agree","id":"a1","text":"x"}}`))
 	if strings.Contains(string(on), "text") {
@@ -496,6 +509,9 @@ func TestNoPeople(t *testing.T) {
 	}
 	if on, _ := sift([]byte(`{"id":1,"do":"hello","protocol":1,"apps":["lark","slack"]}`)); !strings.Contains(string(on), `"apps":["lark","slack"]`) {
 		t.Errorf("which apps the phone knows is lost: %s", on)
+	}
+	if on, _ := sift([]byte(`{"id":1,"do":"hello","protocol":1,"cards":["did"]}`)); !strings.Contains(string(on), `"cards":["did"]`) {
+		t.Errorf("which cards the phone knows is lost: %s", on)
 	}
 	for _, v := range []string{"pp-set", "pp-say", "pp-link", "pp-undo", "pp-mark"} {
 		if on, _ := sift([]byte(`{"id":1,"do":"act","act":{"do":"` + v + `"}}`)); on != nil {

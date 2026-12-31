@@ -213,7 +213,7 @@ test("every run that reads what others wrote is confined: chat drafts, a trial, 
   befriend(d, { key: "wechat:wxid_he", chat: "wxid_he", name: "He" }, true, Date.now());
   await befriended(d, { owner: "wxid_me", past: async () => Array.from({ length: 10 }, (_, i) => line(40 - i, i % 2 ? "wxid_he" : "wxid_me", "Fishing? " + i, Date.now() - 1000 * i, "wxid_he")), ours: () => false }, Date.now());
   await look("friend");
-  // Comments, and what they are about.
+  // Comments: their drafts are all that an AI makes of them.
   const comments = Array.from({ length: 9 }, (_, i) => ({ id: "@" + i, uid: "u", from: "P" + i, text: "Where is this? " + i, title: "A walk", at: Date.now() - i * 60_000, state: "open" })), state = { comments, drafts: [], accounts: [] };
   drafts({ paused: () => false, state: () => state, change: (f: (s: unknown) => unknown) => f(state) } as never, d.agent, "en");
   await look("Douyin");
@@ -221,7 +221,7 @@ test("every run that reads what others wrote is confined: chat drafts, a trial, 
   wecomDrafts({ now: () => Date.now(), paused: () => false, state: () => waits, change: (f: (s: unknown) => unknown) => f(waits) } as never, d.agent, "en");
   await look("WeCom");
   expect([...new Set(kinds)]).toEqual(["draft", "trial", "follow-up", "learn", "friend", "Douyin", "WeCom"]);
-  expect(started().some((s) => s.prompt.startsWith("Only sum up"))).toBeTrue();
+  expect(started().some((s) => s.prompt.startsWith("Only sum up"))).toBeFalse();
   expect(facts(d)).toEqual([]);
   d.db.close();
 });
@@ -367,4 +367,18 @@ test("where files cannot be linked, Codex is signed in once more, and that login
 test("a key, a server out of reach and a sign-in are told apart", () => {
   for (const [said, is] of [["Missing environment variable: `MADE_UP_KEY`.", "key"], ["stream disconnected before completion: error sending request for url (https://x/responses)", "net"], ["tcp connect error: Connection refused (os error 61)", "net"],
     ["unsupported_country_region_territory", "net"], ["401 Unauthorized", "signin"], ["You've hit your usage limit", "quota"], ["something else", "failed"]] as const) expect(kindOf(said)).toBe(is);
+});
+
+test("for the anonymous count: a draft for somebody, or an AI that did not work, and nothing of either", async () => {
+  mkdirSync(join(root, "shiki"), { recursive: true });
+  writeFileSync(join(root, "shiki", "stats.json"), '{"on":true,"asked":2,"seen":1}');
+  const dir = join(root, "shiki", "lately"), noted = () => (existsSync(dir) ? readdirSync(dir).sort() : []);
+  const go = async (what: string) => { const run = id(); confined("spawn", "/", "--for", what, "--run-id", run, "--", "a text of somebody else"); return over(run); };
+  await go("sort"); // no message to anybody
+  says('{"reply":null,"why":"no answer needed"}'); await go("reply");
+  expect(noted()).toEqual([]);
+  says('{"reply":"At three"}'); await go("reply");
+  expect(noted()).toEqual(["drafted"]);
+  writeFileSync(join(log, "err"), "You hit your usage limit"); await go("sort");
+  expect(noted()).toEqual(["ai", "drafted"]);
 });

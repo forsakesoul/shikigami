@@ -187,6 +187,7 @@ func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 		return desk.Snapshot{}, desk.NotSetUp
 	}
 	c := d.s
+	c.Crew = d.crew()
 	c.Asks, c.Chats, c.Rules = slices.Clone(c.Asks), slices.Clone(c.Chats), slices.Clone(c.Rules)
 	c.Contacts, c.Waiting = slices.Clone(c.Contacts), slices.Clone(c.Waiting)
 	c.Blocked, c.Board = slices.Clone(c.Blocked), slices.Clone(c.Board)
@@ -286,6 +287,10 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 func (d *Service) Do(ctx context.Context, a desk.Action) (*desk.Question, error) {
 	if err := d.wait(ctx); err != nil {
 		return nil, err
+	}
+	if a.Do == desk.Skip {
+		d.Show(Normal)
+		return nil, nil
 	}
 	if a.Do == desk.OpenCopy {
 		if err := fits(a.Text); err != nil {
@@ -398,6 +403,19 @@ func (d *Service) apply(a desk.Action) error {
 		s.Trial = true
 	case desk.GoLive:
 		s.Trial = false
+	case desk.GiveNot:
+		for i := range s.Chats {
+			c := &s.Chats[i]
+			if c.ID == a.ID {
+				c.Giving = nil
+			}
+			c.Things = slices.Clone(c.Things)
+			for j := range c.Things {
+				if c.Things[j].ID == a.ID {
+					c.Things[j].Giving = nil
+				}
+			}
+		}
 	case desk.Cover, desk.Hold:
 		if d.chat(a.ID) == nil {
 			for _, c := range others(cast[d.lang]) {
@@ -409,6 +427,9 @@ func (d *Service) apply(a desk.Action) error {
 		}
 		if a.Do == desk.Hold {
 			return state(desk.Held)
+		}
+		if c := d.chat(a.ID); c != nil && c.By == "" {
+			c.By = desk.OnCall
 		}
 		return state(desk.Covered)
 	case desk.Leave, desk.Admit:
@@ -496,6 +517,10 @@ func (d *Service) apply(a desk.Action) error {
 		s.Folder = ""
 	case desk.WeChatSeen:
 		s.WeChatNews = false
+	case desk.LateSeen:
+		if s.Update != nil {
+			s.Update = &desk.Update{Latest: s.Update.Latest, Checked: s.Update.Checked, Failed: s.Update.Failed}
+		}
 	case desk.Tick:
 		n := len(s.Board)
 		s.Board = slices.DeleteFunc(s.Board, func(x desk.Pending) bool { return x.ID != "" && x.ID == a.ID })
@@ -588,7 +613,7 @@ func (d *Service) apply(a desk.Action) error {
 			return errGone
 		}
 		s.Decide = slices.Delete(slices.Clone(s.Decide), i, i+1)
-	case desk.Say, desk.SayPick, desk.SayYes, desk.SayNo, desk.SayUndo:
+	case desk.Say, desk.SayPick, desk.SayYes, desk.SayNo, desk.SayUndo, desk.SayAgain:
 		return d.talk(a)
 	case desk.WriteFor, desk.SendIt, desk.UndoIt:
 		i := slices.IndexFunc(s.Waiting, func(w desk.Wait) bool { return w.ID == a.ID && w.Idle == "" })
@@ -721,22 +746,25 @@ func (d *Service) apply(a desk.Action) error {
 		s.AI.Sort = a.Text
 	case desk.Learn:
 		s.Learning.On, s.Learning.Last = true, d.Now()
+		s.Net = reads(s.Net, desk.Lark, func(r *desk.Reading) { r.On, r.State, r.Why, r.Known, r.Last = true, "done", "", 7, d.Now() })
 	case desk.ReadNow:
 		s.Learning.Last, s.Learning.Trouble = d.Now(), ""
 	case desk.StopRead:
 		s.Learning.On = false
+		s.Net = reads(s.Net, desk.Lark, closed)
 	case desk.LearnAll:
-		s.Net = swept(s.Net, &desk.Sweep{On: true, Counted: []int{35, 221}})
+		s.Net = reads(s.Net, a.App, func(r *desk.Reading) {
+			r.On, r.State, r.Why, r.Done, r.Total, r.Of, r.Minutes = true, "read", "", 35, 221, "chats", 62
+		})
 	case desk.StopAll:
-		if x := s.Net.Sweep; x != nil {
-			y := *x
-			y.On = false
-			s.Net = swept(s.Net, &y)
-		}
+		s.Net = reads(s.Net, a.App, closed)
 	case desk.ForgetAll:
-		s.Net = swept(s.Net, nil)
+		s.Net = reads(s.Net, a.App, func(r *desk.Reading) { *r = desk.Reading{App: r.App, Named: r.Named, State: "off", Why: "never"} })
 	case desk.Forget:
 		s.Learning = desk.Learning{}
+		for _, r := range s.Net.Readings {
+			s.Net = reads(s.Net, r.App, func(r *desk.Reading) { *r = desk.Reading{App: r.App, State: "off", Why: "never"} })
+		}
 	case desk.Begin:
 		d.begun, s.First = true, "extras"
 	case desk.GoToStep:

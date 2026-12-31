@@ -4,10 +4,13 @@ import { afterAll, beforeEach, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { keepCurrent, maybeNotice, newsFor, updateCheck, working } from "../src/auto-update.ts";
+import { keepCurrent, maybeNotice, newsFor, overdue, readLate, stuck, updateCheck, updateView, working } from "../src/auto-update.ts";
 import { news } from "../src/news.ts";
 import { cmdAuto, cmdUpgrade, fetchLatest, upgradeHelp } from "../src/upgrade.ts";
 import { alone, autoUpdates, goesFirst, installing, noteFound, readFound, type Env } from "../src/update-state.ts";
+import { brings, kept, understood } from "../src/whats-new.ts";
+import { newest, versions } from "../site/latest.ts";
+import website from "../site/worker.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 
 autoCleanupTempDirs();
@@ -201,7 +204,7 @@ test("a failure is tried again later and later, and told after the third", async
   expect(readFound(env).fails).toBe(0);
 });
 
-test("with updates off a session hears of a new version once a day; else nothing", () => {
+test("with updates off a session hears of a new version once, however many follow; else nothing", () => {
   const said: string[] = [], hear = (at: number, args = ["status"]) => maybeNotice("0.3.0", args, env, at, (s) => said.push(s));
   noteFound(env, { latest: "0.4.0", checked_at: NOW });
   hear(NOW);
@@ -210,11 +213,109 @@ test("with updates off a session hears of a new version once a day; else nothing
   hear(NOW, ["lark", "status", "--json"]);
   expect(said).toEqual([]);
   hear(NOW); hear(NOW + 60); hear(NOW + 86400);
-  expect(said).toHaveLength(2);
-  expect(said[0]).toContain("ask before you run");
   noteFound(env, { latest: "0.5.0" });
-  hear(NOW + 86460);
-  expect(said).toHaveLength(3);
+  hear(NOW + 30 * 86400);
+  expect(said).toHaveLength(1);
+  expect(said[0]).toContain("ask before you run");
+});
+
+const four = (s: string) => ({ en: s, zh: s, ja: s, es: s }), DAY = 86400;
+/** The website's page: each version came out a day after the one before, and 0.4.0 on December 10. */
+const page = (latest?: string) => ({ ...(latest ? { latest } : {}), versions: Object.fromEntries(["0.3.0", "0.4.0", "0.4.1", "0.5.0", "0.6.0", "0.7.0", "0.7.1"].map((v, i) => [v, { day: "2026-12-" + String(9 + i).padStart(2, "0"), title: four("T" + v), news: four("N" + v) }])) });
+/** Runs with a website that says this. */
+async function told<T>(what: unknown, run: (e: Env) => Promise<T>): Promise<T> {
+  const s = Bun.serve({ port: 0, fetch: () => (what === null ? new Response("", { status: 503 }) : Response.json(what)) });
+  try { return await run({ ...env, SHIKIGAMI_UPGRADE_SITE_URL: s.url.href }); } finally { s.stop(true); }
+}
+
+test("where GitHub does not answer, the website names the newest version", async () => {
+  tag = "";
+  expect(await told(page("0.7.1"), (e) => fetchLatest(e))).toEqual({ tag: "v0.7.1" });
+  // It does not know either, or says nonsense: an error, never "up to date".
+  for (const x of [page(), { latest: "latest" }, null]) expect(await told(x, (e) => fetchLatest(e))).toEqual({ error: "HTTP 503" });
+});
+
+test("when nothing can be looked up for two days it is said once, and never as up to date", async () => {
+  tag = "";
+  const said: string[] = [], late = (at: number, born = "2026-12-20") => overdue("0.3.0", "en", { env, now: at, execPath: bin, born });
+  for (let i = 0; i < 6; i++) expect(await look({ now: () => NOW + i * 600 })).toBe("failed");
+  expect([late(NOW + 1.9 * DAY), stuck("0.3.0", env, NOW + 1.9 * DAY, "en", "2026-12-20")]).toEqual([null, null]);
+  expect(late(NOW + 2 * DAY, "2026-12-29")).toBeNull(); // too young to be old
+  const x = stuck("0.3.0", env, NOW + 2 * DAY, "en", "2026-12-20")!;
+  expect(x.line).toBe("no newer version could be looked up since 2026-12-29 (HTTP 503). This is 0.3.0 of 2026-12-20 and may be out of date: do not call it the newest. Tell the user once. When GitHub can be reached again, through a proxy perhaps, run: shikigami upgrade");
+  expect(late(NOW + 2 * DAY)).toMatchObject({ title: "Shikigami cannot look for updates" });
+  expect(late(NOW + 5 * DAY)).toBeNull();
+  maybeNotice("0.3.0", ["status"], env, NOW + 2 * DAY, (s) => said.push(s)); // this one was built today
+  expect(said).toEqual([]);
+  tag = "v0.3.0";
+  expect(await look({ now: () => NOW + 6 * DAY })).toBe("current");
+  expect(stuck("0.3.0", env, NOW + 9 * DAY, "en", "2026-12-20")).toBeNull();
+});
+
+test("a computer that was switched off did not fail to look", async () => {
+  tag = "";
+  await look(); await look({ now: () => NOW + 4 * DAY });
+  expect(stuck("0.3.0", env, NOW + 4 * DAY, "en", "2026-12-20")).toBeNull();
+});
+
+test("many versions behind: how long, and only the three most important", async () => {
+  const x = brings(understood(page()), "0.3.0", "0.7.1", NOW);
+  expect([x.days, x.titles.map((t) => t.en), x.news.map((n) => n.version)]).toEqual([19, ["T0.7.0", "T0.6.0", "T0.5.0"], ["0.7.1", "0.7.0", "0.6.0", "0.5.0", "0.4.1", "0.4.0"]]);
+  expect(brings(understood(page()), "0.7.0", "0.7.1", NOW).titles.map((t) => t.en)).toEqual(["T0.7.1"]);
+  expect(brings({ versions: {} }, "0.3.0", "0.7.1", NOW)).toEqual({ days: 0, titles: [], news: [] });
+  tag = "v0.7.1"; installer("exit 1");
+  await told(page(), async (e) => { for (let i = 0; i < 3; i++) expect(await look({ env: e })).toBe("failed"); });
+  const line = stuck("0.3.0", env, NOW, "zh")!.line;
+  expect(line).toStartWith("有新版本 0.7.1（现在是 0.3.0，落后 19 天），自动更新没成功");
+  expect(line).toContain("。新版多了：T0.7.0；T0.6.0；T0.5.0。请运行：shikigami upgrade");
+});
+
+test("more than a week behind, the user hears of it once, and can close it", async () => {
+  tag = "v0.7.1"; cmdAuto("off", { env, log: () => {} });
+  await told(page(), async (e) => { expect(await look({ env: e })).toBe("off"); });
+  const late = (at = NOW) => overdue("0.3.0", "en", { env, now: at, execPath: bin }), view = () => updateView("0.3.0", "en", env, NOW).late;
+  expect([late(Date.parse("2026-12-17T12:00:00Z") / 1000), view()]).toEqual([null, undefined]);
+  const text = "New: T0.7.0; T0.6.0; T0.5.0. To update, tell your AI “update Shikigami”.";
+  expect(late()).toEqual({ title: "Shikigami is 19 days behind", text });
+  expect([late(), late(NOW + 9 * DAY)]).toEqual([null, null]);
+  const said: string[] = [];
+  maybeNotice("0.3.0", ["status"], env, NOW, (s) => said.push(s)); // no second time in a session
+  expect(said).toEqual([]);
+  expect(view()).toEqual({ title: "Shikigami is 19 days behind", text, can: true });
+  readLate("0.3.0", env);
+  expect(view()).toBeUndefined();
+});
+
+test("whoever turned updates off and heard of it in a session gets no notification on top", async () => {
+  tag = "v0.7.1"; cmdAuto("off", { env, log: () => {} });
+  await told(page(), (e) => look({ env: e }));
+  maybeNotice("0.3.0", ["status"], env, NOW, () => {});
+  expect(overdue("0.3.0", "en", { env, now: NOW, execPath: bin })).toBeNull();
+});
+
+test("--check says what is new, for the user and with --json for an agent too", async () => {
+  tag = "v0.7.1";
+  const out: string[] = [], check = (json: boolean) => told(page(), (e) => cmdUpgrade("0.6.0", { check: true, json }, { env: e, execPath: bin, lang: "en", log: (s) => out.push(s), err: () => {} }));
+  expect([await check(false), await check(true)]).toEqual([0, 0]);
+  expect(out[0]).toMatch(/^shikigami 0\.6\.0 -> 0\.7\.1 \(\d+ days behind\)$/);
+  expect(out.slice(1, 4)).toEqual(["- T0.7.0", "- T0.7.1", "all changes: https://shikigami.leeguoo.com/changelog/"]);
+  expect(JSON.parse(out[4]!)).toMatchObject({ latest: "0.7.1", update_available: true, brings: ["T0.7.0", "T0.7.1"], news: [{ version: "0.7.1", text: "N0.7.1" }, { version: "0.7.0", text: "N0.7.0" }] });
+  expect(kept(env).versions["0.7.0"]?.day).toBe("2026-12-14");
+});
+
+test("the website's page: a title and a line for each version, and the newest only as GitHub says it", async () => {
+  const all = versions([{ version: "0.91.0", date: "2026-12-31", text: "## Unheard of\n\n## The daily report can be read from start to finish" }, { version: "0.1.0", date: "2026-10-01", text: "" }]);
+  expect(all["0.91.0"]!.news).toEqual(news["0.91.0"]!);
+  expect(all["0.1.0"]).toEqual({ day: "2026-10-01" });
+  const at = (location: string | null) => newest((async () => new Response(null, { status: 302, headers: location ? { location } : {} })) as unknown as typeof fetch);
+  expect(await at("https://github.com/leeguooooo/shikigami/releases/tag/v0.91.0")).toBe("0.91.0");
+  for (const x of [null, "https://github.com/leeguooooo/shikigami/releases", "https://elsewhere.test/leeguooooo/shikigami/releases/tag/v9.9.9"]) expect(await at(x)).toBeUndefined();
+  const was = globalThis.fetch;
+  globalThis.fetch = (async () => { throw Error("offline"); }) as unknown as typeof fetch;
+  try {
+    const r = await website.fetch(new Request("https://site.test/latest.json"), { ASSETS: { fetch: async () => Response.json(all) } });
+    expect(await r.json()).toEqual({ versions: all });
+  } finally { globalThis.fetch = was; }
 });
 
 test("an open session hears of an update once, with what changes for it and where its skill is", () => {

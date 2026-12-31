@@ -30,7 +30,7 @@ export type SideDesk = Desk & WithOwn & {
   follow(main: Desk): Promise<void>;
 };
 /** Where a chat app stands. unfit: it does not run on this computer. approval: somebody else has to allow it first, which can take days and is no fault. unclear: it could not be found out just now. */
-export type Standing = { state: "ready" | "missing" | "unfit" | "signin" | "approval" | "unclear"; /** One line about what is next. */ how?: string };
+export type Standing = { state: "ready" | "missing" | "unfit" | "signin" | "approval" | "unclear"; /** One line about what is next. */ how?: string; /** Its program did not answer in time. */ silent?: true };
 /** The same, for one app. unclear: the last answer, as there was none now. */
 export type Stands = Standing & { app: string; connected: boolean; unclear?: boolean };
 export type SideApp = {
@@ -101,9 +101,11 @@ async function larkStanding(main: Desk): Promise<Standing> {
 }
 
 /** The main desk with those of the other chat apps beside it. One that cannot be opened is left out. later: at once, without
- * asking any program. standings() finds what is missing then. */
-export function withApps(main: Desk, side: Record<string, Pick<SideApp, "make">> = SIDE, later = false): Desk {
+ * asking any program. standings() finds what is missing then. at: told of each app before it is opened, and skip leaves some out. */
+export function withApps(main: Desk, side: Record<string, Pick<SideApp, "make">> = SIDE, later = false, at: (app: string) => void = () => {}, skip: readonly string[] = []): Desk {
   for (const [app, { make }] of Object.entries(side)) {
+    if (skip.includes(app)) continue;
+    at(app);
     try {
       for (const desk of [make(later) ?? []].flat()) { desk.main = main; main.others.push(desk); }
     } catch (e) { report(app, e); }
@@ -135,14 +137,16 @@ async function inTime<T>(app: ChatApp, work: Promise<T>, ms: number): Promise<T>
   let timer: ReturnType<typeof setTimeout> | undefined;
   try { return await Promise.race([work, new Promise<never>((_, no) => { timer = setTimeout(() => no(new Silent(APPS[app].en, app)), ms); })]); } finally { clearTimeout(timer); }
 }
+/** How each app is asked, without those that are skipped. */
+export const asks = (skip: readonly string[] = []): Record<string, (desk: Desk | undefined) => Promise<Standing>> => ({ lark: larkStanding as (d: Desk | undefined) => Promise<Standing>, ...Object.fromEntries(Object.entries(SIDE).filter(([k]) => !skip.includes(k)).map(([k, a]) => [k, a.standing])) });
 /** Every chat app and where it stands. Each is looked at by itself, and told as soon as it is known. When that is unclear the last answer holds: a hiccup signs nobody out. Not that it was missing: only what is there can be unclear, such as a WeChat that waits for its activation code. */
-export async function standings(main: Desk, ask: Record<string, (desk: Desk | undefined) => Promise<Standing>> = { lark: larkStanding as (d: Desk | undefined) => Promise<Standing>, ...Object.fromEntries(Object.entries(SIDE).map(([k, a]) => [k, a.standing])) }, told: (s: Stands) => void = () => {}, ms = LOOK_MS + 1_000): Promise<Stands[]> {
+export async function standings(main: Desk, ask = asks(), told: (s: Stands) => void = () => {}, ms = LOOK_MS + 1_000): Promise<Stands[]> {
   return Promise.all(Object.entries(ask).map(async ([app, look]) => {
     const find = () => (app === "lark" ? main : main.others.find((d) => d.app === app)), key = "standing:" + app, side = SIDE[app as keyof typeof SIDE];
     const now = await inTime(app as ChatApp, (async () => { const wide = side && widen(main, { [app]: side }); if (!find()) await wide; const s = await look(find()); await wide; return s; })(), ms)
-      .catch((e): Standing => ({ state: "unclear", ...(e instanceof Silent ? { how: e.message } : {}) })), last = main.get<Standing | null>(key);
+      .catch((e): Standing => ({ state: "unclear", ...(e instanceof Silent ? { how: e.message, silent: true as const } : {}) })), last = main.get<Standing | null>(key);
     if (now.state !== "unclear") main.set(key, now);
-    const s = { app, connected: !!find()?.plan(), ...(now.state === "unclear" && last && last.state !== "missing" && last.state !== "unfit" ? { ...last, ...(now.how ? { how: now.how } : {}), unclear: true } : now) };
+    const s = { app, connected: !!find()?.plan(), ...(now.state === "unclear" && last && last.state !== "missing" && last.state !== "unfit" ? { ...last, ...(now.how ? { how: now.how } : {}), ...(now.silent ? { silent: now.silent } : {}), unclear: true } : now) };
     told(s);
     return s;
   }));

@@ -4,7 +4,7 @@ import { messageTime } from "../../wake.ts";
 import { wroteHere } from "../oncall-gate.ts";
 import type { LarkMessage } from "./chat.ts";
 import { ME } from "./card.ts";
-import { friends, mayAsk, personal } from "./friends.ts";
+import { friends, mayAsk, personal, sweepKey } from "./friends.ts";
 import { larkReader, MESSAGES, paused, type Reader } from "./know.ts";
 import type { Target } from "./oncall-policy.ts";
 import type { Desk } from "./oncall.ts";
@@ -20,7 +20,7 @@ export function covered(main: Desk, desk: Desk): Target[] {
 /** The chats of one app that duties may be read out of. For those the user named, what they were told holds: once a day at most, and for all of WeChat so many questions a day. */
 function open(main: Desk, desk: Desk, now = Date.now()): Target[] {
   if (!desk.plan() || paused(main, desk)) return [];
-  const swept = main.get<{ on?: boolean } | null>("sweep")?.on === true && mayAsk(main, now);
+  const swept = main.get<{ on?: boolean } | null>(sweepKey(desk.app))?.on === true && mayAsk(main, now);
   const named = friends(main).filter((f) => appOf(f.key) === desk.app && desk.holds(f.chat) && (!f.auto || swept) && now - (main.get<number | null>("learned:" + keyOf(desk.app, f.chat)) ?? 0) > 86_400_000).map((f): Target => ({ scope: "person", chat: f.chat, peer: f.peer ?? f.key.slice(desk.app.length + 1), name: f.name, since: 0 }));
   return [...new Map([...named, ...covered(main, desk)].map((t) => [t.chat, t])).values()].filter((t) => t.scope === "group" || !personal(main, keyOf(desk.app, t.peer ?? t.chat)));
 }

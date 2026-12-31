@@ -15,6 +15,10 @@ import (
 // tune opens the panel of a chat from its menu.
 func (b *bench) tune(id string) {
 	b.Helper()
+	if onPhone {
+		b.rest(id, b.m.T.Tune.Item)
+		return
+	}
 	b.click(b.m.T.More + " " + b.m.chatOf(id).Name)
 	if err := b.tt.ChooseMenuItem(b.m.T.Tune.Item); err != nil {
 		b.Fatal(err)

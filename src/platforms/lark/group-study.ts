@@ -23,6 +23,8 @@ interface Run { id: string; until: number; chat: string; people: Record<string, 
 const STUDY = "groupstudy";
 const running = (main: Desk): Run | undefined => main.get<{ run?: Run } | null>(STUDY)?.run;
 export const studying = (main: Desk): boolean => running(main) !== undefined;
+/** The group the AI is asked about now, as app:chat. */
+export const studiedChat = (main: Desk): string | undefined => { const r = running(main); return r && (r.chat.includes(":") ? r.chat : "wechat:" + r.chat); };
 
 export function groupPrompt(lines: object[]): string {
   return "Work out from a group chat how the owner of this account, \"me\", talks with the others, and who of them is close to whom. Only read the text below. No actions, sends, shell commands or file changes. " +

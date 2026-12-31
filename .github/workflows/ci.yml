@@ -21,6 +21,8 @@ jobs:
       - run: bunx tsc --noEmit
       - run: bun run test
       - run: bun build --compile --minify --trim src/cli.ts --outfile shikigami
+      # LESSONS.md: raise it only on purpose.
+      - run: gzip -c shikigami | wc -c | awk '{ mb = $1 / 1048576; printf "%.1f MB to download, at most 46\n", mb; exit (mb > 46) }'
       - run: sh test/install.sh "$PWD/shikigami"
   linux:
     # An update by the service itself, with the real systemd.

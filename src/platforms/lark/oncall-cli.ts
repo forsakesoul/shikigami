@@ -46,8 +46,9 @@ import { showScreen } from "./oncall-screen.ts";
 import { bar, linksWork, openLink, removeLinks, serviceLabel, servicePlist, touchBar, watchBar } from "./oncall-bar.ts";
 import { endTask, installTask, removeTask, serviceRecord, startTask, taskOn } from "./oncall-task.ts";
 import { hasSystemd, installUnit, lingers, removeUnit, startUnit, stopUnit, systemdWords, unitState, unitText } from "./oncall-systemd.ts";
-import type { PartyActions } from "./oncall-absent.ts";
-import { followApps, helping, standings, withApps } from "../oncall-apps.ts";
+import { roster, type PartyActions } from "./oncall-absent.ts";
+import { who } from "../../live.ts";
+import { asks, followApps, helping, standings, withApps } from "../oncall-apps.ts";
 import { backupPage, followBackup, stoppedThere } from "../oncall-backup.ts";
 import { joining } from "../oncall-join.ts";
 import { answer, connected, connectHelp, elsewhere, idleText, othersStatus, switchCommand, switchOf } from "../oncall-any.ts";
@@ -65,6 +66,8 @@ import { datesPage, followDates } from "../oncall-dates.ts";
 import { followAnswers } from "../answer.ts";
 import { followAssistant } from "../assistant.ts";
 import { followWaiting } from "../waiting.ts";
+import { followGivings } from "../give.ts";
+import { moveHost, moveMatter } from "../move.ts";
 import { followTodos, todosPage } from "../oncall-todos.ts";
 import { dailyPage, followDaily } from "../oncall-daily.ts";
 import { memoryPage, recallCommand } from "../oncall-memory.ts";
@@ -162,7 +165,8 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     else console.log(JSON.stringify(shown));
     return;
   }
-  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party), undefined, true), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), (desk, told) => standings(desk, undefined, told), (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage(), helping, frontPage(), todosPage(), (desk) => memoryPage(() => desk), (desk) => backupPage(() => desk));
+  const skip = args[0] === "app" && args[1] === "skip" /* a word: an older one ends at a flag that it does not know */ ? (args[2] ?? "").split(",") : [];
+  if (args[0] === "app") return app((at) => withApps(new Desk(undefined, undefined, party), undefined, true, at, skip), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), (desk, told) => standings(desk, asks(skip), told), (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage(), helping, frontPage(), todosPage(), (desk) => memoryPage(() => desk), (desk) => backupPage(() => desk), skip);
   if (args[0] === "recall") { process.exitCode = recallCommand(args.slice(1), detectLang(), () => withApps(new Desk(undefined, undefined, party))); return; }
   const desk = withApps(new Desk(undefined, undefined, party));
   const moved = args[0] === "serve" ? await rexInstead(desk) : null;
@@ -178,6 +182,8 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     void followMail(desk);
     void followDates(desk);
     void followWaiting(desk);
+    void followGivings(desk, async () => { const data = await who(process.env, () => askOcs(process.env), { need: [] }), all = data && roster(data)?.sessions; return all ? (owner) => all.find((s) => s.keys.includes(owner.toLowerCase()))?.busy === true : undefined; },
+      (g) => (g.kind === "thing" ? moveMatter(g.app, g.id, g.to) : moveHost(g.app, g.chat, g.to)));
     void followAnswers(desk);
     void followAssistant(desk);
     void followTodos(desk);

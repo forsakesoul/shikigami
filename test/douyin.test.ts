@@ -447,7 +447,7 @@ test("douyin · fans are counted once per comment, and who comes often or comes 
   // Bob is back, under a new name.
   f.site.found = [comment({ id: "@b2", from: "Bobby", by: "80002", at: f.clock.at - MIN })];
   await f.d.look(ME);
-  expect(view().comments[0]).toMatchObject({ from: "Bobby", reason: "back", times: 2 });
+  expect(view().comments[0]).toMatchObject({ from: "Bobby", who: "douyin:@bobby", reason: "back", times: 2 });
   expect(view().today).toMatchObject({ back: 1 });
   expect(douyinAccounts(f.d).fans!()).toEqual([{ key: "douyin:@ann", app: "douyin", name: "Ann" }]);
 });
@@ -465,20 +465,16 @@ test("douyin · somebody in need comes first and gets no drafted reply; a double
   expect(Object.fromEntries(seen.map((c: any) => [c.from, c.watch]))).toEqual({ Kim: "distress", Walker: "double", Lee: "abuse", Max: "ad", Pat: "", Sam: "" });
 });
 
-test("douyin · topics are counted by people here, and what a model makes up does not count", async () => {
+test("douyin · no AI sums the comments up, and one that an older version began is forgotten", async () => {
   const f = setup({ found: Array.from({ length: 9 }, (_, i) => comment({ id: "@t" + i, from: "P" + (i % 6), text: "Where is this? " + i, at: T0 - (20 - i) * MIN })) });
   await f.add();
   await f.d.look(ME);
-  let id = "", reply = "";
-  const agent = (...a: string[]) => {
-    if (a[0] === "spawn") { if (a.at(-1)!.startsWith("Only sum up")) id = a[a.indexOf("--run-id") + 1]!; return {}; }
-    if (a[0] === "result" && a[1] === id && reply) return { id, state: "ended", code: 0, residual: false, reply };
-    return { state: "running" };
-  };
-  drafts(f.d, agent as never, "en", f.clock.at, f.env as never);
-  expect(id).not.toBe("");
-  reply = JSON.stringify({ topics: [{ text: "Where it is", comments: [0, 1, 2, 6, 99, "x"] }, { text: "Made up", comments: [77, 78] }, { text: "One person", comments: [0] }] });
-  drafts(f.d, agent as never, "en", f.clock.at + 5_000, f.env as never);
-  expect(f.d.state().topics).toMatchObject({ list: [{ text: "Where it is", n: 3 }] });
-  expect(f.d.state().topics!.run).toBeUndefined();
+  f.d.change((s) => { (s as any).topics = { at: 1, list: [{ text: "Where", n: 3 }], run: { id: "old", until: 2 } }; });
+  const asked: string[] = [];
+  const agent = (...a: string[]) => { if (a[0] === "spawn") asked.push(a.at(-1)!); return { state: "running" }; };
+  for (let i = 0; i < 3; i++) drafts(f.d, agent as never, "en", f.clock.at + i * 5_000, f.env as never);
+  expect(asked.length).toBeGreaterThan(0);
+  expect(asked.every((p) => p.includes("Where is this?") && !p.includes("sum up"))).toBe(true);
+  expect(f.d.state()).not.toHaveProperty("topics");
+  expect((douyinView(f.d, undefined, T0) as any).today).not.toHaveProperty("topics");
 });

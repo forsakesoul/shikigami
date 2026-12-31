@@ -45,7 +45,7 @@ func (m *Model) learnSetting() {
 		case why != "":
 			return m.ai(t.Net.Troubles[why])
 		case l.Total > 0:
-			return dotted(t.Reading(l.Done, l.Total), t.Learn.Waits[l.Why])
+			return dotted(t.Reading(l.Done, l.Total), t.Learn.Wait(l.Why, ""))
 		case l.Last.IsZero():
 			return t.LearnSoon
 		case l.Nothing:
@@ -96,30 +96,3 @@ func (m *Model) guesses() int {
 
 // unsure tells that the list has only those with a guess to confirm.
 func (m *Model) unsure() bool { return m.onlyGuesses.Get() && m.guesses() > 0 }
-
-// guessButton says how many guesses wait, and lists whom they are about.
-func (m *Model) guessButton(before func()) {
-	ui.DynamicOn(func() string {
-		switch n := m.guesses(); {
-		case n == 0:
-			return ""
-		case m.onlyGuesses.Get():
-			return m.T.Learn.Everyone
-		default:
-			return m.T.Learn.Guesses(n)
-		}
-	}, func(text string) {
-		if text == "" {
-			return
-		}
-		button(text, nil, plain, func() {
-			if m.onlyGuesses.Peek() {
-				m.onlyGuesses.Set(false)
-				return
-			}
-			before()
-			m.peopleTab.Set(1)
-			m.onlyGuesses.Set(true)
-		})
-	})
-}

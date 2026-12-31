@@ -32,7 +32,7 @@ func douyin(scene Scene, now time.Time, n names) *desk.Site {
 		{ID: "k4", Account: "y2", Title: n["w2"], From: n["v4"], Text: n["t4"], At: ago(60 * 27), State: desk.CommentUnsure, Reply: n["r4"]},
 		{ID: "k3", Account: "y2", Title: n["w2"], From: n["v3"], Text: n["t3"], At: ago(60 * 28), State: desk.CommentSent, Reply: n["r3"]},
 	}
-	x.Today = &desk.Fanfare{Own: 1, Fresh: 12, Regular: 5, Back: 1, Quiet: 2, Topics: []desk.Topic{{Text: n["q1"], N: 6}, {Text: n["q2"], N: 3}}}
+	x.Today = &desk.Fanfare{Own: 1, Fresh: 12, Regular: 5, Back: 1, Quiet: 2}
 	if scene == Offline {
 		x.Free = now.Add(7 * time.Minute)
 	}

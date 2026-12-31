@@ -1,6 +1,8 @@
 package view
 
 import (
+	"slices"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -12,7 +14,7 @@ import (
 // the graph stays empty.
 func (m *Model) strangers() bool {
 	x := m.snap.Get()
-	return !m.afar() && x.Net != nil && !x.Learning.On && !m.appless()
+	return !m.afar() && x.Net != nil && !x.Learning.On && !m.appless() && !slices.ContainsFunc(x.Net.Readings, func(r desk.Reading) bool { return r.On })
 }
 
 // meet offers to get to know the people, where they are missed: above the page
@@ -27,7 +29,6 @@ func (m *Model) meet() {
 				ui.Text(t.MeetSub).Style(small)
 			})
 			ui.Row().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
-				// Only Lark is read without naming anybody.
 				ui.DynamicOn(m.noLark, func(none bool) {
 					ui.For(m.learnApps, func(a desk.App) desk.App { return a }, func(a desk.App) {
 						k := plain

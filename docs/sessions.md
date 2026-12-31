@@ -10,7 +10,7 @@ shikigami sessions login 500    # those with all of these words, also in what wa
 shikigami open 5d9ec432         # go back to one
 ```
 
-You can also ask any agent session: "open the one from yesterday where we changed the login". The [Mac app](../app/README.md) has the same list with buttons. A running session is also shown this way when you open it from its request or from its chat.
+You can also ask any agent session: "open the one from yesterday where we changed the login". The [Mac app](../app/README.md) has the same list with buttons, on the **Chats** page behind the magnifier at the top left, or with ⌘3. A running session is also shown this way when you open it from its request or from its chat.
 
 Sessions that stand at a permission prompt or a question of the agent come first, under "waits for you". One whose turn is over while a command of it still runs says so. Claude Code reports both; Codex does not.
 
@@ -45,7 +45,7 @@ One that Claude Code's own permission check stopped is marked as waiting for you
 
 ## Put away
 
-A session that only waits for a message keeps its memory. Shikigami can close such a session and open it again when a message comes. This is off at first. Switch it on in the app under Sessions, ask any agent session, or run:
+A session that only waits for a message keeps its memory. Shikigami can close such a session and open it again when a message comes. This is off at first. Switch it on in the app under Settings, ask any agent session, or run:
 
 ```sh
 shikigami put-away on               # after an hour without work; --after 90m for another time

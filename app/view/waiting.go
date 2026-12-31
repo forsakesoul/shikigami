@@ -25,8 +25,8 @@ func waitsOf(list []desk.Wait, idle bool) []desk.Wait {
 }
 
 // toWaits and toAll open the page of chats at one of its lists.
-func (m *Model) toWaits() { m.chatTab.Set(0); m.Go(pageChats) }
-func (m *Model) toAll()   { m.chatTab.Set(1); m.Go(pageChats) }
+func (m *Model) toWaits() { m.chatTab.Set(0); m.Go(pageChats); m.spot.Set(spotWaits) }
+func (m *Model) toAll()   { m.chatTab.Set(1); m.Go(pageChats); m.spot.Set(spotAll) }
 
 // waitKey changes with a new message, and with each step of the answer.
 func waitKey(w desk.Wait) string {

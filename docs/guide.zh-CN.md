@@ -144,7 +144,7 @@ brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
 
 Mac 上的[值班服务](oncall.zh-CN.md#安装)从 v0.4.0 起支持群代理掉线后由全局值班接手。配置好 OCS、飞书 CLI 和任意一个 AI（Codex、Claude Code、OpenCode、Pi 或本机模型）后，在可信的 Git 项目目录里运行 `shikigami oncall install`，在 Windows 上不必在项目目录里。不用飞书的，改为运行 `shikigami oncall prepare`。给自己发「式神」打开菜单，选定范围后才开始代答。
 
-式神会自己更新。只要你在用它，或者它有服务在运行，大约每小时查一次，有新版就挑没在写稿、没在发消息的时候装上。各台电脑在发版后三小时内错开安装，万一版本有问题还来得及撤回。正在运行的服务会一起换新，接管范围不变。不想要就运行 `shikigami upgrade --auto off`，或者在 Mac App 的设置里关掉，两处是同一个开关。`shikigami upgrade` 马上更新，`--check` 只查不改。CI 里、设了 `SHIKIGAMI_NO_UPDATE_CHECK=1`、从源码运行时都不会自动更新。0.2.0 之前的版本没有 `upgrade`，需要重跑一次安装脚本。你装的其他工具可以交给 [use 管理器](https://github.com/leeguooooo/plugins/blob/main/docs/use-manager.md)更新。
+式神会自己更新。只要你在用它，或者它有服务在运行，大约每小时查一次，有新版就挑没在写稿、没在发消息的时候装上。各台电脑在发版后三小时内错开安装，万一版本有问题还来得及撤回。正在运行的服务会一起换新，接管范围不变。不想要就运行 `shikigami upgrade --auto off`，或者在 Mac App 的设置里关掉，两处是同一个开关。`shikigami upgrade` 马上更新，`--check` 只查不改，会写明落后几天、新版多了什么。关掉了自动更新、被 Homebrew 固定了版本或一直装不上时，会话里会说一次新版多了什么；落后超过 7 天，值班服务和 App 也各说一次。GitHub 连不上时，改向 shikigami.leeguoo.com 问最新版本号；连续两天都问不到，也会告诉你。CI 里、设了 `SHIKIGAMI_NO_UPDATE_CHECK=1`、从源码运行时都不会自动更新。0.2.0 之前的版本没有 `upgrade`，需要重跑一次安装脚本。你装的其他工具可以交给 [use 管理器](https://github.com/leeguooooo/plugins/blob/main/docs/use-manager.md)更新。
 
 之前使用 `ocs lark` 的用户请先阅读[轮询服务迁移指南](lark.md#migrate-from-ocs-lark)。保留原来的状态目录，避免同时运行两个轮询进程。
 
@@ -191,7 +191,7 @@ bun src/cli.ts help
 
 ### 匿名统计
 
-每台电脑每天最多报一次：式神和 App 的版本、系统和芯片、界面语言、连了哪几种聊天软件、值班开没开、哪一周装的、是不是本周和本月第一次。不报编号、账号、名字和聊天内容，服务器只存合计。你在 Mac App 或自己的终端里看过说明，再过 24 小时才报第一次。没看过就不报。
+每台电脑每天最多报一次：式神和 App 的版本、系统和芯片、界面语言、连了哪几种聊天软件、值班开没开、哪一周装的、是不是本周和本月第一次。还有设置走到了哪一步，前一天有没有发过消息、有没有写过草稿，出过哪类故障，用的是 Claude 还是 Codex。不报编号、账号、名字、聊天内容和报错原文，服务器只存合计。你愿意才报，再过 24 小时发第一次。Mac App 走完第一次设置会弹窗问一次，没有 App 的由安装脚本在终端里问一次。直接关窗、直接回车、30 秒没回答都不报。选了不愿意，以后不再问，功能一样不少。以后加了新的几项，会再问已经同意的人，没选之前只报原来那些，选不愿意就全部停掉。
 
 ```sh
 shikigami stats show   # 下一次要发的原文
