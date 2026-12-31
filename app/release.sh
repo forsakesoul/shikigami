@@ -48,15 +48,20 @@ EOF
 # hardened runtime of a notarized program forbids unless it says so; releases of the command say nothing.
 sh cli.sh resources/bin || exit $?
 plutil -insert macos.helperEntitlements -json '{"bin/shikigami-arm64":"cli.entitlements.plist","bin/shikigami-x64":"cli.entitlements.plist"}' mygo.json
+# Before anything takes long: what the small updates are made from.
+sh archives.sh fetch "$work/published"
+sh archives.sh mygo "$work/published"
 plutil -insert macos.notarize -json "{\"keychainProfile\":\"$NOTARY_PROFILE\"}" mygo.json
 
 MYGO_UPDATER_PRIVATE_KEY=$(security find-generic-password -s shikigami-app-update-key -w)
 export MYGO_UPDATER_PRIVATE_KEY
-go tool mygo build -platform darwin/universal -sign "Developer ID Application: LI GUO (6ZPXG4KVVS)"
+{ SHIKIGAMI_PUBLISHED="$work/published" "$work/published/mygo" build -platform darwin/universal -sign "Developer ID Application: LI GUO (6ZPXG4KVVS)" && : >"$work/built"; } 2>&1 | tee "$work/build.log"
 unset MYGO_UPDATER_PRIVATE_KEY
+[ -f "$work/built" ] || exit 1
 
 out=build/darwin-universal
 app=$out/Shikigami.app
+sh archives.sh check "$work/published" "$out" "$version" "$work/build.log"
 codesign --verify --deep --strict "$app"
 xcrun stapler validate -q "$app"
 spctl --assess --type execute "$app"
@@ -93,3 +98,4 @@ for f in "$@"; do
   done
 done
 gh release edit "$tag" -R "$repo" --draft=false --latest=false
+sh archives.sh keep "$out/shikigami-$version-darwin-universal.tar.gz" || echo "$version was not kept here: the next release downloads it" >&2

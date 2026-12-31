@@ -120,6 +120,11 @@ It works apart from the command line's release and never takes its mark of the l
 Developer ID, and in the login keychain the notary profile and `shikigami-app-update-key`. Installed apps accept no
 other key, so keep a copy of it in a password manager.
 
+Small updates are made from the last three versions. Their archives stay on that Mac, in
+`~/Library/Application Support/shikigami-autorelease/archives`, about 300 MB (`archives.sh`). One that is missing is
+downloaded first, for five minutes at most, and the next try goes on from there. Without a small update from each of
+them nothing is published: everybody would have to download the whole app.
+
 Never mark a release of the app as a prerelease to try it out: the app takes the highest version, marked or not. The
 marks on 0.2.7 to 0.8.0 are there because GitHub sorts the releases of one day by the text of their tags, and apps
 up to 0.15.0 take the first one they find.
