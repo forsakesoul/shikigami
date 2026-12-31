@@ -358,6 +358,7 @@ shikigami oncall ask --read-only '<…>'                                    # it
 shikigami oncall ask --blocked '<…>'                                      # your host's permission check stopped it: the user sees why you ask
 shikigami oncall job <id> [--done|--needs '<one sentence>']                # what the user gave you in the app's assistant and agreed to there, for that one time; then how it went
 shikigami oncall asked <id>                                               # the recorded answer
+shikigami oncall asked --others [<words>]                                # what the user agreed to in any session, and for whom. Seeing a yes is not having one: it holds only for the session named there. Ask again, and say what they agreed to before
 ```
 
 - `--checked` and `--advise` belong to every request to the user, also with `--no-hurry`, `--single` or `--user`, though the short examples
