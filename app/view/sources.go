@@ -94,12 +94,14 @@ func (w *webbing) readingRow(a desk.App) {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Text(t.Net.Apps[string(a)]).Style(strong)
 				ui.DynamicOn(func() string {
-					if r := at(); r.State != "read" || !counts(r) {
+					if r := at(); r.Why == "hidden" {
+						return r.Why
+					} else if r.State != "read" || !counts(r) {
 						return r.State
 					}
 					return "count"
 				}, func(x string) {
-					pill(t.Learn.States[x], stateTone(x))
+					pill(cmp.Or(t.Learn.States[x], t.Hide.Off), stateTone(x))
 				})
 			})
 			ui.Text(func() string { return w.readingText(at()) }).Style(small)
@@ -129,6 +131,9 @@ func (w *webbing) readingRow(a desk.App) {
 				}
 			})
 			w.reaches(a, at, how)
+			ui.Show(func() bool { return at().Why != "hidden" }, func() {
+				button(t.Hide.KeepOut, nil, bare, func() { w.note(desk.Action{Do: desk.NoteHide, Tag: string(a), Text: "on"}) }).Label(t.Hide.App(t.Net.Apps[string(a)])).Disabled(w.locked).Style(s.AlignSelf(s.Start), s.Margin(0, 0, 0, -10))
+			})
 		})
 		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 			ui.DynamicOn(func() string {
@@ -162,7 +167,9 @@ func (w *webbing) readingRow(a desk.App) {
 					button(t.Net.TryAgain, nil, plain, do(desk.ReadNow)).Disabled(w.locked)
 				}
 			})
-			w.toggle(t.Net.Apps[string(a)], func() bool { return at().On }, w.pair(on, off, a))
+			ui.Show(func() bool { return at().Why == "hidden" }, func() {
+				button(t.Hide.Show, nil, plain, func() { w.note(desk.Action{Do: desk.NoteHide, Tag: string(a), Text: "off"}) }).Label(t.Hide.Show + " " + t.Net.Apps[string(a)]).Disabled(w.locked)
+			}, func() { w.toggle(t.Net.Apps[string(a)], func() bool { return at().On }, w.pair(on, off, a)) })
 		})
 	})
 }
@@ -317,7 +324,7 @@ func (m *Model) learnApps() (out []desk.App) {
 				on = on || (s.App == string(a) && s.Learn != nil && (a == desk.WeChat || s.Learn.On))
 			}
 		}
-		if a != desk.Lark && on {
+		if a != desk.Lark && on && !m.hides(a) {
 			out = append(out, a)
 		}
 	}

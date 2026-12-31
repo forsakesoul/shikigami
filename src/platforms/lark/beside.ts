@@ -8,7 +8,7 @@ import { friends, mayAsk, personal, sweepKey } from "./friends.ts";
 import { larkReader, MESSAGES, paused, type Reader } from "./know.ts";
 import type { Target } from "./oncall-policy.ts";
 import type { Desk } from "./oncall.ts";
-import { appOf, keyOf } from "./people.ts";
+import { appOf, hiddenApp, keyOf } from "./people.ts";
 
 /** Of the other apps only the chats that on-call covers: nothing is asked of all chats at once. Paused, none. */
 export function covered(main: Desk, desk: Desk): Target[] {
@@ -19,7 +19,7 @@ export function covered(main: Desk, desk: Desk): Target[] {
 }
 /** The chats of one app that duties may be read out of. For those the user named, what they were told holds: once a day at most, and for all of WeChat so many questions a day, about those talked with most only. */
 function open(main: Desk, desk: Desk, now = Date.now()): Target[] {
-  if (!desk.plan() || paused(main, desk)) return [];
+  if (!desk.plan() || paused(main, desk) || hiddenApp(main, desk.app)) return [];
   const swept = main.get<{ on?: boolean } | null>(sweepKey(desk.app))?.on === true && mayAsk(main, now);
   const named = friends(main).filter((f) => appOf(f.key) === desk.app && desk.holds(f.chat) && (!f.auto || (swept && !f.far)) && now - (main.get<number | null>("learned:" + keyOf(desk.app, f.chat)) ?? 0) > 86_400_000).map((f): Target => ({ scope: "person", chat: f.chat, peer: f.peer ?? f.key.slice(desk.app.length + 1), name: f.name, since: 0 }));
   return [...new Map([...named, ...covered(main, desk)].map((t) => [t.chat, t])).values()].filter((t) => t.scope === "group" || !personal(main, keyOf(desk.app, t.peer ?? t.chat)));
@@ -29,13 +29,13 @@ function open(main: Desk, desk: Desk, now = Date.now()): Target[] {
 export function everyReader(main: Desk, lark: Reader = larkReader(main), env: NodeJS.ProcessEnv = process.env): Reader {
   return { ...lark,
     async chats(since, to) {
-      const out = main.plan() ? await lark.chats(since, to) : [];
+      const out = main.plan() && !hiddenApp(main, "lark") ? await lark.chats(since, to) : [];
       // The way back through the year is for Lark, where the user asked for it.
       return to !== undefined ? out : [...out, ...main.others.flatMap((d) => open(main, d).map((t) => ({ chat: keyOf(d.app, t.chat), name: t.name })))];
     },
     async read(chat, since, to) {
       const app = appOf(chat);
-      if (app === "lark") return lark.read(chat, since, to);
+      if (app === "lark") return hiddenApp(main, "lark") ? [] : lark.read(chat, since, to);
       const id = chat.slice(app.length + 1), desk = main.others.find((d) => d.app === app && d.holds(id)), t = desk && open(main, desk).find((x) => x.chat === id);
       if (!desk || !t) return []; // taken back since
       if (!desk.api.owner) desk.ready();

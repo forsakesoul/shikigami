@@ -58,12 +58,15 @@ func (w *webbing) mine() {
 				life++
 			}
 		}
+		if n := w.unsorted(); n > 0 {
+			return dotted(t.Count(work, life), w.T.Hide.UnsortedN(n))
+		}
 		return t.Count(work, life)
 	}).Style(normal)
 	perRing := func() string {
 		in, out := [4]int{}, []string(nil)
 		for _, k := range staying(w.web().People) {
-			if k.In(desk.Work) || k.In(desk.Life) {
+			if k.In(desk.Work) || k.In(desk.Life) || k.In(desk.Unsorted) {
 				in[ringOf(k)]++
 			}
 		}
@@ -95,7 +98,7 @@ func (w *webbing) card(id string) {
 			// What the user calls them stands beside the name, never instead of it.
 			ui.Text(func() string { return nicks(now()) }).Style(small, oneLine)
 			ui.For(func() []desk.Circle {
-				return slices.DeleteFunc(slices.Clone(circles[1:]), func(c desk.Circle) bool { return !now().In(c) })
+				return slices.DeleteFunc(slices.Clone(sorts), func(c desk.Circle) bool { return !now().In(c) })
 			}, func(c desk.Circle) desk.Circle { return c }, func(c desk.Circle) { pill(w.circleName(c), circleInk[c]) })
 			ui.Show(func() bool { return now().Left != "" }, func() { pill(t.Left, goneTone) })
 			ui.Text(func() string {
@@ -114,11 +117,30 @@ func (w *webbing) card(id string) {
 	})
 	w.loose(now)
 	w.theirDay(id)
-	ui.Row().Style(s.Margin(12, 0, 0, 0)).Children(func() {
+	ui.Row().Style(s.Margin(12, 0, 0, 0), s.Gap(8), s.Wrap(true)).Children(func() {
 		button(w.T.Daily.Recent, icons.BookOpen, plain, func() {
 			name := now().Name
 			w.Go(pageDaily)
 			w.dayOf(subject{"person", id, name}, "")
+		})
+		ui.Show(func() bool { return now().Drop }, func() {
+			button(t.Drop, icons.X, plain, func() {
+				w.note(desk.Action{Do: desk.NoteDrop, ID: id})
+				w.choose("")
+			}).Disabled(w.locked)
+		})
+		ui.For(func() (out []string) {
+			for _, x := range now().Sides {
+				if slices.Contains(desk.Apps, desk.App(x.App)) && !slices.Contains(out, x.App) {
+					out = append(out, x.App)
+				}
+			}
+			return out
+		}, func(a string) string { return a }, func(a string) {
+			button(w.T.Hide.App(t.Apps[a]), nil, plain, func() {
+				w.note(desk.Action{Do: desk.NoteHide, Tag: a, Text: "on"})
+				w.choose("")
+			}).Disabled(w.locked)
 		})
 	})
 	w.shared(id, func() string { return now().Name })
@@ -176,12 +198,6 @@ func (w *webbing) card(id string) {
 		return find(w.web().Web.Sessions, func(x desk.Worker) bool { return x.ID == m.Session }).Name
 	})
 	w.accounts(now)
-	ui.Show(func() bool { return now().Drop }, func() {
-		button(t.Drop, nil, bare, func() {
-			w.note(desk.Action{Do: desk.NoteDrop, ID: id})
-			w.choose("")
-		}).Disabled(w.locked).Style(s.AlignSelf(s.Start))
-	})
 	head(t.WillDo)
 	ui.DynamicOn(func() string { return strings.Join(w.manners(now()), "\n") }, func(all string) {
 		for _, x := range strings.Split(all, "\n") {
@@ -249,7 +265,7 @@ func (w *webbing) manners(k desk.Known) (out []string) {
 		out = append(out, r["both"])
 	case k.In(desk.Work):
 		out = append(out, r["work"])
-	case k.In(desk.Life):
+	case k.In(desk.Life), k.In(desk.Unsorted):
 		out = append(out, r["life"])
 	}
 	if k.In(desk.Fans) {
@@ -262,18 +278,23 @@ func (w *webbing) side(id string, now func() desk.Side) {
 	t, x := w.T.Net, ui.Untrack(now)
 	circle := func() desk.Circle { return now().Circle }
 	ui.Column().Style(s.NoShrink(true)).Children(func() {
-		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Margin(20, 0, 4, 0), s.MinHeight(28)).Children(func() {
+		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true), s.Margin(20, 0, 4, 0), s.MinHeight(28)).Children(func() {
 			ui.Text(func() string { return w.circleName(circle()) }).Style(s.FontSize(14), s.FontWeight(s.Semibold), s.NoWrap(true))
 			ui.Text(cmp.Or(t.Apps[x.App], x.App)).Style(small, s.Grow(1), s.MinWidth(0), oneLine)
 			if x.App != "lark" {
 				ui.DynamicOn(circle, func(c desk.Circle) {
-					to, label := desk.Fans, t.ToFans
-					if c == desk.Fans {
-						to, label = desk.Life, t.ToLife
-					} else if !ui.Untrack(func() bool { return w.fans() || len(w.site().Accounts) > 0 }) {
-						return
+					to := func(c desk.Circle, label string) {
+						button(label, nil, bare, func() { w.note(desk.Action{Do: desk.NoteMove, ID: x.Key, Tag: string(c)}) }).Disabled(w.locked)
 					}
-					button(label, nil, bare, func() { w.note(desk.Action{Do: desk.NoteMove, ID: x.Key, Tag: string(to)}) }).Disabled(w.locked)
+					switch c {
+					case desk.Fans, desk.Unsorted:
+						to(desk.Life, t.ToLife)
+					case desk.Life:
+						to(desk.Unsorted, w.T.Hide.ToNone)
+					}
+					if c != desk.Fans && ui.Untrack(func() bool { return w.fans() || len(w.site().Accounts) > 0 }) {
+						to(desk.Fans, t.ToFans)
+					}
 				})
 			}
 		})
@@ -281,9 +302,23 @@ func (w *webbing) side(id string, now func() desk.Side) {
 		if x.App == "lark" {
 			whats, talk = []string{"title", "team", "boss", "city", "office", "near"}, []string{"tone", "call", "mention", "pron", "care"}
 		}
-		for _, what := range whats {
-			w.part(x.Key, what, x.Circle, func() desk.Part { return now().Of(what) })
+		// What is known has a line each. All the rest is one line, to open.
+		of := func(list []string, known bool) func() []string {
+			return func() (out []string) {
+				for _, what := range list {
+					if (now().Of(what).Text != "") == known {
+						out = append(out, what)
+					}
+				}
+				return out
+			}
 		}
+		rows := func(list func() []string) {
+			ui.For(list, func(what string) string { return what }, func(what string) {
+				w.part(x.Key, what, x.Circle, func() desk.Part { return now().Of(what) })
+			})
+		}
+		rows(of(whats, true))
 		ui.Show(func() bool { return len(now().Duties) > 0 }, func() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Start), s.Padding(7, 0)).Children(func() {
 				ui.Text(t.Duties).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.LineHeight(1.5), s.Width(partWide), s.NoShrink(true))
@@ -294,10 +329,9 @@ func (w *webbing) side(id string, now func() desk.Side) {
 				})
 			})
 		})
-		head(t.HowTo)
-		for _, what := range talk {
-			w.part(x.Key, what, x.Circle, func() desk.Part { return now().Of(what) })
-		}
+		ui.Show(func() bool { return len(of(talk, true)()) > 0 }, func() { head(t.HowTo) })
+		rows(of(talk, true))
+		w.fill(of(slices.Concat(whats, talk), false), rows)
 		ui.DynamicOn(func() string { return t.Egs[now().Of("tone").Text] }, func(eg string) {
 			if eg == "" {
 				return
@@ -323,6 +357,35 @@ func (w *webbing) side(id string, now func() desk.Side) {
 			})
 			ui.Text(t.StudySub).Style(small)
 		})
+	})
+}
+
+// fill is one line for all that is not known of somebody yet.
+func (w *webbing) fill(left func() []string, rows func(func() []string)) {
+	open := ui.NewSignal(false)
+	ui.Show(func() bool { return len(left()) > 0 }, func() {
+		ui.ButtonBase().Label(w.T.Hide.Fill).Expanded(open.Get).OnClick(func() { open.Set(!open.Peek()) }).
+			Style(s.Width(s.Fill), s.Justify(s.Start), s.Align(s.Center), s.Gap(8), s.Margin(4, -8, 0, -8), s.Padding(7, 8), s.Radius(9), s.Hover(s.Background(quiet))).Children(func() {
+			ui.Text(w.T.Hide.Fill).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(accent), s.NoWrap(true), s.NoShrink(true))
+			ui.Text(func() string {
+				if open.Get() {
+					return ""
+				}
+				var names []string
+				for _, what := range left() {
+					names = append(names, w.partName(what))
+				}
+				return strings.Join(names, w.T.Net.And)
+			}).Style(small, s.Grow(1), s.MinWidth(0), oneLine)
+			ui.DynamicOn(open.Get, func(up bool) {
+				icon := icons.ChevronRight
+				if up {
+					icon = icons.ChevronDown
+				}
+				ui.Icon(icon).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
+			})
+		})
+		ui.Show(open.Get, func() { rows(left) })
 	})
 }
 

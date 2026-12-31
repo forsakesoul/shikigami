@@ -73,6 +73,11 @@ for (const app of ["dingtalk", "slack", "telegram", "whatsapp"] as const) {
     await side.study(main);
     expect(asked).toEqual([]);
     main.set("paused", null);
+    // Nor while the user does not want to see the people of that app: no chat is read, no AI asked.
+    main.set("people-hidden", [app]);
+    await side.study(main);
+    expect([asked, prompts]).toEqual([[], []]);
+    main.set("people-hidden", null);
     await side.study(main); await side.study(main);
     expect(new Set(asked)).toEqual(new Set([chat]));
     expect(prompts).toHaveLength(1);

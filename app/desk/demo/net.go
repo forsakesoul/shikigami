@@ -103,6 +103,7 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 		if k := &x.People[i]; k.ID == "wechat:p6" || k.ID == "wechat:o8" {
 			k.Rooms, k.Drop = []desk.Room{{Chat: "wechat:1@chatroom", Name: w["room"]}}, k.ID == "wechat:o8"
 			if k.Drop {
+				k.Seldom, k.Sides[0].Circle, k.Talk = true, desk.Unsorted, &desk.Talk{Ring: 3}
 				k.Sides[0].Parts = append(k.Sides[0].Parts, desk.Part{What: "met", Text: w["room"], Sure: true, By: "group"})
 			}
 		}
@@ -332,7 +333,7 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 		h := desk.Handle{Key: a.Tag + ":@" + a.Text, App: a.Tag, Name: a.Text, By: "said"}
 		c := k.Sides[0].Circle
 		if a.Tag == "wechat" {
-			c = desk.Life
+			c = desk.Unsorted
 		}
 		side := desk.Side{Circle: c, App: a.Tag, Key: h.Key, Name: h.Name}
 		if a.Person != "" {
@@ -368,6 +369,22 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 		}
 	case desk.NoteHeard:
 		return got, noteHeard(x, a)
+	case desk.NoteHide:
+		if a.Text == "off" {
+			if d.whole != nil {
+				x.People, d.whole = d.whole, nil
+			}
+			d.s.Net = reads(x, desk.App(a.Tag), func(r *desk.Reading) { *r = desk.Reading{App: r.App, State: "off", Why: "never"} })
+			return got, nil
+		}
+		d.whole = cloneNet(x).People
+		for i := range x.People {
+			k := &x.People[i]
+			k.Sides = slices.DeleteFunc(k.Sides, func(y desk.Side) bool { return y.App == a.Tag })
+			k.Accounts = slices.DeleteFunc(k.Accounts, func(y desk.Handle) bool { return y.App == a.Tag })
+		}
+		x.People = slices.DeleteFunc(x.People, func(k desk.Known) bool { return len(k.Sides) == 0 })
+		d.s.Net = reads(x, desk.App(a.Tag), func(r *desk.Reading) { *r = desk.Reading{App: r.App, State: "off", Why: "hidden"} })
 	case desk.NoteDrop:
 		x.People = slices.DeleteFunc(x.People, func(y desk.Known) bool { return y.ID == a.ID && y.Drop })
 	case desk.NoteLearn:
@@ -377,11 +394,13 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 		}
 		side.Learn = &desk.Study{On: a.Text == "on"}
 	case desk.NoteMove:
-		_, side := at(a.ID)
-		if side == nil {
-			return got, errGone
+		for _, key := range strings.Split(a.ID, ",") {
+			k, side := at(key)
+			if side == nil {
+				return got, errGone
+			}
+			side.Circle, k.Seldom = desk.Circle(a.Tag), false
 		}
-		side.Circle = desk.Circle(a.Tag)
 	case desk.NoteSay:
 		// The real service reads the sentence; here it becomes a note.
 		if _, nick, ok := strings.Cut(a.Text, "叫他"); ok {
