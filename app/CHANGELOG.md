@@ -1,5 +1,9 @@
 # Shikigami for Mac
 
+## 0.44.0
+
+- **Answer a session that stopped for you** on the Overview, on the Mac or on the phone: press one of the choices it gave, or write a sentence. It goes on without you being at its tab. The session is told that the answer was passed on and not typed there, so it lifts no permission check; those are still answered in the tab. The phone lists these sessions now, too (#762).
+
 ## 0.43.0
 
 - **Another of your Macs may do everything on this one,** once you allow it here and confirm with Touch ID or the password of this Mac: a new Mac when you connect it, one connected before under Settings > Devices, or when it asks. Each row there says what that Mac may do and since when, and takes it back, which ends its connection at once. A yes in Lark stays for what a phone may do, since a session could send it in your name. What another Mac changes here is written down on this Mac: which one, when and which step, without any content.

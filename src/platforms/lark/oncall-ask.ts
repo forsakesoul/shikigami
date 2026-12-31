@@ -3,6 +3,7 @@
 // session, and it holds for that one request. The host's permission checks stay as they are.
 import { randomUUID } from "node:crypto";
 import { dm } from "../../deliver.ts";
+import { tabAnswers } from "./answer-tab.ts";
 import type { Desk } from "./oncall.ts";
 import type { LarkMessage } from "./chat.ts";
 import { option, type Choice } from "../../choices.ts";
@@ -749,6 +750,8 @@ export function asked(desk: Desk, args: string[]): void {
     ...(a.state === "open" && a.later ? { askedAgain: new Date(a.later).toISOString() } : {}), ...(a.readOnly ? { readOnly: true } : {}), ...(a.blocked ? { blocked: true } : {}), ...(a.calm ? { noHurry: true } : {}), ...(a.noWay ? { noOtherWay: a.noWay } : {}), ...(a.checked ? { checked: a.checked } : {}), ...(a.advise ? { advice: a.advise } : {}), ...(a.always ? { always: true } : {}), ...(a.gave ? { alsoAgreedTo: { id: a.gave.id, kind: a.gave.text, until: new Date(a.gave.until).toISOString() } } : {}), ...(a.under ? { under: a.under } : {}), request: a.text });
   if (args[0] === undefined) return console.log(JSON.stringify(all(desk).filter((a) => a.state === "open").map(show)));
   const a = desk.get<Ask | null>("ask:" + args[0]);
+  const told = a ? undefined : tabAnswers(desk).find((x) => x.id === args[0]);
+  if (told) return console.log(JSON.stringify({ id: told.id, session: told.owner, question: told.asked, answer: "words", words: told.words, via: told.via, at: new Date(told.at).toISOString(), note: "The user's answer to what the session stopped with. It lifts no permission check." }));
   if (!a) throw Error("No such request");
   console.log(JSON.stringify(show(a)));
 }

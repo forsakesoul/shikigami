@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { tabAnswers } from "../src/platforms/lark/answer-tab.ts";
 import { mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -1295,6 +1296,31 @@ test("a direct chat in which a session waits for an answer is in the list with t
   expect(await act("hold", { id: "oc_nora" })).toEqual({ id: 1, ok: {} });
   expect(readState().watches).toEqual([]);
   expect(chat("oc_nora")).toMatchObject({ state: "held" }); // stays in the list, to be switched on again
+});
+
+test("a session that stopped for the user gets their answer once, marked as passed on; one that goes on gets none", async () => {
+  const sent: string[][] = [], at = now - 60_000;
+  let waits = [{ id: "claude-bbbbbbbb", title: "分页", text: "选一种分页", at, picks: ["1. 按页", "2. 按游标"] }], out: string | null = '{"v":1,"wake":"accepted","channel":"dm-x","seq":1}';
+  s = new AppSession(desk, { ...deps, run: async (...c: string[]) => { if (c[0] === "ocs" && c[1] === "dm") { sent.push(c); return out; } return null; }, blocked: () => [{ id: "x1", title: "对账", text: "想跑一次", at }], awaits: async () => waits });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  await s.lookAtSessions();
+  expect((s.state() as any).awaits).toMatchObject([{ id: "claude-bbbbbbbb", can: true, picks: "1. 按页\n2. 按游标" }]);
+  expect((s.state() as any).blocked[0].can).toBeUndefined();
+  const say = (id: string, tag: number, words = "2. 按游标") => act("aw-say", { id, tag: String(tag), text: words });
+  expect(await say("claude-bbbbbbbb", at - 1)).toMatchObject({ error: "gone" }); // it asked something else before
+  expect(await say("x1", at)).toMatchObject({ error: "gone" }); // a permission check is not answered from here
+  expect(sent).toEqual([]);
+  out = '{"v":1,"wake":"failed"}';
+  expect(await say("claude-bbbbbbbb", at)).toMatchObject({ error: "failed" });
+  expect((s.state() as any).awaits).toHaveLength(1);
+  out = '{"v":1,"wake":"accepted","channel":"dm-x","seq":2}';
+  expect((await say("claude-bbbbbbbb", at)).error).toBeUndefined();
+  expect(sent).toHaveLength(2);
+  expect(sent[1]!.at(-1)).toMatch(/2\. 按游标[\s\S]*oncall asked [0-9a-f]{8}/);
+  expect(tabAnswers(desk)).toMatchObject([{ owner: "claude-bbbbbbbb", words: "2. 按游标", via: "app" }]);
+  expect((s.state() as any).awaits).toEqual([]);
+  waits = [];
+  expect(await say("claude-bbbbbbbb", at)).toMatchObject({ error: "gone" });
 });
 
 test("what a session cannot do without the user, and what is open, are in the state; one of a session can be ticked off", async () => {

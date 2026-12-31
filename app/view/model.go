@@ -650,6 +650,8 @@ func (m *Model) done(a desk.Action) {
 		fn = func(name string) string { return m.T.Talks.Gave(name, m.calls(a.Text, desk.Chat{})) }
 	}
 	switch a.Do {
+	case desk.SayWait:
+		m.answer("tab:" + a.ID).Set("")
 	case desk.SetAway:
 		m.leaving.Set(nil)
 	case desk.EndAway:
