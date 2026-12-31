@@ -5,7 +5,8 @@ import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, re
 import { join } from "node:path";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { agreedRun, agreedRuns, answerNote, ask, decide, hold, openAsks, pollAsks, useRun, type Ask } from "../src/platforms/lark/oncall-ask.ts";
-import { handoverPrompt, wakeSession } from "../src/platforms/lark/oncall-session.ts";
+import { handoverPrompt, chatVoice, setWish, wakeSession } from "../src/platforms/lark/oncall-session.ts";
+import { setChatVoice, voiceIn } from "../src/chat-voice.ts";
 import { answer } from "../src/platforms/oncall-any.ts";
 import { pluginConsent } from "../src/platforms/lark/plugin-consent.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
@@ -15,9 +16,9 @@ import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
 const ME = "ou_me", S = "claude-aaaa0001";
-const before = process.env.SHIKIGAMI_HOME, home = process.env.HOME;
+const before = process.env.SHIKIGAMI_HOME, home = process.env.HOME, ocs = process.env.OCS_HOME;
 const desks: Desk[] = [];
-afterEach(() => { for (const d of desks.splice(0)) d.db.close(); if (before === undefined) delete process.env.SHIKIGAMI_HOME; else process.env.SHIKIGAMI_HOME = before; if (home === undefined) delete process.env.HOME; else process.env.HOME = home; });
+afterEach(() => { for (const d of desks.splice(0)) d.db.close(); if (before === undefined) delete process.env.SHIKIGAMI_HOME; else process.env.SHIKIGAMI_HOME = before; if (home === undefined) delete process.env.HOME; else process.env.HOME = home; if (ocs === undefined) delete process.env.OCS_HOME; else process.env.OCS_HOME = ocs; });
 
 const script = (path: string, body: string) => { writeFileSync(path, "#!/bin/sh\n" + body); chmodSync(path, 0o755); };
 
@@ -81,6 +82,29 @@ test("without a plugin the prompts are what they were; with one, a line, and non
   expect(woken[1]!.startsWith(woken[0]!)).toBeTrue();
   writeFileSync(join(s.dir, "start.sh"), "#!/bin/sh\nexit 0\n");
   expect(pluginHint("en", "shikigami", s.env)).toBe("");
+});
+
+test("a session gets what the user wants in the chat and how they write there, whatever wakes it", async () => {
+  const s = setup();
+  Object.assign(process.env, { HOME: s.home, OCS_HOME: s.env.OCS_HOME });
+  const woken: string[] = [];
+  s.desk.exec = async (...c) => { if (c[0] === "ocs") woken.push(c.at(-1)!); return '{"v":1,"wake":"delivered"}'; };
+  s.desk.set("session:oc_lin", { block: "b", id: "11111111-1111-1111-1111-111111111111" });
+  setWish(s.desk, "oc_lin", "joke back");
+  setChatVoice("oc_lin", "five words at most", process.env);
+  for (const why of ["open", "look"] as const) await wakeSession(s.desk, "oc_lin", "Lin", why);
+  expect(woken).toHaveLength(2);
+  for (const t of woken) { expect(t).toContain("joke back"); expect(t).toContain('"five words at most"'); }
+  // Looking is for everybody, changing for the user alone.
+  const log = console.log, out: string[] = [];
+  console.log = (x: string) => { out.push(x); };
+  try {
+    chatVoice(s.desk, ["oc_lin"]);
+    expect(() => chatVoice(s.desk, ["oc_lin", "long and polite"], () => "claude-somebody")).toThrow("Only the user");
+    expect(() => chatVoice(s.desk, ["oc_nobody"])).toThrow("not covered");
+  } finally { console.log = log; }
+  expect(JSON.parse(out[0]!)).toEqual({ chat: "oc_lin", marked: false, from: "chat", voice: "five words at most", wants: "joke back" });
+  expect(voiceIn({ chat: "oc_lin" })).toBe("five words at most");
 });
 
 test("only the user adds or removes, at their own terminal, with a yes", async () => {

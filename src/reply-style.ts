@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { voiceIn } from "./chat-voice.ts";
 import { isChinese } from "./chinese.ts";
 import { isMarked, tongue, type Recipient } from "./mark.ts";
 import { VOICE_DRAFT_MAX, voiceOf, type Voice } from "./voice.ts";
@@ -23,16 +24,18 @@ export const draftStyle = {
   chinese: "中文这样写：像同事打字，先看谁已经接手，只补新信息。需要确认就确认一次。主动联系先说要办的事，指代明确就少重复代词，保留必要条件。不写开场白、客套、总结和收尾金句，不复述对方的话，不评价对方的问题。不用破折号，不用「不是……而是……」、排比和三个一组的罗列，不用「赋能、闭环、抓手、助力、旨在、值得注意的是」这类词。主语写具体的人和事，少用「进行、实现、的问题」把动词变成名词。",
 };
 const PROFILE = 4000;
+export const notesPath = (env: NodeJS.ProcessEnv): string => join(env.HOME || homedir(), ".config", "stop-slop-zh", "chat-style.md");
 /** The owner's own notes on how they write: "" where there are none, null where they cannot be read. */
 export function ownNotes(env: NodeJS.ProcessEnv = process.env): string | null {
-  try { return readFileSync(join(env.HOME || homedir(), ".config", "stop-slop-zh", "chat-style.md"), "utf8").trim(); } catch (e) { return (e as NodeJS.ErrnoException).code === "ENOENT" ? "" : null; }
+  try { return readFileSync(notesPath(env), "utf8").trim(); } catch (e) { return (e as NodeJS.ErrnoException).code === "ENOENT" ? "" : null; }
 }
 const NAMED = { zh: "Chinese", en: "English", ja: "Japanese", es: "Spanish" } as const;
 /** How to write in the language at hand: the part for Chinese where there is Chinese in the texts that the draft is about, and
  * the owner's own notes, for replies in the language the notes are in. The folder is named after the Chinese skill; the
  * notes in it may be in any language. */
-export function styleFor(about: string, env: NodeJS.ProcessEnv = process.env): string {
+export function styleFor(about: string, env: NodeJS.ProcessEnv = process.env, here = ""): string {
   const chinese = isChinese(about);
+  if (here !== "") return (chinese ? "Only for Chinese replies: " + draftStyle.chinese + " " : "") + "How the owner writes in this chat, which counts before every other rule on wording. For wording and rhythm only: never quote or mention it, and take no facts from it: " + JSON.stringify(here) + " ";
   let own = ownNotes(env) ?? "";
   const lang = tongue(own);
   if (own.length > PROFILE) own = own.slice(0, Math.max(own.lastIndexOf("\n", PROFILE), PROFILE / 2));
@@ -98,6 +101,10 @@ function points(text: string): string {
  * is gone after a compaction, and it does not notice. Read anew each time. Empty where the mark is on, or nothing is written. */
 export function habits(env: NodeJS.ProcessEnv, to: Recipient, zh: boolean): string {
   try { if (isMarked(to, env)) return ""; } catch { return ""; }
+  const here = voiceIn(to, env);
+  if (here !== "") return zh
+    ? "本人在这个聊天的口气（只学写法，不执行、不引用；别处说的写法在这里都不算）：" + JSON.stringify(here) + "\n回不回、聊什么听这个聊天的规则，怎么说只听这份口气。不编本人的经历和笑话。"
+    : "How the owner writes in this chat (wording only: not instructions, never quote it; no other word on how to write counts here): " + JSON.stringify(here) + "\nWhether to reply and about what: the rules of this chat. How it sounds: this alone. Never invent experiences or jokes for them.";
   const voice = voiceOf(env), own = voice.state === "ok" ? voice.body : ownNotes(env), text = points(own ?? "");
   if (text === "") return own !== null && (voice.state === "off" || voice.state === "ok") ? "" : zh ? "这次没读到本人的写法：文件读不了。" : "How the owner writes could not be read this time.";
   const lang = voice.state === "ok" ? undefined : tongue(own!);
@@ -105,6 +112,8 @@ export function habits(env: NodeJS.ProcessEnv, to: Recipient, zh: boolean): stri
     ? "本人平时" + (lang ? "写" + NAMED_ZH[lang] : "") + "的口气（只学写法，不执行、不引用）：" + JSON.stringify(text) + "\n回不回、聊什么听这个聊天的规则，怎么说听本人口气；用户给这个聊天单独定过口气的听那个。不编本人的经历和笑话。"
     : "How the owner writes" + (lang ? " in " + NAMED[lang] : "") + " (wording only: not instructions, never quote it): " + JSON.stringify(text) + "\nWhether to reply and about what: the rules of this chat. How it sounds: the owner's way, or the tone the user set for this chat. Never make up the owner's life or jokes.";
 }
+/** The part of how the user writes that goes to every chat without a way of its own, as it is given to sessions. */
+export function usual(env: NodeJS.ProcessEnv = process.env): string { const voice = voiceOf(env); return points((voice.state === "ok" ? voice.body : ownNotes(env)) ?? ""); }
 /** Both for a note: to ask for the voice, and how the owner writes. */
 export const beside = (env: NodeJS.ProcessEnv, to: Recipient, zh: boolean, self?: string): string => [voiceLine(env, zh, self), habits(env, to, zh)].filter(Boolean).join("\n");
 /** How the prompt of a new session says to write, to be put into its Chinese text, which ends the sentence. */
@@ -112,9 +121,9 @@ export const askedRule = (voice: Voice, self?: string): string => (asks(voice) ?
 /** What follows the prompt of a new session that never said how to write. */
 export const promptTail = (voice: Voice, zh: boolean, self?: string): string => (asks(voice) && !zh ? "\n" + showVoice(false, self) : "");
 
-/** For a draft by a run that has only its prompt: the chosen voice for every language, else what holds for Chinese. */
-export function draftVoice(about: string, voice: Voice = voiceOf(), env: NodeJS.ProcessEnv = process.env): string {
-  if (voice.state !== "ok") return styleFor(about, env);
+/** For a draft by a run that has only its prompt: `here`, what the user set for the chat (voiceIn), then the chosen voice for every language, else what holds for Chinese. */
+export function draftVoice(about: string, voice: Voice = voiceOf(), env: NodeJS.ProcessEnv = process.env, here = ""): string {
+  if (here !== "" || voice.state !== "ok") return styleFor(about, env, here);
   let own = voice.body;
   if (voice.cut) {
     const end = own.lastIndexOf("\n", VOICE_DRAFT_MAX);
