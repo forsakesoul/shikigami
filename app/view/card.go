@@ -14,7 +14,7 @@ import (
 )
 
 func head(text string) {
-	ui.Text(text).Style(s.FontSize(14), s.FontWeight(s.Semibold), s.LineHeight(1.4), s.Margin(20, 0, 4, 0))
+	ui.Text(text).Style(s.FontSize(14), s.FontWeight(s.Semibold), s.LineHeight(1.4), s.Margin(14, 0, 2, 0))
 }
 
 func bullet(text string) {
@@ -115,39 +115,16 @@ func (w *webbing) card(id string) {
 	ui.Show(func() bool { return now().Left != "" }, func() {
 		ui.Text(func() string { return t.LeftSeen(w.since(now().Left)) }).Style(small, s.Margin(10, 0, 0, 0))
 	})
+	things := w.matters(id)
+	w.recall(now)
+	w.reach(now)
+	w.unsettled(things)
 	w.loose(now)
-	w.theirDay(id)
-	ui.Row().Style(s.Margin(12, 0, 0, 0), s.Gap(8), s.Wrap(true)).Children(func() {
-		button(w.T.Daily.Recent, icons.BookOpen, plain, func() {
-			name := now().Name
-			w.Go(pageDaily)
-			w.dayOf(subject{"person", id, name}, "")
-		})
-		ui.Show(func() bool { return now().Drop }, func() {
-			button(t.Drop, icons.X, plain, func() {
-				w.note(desk.Action{Do: desk.NoteDrop, ID: id})
-				w.choose("")
-			}).Disabled(w.locked)
-		})
-		ui.For(func() (out []string) {
-			for _, x := range now().Sides {
-				if slices.Contains(desk.Apps, desk.App(x.App)) && !slices.Contains(out, x.App) {
-					out = append(out, x.App)
-				}
-			}
-			return out
-		}, func(a string) string { return a }, func(a string) {
-			button(w.T.Hide.App(t.Apps[a]), nil, plain, func() {
-				w.note(desk.Action{Do: desk.NoteHide, Tag: a, Text: "on"})
-				w.choose("")
-			}).Disabled(w.locked)
-		})
-	})
-	w.shared(id, func() string { return now().Name })
-	w.passedOn(now)
+	ui.For(func() []string { return sideKeys(now()) }, func(k string) string { return k }, func(k string) { w.side(id, func() desk.Side { return now().Side(k) }) })
 	// How much they talk, and whom they report to.
+	ui.Show(func() bool { return w.terms(now()) != "" || len(w.chain(id)) > 1 }, func() { head(w.T.Recall.With) })
 	ui.Show(func() bool { return w.terms(now()) != "" || len(w.chain(id)) > 1 }, func() {
-		ui.Column().Style(s.Margin(14, 0, 0, 0), s.Padding(9, 12), s.Gap(4), s.Radius(10), s.Background(quiet)).Children(func() {
+		ui.Column().Style(s.Margin(4, 0, 0, 0), s.Padding(9, 12), s.Gap(4), s.Radius(10), s.Background(quiet)).Children(func() {
 			ui.Show(func() bool { return w.terms(now()) != "" }, func() {
 				ui.Text(func() string { return w.terms(now()) }).Style(s.FontSize(13), s.LineHeight(1.5))
 			})
@@ -187,23 +164,63 @@ func (w *webbing) card(id string) {
 			})
 		})
 	})
-	ui.For(func() []string {
-		var out []string
-		for _, x := range now().Sides {
-			out = append(out, x.Key)
+	day := ui.NewSignal(false)
+	ui.Row().Style(s.Margin(12, 0, 0, 0), s.Gap(8), s.Wrap(true)).Children(func() {
+		if w.hasDay(id) {
+			button(w.T.Calendars.Today, icons.CalendarDays, plain, func() { day.Set(!day.Peek()) })
 		}
-		return out
-	}, func(k string) string { return k }, func(k string) { w.side(id, func() desk.Side { return now().Side(k) }) })
-	w.hands(func(m desk.Matter) bool { return m.Who != "" && now().Side(m.Who).Key != "" }, func(m desk.Matter) string {
-		return find(w.web().Web.Sessions, func(x desk.Worker) bool { return x.ID == m.Session }).Name
+		button(w.T.Daily.Recent, icons.BookOpen, plain, func() {
+			name := now().Name
+			w.Go(pageDaily)
+			w.dayOf(subject{"person", id, name}, "")
+		})
 	})
-	w.accounts(now)
-	head(t.WillDo)
-	ui.DynamicOn(func() string { return strings.Join(w.manners(now()), "\n") }, func(all string) {
-		for _, x := range strings.Split(all, "\n") {
-			bullet(x)
-		}
+	ui.Show(day.Get, func() { w.theirDay(id) })
+	w.rest(func() {
+		w.shared(things, id, func() string { return now().Name })
+		w.passedOn(now)
+		w.hands(func(m desk.Matter) bool { return m.Who != "" && now().Side(m.Who).Key != "" }, func(m desk.Matter) string {
+			return find(w.web().Web.Sessions, func(x desk.Worker) bool { return x.ID == m.Session }).Name
+		})
+		ui.For(func() []string { return sideKeys(now()) }, func(k string) string { return k }, func(k string) { w.sideRest(id, func() desk.Side { return now().Side(k) }) })
+		w.addReach(now)
+		w.accounts(now)
+		ui.Row().Style(s.Margin(12, 0, 0, 0), s.Gap(8), s.Wrap(true)).Children(func() {
+			ui.Show(func() bool { return now().Drop }, func() {
+				button(t.Drop, icons.X, plain, func() {
+					w.note(desk.Action{Do: desk.NoteDrop, ID: id})
+					w.choose("")
+				}).Disabled(w.locked)
+			})
+			ui.For(func() (out []string) {
+				for _, x := range now().Sides {
+					if slices.Contains(desk.Apps, desk.App(x.App)) && !slices.Contains(out, x.App) {
+						out = append(out, x.App)
+					}
+				}
+				return out
+			}, func(a string) string { return a }, func(a string) {
+				button(w.T.Hide.App(t.Apps[a]), nil, plain, func() {
+					w.note(desk.Action{Do: desk.NoteHide, Tag: a, Text: "on"})
+					w.choose("")
+				}).Disabled(w.locked)
+			})
+		})
+		head(t.WillDo)
+		ui.DynamicOn(func() string { return strings.Join(w.manners(now()), "\n") }, func(all string) {
+			for _, x := range strings.Split(all, "\n") {
+				bullet(x)
+			}
+		})
 	})
+}
+
+// sideKeys are the accounts a card has a part for.
+func sideKeys(k desk.Known) (out []string) {
+	for _, x := range k.Sides {
+		out = append(out, x.Key)
+	}
+	return out
 }
 
 // loose asks who has now what somebody had who left, all of it at once.
@@ -278,7 +295,7 @@ func (w *webbing) side(id string, now func() desk.Side) {
 	t, x := w.T.Net, ui.Untrack(now)
 	circle := func() desk.Circle { return now().Circle }
 	ui.Column().Style(s.NoShrink(true)).Children(func() {
-		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true), s.Margin(20, 0, 4, 0), s.MinHeight(28)).Children(func() {
+		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true), s.Margin(12, 0, 0, 0), s.MinHeight(26)).Children(func() {
 			ui.Text(func() string { return w.circleName(circle()) }).Style(s.FontSize(14), s.FontWeight(s.Semibold), s.NoWrap(true))
 			ui.Text(cmp.Or(t.Apps[x.App], x.App)).Style(small, s.Grow(1), s.MinWidth(0), oneLine)
 			if x.App != "lark" {
@@ -298,26 +315,8 @@ func (w *webbing) side(id string, now func() desk.Side) {
 				})
 			}
 		})
-		whats, talk := []string{"relation", "met", "city", "about"}, []string{"tone", "call", "mention", "pron"}
-		if x.App == "lark" {
-			whats, talk = []string{"title", "team", "boss", "city", "office", "near"}, []string{"tone", "call", "mention", "pron", "care"}
-		}
-		// What is known has a line each. All the rest is one line, to open.
-		of := func(list []string, known bool) func() []string {
-			return func() (out []string) {
-				for _, what := range list {
-					if (now().Of(what).Text != "") == known {
-						out = append(out, what)
-					}
-				}
-				return out
-			}
-		}
-		rows := func(list func() []string) {
-			ui.For(list, func(what string) string { return what }, func(what string) {
-				w.part(x.Key, what, x.Circle, func() desk.Part { return now().Of(what) })
-			})
-		}
+		whats, talk := parts(x)
+		of, rows := w.lister(x, now)
 		rows(of(whats, true))
 		ui.Show(func() bool { return len(now().Duties) > 0 }, func() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Start), s.Padding(7, 0)).Children(func() {
@@ -331,6 +330,51 @@ func (w *webbing) side(id string, now func() desk.Side) {
 		})
 		ui.Show(func() bool { return len(of(talk, true)()) > 0 }, func() { head(t.HowTo) })
 		rows(of(talk, true))
+	})
+}
+
+// places are where somebody works: known, but seldom looked for.
+var places = []string{"city", "office", "near"}
+
+// parts are what a card shows of somebody there: what they are, and how the
+// user talks to them.
+func parts(x desk.Side) (whats, talk []string) {
+	if x.App == "lark" {
+		return []string{"title", "team", "boss"}, []string{"tone", "call", "mention", "pron", "care"}
+	}
+	return []string{"relation", "city"}, []string{"tone", "call", "mention", "pron"}
+}
+
+// lister picks those of the parts that are known, or are not, and puts them in rows.
+func (w *webbing) lister(x desk.Side, now func() desk.Side) (of func([]string, bool) func() []string, rows func(func() []string)) {
+	of = func(list []string, known bool) func() []string {
+		return func() (out []string) {
+			for _, what := range list {
+				if (now().Of(what).Text != "") == known {
+					out = append(out, what)
+				}
+			}
+			return out
+		}
+	}
+	return of, func(list func() []string) {
+		ui.For(list, func(what string) string { return what }, func(what string) {
+			w.part(x.Key, what, x.Circle, func() desk.Part { return now().Of(what) })
+		})
+	}
+}
+
+// sideRest is what is seldom needed about one account.
+func (w *webbing) sideRest(id string, now func() desk.Side) {
+	t, x := w.T.Net, ui.Untrack(now)
+	whats, talk := parts(x)
+	of, rows := w.lister(x, now)
+	ui.Column().Style(s.NoShrink(true)).Children(func() {
+		ui.Show(func() bool { return len(w.person(id).Sides) > 1 }, func() { head(cmp.Or(t.Apps[x.App], x.App)) })
+		if x.App == "lark" {
+			rows(of(places, true))
+			whats = append(whats, places...)
+		}
 		w.fill(of(slices.Concat(whats, talk), false), rows)
 		ui.DynamicOn(func() string { return t.Egs[now().Of("tone").Text] }, func(eg string) {
 			if eg == "" {
@@ -430,6 +474,10 @@ func (w *webbing) part(key, what string, circle desk.Circle, now func() desk.Par
 		ui.DynamicOn(func() string { return fmt.Sprintf("%+v", now()) }, func(string) {
 			p := ui.Untrack(now)
 			text := words(p)
+			chip := ""
+			if !p.Sure && p.By != "once" {
+				chip = w.T.Recall.Likely
+			}
 			ui.Row().Style(s.Align(s.Start)).Children(func() {
 				ui.ButtonBase().Label(label+" "+cmp.Or(text, t.Add)).Disabled(w.locked).Expanded(open).OnClick(func() {
 					if w.edit.Peek() == mark {
@@ -437,29 +485,14 @@ func (w *webbing) part(key, what string, circle desk.Circle, now func() desk.Par
 					} else {
 						w.edit.Set(mark)
 					}
-				}).Style(s.Grow(1), s.MinWidth(0), s.Justify(s.Start), s.Align(s.Start), s.Gap(8), s.Padding(6, 8), s.Radius(9), s.Hover(s.Background(quiet))).Children(func() {
+				}).Style(s.Grow(1), s.MinWidth(0), s.Justify(s.Start), s.Align(s.Start), s.Gap(8), s.Padding(4, 8), s.Radius(9), s.Hover(s.Background(quiet))).Children(func() {
 					ui.Text(label).Style(s.FontSize(13), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted), s.Width(partWide), s.NoShrink(true))
 					ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 						if text == "" {
 							ui.Text(cmp.Or(t.By[p.By], t.Unknown)).Style(s.FontSize(13), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted))
 							return
 						}
-						e := ui.Text(text).Style(s.FontSize(13), s.LineHeight(1.5))
-						from := t.By[p.By]
-						if !p.Sure {
-							e.Style(s.DottedUnderline(true), s.DecorationColor(gray), s.UnderlineOffset(3))
-						}
-						if what == "pron" && !p.Sure {
-							from = w.T.Prons.Seen
-						} else if !p.Sure && p.By != "once" {
-							from = t.Perhaps + from
-						}
-						if what == "relation" {
-							from = w.grounds(p)
-						}
-						if from != "" {
-							ui.Text(from).Style(s.FontSize(11.5), s.LineHeight(1.45), s.TextColor(s.Palette.TextMuted))
-						}
+						unsure(text, chip)
 					})
 				})
 				if text != "" && !p.Sure {
@@ -471,9 +504,27 @@ func (w *webbing) part(key, what string, circle desk.Circle, now func() desk.Par
 					})
 				}
 			})
-			ui.Show(open, func() { w.choices(label, what, key, circle, p, set) })
+			ui.Show(open, func() {
+				if from := w.from(what, p); text != "" && from != "" {
+					ui.Text(from).Style(small, s.Padding(0, 8, 6, 8))
+				}
+				w.choices(label, what, key, circle, p, set)
+			})
 		})
 	})
+}
+
+// from is where something is from: it shows once it is opened.
+func (w *webbing) from(what string, p desk.Part) string {
+	switch {
+	case what == "relation":
+		return w.grounds(p)
+	case what == "pron" && !p.Sure:
+		return w.T.Prons.Seen
+	case !p.Sure && p.By != "once":
+		return w.T.Net.Perhaps + w.T.Net.By[p.By]
+	}
+	return w.T.Net.By[p.By]
 }
 
 // grounds is what a relation rests on: its kind, where the word is another, and

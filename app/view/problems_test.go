@@ -110,6 +110,85 @@ func TestProblemsInTheDailyReport(t *testing.T) {
 	}
 }
 
+// What a command or a session changed shows when the page is opened and when the
+// window comes to the front, and is not asked for all the time (#650).
+func TestReread(t *testing.T) {
+	for _, page := range []string{pageSettings, pageDaily} {
+		b, f, c := open(t, demo.Normal, pageHome), &fakeReports{now: desk.Problems{Mode: desk.ProblemsAsk}}, &fakeCount{now: desk.Stats{State: desk.StatsOn, Counted: true}}
+		b.tt = ui.NewTester(b.m.Main, 1080, 3600)
+		asked := 0
+		b.m.Reporter = func(words ...string) (desk.Problems, error) { asked++; return f.say(words...) }
+		b.m.Counter = c.say
+		b.m.Front(true)
+		b.settle()
+		if asked != 0 {
+			t.Error("asks where neither shows")
+		}
+		b.m.Go(page)
+		b.settle()
+		if asked != 1 || b.m.Stats.Peek().State != desk.StatsOn {
+			t.Errorf("%s: asked %d times on opening the page", page, asked)
+		}
+		f.now, c.now.State = noted(), desk.StatsOff
+		b.m.Front(true)
+		b.settle()
+		if asked != 1 {
+			t.Errorf("%s: asks again at once", page)
+		}
+		b.m.rereadAt = time.Now().Add(-rereadAfter)
+		b.m.Front(false)
+		b.m.Front(true)
+		b.settle()
+		if asked != 2 || b.m.Stats.Peek().State != desk.StatsOff {
+			t.Errorf("%s: asked %d times", page, asked)
+		}
+		if w := b.m.T.Problems; page == pageSettings {
+			b.has(w.Waiting(2))
+		} else {
+			b.has(w.Daily(2))
+		}
+	}
+}
+
+// An answer from before a click comes after the one of the click.
+func TestALateAnswerUndoesNoClick(t *testing.T) {
+	b, _ := reportsOn(t, pageSettings, noted())
+	late := make(chan struct{})
+	b.m.Reporter = func(words ...string) (desk.Problems, error) {
+		x := noted()
+		if len(words) == 0 {
+			<-late
+			return x, nil
+		}
+		x.Mode = desk.ProblemsLocal
+		return x, nil
+	}
+	b.m.ReadProblems()
+	b.m.tellProblems("mode", desk.ProblemsLocal)
+	b.settle()
+	close(late)
+	b.settle()
+	if got := b.m.Problems.Peek().Mode; got != desk.ProblemsLocal {
+		t.Errorf("the choice went back to %q", got)
+	}
+	b.m.Counter = func(word string) (desk.Stats, error) {
+		if word == "" {
+			<-late
+			return desk.Stats{State: desk.StatsOn, Counted: true}, nil
+		}
+		return desk.Stats{State: desk.StatsOff, Counted: true}, nil
+	}
+	late = make(chan struct{})
+	b.m.ReadStats()
+	b.m.tellStats("off", nil)
+	b.settle()
+	close(late)
+	b.settle()
+	if got := b.m.Stats.Peek().State; got != desk.StatsOff {
+		t.Errorf("the switch went back to %q", got)
+	}
+}
+
 func TestAnOlderShikigamiHasNoProblems(t *testing.T) {
 	b, f := open(t, demo.Normal, pageSettings), &fakeReports{err: errors.New("usage")}
 	b.m.Reporter = f.say

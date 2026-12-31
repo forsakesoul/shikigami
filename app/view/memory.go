@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"reflect"
 	"strings"
 	"time"
 
@@ -155,6 +154,7 @@ func (m *Model) things() {
 		}
 	})
 	column(t.Title, nil)
+	m.lookAtNotes()
 	sheet(func() {
 		m.noReport()
 		ui.Column().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
@@ -198,6 +198,7 @@ func (m *Model) noReport() {
 
 func (m *Model) allThings() {
 	t := m.T.Memory
+	ui.Show(func() bool { return m.memo.Get().Who == "" }, m.notes)
 	ui.Show(func() bool { return m.memo.Get().Who != "" }, func() {
 		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Padding(0, 4), s.NoShrink(true)).Children(func() {
 			ui.Text(func() string { return t.With(m.memo.Get().Name) }).Style(heading, s.Grow(1), s.MinWidth(0), oneLine)
@@ -517,22 +518,7 @@ func (m *Model) tie(matter string, l desk.Tie) {
 }
 
 // shared is on somebody's card: the last matters with them, and the way to all.
-func (w *webbing) shared(id string, name func() string) {
-	if !ui.Untrack(w.remembers) {
-		return
-	}
-	got := ui.NewSignalFunc(desk.Things{}, func(a, b desk.Things) bool { return reflect.DeepEqual(a, b) })
-	ctx, cancel := context.WithCancel(context.Background())
-	ui.OnCleanup(cancel)
-	r := w.rememberer()
-	go func() {
-		x, err := r.Things(ctx, id)
-		w.post(func() {
-			if err == nil && ctx.Err() == nil {
-				got.Set(x)
-			}
-		})
-	}()
+func (w *webbing) shared(got *ui.Signal[desk.Things], id string, name func() string) {
 	ui.Show(func() bool { return got.Get().Total > 0 }, func() {
 		t := w.T.Memory
 		ui.Row().Style(s.Align(s.Center), s.Margin(18, 0, 4, 0)).Children(func() {

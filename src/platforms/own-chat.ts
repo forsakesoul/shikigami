@@ -61,7 +61,7 @@ export function answerIn(text: string): { state: "yes" | "no" | "words"; n?: num
 /** May a few words in a chat settle it? Not what is risky or cannot be undone, not what changes a setting, and not
  * the start of a program: the chat does not show all of its task. */
 export const answerable = (a: Ask): boolean =>
-  !(a.phone || a.leave || a.mandate || a.final || a.left || a.blocked || a.widen || a.reply || a.to || a.run_for) && !isGrave(a.text) && !(a.short !== undefined && isGrave(a.short));
+  !(a.phone || a.leave || a.inbound || a.mandate || a.final || a.left || a.blocked || a.widen || a.reply || a.to || a.run_for) && !isGrave(a.text) && !(a.short !== undefined && isGrave(a.short));
 
 /** Does the user use this app with on-call? An app that only stands there is left alone. */
 const used = (d: Desk): boolean => { const p = d.plan() as ReturnType<Desk["plan"]> | undefined; return !!p && (p.allSince > 0 || Object.keys(p.targets).length > 0 || p.excluded.length > 0 || d.rooms().length > 0); };

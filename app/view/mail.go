@@ -1,6 +1,8 @@
 package view
 
 import (
+	"strings"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -22,7 +24,12 @@ func (m *Model) mailbox() desk.Mailbox {
 func (m *Model) mail() {
 	t := m.T
 	of := func() []desk.Mail { return m.mailbox().Items }
-	column(t.Mail, func() { ui.Show(m.hasRound, m.goThrough) })
+	// Nothing at all to show: the button is in the middle, and only there.
+	bare := func() bool {
+		r := m.round()
+		return m.hasRound() && len(of()) == 0 && len(r.Items) == 0 && !r.Running
+	}
+	column(t.Mail, func() { ui.Show(func() bool { return m.hasRound() && !bare() && !m.unjoined() }, m.goThrough) })
 	sheet(func() {
 		ui.DynamicOn(func() string { return m.mailbox().Trouble }, func(why string) {
 			if why == "" {
@@ -40,11 +47,10 @@ func (m *Model) mail() {
 		})
 		ui.Show(m.hasRound, m.findings)
 		ui.Show(func() bool { return len(of()) == 0 && !m.hasRound() }, func() { nothing(icons.Mail, t.NoMail, t.NoMailSub, nil) })
-		// Nothing at all to show: the same button in the middle.
-		ui.Show(func() bool {
-			r := m.round()
-			return m.hasRound() && len(of()) == 0 && len(r.Items) == 0 && !r.Running
-		}, func() {
+		ui.Show(func() bool { return bare() && m.unjoined() }, func() {
+			nothing(icons.Mail, t.Round.JoinFirst, t.Round.JoinSub, func() { button(t.Round.Connect, nil, primary, m.joinMail).Disabled(m.locked) })
+		})
+		ui.Show(func() bool { return bare() && !m.unjoined() }, func() {
 			ui.DynamicOn(func() bool { return m.round().Last.IsZero() || m.round().Stopped }, func(fresh bool) {
 				if fresh {
 					nothing(icons.Mail, t.Round.Never, t.Round.NeverSub, m.goThrough)
@@ -62,6 +68,12 @@ func (m *Model) mail() {
 				})
 			})
 			ui.Text(t.MailSub).Style(small, s.Padding(0, 4))
+		})
+		ui.Show(func() bool { r := m.round(); return m.hasRound() && r.Joins && (len(r.Boxes) > 0 || !bare()) }, func() {
+			ui.Row().Style(s.Gap(10), s.Padding(0, 4), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+				ui.Text(func() string { return strings.Join(m.round().Boxes, "  ") }).Style(small, s.Grow(1), s.MinWidth(0))
+				button(t.Round.Connect, nil, plain, m.joinMail).Disabled(m.locked)
+			})
 		})
 	})
 }

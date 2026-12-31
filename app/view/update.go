@@ -44,7 +44,7 @@ type Updates struct {
 	Fresh, Lines string
 	// Undone is a version that did not start, so that the one before is back.
 	Undone string
-	// Hushed is what the user closed, see says.
+	// Hushed is the failure or the found version that the user closed, see says.
 	Hushed string
 }
 
@@ -97,7 +97,19 @@ func (m *Model) newer() {
 		return shown{u.says(), u.Found, u.Why, u.Fresh, u.Lines}
 	}, func(x shown) {
 		t := m.T.Update
-		hush := func() { m.Updates.Update(func(u Updates) Updates { u.Hushed = x.is + u.Found; return u }) }
+		hush := func() {
+			m.Updates.Update(func(u Updates) Updates {
+				switch x.is {
+				case "fresh": // read once is read for good, whatever is found later
+					u.Fresh, u.Lines = "", ""
+				case "undone":
+					u.Undone = ""
+				default:
+					u.Hushed = x.is + u.Found
+				}
+				return u
+			})
+		}
 		title, tint, closes := "", accentTint, true
 		switch x.is {
 		case "":

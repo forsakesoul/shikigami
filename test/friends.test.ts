@@ -177,3 +177,19 @@ test("the AI has no key: nobody counts as looked at, it is said, and goes on onc
   expect(friendTrouble(desk)).toBeUndefined();
   expect(apart(desk.db).map((n) => n.what)).toEqual(["relation", "tone"]);
 });
+
+test("old chats are read once more for what brings somebody back to mind, after everybody new and within the day's questions", async () => {
+  const list = Array.from({ length: 12 }, (_, i) => ({ key: "wechat:wxid_o" + i, chat: "wxid_o" + i, name: "旧友" + i, since: 1, at: now - 40 * DAY, read: now - 40 * DAY, wait: now + 5 * DAY }));
+  desk.set("friends", { list: [...list, { ...he, since: 1 }] });
+  answer = { about: [], moments: [{ text: "约你去钓鱼，在水库边", proof: [2], sure: true, weight: 2, same: null }], gist: null };
+  chat = Array.from({ length: 10 }, (_, i) => line(i + 1, i % 2 === 0, "约你去钓鱼，在水库边 " + i, now - 50 * DAY - i));
+  await twice();
+  expect(asked).toEqual([CHAT]); // the new one first
+  for (let i = 0; i < 15; i++) await twice(now + i);
+  expect(asked).toHaveLength(9); // eight old ones a day
+  expect(new Set(asked).size).toBe(9);
+  for (let i = 0; i < 15; i++) await twice(now + DAY + 2 + i);
+  expect(asked.filter((c) => c !== CHAT)).toHaveLength(12);
+  for (let i = 0; i < 5; i++) await twice(now + 2 * DAY + 4 + i);
+  expect(asked.filter((c) => c !== CHAT)).toHaveLength(12); // nobody twice
+});

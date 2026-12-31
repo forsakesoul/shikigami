@@ -16,4 +16,6 @@ export interface Step {
   button?: string;
   /** Another way to go on, as a second button. */
   also?: { label: string; next: string };
+  /** What can be clicked instead of typing: a click sends `next` as if it had been typed. A second line of the label says where it is from. */
+  pick?: { label: string; next: string }[];
 }

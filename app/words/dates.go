@@ -21,6 +21,10 @@ type Dates struct {
 	AllowTitle, AllowSub, AllowFar, Allow, DeniedSub, Settings string
 	// Far is the calendar in Lark, Mac the one of this Mac.
 	Place, Far, Mac, FarSub, MacSub string
+	// MacTitle and MacOwn are the switch that shows what stands in the calendars
+	// of this Mac, MacShow the button for it, and MacLacks why it does not show.
+	MacTitle, MacOwn, MacShow string
+	MacLacks                  map[string]string
 	// Stuck is why the one in Lark cannot be written.
 	Stuck                                        map[string]string
 	Recent, Clashes, YoursToMove, Noted, Invited string
@@ -51,7 +55,9 @@ var datesZh = Dates{
 	},
 	List: "式神", AllowTitle: "写进日历和提醒事项", AllowSub: "有钟点的进日历，只有日期的进提醒事项，都放在单独的「式神」里。macOS 会问你两次", Allow: "允许",
 	DeniedSub: "还没有权限，所以只记在这里。到系统设置的「隐私与安全性」里，把「日历」和「提醒事项」都给式神打开", Settings: "打开系统设置",
-	Title: "日程", Switch: "从消息里认出日程", SwitchSub: "聊天和邮件里约好的时间、要交的东西、同事的休假，自动记下来",
+	MacTitle: "显示 Mac 日历里的安排", MacOwn: "只在这台 Mac 上读，只放在这一页。不给 AI，也不传到手机", MacShow: "显示 Mac 日历",
+	MacLacks: map[string]string{"off": "你自己日历里的安排还没放进来", "unasked": "还差「日历」权限，点了以后 macOS 会问你", "denied": "macOS 没让式神看日历。到系统设置的「隐私与安全性 › 日历」里，把式神改成「完全访问」"},
+	Title:    "日程", Switch: "从消息里认出日程", SwitchSub: "聊天和邮件里约好的时间、要交的东西、同事的休假，自动记下来",
 	Reads: func(p []string) string {
 		return "正在看：" + strings.Join(p, "、") + "。要加后来连上的，关掉再打开一次"
 	},
@@ -74,7 +80,9 @@ var datesEn = Dates{
 	},
 	List: "Shikigami", AllowTitle: "Write them into Calendar and Reminders", AllowSub: "Meetings go into Calendar, deadlines into Reminders, each into a list named Shikigami. macOS asks you twice", Allow: "Allow",
 	DeniedSub: "There is no permission, so they are only kept here. In System Settings, Privacy & Security, turn on Calendars and Reminders for Shikigami", Settings: "Open System Settings",
-	Title: "Dates", Switch: "Find dates in messages", SwitchSub: "Notes what was agreed on, what is due and when colleagues are on leave, from chats and mail",
+	MacTitle: "Show what is in your Mac calendars", MacOwn: "Read on this Mac only and shown on this page only. No AI and no phone gets it", MacShow: "Show Mac calendars",
+	MacLacks: map[string]string{"off": "What is in your own calendar does not show here yet", "unasked": "Access to Calendar is missing. macOS asks you after the click", "denied": "macOS does not let Shikigami see your calendars. Give it full access in System Settings under Privacy & Security › Calendars"},
+	Title:    "Dates", Switch: "Find dates in messages", SwitchSub: "Notes what was agreed on, what is due and when colleagues are on leave, from chats and mail",
 	Reads: func(p []string) string {
 		return "Looks at " + strings.Join(p, ", ") + ". To add an app you connected later, turn it off and on"
 	},
@@ -97,7 +105,9 @@ var datesJa = Dates{
 	},
 	List: "式神", AllowTitle: "カレンダーとリマインダーに書き込む", AllowSub: "時刻のある予定はカレンダー、日付だけのものはリマインダーの、専用の「式神」に入ります。macOS が 2 回確認します", Allow: "許可する",
 	DeniedSub: "許可がないため、ここにだけ記録しています。システム設定の「プライバシーとセキュリティ」で、カレンダーとリマインダーの両方を式神に許可してください", Settings: "システム設定を開く",
-	Title: "予定", Switch: "メッセージから予定を見つける", Reads: func(p []string) string {
+	MacTitle: "Mac のカレンダーの予定を表示", MacOwn: "この Mac の中だけで読み、このページにだけ出します。AI にもスマホにも渡しません", MacShow: "Mac のカレンダーを表示",
+	MacLacks: map[string]string{"off": "自分のカレンダーの予定はまだ出ていません", "unasked": "「カレンダー」の許可がまだです。押すと macOS が確認します", "denied": "式神はカレンダーを見られません。システム設定の「プライバシーとセキュリティ › カレンダー」で、式神を「フルアクセス」にしてください"},
+	Title:    "予定", Switch: "メッセージから予定を見つける", Reads: func(p []string) string {
 		return "確認中: " + strings.Join(p, "、") + "。あとからつないだアプリは、いったんオフにしてオンにすると加わります"
 	},
 	SwitchSub: "チャットとメールで決まった日時や締め切り、同僚の休暇を自動で記録します",
@@ -120,7 +130,9 @@ var datesEs = Dates{
 	},
 	List: "Shikigami", AllowTitle: "Escribirlas en Calendario y Recordatorios", AllowSub: "Las citas van a Calendario y los plazos a Recordatorios, en una lista propia llamada Shikigami. macOS te preguntará dos veces", Allow: "Permitir",
 	DeniedSub: "No hay permiso, así que solo se guardan aquí. En Ajustes del Sistema, Privacidad y seguridad, activa Calendarios y Recordatorios para Shikigami", Settings: "Abrir Ajustes del Sistema",
-	Title: "Fechas", Switch: "Buscar fechas en los mensajes", SwitchSub: "Anota lo acordado, lo que vence y las vacaciones de tus compañeros, de los chats y del correo",
+	MacTitle: "Mostrar lo que hay en los calendarios del Mac", MacOwn: "Se lee solo en este Mac y sale solo en esta página. No lo recibe ninguna IA ni el móvil", MacShow: "Mostrar los calendarios",
+	MacLacks: map[string]string{"off": "Lo de tu propio calendario aún no sale aquí", "unasked": "Falta el permiso de Calendario. Al pulsar, macOS te preguntará", "denied": "macOS no deja que Shikigami vea tus calendarios. Dale acceso completo en Ajustes del Sistema, en Privacidad y seguridad › Calendarios"},
+	Title:    "Fechas", Switch: "Buscar fechas en los mensajes", SwitchSub: "Anota lo acordado, lo que vence y las vacaciones de tus compañeros, de los chats y del correo",
 	Reads: func(p []string) string {
 		return "Mira en " + strings.Join(p, ", ") + ". Para añadir una aplicación conectada después, apágalo y enciéndelo"
 	},

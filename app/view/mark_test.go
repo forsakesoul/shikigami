@@ -35,6 +35,7 @@ func TestMarkOfOne(t *testing.T) {
 	b.tt = ui.NewTester(b.m.Main, 1320, 2400)
 	b.settle()
 	b.click("顾北辰")
+	b.click(b.m.T.Recall.Rest)
 	b.click(b.m.T.Net.MarkOn)
 	if got := b.known("p2").Side("p2").Mark; got != "on" {
 		t.Fatal(got)

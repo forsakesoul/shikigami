@@ -96,6 +96,7 @@ func (m *Model) speak(c desk.Chat, now func() desk.Chat) {
 	type seen struct {
 		editing, own, before, usual, wish string
 		marked, wishes                    bool
+		theirs                            bool   // a session wrote the wish
 		learning                          string // a stage of it, or empty
 		learnt                            int
 		hidden                            int
@@ -107,7 +108,7 @@ func (m *Model) speak(c desk.Chat, now func() desk.Chat) {
 		if at.editing != "" { // what is being written stays, whatever comes in
 			return at
 		}
-		at.own, at.usual, at.wish = ownVoice(x), usual(), wish()
+		at.own, at.usual, at.wish, at.theirs = ownVoice(x), usual(), wish(), x.Origins["wish"].By == "session"
 		if x.Voice != nil {
 			at.before, at.learnt, at.hidden, at.at = x.Voice.Before, x.Voice.Learnt, x.Voice.Hidden, x.Voice.At
 		}
@@ -156,6 +157,8 @@ func (m *Model) speak(c desk.Chat, now func() desk.Chat) {
 						}
 						if x.learnt > 0 {
 							ui.Text(t.Learn.From(m.T.Dates.Day(x.at.Local()), x.learnt)).Style(small)
+						} else if !x.at.IsZero() { // nobody else can write it
+							ui.Text(dotted(m.T.Origin.User, m.T.Dates.Day(x.at.Local()))).Style(small)
 						}
 					case x.usual != "":
 						edit := func() { set(desk.OpenUsual, "") }
@@ -172,11 +175,16 @@ func (m *Model) speak(c desk.Chat, now func() desk.Chat) {
 			}
 			if x.wishes {
 				part(func() {
-					head(t.Wants[who], func() { editing.Set("wish") })
+					name := t.Wants[who]
+					if x.theirs { // not in the user's name
+						name = m.T.Origin.Theirs[who]
+					}
+					head(name, func() { editing.Set("wish") })
 					if x.wish == "" {
 						ui.Text(t.None).Style(small)
 					} else {
 						says(x.wish)
+						m.setBy(c, now, "wish")
 					}
 				})
 			}

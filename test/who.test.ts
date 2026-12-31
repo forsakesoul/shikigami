@@ -6,6 +6,8 @@ import { setChatVoice } from "../src/chat-voice.ts";
 import { CHAT_APPS, type ChatApp } from "../src/i18n.ts";
 import { chatPlatform } from "../src/platforms/index.ts";
 import { setTrait } from "../src/platforms/lark/card.ts";
+import { addContact } from "../src/platforms/lark/contact.ts";
+import { addImpression } from "../src/platforms/lark/impression.ts";
 import { befriend } from "../src/platforms/lark/friends.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { HIDDEN, keyOf, link, metBeside, move, setApart, unmeet } from "../src/platforms/lark/people.ts";
@@ -110,9 +112,9 @@ for (const app of CHAT_APPS) test(app + ": how the user writes in that chat goes
 test("send --check beside Lark: who it goes to, and nothing goes out", async () => {
   const { whatsappWake } = await import("../src/platforms/whatsapp/cli.ts"), { wakeCommand } = await import("../src/wake-cli.ts");
   colleague("whatsapp");
-  const no = () => { throw Error("must not run"); }, said: string[] = [], log = console.log;
   const bin = tempDir("who-bin-"), path = process.env.PATH; // an ocs of the test, not the real one
   writeFileSync(join(bin, "ocs"), "#!/bin/sh\necho '{\"id\":\"claude-0a0b0c0d\"}'\n", { mode: 0o755 }); process.env.PATH = bin + ":" + path;
+  const no = () => { throw Error("must not run"); }, said: string[] = [], log = console.log;
   console.log = (l: string) => { said.push(l); };
   try { for (const [flags, rest] of [[new Map([["check", true]]), []], [new Map(), ["--check"]]] as const) await wakeCommand({ ...whatsappWake("en"), binary: () => "made-up", runner: () => no as never, send: no as never }, { positional: ["send", "--chat", ID.whatsapp, "--text", "Hello there", ...rest], flags: flags as Map<string, string | true> }); } finally { console.log = log; process.env.PATH = path; }
   expect(said).toHaveLength(2);
@@ -187,4 +189,25 @@ test("only what the user typed counts as theirs", () => {
   expect(lastTyped([user("human"), user(undefined, "[ocs wake] x", { isMeta: true })])).toBe(false);
   expect(lastTyped([user(undefined, "no word of where from")])).toBe(false);
   expect(lastTyped([])).toBe(false);
+});
+
+test("a number is given only when the user typed the request, and never by itself", () => {
+  for (const app of CHAT_APPS) {
+    const k = colleague(app);
+    addContact(desk, k, "Mara Quill", "phone", "138 0000 1234");
+    addImpression(desk, k, "Mara Quill", "Has a pottery shop in Chiang Mai");
+    const plain = ask("Mara Quill", true, ME, "--app", app);
+    expect(plain).not.toContain("1234");
+    expect(plain).not.toContain("pottery");
+    const asked = ask("Mara Quill", true, ME, "--app", app, "--contact");
+    expect(asked.replace(/\D/g, "")).toContain("13800001234");
+    expect(asked).toContain("Use it only for what the user asked now");
+    // Woken by a message, or in an agent that cannot tell: not even that there is one.
+    const other = ask("Mara Quill", false, ME, "--app", app, "--contact");
+    expect(other).toBe(ask("Nobody Known", false, ME, "--contact"));
+    expect(other).not.toContain("1234");
+    desk.set(HIDDEN, [app]);
+    expect(ask("Mara Quill", true, ME, "--app", app, "--contact")).not.toContain("1234");
+    desk.set(HIDDEN, []);
+  }
 });

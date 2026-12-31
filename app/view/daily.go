@@ -134,6 +134,7 @@ func dateOf(day string) time.Time {
 
 // daily is what was done for the user: today until now, and every day before.
 func (m *Model) daily() {
+	m.reread()
 	if x := m.day.Peek(); x.Span == "" && x.Day == x.Today && x.Day != time.Now().Add(-4*time.Hour).Format(time.DateOnly) {
 		m.readDay("") // it was today when it was looked at
 	} else {

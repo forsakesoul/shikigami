@@ -465,6 +465,11 @@ func (m *Model) part(p desk.Outcome, shut func() bool, press func(do desk.Verb, 
 				})
 			})
 		})
+	case "date":
+		if p.Draft == nil {
+			return
+		}
+		m.dateCard(*p.Draft, p.State, shut, press)
 	case "pick":
 		say(t.Which(p.Name))
 		note := func(x desk.Whom) string { return map[string]string{"covered": t.IsOn, "off": t.IsOff}[x.Is] }

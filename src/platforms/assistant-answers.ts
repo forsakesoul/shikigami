@@ -15,6 +15,7 @@ import { Matters, memoryPath } from "../matters.ts";
 import { asked, pieces, weigher } from "../pieces.ts";
 import { History, type Doing } from "../sessions/history.ts";
 import { cardOf, traitsIn } from "./lark/card.ts";
+import { addImpression, whoIs } from "./lark/impression.ts";
 import { leftIn } from "./lark/left.ts";
 import type { AppSession, DailyPage } from "./lark/oncall-app.ts";
 import type { Desk } from "./lark/oncall.ts";
@@ -146,8 +147,22 @@ export class Answers {
     if (hits.length > 1) return [{ kind: "pick", act: "person", name: who, things: hits.slice(0, SHOWN).map(thing), total: hits.length, state: "open" }];
     // "Who looks after the Starmap group?" may mean who answers there.
     const group = like((this.state.chats ?? []).filter((c) => c.scope === "group" && (app === undefined || c.app === app)), who, named);
-    return [group.length === 1 ? this.about(group[0]!) : { kind: "missing", act: "person", name: who }];
+    if (group.length === 1) return [this.about(group[0]!)];
+    // Not a name: "the one with the shop in Chiang Mai". Everybody it fits, each with what shows it.
+    const seen = new Set<string>(), fits = whoIs(this.desk, who).filter((x) => at(x.key) !== undefined && (app === undefined || at(x.key) === app)).map((x) => ({ ...this.card({ id: x.key, app: at(x.key)!, name: x.name }), recall: x.line })).filter((p) => !seen.has(p.things![0]!.id) && seen.add(p.things![0]!.id));
+    return fits.length ? fits.slice(0, 5) : [{ kind: "missing", act: "person", name: who }];
   }
+  /** "Note: Lin is the one from the dinner." Undefined: it does not begin with the name of somebody, so it is something else. */
+  note(line: string): Part[] | undefined {
+    const at = (keys: readonly string[]) => keys.flatMap((k) => { const a = appOf(k); return isChatApp(a) ? [{ id: k, app: a }] : []; })[0], low = line.toLowerCase();
+    const all = folk(this.desk, this.lang).flatMap((f) => { const id = at(f.keys), name = [f.name, ...f.names].filter((n) => n.length > 1 && low.startsWith(n.toLowerCase()) && !/^[\p{Script=Latin}\p{N}]/u.test(/[\p{Script=Latin}\p{N}]$/u.test(n) ? line.slice(n.length) : "")).sort((a, b) => b.length - a.length)[0]; return id && name ? [{ ...id, name: f.name, said: name }] : []; });
+    const longest = Math.max(0, ...all.map((x) => x.said.length)), hits = all.filter((x) => x.said.length === longest);
+    if (hits.length === 0) return undefined;
+    const text = line.slice(longest).replace(/^(?:さん|くん|ちゃん|様)?[\s,，:：、]*(?:(?:就是|是|は)\s*|(?:is|was|es|era)\s+)?/iu, "").trim();
+    if (text === "") return undefined;
+    return hits.length === 1 ? [this.noted(hits[0]!, text)] : [{ kind: "pick", act: "person", name: hits[0]!.said, things: hits.slice(0, SHOWN).map(thing), total: hits.length, state: "open", recall: text }];
+  }
+  noted(t: Thing, text: string): Part { return { ...this.card(t), recall: text, noted: addImpression(this.desk, t.id, t.name, text, this.now()), undo: "can" }; }
 
   // ---- what was done, and how far it is ----
 

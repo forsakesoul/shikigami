@@ -205,6 +205,8 @@ export interface WakeState {
   told?: Record<string, Told>;
   /** message id → the session that sent it: a quote of it finds that session, also when another one follows the chat. */
   senders?: Record<string, Sender>;
+  /** What sessions sent and could not be found in the chat afterwards, so that it has no id (platforms/sides.ts). */
+  lost?: { chat: string; owner: string; at: number }[];
   /** The matters that sessions see to in a chat (things.ts). */
   things?: Record<string, Thing>;
   /** Messages of sessions that wait their turn (queue.ts). */
@@ -301,6 +303,9 @@ const LOOK_AGAIN_MS = 20_000, LOOK_OLD_MS = 10 * 60_000;
 export function noteSender(state: WakeState, id: string, s: Omit<Sender, "at">, now: number): void {
   const kept = Object.entries(state.senders ?? {}).filter(([k, x]) => k !== id && now - x.at < SENT_KEEP_MS);
   state.senders = Object.fromEntries([...kept, [id, { ...s, at: now }] as const].slice(-SENT_KEEP));
+}
+export function noteLost(state: WakeState, chat: string, owner: string, now: number): void {
+  state.lost = [...(state.lost ?? []).filter((x) => now - x.at < RECENT_MS), { chat, owner, at: now }].slice(-SENT_KEEP);
 }
 export function noteGiven(state: WakeState, chat: string, owner: string, id: string, now: number): void {
   const kept = Object.entries(state.given ?? {}).filter(([c, x]) => c !== chat && now - x.at < SENT_KEEP_MS);
@@ -970,15 +975,15 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
     const before = state.watches.length;
     const ended = state.watches.filter((w) => w.expires <= now());
     state.watches = state.watches.filter((w) => w.expires > now());
+    for (const w of ended) if (platform.id === "lark" && w.as === "user" && w.p2p === true && w.sole === undefined && !state.watches.some((x) => x.chat === w.chat) &&
+      Object.values(state.senders ?? {}).some((s) => s.chat === w.chat && s.got !== true && s.over !== true && now() - s.at < SENT_KEEP_MS))
+      state.late = { ...state.late, [w.chat]: { read: state.polled["user:" + w.chat] ?? w.created, position: state.chats["user:" + w.chat] ?? w.position ?? -1 } };
     tidyThings(state, now());
     if (state.oncall !== undefined) givenRound(state, now(), (chat) => deps.oncall?.(state, chat) === true);
     // A watch from before reactions were followed starts now: what is already there is not replayed.
     if (platform.reactions === true) for (const w of state.watches) {
       if (typeof w.reactions?.since !== "number" || !Array.isArray(w.reactions.seen)) w.reactions = reactionsSince(now());
     }
-    for (const w of ended) if (platform.id === "lark" && w.as === "user" && w.p2p === true && w.sole === undefined && !state.watches.some((x) => x.chat === w.chat) &&
-      Object.values(state.senders ?? {}).some((s) => s.chat === w.chat && s.got !== true && s.over !== true && now() - s.at < SENT_KEEP_MS))
-      state.late = { ...state.late, [w.chat]: { read: state.polled["user:" + w.chat] ?? w.created, position: state.chats["user:" + w.chat] ?? w.position ?? -1 } };
     const liveThreads = new Set(state.watches.flatMap((w) => [w.thread, w.aside ?? null]).filter((t): t is string => t !== null));
     for (const t of Object.keys(state.threads)) if (!liveThreads.has(t)) delete state.threads[t];
     const liveChats = new Set(state.watches.map((w) => w.as + ":" + w.chat));

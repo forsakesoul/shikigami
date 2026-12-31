@@ -13,8 +13,9 @@ func TestPronoun(t *testing.T) {
 	of := func(key string) desk.Part { return b.m.owner(key).Side(key).Of("pron") }
 	w := b.m.T.Prons
 	b.click("林知夏")
-	b.has(w.Label, "她", w.Seen)
+	b.has(w.Label, "她", b.m.T.Recall.Likely)
 	b.click(w.Label + " 她")
+	b.has(w.Seen)
 	b.click("不指定")
 	if p := of("p1"); p.Text != "they" || !p.Sure {
 		t.Fatalf("%+v", p)

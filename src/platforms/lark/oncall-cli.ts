@@ -64,6 +64,7 @@ import { larkCliPath } from "./chat.ts";
 import { douyinAccounts, followDouyin } from "../oncall-douyin.ts";
 import { followWecom, wecomPage } from "../oncall-wecom.ts";
 import { followFront, frontPage } from "../oncall-front.ts";
+import { notesPage } from "../oncall-notes.ts";
 import { toolsPage } from "../oncall-tools.ts";
 import { followMail, mailRound } from "../oncall-mail.ts";
 import { datesPage, followDates } from "../oncall-dates.ts";
@@ -72,6 +73,7 @@ import { followTry } from "../try-one.ts";
 import { followAssistant } from "../assistant.ts";
 import { followWaiting } from "../waiting.ts";
 import { followGivings } from "../give.ts";
+import { followSides } from "../sides.ts";
 import { moveHost, moveMatter } from "../move.ts";
 import { followTodos, todosPage } from "../oncall-todos.ts";
 import { dailyPage, followDaily } from "../oncall-daily.ts";
@@ -173,7 +175,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     return;
   }
   const skip = args[0] === "app" && args[1] === "skip" /* a word: an older one ends at a flag that it does not know */ ? (args[2] ?? "").split(",") : [];
-  if (args[0] === "app") return app((at) => withApps(new Desk(undefined, undefined, party), undefined, true, at, skip), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), (desk, told) => standings(desk, asks(skip), told), (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage(), helping, frontPage(), todosPage(), (desk) => memoryPage(() => desk), (desk) => backupPage(() => desk), skip);
+  if (args[0] === "app") return app((at) => withApps(new Desk(undefined, undefined, party), undefined, true, at, skip), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), (desk, told) => standings(desk, asks(skip), told), (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage(), helping, frontPage(), todosPage(), (desk) => memoryPage(() => desk), (desk) => backupPage(() => desk), skip, (desk) => notesPage(desk));
   if (args[0] === "recall") { process.exitCode = recallCommand(args.slice(1), detectLang(), () => withApps(new Desk(undefined, undefined, party))); return; }
   const desk = withApps(new Desk(undefined, undefined, party));
   const moved = args[0] === "serve" ? await rexInstead(desk) : null;
@@ -191,8 +193,10 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     void followMail(desk);
     void followDates(desk);
     void followWaiting(desk);
-    void followGivings(desk, async () => { const data = await who(process.env, () => askOcs(process.env), { need: [] }), all = data && roster(data)?.sessions; return all ? (owner) => all.find((s) => s.keys.includes(owner.toLowerCase()))?.busy === true : undefined; },
-      (g) => (g.kind === "thing" ? moveMatter(g.app, g.id, g.to) : moveHost(g.app, g.chat, g.to)));
+    const crew = async () => { const data = await who(process.env, () => askOcs(process.env), { need: [] }); return data && roster(data)?.sessions; };
+    void followGivings(desk, async () => { const all = await crew(); return all ? (owner) => all.find((s) => s.keys.includes(owner.toLowerCase()))?.busy === true : undefined; },
+      (g) => (g.kind === "thing" ? moveMatter(g.app, g.id, g.to) : moveHost(g.app, g.chat, g.to, undefined, g.group)));
+    void followSides(desk, async () => { const all = await crew(); return all ? (owner) => all.some((s) => s.keys.includes(owner.toLowerCase())) : undefined; });
     void followAnswers(desk);
     void followTry(desk);
     void followAssistant(desk);
@@ -384,7 +388,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   if (op === "answer") return answer(desk, rest, detectLang(), { person: ownTerminal(session), running: receiverRunning(), ask: (q) => prompt(q), say: (x) => console.log(x) });
   if (!desk.plan() && IN_AN_APP.has(op)) return elsewhere(desk, args, detectLang(), session);
   if (op === "apps") return console.log(JSON.stringify(await standings(desk)));
-  if (op === "note") return note(desk, rest);
+  if (op === "note") return note(desk, rest, session);
   if (op === "voice") return chatVoice(desk, rest, session);
   if (op === "trusted") return trusted(desk, rest);
   if (op === "asked") return asked(desk, rest);

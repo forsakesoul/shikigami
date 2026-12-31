@@ -5,6 +5,10 @@ import "time"
 // Round is what the AI found when it went through the mail. It only does so
 // when the user presses the button.
 type Round struct {
+	// Joins: a mailbox can be connected from here. Boxes are those that are.
+	Joins bool
+	Boxes []string
+
 	// Days is how far back it reads.
 	Days int
 	// Trouble is why there is no result: the names are those of words.Round.
@@ -56,6 +60,8 @@ const (
 	MailShut    Verb = "ml-shut"
 	MailGmail   Verb = "ml-gmail"
 	MailNote    Verb = "ml-note"
+	// MailCalm puts away the notice about what was in the way.
+	MailCalm Verb = "ml-calm"
 	// MailWork opens one session for all the mails named, their IDs joined by
 	// commas, or goes to the one that has them.
 	MailWork Verb = "ml-work"

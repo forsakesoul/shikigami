@@ -7,6 +7,7 @@ import { ASKS_A_DAY, askMore, befriend, befriended, friend, friends } from "../s
 import type { GroupReader } from "../src/platforms/lark/groups.ts";
 import { forget } from "../src/platforms/lark/know.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
+import { impressions } from "../src/platforms/lark/impression.ts";
 import { apart, metDirect, metIn, setApart, unmeet } from "../src/platforms/lark/people.ts";
 import { People, peopleView } from "../src/platforms/lark/people-view.ts";
 import { catchUp, sessionsSince } from "../src/platforms/lark/session-lines.ts";
@@ -30,7 +31,7 @@ beforeEach(() => {
   main.set("locale", "zh");
   main.agent = (...a: string[]) => {
     if (a[0] === "spawn") { prompts.push(a.at(-1)!); id = a[a.indexOf("--run-id") + 1]!; return { id }; }
-    return a[0] === "result" ? { id, state: "ended", code: 0, residual: false, reply: JSON.stringify({ about: answer(prompts.at(-1)!) }) } : {};
+    return a[0] === "result" ? { id, state: "ended", code: 0, residual: false, reply: JSON.stringify(((all: { what?: string; value?: string; proof?: number[] }[]) => ({ about: all.filter((x) => x.what !== "about"), moments: all.filter((x) => x.what === "about").map((x) => ({ text: x.value, proof: x.proof })) }))(answer(prompts.at(-1)!) as never)) } : {};
   };
 });
 afterEach(() => main.db.close());
@@ -57,7 +58,7 @@ test("reads about those talked with on most days, and tells who had nothing to n
   expect(progress(main)).toMatchObject({ on: true, counted: [1, 3] });
   await run(20, NOW + 60_000);
   expect(friends(main).map((f) => [f.key, f.auto])).toEqual([[LIN, true], ["wechat:wx_he", true]]);
-  expect(apart(main.db).map((x) => [x.key, x.text, x.by])).toEqual([[LIN, "一起爬山", "read"]]);
+  expect(impressions(main.db).map((x) => [x.key, x.text, x.by])).toEqual([[LIN, "一起爬山", "read"]]);
   expect(progress(main)).toMatchObject({ people: 2, learned: 1, none: 1, since: "2026-12-22" });
   const lin = peopleView(main, [], NOW, "zh", new Set(["wechat"])).people.find((p) => p.id === LIN)!;
   expect(lin.sides[0]!.parts.find((p) => p.what === "met")).toMatchObject({ text: "私聊", by: "group" });

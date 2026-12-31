@@ -21,6 +21,8 @@ var (
 	release     func(objc.ID)
 	untouched   func(state int32, kind uint32) float64
 	assertions  func(*objc.ID) int32
+	displayUUID func(display uint32) objc.ID
+	uuidText    func(allocator, uuid objc.ID) objc.ID
 
 	load = sync.OnceValue(func() bool {
 		if _, err := purego.Dlopen("/System/Library/Frameworks/AppKit.framework/AppKit", purego.RTLD_LAZY|purego.RTLD_GLOBAL); err != nil {
@@ -43,6 +45,13 @@ var (
 		purego.RegisterLibFunc(&windowList, cg, "CGWindowListCopyWindowInfo")
 		purego.RegisterLibFunc(&sessionInfo, cg, "CGSessionCopyCurrentDictionary")
 		purego.RegisterLibFunc(&release, cf, "CFRelease")
+		// Without them a display goes by its name.
+		if cs, err := purego.Dlopen("/System/Library/Frameworks/ColorSync.framework/ColorSync", purego.RTLD_LAZY|purego.RTLD_GLOBAL); err == nil {
+			if at, err := purego.Dlsym(cs, "CGDisplayCreateUUIDFromDisplayID"); err == nil {
+				purego.RegisterLibFunc(&uuidText, cf, "CFUUIDCreateString")
+				purego.RegisterFunc(&displayUUID, at)
+			}
+		}
 		// Not a public function, so it may go.
 		if at, err := purego.Dlsym(cg, "CGSIsScreenWatcherPresent"); err == nil {
 			purego.RegisterFunc(&watched, at)
@@ -65,6 +74,27 @@ func pool(fn func()) {
 	p := class("NSAutoreleasePool").Send(sel("new"))
 	defer p.Send(sel("drain"))
 	fn()
+}
+
+// named tells which display x is.
+func named(x objc.ID) (id, name string) {
+	if s := x.Send(sel("localizedName")); s != 0 {
+		name = objc.Send[string](s, sel("UTF8String"))
+	}
+	if displayUUID == nil {
+		return name, name
+	}
+	u := displayUUID(uint32(number(x.Send(sel("deviceDescription")), "NSScreenNumber")))
+	if u == 0 {
+		return name, name
+	}
+	defer release(u)
+	s := uuidText(0, u)
+	if s == 0 {
+		return name, name
+	}
+	defer release(s)
+	return objc.Send[string](s, sel("UTF8String")), name
 }
 
 func number(dict objc.ID, key string) float64 {
@@ -129,6 +159,7 @@ func Look() (s State) {
 			}
 			v := objc.Send[nsRect](x, sel("visibleFrame"))
 			d := Display{Frame: Rect{f.X, top - f.Y - f.H, f.W, f.H}, Bar: f.Y + f.H - v.Y - v.H}
+			d.ID, d.Name = named(x)
 			if in := objc.Send[nsInsets](x, sel("safeAreaInsets")); in.Top > 0 {
 				l, r := objc.Send[nsRect](x, sel("auxiliaryTopLeftArea")), objc.Send[nsRect](x, sel("auxiliaryTopRightArea"))
 				if l.W > 0 && r.W > 0 {

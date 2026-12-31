@@ -3,9 +3,12 @@ import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bu
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Answer } from "../src/confined.ts";
+import { look as dates } from "../src/dates.ts";
 import { Assistant, later, plain, question, readWants, VERB } from "../src/platforms/assistant.ts";
 import { job, jobCommand, over } from "../src/platforms/job.ts";
 import { answers, answerView, askAnswer, goAnswer, pressAnswer } from "../src/platforms/answer.ts";
+import { addImpression, impressions } from "../src/platforms/lark/impression.ts";
+import { befriend } from "../src/platforms/lark/friends.ts";
 import { hold, heldDrafts } from "../src/platforms/lark/oncall-ask.ts";
 import { CHAT_APPS } from "../src/i18n.ts";
 import { AppSession, PROTOCOL, type Deps } from "../src/platforms/lark/oncall-app.ts";
@@ -62,6 +65,22 @@ for (const only of [false, true]) describe(only ? "WeChat alone" : "Lark and WeC
     expect(await said("谁在等我？")).toEqual([{ kind: "waiting", things: [{ id: LIN, app, name: "林小雨" }, { id: SU, app: "wechat", name: "小苏" }], total: 2 }]);
     expect(await said("接管了谁")).toMatchObject([{ kind: "covered", total: 2, things: expect.arrayContaining([{ id: SU, app: "wechat", name: "小苏" }]) }]);
     expect(prompts).toEqual([]);
+  });
+
+  test("a date is shown first and kept with a yes", async () => {
+    const at = (h: number) => new Date(2026, 11, 31, h).toISOString(), plans = () => dates(process.env, Date.now()).plans;
+    // Plain enough for the rules, and without an AI they read any time.
+    expect(await said("明天下午三点提醒我给小满打电话")).toEqual([{ kind: "date", state: "open", draft: { title: "给小满打电话", at: at(15), remind: true } }]);
+    expect(prompts).toEqual([]);
+    expect(await said("明天三点过方案")).toEqual([{ kind: "date", state: "open", draft: { title: "过方案", at: at(15), other: at(3) } }]);
+    expect(plans()).toEqual([]);
+    expect(await pressed("sentence-2", { do: "yes", part: 0, words: JSON.stringify({ title: "过方案", at: at(3), remind: false }) })).toEqual([{ kind: "date", state: "yes", draft: { title: "过方案", at: at(3) } }]);
+    expect(plans()).toMatchObject([{ title: "过方案", own: true, time: { at: Date.parse(at(3)) } }]);
+    expect(await pressed("sentence-1", { do: "no", part: 0 })).toMatchObject([{ kind: "date", state: "no" }]);
+    expect(plans()).toHaveLength(1);
+    // One of two things in a sentence: only the words for it are read.
+    reply = { ok: true, text: JSON.stringify({ do: [{ act: "waiting", who: "", nth: 0, app: "", day: "", page: "", words: "谁在等我" }, { act: "date", who: "", nth: 0, app: "", day: "", page: "", words: "周五上午十点和小满吃饭" }], unclear: false }) };
+    expect(await said("看看谁在等我，周五上午十点和小满吃饭")).toMatchObject([{ kind: "waiting" }, { kind: "date", draft: { title: "和小满吃饭" } }]);
   });
 
   test("stopped for good, and taken back exactly as it was", async () => {
@@ -435,6 +454,22 @@ describe("questions", () => {
     expect(await said("他是谁", one("person"))).toMatchObject([{ kind: "person", things: [{ name: "林小雨" }] }]);
     // A name that nobody typed is not taken from the AI.
     expect(await said("那个人呢", one("covered", "陈大文"))).not.toMatchObject([{ name: "陈大文" }]);
+  });
+
+  test("somebody is found by what is remembered of them, and a note is taken and taken back", async () => {
+    befriend(desk, { key: "wechat:wxid_su", chat: "wxid_su", name: "小苏" }, true, NOW);
+    addImpression(desk, "wechat:wxid_su", "小苏", "过几年想去清迈开一家小店", NOW);
+    const asked = prompts.length;
+    expect(await said("去清迈开店的那个是谁")).toMatchObject([{ kind: "person", things: [{ name: "小苏" }], recall: "过几年想去清迈开一家小店" }]);
+    expect(prompts.length).toBe(asked); // looked up on this Mac
+    expect(JSON.stringify(shown(desk, Date.now(), true, CARDS, "zh"))).not.toContain("开一家小店"); // what they typed themselves aside, a phone gets none of it
+    expect(await said("记一下，小苏是上次一起吃火锅的那个")).toMatchObject([{ kind: "person", things: [{ name: "小苏" }], recall: "上次一起吃火锅的那个", undo: "can" }]);
+    expect(impressions(desk.db).map((x) => x.text)).toContain("上次一起吃火锅的那个");
+    expect(press(desk, last().id, { do: "undo", part: 0 }, Date.now())).toBeTrue();
+    await a.round();
+    expect(impressions(desk.db).map((x) => x.text)).not.toContain("上次一起吃火锅的那个");
+    // Not about anybody known: it is something else.
+    expect(await said("记一下，明天买牛奶")).not.toMatchObject([{ kind: "person" }]);
   });
 
   test("what was done, by day and by person", async () => {

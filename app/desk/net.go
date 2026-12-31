@@ -133,12 +133,53 @@ type Known struct {
 	// they are known only from there, and can be left out.
 	Rooms []Room
 	Drop  bool
+	// Gist is who it is, in a sentence or two, and Moments what brings them back
+	// to mind, the best first.
+	Gist    Gist
+	Moments []Impression
+	// Contacts are phone numbers and mail addresses, the newest first.
+	Contacts []Number
 	// Seldom: never talked with alone, and only now and then in a group. They
 	// are in the list, and not in the graph.
 	Seldom bool
 	// Could: the two have talked with each other, nothing says it is for work
 	// or a trade, and they are not in private life. The user can put them there.
 	Could bool
+}
+
+// Gist belongs to the account with the Key. By is said for the user's own words.
+type Gist struct{ Key, Text, By string }
+
+// Impression is one thing to remember somebody by, and the lines it rests on.
+type Impression struct {
+	ID, Text string
+	At       time.Time
+	By       string // said (by the user) or read
+	Sure     bool
+	App      string
+	Where    string // the chat, Group: which is a group
+	Group    bool
+	Quote    []Quoted
+	First    bool // the user put it before the others
+}
+
+// Quoted is a line of a chat. Mine: the user wrote it.
+type Quoted struct {
+	Mine bool
+	Text string
+}
+
+// Number is a phone number or a mail address. Old: they gave another one since.
+type Number struct {
+	ID, What, Text string // What is phone or email
+	Sure           bool
+	By             string // own, maybe or said (by the user)
+	App            string
+	At             time.Time
+	Where          string
+	Group          bool
+	Quote          []Quoted
+	Old            bool
 }
 
 // Room is a group that was handed over.
@@ -151,6 +192,7 @@ type Loose struct{ IDs, To []string }
 type Talk struct {
 	Ring int // 1 often, 2 at times, 3 never
 	Days int // with a direct message, in the last 30
+	Long int // and in the last 90
 	// Last is the day of the last direct one, Group of the last answer or
 	// mention in a group, both like 2026-12-28.
 	Last, Group string
@@ -267,7 +309,10 @@ type Handle struct{ Key, App, Name, By string }
 type Alike struct{ A, B, Name, Other string }
 
 const (
-	NoteSet    Verb = "pp-set" // ID: keys, with commas, or of a duty its own; Tag: what; Person: the boss
+	// ID: keys, with commas, or of a duty, contact or moment its own; Tag: what;
+	// Person: the boss. Without a Text it goes. By a key, Tag recall adds a moment
+	// and phone or email a contact; moment-first takes no Text.
+	NoteSet    Verb = "pp-set"
 	NoteLink   Verb = "pp-link"
 	NotePart   Verb = "pp-part"
 	NoteUnlink Verb = "pp-unlink"

@@ -100,6 +100,7 @@ func TestFindInTheDirectory(t *testing.T) {
 		t.Error("says that nobody was found")
 	}
 	b.click("温以宁")
+	b.click(b.m.T.Recall.Rest)
 	b.has(b.m.T.Net.Accounts, b.m.T.Hide.Fill)
 	b, _ = search(t, pagePeople)
 	b.click(b.m.T.Net.Search)

@@ -164,21 +164,136 @@ func (w *webbing) graph() {
 		}
 		// Only the window and the circle make all of it anew. Whoever comes or
 		// goes is put in or taken out.
-		ui.DynamicOn(func() frame {
+		var one lone
+		at := ui.NewSignal[*laid](nil)
+		ui.Watch(func() frame {
 			z, n := size.Get(), w.web()
 			return frame{int(z.Width) / 4 * 4, int(z.Height) / 4 * 4, w.in(), n.Counted.State, n.Counted.Often}
-		}, func(x frame) {
-			if x.w > 0 {
-				z := ui.Untrack(size.Get)
-				w.drawn(z.Width, z.Height)
+		}, func(x, last frame) {
+			// While the window is drawn larger the old one stays until the new one
+			// is ready. Another circle has other people.
+			if x.w == 0 || x.circle != last.circle {
+				at.Set(nil)
+			}
+			if x.w == 0 {
+				one.drop()
+				return
+			}
+			z := ui.Untrack(size.Get)
+			w.lay(&one, z.Width, z.Height, func(l *laid) { at.Set(l) })
+		})
+		ui.DynamicOn(at.Get, func(l *laid) {
+			if l != nil {
+				w.drawn(l)
 			}
 		})
 	})
 }
 
-// where is all that decides where people stand. When they last talked does
+// laid is a finished layout, and for whom it was made.
+type laid struct {
+	*chart
+	people string
+}
+
+// atOnce so many people are laid out while the page waits. With hundreds that
+// takes half a second, and at every step while the window is drawn larger.
+const atOnce = 40
+
+// lone does one thing at a time in the background, and after it only the last
+// of those that were asked for meanwhile.
+type lone struct {
+	busy bool
+	turn int
+	next func()
+}
+
+func (o *lone) drop() { o.turn++; o.next = nil }
+
+func (o *lone) do(m *Model, work func() func()) {
+	o.drop()
+	mine := o.turn
+	run := func() {
+		o.busy = true
+		go func() {
+			done := work()
+			m.post(func() {
+				o.busy = false
+				if o.turn == mine {
+					done()
+				} else if next := o.next; next != nil {
+					o.next = nil
+					next()
+				}
+			})
+		}()
+	}
+	if o.busy {
+		o.next = run
+		return
+	}
+	run()
+}
+
+// lay places everybody. What it needs is read before, as the state changes
+// while it works.
+func (w *webbing) lay(one *lone, width, height float32, done func(*laid)) {
+	ui.Untrack(func() bool {
+		people, key, circle, n, t := w.drawable(), w.places(), w.in(), w.web(), w.T
+		note, rest, sort := w.pills(circle)
+		names := map[int]string{}
+		if circle != desk.Fans {
+			for ring := range 4 {
+				names[ring] = w.ringName(ring, n)
+			}
+		}
+		work := func() *laid {
+			c, left := fit(people, circle, width, height, circle != "" && len(people) <= fewLines, func(left int) (half float32) {
+				more := ""
+				if left += rest; left > 0 {
+					more = t.Net.More(left)
+				}
+				for _, x := range []string{note, more, sort} {
+					if x != "" {
+						half += wideAt(x, 13)/2 + 22
+					}
+				}
+				return half
+			}, func(ring int) string { return names[ring] }, func(k desk.Known) string {
+				if k.In(desk.Unsorted) {
+					return t.Hide.Unsorted
+				}
+				return t.Net.Relates[kindOf(k)]
+			})
+			c.left = left
+			return &laid{&c, key}
+		}
+		if len(people) <= atOnce {
+			one.drop()
+			done(work())
+			return true
+		}
+		one.do(w.Model, func() func() { l := work(); return func() { done(l) } })
+		return true
+	})
+}
+
+// pills is what stands at the bottom: why nobody is counted, how many are not
+// drawn besides those without room, and who is not sorted.
+func (w *webbing) pills(circle desk.Circle) (note string, rest int, sort string) {
+	n := w.web()
+	if circle != desk.Fans {
+		note = w.uncounted(n)
+	}
+	if loose := w.unsorted(); circle == desk.Life && loose > 0 {
+		sort = w.T.Hide.UnsortedN(loose)
+	}
+	return note, n.Hidden + w.hardly(), sort
+}
+
+// places is all that decides where people stand. When they last talked does
 // not: that changes all day.
-func (w *webbing) where() string {
+func (w *webbing) places() string {
 	var b strings.Builder
 	c := w.in()
 	for _, k := range w.drawable() {
@@ -247,60 +362,32 @@ var upInk = s.LightDark(s.Hex("#b3651b"), s.Hex("#eba95f"))
 // roomInk is for who is in the same group.
 var roomInk = s.LightDark(s.Hex("#7a5bb5"), s.Hex("#b9a3e3"))
 
-func (w *webbing) drawn(width, height float32) {
-	circle := ui.Untrack(w.in)
-	// What stands at the bottom: why nobody is counted, who has no room or is
-	// hardly known, and who is not sorted.
-	pills := func(left int) (note, more, sort string) {
-		n := w.web()
-		if circle != desk.Fans {
-			note = w.uncounted(n)
+func (w *webbing) drawn(first *laid) {
+	circle, width, height := first.circle, first.w, first.h
+	now, drawn := ui.NewSignal(first.chart), first.people
+	var one lone
+	var take func(c *chart)
+	// take shows a layout, with whoever came or went since it was made.
+	take = func(c *chart) {
+		drawn = ui.Untrack(w.places)
+		if next, left, ok := c.after(ui.Untrack(w.drawable)); ok {
+			next.left = left
+			one.drop()
+			now.Set(&next)
+			return
 		}
-		if left += n.Hidden + w.hardly(); left > 0 {
-			more = w.T.Net.More(left)
-		}
-		if loose := w.unsorted(); circle == desk.Life && loose > 0 {
-			sort = w.T.Hide.UnsortedN(loose)
-		}
-		return note, more, sort
-	}
-	made := func() *chart {
-		people, n := w.drawable(), w.web()
-		c, left := fit(people, circle, width, height, circle != "" && len(people) <= fewLines, func(left int) (half float32) {
-			note, more, sort := pills(left)
-			for _, x := range []string{note, more, sort} {
-				if x != "" {
-					half += wideAt(x, 13)/2 + 22
-				}
+		w.lay(&one, width, height, func(l *laid) {
+			if l.people == drawn {
+				now.Set(l.chart)
+			} else {
+				take(l.chart)
 			}
-			return half
-		}, func(ring int) string {
-			if circle == desk.Fans {
-				return ""
-			}
-			return w.ringName(ring, n)
-		}, func(k desk.Known) string {
-			if k.In(desk.Unsorted) {
-				return w.T.Hide.Unsorted
-			}
-			return w.T.Net.Relates[kindOf(k)]
 		})
-		c.left = left
-		return &c
 	}
-	now := ui.NewSignal(ui.Untrack(made))
-	drawn := ui.Untrack(w.where)
-	ui.Watch(w.where, func(key, _ string) {
-		if key == drawn {
-			return
+	ui.Watch(w.places, func(key, _ string) {
+		if key != drawn {
+			take(now.Peek())
 		}
-		drawn = key
-		if c, left, ok := now.Peek().after(ui.Untrack(w.drawable)); ok {
-			c.left = left
-			now.Set(&c)
-			return
-		}
-		now.Set(ui.Untrack(made))
 	})
 	// The left half is private life, those who are not sorted, or both.
 	type half struct {
@@ -453,7 +540,11 @@ func (w *webbing) drawn(width, height float32) {
 	})
 	type bottom struct{ note, more, sort string }
 	ui.DynamicOn(func() bottom {
-		note, more, sort := pills(now.Get().left)
+		note, left, sort := w.pills(circle)
+		more := ""
+		if left += now.Get().left; left > 0 {
+			more = w.T.Net.More(left)
+		}
 		return bottom{note, more, sort}
 	}, func(l bottom) {
 		if l == (bottom{}) {
@@ -519,7 +610,7 @@ func (w *webbing) drawn(width, height float32) {
 	// The name of the group stands on the line to the first of them.
 	type tag struct {
 		name string
-		at   pt
+		at   box
 	}
 	ui.For(func() (out []tag) {
 		c, id := now.Get(), focus()
@@ -527,24 +618,79 @@ func (w *webbing) drawn(width, height float32) {
 			return nil
 		}
 		rooms, in := bound().with(id)
+		var taken []box
 		for _, r := range rooms {
 			if len(in[r.Chat]) == 0 || r.Name == "" {
 				continue
 			}
-			l := c.path(id, in[r.Chat][0])
-			if len(l) < 2 {
+			var at box
+			free := false
+			for _, to := range in[r.Chat] {
+				if at, free = c.roomAt(c.path(id, to), min(120, wideAt(r.Name, 11)+14), taken); free {
+					break
+				}
+			}
+			// No name is better than one on somebody's face.
+			if !free {
 				continue
 			}
-			q := l[len(l)/2]
-			if len(l) == 2 {
-				q = pt{(l[0].x + l[1].x) / 2, (l[0].y + l[1].y) / 2}
-			}
-			out = append(out, tag{r.Name, q})
+			taken = append(taken, at)
+			out = append(out, tag{r.Name, at})
 		}
 		return out
 	}, func(x tag) tag { return x }, func(x tag) {
-		ui.Text(x.name).Style(place(x.at.x-60, x.at.y-9), s.Width(120), s.TextAlign(s.Center), s.FontSize(11), s.LineHeight(1.5), s.Radius(9), s.Background(paper), s.TextColor(roomInk), oneLine)
+		ui.Text(x.name).Style(place(x.at.x0, x.at.y0), s.Width(x.at.x1-x.at.x0), s.TextAlign(s.Center), s.FontSize(11), s.LineHeight(1.5), s.Radius(9), s.Background(paper), s.TextColor(roomInk), oneLine)
 	})
+}
+
+// roomAt is where a name so wide stands on a line without covering a picture or
+// a name, as close to the middle of the line as there is room.
+func (c *chart) roomAt(l []pt, width float32, taken []box) (box, bool) {
+	if len(l) < 2 {
+		return box{}, false
+	}
+	// The points of a straight line are only its ends.
+	if len(l) == 2 {
+		a, b := l[0], l[1]
+		l = nil
+		for i := range 41 {
+			t := float32(i) / 40
+			l = append(l, pt{a.x + (b.x-a.x)*t, a.y + (b.y-a.y)*t})
+		}
+	}
+	free := func(b box) bool {
+		if b.hits(box{c.cx - meR - 3, c.cy - meR - 3, c.cx + meR + 3, c.cy + meR + 3}, 1) {
+			return false
+		}
+		for _, x := range c.spots {
+			high := float32(nameHigh)
+			if x.sub {
+				high += subHigh
+			}
+			face := box{x.x - x.r - 3, x.y - x.r - 3, x.x + x.r + 3, x.y + x.r + 3}
+			name := box{x.x - wide(x.k.Name)/2, face.y1, x.x + wide(x.k.Name)/2, face.y1 + high}
+			if x.up {
+				name.y0, name.y1 = face.y0-high, face.y0
+			}
+			if b.hits(face, 1) || b.hits(name, 0) {
+				return false
+			}
+		}
+		return !slices.ContainsFunc(taken, func(x box) bool { return b.hits(x, 2) }) &&
+			!slices.ContainsFunc(c.captions, func(x sign) bool { return b.hits(x.box, 0) })
+	}
+	mid := len(l) / 2
+	for off := range mid + 1 {
+		for _, i := range []int{mid + off, mid - off} {
+			if i < 0 || i >= len(l) {
+				continue
+			}
+			if b := (box{l[i].x - width/2, l[i].y - 9, l[i].x + width/2, l[i].y + 9}); free(b) {
+				return b, true
+			}
+		}
+	}
+	return box{}, false
 }
 
 // seat is all that a node shows.

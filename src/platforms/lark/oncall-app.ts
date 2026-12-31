@@ -21,6 +21,8 @@ import { forgetShell } from "../../shell-env.ts";
 import { cliRunner } from "../run.ts";
 import { withHabits, handedTo, hangs, pollerPath, readState, removeWatch } from "../../wake.ts";
 import { nextTime, Unclear } from "../../when.ts";
+import { draft } from "../../draft.ts";
+import { larkCalendar } from "./calendar.ts";
 import { chatPlatform } from "../index.ts";
 import { home, receiverRunning, type Desk } from "./oncall.ts";
 import { CHAT_APPS, chatApp, detectLang, localeOf, type ChatApp } from "../../i18n.ts";
@@ -35,6 +37,7 @@ import { handoverAct, handoverView } from "./handover.ts";
 import { leaveView } from "./leave-back.ts";
 import { leaveAct, leavePage } from "./leave-app.ts";
 import { answerAsking, askingChats, dropAsking } from "./asked-of-me.ts";
+import { Works } from "../oncall-works.ts";
 import { askTry, endTry, startTry, tryNow, tryView } from "../try-one.ts";
 import { answersNow, answerView, askAnswer, dropAnswer, goAnswer, pressAnswer, shutFor, UNDO_MS, undoAnswer } from "../answer.ts";
 import { dropWaiting, waitingView, waitOf, wantWaiting } from "../waiting.ts";
@@ -42,6 +45,7 @@ import { LastSaid, type Wanted } from "../last-said.ts";
 import { endedAfter, endings, missedOne, stepsOf, type Ending } from "../trace.ts";
 import { carry, claim, forget as endGiving, givingOf, givings, note as noteGiving, openFor, type Giving, type Opening } from "../give.ts";
 import { moveHost, moveMatter } from "../move.ts";
+import { bothIn, isSides, listed, pickOf, question, settle, type Both } from "../sides.ts";
 import { chatView } from "../../things.ts";
 import { taskSession } from "../../sessions/task.ts";
 import { liveAddresses } from "../../wake-cli.ts";
@@ -90,13 +94,17 @@ import { chatVoices, fitsVoice, setChatVoice, type ChatVoice } from "../../chat-
 import { ChatLearner, learningHere, noteLearning } from "./chat-learn.ts";
 import { below, notesPath, usual } from "../../reply-style.ts";
 import { shownMarks } from "./mark.ts";
-import { groupLimit, isLimit, setGroupLimit, usedUp } from "./wechat-limit.ts";
+import { groupLimit, isLimit, ownLimit, setGroupLimit, usedUp } from "./wechat-limit.ts";
+import { looser, noteBack, noteOrigin, origins, type Origin, type Origins } from "../../origin.ts";
+import { FOLLOW, HERE, isHere, putRule, ruleNow, usualOf } from "./rule-now.ts";
+import { endPermit, permits } from "./permits.ts";
+import { letsIn, shutInbound } from "./inbound.ts";
 import { MANNERS, mannerOf, setManner, type Manner } from "./manner.ts";
 import { facesDir, facesOf, lookAtFaces, type Want } from "./faces.ts";
 import { choose } from "./notify.ts";
 import { ASK_COMMAND, Recommended, type Programs } from "../../recommended.ts";
-import { outcomes, type Outcome } from "../../plugins.ts";
-import { AI_NAME, choiceOf, choose as chooseAi, firstOf, programOf, sessionAi, type FoundAi } from "../../ai.ts";
+import { dropPlugin, knownPlugins, outcomes, type Known, type Outcome } from "../../plugins.ts";
+import { AI_NAME, choiceOf, choose as chooseAi, firstOf, programOf, SERVED, sessionAi, type FoundAi } from "../../ai.ts";
 import { spent } from "../../ai-use.ts";
 import { smallOf } from "../../confined.ts";
 import { LEVELS, levelOf, setLevel } from "../../triage.ts";
@@ -139,11 +147,11 @@ class Refused extends Error { constructor(public code: Code, message: string = c
 const WECHAT_NEWS = "wechat-news";
 /** Opens something on this Mac and changes nothing about on-call. */
 const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
-const ACTING = ["mv-host", "mv-thing", "mv-now", "mv-no", "pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "unhold", "off", "admit", "leave", "review", "direct", "limit", "level", "ch-voice", "ch-wish", "ch-usual", "ch-learn", "reopen", "agree", "agree-once", "refuse", "later", "reply",
-  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "fu-move", "fu-skip", "fu-cancel", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow",
+const ACTING = ["mv-host", "mv-thing", "mv-now", "mv-no", "pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "unhold", "off", "admit", "leave", "review", "direct", "limit", "level", "ch-voice", "ch-wish", "ch-back", "ch-keep", "ch-plain", "pm-end", "pl-drop", "unexcept", "ch-usual", "ch-learn", "reopen", "agree", "agree-once", "refuse", "later", "reply",
+  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-calm", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "fu-move", "fu-skip", "fu-cancel", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow", "dt-new",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
   "fd-cover", "fd-uncover", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-hide", "pp-heard", "pp-skip", "all-learn", "all-stop", "all-forget", "all-again", "all-more", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "bk-back", "bk-save", "bk-open", "pa-on", "pa-off", "wx-seen", "up-seen", "tr-open", "tr-one", "tr-next", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "wt-need", "tk-say", "tk-pick", "tk-yes", "tk-no", "tk-undo", "tk-again", "tk-work", "bg-show", "bg-again"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-hide", "pp-heard", "pp-skip", "all-learn", "all-stop", "all-forget", "all-again", "all-more", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "bk-back", "bk-save", "bk-open", "pa-on", "pa-off", "wx-seen", "up-seen", "tr-open", "tr-one", "tr-next", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "wt-need", "tk-say", "tk-pick", "tk-yes", "tk-no", "tk-undo", "tk-again", "tk-work", "bg-show", "bg-again", "mw-look", "me-look", "me-start", "me-update", "me-open", "me-sync", "me-hub", "me-new", "me-connect", "me-stop", "me-calm"] as const;
 type Standing = { app: string; state: string; how?: string };
 type Standings = Standing[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
@@ -164,6 +172,14 @@ export interface Toolbox {
   changed: () => void;
   /** Reads the list before the page is opened. */
   warm?(): Promise<void>;
+}
+/** The notes of memory-use on the page of memory: oncall-notes.ts. */
+export interface NotesPage {
+  view(): object | undefined;
+  act(verb: string, words: string, l: Locale): Promise<Awaited<ReturnType<Accounts["act"]>>>;
+  changed: () => void;
+  /** Says once that they are only on this computer. */
+  remind(): Promise<void>;
 }
 /** The copies on this Mac: oncall-backup.ts. Handed in like the accounts. */
 export interface Backups { view(l: Locale): { list: { id: string; at: string }[] }; back(id: string): void; forget(): void;
@@ -291,6 +307,7 @@ export interface Deps {
   apps?: (told: (s: Standing) => void) => Promise<Standings>;
   daily?: DailyPage;
   memory?: MemoryPage;
+  notes?: NotesPage;
   backup?: Backups;
   /** Not where something is only tried out. */
   tools?: Toolbox;
@@ -298,8 +315,14 @@ export interface Deps {
   ask?: () => Promise<Programs>;
   /** What is recommended with Shikigami: src/recommended.ts. */
   extras?: Pick<Recommended, "look" | "view" | "install" | "no">;
+  /** Which programs it works with are here: oncall-works.ts. */
+  works?: Pick<Works, "look" | "view">;
   /** What became of plugin runs: src/plugins.ts. */
   outcomes?: (ids: string[]) => Outcome[];
+  /** The plugins the user added, and taking one off the list. */
+  plugins?: { list(): Known[] | undefined; drop(name: string): boolean };
+  /** Whether Claude takes in messages without a yes, and the way back. */
+  inbound?: { on(): boolean; off(): boolean };
 }
 
 const text = (x: unknown, max = 200): string => (typeof x === "string" && x.length <= max ? x : "");
@@ -486,6 +509,12 @@ export class AppSession {
         }
         case "free": return { id, ok: await this.calendars(m.ids, m.keep === true) };
         case "agenda": return { id, ok: await this.agenda(m) };
+        case "draft": {
+          if (!this.withPeople) throw new Refused("unknown");
+          const here = Date.parse(text(m.at));
+          return { id, ok: draft(text(m.text), this.deps.now(), Number.isNaN(here) ? undefined : here) };
+        }
+        case "taken": return { id, ok: { titles: await this.taken(Date.parse(text(m.at))) } };
         case "memory": {
           const memory = this.deps.memory;
           if (!memory || !this.withPeople) throw new Refused("unknown");
@@ -698,13 +727,13 @@ export class AppSession {
         this.done();
       });
     }
-    const g: Giving = { kind, app: d.app, chat, id: w.id, to, from: had, state: "opening", at: this.deps.now() };
+    const g: Giving = { kind, app: d.app, chat, id: w.id, to, from: had, state: "opening", at: this.deps.now(), ...(kind === "host" && d === this.desk && !person && !member?.party ? { group: name } : {}) };
     // Somebody from private life, whose chat a session of work would read.
     const who = person ? this.whoIn(d, chat) : undefined;
     if (had === "" && to !== "new" && w.person === "" && who !== undefined && circleOf(this.desk, who) === "life") return this.wonder(name, "life", async () => { await this.allowed(); await this.give(verb, { ...w, person: "ok" }, to); });
     // It is at work, maybe on an answer there: that one goes out first.
     if (had !== "" && w.person !== "now" && this.live.find((l) => l.id === had)?.busy) { noteGiving(this.desk, { ...g, state: "after" }); this.done(); return { from, later: true }; }
-    const move = async (x: Giving) => (x.kind === "thing" ? matter(x.app, x.id, x.to) : host(x.app, x.chat, x.to));
+    const move = async (x: Giving) => (x.kind === "thing" ? matter(x.app, x.id, x.to) : host(x.app, x.chat, x.to, undefined, x.group));
     if (to !== "new") { try { await move(g); } catch (e) { throw failed(e); } endGiving(this.desk, g); this.done(); return { from }; }
     if (givingOf(this.desk, g)?.state === "opening" && this.deps.now() - givingOf(this.desk, g)!.at < 2 * 60_000) throw new Refused("failed", "It is opening already");
     noteGiving(this.desk, g);
@@ -790,8 +819,10 @@ export class AppSession {
     if (to !== "" && !isLimit(to)) throw new Refused("unknown");
     const d = this.on(app, chat), member = this.member(d, chat), n = to === "" ? null : Number(to);
     if ((!member && !this.target(d, chat)) || !this.hourly(d, chat, !!member)) throw new Refused("gone");
+    const was = member && d === this.desk ? d.party!.hourly?.(chat)?.limit ?? null : ownLimit(d, chat);
     if (member && d === this.desk) d.party!.allow?.(chat, n);
     else setGroupLimit(d, chat, n);
+    noteOrigin({ rule: "limit", chat, was, now: n, by: "user" }, process.env, this.deps.now());
     this.done();
   }
   /** What the user can choose from for a chat. A session that follows one has its own number, and hears all of it if they want. */
@@ -811,8 +842,57 @@ export class AppSession {
     if ((!member && !this.target(d, chat)) || (!voice && member)) throw new Refused("gone");
     // One that is too long is refused, never taken for an empty one.
     if (typeof to !== "string" || (voice ? !fitsVoice(to) : to.length > WISH_MAX)) throw new Refused("unknown");
-    if (voice) setChatVoice(chat, to, process.env, this.deps.now()); else setWish(d, chat, to);
+    if (voice) setChatVoice(chat, to, process.env, this.deps.now());
+    else {
+      const was = d.get<string | null>("note:" + chat) ?? "";
+      setWish(d, chat, to);
+      noteOrigin({ rule: "wish", chat, was, now: to.trim(), by: "user" }, process.env, this.deps.now());
+    }
     this.done();
+  }
+  /** What a session set in a chat: taken back, or kept as the user's own. Only while it still holds. */
+  private settleRule(app: Desk["app"], chat: string, rule: string, keep: boolean): undefined {
+    const d = this.on(app, chat), now = isHere(rule) ? ruleNow(d, rule, chat) : undefined, o = now === undefined || !isHere(rule) ? undefined : origins()(rule, chat, now);
+    if (!isHere(rule) || o?.by !== "session") throw new Refused("gone");
+    if (keep) noteOrigin({ rule, chat, was: o.now, now: o.now, by: "user" }, process.env, this.deps.now());
+    else { putRule(d, rule, chat, o.was); noteBack(rule, chat, true); }
+    this.done();
+  }
+  /** What a session follows a group by goes back to the usual, by the user. */
+  private usualRule(app: Desk["app"], chat: string, rule: string): undefined {
+    const d = this.on(app, chat), follow = FOLLOW.find((r) => r === rule), was = follow && ruleNow(d, follow, chat);
+    if (!follow || was === undefined || was === usualOf(follow)) throw new Refused("gone");
+    putRule(d, follow, chat, usualOf(follow));
+    noteOrigin({ rule: follow, chat, was, now: usualOf(follow), by: "user" }, process.env, this.deps.now());
+    this.done();
+  }
+  /** How a session follows a group. The wish is only shown there: the session got it with the group. */
+  private followed(chat: string): object | undefined {
+    const r = this.desk.party?.followed?.(chat, this.lang(), this.stateIn(this.desk));
+    return r && { ...r, wish: this.desk.get<string | null>("note:" + chat) ?? "" };
+  }
+  /** What is allowed until it is taken back. Who and what stays on this Mac. */
+  private allowances(): object[] {
+    return permits(this.desk, this.deps.now(), () => this.deps.inbound?.on() ?? false).map(({ owners, at, until, last, ...p }) => ({ ...p, who: owners.map((o) => this.sessionName(o)).join(", "), ...(at ? { at: iso(at) } : {}), ...(until ? { until: iso(until) } : {}), ...(last ? { last: iso(last) } : {}) }));
+  }
+  /** Who set what is not the default in this chat. by "": nobody noted it, as before there were notes. */
+  private setBy(d: Desk, chat: string, of: Origins): object {
+    const shown = (o: Origin | undefined) => (o ? { by: o.by, ...(o.who ? { who: this.sessionName(o.who) } : {}), at: iso(o.at) } : { by: "" });
+    const state = this.stateIn(d), all = HERE.flatMap((rule) => {
+      const now = ruleNow(d, rule, chat, process.env, state), o = now === undefined ? undefined : of(rule, chat, now);
+      return now === undefined || (now === usualOf(rule) && o?.by !== "session") ? [] : [[rule, shown(o)] as const];
+    });
+    return { origins: Object.fromEntries(all) };
+  }
+  /** What sessions let out more of, until the user keeps it or takes it back. */
+  private loosened(): object[] {
+    return looser().flatMap((x) => {
+      // Only the commands for a group in Lark can do that: in the other apps the user alone sets these.
+      const d = this.desk;
+      if (!isHere(x.rule) || ruleNow(d, x.rule, x.chat) !== x.now) return [];
+      const say = (v: unknown) => (typeof v === "boolean" ? (v ? "on" : "off") : v === null ? "" : String(v));
+      return [{ chat: x.chat, app: d.app, name: this.shown({ name: this.nameOf(d, x.chat) }).name, rule: x.rule, who: x.who ? this.sessionName(x.who) : "", from: say(x.looser.from), to: say(x.looser.to), at: iso(x.at) }];
+    });
   }
   /** Its own, never shared: what others wrote is shown only where the user pressed for it. */
   private learner?: ChatLearner;
@@ -887,8 +967,13 @@ export class AppSession {
     if (verb === "ml-work" || verb === "ml-open" || verb === "ml-gmail") return this.allowed().then(() => this.goThrough(verb, text(a.id, 2_000)));
     if (verb === "td-open") return this.allowed().then(() => this.todo(verb, wish.id, ""));
     if (verb.startsWith("tk-")) return this.allowed().then(() => this.talk(verb, wish.id, text(a.text, MAX_SAID).trim()));
+    if (verb === "mw-look") return this.allowed().then(() => { void this.deps.works?.look().then(() => this.changed()); return undefined; });
     // The switches do not wait for a tool that is looked at.
     if (verb.startsWith("tl-")) return this.allowed().then(() => this.tool(verb, wish.id, text(a.text, 100)));
+    if (verb.startsWith("me-")) return this.allowed().then(async () => {
+      if (!this.deps.notes || !this.withPeople) throw new Refused("unknown");
+      return this.settle(await this.deps.notes.act(verb, text(a.text, 300), this.lang()));
+    });
     return this.inTurn(async () => {
       await this.allowed();
       if (verb === "reopen") return this.open(wish);
@@ -973,6 +1058,25 @@ export class AppSession {
       if (verb === "limit") return this.allow(wish.app, wish.id, text(a.text, 8));
       if (verb === "ch-usual") return this.openUsual();
       if (verb === "ch-learn") return this.learnVoice(wish.app, wish.id, typeof a.text === "string" ? a.text.slice(0, 400) : "");
+      if (verb === "ch-back" || verb === "ch-keep") return this.settleRule(wish.app, wish.id, text(a.text, 8), verb === "ch-keep");
+      if (verb === "ch-plain") return this.usualRule(wish.app, wish.id, text(a.text, 8));
+      if (verb === "pm-end" || verb === "pl-drop") {
+        if (!this.withPeople) throw new Refused("unknown");
+        if (verb === "pm-end") {
+          const way = this.deps.inbound;
+          if (!endPermit(this.desk, wish.tag, text(a.id, 200), this.deps.now(), () => way?.on() ?? false, () => way?.off() ?? false)) throw new Refused(wish.tag === "inbound" && way?.on() ? "failed" : "gone");
+          this.done();
+          return undefined;
+        }
+        const name = text(a.id, 200), known = this.deps.plugins?.list()?.some((p) => p.name === name);
+        if (!known) throw new Refused("gone");
+        return this.wonder(name, "", async () => { await this.allowed(); if (!this.deps.plugins!.drop(name)) throw new Refused("gone"); this.done(); });
+      }
+      if (verb === "unexcept") {
+        const out = this.desk.trust().except?.[wish.id];
+        if (!out || !this.desk.trust().all) throw new Refused("gone");
+        return this.wonder(out.name, "", async () => { await this.allowed(); if (!this.desk.include(wish.id)) throw new Refused("gone"); this.done(); });
+      }
       if (verb === "ch-voice" || verb === "ch-wish") return this.speak(wish.app, wish.id, a.text, verb === "ch-voice");
       if (verb === "pp-rewrite") return this.rewrite(wish.id);
       if (verb === "pp-hand") return this.hand(wish.id, wish.person);
@@ -1071,6 +1175,7 @@ export class AppSession {
     this.changed();
     return undefined;
   }
+  private aiInUse(): { on: string; served: boolean } { const on = (choiceOf(process.env) ?? firstOf(this.ais ?? []))?.id; return { on: on ?? "", served: !!on && SERVED[on] !== undefined }; }
   /** Which AI there is, and which one gets the next text. */
   private ai() {
     if (!this.ais) return undefined;
@@ -1104,10 +1209,23 @@ export class AppSession {
   }
   /** Somebody else's session asked the user. What they pick or write goes to that person from their own account. */
   private async decideFor(verb: Verb, id: string, said: string): Promise<undefined> {
+    if (isSides(id)) return this.pickSide(id, verb === "de-pick" ? said : "");
     if (verb === "de-drop") { if (!dropAsking(this.desk, id, this.deps.now())) throw new Refused("gone"); this.done(); return undefined; }
     const at = LETTERS.indexOf(said);
     if (said === "" || (verb === "de-pick" && (said.length !== 1 || at < 0))) throw new Refused("unknown");
     if (!(await answerAsking(this.desk, id, verb === "de-pick" ? { pick: at } : { said }, this.deps.now()))) throw new Refused("gone", "Already answered");
+    this.done();
+    return undefined;
+  }
+  /** Groups that on-call and a session both answer in (sides.ts). */
+  private sides(): (Both & { desk: Desk })[] {
+    return this.desks.filter((d) => d.plan()).flatMap((desk) => bothIn(desk, (owner) => this.live.some((l) => l.keys.includes(owner.toLowerCase())), this.deps.now(), this.stateIn(desk)).map((x) => ({ ...x, desk })));
+  }
+  private async pickSide(id: string, letter: string): Promise<undefined> {
+    const got = letter.length === 1 ? pickOf(id, LETTERS.indexOf(letter)) : undefined, x = got && this.sides().find((x) => x.app === got.app && x.chat === got.chat);
+    if (!got || !x) throw new Refused("gone");
+    if (got.pick === "session") await this.give("mv-host", { do: "mv-host", id: x.chat, app: x.app, tag: "", rule: "", person: "" }, this.addressIn(x.owner));
+    await settle(this.desk, x.desk, x, got.pick, (owner, text) => this.deps.run("ocs", "dm", "--json", "--as", "shikigami", "--", owner, text), this.locale ?? localeOf(this.desk.get("locale")), this.deps.now());
     this.done();
     return undefined;
   }
@@ -1139,7 +1257,7 @@ export class AppSession {
       return undefined;
     }
     const to = n.opened(id);
-    if (to.block !== undefined) { await jump({ kind: "pane", block: to.block }, async () => null, this.deps.run); return {}; }
+    if (to.block !== undefined) { await this.toRex({ kind: "pane", block: to.block }); return {}; }
     const other = to.chat ?? to.session;
     if (other === undefined) return { page: to.page ?? "home", ...(to.ask ? { ask: to.ask } : {}) };
     try { await this.open({ do: to.chat ? "chat" : "session", id: other, app: to.app ?? "lark", tag: "", rule: "", person: "" }); return {}; }
@@ -1176,6 +1294,13 @@ export class AppSession {
     const ids = list(m.ids), { chosen, people } = this.beside(undefined), all = ids.includes("*");
     const got = await agenda(this.desk, { from, days, with: all ? people : this.beside(ids).people, chosen: chosen || !all, dates: this.deps.dates, followed: (d, rows) => this.followRows(d, rows), desks: this.desks.filter(this.shows), now }) as { people: object[] };
     return { ...got, people: got.people.slice(0, BESIDE), circle: people.slice(0, BESIDE).map((p) => ({ id: p.id, name: p.name })) };
+  }
+  /** What the user has in the hour from then on, by title. Without a calendar that can be read: what was agreed in chats. */
+  private async taken(at: number): Promise<string[]> {
+    if (!this.withPeople || Number.isNaN(at)) throw new Refused("unknown");
+    const to = at + 3_600_000, plans = (this.deps.dates?.within?.(at, to).plans ?? []).filter((p) => p.at !== undefined).map((p) => p.title);
+    const busy = this.desk.plan() ? await larkCalendar(this.desk, "en").busy(at, to).then((all) => all.map((x) => x.title), () => []) : [];
+    return [...new Set([...plans, ...busy])];
   }
   /** Those people, or else whom the user chose to see beside their own day, or whom they talk to most at work. */
   private beside(ids: string[] | undefined): { chosen: boolean; people: { id: string; name: string; key: string }[] } {
@@ -1422,7 +1547,11 @@ export class AppSession {
       case "resume": return each({ do: "resume" }, paused);
       case "trial": return each({ do: "trial" }, (d) => !d.trial());
       // An app still on its first trial goes live only when nothing else is meant.
-      case "live": { const proven = all.some((d) => d.trial() && !d.untried()); return each({ do: "live" }, (d) => d.trial() && !(proven && d.untried())); }
+      case "live": {
+        const proven = all.some((d) => d.trial() && !d.untried()), ends = (d: Desk) => d.trial() && !(proven && d.untried());
+        const detail = listed(this.sides().filter((x) => ends(x.desk)), (o) => this.sessionName(this.addressIn(o)), this.locale ?? localeOf(lark.get("locale")));
+        return { ...each({ do: "live" }, ends), ...(detail ? { detail } : {}) };
+      }
       case "all": case "unall": return { parts: [{ desk: this.on(w.app, w.id && w.id + "~"), act: { do: w.do } }] }; // id: of two accounts the one that is not the first
       case "trustall": return { parts: [{ desk: lark, act: { do: "trust", id: EVERYBODY, name: "" } }] };
       case "distrustall": return { parts: [{ desk: lark, act: { do: "distrust", id: EVERYBODY, name: "" } }] };
@@ -1495,12 +1624,18 @@ export class AppSession {
 
   /** It runs, in whatever terminal, or has a tab in Rex. */
   private canOpen(owner: string, tabs: Tabs): boolean { return this.live.some((l) => l.keys.includes(owner.toLowerCase())) || (this.deps.hasRex() && tabs[owner]?.block !== undefined); }
+  /** Goes to a tab of Rex, and brings Rex to the front once it shows the tab: it may be behind other windows (#656). */
+  private async toRex(to: Parameters<typeof jump>[0], make: Parameters<typeof jump>[1] = async () => null, again?: Parameters<typeof jump>[3]) {
+    const got = await jump(to, make, this.deps.run, again);
+    if (got === "ok") await this.deps.run("open", "-a", "Rex");
+    return got;
+  }
   /** Shows a chat or a session. A new or closed session is only opened for a program that may act. */
   private async open(w: Wish): Promise<Asked | { app: string; tty: string } | undefined> {
     const owner = (o: string) => this.live.find((s) => s.keys.includes(o.toLowerCase()) || s.id === o);
     const tabs = this.deps.tabs(), again = (o: string, n: string) => this.desk.reopen.open(o, n);
     const show = async (to: Parameters<typeof jump>[0], make: Parameters<typeof jump>[1] = async () => null) => {
-      const got = await jump(to, make, this.deps.run, again);
+      const got = await this.toRex(to, make, again);
       if (got !== "ok") throw new Refused(got === "blocked" ? "blocked" : "gone");
       return undefined;
     };
@@ -1754,6 +1889,7 @@ export class AppSession {
     const out = new Map<string, object>(), marks = shownMarks(), voices = chatVoices(), learning = learningHere(this.desk, this.learner ??= new ChatLearner(this.desk)), ends = endings(d, this.deps.now());
     // Why, and what a message was about, stays on this Mac: a phone gets no more than the outcome.
     const ended = (e: Ending | undefined) => (!e ? {} : { ending: this.withPeople ? { ...e, at: iso(e.at) } : { is: e.is, at: iso(e.at) } });
+    const setBy = origins();
     const markOf = (chat: string, person: boolean) => marks?.chats[chat] ?? (person ? marks?.people[this.whoIn(d, chat) ?? ""] : undefined);
     const put = (chat: string, name: string, scope: string, state: string, more: object = {}) => {
       if (out.has(chat)) return;
@@ -1761,7 +1897,7 @@ export class AppSession {
       const most = this.hourly(d, chat, followed, followed || r?.why === "limit"), why = state === "stuck" ? { reason: r?.why ?? (r?.status === "unread" ? "unread" : "run") } : {};
       const levels = this.levels(scope === "person" ? "person" : "group", followed), manner = mannerOf(d, chat);
       const end = state === "covered" || state === "stuck" ? ends.get(chat) : undefined;
-      out.set(chat, { id: chat, name: this.names.get(chat) || name || (d === this.desk ? chat : unnamed(d.app, scope !== "person", this.lang())), app: d.app, ...(d.label ? { account: d.label } : {}), scope: scope === "person" ? "person" : "group", state, ...why, ...(this.withPeople && scope === "person" ? { who: this.whoIn(d, chat) } : {}), trusted: d.trustOf(chat).on, ...(own === undefined ? {} : { mark: own ? "on" : "off" }), ...(marks && isMarked({ chat, person: scope === "person" ? this.whoIn(d, chat) : undefined }) ? { marked: true } : {}), ...voiced(voices[chat], this.withPeople), ...(learning(chat) ? { learn: learning(chat) } : {}), ...(followed ? {} : { wish: d.get<string | null>("note:" + chat) ?? "" }), level: levels.includes(manner) ? manner : "normal", levels, review: manner === "careful", ...(most ? { limit: { most: most.most ?? 0, ...(most.until === undefined ? {} : { until: clockMinute(most.until) }), ...(followed && d === this.desk ? { free: true } : {}) } } : {}), last: iso(r?.at), session: this.chatSession(d, chat), ...ended(end), ...this.hosted(d, chat, scope !== "person", end), ...more });
+      out.set(chat, { id: chat, name: this.names.get(chat) || name || (d === this.desk ? chat : unnamed(d.app, scope !== "person", this.lang())), app: d.app, ...(d.label ? { account: d.label } : {}), scope: scope === "person" ? "person" : "group", state, ...why, ...(this.withPeople && scope === "person" ? { who: this.whoIn(d, chat) } : {}), trusted: d.trustOf(chat).on, ...(own === undefined ? {} : { mark: own ? "on" : "off" }), ...(marks && isMarked({ chat, person: scope === "person" ? this.whoIn(d, chat) : undefined }) ? { marked: true } : {}), ...voiced(voices[chat], this.withPeople), ...(learning(chat) ? { learn: learning(chat) } : {}), ...(followed ? (this.withPeople && d === this.desk ? { follow: this.followed(chat) } : {}) : { wish: d.get<string | null>("note:" + chat) ?? "" }), ...this.setBy(d, chat, setBy), level: levels.includes(manner) ? manner : "normal", levels, review: manner === "careful", ...(most ? { limit: { most: most.most ?? 0, ...(most.until === undefined ? {} : { until: clockMinute(most.until) }), ...(followed && d === this.desk ? { free: true } : {}) } } : {}), last: iso(r?.at), session: this.chatSession(d, chat), ...ended(end), ...this.hosted(d, chat, scope !== "person", end), ...more });
     };
     for (const x of v.separate) {
       // One that a session wrote in and waits for, or was handed, is just as taken: on-call stays out of it.
@@ -1822,7 +1958,7 @@ export class AppSession {
     const now = this.deps.now(), [entry, part] = id.split(":");
     if (verb === "tk-work") return this.work(entry!, Number(/^\d$/.exec(part ?? "")?.[0] ?? -1));
     const ok = verb === "tk-say" ? sayTo(this.desk, id, said, this.withPeople ? "mac" : "phone", now)
-      : /^\d$/.test(part ?? "") && press(this.desk, entry!, { do: verb.slice(3) as Press["do"], part: Number(part), ...(verb === "tk-pick" ? { n: Number(said) } : {}) }, now);
+      : /^\d$/.test(part ?? "") && press(this.desk, entry!, { do: verb.slice(3) as Press["do"], part: Number(part), ...(verb === "tk-pick" ? { n: Number(said) } : verb === "tk-yes" && said ? { words: said } : {}) }, now);
     if (!ok) throw new Refused("gone");
     this.talked();
     return undefined;
@@ -2001,21 +2137,23 @@ export class AppSession {
       // While one app sends for real, this must not claim that nothing goes out.
       trial: busy.length > 0 ? busy.every((d) => d.trial()) : (lark.plan() ? lark : this.desks[0] ?? lark).trial(),
       apps: this.apps(), ...(this.withPeople && this.first() ? { first: this.first(), ...(this.first() === "done" ? { try: tryView(this.desk, this.deps.now()) } : {}) } : {}),
+      loosened: this.loosened(),
       asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), ...(this.withPeople && yesAtOnce(a) ? { once: true } : {}), ...(this.withPeople && a.final ? { final: a.final } : {}), canOpen: this.canOpen(a.owner, tabs),
         ...(a.message_for ? { to: this.shown({ name: a.message_for.title ?? this.nameOf(lark, a.message_for.chat) }).name, ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.request(a, this.message(a)) } : { text: a.calm ? a.text : this.request(a, a.reply ? firstLine(a.text) : a.text) }) })),
       ...(this.withPeople && this.deps.outcomes ? { runs: this.deps.outcomes(agreedRuns(lark, this.deps.now())) } : {}),
       chats: this.desks.filter(this.shows).flatMap((d) => this.chats(d, tabs)), crew: this.crew(), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), readings: readings(this.desk, this.deps.now()).map((r) => ({ ...r, ...(r.next ? { next: iso(r.next) } : {}), ...(r.last ? { last: iso(r.last) } : {}) })), doubts: doubts(this.desk, this.deps.now()), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), ...(this.withPeople && this.deps.todos ? { todos: this.deps.todos.view() } : {}), ...(this.withPeople && this.deps.memory ? { memory: {} } : {}), douyin: this.deps.accounts?.view(), ...(this.withPeople && this.deps.wecom ? { wecom: this.deps.wecom.view() } : {}), ...(this.withPeople && this.deps.front ? { front: this.fronted() } : {}),
       follow: this.follows(),
       delegates: this.deciders().flatMap((d) => settings(d).map((x) => ({ ...this.decides(d, x), grave: x.grave === true }))),
-      ...this.leave(), ...(this.withPeople ? { handover: handoverView(this.desk, this.deps.now()) } : {}), decide: s.asking.map((x) => ({ ...x, at: iso(x.at) })), waiting: this.waiting(k?.tags.people ?? []),
+      ...this.leave(), ...(this.withPeople ? { handover: handoverView(this.desk, this.deps.now()) } : {}), decide: [...s.asking, ...this.sides().map((x) => question(x, this.sessionName(this.addressIn(x.owner)), this.locale ?? localeOf(this.desk.get("locale"))))].map((x) => ({ ...x, at: iso(x.at) })), waiting: this.waiting(k?.tags.people ?? []),
       suggested: this.deciders().flatMap((d) => wishes(d, this.deps.now()).map((x) => ({ ...this.decides(d, x), from: this.sessionName(x.by) }))),
       ...(this.withPeople && this.notices ? { notify: this.notices.view() } : {}),
       ...(this.withPeople ? { pulse: this.pulse() } : {}),
       ...(this.withPeople ? { blocked: this.blocked.map((b) => ({ id: b.id, name: b.title, text: b.text, at: iso(b.at) })), awaits: unasked(this.desk, this.awaits).map((a) => ({ id: a.id, name: a.title, text: a.text, at: iso(a.at) })), board: this.board() } : {}),
       ...(this.withPeople && this.ai() ? { ai: this.ai() } : {}), ...(this.withPeople && this.deps.backup ? { backup: this.deps.backup.view(this.locale ?? localeOf(lark.get("locale"))) } : {}), ...(this.withPeople ? { voice: this.voice() } : {}), ...(this.withPeople && this.deps.tools ? { tools: this.deps.tools.view(this.locale ?? localeOf(lark.get("locale"))) } : {}), ...(this.withPeople && this.deps.extras ? { extras: this.deps.extras.view(this.lang()) } : {}),
-      ...(marks ? { marks: { on: marks.on } } : {}), usual: this.usual(), ...(this.withPeople ? { update: updateView(version, this.locale ?? localeOf(lark.get("locale"))) } : {}),
+      ...(this.deps.works ? { made: this.deps.works.view(this.aiInUse()) } : {}), ...(marks ? { marks: { on: marks.on } } : {}), usual: this.usual(), ...(this.withPeople ? { update: updateView(version, this.locale ?? localeOf(lark.get("locale"))) } : {}),
+      ...(this.withPeople && this.deps.notes?.view() ? { notes: this.deps.notes.view() } : {}),
       duty: this.duty(),
-      free: { on: s.free !== null, done: s.free?.count ?? 0 }, trustAll: s.trustAll, trusts: this.desks.filter(this.shows).flatMap((d) => Object.entries(d.trusted()).map(([id, x]) => ({ id, name: x.name, app: d.app, group: this.member(d, id) !== undefined || this.target(d, id)?.scope === "group" }))),
+      free: { on: s.free !== null, done: s.free?.count ?? 0 }, trustAll: s.trustAll, except: s.trustAll ? s.except.map((x) => ({ ...x, app: "lark" })) : [], ...(this.withPeople ? { allowed: this.allowances(), ...(this.deps.plugins ? { plugins: this.deps.plugins.list() } : {}) } : {}), trusts: this.desks.filter(this.shows).flatMap((d) => Object.entries(d.trusted()).map(([id, x]) => ({ id, name: x.name, app: d.app, group: this.member(d, id) !== undefined || this.target(d, id)?.scope === "group" }))),
       learning: { ...(k?.why ? { why: k.why } : {}), ...(k?.on && k.nothing ? { nothing: true } : {}), waits: this.studyWaits(), known: k?.noted ?? 0, on: k?.on ?? false, last: iso(k?.at), ...(k?.on && k.trouble ? { trouble: k.trouble } : friendTrouble(this.desk) ? { trouble: friendTrouble(this.desk) } : {}), ...(k?.on && k.left > 0 ? { done: k.total - k.left + 1, total: k.total } : {}) },
     };
   }
@@ -2086,7 +2224,7 @@ export async function askApart(ms = 45_000): Promise<Programs> {
 }
 
 /** `shikigami oncall app` */
-export async function app(make: (at: (step: string) => void) => Desk, accounts?: Accounts, round?: MailRound, dates?: DatesPage, daily?: (desk: Desk) => DailyPage, apps?: (desk: Desk, told: (s: Standing) => void) => Promise<Standings>, tools?: (desk: Desk) => Toolbox, join?: (desk: Desk) => Record<string, Joining>, wecom?: Accounts, help?: (desk: Desk) => Helping, front?: Accounts, todos?: TodosPage, memory?: (desk: Desk) => MemoryPage, backup?: (desk: Desk) => Backups, skip: readonly string[] = []): Promise<void> {
+export async function app(make: (at: (step: string) => void) => Desk, accounts?: Accounts, round?: MailRound, dates?: DatesPage, daily?: (desk: Desk) => DailyPage, apps?: (desk: Desk, told: (s: Standing) => void) => Promise<Standings>, tools?: (desk: Desk) => Toolbox, join?: (desk: Desk) => Record<string, Joining>, wecom?: Accounts, help?: (desk: Desk) => Helping, front?: Accounts, todos?: TodosPage, memory?: (desk: Desk) => MemoryPage, backup?: (desk: Desk) => Backups, skip: readonly string[] = [], notes?: (desk: Desk) => NotesPage): Promise<void> {
   // Said before each thing that is opened, and written at once: whoever waits for an answer knows then where this stands still.
   const at = (step: string) => { writeSync(1, JSON.stringify({ event: "step", step }) + "\n"); };
   const parent = process.ppid, trying = testHome();
@@ -2102,8 +2240,8 @@ export async function app(make: (at: (step: string) => void) => Desk, accounts?:
   at("data");
   const desk = make(at);
   at("ready");
-  const box = trying ? undefined : tools?.(desk), s = new AppSession(desk, {
-    ...(box ? { tools: box } : {}), ...(extras ? { extras } : {}), outcomes, ...(join && !trying ? { join: join(desk) } : {}), ...(help && !trying ? { help: help(desk) } : {}),
+  const box = trying ? undefined : tools?.(desk), kept = trying ? undefined : notes?.(desk), s = new AppSession(desk, {
+    ...(box ? { tools: box } : {}), ...(kept ? { notes: kept } : {}), ...(extras ? { extras } : {}), ...(trying ? {} : { works: new Works() }), outcomes, plugins: { list: () => knownPlugins(), drop: (name) => dropPlugin(name) }, inbound: { on: () => letsIn(), off: () => shutInbound() }, ...(join && !trying ? { join: join(desk) } : {}), ...(help && !trying ? { help: help(desk) } : {}),
     now: Date.now, mayAct, run: sys.run, running: () => receiverRunning(), touched: () => { if (!trying) touchBar(); }, ...(trying ? { prepare: async () => desk.prepare() } : {}), tabs: () => readTabs(process.env),
     hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts, wecom, front, round, dates, todos, daily: daily?.(desk), memory: memory?.(desk), backup: backup?.(desk), ...(apps ? { apps: (told: (s: Standing) => void) => apps(desk, told) } : {}),
     doing: (owner) => mine().history.doing(owner), names: () => mine().tabs(), blocked: () => mine().blocked(), awaits: () => mine().awaits(), ask: () => askApart(), skipped: skip,
@@ -2132,6 +2270,7 @@ export async function app(make: (at: (step: string) => void) => Desk, accounts?:
   };
   s.talked = tell;
   if (box) box.changed = push;
+  if (kept) kept.changed = push;
   if (extras) extras.changed = () => s.extrasChanged();
   const lines = createInterface({ input: process.stdin });
   lines.on("line", (line) => {
@@ -2164,6 +2303,7 @@ export async function app(make: (at: (step: string) => void) => Desk, accounts?:
   if (!trying) every(60_000, () => { keepCurrent(); keepCounted(); ensureKeeper(); });
   // The page of tools is read ahead once things are quiet: asking after every tool takes seconds, and minutes on a busy computer.
   if (box?.warm) void (async () => { do await Bun.sleep(20_000); while (loadavg()[0]! > cpus().length); await box.warm!(); })().catch(() => {});
+  if (kept) every(60 * 60_000, () => kept.remind());
   every(500, () => { if (greeted && (s.front || Date.now() - saidAt >= PUSH_MS)) tell(); });
   every(1_000, () => (greeted ? s.phones?.look() : undefined));
   every(1_000, () => (greeted ? s.notices?.look() : undefined));

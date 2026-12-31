@@ -24,6 +24,14 @@ func (m *Model) round() desk.Round {
 
 func (m *Model) hasRound() bool { return m.mailbox().Round != nil && !m.afar() }
 
+// joinMail connects a mailbox. Then it asks whether to go through it now.
+func (m *Model) joinMail() {
+	m.steps.Set(&stepped{app: desk.MailApp, then: m.press(desk.MailRound, "", "")})
+}
+
+// unjoined tells that no mailbox is connected, and that this can be changed here.
+func (m *Model) unjoined() bool { r := m.round(); return m.hasRound() && r.Joins && len(r.Boxes) == 0 }
+
 // goThrough is the one button for it: it starts, stops, or starts again.
 func (m *Model) goThrough() {
 	t := m.T.Round
@@ -74,25 +82,32 @@ func (m *Model) standing() string {
 func (m *Model) findings() {
 	t := m.T.Round
 	of := func() []desk.Finding { return m.round().Items }
-	ui.DynamicOn(func() string { return m.round().Trouble }, func(why string) {
+	ui.DynamicOn(func() string {
+		why := m.round().Trouble
+		if m.unjoined() && (why == "no_cli" || why == "no_account") {
+			return "" // the page has a button for it
+		}
+		return why
+	}, func(why string) {
 		if why == "" {
 			return
 		}
 		ask := t.Asks[why]
-		ui.Row().Style(s.Padding(12, 14), s.Gap(10), s.Radius(10), s.Background(amberTint), s.Align(s.Start), s.NoShrink(true)).Children(func() {
-			ui.Icon(icons.CircleAlert).Style(s.Width(16), s.Height(16), s.TextColor(amber), s.NoShrink(true), s.Margin(1, 0, 0, 0))
-			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(8)).Children(func() {
+		ui.Row().Style(s.Padding(10, 10, 10, 14), s.Gap(10), s.Radius(10), s.Background(amberTint), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			ui.Icon(icons.CircleAlert).Style(s.Width(16), s.Height(16), s.TextColor(amber), s.NoShrink(true))
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
 				ui.Text(func() string { return m.ai(t.Because(why)) }).Style(small, s.TextColor(s.Palette.Text))
 				if ask != "" {
-					ui.Row().Style(s.Gap(10)).Children(func() {
-						ui.Text(func() string { return m.ai(ask) }).Style(strong, s.Grow(1), s.MinWidth(0)).Selectable()
-						button(t.CopyAsk, icons.Copy, plain, func() { m.copy(ui.Untrack(func() string { return m.ai(ask) })) })
-					})
+					ui.Text(func() string { return m.ai(ask) }).Style(strong).Selectable()
 				}
 			})
+			if ask != "" {
+				button(t.CopyAsk, icons.Copy, plain, func() { m.copy(ui.Untrack(func() string { return m.ai(ask) })) })
+			}
 			if why == "service" {
 				button(m.T.Home, nil, plain, func() { m.Go(pageHome) })
 			}
+			iconButton(icons.X, m.T.Update.Close, m.press(desk.MailCalm, "", "")).Disabled(m.locked)
 		})
 	})
 	ui.Show(func() bool { return m.round().Running || (len(of()) > 0 && !m.round().Last.IsZero()) }, func() {
