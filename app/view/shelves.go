@@ -116,6 +116,9 @@ func (m *Model) knobs(t *words.Text) (out []knob) {
 		add(true, setGeneral, "language", t.Tongue(), append(tongues, t.Language)...)
 		add(true, setGeneral, "look", t.Appearance, t.Appearances[:]...)
 	}
+	if a := t.Assist.Aloud; m.Ear != nil && onPhone {
+		add(true, setGeneral, "aloud", a.Section, a.Voice, a.VoiceSub, a.How)
+	}
 	if u := t.Update; here && m.Updater != nil {
 		add(true, setGeneral, "update", u.Title, u.Check, t.AppVersion, t.Version)
 		add(true, setGeneral, "update auto", u.Auto, u.AutoSub)
@@ -269,8 +272,8 @@ func (m *Model) sought(query string) []knob {
 	return append(first, rest...)
 }
 
-// way is where a setting is: its group, and the page below it.
-func (m *Model) way(k knob) string {
+// wayTo is where a setting is: its group, and the page below it.
+func (m *Model) wayTo(k knob) string {
 	x := shelfOf(k.on)
 	if x.in == "" {
 		return x.name(m.T)
@@ -428,7 +431,7 @@ func (m *Model) settingsHome() {
 				plate(func() {
 					ui.For(found.Get, func(k knob) knob { return k }, func(k knob) {
 						between(func() bool { l := found.Get(); return len(l) == 0 || l[0] == k })
-						m.inRow(k.title, m.way(k), func() { m.enter(k.on); m.shine(k.id) })
+						m.inRow(k.title, m.wayTo(k), func() { m.enter(k.on); m.shine(k.id) })
 					})
 				})
 			})
@@ -463,6 +466,9 @@ func (m *Model) generalPage() {
 				})
 			})
 		})
+	}
+	if m.Ear != nil && onPhone {
+		m.item("aloud", m.aloudSection)
 	}
 	if m.Updater != nil && !m.afar() {
 		m.updateSection()

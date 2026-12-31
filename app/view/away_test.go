@@ -53,6 +53,33 @@ func TestAway(t *testing.T) {
 	}
 }
 
+// Without a leave the Overview has what others decided, with their words, and
+// what they said unasked can be changed after it began.
+func TestLately(t *testing.T) {
+	b := open(t, demo.Normal, pageHome)
+	w := b.m.T.Away
+	if b.tt.HasText(w.Lately) {
+		t.Fatal("shown with nothing in it")
+	}
+	done := desk.Settled{ID: "s1", Text: "把 2.4 发到生产", Who: "顾言", At: time.Now(), Answer: "yes", Said: "测完没问题就发", Begun: true, Change: true, Unasked: true, Undo: "发回 2.3", Met: "测试都过了", Done: time.Now(), Result: "登录故障解决了"}
+	b.d.Lately(done)
+	b.settle()
+	b.has(w.Lately, "登录故障解决了", w.DoneAt(done.Done.Format("15:04")), "把 2.4 发到生产", w.Undo+": 发回 2.3", w.Met+": 测试都过了")
+	if !b.tt.HasText(w.Unasked("顾言")) || !b.tt.HasText("测完没问题就发") || b.tt.HasText(w.Back) {
+		t.Error("their words are missing, or it speaks of a leave")
+	}
+	b.click(w.Change + " 把 2.4 发到生产")
+	if len(b.m.snap.Peek().Lately) != 0 {
+		t.Error("still there after it was changed")
+	}
+	b.d.Lately(done)
+	b.settle()
+	b.click(w.Seen)
+	if b.tt.HasText(w.Lately) {
+		t.Error("still there after it was seen")
+	}
+}
+
 func TestAwayMore(t *testing.T) {
 	b := open(t, demo.Normal, pageHome)
 	b.alter(func(x *desk.Snapshot) {

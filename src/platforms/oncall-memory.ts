@@ -133,7 +133,7 @@ export function memoryPage(desk: () => Desk, env: NodeJS.ProcessEnv = process.en
       // A session opens by its ID, and the ties have its address.
       const own = <T extends { kind: string; ref: string }>(x: T) => (x.kind === "session" ? { ...x, id: s.session(x.ref)?.id ?? "" } : { ...x, id: x.ref }), tied = (x: Near) => ({ ...time(own(x)), tie: time(x.tie) });
       return { centre: { ...time(own(got.centre)), from: got.centre.from ? iso(got.centre.from) : "" }, near: got.near.map(tied), far: got.far.map((x) => ({ ...time(own(x)), of: x.of.map(time) })), rest: got.rest.map(tied), more: got.more,
-        ...(kind === "" ? { dropped: Object.entries(kept((l) => l.choices().no) ?? {}).slice(-50).reverse().map(([k, name]) => ({ ref: k, name })) } : {}) };
+        dropped: Object.entries(kept((l) => l.choices().no) ?? {}).slice(-50).reverse().map(([k, name]) => ({ ref: k, name })) };
     },
     word(ref, name) {
       const was = at().everyLink().find((l) => (l.kind === "word" || l.kind === "project") && l.ref === ref)?.name, had = kept((l) => l.choices());

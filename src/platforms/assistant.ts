@@ -196,6 +196,8 @@ export class Assistant {
   /** What was done so far for the sentence that is under way, and the cards that are ready, in the order of what was asked. */
   private steps: Step[] = [];
   private write: () => void = () => {};
+  /** What is being answered was spoken, not typed or pressed. */
+  private aloud = false;
   private async step<T>(s: Pick<Step, "do" | "app" | "name">, work: () => Promise<T>, late?: (x: T) => boolean, more?: (x: T) => Partial<Step>): Promise<T> {
     // A second look for the same name in the same app is not a second step.
     let mine = this.steps.find((x) => x.do === s.do && x.app === s.app && x.name === s.name && x.ms !== undefined);
@@ -209,6 +211,7 @@ export class Assistant {
   async round(): Promise<void> {
     for (const e of entries(this.desk, this.now())) {
       if (e.state !== "asked" || !change(this.desk, e.id, "asked", this.now(), () => ({ state: "working" }))) continue;
+      this.aloud = false;
       const again = e.press?.do === "again", began = this.now();
       this.steps = !e.press && began - e.at >= QUEUED_MS ? [{ do: "queue", at: e.at, ms: began - e.at }] : [];
       this.answers.fresh();
@@ -231,6 +234,9 @@ export class Assistant {
     if (note && !later(note)) try { const got = this.answers.note(note); if (got) return got; } catch { return [{ kind: "failed", why: "failed" }]; }
     const before = entries(this.desk, this.now()).filter((x) => x.at < e.at && e.at - x.at < LATELY_MS), list = this.list(before);
     const known = plain(e.said);
+    // Whoever stands beside the user can say yes too, and so can a video. It counts on the screen only.
+    this.aloud = e.aloud === true;
+    if (known && "press" in known && known.press.do === "yes" && e.aloud) return [{ kind: before.some((x) => x.state === "done" && x.parts.some((p) => p.state === "open")) ? "tap" : "unclear" }];
     if (known && "press" in known) return this.above(before, known.press);
     let one: Part[] | undefined;
     // "Remind me" with a time and one thing is plain enough.
@@ -261,6 +267,8 @@ export class Assistant {
   /** Said instead of pressed: the button of the last card that has one. What came of it stands below the new sentence. */
   private async above(before: Entry[], x: Omit<Press, "part">): Promise<Part[]> {
     const fits = (p: Part) => pressable(p, { ...x, part: 0 }), on = before.findLast((e) => e.state === "done" && (x.do === "undo" ? e.parts.some(fits) : e.parts.some((p) => p.state === "open" && (p.kind !== "state" || this.now() - e.at < ANSWER_MS)))), part = x.do === "undo" ? on?.parts.findLastIndex(fits) ?? -1 : on?.parts.findIndex(fits) ?? -1;
+    // Taking back "stop" lets it answer again, which is not done by voice.
+    if (this.aloud && x.do === "undo" && ["hold", "pause"].includes(on?.parts[part]?.act ?? "")) return [{ kind: "tap" }];
     if (!on || part < 0 || !change(this.desk, on.id, "done", this.now(), () => ({ state: "working" }))) return [{ kind: "unclear" }];
     let parts = on.parts;
     try { parts = await this.press(on.parts, { ...x, part }, on.said); } finally { change(this.desk, on.id, "working", this.now(), () => ({ state: "done", parts: parts.slice(0, on.parts.length) })); }
@@ -299,7 +307,7 @@ export class Assistant {
     if (want === "open") return has ? { ...shown, open: "want" } : shown;
     const j = offer(this.desk, { app: t.app, chat: t.id, name: t.name, group: this.s.isGroup(t.app, t.id), said, ...(of && of !== said ? { of } : {}) }, this.now());
     // A session that was given the chat reads it anyway. One that only follows a group has not been told that it may read all of it.
-    if (has && (has.whole || !j.group) && await this.step({ do: "give", name: p.name ?? t.name }, () => this.s.hire(j, has.owner), (ok) => !ok)) return { kind: "work", things: [t], job: j.id };
+    if (!this.aloud && has && (has.whole || !j.group) && await this.step({ do: "give", name: p.name ?? t.name }, () => this.s.hire(j, has.owner), (ok) => !ok)) return { kind: "work", things: [t], job: j.id };
     return { ...shown, job: j.id, reads: j.group ? "group" : "person" };
   }
   private async do(w: Extract<Want, { act: "hold" | "cover" | "skip" }>, list: Thing[]): Promise<Part> {
@@ -334,6 +342,8 @@ export class Assistant {
   private call(does: string, t?: Thing) { return this.s.handle(JSON.stringify({ id: 1, do: "act", act: { do: does, id: t?.id, app: t?.app } })) as Promise<{ ask?: { question: string; detail?: string }; error?: string }>; }
   /** yes: the user agreed to what the question said then. */
   private async act(act: Act, t?: Thing, yes?: { detail?: string }): Promise<Part> {
+    // A name is easily heard wrong, and from then on somebody else gets answers in the user's name.
+    if (this.aloud && (act === "cover" || act === "resume")) return { kind: "ask", aloud: true, act, ...(t ? { things: [t] } : {}), state: "open" };
     const base = { act, ...(t ? { things: [t] } : {}) }, was = act === "cover" && t ? this.rows().find((r) => r.id === t.id && r.app === t.app)?.state : undefined;
     let got = await this.call(VERB[act], t);
     if (got.ask && yes && got.ask.detail === yes.detail) got = (await this.s.handle(JSON.stringify({ id: 2, do: "confirm", question: got.ask.question }))) as typeof got;
@@ -363,7 +373,7 @@ export class Assistant {
       return put({ state: "yes", pick: x.n }, p.act === "covered" || p.act === "person" ? await this.wanted({ ...this.answers.one(p.act, t), ...(p.want ? { want: p.want } : {}) }, said, p.of?.[0]) : await this.act(p.act as Act, t));
     }
     // The button beside "not covered" asks first where the page of chats does.
-    const did = await this.act(p.act as Act, p.things?.[0], p.kind === "ask" ? { detail: p.detail } : undefined);
+    const did = await this.act(p.act as Act, p.things?.[0], p.kind === "ask" && !(p.aloud && p.act === "resume") ? { detail: p.detail } : undefined); // resuming can have a question of its own
     return put({ state: "yes" }, did);
   }
   private async undo(p: Part): Promise<boolean> {

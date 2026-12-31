@@ -117,7 +117,7 @@ func TestEveryPartSaysWhatItGoesBy(t *testing.T) {
 	always := map[string][]string{
 		"home": {"hero", "twiceNote", "behind", "late", "connectFirst", "forYou", "loosened", "handing", "whenFree", "board", "stuck", "onlyThere"},
 		// What is on the pages of the settings has to be in knobs, too: see TestEverySettingHasAPlace.
-		"generalPage": {"item", "Choose", "updateSection", "doors"},
+		"generalPage": {"item", "Choose", "updateSection", "aloudSection", "doors"},
 		"linksPage":   {"connections", "doors"},
 		"aiPage":      {"aiSetting", "doors"},
 		"learnPage":   {"item"},

@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -27,6 +29,27 @@ type memoed struct {
 	Read            bool
 	Found, Answered string
 	Answering       bool
+	// Map is what the map shows, Way how one got to its middle, and Turn
+	// counts the maps. Landed is the question whose best answer went to the
+	// middle, and Hurry the one that will, once it is found.
+	Map           desk.Around
+	Way           []stop
+	Turn          int
+	Landed, Hurry string
+}
+
+func trimmed(x *ui.Signal[string]) string { return strings.TrimSpace(x.Peek()) }
+
+// mapped takes in the map at the end of a way; the same one again changes nothing.
+func (x *memoed) mapped(way []stop, a desk.Around) {
+	if n := len(way); n > 0 && a.Centre != nil { // a word may have another name by now
+		way = append(slices.Clone(way[:n-1]), stop{a.Centre.Kind, a.Centre.Ref, a.Centre.Name})
+	}
+	x.Way = way
+	if !reflect.DeepEqual(x.Map, a) {
+		x.Map = a
+		x.Turn++
+	}
 }
 
 func (m *Model) rememberer() desk.Rememberer {
@@ -80,14 +103,41 @@ func (m *Model) readMemory() {
 			return func(x *memoed) { x.One = got }, err
 		}
 		got, err := r.Things(ctx, now.Who)
-		return func(x *memoed) { x.List, x.Read = got, true }, err
+		if err != nil || now.Who != "" {
+			return func(x *memoed) { x.List, x.Read = got, true }, err
+		}
+		way := now.Way
+		around, err := middle(ctx, r, way)
+		if err != nil && len(way) > 0 && ctx.Err() == nil { // it is gone: forgotten, or a word that is not wanted
+			way = way[:len(way)-1]
+			if around, err = middle(ctx, r, way); err != nil {
+				way = nil
+				around, err = middle(ctx, r, nil)
+			}
+		}
+		return func(x *memoed) { x.List, x.Read = got, true; x.mapped(way, around) }, err
+	})
+}
+
+func middle(ctx context.Context, r desk.Rememberer, way []stop) (desk.Around, error) {
+	if len(way) == 0 {
+		return r.Around(ctx, "", "")
+	}
+	return r.Around(ctx, way[len(way)-1].Kind, way[len(way)-1].Ref)
+}
+
+// along shows the end of a way. What shows stays until that is there.
+func (m *Model) along(way []stop) {
+	m.recall(func(ctx context.Context, r desk.Rememberer) (func(x *memoed), error) {
+		got, err := middle(ctx, r, way)
+		return func(x *memoed) { x.mapped(way, got) }, err
 	})
 }
 
 // With shows what there is with somebody, or everything.
 func (m *Model) With(who, name string) {
 	m.memoAsk.Set("")
-	m.memo.Set(memoed{Who: who, Name: name})
+	m.memo.Set(memoed{Who: who, Name: name, Way: m.memo.Peek().Way})
 	if m.page.Peek() == pageMemory {
 		m.readMemory()
 		return
@@ -117,7 +167,6 @@ func (m *Model) remembered() {
 }
 
 func (m *Model) things() {
-	t := m.T.Memory
 	look := func(query string) {
 		m.recall(func(ctx context.Context, r desk.Rememberer) (func(x *memoed), error) {
 			select {
@@ -153,8 +202,19 @@ func (m *Model) things() {
 			m.readMemory()
 		}
 	})
-	column(t.Title, nil)
 	m.lookAtNotes()
+	ui.DynamicOn(m.asList, func(list bool) {
+		if list {
+			m.thingList(ask)
+			return
+		}
+		m.mindMap(ask)
+	})
+}
+
+func (m *Model) thingList(ask func()) {
+	t := m.T.Memory
+	column(t.Title, m.mapOrList)
 	sheet(func() {
 		m.noReport()
 		ui.Column().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
@@ -165,7 +225,7 @@ func (m *Model) things() {
 		})
 		ui.DynamicOn(func() bool { return strings.TrimSpace(m.memoAsk.Get()) != "" }, func(asking bool) {
 			if asking {
-				m.lookedUp(ask)
+				m.lookedUp(ask, false)
 				return
 			}
 			m.allThings()
@@ -250,6 +310,12 @@ func (m *Model) allThings() {
 			})
 		})
 	}
+	m.nameless(t.Dropped, t.PutBack, func() []desk.Term {
+		if x := m.memo.Get(); x.Who == "" {
+			return x.Map.Dropped
+		}
+		return nil
+	})
 	ui.Show(func() bool { x := m.memo.Get(); return x.Read && len(x.List.Matters) == 0 }, func() {
 		ui.DynamicOn(func() bool { return m.memo.Get().Who != "" }, func(one bool) {
 			if one {
@@ -319,7 +385,9 @@ func pressable(label string, do func(), fn func()) {
 	ui.ButtonBase().Label(label).OnClick(do).Style(row, s.Width(s.Fill), s.Hover(s.Background(quiet))).Children(fn)
 }
 
-func (m *Model) lookedUp(ask func()) {
+// lookedUp is what was found. Beside the map it is narrow, and what is chosen
+// goes to the middle.
+func (m *Model) lookedUp(ask func(), beside bool) {
 	t := m.T.Memory
 	now := func() memoed { return m.memo.Get() }
 	sure := func() bool { x := now(); return len(x.Hits) > 0 && !x.Hits[0].Weak }
@@ -340,7 +408,7 @@ func (m *Model) lookedUp(ask func()) {
 			ui.Row().Style(s.Gap(6), s.Wrap(true), s.Align(s.Center)).Children(func() {
 				ui.Show(func() bool { return len(now().Said.From) > 0 }, func() { ui.Text(t.From).Style(small) })
 				ui.For(func() []desk.Hit { return now().Said.From }, func(h desk.Hit) string { return h.Kind + h.Ref }, func(h desk.Hit) {
-					button(h.Title, nil, bare, func() { m.openHit(h) })
+					button(h.Title, nil, bare, func() { m.goTo(h, beside) })
 				})
 			})
 		})
@@ -354,16 +422,7 @@ func (m *Model) lookedUp(ask func()) {
 		}, func() {
 			ui.For(func() []desk.Hit { return now().Hits }, func(h desk.Hit) string { return fmt.Sprint(h) }, func(h desk.Hit) {
 				between(func() bool { l := now().Hits; return len(l) == 0 || l[0].Kind+l[0].Ref == h.Kind+h.Ref })
-				pressable(t.Kind[h.Kind]+" "+h.Title, func() { m.openHit(h) }, func() {
-					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
-						ui.Text(h.Title).Style(strong, oneLine)
-						if h.Line != "" {
-							ui.Text(h.Line).Style(small, oneLine)
-						}
-					})
-					pill(t.Kind[h.Kind], toneQuiet)
-					ui.Text(m.ago(h.At.Time)).Style(small, s.NoWrap(true), s.NoShrink(true))
-				})
+				m.hitRow(h, beside)
 			})
 		})
 	})
@@ -372,8 +431,37 @@ func (m *Model) lookedUp(ask func()) {
 	})
 }
 
+func (m *Model) hitRow(h desk.Hit, beside bool) {
+	t := m.T.Memory
+	pressable(t.Kind[h.Kind]+" "+h.Title, func() { m.goTo(h, beside) }, func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+			ui.Text(h.Title).Style(strong, oneLine)
+			if h.Line != "" {
+				ui.Text(h.Line).Style(small, oneLine)
+			}
+		})
+		pill(t.Kind[h.Kind], toneQuiet)
+		if !beside {
+			ui.Text(m.ago(h.At.Time)).Style(small, s.NoWrap(true), s.NoShrink(true))
+		}
+	})
+}
+
+// goTo goes to what was found: on the map to the middle, else to where it is.
+func (m *Model) goTo(h desk.Hit, onMap bool) {
+	if !onMap {
+		m.openHit(h)
+		return
+	}
+	m.recalled(func(x *memoed) { x.Landed = x.Found })
+	m.stepTo(stop{h.Kind, h.Ref, h.Title})
+}
+
 func (m *Model) openHit(h desk.Hit) {
 	switch h.Kind {
+	case "word", "project":
+		m.root().MemoryList.Set(0)
+		m.stepTo(stop{h.Kind, h.Ref, h.Title})
 	case "matter":
 		m.openThing(h.Ref)
 	case "person":
@@ -461,10 +549,11 @@ func (m *Model) thing(id string) {
 					})
 				})
 			})
-			for _, part := range []struct{ kind, title string }{{"person", t.People}, {"chat", t.Places}, {"date", t.Dates}, {"session", t.Sessions}, {"note", t.Notes}} {
+			for _, part := range []struct{ kind, title string }{{"person", t.People}, {"chat", t.Places}, {"date", t.Dates}, {"session", t.Sessions}, {"note", t.Notes}, {"word", t.Words}} {
 				list := func() (out []desk.Tie) {
-					for _, l := range now().Links {
-						if l.Kind == part.kind {
+					x := now()
+					for _, l := range slices.Concat(x.Links, x.Words) {
+						if l.Kind == part.kind || part.kind == "word" && l.Kind == "project" {
 							out = append(out, l)
 						}
 					}
@@ -496,6 +585,8 @@ func (m *Model) tie(matter string, l desk.Tie) {
 			glyph(icons.BookOpen, toneQuiet, 30)
 		case "date":
 			glyph(icons.CalendarDays, toneQuiet, 30)
+		case "word", "project":
+			glyph(spotIcons[l.Kind], toneQuiet, 30)
 		default:
 			glyph(icons.MessagesSquare, toneQuiet, 30)
 		}

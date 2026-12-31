@@ -1,0 +1,10 @@
+{
+  "mobile": {
+    "id": "voice",
+    "ios": {
+      "sources": ["ios/*.swift"],
+      "class": "VoicePlugin",
+      "frameworks": ["AVFoundation", "Speech"]
+    }
+  }
+}

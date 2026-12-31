@@ -31,6 +31,7 @@ func open(t *testing.T, scene demo.Scene, page string) *bench {
 	b.m = NewModel(b.d, words.For("zh-Hans"), func(fn func()) { b.todo <- fn })
 	b.m.Go(page)
 	b.m.chatTab.Set(1)                        // all chats
+	b.m.MemoryList.Set(1)                     // around_test.go has the map
 	b.tt = ui.NewTester(b.m.Main, 1080, 2800) // the page of dates has up to 24 hours
 	b.m.Start()
 	t.Cleanup(func() { b.m.Stop(); b.tt.Close() })

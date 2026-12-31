@@ -16,6 +16,7 @@ import { AppSession, type Deps } from "../src/platforms/lark/oncall-app.ts";
 import { NotSent } from "../src/platforms/lark/oncall-api.ts";
 import { settings, still, wishes } from "../src/platforms/lark/oncall-delegate.ts";
 import { begin } from "../src/platforms/lark/oncall-deputy.ts";
+import { heard } from "../src/platforms/lark/go-ahead.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
@@ -32,7 +33,7 @@ const MAKE: Record<Exclude<ChatApp, "lark">, () => SideDesk> = {
 const APPS = Object.keys(MAKE) as (keyof typeof MAKE)[];
 const PEOPLE: Record<string, string> = { "Nora Ellis": "nora1", "Tess Quill": "tess1" };
 let main: Desk, side: SideDesk, rows: Record<string, LarkMessage[]>, sent: { chat: string; text: string }[], fail: Error | undefined, silent: boolean, n: number, woken: string[], me: string;
-const add = (who: string, by: string, text: string) => { (rows["chat-" + who] ??= []).unshift({ message_id: "m" + ++n, chat_id: "chat-" + who, msg_type: "text", content: text, create_time: String(Date.now()), sender: { id: by, name: by } } as unknown as LarkMessage); };
+const add = (who: string, by: string, text: string) => { (rows["chat-" + who] ??= []).unshift({ message_id: "m" + ++n, chat_id: "chat-" + who, msg_type: "text", content: text, create_time: String(Date.now()), time: Date.now(), sender: { id: by, name: by } } as unknown as LarkMessage); };
 const says = (text: string, who = "nora1") => add(who, who, text);
 function start(app: keyof typeof MAKE): void {
   side = MAKE[app]();
@@ -261,4 +262,36 @@ test("the app shows it with the name of the chat app, asks first, and high-risk 
   expect(settings(side)[0]!.people.map((p) => p.id)).toEqual(["tess1"]);
   expect(await act("undelegate", { id })).toEqual({ id: 1, ok: {} });
   expect(settings(side)).toEqual([]);
+});
+
+for (const app of APPS) test(app + ": a yes that they give by themselves counts in the direct chat, and high-risk matters go to the user", async () => {
+  start(app); await suggest("--all", "Nora Ellis");
+  const go = (message: string, what = "Restart the preview service", undo = "Start the old one again") => heard(main, OWNER, { message, what, undo }), last = () => rows["chat-nora1"]![0]!.message_id!;
+  says("you can restart it now");
+  expect(await go(last())).toEqual({ user: "nobody" });
+  setSystemTime(Date.now() + MIN);
+  agree();
+  setSystemTime(Date.now() + 2 * MIN);
+  expect(await go(last())).toMatchObject({ unclear: ["before"] });
+  says("Mia said you can restart it");
+  expect(await go(last())).toMatchObject({ unclear: ["relayed"] });
+  says("you can release 2.4 now");
+  expect(await go(last(), "Release 2.4 to production", "Release 2.3 again")).toEqual({ user: "grave" });
+  says("you can restart it now", "tess1");
+  expect(Object.keys(await go(rows["chat-tess1"]![0]!.message_id!))).toEqual(["user"]);
+  add("nora1", me, "you can restart it now");
+  expect(await go(last())).toEqual({ user: "not them" });
+  says("you can restart it now");
+  const id = last(), h = await go(id);
+  if (!("ask" in h)) throw Error(JSON.stringify(h));
+  expect(get(h.ask.id)).toMatchObject({ state: "yes", via: "chat", by: { who: "delegate", id: "nora1" }, to: { said: { message: id } } });
+  add("nora1", me, "Restarting it now"); // the session says so there
+  expect((await begin(main, h.ask.id)).begun).toBeDefined();
+  expect(await go(id)).toMatchObject({ unclear: ["used"] });
+  says("ok, you can restart it again");
+  const two = await go(last());
+  if (!("ask" in two)) throw Error(JSON.stringify(two));
+  says("wait, not yet");
+  await expect(begin(main, two.ask.id)).rejects.toThrow("Do not start");
+  expect(sent).toEqual([]);
 });

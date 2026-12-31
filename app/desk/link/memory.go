@@ -26,8 +26,13 @@ func (c *Client) Thing(ctx context.Context, id string) (x desk.Thing, err error)
 	return x, err
 }
 
+func (c *Client) Around(ctx context.Context, kind, ref string) (x desk.Around, err error) {
+	err = c.recall(ctx, map[string]any{"around": map[string]string{"kind": kind, "ref": ref}}, &x)
+	return x, err
+}
+
 func (c *Client) Look(ctx context.Context, query string) (x desk.Hits, err error) {
-	err = c.recall(ctx, map[string]any{"query": query}, &x)
+	err = c.recall(ctx, map[string]any{"query": query, "map": true}, &x)
 	return x, err
 }
 

@@ -92,6 +92,8 @@ jobs:
           go tool mygo build &
           desktop=$!
           cd phone
+          # The speech recognition of iOS 26 is not in the default Xcode 16.
+          export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
           sh island/build.sh simulator
           go tool mygo build -platform ios/simulator
           wait "$desktop"

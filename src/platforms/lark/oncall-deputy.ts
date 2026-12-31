@@ -42,7 +42,7 @@ export type Why = "nobody" | "grave" | "blocked" | "shown" | "held" | "gone";
 export type Place = { chat?: string; under?: string; project?: string };
 /** Who is asked about this, or why it is the user. */
 export function goesTo(desk: Desk, place: Place, text: string, about: About): { to: Setting; grave: boolean } | { why: Why } {
-  const s = settingFor(desk, place), grave = about.final !== undefined || isGrave(text);
+  const s = settingFor(desk, place), grave = about.final !== undefined || isGrave(text) || (about.what !== undefined && isGrave(about.what));
   if (!s || s.people.length === 0) return { why: "nobody" }; // set, with nobody: on leave, this waits for the user
   // An answer from a chat does not lift a check of the host.
   if (about.blocked) return { why: "blocked" };
@@ -141,15 +141,30 @@ export async function askThem(desk: Desk, owner: string, text: string, place: Pl
   if (hits.length > 0) throw Error([w.head, ...hits.map((h) => "· " + h)].join("\n"));
   // The first goes out at once. What comes soon after it goes together, by number.
   const before = !chat && about.choice ? Math.max(0, ...all(desk).flatMap((a) => (a.to && !a.to.chat ? a.to.posts : [])).filter((p) => p.message && p.to[0] === people[0]!.id).map((p) => p.at)) : 0, hold = before + GATHER_MS > at ? before + GATHER_MS : undefined;
-  const wait = asleep(at, desk) || hold !== undefined, scope = set.scope;
+  const scope = set.scope;
   const first: Post = { to: chat ? people.map((p) => p.id) : [people[0]!.id], ...(chat ?? chats[0]?.chat ? { chat: chat ?? chats[0]!.chat } : {}), key: randomUUID(), at, tries: 0, tried: 0, ...(hold ? { hold } : {}) };
-  const a: Ask = { id: randomUUID().slice(0, 8), owner, text: body, at, state: "open", ...(about.short ? { short: about.short } : {}), ...(about.final ? { final: about.final } : {}), ...(about.readOnly ? { readOnly: true } : {}), ...(about.choice ? { choice: about.choice } : {}),
+  const wait = hold !== undefined || (asleep(at, desk) && !(await talking(desk, first, at)));
+  const a: Ask = { id: randomUUID().slice(0, 8), owner, text: body, at, state: "open", ...(about.short ? { short: about.short } : {}), ...(about.what ? { what: about.what } : {}), ...(about.final ? { final: about.final } : {}), ...(about.readOnly ? { readOnly: true } : {}), ...(about.choice ? { choice: about.choice } : {}),
     to: { key: set.key, scope, people, set: set.at, ...(grave ? { grave: true } : {}), ...(place.project ? { project: place.project } : {}), ...(chat ? { chat, title: scope.kind === "group" ? scope.title : await title(desk, chat) } : {}), ...(chat && place.under ? { under: place.under, ...(topic ? { topic } : {}) } : {}), posts: [first] } };
   save(desk, a); // on the tab from here on
   if (!wait) await post(desk, a.id, at).catch(() => {}); // the service tries again
   return { ask: desk.get<Ask>("ask:" + a.id)! };
 }
-const title = async (desk: Desk, chat: string): Promise<string> => { try { const x = await desk.api.get("im", "chats", "get", "--params", JSON.stringify({ chat_id: chat })); return String(x.name || chat); } catch { return chat; } };
+export const titleOf = async (desk: Desk, chat: string): Promise<{ title: string; group: boolean }> => { try { const x = await desk.api.get("im", "chats", "get", "--params", JSON.stringify({ chat_id: chat })); return { title: String(x.name || chat), group: x.chat_mode !== "p2p" }; } catch { return { title: chat, group: true }; } };
+const title = async (desk: Desk, chat: string): Promise<string> => (await titleOf(desk, chat)).title;
+/** Written by somebody, not a picture and not by a bot. */
+export const typedBy = (m: LarkMessage): boolean => !!m.message_id && !m.deleted && m.sender?.sender_type !== "app" && (m.msg_type === "text" || m.msg_type === "post") && !!m.content?.trim();
+/** Whoever wrote there within ten minutes is up, also at night. What their AI wrote does not count. */
+export const AWAKE_MS = 10 * 60_000;
+export const wroteLately = (messages: readonly LarkMessage[], people: readonly string[], me: string, at: number): boolean =>
+  messages.some((m) => typedBy(m) && people.includes(m.sender?.id ?? "") && !byAi(m, me) && (messageTime(m) ?? 0) >= at - AWAKE_MS && (messageTime(m) ?? 0) <= at + 60_000);
+async function talking(desk: Desk, p: Post, at: number): Promise<boolean> {
+  if (!p.chat) return false;
+  try {
+    const { messages } = await desk.api.get("im", "+chat-messages-list", "--chat-id", p.chat, "--start", new Date(at - AWAKE_MS - 60_000).toISOString().slice(0, 19) + "Z", "--order", "asc", "--page-all", "--page-limit", "2", "--no-reactions");
+    return Array.isArray(messages) && wroteLately((messages as LarkMessage[]).filter((m) => m.chat_id === undefined || m.chat_id === p.chat), p.to, desk.plan().owner, at);
+  } catch { return false; }
+}
 
 export const edit = (desk: Desk, id: string, more: (to: Asked) => Partial<Asked>): void => {
   desk.db.transaction(() => { const a = desk.get<Ask | null>("ask:" + id); if (a?.to) save(desk, { ...a, to: { ...a.to, ...more(a.to) } }); }).immediate();
@@ -220,18 +235,27 @@ export function toUser(desk: Desk, id: string): void {
 }
 export const speaks = (text: string, l: Locale): Locale => (isChinese(text, { locale: () => l }) ? "zh" : /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text) ? "ja" : l === "es" ? "es" : "en");
 
+/** When was looked at night whether they are writing, by request. */
+const up = new Map<string, number>();
 /** One look: send what waited for the morning, remind or ask the next one, let lapse, and read the answers. */
 export async function pollDelegates(desk: Desk, at = Date.now()): Promise<void> {
   const me = desk.plan()?.owner;
   if (!me) return;
   const open = () => all(desk).filter((a): a is Out => a.state === "open" && a.to !== undefined && a.to.ref === undefined);
   for (const a of open()) if (still(desk, a.to).length === 0) toUser(desk, a.id);
-  const quiet = (chat?: string) => asleep(at, desk) || desk.trial() || (chat !== undefined && (desk.isShut(chat) || held(desk.wake(), chat, me)));
+  const night = asleep(at, desk), quiet = (chat?: string) => desk.trial() || (chat !== undefined && (desk.isShut(chat) || held(desk.wake(), chat, me)));
   for (const { id } of open()) {
     const to = desk.get<Out>("ask:" + id)!.to; // one before it may have taken it along
     if (!to) continue;
     const p = to.posts.at(-1)!;
     if (quiet(to.chat ?? p.chat)) continue;
+    if (night) {
+      // The first question goes out at night only where they are writing. The rest waits for the morning.
+      if (p.message || p.reminded || p.hold !== undefined || at - Math.max(p.tried, up.get(id) ?? 0) < AGAIN_MS || p.tries >= TRIES) continue;
+      up.set(id, at);
+      if (await talking(desk, p, at)) await post(desk, id, at).catch(() => {});
+      continue;
+    }
     if (!p.message) {
       if (at - p.tried < AGAIN_MS || (p.hold !== undefined && at < p.hold)) continue;
       if (p.tries < TRIES) { await post(desk, id, at).catch(() => {}); continue; }
@@ -299,15 +323,19 @@ export async function look(desk: Desk, asks: (Ask & { to: Asked })[], me: string
     const noted = new Map<string, { n: number; said: string }[]>(), unclear = new Set<string>();
     for (const a of here) {
       const found: Said[] = [], vague: { ref: string; message: string }[] = [];
-      let back = false;
+      let back = false, gone = false;
       for (const p of a.to.posts.filter((x) => x.message && x.chat === chat)) {
         const it = asked.find((m) => m.message_id === p.message), ours = [p.message!, ...(p.reminder ? [p.reminder] : [])];
+        const own = a.to.said?.message === p.message ? a.to.said : undefined;
+        if (own && !a.begun && (!it || it.deleted === true || unmark(it.content ?? "").trim().slice(0, 300) !== own.text)) { gone = true; continue; }
         if (it?.deleted === true) { back = true; continue; }
         // A topic that hangs under the question is about the question. One it was asked in is not.
         const thread = !a.to.under && typeof it?.thread_id === "string" && it.thread_id ? ((await desk.api.get("im", "+threads-messages-list", "--thread", it.thread_id, ...list)).messages ?? []) as LarkMessage[] : [];
         const real = (m: LarkMessage) => !!m.message_id && !ours.includes(m.message_id) && !m.deleted && m.sender?.sender_type !== "app" && (m.msg_type === "text" || m.msg_type === "post") && !!m.content?.trim();
         const replies = [...messages.filter((m) => ours.includes(String(m.reply_to))), ...thread];
-        if (!a.to.chat) {
+        // Nobody asked them, so what else they write is not about it, but a "wait" before it began is.
+        if (own) { if (!a.begun) replies.push(...messages.filter((m) => real(m) && !m.reply_to && p.to.includes(m.sender?.id ?? "") && (messageTime(m) ?? 0) >= own.at && objects(unmark(m.content!)))); }
+        else if (!a.to.chat) {
           // In a direct chat people answer without quoting. That is clear only while nothing else is asked there and the user wrote nothing since.
           const at0 = messages.findIndex((m) => m.message_id === p.message), after = at0 < 0 ? [] : messages.slice(at0 + 1).filter((m) => real(m) && !m.reply_to);
           const stop = after.findIndex((m) => m.sender?.id === me);
@@ -332,6 +360,7 @@ export async function look(desk: Desk, asks: (Ask & { to: Asked })[], me: string
           for (const by of new Set(given.map((g) => g.by ?? ""))) { const v = verdict(given, by); if (by && v) found.push({ by, at: Math.max(...given.filter((g) => g.by === by).map((g) => g.at)), kind: v, ref: id + ":" + by + ":" + v }); }
         }
       }
+      if (gone && a.state !== "open") { await object(desk, a.id, a.by!, undefined, at); continue; } // they took their word back, or changed it
       if (back && a.state === "open" && !a.to.posts.some((p) => p.message && p.chat !== chat)) { toUser(desk, a.id); continue; } // the user took the question back
       const seen = new Set(a.to.seen ?? []), fresh = found.filter((x) => x.ref !== "" && !seen.has(x.ref)), may = still(desk, a.to);
       if (a.state === "open") for (const v of vague) if (!seen.has(v.ref)) { unclear.add(v.message); edit(desk, a.id, (to) => ({ seen: [...(to.seen ?? []), v.ref].slice(-80) })); }

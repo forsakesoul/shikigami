@@ -154,6 +154,9 @@ SIMCTL_CHILD_SHIKIGAMI_DEMO=normal xcrun simctl launch booted com.leeguooooo.shi
 ```
 
 The simulator has no camera: copy the link on the Mac and paste it there, or `xcrun simctl openurl booted <link>`.
+Nor does it have anybody talking to it: built with `GOFLAGS=-tags=e2e`, `SIMCTL_CHILD_SHIKIGAMI_HEAR='who waits for me?|pause everything'`
+is what the assistant hears. `sh phone/voice/try.sh` has a Mac understand sentences with the phone's own code. What the
+sound does (echo, headphones, calls) shows only on a real iPhone.
 Mail and chat apps do not open links of the app's own scheme. `shikigami oncall phone` therefore gives out one to
 a small page, `pair/index.html` on the branch `gh-pages`, which opens the app. For a real phone,
 `testflight.sh --upload` builds the app, has Apple sign it and sends it to TestFlight. After the Mac app is released,
@@ -204,7 +207,7 @@ The app does not update itself.
 | `desk/demo` | the made-up service |
 | `pair` | pairing with a phone, the tunnel, and what a phone may ask for |
 | `keep` | small secrets in the keychain |
-| `phone` | the app for iPhone and Android; `phone/island` is its Dynamic Island, a widget extension in Swift that `island/build.sh` builds first, and Android's notification in Kotlin |
+| `phone` | the app for iPhone and Android; `phone/island` is its Dynamic Island, a widget extension in Swift that `island/build.sh` builds first, and Android's notification in Kotlin; `phone/voice` hears and reads for the assistant on an iPhone, in Swift |
 | `view` | the pages, the menu bar's panel and their state |
 | `words` | every text; a language is one value of `Text`. A test finds what one does not say, or says in Chinese |
 | `icons` | [Lucide](https://lucide.dev) 0.460.0 (ISC), and the app's fox |
