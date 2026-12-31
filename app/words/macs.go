@@ -35,7 +35,10 @@ type Macs struct {
 	AllSub, AllLet, AllBack, AllOff string
 	AllOn                           func(ago string) string
 	More                            string
-	MoreSub, MoreSent               func(name string) string
+	// Elsewhere2 is what is left with a Mac that allows everything.
+	Elsewhere2, Elsewhere2Sub string
+	OnThat                    func(name string) string
+	MoreSub, MoreSent         func(name string) string
 }
 
 var macsZh = Macs{
@@ -71,6 +74,7 @@ var macsZh = Macs{
 	AllAsk: named("让「%s」看全部、做全部？"), AllSub: "在那台上能看到这台的全部内容，也能做你在这台上能做的一切，包括信任谁。随时可以在「设置 > 设备」里改回来。",
 	AllLet: "允许全部…", AllBack: "改回一部分", AllOff: "在这台上只能看总览、对话和日报", AllOn: named("在这台上能看全部、做全部，%s同意的"),
 	More: "去问一下", MoreSub: named("想在这里看全部、做全部，要在「%s」上点一下允许。"), MoreSent: named("到「%s」上点「允许」就行，30 分钟内有效"),
+	Elsewhere2: "要在那台上做的", Elsewhere2Sub: "信任谁、连接聊天软件、开关和删改，还要到那台上点。打开会话和聊天也是。", OnThat: named("这个要到「%s」上点"),
 }
 
 var macsEn = Macs{
@@ -106,6 +110,7 @@ var macsEn = Macs{
 	AllAsk: named("Let “%s” see and do everything?"), AllSub: "From that Mac you can then see everything on this one and do all that you can do here, including whom to trust. You can take this back at any time under Settings > Devices.",
 	AllLet: "Allow everything…", AllBack: "Allow less", AllOff: "Here it has only the Overview, Chats and Daily report", AllOn: named("Sees and does everything here, allowed %s"),
 	More: "Ask", MoreSub: named("To see and do everything from here, click Allow on “%s”."), MoreSent: named("Now click Allow on “%s”, within 30 minutes"),
+	Elsewhere2: "Done on that Mac", Elsewhere2Sub: "Whom to trust, connecting chat apps, most switches and changes, and opening sessions or chats still take a click over there.", OnThat: named("Click this on “%s” itself"),
 }
 
 var macsJa = Macs{
@@ -141,6 +146,7 @@ var macsJa = Macs{
 	AllAsk: named("「%s」にすべて許可しますか？"), AllSub: "その Mac からこの Mac の内容をすべて見られ、信頼する人の設定を含め、ここでできることは何でもできるようになります。いつでも「設定 > デバイス」で元に戻せます。",
 	AllLet: "すべて許可…", AllBack: "一部に戻す", AllOff: "この Mac では概要、チャット、日報だけ見られます", AllOn: named("この Mac のすべてを見て操作できます。%sに許可"),
 	More: "許可を求める", MoreSub: named("ここからすべてを見て操作するには、「%s」で許可してください。"), MoreSent: named("30 分以内に「%s」で「許可」を押してください"),
+	Elsewhere2: "その Mac で行うこと", Elsewhere2Sub: "信頼する人、チャットアプリの接続、多くの設定や変更、セッションやチャットを開くことは、その Mac で行います。", OnThat: named("これは「%s」で操作してください"),
 }
 
 var macsEs = Macs{
@@ -176,4 +182,5 @@ var macsEs = Macs{
 	AllAsk: named("¿Permitir que «%s» lo vea y haga todo?"), AllSub: "Desde ese Mac podrás ver todo lo de este y hacer todo lo que puedes hacer aquí, también decidir en quién confiar. Puedes retirarlo cuando quieras en Ajustes > Dispositivos.",
 	AllLet: "Permitir todo…", AllBack: "Permitir menos", AllOff: "Aquí solo tiene el resumen, los chats y el informe diario", AllOn: named("Aquí lo ve y hace todo, permitido %s"),
 	More: "Pedir permiso", MoreSub: named("Para verlo y hacerlo todo desde aquí, pulsa Permitir en «%s»."), MoreSent: named("Pulsa Permitir en «%s» antes de 30 minutos"),
+	Elsewhere2: "Se hace en ese Mac", Elsewhere2Sub: "En quién confiar, conectar apps de chat, la mayoría de ajustes y cambios, y abrir sesiones o chats todavía se hace allí.", OnThat: named("Esto se pulsa en «%s»"),
 }

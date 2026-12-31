@@ -22,7 +22,7 @@ func (m *Model) round() desk.Round {
 	return desk.Round{}
 }
 
-func (m *Model) hasRound() bool { return m.mailbox().Round != nil && !m.afar() }
+func (m *Model) hasRound() bool { return m.mailbox().Round != nil && !m.narrow() }
 
 // joinMail connects a mailbox. Then it asks whether to go through it now.
 func (m *Model) joinMail() {

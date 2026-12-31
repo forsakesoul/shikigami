@@ -369,7 +369,7 @@ With Shikigami on several Macs, connect them once and look at any of them from t
 
 After that a menu at the top left of the window switches between the Macs. It says for each whether it can be reached, whether it is on call and how much waits for you. While you look at another Mac, a blue line at the top names it: everything you click there happens on that Mac. The menu bar, the island and the notifications stay with the Mac in front of you.
 
-Another Mac shows and does what a phone may (above): the Overview, Chats and the Daily report. Sessions, People, To-dos, Dates, Memory, Tools and Mail, whom to trust and which chat apps are connected have to be seen and changed on that Mac itself.
+Allowed everything, another Mac shows every page of this one as it is here, with the pictures: Sessions, People, To-dos, Dates, Memory, Tools, Mail and Douyin too. From there you can press what a phone may (above). For what else changes something, this version of the app says that it has to be pressed on that Mac. Its settings and the chat apps that are connected there are seen and changed on that Mac itself. Links open, and copied text lands, on the Mac in front of you. Allowed less, another Mac shows what a phone does: the Overview, Chats and the Daily report. Pages and pictures are read while you look and are not stored on the Mac you look from.
 
 **One account, one Mac on call.** Two Macs that cover the same account do not know of each other's answers, so people may get two. The Overview and the settings warn of it when both can be seen, with a button to keep either one. When a Mac cannot be reached, the app says when it last could and whether it was on call then. It may still be answering.
 
