@@ -721,6 +721,13 @@ func (d *Service) apply(a desk.Action) error {
 		d.over["cut:"+a.ID+a.Tag+a.Text] = true
 	case desk.NameThing:
 		d.called[a.ID] = a.Text
+	case desk.NameWord:
+		d.called["word:"+a.ID] = a.Text
+	case desk.DropWord:
+		d.over["no:"+a.ID] = true
+	case desk.KeepWord:
+		delete(d.called, "word:"+a.ID)
+		delete(d.over, "no:"+a.ID)
 	case desk.DatesOn, desk.DatesOff:
 		s.Dates.On = a.Do == desk.DatesOn
 	case desk.DatePlace:

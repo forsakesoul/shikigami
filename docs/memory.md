@@ -4,6 +4,8 @@ English · [简体中文](memory.zh-CN.md)
 
 The Memory page of the [app](../app/README.md) shows your matters: what was settled, with whom, in which chat, in which session, and which of your notes belong to it. Ask in your own words, or open a person on the People page: their card has the matters with them.
 
+It opens as a map. One thing is in the middle, around it what belongs to it, and further out what that brings to mind. Point at one to read why it is linked, press it to go on from there, and go back with Esc or ⌘[. Mention something at the top and press Return to begin there. "List" shows everything one below the other. The page remembers which of the two you used last.
+
 ```sh
 shikigami recall                     # the matters, open ones first
 shikigami recall refund timeout      # those that fit, with people, sessions and notes
@@ -66,6 +68,8 @@ A matter that goes on for days is often called something else each day. The dail
 ## Put it right
 
 - **Rename** a matter, and it keeps your name for it.
+- **Give a word another name** on the map. If it is the name of another word, the two become one, and "Part" undoes that.
+- **Drop a word** you do not want. The daily report does not use it again either. The list has the dropped ones, to put back.
 - **Cut** a link, and it does not come back.
 - **Split off** a day that is about something else. It becomes a matter of its own and is not joined again.
 - **Forget** a matter, and it is gone with its links and its search entries. It is not built again. The daily report, the session and the note it came from stay where they are.

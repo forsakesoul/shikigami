@@ -1,5 +1,12 @@
 # Shikigami for Mac
 
+## next
+
+- **Memory is a map now.** One matter, person, word, session, note or date is in the middle, around it what belongs to it, and further out, fainter, what that brings to mind. Point at one and its line says why it is linked and since when; press it and it goes to the middle. The way you took stands above, and Esc or ⌘[ goes one step back. Mention something in the field at the top and press Return to begin there. What nothing is linked to yet says why. The list is one press away, and the app remembers which of the two you use (#758).
+- **Words on the map** can get another name, also that of another word, which makes them one. A word you do not want goes away for good, from the daily report too. Both can be taken back (#758).
+- Another of your Macs that allows everything shows the map as well, and you can press there what you can press here. A phone does not get it.
+- Needs a newer shikigami for the map. With an older one the page is the list, as before.
+
 ## 0.43.0
 
 - **Another of your Macs may do everything on this one,** once you allow it here and confirm with Touch ID or the password of this Mac: a new Mac when you connect it, one connected before under Settings > Devices, or when it asks. Each row there says what that Mac may do and since when, and takes it back, which ends its connection at once. A yes in Lark stays for what a phone may do, since a session could send it in your name. What another Mac changes here is written down on this Mac: which one, when and which step, without any content.
