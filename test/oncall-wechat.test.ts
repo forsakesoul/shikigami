@@ -932,7 +932,7 @@ test("who waits comes from the list of chats; where the user has read the last m
   const api = new WechatApi("wechat-use", async (args) => { seen.push([...args]); return { code: 0, stderr: "", stdout: JSON.stringify({ rows: args[0] === "sessions" ? [{ username: LIN, display_name: "小林", last_timestamp: at, last_msg_type: 1, unread_count: unread, summary: "周六来吃饭吗" }, { username: "wxid_ads01", display_name: "资讯", last_timestamp: at, last_msg_type: 49, unread_count: 3, summary: "头条" }] : said }) }; },
     (chat) => ({ expected_account: ME, resolved_wxid: chat }), 1), d = new WechatDesk(api, tempDir("oncall-wechat-"));
   desk.others.splice(0, Infinity, d);
-  desk.api.glance = async () => {};
+  desk.api.glance = async () => {}; api.comments = async () => undefined;
   const start = Date.now(), view = () => waitingView([d], Date.now(), () => [], new Set()).map((x) => [x.name, x.text]);
   const look = async (after: number) => { setSystemTime(start + after); wantWaiting(desk, Date.now()); await lookForWaiting(desk); };
   try {

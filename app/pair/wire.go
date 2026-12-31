@@ -159,7 +159,7 @@ var acts = map[string]bool{
 	"wc-on": true, "wc-off": true, "wc-look": true, "wc-cover": true, "wc-uncover": true, "wc-again": true, "wc-done": true,
 	"fd-cover": true, "fd-uncover": true, "fd-level": true, "fd-unfile": true, "fd-repo": true, "fd-issue": true, "fd-noissue": true, "fd-direct": true, "fd-fixer": true, "fd-again": true, "fd-done": true, "fd-send": true, "fd-back": true,
 	"pp-set": true, "pp-link": true, "pp-part": true, "pp-unlink": true, "pp-move": true, "pp-undo": true, "pp-say": true, "pp-hand": true, "pp-learn": true, "pp-rewrite": true, "pp-settle": true, "pp-nick": true, "pp-mark": true, "pp-heir": true, "pp-drop": true, "pp-hide": true, "cn-aside": true, "pp-heard": true, "pp-skip": true, "pp-again": true,
-	"in-auto": true, "in-hook": true, "in-x": true, "mm-name": true, "mm-cut": true, "mm-forget": true, "mm-same": true, "mm-two": true, "mm-split": true,
+	"in-auto": true, "in-hook": true, "in-x": true, "mm-name": true, "mm-cut": true, "mm-forget": true, "mm-same": true, "mm-two": true, "mm-split": true, "mm-word": true, "mm-drop": true, "mm-keep": true,
 	"nt-set": true, "ai-look": true, "ai-set": true, "ai-small": true, "ai-sort": true, "rc-install": true, "rc-no": true, "bk-back": true, "pa-on": true, "pa-off": true,
 	"wk-on": true, "wk-off": true, "wx-seen": true, "up-seen": true, "tr-one": true, "tr-next": true, "bd-done": true, "aw-seen": true, "wt-need": true, "bg-again": true,
 	"tl-install": true, "tl-upgrade": true, "tl-remove": true, "tl-fix": true, "tl-try": true, "tl-end": true, "tl-calm": true,

@@ -4,6 +4,7 @@
 
 - **The Mac can stay awake for you.** With **Keep the Mac awake while plugged in** in Settings it no longer falls asleep by itself while chats are covered. The screen still turns off, and closing the lid still puts it to sleep. It is off until you say so; the Overview asks once (#762).
 - **After a time in which nothing was read,** because the Mac slept, was offline or a chat app was shut for ten minutes or more, one notification says from when to when, and who wrote to you. Nothing comes when nobody did (#762).
+- **Comments in WeChat Moments.** What others write below your own posts is in the list of who waits, with the post it is about. The AI drafts an answer in your tone with that person when you press Draft a reply; you copy it and paste it in WeChat. It cannot be sent from here yet. It takes wechat-use 1.19.56 or newer (#755).
 
 ## 0.43.0
 

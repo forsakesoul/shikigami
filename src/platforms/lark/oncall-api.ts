@@ -15,6 +15,7 @@ import type { Target, Drill } from "./oncall-policy.ts";
 import { larkOut, unmarked } from "./mark.ts";
 import { larkUser, larkUserSoon, signedIn, type LarkUser } from "./login.ts";
 import type { Block } from "./free.ts";
+import type { Comment } from "../moments.ts";
 import { heardIn, type Heard } from "../waiting.ts";
 
 /** What on-call needs from an account. Lark fills it here, WeChat in ../oncall-wechat.ts. */
@@ -26,6 +27,8 @@ export type DeskApi = Omit<OncallApi, "bin" | "run"> & {
   /** Where reading a chat takes long: the chats that were used since then. */ lately?(since: number): Promise<ReadonlySet<string>>;
   /** What is taken in the calendar of somebody, as far as they let the user see it. Left out where the app has none; Lark's is in free.ts. */ taken?(who: string, name: string, from: number, to: number): Promise<Block[]>;
   /** Reads who wrote since then, for the list of those who wait (../waiting.ts). */ glance?(from: number): Promise<void>;
+  /** What others wrote since then below the user's own posts. Undefined: the app's program does not tell the comments apart. */ comments?(from: number, known: ReadonlySet<string>): Promise<Comment[] | undefined>;
+  /** Answers one of them, once and for good: "failed" only where it is certain that nothing went out. Left out while the app's program cannot do it. */ answerComment?(c: Comment, text: string, id: string): Promise<"sent" | "failed" | "unsure">;
   /** The last messages of a chat, read beside the answers. */ past?(chat: string, n: number): Promise<LarkMessage[]>;
   /** What was written in a direct chat, or in a group, since then. */ since?(chat: string, from: number, peer?: string): Promise<{ messages: LarkMessage[] }>; inGroup?(chat: string, from: number): Promise<LarkMessage[]> };
 
