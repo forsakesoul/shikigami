@@ -186,6 +186,10 @@ type Model struct {
 
 	// Look chosen in the settings: 0 the system's, 1 light, 2 dark.
 	Appearance *ui.Signal[int]
+	// MemoryList is 1 while the memory shows as a list, and KeepMemoryList keeps
+	// what the user chose.
+	MemoryList     *ui.Signal[int]
+	KeepMemoryList func(list bool)
 	// Calendar is whether the app may write the dates into the user's calendar:
 	// granted, unasked or denied, and empty where it does not write them.
 	Calendar *ui.Signal[string]
@@ -336,7 +340,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {},
 		MacShown: ui.NewSignal(false), MacAccess: ui.NewSignal(""), KeepMac: func(bool) {}, AskMac: func() {}, AllowNotices: func() {},
 		Permits: ui.NewSignalFunc(map[string]string(nil), nil), LookPermits: func() {}, Allow: func(string) {},
-		Appearance: ui.NewSignal(0), KeepBonds: func(map[string]bool) {}, say: func(ui.Toast) {},
+		Appearance: ui.NewSignal(0), MemoryList: ui.NewSignal(0), KeepMemoryList: func(bool) {}, KeepBonds: func(map[string]bool) {}, say: func(ui.Toast) {},
 		fars: map[string]*far{}, others: ui.NewSignalFunc([]pair.Other(nil), nil), showing: ui.NewSignal(""), meeting: ui.NewSignal(meeting{}), renaming: ui.NewSignal(renamed{}), letting: ui.NewSignal(pair.Phone{}), relief: ui.NewSignal[*change](nil), sharing: ui.NewSignal[*sharing](nil), changing: ui.NewSignal(""),
 		phones: ui.NewSignalFunc(pair.Status{}, nil), linking: ui.NewSignal(false), opening: ui.NewSignal(false), invited: ui.NewSignal(""),
 		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), asked: ui.NewSignal(false), leaving: ui.NewSignal[*planned](nil), memo: ui.NewSignalFunc(memoed{}, func(a, b memoed) bool { return reflect.DeepEqual(a, b) }), memoAsk: ui.NewSignal(""), datesOpen: ui.NewSignal(false), absent: ui.NewSignal[*absent](nil), tuning: ui.NewSignal[*desk.Chat](nil), Stats: ui.NewSignal(desk.Stats{}), Problems: ui.NewSignalFunc(desk.Problems{}, nil), reporting: ui.NewSignal(false), lastCheck: ui.NewSignalFunc(desk.Checkup{}, nil), Browse: browse, letter: ui.NewSignal(false),
@@ -685,7 +689,7 @@ func (m *Model) done(a desk.Action) {
 	if a.Do == desk.ForgetThing {
 		m.recalled(func(x *memoed) { x.Open = "" })
 	}
-	if m.page.Peek() == pageMemory && (a.Do == desk.ForgetThing || a.Do == desk.NameThing || a.Do == desk.Untie || a.Do == desk.SameThing || a.Do == desk.OtherThing || a.Do == desk.SplitThing) {
+	if m.page.Peek() == pageMemory && (a.Do == desk.ForgetThing || a.Do == desk.NameThing || a.Do == desk.Untie || a.Do == desk.SameThing || a.Do == desk.OtherThing || a.Do == desk.SplitThing || a.Do == desk.NameWord || a.Do == desk.DropWord || a.Do == desk.KeepWord) {
 		m.readMemory()
 	}
 	t := ui.Toast{Title: fn(a.Name)}
@@ -694,6 +698,10 @@ func (m *Model) done(a desk.Action) {
 		if a.Do == desk.SplitThing {
 			back.ID = a.Text + ":" + a.ID
 		}
+		t.Action, t.OnAction = m.T.Undo, func() { m.Do(back) }
+	}
+	if a.Do == desk.NameWord || a.Do == desk.DropWord {
+		back := desk.Action{Do: desk.KeepWord, ID: a.ID, Name: a.Name}
 		t.Action, t.OnAction = m.T.Undo, func() { m.Do(back) }
 	}
 	if was := m.moved[a.ID]; a.Do == desk.FollowMove && was != "" {
