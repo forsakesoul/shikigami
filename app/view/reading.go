@@ -116,8 +116,8 @@ func (m *Model) whyOff(r desk.Reading) string {
 	return m.ai(m.T.Net.Troubles[r.Why])
 }
 
-// offer is what more can be read about at once, if the user wants that.
-func (m *Model) offer(r desk.Reading) string {
+// readOn is what more can be read about at once, if the user wants that.
+func (m *Model) readOn(r desk.Reading) string {
 	switch {
 	case r.Asks > 0:
 		return m.T.Learn.MoreToday(r.Asks)

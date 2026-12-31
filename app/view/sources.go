@@ -122,7 +122,7 @@ func (w *webbing) readingRow(a desk.App) {
 			})
 			// One offer at a time: first today's have to go on. What it takes stands
 			// beside it, so pressing it is the answer and nothing more is asked.
-			ui.DynamicOn(func() [2]string { r := at(); return [2]string{w.offer(r), w.takes(r)} }, func(x [2]string) {
+			ui.DynamicOn(func() [2]string { r := at(); return [2]string{w.readOn(r), w.takes(r)} }, func(x [2]string) {
 				if x[0] != "" {
 					w.spend(x[0], x[1], desk.Action{Do: desk.LearnMore, App: a})
 				}
