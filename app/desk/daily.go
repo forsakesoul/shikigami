@@ -33,7 +33,9 @@ type Daily struct {
 	Names   map[string]string
 	Matters []Handled
 	Decided []Decided
-	Open    []Unfinished
+	// Lapsed is what waited for the user until it was too late for a yes.
+	Lapsed []Lapsed
+	Open   []Unfinished
 	// Steps are what sessions did without asking, with how to undo each. Kept
 	// for two weeks.
 	Steps []Alone
@@ -114,6 +116,12 @@ type Decided struct {
 	Text, How, Words string
 	At               time.Time
 	Session, Name    string
+}
+
+// Lapsed is a request that nobody answered. At is when it lapsed.
+type Lapsed struct {
+	Text, Session, Name string
+	At                  time.Time
 }
 
 // Unfinished is what was open across the sessions when the report was made.

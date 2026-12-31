@@ -3,6 +3,7 @@ package view
 import (
 	"context"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -32,6 +33,18 @@ func TestDaily(t *testing.T) {
 	b.click(missing)
 	if b.tt.HasText("打开飞书") {
 		t.Error("not folded again")
+	}
+}
+
+// What the user never answered is told apart from what they decided.
+func TestDailyLapsed(t *testing.T) {
+	b := open(t, demo.Normal, pageDaily)
+	k, w := b.m.day.Peek().Lapsed, b.m.T.Daily
+	b.has(w.Lapsed, w.LapsedSub)
+	b.click(w.Lapsed)
+	b.has(k[0].Text)
+	if dir := os.Getenv("SHOTS"); dir != "" {
+		shoot(t, dir+"/lapsed.png", b.tt.Image())
 	}
 }
 

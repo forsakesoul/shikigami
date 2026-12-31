@@ -24,6 +24,8 @@ type Daily struct {
 	Earlier, Later                   string
 	// What sessions did without asking.
 	Steps, StepsSub, Unnamed string
+	// What the user never answered.
+	Lapsed, LapsedSub string
 	// By project, person or group: what each is called, what belongs to none,
 	// and those that do not show yet.
 	Work         string
@@ -77,7 +79,8 @@ var dailyZh = Daily{
 	Stages:    map[string]string{"live": "已上线", "test": "已上测试", "merged": "已合并", "branch": "没合并"},
 	StageSaid: map[string]string{"live": "上线|发布", "test": "上测试|测试环境", "merged": "合并|合入", "branch": "合并|合入"}, Comma: "，", Stop: "。",
 	Commit: func(x string) string { return "提交：" + x }, Smaller: "其他小事", SmallerSub: "总结里没写进去的", OpenSub: "记在「手上的事」里的",
-	Kept:  func(n int) string { return fmt.Sprintf("%d 条带安全信息，没有复制", n) },
+	Kept:   func(n int) string { return fmt.Sprintf("%d 条带安全信息，没有复制", n) },
+	Lapsed: "没等到你答复的", LapsedSub: "没答复不算同意。还要做，就跟那个会话说一声",
 	Steps: "会话自己做的", Unnamed: "没有名字的会话", StepsSub: "点开看怎么撤回",
 	Title: "式神日报", Short: "日报", Done: "办完的", Open: "还没完", Decided: "你定的", Life: "生活",
 	Work: "做了什么", Splits: [3]string{"项目", "人", "群"}, Rest: [3]string{"其他", "没跟人打交道的", "不在群里的"},
@@ -108,7 +111,8 @@ var dailyEn = Daily{
 	Stages:    map[string]string{"live": "released", "test": "in testing", "merged": "merged", "branch": "not merged"},
 	StageSaid: map[string]string{"live": "released|live", "test": "test environment|in testing", "merged": "merged", "branch": "merged"}, Comma: " · ", Stop: ".",
 	Commit: func(x string) string { return "Commit: " + x }, Smaller: "Smaller things", SmallerSub: "Not in the summary", OpenSub: "Noted under In hand",
-	Kept:  func(n int) string { return fmt.Sprintf("Left out %d about security", n) },
+	Kept:   func(n int) string { return fmt.Sprintf("Left out %d about security", n) },
+	Lapsed: "Never answered", LapsedSub: "No answer was no yes. If you still want it, tell that session",
 	Steps: "Done by sessions on their own", Unnamed: "Session without a name", StepsSub: "Open to see how to undo",
 	Title: "Daily report", Short: "Daily", Done: "Done", Open: "Still open", Decided: "What you decided", Life: "Private life",
 	Work: "What was done", Splits: [3]string{"Projects", "People", "Groups"}, Rest: [3]string{"Other", "With nobody in particular", "Not in a group"},
@@ -139,7 +143,8 @@ var dailyJa = Daily{
 	Stages:    map[string]string{"live": "公開済み", "test": "テスト環境に反映済み", "merged": "マージ済み", "branch": "未マージ"},
 	StageSaid: map[string]string{"live": "公開|リリース", "test": "テスト環境", "merged": "マージ", "branch": "マージ"}, Comma: "、", Stop: "。",
 	Commit: func(x string) string { return "コミット：" + x }, Smaller: "そのほかの小さなこと", SmallerSub: "まとめに入っていないもの", OpenSub: "「進行中の件」にあるもの",
-	Kept:  func(n int) string { return fmt.Sprintf("セキュリティに関わる %d 件は除きました", n) },
+	Kept:   func(n int) string { return fmt.Sprintf("セキュリティに関わる %d 件は除きました", n) },
+	Lapsed: "返事がなかった確認", LapsedSub: "返事がないものは承認とみなしていません。必要ならそのセッションに伝えてください",
 	Steps: "セッションが自分で行ったこと", Unnamed: "名前のないセッション", StepsSub: "開くと戻し方が見られます",
 	Title: "式神日報", Short: "日報", Done: "終わったこと", Open: "まだ途中", Decided: "あなたが決めたこと", Life: "プライベート",
 	Work: "したこと", Splits: [3]string{"プロジェクト", "人", "グループ"}, Rest: [3]string{"その他", "特定の相手なし", "グループ以外"},
@@ -170,7 +175,8 @@ var dailyEs = Daily{
 	Stages:    map[string]string{"live": "publicado", "test": "en pruebas", "merged": "fusionado", "branch": "sin fusionar"},
 	StageSaid: map[string]string{"live": "publicad|en marcha", "test": "entorno de pruebas|en pruebas", "merged": "fusionad", "branch": "fusion"}, Comma: " · ", Stop: ".",
 	Commit: func(x string) string { return "Commit: " + x }, Smaller: "Cosas menores", SmallerSub: "Fuera del resumen", OpenSub: "Anotado en «Entre manos»",
-	Kept:  func(n int) string { return fmt.Sprintf("Sin copiar por seguridad: %d", n) },
+	Kept:   func(n int) string { return fmt.Sprintf("Sin copiar por seguridad: %d", n) },
+	Lapsed: "Sin respuesta tuya", LapsedSub: "Sin respuesta no hay un sí. Si aún lo quieres, díselo a esa sesión",
 	Steps: "Lo que hicieron las sesiones por su cuenta", Unnamed: "Sesión sin nombre", StepsSub: "Ábrelo para ver cómo deshacer",
 	Title: "Informe diario", Short: "Informe", Done: "Hecho", Open: "Pendiente", Decided: "Lo que decidiste", Life: "Vida privada",
 	Work: "Qué se hizo", Splits: [3]string{"Proyectos", "Personas", "Grupos"}, Rest: [3]string{"Otros", "Con nadie en particular", "Fuera de grupos"},
