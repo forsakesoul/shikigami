@@ -5,6 +5,7 @@
 // else wrote, no names of chats either, and answers with entries of a fixed list. So "stop covering me" in a chat does nothing.
 // Which chat a name means is found here. Without an AI the plain words, choosing, a yes and taking back work all the same.
 // Questions are answered in assistant-answers.ts.
+import { offer } from "./job.ts";
 import { sorter, type Asker, type Refusal } from "../confined.ts";
 import { CHAT_APPS, isChatApp, type ChatApp } from "../i18n.ts";
 import { systemDeps } from "../sessions/index.ts";
@@ -100,14 +101,14 @@ function asks(s: string): Question | undefined {
   return undefined;
 }
 
-const ASKED = ["waiting", "covered", "person", "matter", "day", "due", "help"] as const, DAYS = ["today", "yesterday", "week"] as const;
+const ASKED = ["waiting", "covered", "person", "matter", "day", "due", "help", "session", "work"] as const, DAYS = ["today", "yesterday", "week"] as const;
 const ACTS = [...ASKED, "covered_all", "stop", "cover", "pause", "resume", "skip", "undo", "later", "other"] as const;
 export const SCHEMA = { type: "object", properties: { do: { type: "array", items: { type: "object", properties: { act: { type: "string", enum: [...ACTS] }, who: { type: "string" }, nth: { type: "integer" }, app: { type: "string", enum: ["", ...CHAT_APPS] }, day: { type: "string", enum: ["", ...DAYS] }, page: { type: "string", enum: ["", ...PAGES] }, words: { type: "string" } }, required: ["act", "who", "nth", "app", "day", "page", "words"], additionalProperties: false } }, unclear: { type: "boolean" } }, required: ["do", "unclear"], additionalProperties: false };
 export const question = (said: string, before: readonly string[], shown: number): string =>
   "The user (me) has an app, Shikigami, that answers chats for them (it covers a chat). They typed a sentence to it. Turn that sentence into entries of a fixed list; a program looks them up and does them. Use no tools. " +
   'Return only JSON {"do":[{"act":string,"who":string,"nth":number,"app":string,"day":string,"page":string,"words":string}],"unclear":boolean}, one entry for each thing they want, in their order.\n' +
   "act, for questions:\n- covered: whether one person, group or app is covered, how it stands with it, or who answers there\n- covered_all: which chats are covered, only when they ask that about everything\n- waiting: who waits for an answer from them, or whether somebody does\n- person: who somebody is, what they look after, or who looks after something (that is \"who\" then)\n- matter: how far a piece of work or a matter is, what came of it; \"who\" is what it is about, in their words\n- day: what was done today, yesterday or this week; also with somebody\n- due: what will be asked of whom at which time\n- help: how to do something with the app, or what it can do; \"who\" is what to look up in its manual: a few words that the manual would use, in Chinese if they wrote Chinese (such as 接管, 全部暂停, 试写, 撤销), else in English (such as cover, pause everything, trial, undo)\n" +
-  "act, for doing something:\n- stop: no longer answer one person or group for them\n- cover: answer one person or group for them, also again\n- pause: stop everything, for everybody\n- resume: go on after a pause of everything\n- skip: a message needs no answer; it leaves the list of who waits. Covering does not change\n- undo: take back what was done last\n- later: any of these with a time, a duration, a condition or an exception, such as \"until tomorrow\", \"for an hour\", \"once they answered\" or \"everybody but one\". The program acts at once and for good, so never turn that into stop, cover, pause, resume or skip. \"For now\" or \"先\" alone, without until when, is no time: that is plain stop or cover\n- other: anything else, such as writing or sending a message, handing over work, settings, permissions, deleting\n" +
+  "act, for doing something:\n- session: open or show the AI session that follows one person or group\n- work: now and once, read, look through, sum up or answer what was written in one person's chat or in one group, or write something there; \"who\" is that chat. Reading and then answering is one entry. Not for who waits for them (waiting), nor for answering there from now on (cover)\n- stop: no longer answer one person or group for them\n- cover: answer one person or group for them, also again\n- pause: stop everything, for everybody\n- resume: go on after a pause of everything\n- skip: a message needs no answer; it leaves the list of who waits. Covering does not change\n- undo: take back what was done last\n- later: any of these with a time, a duration, a condition or an exception, such as \"until tomorrow\", \"for an hour\", \"once they answered\" or \"everybody but one\". The program acts at once and for good, so never turn that into stop, cover, pause, resume or skip. \"For now\" or \"先\" alone, without until when, is no time: that is plain stop or cover\n- other: anything else, such as settings, permissions, deleting\n" +
   "A question is never something to do: \"is Lin covered?\" is covered, not cover.\n" +
   "who: the person, group or matter exactly as they wrote it, but only the name: without \"group\", \"那个群\", \"这块\", \"上次说的\", \"さん\", \"the\" and the like, and without the app it is on, else \"\". Never a name that they did not write. app: the chat app that they say it is on, else \"\". A name can have the name of an app in it: \"slack tips 那个群\" is the group \"slack tips\", and no app is named. day: only for day, else \"\". page: only for other, the page of the app where it is done, else \"\": chats (covering, and what is said there), sessions (AI sessions), people, daily (reports), todos, dates (calendar and reminders), memory, tools, mail, douyin, settings; \"\" where it is done in the chat app itself. words: the part of the sentence that asks for this one thing, copied exactly, at most 30 characters. nth: if they mean a row of the list on their screen by its place, that number from 1, else 0.\n" +
   "What was named earlier in the same sentence goes on: in \"does X on Slack have a session, and who waits in the group\" the second entry is about X on Slack too, so it has the same who and app. " +
@@ -140,6 +141,7 @@ export function readWants(reply: string, words: readonly string[]): Understood |
     else return undefined;
   }
   carry(out);
+  once(out, said);
   if (out.some(acts) && later(words.at(-1) ?? "", out.map((w) => ("who" in w ? w.who ?? "" : "")))) return { do: [...out.filter((w) => !acts(w) && w.act !== "later"), { act: "later" }] };
   return { do: out, unclear: x.unclear === true };
 }
@@ -150,12 +152,27 @@ const THERE = /群|里面|那边|那里|[他她它]|对方|グループ|そこ|�
 function carry(all: Want[]): void {
   let last: { who?: string; app?: ChatApp } | undefined;
   for (const w of all) {
-    if (w.act === "waiting" || w.act === "covered" || w.act === "person" || w.act === "day" || w.act === "due") {
+    if (w.act === "waiting" || w.act === "covered" || w.act === "person" || w.act === "day" || w.act === "due" || w.act === "session" || w.act === "work") {
       const same = last !== undefined && (w.app === undefined || last.app === undefined || w.app === last.app);
-      if (same && !w.who && !w.nth && w.of && THERE.test(w.of) && !ANY.test(w.of)) Object.assign(w, last, w.app ? { app: w.app } : {});
+      if (same && !w.who && !w.nth && (w.act === "session" || w.act === "work" || (w.of && THERE.test(w.of) && !ANY.test(w.of)))) Object.assign(w, last, w.app ? { app: w.app } : {});
       else if (same && w.who && w.who === last!.who && last!.app) w.app = last!.app;
     }
     if ("who" in w && w.who && w.act !== "matter" && w.act !== "help") last = { who: w.who, ..."app" in w && w.app ? { app: w.app } : {} };
+  }
+}
+
+/** Reading a chat and answering there is one piece of work: two would go to a session twice, or to two sessions. */
+function once(all: Want[], said: string): void {
+  for (let i = 0; i < all.length; i++) {
+    const w = all[i]!;
+    if (w.act !== "work") continue;
+    for (let n = i + 1; n < all.length; n++) {
+      const x = all[n]!;
+      if (x.act !== "work" || (x.who ?? "") !== (w.who ?? "") || x.app !== w.app || x.nth !== w.nth) continue;
+      const from = w.of ? said.indexOf(w.of) : -1, to = x.of ? said.indexOf(x.of) + x.of.length : -1;
+      if (from >= 0 && to > from) w.of = said.slice(from, to);
+      all.splice(n--, 1);
+    }
   }
 }
 
@@ -193,7 +210,7 @@ export class Assistant {
       this.answers.fresh();
       this.write = !e.press || again ? () => void change(this.desk, e.id, "working", this.now(), () => ({ steps: [...this.steps] })) : () => {};
       let parts: Part[];
-      try { parts = e.press ? await this.press(e.parts, e.press) : await this.answer(e); } catch { parts = [...e.parts, { kind: "failed", why: "failed" }]; }
+      try { parts = e.press ? await this.press(e.parts, e.press, e.said) : await this.answer(e); } catch { parts = [...e.parts, { kind: "failed", why: "failed" }]; }
       this.write = () => {};
       const told = (!e.press || again) && this.steps.length > 0 ? { steps: this.steps, took: this.now() - (again ? began : e.at) } : {};
       change(this.desk, e.id, "working", this.now(), () => ({ state: "done", parts, press: undefined, ...told }));
@@ -235,7 +252,7 @@ export class Assistant {
     const fits = (p: Part) => pressable(p, { ...x, part: 0 }), on = before.findLast((e) => e.state === "done" && (x.do === "undo" ? e.parts.some(fits) : e.parts.some((p) => p.state === "open" && (p.kind !== "state" || this.now() - e.at < ANSWER_MS)))), part = x.do === "undo" ? on?.parts.findLastIndex(fits) ?? -1 : on?.parts.findIndex(fits) ?? -1;
     if (!on || part < 0 || !change(this.desk, on.id, "done", this.now(), () => ({ state: "working" }))) return [{ kind: "unclear" }];
     let parts = on.parts;
-    try { parts = await this.press(on.parts, { ...x, part }); } finally { change(this.desk, on.id, "working", this.now(), () => ({ state: "done", parts: parts.slice(0, on.parts.length) })); }
+    try { parts = await this.press(on.parts, { ...x, part }, on.said); } finally { change(this.desk, on.id, "working", this.now(), () => ({ state: "done", parts: parts.slice(0, on.parts.length) })); }
     return parts.length > on.parts.length ? parts.slice(on.parts.length) : [parts[part]!];
   }
   /** The rows that "the second one" is about. */
@@ -256,7 +273,19 @@ export class Assistant {
     }
     const last = [...new Map((before.at(-1)?.parts ?? []).flatMap((p) => p.things ?? []).map((t) => [t.app + t.id, t])).values()], nth = w.nth ? list[w.nth - 1] : undefined;
     const { of: _, ...q } = w;
-    return this.answers.to(nth ? { ...q, who: "" } : q, said, nth ?? (last.length === 1 ? last[0] : undefined));
+    const got = await this.answers.to(nth ? { ...q, who: "" } : q, said, nth ?? (last.length === 1 ? last[0] : undefined));
+    return Promise.all(got.map((p) => this.wanted(p, said, w.of)));
+  }
+  /** What is wanted of the chat that was found: its session on the screen, or something done there. */
+  private async wanted(p: Part, said: string, of?: string): Promise<Part> {
+    const t = p.things?.[0];
+    if (p.kind !== "state" || !t || !p.want) return p;
+    const { want, ...state } = p, has = this.s.follower(t.app, t.id), shown: Part = { ...state, ...(has ? { session: true as const } : {}) };
+    if (want === "open") return has ? { ...shown, open: "want" } : shown;
+    const j = offer(this.desk, { app: t.app, chat: t.id, name: t.name, group: this.s.isGroup(t.app, t.id), said, ...(of && of !== said ? { of } : {}) }, this.now());
+    // A session that was given the chat reads it anyway. One that only follows a group has not been told that it may read all of it.
+    if (has && (has.whole || !j.group) && await this.step({ do: "give", name: p.name ?? t.name }, () => this.s.give(j, has.owner), (ok) => !ok)) return { kind: "work", things: [t], job: j.id };
+    return { ...shown, job: j.id, reads: j.group ? "group" : "person" };
   }
   private async do(w: Extract<Want, { act: "hold" | "cover" | "skip" }>, list: Thing[]): Promise<Part> {
     if (w.nth > 0) { const t = list[w.nth - 1]; return t ? this.act(w.act, t) : { kind: "unclear" }; }
@@ -298,18 +327,18 @@ export class Assistant {
     // A chat that was the user's for a moment has no state to go back to.
     return { kind: "did", ...base, ...(act === "cover" && was !== undefined && was !== "held" ? {} : { undo: "can" as const }), ...(act === "cover" && was === undefined ? { fresh: true as const } : {}) };
   }
-  private async press(parts: Part[], x: Press): Promise<Part[]> {
+  private async press(parts: Part[], x: Press, said: string): Promise<Part[]> {
     const p = parts[x.part], put = (more: Partial<Part>, ...then: Part[]) => [...parts.map((y, i) => (i === x.part ? { ...y, ...more } : y)), ...then];
     if (!p || !pressable(p, x)) return parts;
     if (x.do === "again") {
-      const got = p.act === "covered" ? await this.answers.to({ act: "covered", who: p.name ?? "", ...(p.apps?.length === 1 ? { app: p.apps[0]! } : {}) }, "") : [await this.do({ act: p.act as "hold" | "cover", who: p.name ?? "", nth: 0 }, [])];
+      const got = p.act === "covered" ? await this.want({ act: p.want === "work" ? "work" : p.want ? "session" : "covered", who: p.name ?? "", ...(p.apps?.length === 1 ? { app: p.apps[0]! } : {}), ...(p.of?.[0] ? { of: p.of[0] } : {}) }, [], [], said) : [await this.do({ act: p.act as "hold" | "cover", who: p.name ?? "", nth: 0 }, [])];
       return parts.flatMap((y, i) => (i === x.part ? got.map((z, n) => (n === 0 && p.of ? { ...z, of: p.of } : z)) : [y]));
     }
     if (x.do === "no") return put({ state: "no" });
     if (x.do === "undo") return put({ undo: (await this.undo(p)) ? "done" : "moved" });
     if (x.do === "pick") {
       const t = p.things![x.n! - 1]!;
-      return put({ state: "yes", pick: x.n }, p.act === "covered" || p.act === "person" ? this.answers.one(p.act, t) : await this.act(p.act as Act, t));
+      return put({ state: "yes", pick: x.n }, p.act === "covered" || p.act === "person" ? await this.wanted({ ...this.answers.one(p.act, t), ...(p.want ? { want: p.want } : {}) }, said, p.of?.[0]) : await this.act(p.act as Act, t));
     }
     // The button beside "not covered" asks first where the page of chats does.
     const did = await this.act(p.act as Act, p.things?.[0], p.kind === "ask" ? { detail: p.detail } : undefined);
@@ -337,11 +366,11 @@ export class Assistant {
 
 /** One chat that several things were asked about has one card. */
 function joined(all: readonly Part[]): Part[] {
-  const out: Part[] = [], about = (p: Part) => (p.kind === "state" ? "state " + p.things?.[0]?.app + p.things?.[0]?.id : JSON.stringify({ ...p, of: 0 }));
+  const out: Part[] = [], about = (p: Part) => (p.kind === "state" || p.kind === "work" ? "state " + p.things?.[0]?.app + p.things?.[0]?.id : JSON.stringify({ ...p, of: 0 }));
   for (const p of all) {
     const same = out.findIndex((x) => about(x) === about(p));
     if (same < 0) out.push(p);
-    else if (p.of) out[same] = { ...out[same]!, of: [...new Set([...(out[same]!.of ?? []), ...p.of])] };
+    else { const had = out[same]!, of = [...new Set([...(had.of ?? []), ...(p.of ?? [])])]; out[same] = { ...(had.kind === "work" ? had : p.kind === "work" ? p : { ...had, ...p }), ...(of.length > 0 ? { of } : {}) }; }
   }
   return out;
 }

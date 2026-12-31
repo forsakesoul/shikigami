@@ -4,9 +4,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Answer } from "../src/confined.ts";
 import { Assistant, later, plain, question, readWants, VERB } from "../src/platforms/assistant.ts";
+import { job, jobCommand, over } from "../src/platforms/job.ts";
 import { answers, answerView, askAnswer, goAnswer, pressAnswer } from "../src/platforms/answer.ts";
 import { hold, heldDrafts } from "../src/platforms/lark/oncall-ask.ts";
-import { AppSession, type Deps } from "../src/platforms/lark/oncall-app.ts";
+import { CHAT_APPS } from "../src/i18n.ts";
+import { AppSession, PROTOCOL, type Deps } from "../src/platforms/lark/oncall-app.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import type { Target } from "../src/platforms/lark/oncall-policy.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
@@ -77,6 +79,66 @@ for (const only of [false, true]) describe(only ? "WeChat alone" : "Lark and WeC
     expect(own.get("room:" + LIN)).toEqual({ ...kept, status: "discovered" });
     expect(prompts).toEqual([]);
     expect(await said("撤回")).toEqual([{ kind: "unclear" }]);
+  });
+
+  test("a session does what the assistant cannot, and reads a chat only after the button in the app", async () => {
+    const group: Target = { chat: only ? "123@chatroom" : "oc_birds", scope: "group", name: "Birds", since: 1 }, line = "Look at what nobody answered in Birds and answer once";
+    own.search = async (scope, q) => (scope === "group" && q === "Birds" ? [group] : []);
+    const entry = (act: string, words: string, who = "Birds") => ({ act, who, nth: 0, app: "", day: "", page: "", words });
+    // Without a session: one card, and nothing is opened or handed over by the sentence alone.
+    reply = { ok: true, text: JSON.stringify({ do: [entry("session", "Look at"), entry("work", "what nobody answered", ""), entry("work", "answer once", "")], unclear: false }) };
+    const [card, ...more] = await said(line);
+    expect(more).toEqual([]);
+    expect(card).toMatchObject({ kind: "state", is: "off", state: "open", reads: "group", of: ["Look at", "what nobody answered in Birds and answer once"], things: [{ id: group.chat, name: "Birds" }] });
+    const id = all().at(-1)!.id, j = () => job(desk, card!.job!)!;
+    expect([j().said, j().group, j().agreed, j().given]).toEqual([line, true, undefined, undefined]);
+    expect(() => jobCommand(desk, [j().id, "--done", "Read 6"])).toThrow();
+    // What the app may not do is not agreed to either.
+    const ran: string[][] = [], started: string[][] = [], base = { now: Date.now, running: () => true, touched: () => {}, tabs: () => ({}), hasRex: () => false, run: async (...c: string[]) => { ran.push(c); return null; } };
+    const program = (may: boolean, up: boolean) => { const x = new AppSession(desk, { ...base, mayAct: async () => may, sessions: () => ({ start: async (...c: unknown[]) => { started.push([String(c[1]), ...(c[2] as string[])]); return up ? "Terminal" : null; } }) as never }); void x.hello(PROTOCOL, undefined, CHAT_APPS); return x; };
+    const tap = (x: AppSession) => x.handle(JSON.stringify({ id: 1, do: "act", act: { do: "tk-work", id: id + ":0" } })) as Promise<{ error?: string }>;
+    expect((await tap(program(false, true))).error).toBe("readonly");
+    expect([j().agreed, started]).toEqual([undefined, []]);
+    // One that did not open leaves the button, and no consent.
+    expect((await tap(program(true, false))).error).toBe("failed");
+    expect([j().agreed, all().at(-1)!.parts[0]!.job]).toEqual([undefined, card!.job]);
+    started.length = 0;
+    const x = program(true, true);
+    expect((await tap(x)).error).toBeUndefined();
+    expect((await tap(x)).error).toBe("gone");
+    expect([started.length, started[0]![0], j().agreed?.at]).toEqual([1, "Birds", Date.now()]);
+    expect(started[0]!.at(-1)).toContain(JSON.stringify(line));
+    expect(started[0]!.at(-1)).toContain("oncall job " + j().id);
+    // It covers nothing.
+    expect(own.plan().targets[group.chat]).toBeUndefined();
+    const shows = () => shown(desk, Date.now(), false, CARDS, "zh", (i) => x.jobView(i)).entries.at(-1)!.parts;
+    expect(shows()).toMatchObject([{ kind: "work", is: "working", of: ["Look at", "what nobody answered in Birds and answer once"] }]);
+    jobCommand(desk, [j().id, "--done", "Read 6,\nanswered 1"]);
+    expect(shows()).toMatchObject([{ is: "done", text: "Read 6, answered 1" }]);
+    expect(over(j(), Date.now())).toBeTrue();
+    // An app that does not know the card is not told that nothing was understood.
+    expect(shown(desk, Date.now(), false, undefined, "zh").entries.at(-1)!.parts).toMatchObject([{ kind: "page", page: "sessions" }]);
+  });
+
+  test("a direct chat goes to the session that has it at once, a group only after the button", async () => {
+    desk.exec = (async () => "") as never;
+    own.set("session:" + LIN, { block: "", id: "aaaa0001-0000-4000-8000-000000000000" });
+    const given: string[][] = [];
+    s.give = async (j, owner) => { given.push([owner, j.name, j.said]); return true; };
+    const ask = (act: string) => { reply = { ok: true, text: JSON.stringify({ do: [{ act, who: "林小雨", nth: 0, app: "", day: "", page: "", words: "" }], unclear: false }) }; };
+    ask("work");
+    expect(await said("看看林小雨说了什么，帮我回一下")).toEqual([{ kind: "work", things: [{ id: LIN, app, name: "林小雨" }], job: expect.any(String) }]);
+    expect(given).toEqual([["claude-aaaa0001", "林小雨", "看看林小雨说了什么，帮我回一下"]]);
+    // It does not run any more: the button opens one.
+    s.give = async () => false;
+    expect(await said("再看看林小雨说了什么，帮我回一下")).toMatchObject([{ kind: "state", session: true, reads: "person", job: expect.any(String) }]);
+    ask("session");
+    expect(await said("打开林小雨那个会话给我看看")).toMatchObject([{ kind: "state", session: true, open: "want" }]);
+    // A session that only follows a group was never told that it may read all of it.
+    s.follower = () => ({ owner: "claude-bbbb0002", whole: false }); s.isGroup = () => true;
+    s.give = async () => { throw Error("not asked"); };
+    ask("work");
+    expect(await said("看看林小雨那边没人回的，回一次")).toMatchObject([{ kind: "state", session: true, reads: "group", job: expect.any(String) }]);
   });
 
   test("an answer on its way does not go out once it is stopped", async () => {
@@ -404,11 +466,11 @@ describe("questions", () => {
   });
 });
 
-test("the forty sentences: those that need no AI, and that an answer for each is read", () => {
-  expect(CASES).toHaveLength(40);
+test("the sentences: those that need no AI, and that an answer for each is read", () => {
+  expect(CASES).toHaveLength(46);
   for (const c of CASES) {
     if (c.plain) expect([c.said, plain(c.said)]).toEqual([c.said, { do: c.want }] as never);
-    const reply = { do: c.want.map((w) => ({ who: "", nth: 0, app: "", day: "", ...w, act: ({ list: "covered_all", hold: "stop" } as Record<string, string>)[w.act] ?? w.act })), unclear: false };
+    const reply = { do: c.want.map((w) => ({ who: "", nth: 0, app: "", day: "", ...w, act: ({ list: "covered_all", hold: "stop", page: "other" } as Record<string, string>)[w.act] ?? w.act })), unclear: false };
     expect([c.said, readWants(JSON.stringify(reply), [...(c.before ?? []), c.said])?.do.length]).toEqual([c.said, c.want.length]);
   }
 });

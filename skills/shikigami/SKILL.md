@@ -351,6 +351,7 @@ shikigami oncall ask --short '<one sentence, at most 80 characters>' '<…>'   #
 shikigami oncall ask --no-hurry '<question>'                           # not urgent: on the user's list, nothing rings; the answer wakes you. Settled another way: ask --drop <id>
 shikigami oncall ask --read-only '<…>'                                    # it only reads; the user can allow that for the session
 shikigami oncall ask --blocked '<…>'                                      # your host's permission check stopped it: the user sees why you ask
+shikigami oncall job <id> [--done|--needs '<one sentence>']                # what the user gave you in the app's assistant and agreed to there, for that one time; then how it went
 shikigami oncall asked <id>                                               # the recorded answer
 ```
 

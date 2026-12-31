@@ -334,6 +334,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   if (op === "note") return note(desk, rest);
   if (op === "trusted") return trusted(desk, rest);
   if (op === "asked") return asked(desk, rest);
+  if (op === "job") return (await import("../job.ts")).jobCommand(desk, rest);
   if (op === "board") return board(desk, rest, session);
   if (op === "delegate") return delegate(desk, rest, () => { if (!session) throw Error("Only for a session"); return session(); });
   if (op === "start") {

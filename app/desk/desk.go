@@ -581,13 +581,18 @@ type Outcome struct {
 	Day, Ref  string   // today, yesterday or week, and the report to open
 	Of        []string // of several things in one sentence, the user's words for those that this answers
 	Page      string   // where the app does what the assistant cannot
+	// Of a chat: Session is that one can be shown, and Job that a session can be
+	// opened to do what was asked, which then reads what Reads says, group or
+	// person. Open is want, done or no, where its session was asked for.
+	Session          bool
+	Job, Reads, Open string
 }
 
 // Cards are the kinds of an Outcome that this app can show. It says so in its
 // greeting, so that a newer service answers with none that it would not know.
 var Cards = []string{
 	"waiting", "covered", "did", "ask", "pick", "nobody", "already", "failed", "unclear", "page", "later",
-	"state", "app", "person", "day", "due", "matter", "help", "which", "missing",
+	"state", "app", "person", "day", "due", "matter", "help", "which", "missing", "work",
 }
 
 // Row is a line of an answer. Kind and Ref are what it is from: a matter, date,
@@ -753,6 +758,7 @@ const (
 	SayNo    Verb = "tk-no"
 	SayUndo  Verb = "tk-undo"
 	SayAgain Verb = "tk-again" // look once more where an app did not answer
+	SayWork  Verb = "tk-work"  // a session does it, and may read that chat for it
 
 	AddTag   Verb = "tag"
 	SetRule  Verb = "rule"

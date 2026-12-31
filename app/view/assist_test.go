@@ -236,6 +236,16 @@ func staged(b *bench) []desk.Spoken {
 		{ID: "s1", Said: "A 1 B 1 C 1", State: "working", At: time.Now().Add(-12 * time.Second), Steps: []desk.Stage{read, run}, Parts: []desk.Outcome{waits}},
 		{ID: "s2", Said: "A 1 B 1 C 1", State: "done", At: time.Now().Add(-time.Minute), Steps: []desk.Stage{read, find}, Took: 12300, Parts: []desk.Outcome{waits, state, page}},
 		{ID: "s3", Said: "B 1", State: "done", At: time.Now(), Steps: []desk.Stage{slow}, Took: 15000, Parts: []desk.Outcome{{Kind: "missing", Act: "covered", Name: "Birds", Silent: []desk.App{desk.Slack}}}},
+		{ID: "s4", Said: "A 1 B 1 C 1", State: "done", At: time.Now(), Took: 9000, Parts: []desk.Outcome{
+			{Kind: "state", Of: []string{"A 1", "B 1"}, Is: "off", Act: "cover", State: "open", Job: "1a2b3c4d", Reads: "group", Things: []desk.Whom{birds}},
+			{Kind: "state", Of: []string{"C 1"}, Is: "session", By: "Route", Session: true, Open: "done", Things: []desk.Whom{birds}},
+		}},
+		{ID: "s5", Said: "A 1 B 1 C 1", State: "done", At: time.Now(), Parts: []desk.Outcome{
+			{Kind: "state", Is: "session", By: "Route", Session: true, Job: "1a2b3c4d", Reads: "group", Things: []desk.Whom{birds}},
+			{Kind: "work", Is: "working", By: "Route", Ref: "claude-aaaa0001", Things: []desk.Whom{birds}},
+			{Kind: "work", Is: "done", By: "Route", Ref: "claude-aaaa0001", Text: "6 / 1", Things: []desk.Whom{birds}},
+			{Kind: "work", Is: "needs", Text: "6 / 1", Things: []desk.Whom{birds}},
+		}},
 	}
 }
 
@@ -319,8 +329,10 @@ func TestAssistShots(t *testing.T) {
 		b.tt.SetDark(dark)
 		play(b)
 		shoot(t, dir+"/assist-mac"+map[bool]string{true: "-dark"}[dark]+".png", b.tt.Image())
-		b.alter(func(s *desk.Snapshot) { s.Talk = &desk.Assist{Entries: staged(b)} })
+		b.alter(func(s *desk.Snapshot) { s.Talk = &desk.Assist{Entries: staged(b)[1:3]} })
 		shoot(t, dir+"/steps-mac"+map[bool]string{true: "-dark"}[dark]+".png", b.tt.Image())
+		b.alter(func(s *desk.Snapshot) { s.Talk = &desk.Assist{Entries: staged(b)[3:]} })
+		shoot(t, dir+"/steps-mac-work"+map[bool]string{true: "-dark"}[dark]+".png", b.tt.Image())
 	}
 }
 

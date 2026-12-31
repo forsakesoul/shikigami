@@ -282,6 +282,8 @@ func (m *Model) stepName(x desk.Stage) string {
 		return t.Matter(x.Name)
 	case "help":
 		return t.Help
+	case "give":
+		return t.Give(x.Name)
 	}
 	return t.Working // of a newer shikigami
 }
@@ -498,7 +500,7 @@ func (m *Model) part(p desk.Outcome, shut func() bool, press func(do desk.Verb, 
 		m.notHere(p)
 	case "later":
 		say(t.Later)
-	case "state", "app", "person", "day", "due", "matter", "help", "which", "missing":
+	case "state", "app", "person", "day", "due", "matter", "help", "which", "missing", "work":
 		m.replied(p, shut, press)
 	case "unclear":
 		if p.Why == "" {
