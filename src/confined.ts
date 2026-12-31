@@ -40,11 +40,12 @@ export class NotStarted extends Error {
 export const troubleOf = (error: unknown): RunTrouble => troubleIn(error) ?? "start";
 
 /** The arguments, or null when this Codex cannot be confined. session: go on with that conversation. keep: it may be gone on with. */
-export function confinedArgs(help: string, features: string, how: { session?: string; keep?: boolean; schema?: string; model?: string } = {}): string[] | null {
+export function confinedArgs(help: string, features: string, how: { session?: string; keep?: boolean; schema?: string; model?: string; addDir?: string } = {}): string[] | null {
   const known = features.split("\n").map((l) => l.trim().split(/\s{2,}/)).filter((x) => x.length === 3) as [string, string, string][];
   if (NEEDS.some((f) => !help.includes(f)) || !known.some(([name]) => name === "shell_tool")) return null;
   const off = known.filter(([name, stage, on]) => name === "shell_tool" || (stage !== "removed" && on === "true" && !PLUMBING.has(name))).map(([name]) => name);
   return ["exec", ...(how.session ? ["resume"] : []), "--json", "--skip-git-repo-check", ...(how.keep || how.session ? [] : ["--ephemeral"]), ...(how.session ? [] : ["--no-subagents"]), "--web-search", "disabled", ...(how.model ? ["-m", how.model, "-c", 'model_reasoning_effort="medium"'] : []),
+    ...(how.addDir ? ["--add-dir", how.addDir] : []),
     ...['sandbox_mode="read-only"', 'approval_policy="never"', "project_doc_max_bytes=0", "skills.include_instructions=false", "skills.bundled.enabled=false", 'history.persistence="none"'].flatMap((c) => ["-c", c]),
     ...off.flatMap((f) => ["--disable", f]), ...(how.schema ? ["--output-schema", how.schema] : []), ...(how.session ? [how.session] : []), "-"];
 }
@@ -174,7 +175,7 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     return { ...more, state: "failed", code: Number(code) || 1, reply: "", trouble };
   };
   /** schema: what the answer has to look like, as JSON. */
-  const start = (id: string, prompt: string, { schema, light, what, ...how }: { what: Feature; session?: string; from?: string; keep?: boolean; schema?: string; /** Sorting and finding: with the small model, unless the user wants their own. */ light?: boolean }) => {
+  const start = (id: string, prompt: string, { schema, light, what, ...how }: { what: Feature; session?: string; from?: string; keep?: boolean; schema?: string; /** Sorting and finding: with the small model, unless the user wants their own. */ light?: boolean; /** A folder the session may read besides its own: pictures of DingTalk, for a reply. */ addDir?: string }) => {
     const mine = env(), dir = dirOf(id);
     if (existsSync(dir)) throw Error("There is such a run already");
     // A conversation goes on with whom it was begun.
@@ -191,6 +192,7 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     if (bin === null) throw new NotStarted("start");
     let args: string[] | null, own: NodeJS.ProcessEnv;
     try { own = ownEnv(e, ownHome(e)); args = confinedArgs(...(Object.values(abilitiesOf(bin, own)) as [string, string]), { ...how, ...(small ? { model: small } : {}), ...(schema ? { schema: join(dir, "schema.json") } : {}) }); } catch { throw new NotStarted("start"); }
+    // Pictures a reply is written about sit outside the empty folder: named to the sandbox, read-only as the rest.
     if (args === null) throw new NotStarted("old");
     tidy(e);
     mkdirSync(join(dir, "empty"), { recursive: true, mode: 0o700 });
@@ -214,11 +216,11 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     p.unref();
     return { id };
   };
-  const begin = (id: string, dir: string, e: NodeJS.ProcessEnv, ai: Ai, other: Other, prompt: string, schema: string | undefined, how: { session?: string; from?: string; keep?: boolean }, what: Feature) => {
+  const begin = (id: string, dir: string, e: NodeJS.ProcessEnv, ai: Ai, other: Other, prompt: string, schema: string | undefined, how: { session?: string; from?: string; keep?: boolean; addDir?: string }, what: Feature) => {
     const bin = SERVED[ai.id] ? "curl" : programOf(ai.id, e);
     if (bin === null) throw new NotStarted("start");
     let ready: ReturnType<Other["ready"]>;
-    try { ready = other.ready(bin, e, ai); } catch { throw new NotStarted("start"); }
+    try { ready = other.ready(bin, e, ai, how.addDir); } catch { throw new NotStarted("start"); }
     if (ready === null) throw new NotStarted("old");
     tidy(e);
     mkdirSync(join(dir, "empty"), { recursive: true, mode: 0o700 });
@@ -252,7 +254,7 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     const id = flag("--run-id"), prompt = args.slice(end + 1).join(" "), schema = flag("--schema");
     if (id === undefined) throw Error("--run-id is missing");
     const what = featureOf(flag("--for"));
-    if (op === "spawn") return start(id, prompt, { what, keep: args.slice(0, end).includes("--keep"), light: args.slice(0, end).includes("--light"), ...(schema ? { schema } : {}) });
+    if (op === "spawn") return start(id, prompt, { what, keep: args.slice(0, end).includes("--keep"), light: args.slice(0, end).includes("--light"), ...(schema ? { schema } : {}), ...(flag("--add-dir") ? { addDir: flag("--add-dir") } : {}) });
     const before = look(first);
     if (before.state !== "ended" || !("session" in before)) throw Error("Nothing to go on with");
     return start(id, prompt, { what, session: before.session as string, from: first });

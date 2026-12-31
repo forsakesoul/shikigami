@@ -108,6 +108,7 @@ import { readSent } from "./sent-log.ts";
 import { lately } from "../../lately.ts";
 import { idsOf, tidyTraces, trace, tracesTable } from "../trace.ts";
 import { adopt, unnamed } from "./moved.ts";
+import { picturesDir } from "../dingtalk/media.ts";
 
 type State = {
   cursor?: string;
@@ -1141,12 +1142,15 @@ export class Desk {
     hear(this, heardIn(t, messages, p.owner));
     return { messages, theirs: own < 0 ? messages : messages.slice(0, own) };
   }
+  /** What a reply's session may read besides its own folder: DingTalk's pictures, whose paths the messages name. */
+  private replyAccess(): string[] {
+    return this.app === "dingtalk" ? ["--add-dir", picturesDir()] : [];
+  }
   /** Begins a draft that the user asked for and reads before it goes out. Undefined: they have answered meanwhile. Without a run no AI began, and they can still write themselves. */
-  async beginDraft(t: Target): Promise<{ run?: string; upTo: string } | undefined> {
-    const p = this.plan(), { messages, theirs } = await this.waitsIn(p, t), run = randomUUID();
+  async beginDraft(t: Target): Promise<{ run?: string; upTo: string } | undefined> {    const p = this.plan(), { messages, theirs } = await this.waitsIn(p, t), run = randomUUID();
     if (theirs.length === 0) return undefined;
     const upTo = messages[0]!.message_id!, prompt = await this.askedFor(t, theirs, await this.earlier(p, t, theirs));
-    try { return this.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--for", "reply", "--run-id", run, "--", prompt).id === run ? { run, upTo } : { upTo }; } catch { return { upTo }; }
+    try { return this.agent("spawn", process.cwd(), ...this.replyAccess(), "--host", "codex", "--via", "headless", "--for", "reply", "--run-id", run, "--", prompt).id === run ? { run, upTo } : { upTo }; } catch { return { upTo }; }
   }
   private async askedFor(t: Target, theirs: LarkMessage[], earlier: string): Promise<string> {
     const said = this.material(theirs.slice(0, 20)), writers = new Set(theirs.map((x) => x.sender?.id ?? ""));
@@ -1168,7 +1172,7 @@ export class Desk {
       const messages = await this.upTo(t, message), own = messages.findIndex((x) => x.sender?.id === p.owner), theirs = own < 0 ? messages : messages.slice(0, own);
       prompt = await this.askedFor(t, theirs, await this.earlier(p, t, theirs));
     } else prompt = await this.askedFor(NOBODY, [{ message_id: "made", msg_type: "text", content: text } as LarkMessage], "");
-    if (this.agent("spawn", process.cwd(), "--host", "codex", "--via", "headless", "--for", "reply", "--run-id", run, "--", prompt).id !== run) throw Error("No draft");
+    if (this.agent("spawn", process.cwd(), ...this.replyAccess(), "--host", "codex", "--via", "headless", "--for", "reply", "--run-id", run, "--", prompt).id !== run) throw Error("No draft");
     return run;
   }
   async takeTry(t: Target | undefined, message: string, run: string): Promise<{ text: string | null; why: string } | undefined> {

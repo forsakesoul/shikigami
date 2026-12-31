@@ -15,6 +15,8 @@ export const mediaIdOf = (content: string | undefined): string | undefined =>
   /^\s*\[图片消息\]\(mediaId=([^)\s]+)\)/.exec(content ?? "")?.[1];
 
 const mediaDir = (env: NodeJS.ProcessEnv): string => join(env.SHIKIGAMI_HOME || join(homedir(), ".shikigami"), "dingtalk-media");
+/** The folder the pictures are kept in, that a session may be given to read. */
+export const picturesDir = (env: NodeJS.ProcessEnv = process.env): string => mediaDir(env);
 
 /** A name without separators, made distinct by the id it came from. */
 const nameOf = (messageId: string, mediaId: string): string => {

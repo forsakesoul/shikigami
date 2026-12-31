@@ -11,8 +11,8 @@ import type { Told } from "./confined.ts";
 
 type Env = NodeJS.ProcessEnv;
 export interface Other {
-  /** The arguments and the environment; null when this version cannot be confined. */
-  ready(bin: string, env: Env, ai: Ai): { args: string[]; env: Env } | null;
+  /** The arguments and the environment; null when this version cannot be confined. read: a folder it may read with the one tool that reads, for a reply about a picture. */
+  ready(bin: string, env: Env, ai: Ai, read?: string): { args: string[]; env: Env } | null;
   /** What goes in, when it is not the prompt itself. */
   body?(prompt: string, ai: Ai): string;
   read(out: string): Told;
@@ -41,17 +41,19 @@ const words = (x: unknown): string => (typeof x === "string" ? x : JSON.stringif
 
 const CLAUDE = ["--safe-mode", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence", "--no-chrome"];
 const claude: Other = {
-  ready(bin, env, ai) {
+  ready(bin, env, ai, read) {
     const own = bare(env);
     if (!knows(help(bin, own, "--help"), [...CLAUDE, "--tools", "--output-format"])) return null;
-    return { args: ["-p", ...(ai.light ? ["--model", ai.light] : []), ...CLAUDE, "--tools", "", "--output-format", "stream-json", "--verbose"], env: own };
+    // With a folder to read, the tool that reads is the one tool: it reads what the prompt names, and nothing else.
+    const tools = read !== undefined ? ["--tools", "Read", "--add-dir", read] : ["--tools", ""];
+    return { args: ["-p", ...(ai.light ? ["--model", ai.light] : []), ...CLAUDE, ...tools, "--output-format", "stream-json", "--verbose"], env: own };
   },
   read(out) {
     const t = nothing();
     let told = false;
     for (const e of lines(out)) {
       // It says itself what it was given.
-      if (e.type === "system" && e.subtype === "init") { told = true; if (!Array.isArray(e.tools) || e.tools.length > 0 || (e.mcp_servers?.length ?? 0) > 0) t.acted = true; }
+      if (e.type === "system" && e.subtype === "init") { told = true; if (!Array.isArray(e.tools) || (e.tools.length > 1 && e.tools[0] !== "Read") || (e.mcp_servers?.length ?? 0) > 0) t.acted = true; }
       if (e.type === "assistant" && Array.isArray(e.message?.content) && e.message.content.some((c: any) => /tool_use/.test(String(c?.type)))) t.acted = true;
       if (e.type === "result") {
         const u = e.usage; // what was read from the cache is told apart
