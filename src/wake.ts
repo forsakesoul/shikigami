@@ -27,7 +27,7 @@ import { habits, inChinese, voiced } from "./reply-style.ts";
 import { isMarked, wayToWrite } from "./mark.ts";
 import { APPS, type ChatApp } from "./i18n.ts";
 import { voiceOf } from "./voice.ts";
-import { begins, moveThings, onlyAsked, thingCame, thingsAnswered, thingSent, thingsIn, tidyThings, type Said, type Thing } from "./things.ts";
+import { begins, moveThings, onlyAsked, thingCame, thingSent, thingsIn, tidyThings, typedThere, type Said, type Thing } from "./things.ts";
 import type { Line, Sorted, Verdict } from "./triage.ts";
 import type { Activity, ChatError, ChatPlatform, ChatSource, CliRun, Identity, Message, Reaction } from "./platforms/types.ts";
 
@@ -204,6 +204,8 @@ export interface WakeState {
   senders?: Record<string, Sender>;
   /** The matters that sessions see to in a chat (things.ts). */
   things?: Record<string, Thing>;
+  /** Messages of ours that no session has noted yet, with the matters they would answer if the user wrote them (things.ts). */
+  typed?: Record<string, { at: number; things: Record<string, number> }>;
   /** direct chat → up to where it was read when its last watch ended: late answers are still looked for (late.ts). */
   late?: Record<string, LateRead>;
   /** "<owner>@<chat>" → how many messages of a direct chat woke the session without an hour's break, and whether it was
@@ -1240,7 +1242,10 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
     updateState(env, platform, (state) => {
       state.chats[key] = Math.max(state.chats[key] ?? -Infinity, reached);
       const mine = as === "user" && watches[0]!.p2p === true ? listed.filter((m) => own(m, as) && m.deleted !== true && typeof m.message_id === "string" && num(m.message_position) !== null).sort((a, b) => num(a.message_position)! - num(b.message_position)!).at(-1)?.message_id : undefined;
-      if (mine !== undefined && state.last?.[chat] !== mine && state.senders?.[mine] === undefined) thingsAnswered(state, chat, now());
+      if (mine !== undefined && state.last?.[chat] !== mine && state.senders?.[mine] === undefined) {
+        const place = (id: string) => num(listed.find((m) => m.message_id === id)?.message_position) ?? -Infinity;
+        typedThere(state, mine, chat, (id) => place(id) < place(mine), now());
+      }
       if (mine !== undefined && state.last?.[chat] !== mine) state.last = { ...Object.fromEntries(Object.entries(state.last ?? {}).filter(([c]) => state.watches.some((w) => w.chat === c))), [chat]: mine };
       // The user dealt with it themselves.
       const wrote = Math.max(-1, ...listed.filter((m) => own(m, as) && m.deleted !== true).map((m) => num(m.message_position) ?? -1)), lost = state.orphans?.[chat];

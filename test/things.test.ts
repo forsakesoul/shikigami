@@ -170,6 +170,32 @@ test("a quiet day, a chat nobody waits in, or the end of it by the session: put 
   expect(state().things).toEqual({});
 });
 
+test("a session's message that is read before it is noted is not the user's: what another one owes stays open", async () => {
+  start("telegram");
+  add(KIM, "hello"); await host(SHOP); setSystemTime(NOON + MIN);
+  send(TIMES, "Which week?", "Timetable");
+  const owes = () => view().things.filter((t) => t.session === SHOP).map((t) => t.waits);
+  add(KIM, "week 3"); await poll(20_000);
+  add(KIM, "Can you send me the bill for the lamp?"); await poll(20_000);
+  expect(owes()).toEqual(["us"]);
+  // It is out, the poller reads it, and only then the session notes it.
+  const id = add(ME, "Thanks!");
+  await poll(5_000);
+  registerWatch({ id, chat: CHAT, as: "user", owner: TIMES, ttlMs: 24 * HOUR, chatWide: false, position: n, sent: true, said: { text: "Thanks!" } }, process.env, Date.now(), P);
+  await poll(); await poll();
+  expect(owes()).toEqual(["us"]);
+  // The user writes, and Kim asks once more before anybody looks: that is still open.
+  add(ME, "I'll bring it"); add(KIM, "And a red lamp, do you have one?");
+  await poll(20_000); await poll(); await poll();
+  expect(owes()).toEqual(["us"]);
+  add(ME, "Yes, we do");
+  await poll(20_000);
+  expect(owes()).toEqual(["us"]); // not sure yet
+  await poll();
+  expect(owes()).toEqual([null]);
+  expect(state().typed).toEqual({});
+});
+
 test("one matter moves to another session and back; the chat stays with its host", async () => {
   start("telegram");
   add(KIM, "hello"); await host(SHOP); setSystemTime(NOON + MIN);

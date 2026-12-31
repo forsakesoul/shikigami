@@ -24,7 +24,7 @@ export interface Thing {
   moved?: { from: string; at: number };
 }
 /** Quiet for this long, a matter is put away. */
-const QUIET_MS = 24 * 3_600_000, TITLE = 40, ASKED = 200, KEEP = 500;
+const QUIET_MS = 24 * 3_600_000, /** By then a session has noted what it sent: some apps confirm a message only after a while. */ UNSURE_MS = 60_000, TITLE = 40, ASKED = 200, KEEP = 500;
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const short = (text: string, most: number): string => { const all = [...unmark(text).replace(/\s+/g, " ").trim()]; return all.length <= most ? all.join("") : all.slice(0, most - 1).join("") + "…"; };
@@ -37,6 +37,10 @@ export const thingsIn = (state: WakeState, chat: string, now = Date.now()): Thin
 
 /** Puts away what is over. With no session waiting in the chat any more, the poller would not come by to do it. */
 export function tidyThings(state: WakeState, now: number): void {
+  for (const [id, x] of Object.entries(state.typed ?? {})) if (now - x.at >= UNSURE_MS || state.senders?.[id] !== undefined) {
+    if (state.senders?.[id] === undefined) for (const [thing, at] of Object.entries(x.things)) { const t = state.things?.[thing]; if (t?.waits === "us" && t.at === at) delete t.waits; }
+    delete state.typed![id];
+  }
   if (state.things === undefined) return;
   const read = new Set(state.watches.map((w) => w.chat));
   state.things = Object.fromEntries(Object.entries(state.things).filter(([, t]) => now - t.at < QUIET_MS && read.has(t.chat)).slice(-KEEP));
@@ -91,9 +95,11 @@ export function thingPassed(state: WakeState, id: string, chat: string, to: stri
   }
   return thingCame(state, id, chat, to, text, { begins: true }, now)!;
 }
-/** The user wrote there themselves: nobody owes an answer any more. */
-export function thingsAnswered(state: WakeState, chat: string, now: number): void {
-  for (const t of thingsIn(state, chat, now)) if (t.waits === "us") delete t.waits;
+/** The user seems to have written there themselves: then nobody owes an answer to what came before (`earlier`). A session's message is
+ * read before the session has noted it, so this is settled only later, in `tidyThings`. */
+export function typedThere(state: WakeState, id: string, chat: string, earlier: (message: string) => boolean, now: number): void {
+  const owed = thingsIn(state, chat, now).filter((t) => t.waits === "us" && (t.got === undefined || earlier(t.got.id)));
+  if (owed.length > 0) state.typed = { ...state.typed, [id]: { at: now, things: Object.fromEntries(owed.map((t) => [t.id, t.at])) } };
 }
 /** Everything a session has in one chat, or in all, is another one's now. */
 export function moveThings(state: WakeState, from: string, to: string, chat: string | undefined, now: number): void {
