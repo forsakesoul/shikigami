@@ -19,7 +19,7 @@ export const privacyZh: Policy = {
       "代码是公开的：<a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">服务器和字段名单</a>。",
     ]],
     ["手机 App", [
-      "它显示你自己那台 Mac 上的内容：对话的名字和状态、会话发来的请示。除了日报、「等你回」的列表和你跟助手的对话，这些内容不存在手机上，断开就没有了。",
+      "它显示你自己那台 Mac 上的内容：对话的名字和状态、会话发来的请示，还有某一天的安排：你的飞书日历、从消息里找到或你记下的日期、同事休假。Mac 日历里的安排不会传过来。除了日报、「等你回」的列表和你跟助手的对话，这些内容不存在手机上，断开就没有了。",
       "手机上只存连接 Mac 用的密钥、那台 Mac 的名字、你选的语言，还有最近看过的 14 份日报、「等你回」的列表和你跟助手最近的对话。密钥在 iPhone 上放在钥匙串里，在 Android 上用系统密钥库加密，不会同步到别的设备。日报、列表和对话是加密的，解除配对时删掉。",
       "Android 如果开着系统备份，可能会把 App 的文件一起备份到你的 Google 账号。里面的密钥、日报、列表和对话都是加密的，能解开它们的密钥只留在手机上。",
       "离开 App 以后，iPhone 的锁屏和灵动岛、Android 的通知会显示有几件事等你。锁屏和通知里只有件数，没有名字和内容；会话的名字只在按住灵动岛时显示。提醒过哪几件，手机上只记编号。App 没开着时，系统会隔一阵让它连一次你的 Mac 更新件数。这些由手机自己显示，不经过苹果或 Google 的推送服务器。",
@@ -85,7 +85,7 @@ export const privacyEn: Policy = {
       "The code is public: <a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">the server and the list of what may be sent</a>.",
     ]],
     ["The phone app", [
-      "It shows what is on your own Mac: the names and states of chats, and requests from your sessions. Except for the daily reports, the list of who waits and what you said to the assistant, none of that is stored on the phone, and it is gone once you disconnect.",
+      "It shows what is on your own Mac: the names and states of chats, requests from your sessions, and what a day holds: your Lark calendar, dates found in messages or noted by you, and colleagues on leave. Your Mac calendars are not sent to it. Except for the daily reports, the list of who waits and what you said to the assistant, none of that is stored on the phone, and it is gone once you disconnect.",
       "The phone keeps only the key that connects it to your Mac, the name of that Mac, the language you chose, the 14 daily reports you looked at last, the last list of who waits for your answer, and your last conversation with the assistant. The key is in the keychain on an iPhone and encrypted with the system's keystore on Android, and is not synced to other devices. The reports, the list and the conversation are encrypted, and deleted when you unpair.",
       "If backup is on in Android, it may copy the app's files to your Google account. The key, the reports, the list and the conversation are encrypted in it, and what decrypts them stays on the phone.",
       "After you leave the app, the lock screen and the Dynamic Island of an iPhone, or a notification on Android, show how many things wait for you. The lock screen and the notification have the number only, no names and nothing of what it is about; names of sessions show only while you hold the Dynamic Island. To know what it told you of already, the phone keeps ids and nothing else. While the app is closed, the system lets it connect to your Mac now and then to bring the number up to date. The phone itself shows all this, without the push servers of Apple or Google.",
@@ -151,7 +151,7 @@ export const privacyJa: Policy = {
       "コードは公開しています：<a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">サーバーと送信項目の一覧</a>。",
     ]],
     ["スマホのアプリ", [
-      "自分の Mac にある内容を表示します。会話の名前と状態、セッションからの依頼です。日報、「返信待ち」の一覧、アシスタントとの会話を除いてスマホには保存せず、接続が切れると消えます。",
+      "自分の Mac にある内容を表示します。会話の名前と状態、セッションからの依頼、そしてその日の予定（Lark のカレンダー、メッセージから見つけた日付や自分で記録した日付、同僚の休暇）です。Mac のカレンダーの予定は送りません。日報、「返信待ち」の一覧、アシスタントとの会話を除いてスマホには保存せず、接続が切れると消えます。",
       "スマホに残るのは、Mac につなぐための鍵、その Mac の名前、選んだ言語、最近見た日報 14 件、最後に見た「返信待ち」の一覧、アシスタントとの最近の会話だけです。鍵は iPhone ではキーチェーンに置き、Android ではシステムのキーストアで暗号化し、ほかのデバイスには同期しません。日報、一覧、会話は暗号化し、ペアリングを解除すると削除します。",
       "Android でバックアップをオンにしていると、アプリのファイルが自分の Google アカウントにコピーされることがあります。鍵、日報、一覧、会話は暗号化されたままで、復号に使う鍵はスマホから出ません。",
       "アプリを離れると、iPhone ではロック画面と Dynamic Island に、Android では通知に、返事を待っている件数が出ます。ロック画面と通知に出るのは件数だけで、名前や内容は出ません。セッションの名前が出るのは、Dynamic Island を長押ししたときだけです。どれを知らせたかは、番号だけをスマホに残します。アプリを閉じている間も、システムがときどき Mac に接続させて件数を更新します。表示はスマホ自身が行い、Apple や Google のプッシュサーバーは通りません。",
@@ -217,7 +217,7 @@ export const privacyEs: Policy = {
       "El código es público: <a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">el servidor y la lista de lo que se puede enviar</a>.",
     ]],
     ["La app del teléfono", [
-      "Muestra lo que hay en tu propio Mac: los nombres y estados de los chats y las peticiones de tus sesiones. Salvo los informes diarios, la lista de quién espera y lo que hablaste con el asistente, nada de eso se guarda en el teléfono, y desaparece al desconectar.",
+      "Muestra lo que hay en tu propio Mac: los nombres y estados de los chats, las peticiones de tus sesiones y lo que hay en un día: tu calendario de Lark, las fechas encontradas en mensajes o anotadas por ti y las vacaciones de tus compañeros. Los calendarios del Mac no se envían. Salvo los informes diarios, la lista de quién espera y lo que hablaste con el asistente, nada de eso se guarda en el teléfono, y desaparece al desconectar.",
       "El teléfono guarda solo la clave que lo conecta con tu Mac, el nombre de ese Mac, el idioma elegido, los 14 últimos informes diarios que viste, la última lista de quién espera tu respuesta y tu última conversación con el asistente. En un iPhone la clave está en el llavero; en Android va cifrada con el almacén de claves del sistema. No se sincroniza con otros dispositivos. Los informes, la lista y la conversación están cifrados y se borran al desvincular.",
       "Si tienes activada la copia de seguridad de Android, puede copiar los archivos de la app a tu cuenta de Google. La clave, los informes, la lista y la conversación van cifrados, y lo que los descifra no sale del teléfono.",
       "Al salir de la app, la pantalla de bloqueo y la Dynamic Island del iPhone, o una notificación en Android, muestran cuántos asuntos te esperan. En la pantalla de bloqueo y en la notificación solo está el número, sin nombres ni contenido; los nombres de las sesiones solo se ven al mantener pulsada la Dynamic Island. Para saber de qué te avisó ya, el teléfono guarda solo identificadores. Con la app cerrada, el sistema la deja conectarse a tu Mac de vez en cuando para actualizar el número. Todo esto lo muestra el propio teléfono, sin pasar por los servidores push de Apple ni de Google.",
@@ -284,7 +284,7 @@ export const privacyKo: Policy = {
       "코드는 공개되어 있습니다: <a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">서버와 보낼 수 있는 항목의 목록</a>.",
     ]],
     ["휴대폰 앱", [
-      "내 Mac에 있는 내용, 곧 대화의 이름과 상태, 세션이 보낸 요청을 보여 줍니다. 일일 보고서, 답장 대기 목록, 어시스턴트와 나눈 대화를 빼면 휴대폰에 저장하지 않으며, 연결을 끊으면 사라집니다.",
+      "내 Mac에 있는 내용, 곧 대화의 이름과 상태, 세션이 보낸 요청, 그리고 하루 일정(Lark 캘린더, 메시지에서 찾았거나 직접 적어 둔 날짜, 동료의 휴가)을 보여 줍니다. Mac 캘린더의 일정은 보내지 않습니다. 일일 보고서, 답장 대기 목록, 어시스턴트와 나눈 대화를 빼면 휴대폰에 저장하지 않으며, 연결을 끊으면 사라집니다.",
       "휴대폰에는 Mac에 연결하는 키, 그 Mac의 이름, 고른 언어, 최근에 본 일일 보고서 14개, 마지막으로 본 답장 대기 목록, 어시스턴트와 나눈 최근 대화만 보관합니다. 키는 iPhone에서는 키체인에 있고 Android에서는 시스템 키 저장소로 암호화되며, 다른 기기와 동기화되지 않습니다. 보고서, 목록, 대화는 암호화되며 페어링을 해제하면 지워집니다.",
       "Android에서 백업을 켜 두었다면 앱의 파일이 내 Google 계정에 복사될 수 있습니다. 키, 보고서, 목록, 대화는 암호화된 상태이며, 이를 푸는 키는 휴대폰 밖으로 나가지 않습니다.",
       "앱을 벗어나면 iPhone의 잠금 화면과 Dynamic Island, Android의 알림에 나를 기다리는 일이 몇 건인지 표시됩니다. 잠금 화면과 알림에는 건수만 있고 이름이나 내용은 없습니다. 세션 이름은 Dynamic Island를 길게 누를 때만 보입니다. 무엇을 알렸는지는 번호만 휴대폰에 남깁니다. 앱이 닫혀 있을 때도 시스템이 가끔 Mac에 연결하게 해 건수를 새로 고칩니다. 모두 휴대폰이 직접 표시하며 Apple이나 Google의 푸시 서버를 거치지 않습니다.",

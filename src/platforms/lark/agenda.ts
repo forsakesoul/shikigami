@@ -46,21 +46,16 @@ async function own(desk: Desk, book: string | undefined, from: number, to: numbe
   return got;
 }
 
-/** calendar: the user's own in Lark. dates: found in messages, or written down. leaves: of colleagues. */
-export type Private = "calendar" | "dates" | "leaves";
 export interface Ask {
   /** The first day, as 2006-01-02, and how many. */
   from: string; days: number;
   /** Whose calendar is read, and whether they were chosen by the user. */
   with: { id: string; name: string; key: string }[]; chosen: boolean;
-  /** What does not go to a phone: these are not read at all, and the phone says so. */
-  without?: readonly Private[];
   dates?: DatesPage; followed: (d: Desk, list: Followed[]) => object[]; desks: Desk[]; now: number;
 }
 export async function agenda(main: Desk, a: Ask): Promise<object> {
   const from = atClock(a.from), to = atClock(plus(a.from, a.days)), last = plus(a.from, a.days - 1), iso = (t: number) => new Date(t).toISOString(), day = (x: { whole?: true; from: number; to: number }) => (x.whole ? { day: dayKey(x.from), last: dayKey(x.to - 1) } : {});
-  const may = (x: Private): boolean => !a.without?.includes(x);
-  const within = may("dates") ? a.dates?.within?.(from, to) : undefined, lark = !!main.plan() && may("calendar"), folk = persons(main.db);
+  const within = a.dates?.within?.(from, to), lark = !!main.plan(), folk = persons(main.db);
   const [mine, people] = await Promise.all([
     lark ? own(main, within?.book, from, to, a.now).then((x) => ({ ...x, why: undefined as Unknown | undefined }), (e) => ({ events: [] as Own[], main: false, book: false, unread: [] as string[], why: (String(e).includes("not signed in") ? "signin" : why(e).why) as Unknown })) : undefined,
     Promise.all(a.with.map(async (p) => ({ id: p.id, name: p.name, ...(await span(main, p.key, p.name, from, to, a.now)) }))),
@@ -69,11 +64,11 @@ export async function agenda(main: Desk, a: Ask): Promise<object> {
   const plans = (within?.plans ?? []).filter((p) => !((p.invited && mine?.main) || (p.yours && mine?.book)));
   const same = (e: Own) => plans.some((p) => p.title === e.title && (p.at ? Date.parse(p.at) === e.from : p.day === dayKey(e.from)));
   return {
-    lark, why: a.without?.length ? "mac" : mine?.why ?? "", unread: mine?.unread ?? [], colleagues: a.desks.some((d) => d.app === "lark" || d.app === "dingtalk"),
+    lark, why: mine?.why ?? "", unread: mine?.unread ?? [], colleagues: a.desks.some((d) => d.app === "lark" || d.app === "dingtalk"),
     events: (mine?.events ?? []).filter((e) => !same(e)).map((e) => ({ title: e.title, from: iso(e.from), to: iso(e.to), ...day(e), where: e.where ?? "", by: e.by ?? "" })),
     plans,
     people: people.filter((p) => a.chosen || p.slots.length > 0).map((p) => ({ id: p.id, name: p.name, why: p.why ?? "", slots: p.slots.map((x) => ({ title: x.title ?? "", from: iso(x.from), to: iso(x.to), ...day(x), leave: x.leave === true })) })),
-    leaves: (may("leaves") ? leaves(main.db, from) : []).filter((l) => l.from <= last).map((l) => ({ id: personOf(folk, l.who)?.id ?? l.who, name: l.name, day: l.from, last: l.to })),
+    leaves: leaves(main.db, from).filter((l) => l.from <= last).map((l) => ({ id: personOf(folk, l.who)?.id ?? l.who, name: l.name, day: l.from, last: l.to })),
     before: a.desks.flatMap((d) => a.followed(d, followBefore(d, from, to, a.now))),
     ahead: a.desks.flatMap((d) => followAhead(d, from, to).map((x) => ({ id: d.ref + ":" + x.id, at: iso(x.at) }))),
   };

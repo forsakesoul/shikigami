@@ -4,6 +4,10 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "Every rule in one place": { zh: "所有规则都在一页里", ja: "すべてのルールを 1 か所で", es: "Todas las reglas en un solo sitio", ko: "모든 규칙을 한곳에서" },
+  "Switches for what only had commands": { zh: "以前只能打命令的，现在有开关", ja: "コマンドだけだった設定にスイッチ", es: "Interruptores para lo que solo tenía comandos", ko: "명령으로만 되던 설정에 스위치" },
+  "Your day on the phone": { zh: "手机上看一天的安排", ja: "スマホで 1 日の予定を見る", es: "Tu día en el teléfono", ko: "휴대폰에서 보는 하루" },
+  "Smaller changes in 0.96": { zh: "0.96 的其他变化", ja: "0.96 のそのほかの変更", es: "Otros cambios de la 0.96", ko: "0.96의 그 밖의 변경" },
   "Birthday, company and how somebody wants to be written to": { zh: "生日、公司，和对方希望怎么联系", ja: "誕生日、会社、連絡のしかたの希望", es: "Cumpleaños, empresa y cómo quiere que le escriban", ko: "생일, 회사, 원하는 연락 방식" },
   "Bring in what your other AIs remember": { zh: "把别的 AI 记住的收进来", ja: "ほかの AI が覚えていることを取り込む", es: "Trae lo que recuerdan tus otras IA", ko: "다른 AI가 기억하는 것 가져오기" },
   "Pictures in DingTalk, and a day on your phone": { zh: "钉钉能看图了，手机能按天看", ja: "DingTalk の画像と、スマホの 1 日表示", es: "Imágenes en DingTalk y el día en el móvil", ko: "DingTalk 사진 보기, 휴대폰의 하루 보기" },
@@ -85,6 +89,18 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "Every rule in one place": {
+    ko: "설정 맨 위에 ‘적용 중인 규칙’이 생겼습니다. 직접 정한 것, AI가 배운 것, 세션이 쓴 것을 한곳에서 보고 대부분 바로 되돌릴 수 있습니다. 휴대폰에서도 볼 수 있습니다.",
+  },
+  "Switches for what only had commands": {
+    ko: "- 연결된 앱마다 로그인 후 자동으로 메시지를 받을지 정할 수 있습니다.\n- X 답글 확인과 공개 답글, Claude Code와 Codex의 Lark 알림에도 스위치가 생겼습니다.\n- 다시 묻지 않기로 한 것을 목록에서 되돌릴 수 있습니다.",
+  },
+  "Your day on the phone": {
+    ko: "휴대폰의 날짜별 목록에 Lark 캘린더, 채팅에서 찾은 일정, 휴가 중인 동료도 나옵니다. 연결한 휴대폰과 Mac에만 보냅니다.",
+  },
+  "Smaller changes in 0.96": {
+    ko: "- 이미 시키가미로 옮긴 컴퓨터에서 `ocs upgrade`가 멈추지 않습니다.",
+  },
   "Birthday, company and how somebody wants to be written to": {
     ko: "상대가 대화에서 직접 말한 것이 카드에 나옵니다. 누르면 원문과 날짜가 보입니다.\n\n- **원하는 연락 방식**: \"음성 말고 글로\" 같은 바람을 세션이 그 사람에게 쓰기 전에 알게 되고, 초안도 따릅니다. AI는 정해진 여덟 가지 중에서만 고를 수 있어, 대화에 끼워 넣은 말이 세션에 대한 지시가 되지 않습니다. 직접 쓰는 내용에는 제한이 없습니다.\n- **생일**은 일정의 그날에도 나옵니다. 축하 메시지를 자동으로 보내지는 않습니다.\n- **회사**는 이전 회사까지 볼 수 있습니다. Lark 동료는 제외합니다.\n- **그곳의 현재 시각**은 상대의 도시를 알고 시차가 있을 때 나옵니다. 후속 연락이 상대의 밤에 걸리면 알려 주고, 시간은 바꾸지 않습니다.\n- 직접 쓰고, 바꾸고, 지우고, 되돌릴 수 있습니다. 생일과 회사는 세션, 초안, 휴대폰으로 가지 않습니다.\n\n예전 대화를 하루 최대 8개씩 읽으며 채웁니다. 지어낸 대화로만 시험했습니다.",
   },

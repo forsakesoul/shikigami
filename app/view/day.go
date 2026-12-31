@@ -118,7 +118,10 @@ func (m *Model) dayRows(open *ui.Signal[string]) {
 	switch {
 	case len(timed)+len(whole)+len(missing) > 0:
 	case known:
-		ui.Text(t.Nothing).Style(small, s.Padding(14, 16))
+		ui.Column().Style(s.Padding(14, 16), s.Gap(2)).Children(func() {
+			ui.Text(t.Nothing).Style(small)
+			ui.Text(t.OnMac).Style(small)
+		})
 	default:
 		ui.Row().Style(s.Padding(14, 16)).Children(func() { ui.Spinner().Style(s.Width(16), s.Height(16)) })
 	}

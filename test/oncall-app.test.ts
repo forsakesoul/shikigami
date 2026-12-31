@@ -1452,14 +1452,30 @@ test("a sentence is read and nothing is kept, for the Mac alone", async () => {
   expect(await send({ id: 2, do: "taken", at: "soon" })).toMatchObject({ error: "unknown" });
 });
 
-test("a phone gets one day, with what will be asked and nothing of calendars or colleagues", async () => {
+test("a phone gets one day: the user's calendar, dates and leave, not what others wrote nor when they are taken", async () => {
+  const { setLeave } = await import("../src/platforms/lark/away.ts"), at = new Date(2026, 11, 28, 15).getTime(), secs = (x: number) => ({ timestamp: String(x / 1000) }), undone: string[] = [];
+  const plan = { id: "p1", title: "过方案", where: "联调群", who: "小林", quote: "周一下午三点见", said: new Date(at).toISOString(), at: new Date(at).toISOString() };
+  desk.api.identity = () => "ou_me";
+  desk.api.get = async (...a: string[]) => {
+    if (a[2] === "primary") return { calendars: [{ calendar: { calendar_id: "main" } }] };
+    if (a[2] === "instance_view") return { items: [{ summary: "周会", start_time: secs(at - 7_200_000), end_time: secs(at - 3_600_000), location: { name: "3 楼" }, event_organizer: { user_id: "ou_lin", display_name: "小林" }, description: "带上合同" }] };
+    throw Error("unexpected " + a.join(" "));
+  };
+  setLeave(desk, "ou_wen", "温以宁", { from: "2026-12-28", to: "2026-12-29" }, "", new Date(2026, 11, 28, 9).getTime());
+  s = new AppSession(desk, { ...deps, dates: { within: () => ({ plans: [plan] }), act: async (verb: string, id: string) => { undone.push(verb + " " + id); return undefined; } } as never });
   await send({ id: 1, do: "hello", protocol: PROTOCOL });
-  const day = (m: object = {}) => send({ id: 2, do: "agenda", from: "2026-12-28", days: 1, ids: ["*"], ...m });
-  expect((await day()).ok).toMatchObject({ lark: false, why: "mac", colleagues: false, people: [], events: [], plans: [], leaves: [], before: [], ahead: [] });
-  expect((await day()).ok.circle).toBeUndefined();
+  const day = (m: object = {}) => send({ id: 2, do: "agenda", from: "2026-12-28", days: 1, ids: ["*"], ...m }), x = (await day()).ok;
+  expect(x).toMatchObject({ lark: true, why: "", colleagues: false, people: [], before: [], ahead: [], leaves: [{ name: "温以宁", day: "2026-12-28", last: "2026-12-29" }] });
+  expect(x.events).toEqual([{ title: "周会", from: new Date(at - 7_200_000).toISOString(), to: new Date(at - 3_600_000).toISOString(), where: "3 楼", by: "小林" }]);
+  expect(x.plans).toMatchObject([{ title: "过方案", who: "小林", quote: "", where: "" }]);
+  for (const kept of ["带上合同", "三点见", "联调群"]) expect(JSON.stringify(x)).not.toContain(kept);
+  expect(x.circle).toBeUndefined();
   expect(await day({ days: 7 })).toMatchObject({ error: "unknown" });
   expect(await day({ keep: ["ou_lin"] })).toMatchObject({ error: "unknown" });
-  expect(await send({ id: 3, do: "act", act: { do: "dt-undo", id: "p1", app: "lark" } })).toMatchObject({ error: "unknown" });
+  // It can take back a date that it sees, and add or look for none.
+  expect(await send({ id: 3, do: "act", act: { do: "dt-undo", id: "p1", app: "lark" } })).toEqual({ id: 3, ok: {} });
+  for (const verb of ["dt-on", "dt-off", "dt-new", "dt-place"]) expect(await send({ id: 3, do: "act", act: { do: verb, id: "p1", app: "lark" } })).toMatchObject({ error: "unknown" });
+  expect(undone).toEqual(["dt-undo p1"]);
 });
 
 test("the days of the page: whom to show beside them, for the Mac alone", async () => {

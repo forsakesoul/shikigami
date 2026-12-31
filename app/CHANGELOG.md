@@ -1,5 +1,13 @@
 # Shikigami for Mac
 
+## 0.40.0
+
+- **Rules in force,** the first row of the settings, lists every rule: set by you, learned by the AI or written by a session. Most can be taken back there. The phone has it too, without the rules about single people.
+- **Receiving messages from login on** has a switch for each app, and X has its own. The Lark reminder in Claude Code and Codex is switched on the tools page.
+- **What you said no to** under People is listed and can be asked again.
+- **The day by day list on the phone** also has the Lark calendar, the dates noted here and who is on leave.
+- Needs shikigami 0.96.0.
+
 ## 0.39.0
 
 - **Birthday, company and how somebody wants to be written to,** as they said it themselves in a chat. Birthdays also stand in Dates. "Write, no voice messages" is shown to sessions before they write to that person, with the day it was said, and you can change or delete it. Every one of them can be filled in by hand.
