@@ -113,7 +113,7 @@ export interface Parsed { positional: string[]; flags: Map<string, string | true
 
 /** What a wake says about who wrote; in a direct chat also whether they decide for the user there. */
 function about(env: NodeJS.ProcessEnv, m: Message, told: readonly string[], lang: Locale, direct?: string): { lines: string[]; tells: string[] } {
-  const id = m.sender?.id && m.sender.sender_type !== "app" ? m.sender.id : undefined, who = whoLines(env, id ? [id] : [], told, lang, Date.now(), voiceIn({ ...(direct ?? m.chat_id ? { chat: direct ?? m.chat_id } : {}), ...(id ? { person: id } : {}) }, env) !== ""), here = id && direct ? decidesHere(env, id, direct, told, lang) : { lines: [], tells: [] }, away = awayLines(env, "lark", m.content ?? "", id ? [id] : [], told, lang), called = pronounLine(env, "lark", m.content ?? "", id && !direct ? [id] : [], told, lang);
+  const id = m.sender?.id && m.sender.sender_type !== "app" ? m.sender.id : undefined, who = whoLines(env, id ? [id] : [], told, lang, Date.now(), voiceIn({ ...(direct ?? m.chat_id ? { chat: direct ?? m.chat_id } : {}), ...(id ? { person: id } : {}) }, env) !== ""), here = id && (direct ?? m.chat_id) ? decidesHere(env, id, (direct ?? m.chat_id)!, told, lang, direct !== undefined) : { lines: [], tells: [] }, away = awayLines(env, "lark", m.content ?? "", id ? [id] : [], told, lang), called = pronounLine(env, "lark", m.content ?? "", id && !direct ? [id] : [], told, lang);
   return { lines: [...who.lines, ...away.lines, ...called.lines, ...here.lines], tells: [...who.tells, ...away.tells, ...called.tells, ...here.tells] };
 }
 

@@ -26,7 +26,7 @@ import { packUp } from "./pack-up.ts";
 import { Desk, home, NO_ROUND, OVERDUE, receiverRunning } from "./oncall.ts";
 import { intent } from "./oncall-policy.ts";
 import { chatVoice, note, project, say, setProject, trial, trusted } from "./oncall-session.ts";
-import { ask, asked, drop, instead, MAX_SHORT, titles, waitsFor } from "./oncall-ask.ts";
+import { all, ask, asked, drop, finish, MAX_RESULT, instead, MAX_SHORT, titles, waitsFor } from "./oncall-ask.ts";
 import { backText, handBack, lacksWork, MOST } from "./ask-less.ts";
 import { board } from "./board.ts";
 import { delegate } from "./oncall-delegate.ts";
@@ -405,6 +405,14 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     const a = await begin(desk, rest[0]!);
     return console.log("Go (" + a.id + ")" + (a.state === "words" ? ", as far as these words allow it: " + a.words : "") + ". Only what was asked. If somebody objects later, a message wakes you: stop then.");
   }
+  if (op === "done") {
+    const [id, text, more] = rest, a = id === undefined ? undefined : all(desk).find((x) => x.id === id), out = text?.trim() ?? "";
+    if (!session || more !== undefined || out === "" || [...out].length > MAX_RESULT) throw Error("done <id> '<what came of it, at most " + MAX_RESULT + " characters>', once it is done and you have checked it");
+    if (!a || a.owner !== session()) throw Error("No such request of this session");
+    if (!a.begun || (a.state !== "yes" && a.state !== "words")) throw Error("Not begun, or the answer is no longer a yes. oncall asked " + a.id + " says how it stands");
+    finish(desk, a.id, out);
+    return console.log("Noted. The user sees it with who agreed, when, and how to undo it.");
+  }
   if (op === "phone") return phone(desk, rest, { now: Date.now, sleep: Bun.sleep, start: () => desk.exec("open", "-g", "-b", "com.leeguooooo.shikigami.app"), running: receiverRunning });
   if (op === "followup") return followup(desk, rest, receiverRunning, session);
   if (op === "away") return away(desk, rest, receiverRunning, session);
@@ -413,20 +421,33 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   if (op === "know") return know(desk, rest);
   if (op === "memory") return memory(desk, rest, desk, session);
   if (op === "ask") {
-    const usage = "ask --checked <where you looked, what you found> --advise <what you would do> [--short <the same in one sentence, at most " + MAX_SHORT + " characters>] [--read-only] [--blocked] [--single] [--changes] [--final <what cannot be undone> --no-other-way <what you looked at instead, and why it does not do>] [--chat <id of the group it is about> [--reply-to <om_…>]] [--project <name>] [--user] [--background <why it comes up> --option <…> --option <…> --recommend <A-D> --otherwise <what happens without an answer>] <text> [<session>], or without hurry: ask --no-hurry --checked <…> --advise <…> <question> [<session>], taken back with ask --drop <id>, or for a kind of work: ask --for <hours, at most " + HOURS + "> [--with <session,session>] <scope>, or by a yes that the user gave for the same work: ask --under <id> --undo <how to take it back> [--project <name>] <what you do now>. With --same <the kind of work> the user can say yes to that for the day as well";
+    const usage = "ask --checked <where you looked, what you found> --advise <what you would do> [--short <the same in one sentence, at most " + MAX_SHORT + " characters>] [--read-only] [--blocked] [--single] [--changes] [--final <what cannot be undone> --no-other-way <what you looked at instead, and why it does not do>] [--chat <id of the group it is about> [--reply-to <om_…>]] [--project <name>] [--user] [--background <why it comes up> --option <…> --option <…> --recommend <A-D> --otherwise <what happens without an answer>] <text> [<session>], or without hurry: ask --no-hurry --checked <…> --advise <…> <question> [<session>], taken back with ask --drop <id>, or for a kind of work: ask --for <hours, at most " + HOURS + "> [--with <session,session>] <scope>, or by a yes that somebody who decides gave unasked: ask --said <id of their message> --undo <how to take it back> [--met <their condition, and how you checked it>] --back <what to ask them if it does not count> [--project <name>] <what you do now>, or by a yes that the user gave for the same work: ask --under <id> --undo <how to take it back> [--project <name>] <what you do now>. With --same <the kind of work> the user can say yes to that for the day as well";
     if (rest[0] === "--drop") {
       if (rest.length !== 2 || !session) throw Error(usage);
       if (!drop(desk, rest[1]!, session())) throw Error("No open question of this session without hurry has that id. See oncall asked");
       return console.log("Taken back (" + rest[1] + "): the user no longer sees it.");
     }
     const left = [...rest], value = (flag: string) => { const i = left.indexOf(flag); return i < 0 ? undefined : (left.splice(i, 2)[1] ?? ""); };
-    const same = value("--same"), by = value("--under"), undo = value("--undo"), outside = left.includes("--outside");
+    const said = value("--said"), met = value("--met"), back = value("--back")?.trim(), same = value("--same"), by = value("--under"), undo = value("--undo"), outside = left.includes("--outside");
     if (outside) left.splice(left.indexOf("--outside"), 1);
     const hours = value("--for"), others = value("--with"), final = value("--final"), noWay = value("--no-other-way"), chat = value("--chat"), under = value("--reply-to"), project = value("--project"), background = value("--background"), recommend = value("--recommend"), otherwise = value("--otherwise"), checked = value("--checked")?.trim(), advise = value("--advise")?.trim(), options: string[] = [], short = value("--short")?.replace(/\s+/g, " ").trim(), flag = (x: string) => rest.includes(x);
     for (let o = value("--option"); o !== undefined; o = value("--option")) options.push(o);
     const parts = { background, options, recommend, otherwise }, some = (background ?? recommend ?? otherwise) !== undefined || options.length > 0, missing = lacks(parts);
     const plain = left.filter((x) => !["--read-only", "--blocked", "--single", "--changes", "--user", "--no-hurry"].includes(x));
     if (plain.length < 1 || plain.length > 2 || plain.some((x) => /^--[a-z-]+$/.test(x)) || !session) throw Error(usage);
+    if (said === undefined && (met ?? back) !== undefined) throw Error(usage);
+    if (said !== undefined) {
+      if (plain.length !== 1 || left.length !== 1 || outside || undo === undefined || !back || [by, same, hours, others, final, noWay, chat, under, background, recommend, otherwise, checked, advise, short].some((x) => x !== undefined)) throw Error(usage);
+      if (!receiverRunning()) throw Error(t.asking);
+      const name = project ?? projectOf(process.cwd()).name, me = session();
+      const { heard, reasons } = await import("./go-ahead.ts"), h = await heard(desk, me, { message: said, what: plain[0]!, undo, ...(met !== undefined ? { met } : {}), ...(name ? { project: name } : {}) });
+      if ("ask" in h) return console.log("Agreed by " + h.ask.by!.name + " (" + h.ask.id + "). It covers this one thing, once. Right before you begin, run oncall start " + h.ask.id + " and begin only if it says go. Reply to their message in a few plain words that you begin" + (met !== undefined ? ", with what you checked" : "") + ", and again when it is done; then run oncall done " + h.ask.id + " '<what came of it>'. The user sees who agreed, their words and your undo, and can still say no. It lifts no check of your host: if that refuses, stop and tell the user in this session.");
+      if ("user" in h) throw Error("Not agreed: " + { nobody: "nobody is set to decide this", grave: "they do not decide high-risk matters there", blocked: "only the user can lift a check of your host", shown: "the user wants to see first what goes out there", held: "that chat is paused, or on-call only tries out replies", gone: "they could not be reached", "not them": "whoever wrote it does not decide this, or the user was asked about it already" }[h.user] + ". Ask the user as usual, with oncall ask");
+      const { word, unclear } = h, about = { what: plain[0]!.trim() }, where = word.side ? { project: name } : { chat: word.chat, project: name, ...(word.group ? { under: said } : {}) };
+      const put = word.side ? await askSide(desk, me, back, where, about, detectLang()) : await askThem(desk, me, back, where, about, detectLang());
+      if (!put) throw Error("Not agreed:\n" + reasons(unclear) + "\nAsk the user as usual, with oncall ask");
+      return console.log("Not agreed yet:\n" + reasons(unclear) + "\n" + (put.ask.to ? "Your question goes to " + waitsFor(put.ask.to) + " (" + put.ask.id + ")." : "The user was asked instead (" + put.ask.id + ").") + " The answer wakes " + me + ". Do nothing of it before that, and do not ask in the chat yourself.");
+    }
     if (by !== undefined) {
       if (same !== undefined || outside || plain.length !== 1 || left.length !== 1 || [hours, others, final, noWay, chat, under, background, recommend, otherwise, checked, advise, short].some((x) => x !== undefined)) throw Error(usage);
       const done = await underSame(desk, session(), project ?? projectOf(process.cwd()).name, by, plain[0]!, undo ?? "");

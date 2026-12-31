@@ -138,15 +138,16 @@ func TestLeaveNamed(t *testing.T) {
 	w, who := b.m.T.Leaves, b.m.snap.Peek().Contacts[1]
 	at := b.m.snap.Peek().AwayWith.Groups[0]
 	b.d.Leave(&desk.Away{On: true, Days: "x", From: ahead(0), To: ahead(2), Plan: []desk.AwayRule{
-		{Scope: "group", ID: at.ID, Name: at.Name, People: []desk.Decider{{ID: who.ID, Name: who.Name}}}, {Scope: "all"},
+		{Scope: "group", ID: at.ID, Name: at.Name, People: []desk.Decider{{ID: who.ID, Name: who.Name}}, Grave: true}, {Scope: "all"},
 	}})
 	b.settle()
 	b.has(w.Unmarked)
 	b.click(w.Edit)
+	b.has(w.GraveToo, w.GraveSub)
 	b.click(w.Next)
 	b.click(b.m.T.Ask[desk.SetAway].Yes)
 	x := b.m.snap.Peek().Away
-	if len(x.Plan) != 2 || x.Plan[0].ID != at.ID || len(x.Plan[0].People) != 1 || x.Plan[0].People[0].ID != who.ID || len(x.Plan[1].People) != 0 || x.Mark || x.From != ahead(0) || x.To != ahead(2) {
+	if len(x.Plan) != 2 || x.Plan[0].ID != at.ID || len(x.Plan[0].People) != 1 || x.Plan[0].People[0].ID != who.ID || !x.Plan[0].Grave || x.Plan[1].Grave || len(x.Plan[1].People) != 0 || x.Mark || x.From != ahead(0) || x.To != ahead(2) {
 		t.Fatalf("%+v", x)
 	}
 }

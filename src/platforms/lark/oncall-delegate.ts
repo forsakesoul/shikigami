@@ -14,7 +14,7 @@ export type Person = { id: string; name: string; /** The direct chat with them, 
 /** `names`: the project's other names when the user agreed. One that a session adds later does not widen the setting. */
 export type Scope = { kind: "group"; chat: string; title: string; /** The direct chat with the person `title` names. */ direct?: true } | { kind: "project"; project: string; names: string[] } | { kind: "all" };
 /** The first of the people is asked first where they are asked one by one. `grave`: also what is the user's own to decide otherwise. */
-export type Setting = { key: string; scope: Scope; people: Person[]; at: number; grave?: boolean; /** The session that suggested it. */ by?: string };
+export type Setting = { key: string; scope: Scope; people: Person[]; at: number; grave?: boolean; /** Since when. */ graveAt?: number; /** The session that suggested it. */ by?: string };
 /** What a session suggested, with the names as Lark gave them. */
 export type Wish = { key: string; scope: Scope; people: Person[]; by: string; at: number; /** Offered for a direct chat because of this setting for a group, on the same terms. */ from?: { key: string; set: number }; grave?: boolean; /** In an app beside Lark: the account it was suggested for. */ account?: string };
 /** What the user can agree to together with a request from a direct chat: that this person, who decides in a group, decides in that chat too. */
@@ -37,6 +37,8 @@ export type Asked = {
   /** The message of the group it answers, and whether that is in a topic. */
   under?: string; topic?: boolean;
   posts: Post[];
+  /** Nobody asked: they said it by themselves (go-ahead.ts). The first post is their message. `met`: their condition, and how the session saw to it. */
+  said?: { message: string; text: string; at: number; undo: string; met?: string };
   /** Answers and reactions that were dealt with. */
   seen?: string[];
   /** Nothing is looked for any more. */
@@ -126,16 +128,18 @@ export function offered(desk: Desk, w: Widen, by: string, at = Date.now()): void
   desk.set("delegate-wish:" + key, { key, scope, people: [w.person], by, at, from: { key: w.key, set: w.set }, ...(w.grave ? { grave: true } : {}) } satisfies Wish);
 }
 
-/** For the wake about a message in a direct chat: whether the writer decides for the user there. Nothing when they decide nowhere. */
-export function decidesHere(env: NodeJS.ProcessEnv, who: string, chat: string, told: readonly string[], lang: Locale): { lines: string[]; tells: string[] } {
+/** For the wake about a message: whether the writer decides for the user there, and in a direct chat also that they do not. Nothing when they decide nowhere. */
+export function decidesHere(env: NodeJS.ProcessEnv, who: string, chat: string, told: readonly string[], lang: Locale, direct = true): { lines: string[]; tells: string[] } {
   return outside(env, (_list, _traits, db) => {
     const read = <T>(k: string) => { const r = db.query("select v from local where k=?").get(k) as { v: string } | null; return r && (JSON.parse(r.v) as T | null); };
     const s = read<Saved>(KEY), none = { lines: [], tells: [] };
     if (!s || s.owner !== read<{ owner: string }>("plan")?.owner || leftIn(db).has(who)) return none;
     const l = read<OwnLeave>("leave:me"), today = dayKey(Date.now()), all = Object.values(withLeave(s.list, l && l.by === s.owner && l.from <= today && today <= l.to ? l : undefined, keyOf)), here = all.find((x) => x.key === "group:" + chat), has = (x: Setting | undefined) => x?.people.some((p) => p.id === who) === true;
     const groups = all.filter((x) => x.scope.kind === "group" && !x.scope.direct && has(x)).sort((a, b) => b.at - a.at);
-    if (here !== undefined ? !has(here) : groups.length === 0 || has(all.find((x) => x.scope.kind === "all"))) return none;
-    const of = here ?? groups[0]!, w = delegateWords[lang], line = here !== undefined ? w.hereToo(of.people.find((p) => p.id === who)!.name, of.grave === true, chat)
+    // The closest setting counts, so one for everything or for a project says nothing where the group has its own.
+    const every = all.find((x) => x.scope.kind === "all"), some = here !== undefined ? [] : all.filter((x) => x.scope.kind === "project" && has(x)), wide = here !== undefined ? (!direct && has(here) ? here : undefined) : has(every) ? every : some[0];
+    if (wide === undefined && (!direct || (here !== undefined ? !has(here) : groups.length === 0))) return none;
+    const of = wide ?? here ?? groups[0]!, w = delegateWords[lang], line = wide !== undefined ? hereWords[lang](of.people.find((p) => p.id === who)!.name, wide.scope.kind === "project" ? some.slice(0, 3).map((x) => (x.scope as { project: string }).project) : [], wide.grave === true) : here !== undefined ? w.hereToo(of.people.find((p) => p.id === who)!.name, of.grave === true, chat)
       : w.notHere(of.people.find((p) => p.id === who)!.name, groups.slice(0, 3).map((x) => (x.scope as { title: string }).title.slice(0, 40)), of.grave === true, chat);
     // As with what is told about people, only the last one said about this chat holds.
     const key = "who:decides-" + chat + ":" + Bun.hash(line).toString(36);
@@ -150,8 +154,8 @@ export function endDelegates(desk: Desk, key: string, id?: string): void {
     return people.length > 0 ? { ...s, people } : undefined;
   });
 }
-export function setGrave(desk: Desk, key: string, set: number, on: boolean): void {
-  change(desk, key, on ? "grave" : "ungrave", (s) => { if (!s || s.at !== set) throw Error("Changed"); return { ...s, grave: on }; });
+export function setGrave(desk: Desk, key: string, set: number, on: boolean, at = Date.now()): void {
+  change(desk, key, on ? "grave" : "ungrave", (s) => { if (!s || s.at !== set) throw Error("Changed"); return { ...s, grave: on, ...(on ? { graveAt: at } : {}) }; });
 }
 
 export const wishes = (desk: Desk, at = Date.now()): Wish[] =>
@@ -245,20 +249,34 @@ const zhScope = (s: Scope) => (s.kind === "group" ? (s.direct ? "和 " + s.title
 const enScope = (s: Scope) => (s.kind === "group" ? (s.direct ? "direct chat with " : "group ") + s.title : s.kind === "project" ? "project " + [s.project, ...s.names].join(" / ") : "everywhere");
 const jaScope = (s: Scope) => (s.kind === "group" ? (s.direct ? s.title + " さんとの個人チャット" : "グループ「" + s.title + "」") : s.kind === "project" ? "プロジェクト「" + [s.project, ...s.names].join(" / ") + "」" : "すべて");
 const esScope = (s: Scope) => (s.kind === "group" ? (s.direct ? "chat directo con " : "grupo ") + s.title : s.kind === "project" ? "proyecto " + [s.project, ...s.names].join(" / ") : "en todas partes");
+const saidCall = " oncall ask --said ";
+/** To a session that reads what they wrote: a yes that nobody asked for. */
+export const saidHint: Record<Locale, string> = {
+  zh: "对方主动说可以做某件事，也算同意，先核对再做：shikigami" + saidCall + "<这条消息的 id> --undo '<怎么撤回>' --back '<不算数时追问对方的一句话>' '<要做什么>'。",
+  en: "A yes that they give by themselves counts too, once it is checked: shikigami" + saidCall + "<id of this message> --undo '<how to take it back>' --back '<what to ask them if it does not count>' '<what you do>'.",
+  ja: "相手が自分から承認した場合も有効です。先に確認してください：shikigami" + saidCall + "<このメッセージの id> --undo '<戻し方>' --back '<有効でないときに聞く一文>' '<行うこと>'。",
+  es: "Un sí que dé por su cuenta también vale, una vez comprobado: shikigami" + saidCall + "<id de este mensaje> --undo '<cómo deshacerlo>' --back '<qué preguntarle si no vale>' '<lo que haces>'.",
+};
+const hereWords: Record<Locale, (name: string, where: string[], grave: boolean) => string> = {
+  zh: (n, p, g) => n + (p.length > 0 ? " 能替用户定项目" + p.map((x) => "「" + x + "」").join("、") + "的事" : " 在这里能替用户定") + (g ? "，包括高风险的事" : "，高风险的除外") + "。" + saidHint.zh,
+  en: (n, p, g) => n + (p.length > 0 ? " decides for the user about the project " + p.join(", ") : " decides for the user here") + (g ? ", high-risk matters included. " : ", except high-risk matters. ") + saidHint.en,
+  ja: (n, p, g) => n + " さんは" + (p.length > 0 ? "プロジェクト" + p.map((x) => "「" + x + "」").join("、") + "について" : "ここで") + "ユーザーの代わりに決められます" + (g ? "（高リスクのことも含む）。" : "（高リスクのことは除く）。") + saidHint.ja,
+  es: (n, p, g) => n + " decide por el usuario " + (p.length > 0 ? "sobre el proyecto " + p.join(", ") : "aquí") + (g ? ", incluido lo de alto riesgo. " : ", salvo lo de alto riesgo. ") + saidHint.es,
+};
 export const delegateWords: Record<Locale, Words> = {
   zh: {
     title: "替你决定的人", none: "还没有。跟会话说「这个群的事问某某」「某项目的事问某某」，它提出来，你在这里确认",
     scope: zhScope, set: (s, p) => zhScope(s) + "：" + names(p, "、"), graveOn: "高风险的也由对方定", grave: "高风险的也交给对方", plain: "高风险的改回问我", end: "撤掉", drop: (n) => "去掉 " + n,
     wish: (s, p, by) => "建议：" + zhScope(s) + "的事由 " + names(p, "、") + " 决定（" + by + " 提的）", agree: "同意", dismiss: "不用",
-    confirm: (s, p, g) => s.kind === "group" && s.direct ? "以后" + zhScope(s) + "里的请示也问 " + names(p, "、") + "，不再问你？只管这个私聊。会用你的账号在私聊里问，对方的回复或表情就算答复。你自己答的优先。" + (g ? "跟群里的设置一样，撤不回的事、发生产、删数据、花钱、给权限或密钥也由对方定。" : "撤不回的事、发生产、删数据、花钱、给权限或密钥，仍然问你。") + "随时可以撤掉。"
+    confirm: (s, p, g) => s.kind === "group" && s.direct ? "以后" + zhScope(s) + "里的请示也问 " + names(p, "、") + "，不再问你？只管这个私聊。会用你的账号在私聊里问，对方的回复或表情就算答复，主动说可以也算。你自己答的优先。" + (g ? "跟群里的设置一样，撤不回的事、发生产、删数据、花钱、给权限或密钥也由对方定。" : "撤不回的事、发生产、删数据、花钱、给权限或密钥，仍然问你。") + "随时可以撤掉。"
       : (s.kind === "all" ? "以后所有会话的请示都先问 " + names(p, "、") + "，不再问你？这会影响所有群和私聊，只有单独设了人的群和项目除外。" : "以后" + zhScope(s) + "的请示都问 " + names(p, "、") + "，不再问你？" + (s.kind === "group" ? "只管这个群，你们的私聊、别的群都不算。" : ""))
-      + "会用你的账号去问：人在那个群里就在群里 @，群里的人都看得到；不在群里就私聊。" + (p.length > 1 ? "任何一个人答了就算，先答的为准；有人反对就先停，转来问你。私聊时从第一个人问起。" : "") + "对方的回复或表情就算答复，但不能再转给别人。你自己答的优先。撤不回的事、发生产、删数据、花钱、给权限或密钥，仍然问你。随时可以撤掉。",
-    confirmGrave: (s, p) => (s.kind === "all" ? "所有群和私聊里，" : zhScope(s) + "的") + "撤不回的事、发生产、删数据、花钱、给权限或密钥，也由 " + names(p, "、") + " 决定，不再问你？随时可以改回来。",
+      + "会用你的账号去问：人在那个群里就在群里 @，群里的人都看得到；不在群里就私聊。" + (p.length > 1 ? "任何一个人答了就算，先答的为准；有人反对就先停，转来问你。私聊时从第一个人问起。" : "") + "对方的回复或表情就算答复，主动说可以做某件事也算，但不能再转给别人。你自己答的优先。撤不回的事、发生产、删数据、花钱、给权限或密钥，仍然问你。随时可以撤掉。",
+    confirmGrave: (s, p) => (s.kind === "all" ? "所有群和私聊里，" : zhScope(s) + "的") + "撤不回的事、发生产、删数据、花钱、给权限或密钥，也由 " + names(p, "、") + " 决定，不再问你？对方主动说「可以发版」也算同意，夜里也算。撤不回的事会先问对方一句，答了才做。随时可以改回来。",
     waits: (n, g) => "⏳ 在等 " + n + " 答复（" + (g ? "群「" + g + "」" : "私聊") + "）。你也可以直接定，以你的为准。", moved: (n) => "↪️ 本来要问 " + n + "，没有问成，或者你改了设置，所以来问你。",
     objected: (yes, no, said) => "↪️ " + yes + " 同意过，后来 " + no + " 反对" + (said ? "：「" + said + "」" : "") + "。会话还没动手，已经停下，等你定。", late: (no, text, said) => "⚠️ " + no + " 反对一件已经动手的事" + (said ? "：「" + said + "」" : "") + "。会话已经收到，会先停下。事情是：" + text, nudge: "这个你看行吗？回这条就行",
     only: "（不含私聊和别的群）",
     notHere: (n, g, grave, chat) => n + " 在" + g.map((x) => "群「" + x + "」").join("、") + "能替用户定" + (grave ? "，包括高风险的事" : "，高风险的除外") + "，这个私聊里不算：这个人在这里说行，不等于用户同意。要用户定的事，用 shikigami oncall ask --chat " + chat + " '…'。",
-    hereToo: (n, grave, chat) => "用户设了：这个私聊里的事 " + n + " 也能替用户定" + (grave ? "，包括高风险的事" : "，高风险的除外") + "。要定的事用 shikigami oncall ask --chat " + chat + " '…' 去问，直接在聊天里说的不算。",
+    hereToo: (n, grave, chat) => "用户设了：这个私聊里的事 " + n + " 也能替用户定" + (grave ? "，包括高风险的事" : "，高风险的除外") + "。要定的事用 shikigami oncall ask --chat " + chat + " '…' 去问。" + saidHint.zh,
     widen: (w) => "🤝 同意，而且以后和 " + w.person.name + " 的私聊里也由对方定。对方在群「" + w.group + "」已经能替你定；" + (w.grave ? "跟那边一样，高风险的也由对方定" : "跟那边一样，高风险的仍然问你") + "。只管这个私聊，随时可以撤掉。",
     widenButton: (w) => "同意，和 " + w.person.name + " 的私聊里以后也由对方定", widened: (w) => "好，和 " + w.person.name + " 的私聊里以后也由对方替你定" + (w.grave ? "，包括高风险的事" : "，高风险的仍然问你") + "。可以在值班标签或 Mac App 里撤掉。", notWidened: (w) => "那件事已经按同意处理。和 " + w.person.name + " 的私聊没有设上，因为群里的设置在这期间改过。",
   },
@@ -266,15 +284,15 @@ export const delegateWords: Record<Locale, Words> = {
     title: "People who decide for you", none: "Nobody yet. Tell a session “ask Tess about things in this group” or “about this project”: it suggests that, and you confirm it here",
     scope: enScope, set: (s, p) => enScope(s) + ": " + names(p, ", "), graveOn: "also what is high-risk", grave: "Also what is high-risk", plain: "Ask me what is high-risk", end: "End", drop: (n) => "Remove " + n,
     wish: (s, p, by) => "Suggested, " + enScope(s) + ": " + names(p, ", ") + " (by " + by + ")", agree: "Agree", dismiss: "No",
-    confirm: (s, p, g) => s.kind === "group" && s.direct ? "Ask " + names(p, ", ") + " instead of you about requests from the " + enScope(s) + " too? It covers this chat only. They are asked there from your account, and their reply or reaction is the answer. What you answer comes first. " + (g ? "As in the group, they also decide what cannot be undone, production releases, deleting data, spending, and access or secrets. " : "What cannot be undone, production releases, deleting data, spending, and access or secrets still come to you. ") + "You can end it at any time."
+    confirm: (s, p, g) => s.kind === "group" && s.direct ? "Ask " + names(p, ", ") + " instead of you about requests from the " + enScope(s) + " too? It covers this chat only. They are asked there from your account, and their reply or reaction is the answer, and so is a yes they give by themselves. What you answer comes first. " + (g ? "As in the group, they also decide what cannot be undone, production releases, deleting data, spending, and access or secrets. " : "What cannot be undone, production releases, deleting data, spending, and access or secrets still come to you. ") + "You can end it at any time."
       : (s.kind === "all" ? "Ask " + names(p, ", ") + " instead of you about the requests of every session? This affects all groups and direct chats, except groups and projects with people of their own. " : "Ask " + names(p, ", ") + " instead of you about requests for the " + enScope(s) + "? " + (s.kind === "group" ? "It covers this group only, not direct chats with them or other groups. " : ""))
-      + "They are asked from your account: mentioned in the group if they are in it, where everybody can read it, else in a direct chat. " + (p.length > 1 ? "One answer is enough and the first counts. If another objects, it stops and comes to you. In direct chats the first person is asked first. " : "") + "Their reply or reaction is the answer, and they cannot pass it on. What you answer comes first. What cannot be undone, production releases, deleting data, spending, and access or secrets still come to you. You can end it at any time.",
-    confirmGrave: (s, p) => "Let " + names(p, ", ") + " also decide what cannot be undone, production releases, deleting data, spending, and access or secrets, " + (s.kind === "all" ? "in all groups and direct chats" : "for the " + enScope(s)) + ", without asking you? You can change it back at any time.",
+      + "They are asked from your account: mentioned in the group if they are in it, where everybody can read it, else in a direct chat. " + (p.length > 1 ? "One answer is enough and the first counts. If another objects, it stops and comes to you. In direct chats the first person is asked first. " : "") + "Their reply or reaction is the answer, and so is a yes they give by themselves. They cannot pass it on. What you answer comes first. What cannot be undone, production releases, deleting data, spending, and access or secrets still come to you. You can end it at any time.",
+    confirmGrave: (s, p) => "Let " + names(p, ", ") + " also decide what cannot be undone, production releases, deleting data, spending, and access or secrets, " + (s.kind === "all" ? "in all groups and direct chats" : "for the " + enScope(s)) + ", without asking you? When they say by themselves that a release may go out, that counts too, also at night. What cannot be undone is done only after they answered a question about it. You can change it back at any time.",
     waits: (n, g) => "⏳ Waiting for " + n + (g ? " in " + g : " in a direct chat") + ". You can decide as well, and your answer counts.", moved: (n) => "↪️ This was for " + n + ". They could not be asked, or you changed the setting.",
     objected: (yes, no, said) => "↪️ " + yes + " agreed, then " + no + " objected" + (said ? ": “" + said + "”" : "") + ". The session had not begun and has stopped. It is yours to decide.", late: (no, text, said) => "⚠️ " + no + " objects to something that has begun" + (said ? ": “" + said + "”" : "") + ". The session knows and will stop. It is about: " + text, nudge: "Is this OK with you? Just reply to this message",
     only: " (not direct chats or other groups)",
     notHere: (n, g, grave, chat) => n + " decides for the user in " + g.join(", ") + (grave ? ", high-risk matters included" : ", except high-risk matters") + ". That does not count in this direct chat: a yes from them here is not the user's. For what the user has to decide: shikigami oncall ask --chat " + chat + " '…'.",
-    hereToo: (n, grave, chat) => "The user set that " + n + " decides for them in this direct chat too" + (grave ? ", high-risk matters included" : ", except high-risk matters") + ". Ask with shikigami oncall ask --chat " + chat + " '…'; what they merely say in the chat does not count.",
+    hereToo: (n, grave, chat) => "The user set that " + n + " decides for them in this direct chat too" + (grave ? ", high-risk matters included" : ", except high-risk matters") + ". Ask with shikigami oncall ask --chat " + chat + " '…'. " + saidHint.en,
     widen: (w) => "🤝 yes, and " + w.person.name + " also decides in your direct chat with them from now on. They already do in the group " + w.group + "; as there, " + (w.grave ? "high-risk matters are included" : "high-risk matters still come to you") + ". It covers this chat only, and you can end it at any time.",
     widenButton: (w) => "Yes, and " + w.person.name + " decides in our direct chat too", widened: (w) => "OK, " + w.person.name + " now decides for you in your direct chat too" + (w.grave ? ", high-risk matters included" : "; high-risk matters still come to you") + ". You can end it on the on-call tab or in the Mac app.", notWidened: (w) => "Your yes to that request counts. Nothing was set for the direct chat with " + w.person.name + ", because the setting for the group has changed since.",
   },
@@ -285,12 +303,12 @@ export const delegateWords: Record<Locale, Words> = {
     confirm: (s, p, g) => s.kind === "group" && s.direct ? "今後、" + jaScope(s) + "での確認も、あなたではなく " + names(p, "、") + " に聞きますか？このチャットだけが対象です。あなたのアカウントからそこで聞き、返信かリアクションが答えになります。あなたの返事が優先されます。" + (g ? "グループと同じく、元に戻せないこと、本番リリース、データ削除、支払い、権限や秘密情報もこの人が決めます。" : "元に戻せないこと、本番リリース、データ削除、支払い、権限や秘密情報は引き続きあなたに確認します。") + "いつでも解除できます。"
       : (s.kind === "all" ? "今後、すべてのセッションの確認を、あなたではなく " + names(p, "、") + " に聞きますか？すべてのグループと個人チャットに影響します。個別に設定したグループとプロジェクトは除きます。" : "今後、" + jaScope(s) + "の確認は、あなたではなく " + names(p, "、") + " に聞きますか？" + (s.kind === "group" ? "このグループだけが対象で、個人チャットやほかのグループは含みません。" : ""))
       + "あなたのアカウントから聞きます。そのグループにいればグループでメンションし、メンバー全員に見えます。いなければ個人チャットで聞きます。" + (p.length > 1 ? "誰か 1 人が答えれば有効で、最初の答えを採ります。ほかの人が反対したら止めて、あなたに確認します。個人チャットでは先頭の人から聞きます。" : "") + "返信かリアクションが答えになり、ほかの人に譲ることはできません。あなたの返事が優先されます。元に戻せないこと、本番リリース、データ削除、支払い、権限や秘密情報は引き続きあなたに確認します。いつでも解除できます。",
-    confirmGrave: (s, p) => (s.kind === "all" ? "すべてのグループと個人チャットで" : jaScope(s) + "について") + "、元に戻せないこと、本番リリース、データ削除、支払い、権限や秘密情報も " + names(p, "、") + " が決め、あなたには確認しないようにしますか？いつでも戻せます。",
+    confirmGrave: (s, p) => (s.kind === "all" ? "すべてのグループと個人チャットで" : jaScope(s) + "について") + "、元に戻せないこと、本番リリース、データ削除、支払い、権限や秘密情報も " + names(p, "、") + " が決め、あなたには確認しないようにしますか？相手が自分から「リリースしていいよ」と言った場合も承認になり、夜間も同じです。元に戻せないことは、質問に答えてもらってから行います。いつでも戻せます。",
     waits: (n, g) => "⏳ " + n + " の返事待ちです（" + (g ? "グループ「" + g + "」" : "個人チャット") + "）。あなたが決めることもでき、その答えが優先されます。", moved: (n) => "↪️ " + n + " に聞く予定でしたが、聞けなかったか、設定が変わったため、あなたに確認しています。",
     objected: (yes, no, said) => "↪️ " + yes + " が承認したあと、" + no + " が反対しました" + (said ? "：「" + said + "」" : "") + "。セッションは着手前に止めました。あなたが決めてください。", late: (no, text, said) => "⚠️ 着手済みのことに " + no + " が反対しています" + (said ? "：「" + said + "」" : "") + "。セッションには伝え、止めるようにしました。内容: " + text, nudge: "こちら、いかがでしょうか？このメッセージに返信ください",
     only: "（個人チャットやほかのグループは含みません）",
     notHere: (n, g, grave, chat) => n + " さんは" + g.map((x) => "グループ「" + x + "」").join("、") + "ではユーザーの代わりに決められます" + (grave ? "（高リスクのことも含む）" : "（高リスクのことは除く）") + "が、この個人チャットでは無効です。ここでの承諾はユーザーの承諾ではありません。確認は shikigami oncall ask --chat " + chat + " '…' で。",
-    hereToo: (n, grave, chat) => "この個人チャットのことも " + n + " さんが決めるよう、ユーザーが設定しました" + (grave ? "（高リスクのことも含む）" : "（高リスクのことは除く）") + "。確認は shikigami oncall ask --chat " + chat + " '…' で行います。チャットでの発言だけでは有効になりません。",
+    hereToo: (n, grave, chat) => "この個人チャットのことも " + n + " さんが決めるよう、ユーザーが設定しました" + (grave ? "（高リスクのことも含む）" : "（高リスクのことは除く）") + "。確認は shikigami oncall ask --chat " + chat + " '…' で行います。" + saidHint.ja,
     widen: (w) => "🤝 承認し、今後は " + w.person.name + " さんとの個人チャットのことも本人が決める。グループ「" + w.group + "」ではすでに任せています。" + (w.grave ? "同じく高リスクのことも含みます" : "同じく高リスクのことは引き続きあなたに確認します") + "。このチャットだけが対象で、いつでも解除できます。",
     widenButton: (w) => "承認し、" + w.person.name + " さんとの個人チャットも任せる", widened: (w) => "わかりました。" + w.person.name + " さんとの個人チャットのことも本人が決めます" + (w.grave ? "（高リスクのことも含む）" : "（高リスクのことは引き続きあなたに確認します）") + "。当番タブか Mac アプリで解除できます。", notWidened: (w) => "先ほどの件は承認として扱いました。グループの設定が変わっていたため、" + w.person.name + " さんとの個人チャットには設定していません。",
   },
@@ -301,12 +319,12 @@ export const delegateWords: Record<Locale, Words> = {
     confirm: (s, p, g) => s.kind === "group" && s.direct ? "¿Preguntar a " + names(p, ", ") + " en vez de a ti también lo que surja en el " + esScope(s) + "? Vale solo para este chat. Se pregunta allí desde tu cuenta, y su respuesta o reacción es la decisión. Lo que tú respondas va primero. " + (g ? "Como en el grupo, decide también lo que no se puede deshacer, producción, borrar datos, gastos y accesos o secretos. " : "Lo que no se puede deshacer, producción, borrar datos, gastos y accesos o secretos se te sigue preguntando a ti. ") + "Puedes quitarlo cuando quieras."
       : (s.kind === "all" ? "¿Preguntar a " + names(p, ", ") + " en vez de a ti lo que pida cualquier sesión? Afecta a todos los grupos y chats directos, salvo los grupos y proyectos con personas propias. " : "¿Preguntar a " + names(p, ", ") + " en vez de a ti lo que surja en el " + esScope(s) + "? " + (s.kind === "group" ? "Vale solo para este grupo, no para chats directos ni otros grupos. " : ""))
       + "Se pregunta desde tu cuenta: con una mención en el grupo si está en él, donde todos pueden leerlo, o si no en un chat directo. " + (p.length > 1 ? "Basta una respuesta y vale la primera. Si otra persona se opone, se para y te llega a ti. En chats directos se empieza por la primera persona. " : "") + "Su respuesta o reacción es la decisión, y no puede pasarla a otra persona. Lo que tú respondas va primero. Lo que no se puede deshacer, producción, borrar datos, gastos y accesos o secretos se te sigue preguntando a ti. Puedes quitarlo cuando quieras.",
-    confirmGrave: (s, p) => "¿Que " + names(p, ", ") + " decidan también lo que no se puede deshacer, producción, borrar datos, gastos y accesos o secretos " + (s.kind === "all" ? "en todos los grupos y chats directos" : "en el " + esScope(s)) + ", sin preguntarte? Puedes cambiarlo cuando quieras.",
+    confirmGrave: (s, p) => "¿Que " + names(p, ", ") + " decidan también lo que no se puede deshacer, producción, borrar datos, gastos y accesos o secretos " + (s.kind === "all" ? "en todos los grupos y chats directos" : "en el " + esScope(s)) + ", sin preguntarte? Si dicen por su cuenta que se puede publicar, también cuenta, incluso de noche. Lo que no se puede deshacer se hace solo cuando respondan a una pregunta. Puedes cambiarlo cuando quieras.",
     waits: (n, g) => "⏳ Espera a " + n + (g ? " en " + g : " en un chat directo") + ". También puedes decidir tú, y vale lo tuyo.", moved: (n) => "↪️ Era para " + n + ". No se pudo preguntar o cambiaste el ajuste.",
     objected: (yes, no, said) => "↪️ " + yes + " aceptó y luego " + no + " se opuso" + (said ? ": «" + said + "»" : "") + ". La sesión no había empezado y se ha parado. Decides tú.", late: (no, text, said) => "⚠️ " + no + " se opone a algo ya empezado" + (said ? ": «" + said + "»" : "") + ". La sesión lo sabe y va a parar. Se trata de: " + text, nudge: "¿Te parece bien? Basta con responder a este mensaje",
     only: " (sin chats directos ni otros grupos)",
     notHere: (n, g, grave, chat) => n + " decide por el usuario en " + g.join(", ") + (grave ? ", también lo de alto riesgo" : ", salvo lo de alto riesgo") + ". En este chat directo no vale: su sí aquí no es el del usuario. Para lo que deba decidir el usuario: shikigami oncall ask --chat " + chat + " '…'.",
-    hereToo: (n, grave, chat) => "El usuario ha fijado que " + n + " decide por él también en este chat directo" + (grave ? ", incluido lo de alto riesgo" : ", salvo lo de alto riesgo") + ". Pregunta con shikigami oncall ask --chat " + chat + " '…'; lo que diga sin más en el chat no cuenta.",
+    hereToo: (n, grave, chat) => "El usuario ha fijado que " + n + " decide por él también en este chat directo" + (grave ? ", incluido lo de alto riesgo" : ", salvo lo de alto riesgo") + ". Pregunta con shikigami oncall ask --chat " + chat + " '…'. " + saidHint.es,
     widen: (w) => "🤝 sí, y " + w.person.name + " decide desde ahora también en vuestro chat directo. Ya lo hace en el grupo " + w.group + "; igual que allí, " + (w.grave ? "incluye lo de alto riesgo" : "lo de alto riesgo se te sigue preguntando a ti") + ". Vale solo para ese chat y puedes quitarlo cuando quieras.",
     widenButton: (w) => "Sí, y " + w.person.name + " decide también en nuestro chat", widened: (w) => "Vale, " + w.person.name + " decide por ti también en vuestro chat directo" + (w.grave ? ", incluido lo de alto riesgo" : "; lo de alto riesgo se te sigue preguntando a ti") + ". Puedes quitarlo en la pestaña de guardia o en la app del Mac.", notWidened: (w) => "Tu sí a esa petición vale. No se ha fijado nada para el chat directo con " + w.person.name + ", porque el ajuste del grupo ha cambiado.",
   },

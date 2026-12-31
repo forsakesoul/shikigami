@@ -13,9 +13,9 @@ import { holds } from "./lark/holding.ts";
 import { careOf, projectOf, projects, reviewed } from "./lark/know.ts";
 import { projectKey } from "./lark/duty.ts";
 import { NotSent } from "./lark/oncall-api.ts";
-import { all, ask, asleep, MAX_ASK, save, stands, type About, type Ask } from "./lark/oncall-ask.ts";
+import { all, ask, asleep, MAX_ASK, object, save, stands, type About, type Ask } from "./lark/oncall-ask.ts";
 import { delegateWords, deskOf, dropWish, endDelegates, isGrave, keyOf, MOST, rank, setDelegates, settingFor, settingOf, settings, still, wishes, type Person, type Post, type Scope, type Setting, type Wish } from "./lark/oncall-delegate.ts";
-import { AT_ONCE, cli, edit, last, MAX_TEXT, objects, REMIND_MS, settle, speaks, textHits, toUser, type Out, type Place, type Said, type Why } from "./lark/oncall-deputy.ts";
+import { AT_ONCE, AWAKE_MS, cli, edit, last, MAX_TEXT, objects, REMIND_MS, settle, speaks, textHits, toUser, wroteLately, type Out, type Place, type Said, type Why } from "./lark/oncall-deputy.ts";
 import { byAi } from "./lark/oncall-policy.ts";
 import { keyOf as personKey } from "./lark/people.ts";
 import { ownNames } from "./lark/routing.ts";
@@ -46,7 +46,7 @@ export function sideGoes(main: Desk, place: Place, text: string, about: About): 
     .sort((a, b) => rank[a.to.scope.kind] - rank[b.to.scope.kind] || a.to.at - b.to.at)[0];
   if (!found || (own && rank[own.scope.kind] <= rank[found.to.scope.kind])) return undefined;
   if (about.blocked) return { why: "blocked" };
-  if (about.final !== undefined || isGrave(text)) return { why: "grave" };
+  if (about.final !== undefined || isGrave(text) || (about.what !== undefined && isGrave(about.what))) return { why: "grave" };
   const { first } = careOf(main), shown = reviewed(found.desk);
   if (found.to.people.some((p) => first.has(personKey(found.desk.app, p.id)) || shown.includes(p.chat!))) return { why: "shown" };
   return off(found.desk) ? { why: "held" } : found;
@@ -67,7 +67,7 @@ export async function askSide(main: Desk, owner: string, text: string, place: Pl
   if (open.length >= AT_ONCE) throw Error(w.many(people.map((p) => p.name).join(", ")));
   const hits = textHits(body, ownNames(readState(process.env)), [], l, [], process.env, about.choice ? MAX_WHOLE : MAX_TEXT);
   if (hits.length > 0) throw Error([w.head, ...hits.map((h) => "· " + h)].join("\n"));
-  const a: Ask = { id: randomUUID().slice(0, 8), owner, text: body, at, state: "open", ...(about.short ? { short: about.short } : {}), ...(about.readOnly ? { readOnly: true } : {}), ...(about.choice ? { choice: about.choice } : {}),
+  const a: Ask = { id: randomUUID().slice(0, 8), owner, text: body, at, state: "open", ...(about.short ? { short: about.short } : {}), ...(about.what ? { what: about.what } : {}), ...(about.readOnly ? { readOnly: true } : {}), ...(about.choice ? { choice: about.choice } : {}),
     to: { key: set.key, scope: set.scope, people, set: set.at, ref: d.ref, account: planOf(d)!.owner, ...(place.project ? { project: place.project } : {}), posts: [post(people[0]!, at)] } };
   save(main, a);
   return { ask: a };
@@ -107,9 +107,20 @@ function due(main: Desk, a: Out, at: number): boolean {
   map.set(a.id, at);
   return true;
 }
+/** At night the first question goes out only while they are writing there. */
+async function talking(main: Desk, d: Desk, a: Out, p: Post, at: number): Promise<boolean> {
+  if (a.to.posts.length > 1 || !due(main, a, at)) return false;
+  try {
+    if (d.api.owner !== a.to.account) d.ready();
+    if (d.api.identity() !== a.to.account) return false;
+    const { messages } = await d.api.read({ chat: p.chat!, name: "", scope: "person", peer: p.to[0]!, since: at - AWAKE_MS });
+    return wroteLately(messages.filter((m) => m.sender?.id !== a.to.account).map((m) => ({ ...m, sender: { ...m.sender, id: p.to[0]! } })), p.to, a.to.account!, at);
+  } catch { return false; }
+}
 async function send(main: Desk, d: Desk, a: Out, p: Post, at: number): Promise<void> {
   if (at - a.at > DAY) return toUser(main, a.id);
-  if (asleep(at, main) || off(d) || d.isShut(p.chat!) || at - p.tried < MIN) return;
+  if (off(d) || d.isShut(p.chat!) || at - p.tried < MIN) return;
+  if (asleep(at, main) && !(await talking(main, d, a, p, at))) return;
   // One question at a time: else nothing tells which one an answer is about.
   if (all(main).some((x) => x.id !== a.id && x.state === "open" && x.to?.ref === a.to.ref && x.to!.posts.at(-1)!.out !== undefined && x.to!.posts.at(-1)!.chat === p.chat)) return;
   if (p.tries >= TRIES) return onward(main, a, at);
@@ -134,10 +145,11 @@ export async function lookSide(main: Desk, a: Out, at: number): Promise<void> {
   if (d.api.owner !== a.to.account || d.api.identity() !== a.to.account) return;
   const { messages } = await d.api.read({ chat: p.chat, name: "", scope: "person", peer: p.to[0]!, since: p.out - 2 * MIN }), list = messages.toReversed(), me = a.to.account;
   const own = (m: LarkMessage) => m.sender?.id === me;
-  const i = list.findIndex((m) => own(m) && (p.message !== undefined ? m.message_id === p.message : flat(m.content ?? "") === flat(a.text)));
+  const word = a.to.said, i = list.findIndex((m) => (word ? m.message_id === word.message : own(m)) && (p.message !== undefined ? m.message_id === p.message : flat(m.content ?? "") === flat(a.text)));
+  if (word && (i < 0 || list[i]!.deleted === true || unmark(list[i]!.content ?? "").trim().slice(0, 300) !== word.text)) { if (a.by) await object(main, a.id, a.by, undefined, at); return; }
   if (i < 0) return;
   if (p.message === undefined) edit(main, a.id, (to) => ({ posts: to.posts.map((x) => (x.key === p.key ? { ...x, message: list[i]!.message_id! } : x)) }));
-  const after = list.slice(i + 1), stop = after.findIndex(own), heard = stop < 0 ? after : after.slice(0, stop);
+  const after = list.slice(i + 1), stop = after.findIndex(own), heard = word ? after.filter((m) => !own(m) && objects(unmark(m.content ?? ""))) : stop < 0 ? after : after.slice(0, stop);
   const seen = new Set(a.to.seen ?? []), found: Said[] = [];
   for (const m of heard) {
     if (!m.message_id || seen.has(m.message_id) || m.deleted || m.sender?.id === undefined || m.sender.sender_type === "app" || (m.msg_type !== "text" && m.msg_type !== "post") || !m.content?.trim()) continue;
