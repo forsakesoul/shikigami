@@ -313,6 +313,8 @@ test("the website's page: a title and a line for each version, and the newest on
   const was = globalThis.fetch;
   globalThis.fetch = (async () => { throw Error("offline"); }) as unknown as typeof fetch;
   try {
+    const only = async (q: Request) => (q.method === "GET" ? Response.json(all) : new Response(null));
+    expect((await website.fetch(new Request("https://site.test/latest.json", { method: "HEAD" }), { ASSETS: { fetch: only } })).status).toBe(200);
     const r = await website.fetch(new Request("https://site.test/latest.json"), { ASSETS: { fetch: async () => Response.json(all) } });
     expect(await r.json()).toEqual({ versions: all });
   } finally { globalThis.fetch = was; }
