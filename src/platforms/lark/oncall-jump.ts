@@ -87,11 +87,17 @@ async function clientArgs(run: Exec): Promise<string[]> {
   if (process.env.REX_CLIENT) return [];
   const out = await run("rex", "client", "ls", "--json");
   if (!out) return [];
-  type Client = { client_id?: string; info?: { kind?: string }; principal?: { transport?: string }; connection_state?: string };
+  type Client = { client_id?: string; info?: { kind?: string }; principal?: { transport?: string; pid?: number }; connection_state?: string };
   try {
     const { clients } = JSON.parse(out) as { clients: Client[] };
     const apps = clients.filter(c => c.info?.kind === "app" && c.connection_state === "connected");
-    const local = apps.filter(c => c.principal?.transport === "unix");
+    let local = apps.filter(c => c.principal?.transport === "unix");
+    // The Rex of another computer that comes in over ssh looks local too: behind it is sshd, not the app.
+    if (local.length > 1) {
+      const ps = await run("ps", "-o", "pid=,comm=", "-p", local.map(c => c.principal?.pid ?? 0).join(","));
+      const here = new Set([...(ps ?? "").matchAll(/^\s*(\d+)\s+\/.*\.app\/Contents\/MacOS\/[^/]+$/gm)].map(m => Number(m[1])));
+      local = local.filter(c => here.has(c.principal?.pid ?? 0));
+    }
     const id = local[0]?.client_id;
     if (apps.length > 1 && local.length === 1 && typeof id === "string" && id) return ["-C", id];
   } catch { /* Older Rex versions may return a different listing. */ }
