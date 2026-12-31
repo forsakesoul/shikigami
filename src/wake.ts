@@ -21,6 +21,7 @@ import { chatPlatform } from "./platforms/index.ts";
 import { localTime, sentAt } from "./local-time.ts";
 export { localTime };
 import type { LateRead } from "./late.ts";
+import { settleHeld, type Holds, type Kept } from "./held.ts";
 import { answered, arrived, DM_MS, handing, landed, markOut, settleUnclear, stored, told as repeated, unclear, type Unclear } from "./unsettled.ts";
 import { noteTold, remembered, type Context, type Told } from "./told.ts";
 import { habits, inChinese, voiced } from "./reply-style.ts";
@@ -225,6 +226,10 @@ export interface WakeState {
   missed?: Record<string, number>;
   /** chat → what came for a session that is closed, with nobody to take over: the user is told (platforms/lark/orphans.ts). */
   orphans?: Record<string, Orphans>;
+  /** message → what a session keeps out until the user approves it; owner → sessions that do so (held.ts). */
+  kept?: Record<string, Kept>;
+  holds?: Record<string, Holds>;
+  holdsTold?: string[];
   /** direct chat → the session that was woken for a matter the user began there by hand. */
   topics?: Record<string, { owner: string; at: number; /** Another session passed a message of it on: what comes next goes along. */ passed?: true }>;
   /** chat → the session that got what was written there last, and when. `id`: how `unclear` knows it. No text is kept. */
@@ -251,6 +256,8 @@ const SORTED_KEEP = 300;
 export interface Orphans {
   /** Who wrote; `from` is their id. */
   owner: string; name: string; from?: string; p2p: boolean;
+  /** The session runs, but did not let them in (held.ts). */
+  kept?: true;
   /** `position` in the chat: what the user writes after it settles it. None left: settled. */
   items: { id: string; at: number; position: number }[];
   /** When the first of them was noted, and when the user was told. */
@@ -427,7 +434,9 @@ export const holder = (state: WakeState, chat: string, now = Date.now()): Watch 
 const LOOK_MS = 90_000, SENT_MS = 10 * 60_000, WAITING_KEEP = 50;
 
 /** How a wake went: `ocs dm`'s exit code, null = it never started, "deferred" = it comes when the busy session's turn ends. */
-export type Delivered = number | null | "timeout" | "deferred";
+/** held, refused: stored, but its session did not let it in (held.ts). */
+export type Delivered = number | null | "timeout" | "deferred" | "held" | "refused";
+export const keptOut = (code: Delivered): code is "held" | "refused" => code === "held" || code === "refused";
 
 export interface ParkedWakes { since: number; last: number; count: number }
 
@@ -531,6 +540,8 @@ export function noteWake(env: NodeJS.ProcessEnv, owner: string, wake: string | n
   updateState(env, platform, (state) => {
     const parked = typeof state.parked === "object" && state.parked !== null ? state.parked : {};
     state.parked = parked;
+    if (wake === "held") { const x = state.holds?.[owner]; state.holds = { ...state.holds, [owner]: { ...x, since: x?.since ?? now, last: now, count: (x?.count ?? 0) + 1 } }; return; }
+    if (wake === "accepted") delete state.holds?.[owner];
     if (wake === "accepted" || wake === "deferred") { delete parked[owner]; return; }
     if (wake !== "parked") return;
     const old = parked[owner];
@@ -872,6 +883,8 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
   const retry = code === null || code === 1, open = code === "timeout";
   const gaveUp = updateState(env, platform, (state) => {
     if (open) unclear(state, [id], watch.owner, now(), watch.id);
+    if (keptOut(code)) state.kept = Object.fromEntries([...Object.entries(state.kept ?? {}), [id, { at: now(), owner: watch.owner, chat: watch.chat, watch: watch.id, p2p: watch.p2p === true, sent: messageTime(message) ?? now(),
+      ...(message.sender?.name ? { name: message.sender.name } : {}), ...(message.sender?.id ? { from: message.sender.id } : {}), ...(num(message.message_position) !== null ? { position: num(message.message_position)! } : {}) }] as const].slice(-200));
     landed(state, [id]);
     if (code === 0 && (deps.text.replyStyle || about?.tells.length)) noteTold(state, watch.owner, [...(deps.text.replyStyle ? ["style"] : []), ...(about?.tells ?? []), ...way.tells], context, now());
     if (retry) {
@@ -897,7 +910,7 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
       state.talks = Object.fromEntries([...Object.entries(others), [key, talk] as const].slice(-TALKS_KEEP));
     }
     // Settled only by an answer that surely arrived.
-    if (!retry && !open) answered(state, watch.id, now());
+    if (!retry && !open && !keptOut(code)) answered(state, watch.id, now());
     const w = state.watches.find((x) => x.id === watch.id);
     if (w !== undefined) {
       w.replies = [...w.replies, id].slice(-REPLIES_KEEP);
@@ -907,6 +920,11 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
   });
   if (open) {
     deps.log("no answer in time from ocs for " + id + " → " + watch.owner + ": not known whether it arrived, not resent");
+    return "done";
+  }
+  if (keptOut(code)) {
+    report.failed++;
+    deps.log(watch.owner + (code === "held" ? " holds " + id + " until the user approves it: not a wake" : " refused " + id + ": not a wake"));
     return "done";
   }
   if (!retry) {
@@ -968,7 +986,7 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
     return before - state.watches.length;
   });
   if (pruned > 0) deps.log("expired " + pruned + " watch(es)");
-  if (deps.full !== false) report.delivered += settleUnclear(env, deps.log, platform, now());
+  if (deps.full !== false) report.delivered += settleUnclear(env, deps.log, platform, now()) + settleHeld(env, deps.log, platform, now());
   if (deps.full !== false) await closedRound(deps, () => readState(env, platform), (change) => updateState(env, platform, change), platform);
   let snapshot = readState(env, platform);
   report.watches = snapshot.watches.length;
@@ -1059,7 +1077,7 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
     if (at === "hold") return "retry";
     if (at === "here") {
       // Back: what it missed was in its inbox.
-      if (state.orphans?.[w.chat]?.owner === w.owner) updateState(env, platform, (s) => { const x = s.orphans?.[w.chat]; if (x !== undefined) x.items = []; });
+      if (state.orphans?.[w.chat]?.owner === w.owner && state.orphans[w.chat]!.kept !== true) updateState(env, platform, (s) => { const x = s.orphans?.[w.chat]; if (x !== undefined) x.items = []; });
       return plain();
     }
     const host = w.p2p === true ? hostOf(state, w.chat, now(), (chat) => deps.oncall?.(state, chat, m) === true) : undefined;
@@ -1421,9 +1439,9 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
         else reactionsDone(ledger, [key]);
       }
     });
-    if (retry) report.failed++;
+    if (retry || keptOut(code)) report.failed++;
     else if (code !== "timeout") report.delivered++;
-    deps.log((retry ? "reaction wake failed for " : code === "timeout" ? "no answer in time from ocs, not resent, for a reaction on " : "woke " + owner + " for a reaction on ") + item.watch.id + " (dm exit " + String(code) + ")");
+    deps.log((retry || keptOut(code) ? "reaction wake failed for " : code === "timeout" ? "no answer in time from ocs, not resent, for a reaction on " : "woke " + owner + " for a reaction on ") + item.watch.id + " (dm exit " + String(code) + ")");
   } });
   return report;
 }
