@@ -19,6 +19,7 @@ import (
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/plugins/background"
 	"github.com/egoist/mygo/plugins/camera"
+	"github.com/egoist/mygo/plugins/preferences"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -29,6 +30,7 @@ import (
 	_ "github.com/leeguooooo/shikigami/app/locales"
 	"github.com/leeguooooo/shikigami/app/pair"
 	"github.com/leeguooooo/shikigami/app/phone/island"
+	"github.com/leeguooooo/shikigami/app/phone/voice"
 	"github.com/leeguooooo/shikigami/app/view"
 	"github.com/leeguooooo/shikigami/app/words"
 )
@@ -42,6 +44,9 @@ var scan = func(win *mygo.Window, found func(string)) (show, stop func(), err er
 	}
 	return func() { ui.WebView(cam).Style(s.Width(s.Fill), s.Height(s.Fill)) }, cam.Destroy, nil
 }
+
+// hear is the microphone. A test build may replace it.
+var hear = voice.New
 
 func main() {
 	view.ForPhone()
@@ -77,6 +82,19 @@ func main() {
 		m.Kept = &keep.Days{Path: filepath.Join(dir, "days"), Key: keep.Secret("days")}
 		m.KeptWaits = &keep.Waits{Path: filepath.Join(dir, "waits"), Key: keep.Secret("waits")}
 		m.KeptTalk = &keep.Talk{Path: filepath.Join(dir, "talk"), Key: keep.Secret("talk")}
+	}
+	m.Ear = hear()
+	var aloud struct {
+		Voice string
+		Apple bool // the sound may go to Apple
+	}
+	preferences.Get("aloud", &aloud)
+	m.SetAloud(aloud.Voice, aloud.Apple)
+	m.KeepAloud = func(voice string, apple bool) {
+		aloud.Voice, aloud.Apple = voice, apple
+		if err := preferences.Set("aloud", aloud); err != nil {
+			m.Wrong(err)
+		}
 	}
 	m.AppVersion = mygo.App.Version()
 	m.Language.Set(mygo.App.ChosenLocale())

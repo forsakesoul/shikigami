@@ -414,11 +414,22 @@ shikigami oncall ask --chat <oc_chat> [--reply-to <om_id>] '<…>'   # about a g
 shikigami oncall ask --background '<why it comes up now>' --option '<…>' --option '<…>' --recommend A --otherwise '<what happens without an answer>' '<the question, one sentence>'   # to a colleague: all of it is needed
 shikigami oncall ask --user '<…>'                                  # only the user can decide this
 shikigami oncall start <id>                                        # right before you begin, after a yes from such a person
+shikigami oncall done <id> '<what came of it>'                     # once it is done and checked
 shikigami oncall delegate suggest --chat <oc_chat> <ou_person> …   # when the user says who decides; or --project <name>, --all
 shikigami <app> oncall delegate suggest --all '<exact name>' …      # the same in wechat, dingtalk, slack, telegram, whatsapp (beta); --chat takes the name of the group
 ```
 
-In those apps the question goes to a direct chat, one person at a time, and high-risk matters always go to the user. The user agrees to a suggestion in the app or with `shikigami oncall answer` in their own terminal.
+**They say so by themselves** ("you can release now"), and the wake says that they decide for the user there: that counts once it is checked. Judge first whether it is about exactly what you would do. If somebody else is meant, if they pass on what others said, or if they joke, do not try.
+
+```sh
+shikigami oncall ask --said <id of their message> --undo '<how to take it back>' --back '<one short question to them>' '<what you do, with version and place>'
+```
+
+- They set a condition ("once the tests are green")? Check it, then add `--met '<the condition, and what you saw>'`. If you cannot check it, leave `--met` out: they are asked.
+- `--back` goes to them, as a reply, only if it does not count. Write it the way a colleague asks, about what is open: "Now, or after the tests?" Not "please confirm the following".
+- Agreed: run `oncall start <id>`, reply to them that you begin (with what you checked), do exactly that, check it, and reply when it is done. Then `oncall done <id> '<what came of it>'`, as the user would put it ("Login works again"): they read that in the morning, with who agreed, both times and your undo.
+
+In those apps the wake does not say who decides; `shikigami <app> oncall delegate` lists them, and `--said` works the same in the direct chat with them. The question goes to a direct chat, one person at a time, and high-risk matters always go to the user. The user agrees to a suggestion in the app or with `shikigami oncall answer` in their own terminal.
 
 - A plain `oncall ask` can reach a colleague too; it is refused until it has all four parts, with 2 to 4 options. They do not know
   what you know: one letter from them has to be enough. Write it as the user would ask, in plain words. No ids, paths or session

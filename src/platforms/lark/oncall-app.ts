@@ -38,7 +38,7 @@ import { cardLine, cardOf, traitsIn } from "./card.ts";
 import { delegateWords, settingOf, settings, wishes, type Person, type Scope } from "./oncall-delegate.ts";
 import { confirmText } from "../side-deputy.ts";
 import { handoverAct, handoverView } from "./handover.ts";
-import { leaveView } from "./leave-back.ts";
+import { lately, leaveView } from "./leave-back.ts";
 import { leaveAct, leavePage } from "./leave-app.ts";
 import { answerAsking, askingChats, dropAsking } from "./asked-of-me.ts";
 import { Works } from "../oncall-works.ts";
@@ -188,7 +188,7 @@ const ACTING = ["mv-host", "mv-thing", "mv-now", "mv-no", "pause", "resume", "al
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-calm", "ml-cut", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "fu-move", "fu-skip", "fu-cancel", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow", "dt-new",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
   "fd-cover", "fd-uncover", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-hide", "cn-aside", "pp-heard", "pp-skip", "pp-again", "in-auto", "in-hook", "in-x", "all-learn", "all-stop", "all-forget", "all-again", "all-more", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "mm-word", "mm-drop", "mm-keep", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "bk-back", "bk-save", "bk-open", "pa-on", "pa-off", "wx-seen", "up-seen", "tr-open", "tr-one", "tr-next", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "aw-seen", "aw-say", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "wt-need", "tk-say", "tk-pick", "tk-yes", "tk-no", "tk-undo", "tk-again", "tk-work", "bg-show", "bg-again", "mw-look", "me-look", "me-start", "me-update", "me-open", "me-sync", "me-hub", "me-new", "me-connect", "me-stop", "me-calm", "me-in-look", "me-in-shut", "me-in-back", "me-in-from", "me-in-folder", "me-in-web", "me-in-paste", "me-in-read", "me-in-open", "me-in-all", "me-in-group", "me-in-one", "me-in-pick", "me-in-take", "me-in-undo"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-hide", "cn-aside", "pp-heard", "pp-skip", "pp-again", "in-auto", "in-hook", "in-x", "all-learn", "all-stop", "all-forget", "all-again", "all-more", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "mm-word", "mm-drop", "mm-keep", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "bk-back", "bk-save", "bk-open", "pa-on", "pa-off", "wx-seen", "up-seen", "tr-open", "tr-one", "tr-next", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "aw-seen", "aw-say", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "wt-need", "tk-say", "tk-hear", "tk-pick", "tk-yes", "tk-no", "tk-undo", "tk-again", "tk-work", "bg-show", "bg-again", "mw-look", "me-look", "me-start", "me-update", "me-open", "me-sync", "me-hub", "me-new", "me-connect", "me-stop", "me-calm", "me-in-look", "me-in-shut", "me-in-back", "me-in-from", "me-in-folder", "me-in-web", "me-in-paste", "me-in-read", "me-in-open", "me-in-all", "me-in-group", "me-in-one", "me-in-pick", "me-in-take", "me-in-undo"] as const;
 type Standing = { app: string; state: string; how?: string };
 type Standings = Standing[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
@@ -2112,7 +2112,7 @@ export class AppSession {
   private talk(verb: Verb, id: string, said: string): undefined | Promise<undefined> {
     const now = this.deps.now(), [entry, part] = id.split(":");
     if (verb === "tk-work") return this.work(entry!, Number(/^\d$/.exec(part ?? "")?.[0] ?? -1));
-    const ok = verb === "tk-say" ? sayTo(this.desk, id, said, this.inFront ? "mac" : "phone", now)
+    const ok = verb === "tk-say" || verb === "tk-hear" ? sayTo(this.desk, id, said, this.inFront ? "mac" : "phone", now, verb === "tk-hear")
       : /^\d$/.test(part ?? "") && press(this.desk, entry!, { do: verb.slice(3) as Press["do"], part: Number(part), ...(verb === "tk-pick" ? { n: Number(said) } : verb === "tk-yes" && said ? { words: said } : {}) }, now);
     if (!ok) throw new Refused("gone");
     this.talked();
@@ -2245,7 +2245,7 @@ export class AppSession {
   }
   private leave() {
     const x = leaveView(this.desk, this.locale ?? localeOf(this.desk.get("locale")), this.deps.now());
-    const page = this.withPeople ? leavePage(this.desk, this.deps.now()) : {};
+    const others = lately(this.desk, this.deps.now()), page = { ...(this.withPeople ? leavePage(this.desk, this.deps.now()) : {}), ...(others.length > 0 ? { lately: others.map((d) => ({ ...d, at: iso(d.at) })) } : {}) };
     if (x && !this.withPeople && "plan" in x) delete (x as { plan?: unknown }).plan; // who they are is for this Mac only
     return x ? { ...page, leave: { ...x, ...(this.withPeople && x.on ? this.opens() : {}), decided: x.decided.map((d) => ({ ...d, at: iso(d.at) })), did: x.did.map((d) => ({ ...d, by: this.sessionName(d.by), at: iso(d.at) })) } } : page;
   }

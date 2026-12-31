@@ -31,6 +31,7 @@ type KeptTalk interface {
 type outgoing struct {
 	id, said string
 	at       time.Time
+	do       desk.Verb // Say or Hear
 	unsent   bool
 }
 
@@ -68,15 +69,18 @@ func (m *Model) keepTalk(t *desk.Assist) {
 }
 
 // tell says something to the assistant.
-func (m *Model) tell(text string) {
+func (m *Model) tell(text string) { m.tellAs(desk.Say, text) }
+
+func (m *Model) tellAs(do desk.Verb, text string) (id string) {
 	if text = strings.TrimSpace(text); text == "" {
-		return
+		return ""
 	}
 	b := make([]byte, 12)
 	_, _ = rand.Read(b)
-	o := outgoing{id: hex.EncodeToString(b), said: text, at: time.Now()}
+	o := outgoing{id: hex.EncodeToString(b), said: text, at: time.Now(), do: do}
 	m.outbox.Update(func(l []outgoing) []outgoing { return append(slices.Clone(l), o) })
 	m.send(o)
+	return o.id
 }
 
 func (m *Model) send(o outgoing) {
@@ -95,7 +99,7 @@ func (m *Model) send(o outgoing) {
 	ctx, cancel := context.WithTimeout(context.Background(), sendFor)
 	go func() {
 		defer cancel()
-		_, err := m.svc.Do(ctx, desk.Action{Do: desk.Say, ID: o.id, Text: o.said})
+		_, err := m.svc.Do(ctx, desk.Action{Do: o.do, ID: o.id, Text: o.said})
 		m.post(func() {
 			if err != nil {
 				mark(true)
@@ -185,8 +189,16 @@ func (m *Model) sayField(far func() bool) {
 			return
 		}
 		text := m.saying.Peek()
+		if m.aloud.at.Peek() == aloudHears { // no need to wait for the pause
+			m.sayAloud()
+			return
+		}
 		m.saying.Set("")
-		m.tell(text)
+		id := m.tellAs(desk.Say, text)
+		if m.aloud.at.Peek() == aloudFixes { // corrected, so it goes on
+			m.awaits(id)
+			m.listen()
+		}
 	}
 	inPage().Children(func() {
 		ui.DynamicOn(func() string { return strings.Join(m.ideas(m.snap.Get()), "\n") }, func(list string) {
@@ -199,11 +211,19 @@ func (m *Model) sayField(far func() bool) {
 				}
 			})
 		})
+		m.aloudBar()
 		ui.Row().Style(s.Gap(8), s.Align(s.End), s.Margin(0, 0, 8, 0)).Children(func() {
 			if onPhone { // its return key makes a new line
-				ui.TextArea(m.saying).Lines(1, 5).Placeholder(t.Hint).Label(t.Hint).Disabled(shut).Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Radius(18), s.Padding(8, 14))
+				ui.TextArea(m.saying).OnChange(m.fixAloud).Lines(1, 5).Placeholder(t.Hint).Label(t.Hint).Disabled(shut).Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Radius(18), s.Padding(8, 14))
 			} else {
 				ui.TextInput(m.saying).OnSubmit(send).Placeholder(t.Hint).Label(t.Hint).Disabled(shut).Style(s.Grow(1), s.MinWidth(0), s.Height(34), s.Radius(10))
+			}
+			m.aloudButton(shut)
+			if m.Ear != nil { // the field needs the room
+				ui.PrimaryButton("").Label(t.Send).OnClick(send).Style(s.Width(38), s.Height(38), s.Padding(0), s.Radius(19), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).
+					Children(func() { ui.Icon(icons.Send).Style(s.Width(17), s.Height(17)) }).
+					Disabled(func() bool { return shut() || strings.TrimSpace(m.saying.Get()) == "" })
+				return
 			}
 			button(t.Send, icons.Send, primary, send).Style(s.NoShrink(true)).Disabled(func() bool { return shut() || strings.TrimSpace(m.saying.Get()) == "" })
 		})
@@ -442,7 +462,7 @@ func (m *Model) part(p desk.Outcome, shut func() bool, press func(do desk.Verb, 
 			})
 		})
 	case "ask":
-		w := m.T.Ask[desk.Verb(p.Act)]
+		w := m.sureOf(p)
 		if w.Title == nil {
 			return
 		}
@@ -453,8 +473,12 @@ func (m *Model) part(p desk.Outcome, shut func() bool, press func(do desk.Verb, 
 					ui.Text(map[string]string{"yes": t.Agreed, "no": t.NotDone, "late": t.Late}[p.State]).Style(small)
 					return
 				}
-				if len(p.Things) > 0 {
-					ui.Text(w.Body(p.Things[0].App)).Style(normal, s.TextColor(s.Palette.TextMuted))
+				if len(p.Things) > 0 || p.Aloud {
+					var app desk.App
+					if len(p.Things) > 0 {
+						app = p.Things[0].App
+					}
+					ui.Text(w.Body(app)).Style(normal, s.TextColor(s.Palette.TextMuted))
 				}
 				if p.Detail != "" {
 					ui.Text(p.Detail).Style(normal).Selectable()
@@ -503,6 +527,8 @@ func (m *Model) part(p desk.Outcome, shut func() bool, press func(do desk.Verb, 
 		say(t.Failed)
 	case "page":
 		m.notHere(p)
+	case "tap":
+		say(t.Aloud.Tap)
 	case "later":
 		say(t.Later)
 	case "state", "app", "person", "day", "due", "matter", "help", "which", "missing", "work":
