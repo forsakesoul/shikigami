@@ -51,6 +51,7 @@ Shikigami runs on your own computer and writes with the **Claude Code** or **Cod
 - **Stops when it is unsure.** It pauses that chat until you look. Requests from your sessions, such as a release, wait in one list for your yes or no.
 - **Carries on with your work.** When a colleague answers in a group, the Claude Code or Codex session that asked wakes up and continues with its context.
 - **Finds to-dos in your mail.** Mails that need something from you become to-dos, in Apple Reminders too.
+- **Comes along on your iPhone.** The app turns answering on and off, takes your decisions and shows the daily report. It works through your Mac, which has to be on. It is in TestFlight and not in the App Store yet.
 - **Drafts first.** A chat app that you connect starts on trial: you see drafts, and nothing is sent until you choose **Answer for real**.
 
 ## Quick start

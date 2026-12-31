@@ -12,8 +12,18 @@ dry=
 [ "${1:-}" != --dry-run ] || dry=1
 [ -n "${ASC_KEY_ID:-}" ] && [ -n "${ASC_ISSUER_ID:-}" ] || exit 0
 cd "$(dirname "$0")/../.."
+work=
+# Last, and whatever became of the rest: the public group. It does nothing before public-beta.sh --do made that group, and
+# its failure is only a line in the log.
+finish() {
+  code=$?
+  [ -z "$work" ] || rm -rf "$work"
+  [ -n "$dry" ] || sh app/phone/public-beta.sh --auto || say "the public beta was not sent"
+  exit "$code"
+}
+trap finish EXIT
 # What only the Mac app is built from, texts about the app, tests and scripts do not count.
-sha=$(git log -1 --first-parent --format=%H origin/main -- app ':(exclude,glob)app/*.go' ':!app/mygo.json' ':(exclude,glob)app/*.md' ':(exclude,glob)app/**/*_test.go' ':(exclude,glob)app/**/*.sh' ':!app/internal')
+sha=$(git log -1 --first-parent --format=%H origin/main -- app ':(exclude,glob)app/*.go' ':!app/mygo.json' ':(exclude,glob)app/*.md' ':(exclude,glob)app/**/*_test.go' ':(exclude,glob)app/**/*.sh' ':!app/internal' ':!app/phone/beta')
 if [ -s "$sent" ] && git merge-base --is-ancestor "$sha" "$(cat "$sent")"; then
   [ -z "$dry" ] || say "nothing new since $(cut -c1-7 "$sent")"
   exit 0
@@ -50,7 +60,6 @@ n=$(awk -v s="$sha" '$1==s{print $2}' "$tried" 2>/dev/null || true)
 echo "$sha $((${n:-0} + 1))" >"$tried"
 say "sending $version from $short"
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
 git archive "$sha" app | tar x -C "$work"
 plutil -replace version -string "$version" "$work/app/phone/mygo.json"
 if GOFLAGS=-p=3 nice sh "$work/app/phone/testflight.sh" --upload; then
