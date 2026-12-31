@@ -265,14 +265,17 @@ func (m *Model) chatRules(c desk.Chat) (out []inForce) {
 	if c.State == desk.Held {
 		add(inForce{title: t.KeepOut, from: "user", undo: do(desk.Action{Do: desk.Admit, Name: c.Name})})
 	}
-	if c.Level != "" && c.Level != desk.Normal && len(c.Levels) > 0 {
+	if l := c.Manner(); l != "" && l != desk.Normal && len(c.Levels) > 0 {
 		r := inForce{title: t.Tune.Careful, sub: t.Tune.CarefulSub, from: "user"}
-		if c.Level == desk.Casual {
-			most := 0
-			if c.Limit != nil {
-				most = c.Limit.Most
-			}
+		most := 0
+		if c.Limit != nil {
+			most = c.Limit.Most
+		}
+		switch l {
+		case desk.Casual:
 			r.title, r.sub = t.Tune.Casual, t.Tune.CasualSub(most)
+		case desk.Sparing:
+			r.title, r.sub = t.Tune.Sparing, t.Tune.SparingSub(most)
 		}
 		if slices.Contains(c.Levels, desk.Normal) {
 			r.undo = do(desk.Action{Do: desk.ChatLevel, Text: string(desk.Normal), Name: c.Name})

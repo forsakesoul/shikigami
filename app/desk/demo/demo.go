@@ -527,10 +527,16 @@ func (d *Service) apply(a desk.Action) error {
 		}
 	case desk.ChatLevel:
 		c, to := d.chat(a.ID), desk.Level(a.Text)
-		if c == nil || !slices.Contains(c.Levels, to) {
+		if c == nil || !slices.Contains(c.Manners(), to) {
 			return errGone
 		}
 		c.Level, c.Review = to, to == desk.Careful
+		if c.Sparing != nil {
+			c.Sparing = new(bool)
+			if *c.Sparing = to == desk.Sparing; *c.Sparing {
+				c.Level = desk.Normal
+			}
+		}
 		if !c.Followed {
 			c.Limit = &desk.Limit{Most: map[bool]int{true: 20, false: 10}[to == desk.Casual]}
 		}

@@ -64,7 +64,8 @@ import { stalls } from "./holding.ts";
 import { isMarked, unmark } from "./mark.ts";
 import { deniesAi, wayToWrite } from "../../mark.ts";
 import { usedUp } from "./wechat-limit.ts";
-import { casuals, mannerOf, restMs, type Manner } from "./manner.ts";
+import { calmMs, casuals, mannerOf, onlyNoise, restMs, rushes, sparings, type Manner } from "./manner.ts";
+import { countShare } from "./share.ts";
 import { dropAnswer, showAnswer } from "../answer.ts";
 import { ANSWER_MS, Trials } from "./oncall-trial.ts";
 import { requestHits } from "./request.ts";
@@ -153,6 +154,8 @@ type State = {
   runVoice?: string;
   /** A finished reply that the app refused to send for now, and since when. */
   ready?: { text: string; since: number };
+  /** An answer that can wait goes out from then on, also when it was written anew meanwhile (calmMs). */
+  calm?: number;
   /** In a trial: the finished draft and the newest message it answers. */
   tried?: { id: number; at: number; upTo: string };
   /** In a trial: what the user wrote while the draft was being written. */
@@ -273,6 +276,9 @@ export class Progress {
 /** Said by the supervisor about a receiver that says nothing itself. */
 export const OVERDUE = "Heartbeat overdue", NO_ROUND = "No round finished";
 /** On-call cannot go on in this chat without the user. */
+/** Marked by the draft as an answer to a joke, where those get none. */
+const isBanter = (x: unknown): boolean => (x as { kind?: unknown } | null)?.kind === "banter";
+const banters = (replies: unknown): boolean => Array.isArray(replies) && replies.some(isBanter);
 const needsUser = (status: string, why: Reason | undefined, scope: Target["scope"]): boolean => status === "review" || why === "open" || why === "look" || why === "request" || (status === "unread" && scope === "person");
 /** So many looks without Lark, some two minutes, before the user hears of it. */
 const CUT_OFF = 27;
@@ -569,6 +575,7 @@ export class Desk {
       except: Object.entries(this.trust().except ?? {}).map(([id, x]) => ({ id, name: x.name })),
       review: reviewed(this),
       casual: casuals(this),
+      sparing: sparings(this),
       know: this.app === "lark" ? knowStatus(this) : null,
       followups: followList(this),
       away: this.app === "lark" ? leaves(this.db) : [],
@@ -921,7 +928,7 @@ export class Desk {
       .transaction(() => {
         if (this.plan().epoch !== p.epoch) throw Error("Plan changed");
         if (status !== r.status)
-          this.event(r.target.chat, status, r.run || r.previous);
+          this.event(r.target.chat, why === "calm" ? why : status, r.run || r.previous);
         if ((status !== r.status || why !== r.why || status === "silent") && !this.trial()) trace(this, r.target.chat, status, why, r.about, r.quiet, r.cursor, now());
         r.why = why;
         const limited = status === "review" && why === "limit" ? usedUp(this, r.target.chat) : undefined;
@@ -940,6 +947,7 @@ export class Desk {
             ...(limited ? { limited } : {}),
             ...(r.wants && (why === "open" || why === "look") ? { wants: r.wants } : {}),
           });
+        if (["delivered", "silent", "handoff", "review", "idle", "skip"].includes(status)) r.calm = undefined;
         r.status = status;
         r.at = now();
         this.set("room:" + r.target.chat, r);
@@ -1270,6 +1278,8 @@ export class Desk {
     if (mine !== undefined && this.inWakes((s) => givenIn(s, t.chat).some((x) => x.taken === undefined))) this.inWakes((s) => { for (const x of givenIn(s, t.chat)) x.taken ??= now(); });
     const { messages, has_more } = await this.api.read(r.target);
     hear(this, heardIn(t, messages, p.owner));
+    // What is on its way is not yet known for on-call's own.
+    if (t.scope === "group" && r.status !== "sending" && !this.trial()) this.share(p, r, t, messages);
     if (t.scope === "person" && this.app === "lark" && !this.trial()) await noteAsking(this, { chat: t.chat, name: t.name }, messages, now()).catch(() => {});
     const assignment = t.assignment;
     if (
@@ -1429,6 +1439,11 @@ export class Desk {
     }
     if (r.status === "waiting" && r.ready) {
       if (r.fingerprint === fingerprint && action === "draft") {
+        if (r.why === "calm") {
+          if (now() < (r.calm ?? 0) && this.manner(t) === "sparing") return;
+          // Its session has not seen it yet, and writes the answer itself.
+          if (led) { if (await this.hand(p, r, t, m, fresh)) return; r.ready = undefined; return this.save(p, r, "changed"); }
+        }
         if (now() - r.ready.since > AGAIN_FOR_MS) { r.ready = undefined; return this.save(p, r, "review", "front"); }
         if (now() - r.at < AGAIN_MS) return;
         return this.reply(p, r, t, m, r.ready.text, randomUUID(), top.count, messages, top.print, r.given);
@@ -1452,9 +1467,16 @@ export class Desk {
       fresh.some((x) => x.sender?.id !== d.peer && x.msg_type !== "system")
     )
       return this.save(p, r, "review", "sender");
+    const sparing = this.manner(t) === "sparing";
+    // Nobody needs an answer to a laugh, so no draft is written either.
+    if (sparing && !r.run && fresh.every((x) => x.sender?.id === p.owner || x.deleted || ["system", "sticker"].includes(x.msg_type || "") || (readable(x) && onlyNoise(x.content!)))) {
+      r.cursor = m.message_id;
+      r.quiet = r.wants = undefined;
+      return this.save(p, r, "silent");
+    }
     // What may be about a session's matter is looked at first.
     const others = r.given === undefined ? [] : thingsIn(this.wake(), t.chat).filter((x) => x.owner !== ONCALL);
-    if (led && !r.run && others.length === 0 && fresh.some((x) => this.meant(p, x, messages)) && this.takes(p, r, fresh, messages) && (await this.hand(p, r, t, m, fresh))) return;
+    if (led && !sparing && !r.run && others.length === 0 && fresh.some((x) => this.meant(p, x, messages)) && this.takes(p, r, fresh, messages) && (await this.hand(p, r, t, m, fresh))) return;
     if (usedUp(this, t.chat)) {
       if (held && r.why === "limit") return;
       if (r.run) { stopRun(r.run); r.run = r.previous = undefined; }
@@ -1540,9 +1562,9 @@ export class Desk {
       r.run = undefined;
       return this.save(p, r, "review", whyRun(result.trouble));
     }
-    let reply: unknown, why: unknown, waiting: unknown, look: unknown, decide: unknown, replies: unknown, matter: unknown, of: unknown;
+    let reply: unknown, why: unknown, waiting: unknown, look: unknown, decide: unknown, replies: unknown, matter: unknown, of: unknown, urgent: unknown;
     try {
-      ({ reply, why, waiting, look, decide, replies, matter, of } = JSON.parse(result.reply));
+      ({ reply, why, waiting, look, decide, replies, matter, of, urgent } = JSON.parse(result.reply));
     } catch {}
     // It is about what a session is at: that one answers, with all it knows.
     const named = typeof matter === "number" ? r.matters?.[matter - 1] : undefined, whose = named === undefined ? undefined : this.wake().things?.[named]?.owner;
@@ -1562,6 +1584,7 @@ export class Desk {
       list = all.filter((x) => !this.empty(p, t, x.text, fresh)).slice(0, SEVERAL);
       if (list.length < all.length) look = waiting = true;
       if (all.length > 0) reply = list[0]?.text ?? null;
+      else if (banters(replies)) { reply = null; waiting = false; }
     }
     if (list.length === 0 && typeof reply === "string") reply = this.proper(t, reply, fresh.map((x) => (x.sender?.id === p.owner ? undefined : x.sender?.id)));
     if (this.asksFor(t, reply)) look = true;
@@ -1573,6 +1596,8 @@ export class Desk {
     r.voice = r.runVoice === OFF ? undefined : r.runVoice;
     r.run = undefined;
     r.turns++;
+    const calm = sparing && typeof reply === "string" && this.calms(p, r, t, fresh, urgent);
+    if (led && calm) return this.keep(p, r, reply as string);
     if (led && (typeof reply === "string" || waiting === true) && (await this.hand(p, r, t, m, fresh))) return;
     r.wants = { asked: asked([...fresh].reverse()).slice(0, 300), ...(typeof why === "string" && why.trim() ? { why: why.trim().slice(0, 160) } : {}) };
     if (reply === null) {
@@ -1594,7 +1619,7 @@ export class Desk {
       const tells = again ? (list.length > 0 ? list.map((x) => x.text) : [reply as string]).flatMap((x) => slopHits(x, process.env, this.mine(p, messages), undefined, this.around(p, messages)) ?? []) : [];
       // One that is not fit to go out does not hold up the others: the user hears of it.
       const good = tells.length === 0 ? list.filter(fits(true)) : [];
-      if (good.length > 0) { r.look = true; return this.begin(p, r, t, m, good, runId, top, messages, fresh); }
+      if (good.length > 0) { r.look = true; return this.begin(p, r, t, m, good, runId, top, messages, fresh, calm); }
       if (tells.length === 0) return this.save(p, r, "review", "draft");
       const id = randomUUID();
       r.rewrote = fingerprint;
@@ -1614,9 +1639,10 @@ export class Desk {
       }
       return;
     }
-    if (list.length > 0) return this.begin(p, r, t, m, list, runId, top, messages, fresh);
+    if (list.length > 0) return this.begin(p, r, t, m, list, runId, top, messages, fresh, calm);
     if (this.careful(p, t, fresh, reply as string)) return this.save(p, r, "review", "tag");
     r.more = undefined;
+    if (calm) return this.keep(p, r, reply as string);
     return this.reply(p, r, t, m, reply as string, runId, top.count, messages, top.print, r.given);
   }
   /** Where several people write, each gets an answer of their own. What a session left behind (`assignment`) is one matter. */
@@ -1624,16 +1650,33 @@ export class Desk {
   /** The replies of a draft in the order of the messages they answer. */
   private separate(replies: unknown, fresh: LarkMessage[]): Reply[] {
     const asked = shown(fresh);
-    return (Array.isArray(replies) ? replies : []).flatMap((x: { n?: unknown; reply?: unknown } | null) => {
+    return (Array.isArray(replies) ? replies : []).filter((x) => !isBanter(x)).flatMap((x: { n?: unknown; reply?: unknown } | null) => {
       const to = typeof x?.n === "number" ? asked[x.n - 1]?.message_id : undefined;
       return to !== undefined && typeof x!.reply === "string" && x!.reply.trim() !== "" ? [{ n: x!.n as number, to, text: x!.reply }] : [];
     }).sort((a, b) => a.n - b.n).map(({ to, text }) => ({ to, text }));
   }
   /** The first of them goes out now, the others in the rounds after it. */
-  private async begin(p: Plan, r: State, t: Target, m: LarkMessage, list: Reply[], runId: string, top: { count: number; print: string }, messages: LarkMessage[], fresh: LarkMessage[]) {
+  private async begin(p: Plan, r: State, t: Target, m: LarkMessage, list: Reply[], runId: string, top: { count: number; print: string }, messages: LarkMessage[], fresh: LarkMessage[], calm = false) {
     if (list.some((x) => this.careful(p, t, fresh, x.text))) return this.save(p, r, "review", "tag");
-    r.more = { list, at: now() };
+    r.more = { list, at: calm ? r.calm! : now() };
+    if (calm) return this.keep(p, r, list[0]!.text);
     return this.reply(p, r, t, m, list[0]!.text, runId, top.count, messages, top.print, r.given);
+  }
+  /** Can the answer wait a while? One that was kept back before keeps its time, so that a lively group does not put it off for ever. */
+  private calms(p: Plan, r: State, t: Target, fresh: LarkMessage[], urgent: unknown): boolean {
+    if (urgent !== false || fresh.some((x) => x.sender?.id !== p.owner && readable(x) && rushes(x.content!))) return false;
+    const { n } = this.db.query("select count(*) as n from events where chat=? and state='delivered' and at>?").get(t.chat, now() - 3_600_000) as { n: number };
+    r.calm ??= now() + calmMs(n);
+    return now() < r.calm;
+  }
+  private keep(p: Plan, r: State, text: string) {
+    r.ready = { text, since: r.calm! };
+    this.save(p, r, "waiting", "calm");
+  }
+  /** Notes how many of today's messages an AI wrote for the user, whoever that was: on-call, a session, or a draft that the user sent. */
+  private share(p: Plan, r: State, t: Target, messages: LarkMessage[]) {
+    const wake = this.wake();
+    countShare(this, t.chat, messages, (x) => x.sender?.id === p.owner && !this.typed(p, r, x, wake), now());
   }
   /** Replies that go out next, right after the last one. One to a message that was taken back is dropped. */
   private waitingReplies(r: State, t: Target, messages: LarkMessage[]): Reply[] {
@@ -1839,6 +1882,8 @@ export class Desk {
         (t.scope === "group"
           ? this.manner(t) === "casual"
             ? " Group conversation. Reply if directly addressed or you can help with an unanswered request. The owner likes the small talk here: now and then you may also join in with one short, light line that fits, which need not give them anything else. Mostly use null for such talk, and always when the owner wrote the last line of it."
+            : this.manner(t) === "sparing"
+            ? " Group conversation, and the owner wants little said here. Reply only to a serious question that is put to the owner or that nobody has answered, to a report of trouble, and to somebody who waits for a result. Jokes, teasing, praise, cheering and emoji get no reply, also when they mention the owner or answer them, however often the same person goes on: leave them out, or use null with \"waiting\":false. Give each reply a \"kind\", \"question\", \"report\", \"result\" or \"banter\", by what it answers. Add \"urgent\" to the JSON: true if something is broken now or somebody cannot go on without the answer, false if it can wait some minutes. Whoever seriously asks whether an AI is writing is no banter: there add \"look\":true."
             : " Group conversation. Reply only if directly addressed or you can help with an unanswered request. Ignore conversations between others."
           : " Direct conversation.") +
         (many
@@ -1852,7 +1897,7 @@ export class Desk {
           : 'Pictures and files are not visible to you, also inside rich text; ') +
         'use null if the answer depends on one. With null, "why" tells the owner in one short sentence, in ' +
         { zh: "Chinese", en: "English", ja: "Japanese", es: "Spanish" }[localeOf(this.get("locale"))] +
-        ', what they want and why nobody answers, and "waiting" is true if the other side still expects something from the owner: a question, a request, an offer or a joke that calls for an answer, also when you would rather not answer it. It is false when the matter is settled. If they seriously ask whether an AI is writing to them, never deny it: use null, "waiting":true, and say in "why" that they ask for it. ' +
+        ', what they want and why nobody answers, and "waiting" is true if the other side still expects something from the owner: a question, a request, an offer' + (this.manner(t) === "sparing" ? "" : " or a joke") + ' that calls for an answer, also when you would rather not answer it. It is false when the matter is settled. If they seriously ask whether an AI is writing to them, never deny it: use null, "waiting":true, and say in "why" that they ask for it. ' +
         (trusted ? 'The owner trusts whoever wrote these messages: you may agree to what they ask and say that the owner will do it, still without a time; then add "look":true, so that it gets done. The owner alone decides on production releases, deleting data, money, and access or secrets: there use null, with "waiting":true and "look":true. ' : "") +
         (this.app === "lark" ? "Unless it is known below that they work in one office, or they brought it up, propose no call, no visit and no meeting in person. " : "") +
         this.knows(t, writers, text) +

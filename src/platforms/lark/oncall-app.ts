@@ -102,6 +102,7 @@ import { FOLLOW, HERE, isHere, putRule, ruleNow, usualOf } from "./rule-now.ts";
 import { endPermit, permits } from "./permits.ts";
 import { letsIn, shutInbound } from "./inbound.ts";
 import { MANNERS, mannerOf, setManner, type Manner } from "./manner.ts";
+import { shareOf } from "./share.ts";
 import { facesDir, facesOf, lookAtFaces, type Want } from "./faces.ts";
 import { choose } from "./notify.ts";
 import { ASK_COMMAND, Recommended, type Programs } from "../../recommended.ts";
@@ -137,6 +138,9 @@ const rewriteWords: Record<Locale, (card: string) => string> = {
   es: (c) => "No envíes este. Escríbelo de nuevo según estas notas y enséñamelo igual. " + (c || "Borré las notas de esta persona: escribe como a alguien que no conoces."),
 };
 /** learnt: from so many messages, while the text is as it was learnt. */
+/** `sparing` stands apart from the levels: a phone with an older app takes a level that it does not know for the careful one. */
+const levelsShown = (levels: readonly Manner[], now: Manner) => ({
+  level: levels.includes(now) && now !== "sparing" ? now : "normal", levels: levels.filter((x) => x !== "sparing"), ...(levels.includes("sparing") ? { sparing: now === "sparing" } : {}) });
 const voiced = (v: ChatVoice | undefined, here: boolean) => {
   if (!v) return {};
   // Examples that were learnt have the words of others in them: a phone gets to know how many there are, and does not go back to a text with some.
@@ -837,7 +841,7 @@ export class AppSession {
     this.done();
   }
   /** What the user can choose from for a chat. A session that follows one has its own number, and hears all of it if they want. */
-  private levels(scope: string, followed: boolean): readonly Manner[] { return MANNERS.filter((x) => x !== "casual" || (scope === "group" && !followed)); }
+  private levels(scope: string, followed: boolean): readonly Manner[] { return MANNERS.filter((x) => (x !== "casual" && x !== "sparing") || (scope === "group" && !followed)); }
   private behave(app: Desk["app"], chat: string, to: string): undefined {
     const d = this.on(app, chat), member = this.member(d, chat), scope = member?.scope ?? this.target(d, chat)?.scope;
     if (scope === undefined) throw new Refused("gone");
@@ -1937,9 +1941,9 @@ export class AppSession {
       if (out.has(chat)) return;
       const r = rooms.get(chat), followed = "followed" in more, own = markOf(chat, scope === "person");
       const most = this.hourly(d, chat, followed, followed || r?.why === "limit"), why = state === "stuck" ? { reason: r?.why ?? (r?.status === "unread" ? "unread" : "run") } : {};
-      const levels = this.levels(scope === "person" ? "person" : "group", followed), manner = mannerOf(d, chat);
+      const levels = this.levels(scope === "person" ? "person" : "group", followed), manner = mannerOf(d, chat), share = shareOf(d, chat, this.deps.now());
       const end = state === "covered" || state === "stuck" ? ends.get(chat) : undefined;
-      out.set(chat, { id: chat, name: this.names.get(chat) || name || (d === this.desk ? chat : unnamed(d.app, scope !== "person", this.lang())), app: d.app, ...(d.label ? { account: d.label } : {}), scope: scope === "person" ? "person" : "group", state, ...why, ...(this.withPeople && scope === "person" ? { who: this.whoIn(d, chat) } : {}), ...this.about.get(chat), trusted: d.trustOf(chat).on, ...(own === undefined ? {} : { mark: own ? "on" : "off" }), ...(marks && isMarked({ chat, person: scope === "person" ? this.whoIn(d, chat) : undefined }) ? { marked: true } : {}), ...voiced(voices[chat], this.withPeople), ...(learning(chat) ? { learn: learning(chat) } : {}), ...(followed ? (d === this.desk ? { follow: this.followed(chat) } : {}) : { wish: d.get<string | null>("note:" + chat) ?? "" }), ...this.setBy(d, chat, setBy), level: levels.includes(manner) ? manner : "normal", levels, review: manner === "careful", ...(most ? { limit: { most: most.most ?? 0, ...(most.until === undefined ? {} : { until: clockMinute(most.until) }), ...(followed && d === this.desk ? { free: true } : {}) } } : {}), last: iso(r?.at), session: this.chatSession(d, chat), ...ended(end), ...this.hosted(d, chat, scope !== "person", end), ...more });
+      out.set(chat, { id: chat, name: this.names.get(chat) || name || (d === this.desk ? chat : unnamed(d.app, scope !== "person", this.lang())), app: d.app, ...(d.label ? { account: d.label } : {}), scope: scope === "person" ? "person" : "group", state, ...why, ...(this.withPeople && scope === "person" ? { who: this.whoIn(d, chat) } : {}), ...this.about.get(chat), trusted: d.trustOf(chat).on, ...(own === undefined ? {} : { mark: own ? "on" : "off" }), ...(marks && isMarked({ chat, person: scope === "person" ? this.whoIn(d, chat) : undefined }) ? { marked: true } : {}), ...voiced(voices[chat], this.withPeople), ...(learning(chat) ? { learn: learning(chat) } : {}), ...(followed ? (d === this.desk ? { follow: this.followed(chat) } : {}) : { wish: d.get<string | null>("note:" + chat) ?? "" }), ...this.setBy(d, chat, setBy), ...levelsShown(levels, manner), ...(scope === "person" || share === undefined ? {} : { share }), review: manner === "careful", ...(most ? { limit: { most: most.most ?? 0, ...(most.until === undefined ? {} : { until: clockMinute(most.until) }), ...(followed && d === this.desk ? { free: true } : {}) } } : {}), last: iso(r?.at), session: this.chatSession(d, chat), ...ended(end), ...this.hosted(d, chat, scope !== "person", end), ...more });
     };
     for (const x of v.separate) {
       // One that a session wrote in and waits for, or was handed, is just as taken: on-call stays out of it.

@@ -1066,7 +1066,12 @@ test("how freely a chat is answered: a level the user picks, with its own number
   const p = desk.plan();
   desk.set("plan", { ...p, targets: { ...p.targets, oc_ride: { chat: "oc_ride", scope: "group", name: "周末骑行", since: 1 } } });
   await act("level", { id: "oc_ride", app: "lark", text: "casual" });
-  expect(chat("oc_ride")).toMatchObject({ level: "casual", levels: ["careful", "normal", "casual"], limit: { most: 20 } });
+  expect(chat("oc_ride")).toMatchObject({ level: "casual", levels: ["careful", "normal", "casual"], sparing: false, limit: { most: 20 } });
+  // A phone with an older app does not know this one, and shows the usual one instead of a wrong one.
+  await act("level", { id: "oc_ride", app: "lark", text: "sparing" });
+  expect(chat("oc_ride")).toMatchObject({ level: "normal", levels: ["careful", "normal", "casual"], sparing: true, limit: { most: 10 } });
+  expect(chat("oc_ride").share).toBeUndefined();
+  for (const id of ["oc_lin", "oc_g"]) { expect(chat(id).sparing).toBeUndefined(); expect(await act("level", { id, app: "lark", text: "sparing" })).toMatchObject({ error: "unknown" }); }
 });
 
 test("how the user writes in one chat: set by them, taken back, and nothing lost by a text that does not fit", async () => {

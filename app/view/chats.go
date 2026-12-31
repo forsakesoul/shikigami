@@ -305,6 +305,10 @@ func (m *Model) chatRow(c desk.Chat) {
 			}, func() {
 				ui.Text(func() string { x, _ := m.lastLine(now()); return x }).Style(small, s.MaxLines(2), s.TextColor(func() s.Color { _, ink := m.lastLine(now()); return ink }))
 			})
+			ui.Show(func() bool { x := now().Share; return x != nil && x.AI > 0 }, func() {
+				ui.Text(func() string { return m.shareOf(now()) }).Style(small, oneLine)
+			})
+			m.muchSaid(c, now, 0)
 			ui.For(func() []desk.Affair { return m.apart(now()) }, func(x desk.Affair) string { return x.ID + x.Title + x.Waits }, func(x desk.Affair) { m.affair(c, x, now) })
 			ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Margin(0, 0, 0, -6)).Children(func() {
 				ui.Show(func() bool { return len(m.apart(now())) > 0 }, func() { ui.Text(t.Talks.Other).Style(small, oneLine, s.Padding(0, 0, 0, 6)) })

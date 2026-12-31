@@ -101,6 +101,9 @@ func (m *Model) tuneAll(c desk.Chat, now func() desk.Chat, fine, speaking *ui.Si
 		if len(c.Levels) > 0 {
 			m.levels(c, now)
 		}
+		ui.Show(func() bool { return now().Share != nil }, func() {
+			ui.Text(func() string { return m.shareOf(now()) }).Style(small)
+		})
 		ui.Show(func() bool { return m.snap.Get().Usual != nil }, func() { m.speakRow(now, func() { speaking.Set(true) }) })
 		ui.Show(func() bool { return m.snap.Get().Marks != nil }, func() {
 			ui.Column().Style(s.Gap(8)).Children(func() {
@@ -187,7 +190,7 @@ func (m *Model) levels(c desk.Chat, now func() desk.Chat) {
 		at     desk.Level
 		undone int
 	}
-	at := func() seen { return seen{now().Level, m.undone.Get()} }
+	at := func() seen { return seen{now().Manner(), m.undone.Get()} }
 	v := ui.NewSignal(ui.Untrack(at).at)
 	ui.Watch(at, func(x, _ seen) { v.Set(x.at) })
 	// The number that holds now, or the one that comes with the level.
@@ -196,20 +199,22 @@ func (m *Model) levels(c desk.Chat, now func() desk.Chat) {
 		if x.Limit == nil {
 			return 0
 		}
-		if x.Limit.Free || x.Level == of {
+		if x.Limit.Free || x.Manner() == of {
 			return x.Limit.Most
 		}
 		return usual
 	}
 	ui.Column().Style(card).Children(func() {
 		ui.RadioGroup(func() {
-			for i, l := range c.Levels {
+			for i, l := range c.Manners() {
 				name, does := t.Careful, func() string { return t.CarefulSub }
 				switch l {
 				case desk.Normal:
 					name, does = t.Normal, func() string { return t.NormalSub(number(l, 10)) }
 				case desk.Casual:
 					name, does = t.Casual, func() string { return t.CasualSub(number(l, 20)) }
+				case desk.Sparing:
+					name, does = t.Sparing, func() string { return t.SparingSub(number(l, 10)) }
 				}
 				if i > 0 {
 					line()
@@ -222,5 +227,27 @@ func (m *Model) levels(c desk.Chat, now func() desk.Chat) {
 				})
 			}
 		}).Label(t.Title(c.Name)).Style(s.Gap(0))
+	})
+}
+
+// shareOf is how much an AI said in a group today, empty where nobody counted.
+func (m *Model) shareOf(c desk.Chat) string {
+	if c.Share == nil || c.Share.All == 0 {
+		return ""
+	}
+	return m.T.Tune.Share(c.Share.AI, c.Share.All)
+}
+
+// muchSaid is the hint below a group where an AI says a lot. A press leads to
+// the levels. Who has chosen to say little needs none.
+func (m *Model) muchSaid(c desk.Chat, now func() desk.Chat, inset float32) {
+	ui.Show(func() bool {
+		x := now()
+		return x.Share != nil && x.Share.Much && x.Sparing != nil && !*x.Sparing && !m.locked.Get()
+	}, func() {
+		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Padding(0, 0, 0, inset)).Children(func() {
+			ui.Text(func() string { return m.T.Tune.Much }).Style(small, s.TextColor(amber), s.Grow(1), s.Basis(0), s.MinWidth(0), s.MaxLines(2))
+			button(m.T.Tune.Change, nil, plain, func() { x := ui.Untrack(now); m.tuning.Set(&x) }).Label(m.T.Tune.Change+" "+c.Name).Style(s.Height(24), s.Padding(0, 9))
+		})
 	})
 }
