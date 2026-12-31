@@ -84,6 +84,10 @@ func (m *Model) datesSet() {
 				}, t.Far, t.Mac)
 			})
 		})
+		if m.MacEvents != nil {
+			line()
+			m.macSwitch()
+		}
 		ui.Show(func() bool {
 			c := m.Calendar.Get()
 			return m.uses(Calendar) && (c == "unasked" || c == "denied")
