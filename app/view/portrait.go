@@ -6,7 +6,9 @@ import (
 	"image/draw"
 	_ "image/jpeg"
 	_ "image/png"
+	"slices"
 	"strings"
+	"sync"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -139,17 +141,24 @@ func (m *Model) readFaces() {
 	}
 	m.readingFaces = true
 	go func() {
-		got := map[string]*ui.Bitmap{}
-		for _, file := range files {
-			got[file] = picture(from, file)
+		// Some at a time, as those of another Mac come over the network, and each
+		// lot shows as soon as it is there.
+		for lot := range slices.Chunk(files, 12) {
+			got := make([]*ui.Bitmap, len(lot))
+			var all sync.WaitGroup
+			for i, file := range lot {
+				all.Go(func() { got[i] = picture(from, file) })
+			}
+			all.Wait()
+			m.post(func() {
+				for i, file := range lot {
+					m.bitmaps[file] = got[i]
+				}
+				m.newFaces.Update(func(n int) int { return n + 1 })
+			})
 		}
 		m.post(func() {
-			for file, b := range got {
-				m.bitmaps[file] = b
-			}
-			m.readingFaces = false
-			m.newFaces.Update(func(n int) int { return n + 1 })
-			if len(m.toRead) > 0 {
+			if m.readingFaces = false; len(m.toRead) > 0 {
 				m.readFaces()
 			}
 		})

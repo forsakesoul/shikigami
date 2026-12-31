@@ -3,9 +3,10 @@
 import type { Shown } from "./people-view.ts";
 
 const PAGE = 50;
-/** For the list: what somebody is called and what they are. For the card: also where they are and how to write to them. */
+/** What is added here also has to be named in site/privacy.ts, which test/folks.test.ts checks.
+ *  For the list: what somebody is called and what they are. For the card: also where they are and how to write to them. */
 const IN_LIST: readonly string[] = ["call", "mention", "title", "relation"];
-const ON_CARD: readonly string[] = [...IN_LIST, "team", "boss", "city", "office", "near", "tone", "met", "about", "pron"];
+export const ON_CARD: readonly string[] = [...IN_LIST, "team", "boss", "city", "office", "near", "tone", "met", "about", "pron"];
 
 type Side = Shown["sides"][number];
 type Part = { what: string; text: string; sure?: boolean; by?: string; to?: string };

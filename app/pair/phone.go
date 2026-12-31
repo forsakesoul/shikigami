@@ -239,16 +239,25 @@ func (m *Mac) connect(ctx context.Context, k known) (*wire, string, error) {
 	}
 	_ = c.SetDeadline(time.Time{})
 	m.scope, m.most = v.Scope, v.Most
+	c.on = true
+	if v.Pack {
+		if in, err = unpack(c.rest); err != nil {
+			_ = c.Close()
+			return nil, "", err
+		}
+	}
 	return &wire{Conn: c, in: in, end: make(chan struct{})}, nameOf(v.Name), nil
 }
 
-func (m *Mac) greet(ctx context.Context, k known, name string) (net.Conn, *bufio.Scanner, verdict, error) {
+func (m *Mac) greet(ctx context.Context, k known, name string) (*patient, *bufio.Scanner, verdict, error) {
 	var v verdict
-	c, err := m.dial(ctx, k.Address, k.Node)
+	conn, err := m.dial(ctx, k.Address, k.Node)
 	if err != nil {
 		return nil, nil, v, err
 	}
-	fail := func(err error) (net.Conn, *bufio.Scanner, verdict, error) {
+	c := &patient{Conn: conn}
+	c.rest = bufio.NewReader(c)
+	fail := func(err error) (*patient, *bufio.Scanner, verdict, error) {
 		_ = c.Close()
 		return nil, nil, v, err
 	}
@@ -257,14 +266,13 @@ func (m *Mac) greet(ctx context.Context, k known, name string) (net.Conn, *bufio
 	_ = c.SetDeadline(time.Now().Add(patience))
 	hi := greeting{Phone: version, Name: name, Mac: m.isMac}
 	if m.isMac {
-		hi.Scope = Everything
+		hi.Scope, hi.Pack = Everything, true
 	}
 	b, _ := json.Marshal(hi)
 	if _, err := c.Write(append(b, '\n')); err != nil {
 		return fail(err)
 	}
-	in := bufio.NewScanner(c)
-	in.Buffer(nil, 16<<20)
+	in := scan(&byLine{in: c.rest})
 	if !in.Scan() {
 		if in.Err() != nil {
 			return fail(in.Err())
@@ -292,7 +300,6 @@ type wire struct {
 
 func (w *wire) Read(p []byte) (int, error) {
 	if len(w.left) == 0 {
-		_ = w.SetReadDeadline(time.Now().Add(patience))
 		if !w.in.Scan() {
 			_ = w.Close()
 			if w.in.Err() != nil {

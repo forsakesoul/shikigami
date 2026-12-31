@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { folk, folks } from "../src/platforms/lark/folks.ts";
+import { folk, folks, ON_CARD } from "../src/platforms/lark/folks.ts";
+import { privacyEn, privacyEs, privacyJa, privacyKo, privacyZh } from "../site/privacy.ts";
 import type { Shown } from "../src/platforms/lark/people-view.ts";
 
 const part = (what: string, text: string, more = {}) => ({ what, text, sure: true, by: "said", ...more });
@@ -46,4 +47,29 @@ test("private life is narrowed to itself, without those in no circle yet", () =>
   expect(folks(all, "", "life", 0).people.map((p) => p.name)).toEqual(["Lee"]);
   expect(folks(all, "", "work", 0).people.map((p) => p.name)).toEqual(["Ada"]);
   expect(folks(all, "", "", 0).total).toBe(3);
+});
+
+// Everything a card can have, as the policy of privacy names it: Chinese, English, Japanese, Spanish, Korean.
+const NAMED: Record<string, [string, string, string, string, string]> = {
+  call: ["你怎么称呼", "nicknames", "呼び名", "apodos", "부르는 이름"], mention: ["你怎么称呼", "nicknames", "呼び名", "apodos", "부르는 이름"],
+  pron: ["代词", "pronoun", "代名詞", "pronombre", "대명사"], title: ["职位", "title", "役職", "cargo", "직함"], team: ["团队", "team", "チーム", "equipo", "팀"],
+  boss: ["上级", "manager", "上司", "responsable", "상사"], city: ["城市", "city", "都市", "ciudad", "도시"], office: ["办公室", "office", "オフィス", "oficina", "사무실"],
+  near: ["是否和你同一间", "whether it is yours too", "同じオフィスか", "si es también la tuya", "같은 사무실인지"], relation: ["跟你的关系", "your relation", "あなたとの関係", "vuestra relación", "나와의 관계"],
+  met: ["怎么认识的", "how you met", "知り合ったきっかけ", "cómo os conocisteis", "알게 된 계기"], about: ["记的一句话", "line you noted", "書いたひとこと", "línea que anotaste", "적어 둔 한 줄"],
+  tone: ["语气", "tone", "口調", "tono", "말투"], name: ["名字", "name", "名前", "nombre", "이름"], duties: ["负责什么", "duties", "担当", "de qué se encarga", "맡은 일"],
+  talk: ["聊得多不多", "how much you talk", "やり取りの多さ", "cuánto habláis", "얼마나 자주"], groups: ["共同的群", "groups you share", "共通のグループ", "grupos compartís", "함께 있는 그룹"],
+  own: ["习惯", "want to be written to", "連絡の希望", "prefiere que le escriban", "연락 방식"], zone: ["时区", "time zone", "タイムゾーン", "zona horaria", "시간대"], left: ["离职", "left the company", "退職", "dejó la empresa", "퇴사"],
+};
+
+test("the policy of privacy names everything that a phone gets about somebody", () => {
+  const inside = ["id", "sides", "zoneGuess", "circle", "unsorted", "app", "key", "parts"]; // which account it is, and how sure
+  const all = { ...full, left: "2026-12-01", zoneGuess: true, sides: [{ ...full.sides[0]!, unsorted: true, duties: [{ id: "d", text: "Ledger", sure: true }] }] } as Shown;
+  const { person } = folk([all], "ou_a")!;
+  const sent = new Set([...ON_CARD, ...Object.keys(person), ...person.sides.flatMap((s) => Object.keys(s))].filter((k) => !inside.includes(k)));
+  expect([...sent].sort()).toEqual(Object.keys(NAMED).sort());
+  const starts = ["你在手机上打开「人脉」", "When you open the people you know", "「人脈」を開くと", "Cuando abres Conocidos", "휴대폰에서 아는 사람 목록"];
+  [privacyZh, privacyEn, privacyJa, privacyEs, privacyKo].forEach((policy, i) => {
+    const line = (JSON.stringify(policy).split('","').find((x) => x.includes(starts[i]!)) ?? "").split(/传到手机|Impressions,|印象、|Las impresiones|인상,/)[0]!;
+    for (const [what, words] of Object.entries(NAMED)) if (!line.includes(words[i]!)) throw new Error(`${what} is not in policy ${i}`);
+  });
 });
