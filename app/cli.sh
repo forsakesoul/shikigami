@@ -11,9 +11,10 @@ if [ "$1" = --try ]; then
   program=$2
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
-  run() { env -i HOME="$tmp" SHIKIGAMI_HOME="$tmp/.shikigami" SHIKIGAMI_NO_UPDATE_CHECK=1 PATH=/usr/bin:/bin "$@"; }
-  run "$program" --version
+  run() { exec env -i HOME="$tmp" SHIKIGAMI_HOME="$tmp/.shikigami" SHIKIGAMI_NO_UPDATE_CHECK=1 PATH=/usr/bin:/bin "$@"; }
+  (run "$program" --version)
   mkfifo "$tmp/in"
+  # exec, so that this is the program itself and not a shell around it: one left running keeps its disk image busy.
   run "$program" lark oncall app <"$tmp/in" >"$tmp/out" 2>"$tmp/err" &
   pid=$!
   exec 3>"$tmp/in"
