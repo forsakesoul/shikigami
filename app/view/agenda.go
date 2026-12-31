@@ -433,6 +433,7 @@ func (m *Model) agendaBar(end func()) {
 					})
 				}
 			})
+			ui.Show(func() bool { return m.snap.Get().Dates != nil }, m.newDate)
 			ui.Show(func() bool { return m.agenda.Get().Got.Colleagues }, m.colleagues)
 			view := ui.NewSignal(0)
 			ui.Watch(func() bool { return m.agenda.Get().Day }, func(day, _ bool) { view.Set(map[bool]int{true: 1}[day]) })
@@ -649,8 +650,10 @@ func (m *Model) hoursOf(first time.Time, n int, x desk.Agenda, timed []piece, wh
 						p.Fill(ui.Rect{X: r.X, Y: r.Y + h*hourHigh, W: r.W, H: 1}, hairline, 0)
 					}
 				})
+				var begun func()
 				if week || i == 0 {
 					m.takesMoves(col, first, i, low, high, target)
+					begun = m.newHere(col, first.AddDate(0, 0, i), low, high)
 				}
 				col.Children(func() {
 					if !week && i > 0 {
@@ -683,6 +686,7 @@ func (m *Model) hoursOf(first time.Time, n int, x desk.Agenda, timed []piece, wh
 					}
 					within(right, func(p piece) bool { return !p.squeezed || p.rest != nil })
 					within(right+moreWide, func(p piece) bool { return p.squeezed && p.rest == nil })
+					begun()
 					ui.Show(func() bool { return target.Get().day == i }, func() {
 						ui.Row().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Height(20), s.Align(s.Center), s.Top(func() float32 { return (target.Get().at-low)*hourHigh - 10 })).Children(func() {
 							ui.Box().Style(s.Height(2), s.Grow(1), s.Background(accent))

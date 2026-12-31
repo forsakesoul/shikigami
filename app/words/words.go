@@ -46,6 +46,7 @@ type Text struct {
 	Board     Board
 	Dates     Dates
 	Agenda    Agenda
+	Draft     Draft
 	Follow    Follow
 	Todos     Todos
 	Tools     Tools

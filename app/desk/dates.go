@@ -81,6 +81,8 @@ const (
 	DatesOn  Verb = "dt-on"
 	DatesOff Verb = "dt-off"
 	DateUndo Verb = "dt-undo"
+	// DateNew keeps what the user wrote; Text is Kept of a Draft.
+	DateNew Verb = "dt-new"
 	// DatePlace has Text "mac" or "far"; DateNoted is said of a clash.
 	DatePlace Verb = "dt-place"
 	DateNoted Verb = "dt-noted"

@@ -3,7 +3,8 @@ import { asking, sorter } from "../confined.ts";
 import { messageTime } from "../wake.ts";
 import { calendarRound, clashes, type Deps as CalendarDeps } from "../calendar.ts";
 import { choose, look, lookRound, moved, moves, noted, turnOff, turnOn, undo, waiting, wrote, type Along, type Dates, type Deps, type Plan, type Said, type Source, type Time } from "../dates.ts";
-import { APPS, CHAT_APPS, type Locale } from "../i18n.ts";
+import { keep, ringing } from "../draft.ts";
+import { APPS, CHAT_APPS, localeOf, type Locale } from "../i18n.ts";
 import { dueNow, HEARD_FORM, HEARD_SCHEMA, heardOne, heardPart, lineOf, mayPass, takeHeard, toldDue } from "./heard.ts";
 import { AppTrouble } from "./app-trouble.ts";
 import { wroteHere } from "./oncall-gate.ts";
@@ -155,11 +156,22 @@ export function remindHeard(main: Desk, env: NodeJS.ProcessEnv = process.env, no
   for (const d of due) toldDue(main, d);
 }
 
+const itIsTime: Record<Locale, string> = { zh: "时间到了", en: "It is time", ja: "時間になりました", es: "Es la hora" };
+/** What the user wrote down and wanted to be told of. Away from the Mac it goes where a fault does. */
+export async function remindOwn(main: Desk, env: NodeJS.ProcessEnv = process.env, now = Date.now()): Promise<void> {
+  for (const p of ringing(env, now)) {
+    const at = (p.time as { at: number }).at, d = new Date(at), clock = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    await tell(main, clock + " " + p.title, { tier: "fault", id: "date:" + p.id + ":" + at, title: itIsTime[localeOf(main.get("locale"))], open: { page: "dates" } }, now);
+  }
+}
+
 /** Runs beside the Lark receiver, which holds the service lock. */
 export async function followDates(main: Desk, d: Deps = { env: process.env, now: Date.now, ask: sorter("dates"), careful: asking(undefined, undefined, false, "dates"), sources: [larkSource(main), ...main.others.map((d) => deskSource(main, d)), mailSource(main)], days: heardDays, mailDays: () => active(lookTodos(process.env, Date.now())), along: hearsay(main) }): Promise<void> {
   const over = new AbortController(), book = calendarDeps(main);
   // Beside it, as a question to the AI may take minutes.
   void (async () => { while (!main.stopping) { await heardLeaves(main).catch(() => {}); try { await calendarRound(book, () => main.stopping); } catch { /* the next look */ } await Bun.sleep(20_000); } })();
+  // By itself: a look can take minutes, and a reminder is for a minute.
+  void (async () => { while (!main.stopping) { await remindOwn(main, d.env, d.now()).catch(() => {}); await Bun.sleep(20_000); } })();
   while (!main.stopping) {
     try { await lookRound(d, over.signal); } catch { /* the next look */ }
     try { remindHeard(main, d.env, d.now()); } catch { /* the next look */ }
@@ -176,7 +188,7 @@ const clashWords: Record<Locale, { title: (when: string) => string; with: (a: st
 };
 const tags: Record<Locale, string> = { zh: "zh-CN", en: "en-US", ja: "ja-JP", es: "es-ES" };
 export function calendarDeps(desk: Desk, env: NodeJS.ProcessEnv = process.env, now: () => number = Date.now): CalendarDeps {
-  const locale = (): Locale => look(env, now()).on?.locale ?? "en";
+  const locale = (): Locale => look(env, now()).on?.locale ?? localeOf(desk.get("locale"));
   return {
     env, now, calendar: () => (desk.app === "lark" && desk.plan()?.owner ? larkCalendar(desk, locale()) : undefined),
     // Who and where, never what was written.
@@ -237,6 +249,7 @@ export function datesPage(env: NodeJS.ProcessEnv = process.env, mail: () => CliR
       if (verb === "dt-wrote") return written(env, id, words, now()) ? undefined : "gone";
       if (verb === "dt-place") { if (words !== "far" && words !== "mac") return "gone"; choose(env, words, now()); return undefined; }
       if (verb === "dt-noted") return noted(env, id, now()) ? undefined : "gone";
+      if (verb === "dt-new") return keep(env, words, now()) ? undefined : "gone";
       if (verb === "dt-undo") return undo(env, id, now()) ? undefined : "gone";
       if (verb !== "dt-on") return "gone";
       const run = mail(), all = run === null ? null : await accounts(run), boxes = all?.ok ? all.value : [];

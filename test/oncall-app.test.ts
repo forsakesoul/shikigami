@@ -1389,6 +1389,17 @@ test("the days of colleagues beside each other: who the user talks to, or whom t
   expect((await ask({ ids: [] })).map((p) => p.id)).toEqual(["me"]); // chosen: nobody
 });
 
+test("a sentence is read and nothing is kept, for the Mac alone", async () => {
+  await send({ id: 1, do: "hello", protocol: PROTOCOL });
+  expect(await send({ id: 2, do: "draft", text: "明天下午三点过方案" })).toMatchObject({ error: "unknown" }); // a phone
+  expect(await send({ id: 2, do: "taken", at: "2026-12-30T10:00:00Z" })).toMatchObject({ error: "unknown" });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  expect((await send({ id: 2, do: "draft", text: "过方案" })).ok).toEqual({ title: "过方案", doubt: "time" });
+  expect((await send({ id: 2, do: "draft", text: "过方案", at: "2099-12-30T10:00:00Z" })).ok).toEqual({ title: "过方案", at: "2099-12-30T10:00:00.000Z" });
+  expect((await send({ id: 2, do: "taken", at: "2099-12-30T10:00:00Z" })).ok).toEqual({ titles: [] }); // the calendar cannot be read here
+  expect(await send({ id: 2, do: "taken", at: "soon" })).toMatchObject({ error: "unknown" });
+});
+
 test("the days of the page: whom to show beside them, for the Mac alone", async () => {
   const ask = (m: object) => send({ id: 2, do: "agenda", from: "2026-12-28", days: 7, ids: [], ...m });
   await send({ id: 1, do: "hello", protocol: PROTOCOL });

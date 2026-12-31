@@ -78,6 +78,7 @@ var es = Text{
 	Board:     boardEs,
 	Dates:     datesEs,
 	Agenda:    agendaEs,
+	Draft:     draftEs,
 	Follow:    followEs,
 	Todos:     todosEs,
 	Tools:     toolsEs,

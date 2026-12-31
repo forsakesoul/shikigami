@@ -824,6 +824,7 @@ type Outcome struct {
 	Day, Ref  string   // today, yesterday or week, and the report to open
 	Of        []string // of several things in one sentence, the user's words for those that this answers
 	Page      string   // where the app does what the assistant cannot
+	Draft     *Draft   // of a date to keep
 	// Of a chat: Session is that one can be shown, and Job that a session can be
 	// opened to do what was asked, which then reads what Reads says, group or
 	// person. Open is want, done or no, where its session was asked for.
@@ -839,7 +840,7 @@ type Outcome struct {
 // greeting, so that a newer service answers with none that it would not know.
 var Cards = []string{
 	"waiting", "covered", "did", "ask", "pick", "nobody", "already", "failed", "unclear", "page", "later",
-	"state", "app", "person", "day", "due", "matter", "help", "which", "missing", "work",
+	"state", "app", "person", "day", "due", "matter", "help", "which", "missing", "work", "date",
 }
 
 // Row is a line of an answer. Kind and Ref are what it is from: a matter, date,
@@ -1189,6 +1190,11 @@ type Service interface {
 	Calendars(ctx context.Context, ids []string, keep bool) (Calendars, error)
 	// Agenda is a day or a week of the user and of colleagues.
 	Agenda(ctx context.Context, a AgendaAsk) (Agenda, error)
+	// Draft reads a sentence about something to come and keeps nothing. at is the
+	// time that the user pointed at, for a sentence that names none.
+	Draft(ctx context.Context, text string, at time.Time) (Draft, error)
+	// Taken are the titles of what the user has in the hour from then on.
+	Taken(ctx context.Context, at time.Time) ([]string, error)
 	// Note changes what is noted about people. It needs no question: each
 	// change can be taken back.
 	Note(ctx context.Context, a Action) (Noted, error)

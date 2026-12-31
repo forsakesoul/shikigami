@@ -5,7 +5,8 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDir } from "./tmp.ts";
 import { look, turnOn, change } from "../src/dates.ts";
-import { datesPage, larkSource, mailSource } from "../src/platforms/oncall-dates.ts";
+import { keep } from "../src/draft.ts";
+import { datesPage, larkSource, mailSource, remindOwn } from "../src/platforms/oncall-dates.ts";
 import { cliRunner } from "../src/platforms/run.ts";
 
 const db = () => { const d = new Database(":memory:"); d.run("create table local(k text primary key, v text)"); return d; };
@@ -26,6 +27,17 @@ test("Lark: everybody's words, whose they are, and whom the user knows", async (
     ["om_1", false, true, true, false], ["om_2", true, false, true, false], ["om_3", false, false, true, false], ["om_4", false, true, false, false], ["om_7", true, false, false, true]]);
   expect(calls[1]).toContain("--page-token");
   expect(calls.every((c) => c[1] === "+messages-search")).toBeTrue();
+});
+
+test("what the user wanted to be reminded of is told once, at its time", async () => {
+  const env = { OCS_HOME: tempDir("dates-own-") }, now = Date.now(), at = now + 60_000, raised: [string, { tier: string; title: string; open: { page: string }; to: string }][] = [];
+  const main = { db: db(), app: "lark", others: [], plan: () => null, present: async () => true, get: (k: string) => (k === "locale" ? "en" : raised.find((r) => r[0] === k)?.[1] ?? null), set: (k: string, v: never) => { raised.push([k, v]); } } as never;
+  expect(await datesPage(env, () => null).act("dt-new", "", "null", "en")).toBe("gone" as never);
+  expect(keep(env, JSON.stringify({ title: "Call Kit", at: new Date(at).toISOString(), remind: true }), now)).toBeTrue();
+  await remindOwn(main, env, now);
+  expect(raised.filter(([k]) => k.startsWith("notice:"))).toEqual([]);
+  await remindOwn(main, env, at); await remindOwn(main, env, at + 20_000);
+  expect(raised.filter(([k]) => k.startsWith("notice:")).map(([, n]) => n)).toMatchObject([{ tier: "fault", title: "It is time", text: expect.stringContaining("Call Kit"), open: { page: "dates" }, to: "mac" }]);
 });
 
 test("mail: only the mailboxes that were agreed to, nothing with a code, nothing marked read or changed", async () => {

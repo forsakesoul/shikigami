@@ -88,6 +88,7 @@ var zh = Text{
 	Board:     boardZh,
 	Dates:     datesZh,
 	Agenda:    agendaZh,
+	Draft:     draftZh,
 	Follow:    followZh,
 	Todos:     todosZh,
 	Tools:     toolsZh,
