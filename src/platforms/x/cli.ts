@@ -128,7 +128,6 @@ export async function cmdX(parsed: { positional: string[]; flags: Map<string, st
     only("browser");
     const browser = parsed.flags.get("browser");
     if (parsed.positional.length !== 1) throw Error(L.usage);
-    if (process.platform === "win32") throw Error(L.windows);
     if (typeof browser !== "string" || browser.trim() === "" || browser.startsWith("-")) throw Error("shikigami x: " + X.noBrowser);
     const bin = chromeUsePath(env, "OCS_X_CLI");
     if (bin === null) throw Error(L.noCli);
@@ -162,7 +161,6 @@ export async function cmdX(parsed: { positional: string[]; flags: Map<string, st
     if (s.stopped !== undefined && sub !== "reply") throw Error("shikigami x: " + X.stopped(X.reason[s.stopped.reason]));
   }
   if (sub === "watch") {
-    if (process.platform === "win32") throw Error(L.windows);
     if (chromeUsePath(env, "OCS_X_CLI") === null) throw Error(L.noCli);
     return watch(cli, parsed, env);
   }

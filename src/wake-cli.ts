@@ -942,7 +942,8 @@ export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; 
   if (sub === "topic") throw new Error("shikigami " + P.id + ": " + NO_TOPICS[detectLang()]);
   if (sub === undefined || allowed[sub] === undefined || (sub === "reply" && cli.send === undefined) || (sub === "send" && cli.send === undefined)) throw new Error(L.usage);
   for (const key of parsed.flags.keys()) if (!allowed[sub]!.includes(key)) throw new Error(L.usage);
-  if (process.platform === "win32" && !isChatApp(P.id) && !["list", "status", "unwatch"].includes(sub)) throw new Error(L.windows);
+  const waiting = (P.id === "mail" || P.id === "x") && ["start", "serve", "stop", "autostart"].includes(sub);
+  if (process.platform === "win32" && !isChatApp(P.id) && !waiting && !["list", "status", "unwatch"].includes(sub)) throw new Error(L.windows);
   switch (sub) {
     case "list": if (rest.length > 1) throw new Error(L.usage); return W.listWatches(parsed.flags.has("json"), L, env, rest[0]);
     case "status": if (rest.length !== 0) throw new Error(L.usage); return W.status(parsed.flags.has("json"), L, env);
