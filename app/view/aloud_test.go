@@ -369,7 +369,7 @@ func TestAloudSettings(t *testing.T) {
 	defer phoneOff()
 	b.m.Go(pageSettings)
 	b.settle()
-	b.click(b.m.T.Shelves.General)
+	b.click(b.m.T.Shelves.Names["general"])
 	b.has(b.m.T.Assist.Aloud.Section, b.m.T.Assist.Aloud.Voice)
 	found := false
 	for _, k := range b.m.knobs(b.m.T) {
