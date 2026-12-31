@@ -3,6 +3,8 @@
 ## 0.43.0
 
 - **Late in the evening,** a question or a plan stays on its own day. After 23:00 it was shown on the next day too.
+- **Only what goes with what you connected shows.** Without mail there is no Mail page, without a chat app no People page, and the settings leave out what they would be about. Connect something and it appears at once; disconnect it and it goes away, with what was noted kept. A sign-in that ran out or an app that does not answer changes nothing: the page stays and says why. With nothing connected, the Overview starts with Connect one first (#736).
+- **Connections** in the settings, formerly Chat apps, lists all that can be connected, now with mail, the calendars of this Mac and the notes, and says what each adds. What is connected and not wanted in the sidebar can be taken out there. Hiding the people of a chat app has moved there from People; what you hid stays hidden.
 
 ## 0.42.0
 
