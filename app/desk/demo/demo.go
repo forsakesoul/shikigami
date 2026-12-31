@@ -333,7 +333,7 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 		return d.awayCard(a), true
 	case desk.ToolAdd, desk.ToolRemove, desk.ToolTry:
 		return d.toolDetail(a), true
-	case desk.NotesStart, desk.NotesNew, desk.NotesConnect:
+	case desk.NotesStart, desk.NotesNew, desk.NotesConnect, desk.BringTake, desk.BringUndo:
 		return "", true
 	case desk.DatesOn:
 		return "Lark\n" + mailbox, true
@@ -993,7 +993,8 @@ func (d *Service) apply(a desk.Action) error {
 	case desk.ToolsList, desk.ToolLook, desk.ToolAdd, desk.ToolUpgrade, desk.ToolRemove, desk.ToolFix, desk.ToolTry, desk.ToolEnd, desk.ToolCalm:
 		return d.tool(a)
 	case desk.NotesOpen:
-	case desk.NotesStart, desk.NotesUpdate, desk.NotesSync, desk.NotesRepos, desk.NotesNew, desk.NotesConnect, desk.NotesStop, desk.NotesCalm:
+	case desk.NotesStart, desk.NotesUpdate, desk.NotesSync, desk.NotesRepos, desk.NotesNew, desk.NotesConnect, desk.NotesStop, desk.NotesCalm,
+		desk.BringLook, desk.BringShut, desk.BringBack, desk.BringFrom, desk.BringFolder, desk.BringWeb, desk.BringPaste, desk.BringRead, desk.BringOpen, desk.BringAll, desk.BringGroup, desk.BringOne, desk.BringPick, desk.BringTake, desk.BringUndo:
 		return d.notes(a)
 	case desk.NoRex:
 		x := *s.Extras
