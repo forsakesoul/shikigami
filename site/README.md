@@ -17,7 +17,7 @@ sh site/publish.sh                                   # publishes; --dry-run uplo
 - `changelog.ts`: `changelog/` in each language with its RSS feed, from `docs/releases`, dated by the tags (`git fetch --tags` first). A version without a tag is not shown. `notes.ts` has only what the notes lack: Korean, headings in other languages, and Chinese for some versions that were written in English only. A new `##` section needs its heading and its Korean there.
 - `page.html`, `style.css`, `page.js`: the page. Each act names its shape, hour and place in `data-…`.
 - `count.ts`: one anonymous line about a visit, sent when the page is left. What is in it: `../stats/README.md`. A new part of the page or button has to be on the list in `../stats/site.ts`.
-- `guide.ts`: `guide/<name>/`, pages that each answer one question people search for, so far in Chinese. A new one needs its name in `PAGES` of `../stats/site.ts`, and the count has to be published (`../stats/publish.sh`) before the site: until then it refuses visits to that page.
+- `guide.ts`: `guide/<name>/`, pages that each answer one question people search for, in Chinese and some in English. A new one needs its name in `PAGES` of `../stats/site.ts`, and the count has to be published (`../stats/publish.sh`) before the site: until then it refuses visits to that page.
 - `scene.js`: the sky, the folded paper and the red thread, in WebGL2. With reduced motion it stands still. Without WebGL2, or when the
   graphics chip goes away for good, `page.js` shows `assets/night*.mp4` instead, and nobody else loads it. `bun site/film.ts` records it again from `scene.js`.
 - `assets/*.<language>.webp`: the app's own views with made-up data, `.phone` for narrow screens. `sh site/shots.sh` draws

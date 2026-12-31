@@ -6,7 +6,7 @@ import { ja } from "./words-ja.ts";
 import { ko } from "./words-ko.ts";
 import { changelogFeed, changelogPage, changelogTitle, latest, releases } from "./changelog.ts";
 import { versions as brought } from "./latest.ts";
-import { guidePage, guidesZh, type Guide } from "./guide.ts";
+import { guidePage, guidesEn, guidesZh, type Guide } from "./guide.ts";
 import { helpEn, helpEs, helpJa, helpKo, helpPage, helpZh, type Help } from "./help.ts";
 import { privacyEn, privacyEs, privacyJa, privacyKo, privacyPage, privacyZh } from "./privacy.ts";
 
@@ -62,7 +62,7 @@ const LOCALES: Record<string, string> = { zh: "zh_CN", en: "en_US", ja: "ja_JP",
 const alternates = (tag: string, page = "") => [...all.map((w) => [w.lang, w.path]), ["x-default", en.path]].map(([lang, path]) => `<${tag} rel="alternate" hreflang="${lang}" href="${BASE}${path}${page}"${tag === "link" ? "" : "/"}>`).join("");
 const helps: Record<string, Help> = { zh: helpZh, en: helpEn, ja: helpJa, es: helpEs, ko: helpKo };
 /** Only in the languages they are written in. */
-const guides: Record<string, Guide[]> = { zh: guidesZh };
+const guides: Record<string, Guide[]> = { zh: guidesZh, en: guidesEn };
 for (const w of all) {
   const lists: Record<string, string> = {
     whiles: rows(w.whiles), leaves: rows(w.leaves), dailyTabs: tabs(w.daily), peopleTabs: tabs(w.peopleTabs), leaveTabs: tabs(w.leaveTabs),
@@ -111,13 +111,19 @@ for (const w of all) {
   const others = all.filter((o) => o !== w).map((o) => `<a href="/${o.path}help/" lang="${o.lang}" onclick="${pick(code(o))}">${o.name}</a>`).join("");
   await Bun.write(`${dist}/${w.path}help/index.html`, helpPage(helps[code(w)]!, w.lang, w.brand, `${BASE}${w.path}help/`, others, alternates("link", "help/")));
 }
-for (const w of all) for (const g of guides[code(w)] ?? []) await Bun.write(`${dist}/${w.path}guide/${g.slug}/index.html`, link(guidePage(g, w.lang, w.brand, BASE, w.path)));
+/** Who has a guide: the languages it is written in, and what tells a search engine of the others. */
+const tellers = (slug: string) => all.filter((w) => guides[code(w)]?.some((g) => g.slug === slug));
+const guideAlternates = (tag: string, slug: string) => (tellers(slug).length < 2 ? "" : tellers(slug).map((w) => `<${tag} rel="alternate" hreflang="${w.lang}" href="${BASE}${w.path}guide/${slug}/"/>`).join(""));
+for (const w of all) for (const g of guides[code(w)] ?? []) {
+  const others = tellers(g.slug).filter((o) => o !== w).map((o) => `<a href="/${o.path}guide/${g.slug}/" lang="${o.lang}" onclick="${pick(code(o))}">${o.name}</a>`).join("");
+  await Bun.write(`${dist}/${w.path}guide/${g.slug}/index.html`, link(guidePage(g, w.lang, w.brand, BASE, w.path, others, guideAlternates("link", g.slug))));
+}
 await Bun.write(dist + "/sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 ${all.map((w) => `<url><loc>${BASE}${w.path}</loc>${alternates("xhtml:link")}</url>`).join("\n")}
 ${all.map((w) => `<url><loc>${BASE}${w.path}changelog/</loc><lastmod>${versions[0]!.date}</lastmod>${alternates("xhtml:link", "changelog/")}</url>`).join("\n")}
 ${all.map((w) => `<url><loc>${BASE}${w.path}help/</loc>${alternates("xhtml:link", "help/")}</url>`).join("\n")}
-${all.flatMap((w) => (guides[code(w)] ?? []).map((g) => `<url><loc>${BASE}${w.path}guide/${g.slug}/</loc></url>`)).join("\n")}
+${all.flatMap((w) => (guides[code(w)] ?? []).map((g) => `<url><loc>${BASE}${w.path}guide/${g.slug}/</loc>${guideAlternates("xhtml:link", g.slug)}</url>`)).join("\n")}
 ${policies.map(([w]) => `<url><loc>${BASE}${w.path}privacy/</loc></url>`).join("\n")}
 </urlset>
 `);

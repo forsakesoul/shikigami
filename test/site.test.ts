@@ -1,6 +1,7 @@
 // The bare address of the website is Chinese. Others are sent to their own language or English, crawlers are not, and a choice stays.
 import { expect, test } from "bun:test";
-import { guidePage, guidesZh } from "../site/guide.ts";
+import { existsSync } from "node:fs";
+import { guidePage, guidesEn, guidesZh } from "../site/guide.ts";
 import { helpEn, helpEs, helpJa, helpKo, helpZh } from "../site/help.ts";
 import site, { mac, wanted } from "../site/worker.ts";
 
@@ -39,13 +40,17 @@ test("the button for a Mac leads to the newest app, or to the list", async () =>
   expect(await mac(async () => { throw new Error("offline"); })).toBe(list);
 });
 
-test("each guide has its own title and description, and data that can be read", () => {
-  for (const of of ["slug", "title", "h1", "description"] as const) expect(new Set(guidesZh.map((g) => g[of])).size).toBe(guidesZh.length);
-  for (const g of guidesZh) {
-    const html = guidePage(g, "zh-CN", "式神", "https://site.test/", ""), data = JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/s.exec(html)![1]!) as { "@graph": { "@type": string }[] };
+test("each guide has its own title and description, data that can be read, and leads only to guides that are there", () => {
+  const every = [...guidesZh, ...guidesEn];
+  for (const of of ["title", "h1", "description"] as const) expect(new Set(every.map((g) => g[of])).size).toBe(every.length);
+  for (const [guides, lang, path] of [[guidesZh, "zh-CN", ""], [guidesEn, "en", "en/"]] as const) for (const g of guides) {
+    const html = guidePage(g, lang, "式神", "https://site.test/", path, "", ""), data = JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/s.exec(html)![1]!) as { "@graph": { "@type": string }[] };
     expect(data["@graph"].map((x) => x["@type"])).toEqual(["BreadcrumbList", "FAQPage"]);
-    expect(html).toContain(`<link rel="canonical" href="https://site.test/guide/${g.slug}/">`);
+    expect(html).toContain(`<link rel="canonical" href="https://site.test/${path}guide/${g.slug}/">`);
+    for (const [, to] of html.matchAll(/href="\/(?:en\/)?guide\/([\w-]+)\/"/g)) expect(guides.map((x) => x.slug as string)).toContain(to!);
+    for (const end of [".webp", ".phone.webp"]) expect(existsSync(`${import.meta.dir}/../site/assets/${g.picture.name}.${lang.slice(0, 2)}${end}`)).toBe(true);
   }
+  expect(guidesEn.map((g) => g.slug)).toEqual(guidesZh.slice(0, 2).map((g) => g.slug));
 });
 
 test("the help page says the same in every language", () => {

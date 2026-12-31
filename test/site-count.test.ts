@@ -114,7 +114,7 @@ test("a guide says which page it is, and keeps out of the numbers of the home pa
   expect(p.said()[0]).toMatchObject({ page: "group-questions", source: "search", clicks: ["download-mac"] });
   await send(p.said()[0]); await send({ ...p.said()[0], clicks: [] }); await send(good);
   const today = new Date().toISOString().slice(0, 10), s = summary(db.query(TOTALS).all(today, today) as { key: string; n: number }[]);
-  expect(s.pages).toEqual([{ name: "home", visits: 1, installs: 1, rate: 1 }, { name: "group-questions", visits: 2, installs: 1, rate: 0.5 }]);
+  expect(s.pages).toEqual([{ name: "home", visits: 1, installs: 1, rate: 1 }, { name: "group-questions", visits: 2, installs: 1, rate: 0.5 }, ...["customers-when-away", "wechat-customer-service"].map((name) => ({ name, visits: 0, installs: 0, rate: 0 }))]);
   expect([s.visits, s.funnel.installs, s.sources.find((x) => x.name === "search")!.visits]).toEqual([1, 1, 0]);
 });
 

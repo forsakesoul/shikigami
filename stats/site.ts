@@ -3,7 +3,7 @@
 export const VISIT = 1;
 export const SITE = "https://shikigami.leeguoo.com";
 /** The home page, and the guides by their address (site/guide.ts). */
-export const PAGES = ["home", "group-questions"] as const, TONGUES = ["zh", "en", "ja", "es", "ko"] as const, DEVICES = ["phone", "computer"] as const;
+export const PAGES = ["home", "group-questions", "customers-when-away", "wechat-customer-service"] as const, TONGUES = ["zh", "en", "ja", "es", "ko"] as const, DEVICES = ["phone", "computer"] as const;
 /** Where somebody came from. "self" is another page of the site, such as after a change of language. */
 export const SOURCES = ["direct", "github", "search", "x", "ai", "self", "other"] as const;
 /** The parts of the page from top to bottom, by the id they have in site/page.html. "hold" and "dawn" are gone from it: a page
