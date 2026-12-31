@@ -379,7 +379,7 @@ While something waits for you, the **Dynamic Island** keeps the fox and the numb
 
 #### Talking with the assistant
 
-On an iPhone, tap the microphone beside the field of the assistant and talk. After a pause of a second and a half your sentence is sent, and the answer is read to you. Start to talk, and the reading stops. Tap again to end. It uses what iOS has of its own: no key, no cost.
+On an iPhone, tap the microphone beside the field of the assistant and talk. After a pause of a second and a half your sentence is sent, and the answer is read to you. Start to talk, and the reading stops. Tap again to end. If the answer takes longer than a second and a half, the phone says "Let me look" or the like, once for each question. It uses what iOS has of its own: no key, no cost.
 
 - **You see every word** in the field as it is understood. **Change** stops listening, so that you can correct it and press Send. Correcting it before the pause is over is enough; what was already sent can only be undone.
 - **Your voice alone agrees to nothing.** Covering somebody, covering them again and resuming always show a button first when they were spoken, since a name is easily heard wrong. Saying "yes", "confirm" or "undo" to something that would make it answer again does nothing either: tap it. Stopping and pausing are done at once. The Mac makes sure of that, not the phone.
