@@ -265,11 +265,14 @@ func (m *Model) lastLine(c desk.Chat) (text string, ink s.Color) {
 	case c.Giving != nil && c.Giving.State == "trouble":
 		return cmp.Or(c.Giving.Why, t.Failed), amber
 	case c.State == desk.Stuck && c.Reason != desk.ReasonOffline:
-		return m.ai(t.Reasons[c.Reason]), amber
+		return m.failed(c.Reason), amber
 	case c.State == desk.Yours && c.Until.IsZero():
 		return t.Yours, muted
 	case c.State == desk.Yours:
 		return t.YoursUntil(c.Until), muted
+	}
+	if text, ink := m.ended(c); text != "" {
+		return text, ink
 	}
 	x := m.lastWords.Get()[string(c.App)+c.ID].Last
 	if x == nil {
@@ -692,7 +695,23 @@ func (m *Model) talkRow(c desk.Chat) {
 		return s.Opacity(1)
 	})).ContextMenu(menu).OnHover(func(in bool) { over.Set(in) })
 	if !m.afar() {
-		e.OnClick(m.about(c, desk.OpenChat))
+		// One press shows how the last message was dealt with, two open the chat.
+		// The second takes back what the first did.
+		opens := func() bool { return ui.Untrack(now).Ending != nil }
+		e.OnClick(func() {
+			switch {
+			case !opens():
+				m.about(c, desk.OpenChat)()
+			case m.unrolled.Peek() == chatKey(c):
+				m.unrolled.Set("")
+			default:
+				m.unrolled.Set(chatKey(c))
+			}
+		}).OnPointer(func(ev ui.PointerEvent) {
+			if ev.Kind == ui.PointerPress && ev.Button == 0 && ev.Clicks == 2 && opens() {
+				m.about(c, desk.OpenChat)()
+			}
+		})
 	}
 	e.DragFrom(func() any {
 		if ui.Untrack(func() bool { return !m.gives() || now().Fixed }) {
@@ -721,12 +740,16 @@ func (m *Model) talkRow(c desk.Chat) {
 				})
 				ui.Row().Style(s.Gap(8), s.Align(s.Center), s.MinHeight(24)).Children(func() {
 					ui.Text(func() string { x, _ := m.lastLine(now()); return x }).Style(small, oneLine, s.Grow(1), s.Basis(0), s.MinWidth(60), s.TextColor(func() s.Color { _, ink := m.lastLine(now()); return ink }))
-					iconButton(icons.Ellipsis, t.More+" "+c.Name, nil).Menu(menu).Style(s.Height(24), s.Dynamic(func() s.Attr {
+					shown := s.Dynamic(func() s.Attr {
 						if over.Get() {
 							return s.Opacity(1)
 						}
 						return s.Opacity(0)
-					}))
+					})
+					if !m.afar() {
+						iconButton(icons.ExternalLink, t.OpenChat[c.App]+" "+c.Name, m.about(c, desk.OpenChat)).Style(s.Height(24), shown)
+					}
+					iconButton(icons.Ellipsis, t.More+" "+c.Name, nil).Menu(menu).Style(s.Height(24), shown)
 					m.answerAgain(c, now)
 					ui.Show(func() bool { return !split() }, func() {
 						m.who(load, now, func() *desk.Giving { return now().Giving })
@@ -734,6 +757,7 @@ func (m *Model) talkRow(c desk.Chat) {
 				})
 			})
 		})
+		ui.Show(func() bool { return m.unrolled.Get() == chatKey(c) }, func() { m.traced(c, now) })
 		ui.Show(split, func() {
 			ui.Column().Style(s.Padding(2, 0, 2, 47), s.Gap(1)).Children(func() {
 				ui.For(func() []desk.Affair { return m.apart(now()) }, func(x desk.Affair) string { return x.ID + x.Title + x.Waits + x.Asked }, func(x desk.Affair) { m.affair(c, x, now) })

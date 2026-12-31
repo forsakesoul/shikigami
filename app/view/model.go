@@ -127,6 +127,8 @@ type Model struct {
 	unfolded  *ui.Signal[bool]
 	talkScope *ui.Signal[int]
 	lastWords *ui.Signal[map[string]desk.LastWord]
+	// unrolled is the chat whose last message is shown step by step.
+	unrolled  *ui.Signal[string]
 	hearing   context.CancelFunc
 	lifted    *ui.Signal[carried]
 	AppIcon   func(app string) image.Image
@@ -267,7 +269,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		svc: svc, T: t, post: post, spoken: ui.NewSignal(t.Locale), Language: ui.NewSignal(""), Choose: func(string) {},
 		packing: ui.NewSignal[*packing](nil),
 		snap:    ui.NewSignalFunc(desk.Snapshot{}, nil), phase: ui.NewSignal(loading), fault: ui.NewSignal(desk.NoFault), locked: ui.NewSignal(false), now: ui.NewSignal(time.Now()), undone: ui.NewSignal(0),
-		page: ui.NewSignal(pageHome), chatTab: ui.NewSignal(0), spot: ui.NewSignal(spotAll), unfolded: ui.NewSignal(false), talkScope: ui.NewSignal(0), lastWords: ui.NewSignalFunc(map[string]desk.LastWord{}, nil), lifted: ui.NewSignal(carried{}), appIcons: map[desk.App]*ui.Bitmap{}, toolOn: ui.NewSignal(""), peopleTab: ui.NewSignal(0), onlyGuesses: ui.NewSignal(false), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
+		page: ui.NewSignal(pageHome), chatTab: ui.NewSignal(0), spot: ui.NewSignal(spotAll), unfolded: ui.NewSignal(false), talkScope: ui.NewSignal(0), unrolled: ui.NewSignal(""), lastWords: ui.NewSignalFunc(map[string]desk.LastWord{}, nil), lifted: ui.NewSignal(carried{}), appIcons: map[desk.App]*ui.Bitmap{}, toolOn: ui.NewSignal(""), peopleTab: ui.NewSignal(0), onlyGuesses: ui.NewSignal(false), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{},
 		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), unread: ui.NewSignal(false), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
 		agenda: ui.NewSignalFunc(calendar{}, nil), moved: map[string]string{},
 		saying: ui.NewSignal(""), outbox: ui.NewSignalFunc([]outgoing(nil), nil),
@@ -504,6 +506,10 @@ func (m *Model) fail(err error) {
 }
 
 func (m *Model) done(a desk.Action) {
+	if a.Do == desk.NeedsOne { // the draft shows up there
+		m.toWaits()
+		return
+	}
 	if a.Do == desk.Learn && m.held(desk.Lark) || a.Do == desk.LearnAll && m.held(cmp.Or(a.App, desk.WeChat)) {
 		m.say(ui.Toast{Title: m.heldText(), Action: m.T.ResumeAll, OnAction: m.goOn})
 		return

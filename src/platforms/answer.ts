@@ -4,6 +4,7 @@
 import { randomUUID } from "node:crypto";
 import { stopRun, type Desk } from "./lark/oncall.ts";
 import type { Target } from "./lark/oncall-policy.ts";
+import { answeredFrom } from "./trace.ts";
 import { hear, waitOf } from "./waiting.ts";
 
 type Trouble = "ai" | "answered" | "changed" | "paused" | "session" | "pace" | "failed" | "unsure" | "stopped";
@@ -108,6 +109,7 @@ export async function answers(desk: Desk): Promise<void> {
       const { trouble, upTo } = await desk.press(t, a.upTo!, a.text!, a.id, () => {});
       if (trouble && trouble !== "answered") { put("out", { state: "draft", trouble, ...(upTo ? { upTo } : {}) }); return; }
       if (!trouble) {
+        answeredFrom(desk, chat, Date.now());
         count(desk, a.draft === undefined ? "own" : a.text === a.draft ? "asIs" : "changed");
         const w = waitOf(desk, chat);
         // Its own time is not known yet; whatever comes after what waited shows again.

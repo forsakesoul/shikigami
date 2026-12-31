@@ -33,6 +33,9 @@ func TestTalkShots(t *testing.T) {
 			{"later", 1080, 760, false, "", func(b *bench) {
 				b.m.give(carried{do: desk.GiveChat, id: "c3", name: b.m.chatOf("c3").Name, app: desk.Lark, from: "s2"}, "s3")
 			}},
+			{"fate-quiet", 1080, 760, false, "", func(b *bench) { b.m.unrolled.Set("larkc5") }},
+			{"fate-sent", 1080, 760, false, "", func(b *bench) { b.m.unrolled.Set("larkc4") }},
+			{"fate-you", 1080, 760, true, "", func(b *bench) { b.m.unrolled.Set("wechatc6") }},
 			{"past", 1080, 760, false, spotPast, nil},
 		} {
 			t.Run(lang+"/"+x.name, func(t *testing.T) {

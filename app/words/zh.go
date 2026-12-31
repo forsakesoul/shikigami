@@ -180,7 +180,7 @@ var zh = Text{
 		desk.ReasonUnsure: "不确定有没有发出去", desk.ReasonOffline: "会话关掉了",
 		desk.ReasonGap: "新消息太多，没读全", desk.ReasonRun: "草稿没写出来", desk.ReasonSender: "不确定是谁发的",
 		desk.ReasonLimit: "这一小时的条数用完了", desk.ReasonLong: "消息太长", desk.ReasonPace: "再多发账号可能被限制，没有发，回复在提醒里", desk.ReasonFront: "微信窗口一直在最前面，没发出去",
-		desk.ReasonOpen: "没有回，对方可能还在等", desk.ReasonLook: "已经应了一声，要你去处理", desk.ReasonTag: "按标签要你先看，请你来回",
+		desk.ReasonOpen: "没有回，对方可能还在等", desk.ReasonLook: "已经应了一声，要你去处理", desk.ReasonRequest: "对方要你拿主意，没有替你答", desk.ReasonShown: "回复写好了，你点发送才会发", desk.ReasonTag: "按标签要你先看，请你来回",
 	},
 
 	Sessions: map[desk.Session]string{desk.NoSession: "没有开会话", desk.Idle: "空闲", desk.Waiting: "等你回答", desk.Working: "正在忙", desk.Closed: "已关闭"},

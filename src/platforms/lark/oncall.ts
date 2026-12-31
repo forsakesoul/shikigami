@@ -104,6 +104,7 @@ import { selfNote } from "./self-note.ts";
 import { later } from "../later.ts";
 import { readSent } from "./sent-log.ts";
 import { lately } from "../../lately.ts";
+import { idsOf, tidyTraces, trace, tracesTable } from "../trace.ts";
 import { adopt, unnamed } from "./moved.ts";
 
 type State = {
@@ -128,6 +129,8 @@ type State = {
   wants?: Wants;
   /** The draft is made from what the user said to answer (`told:`). */
   relay?: true;
+  /** The messages that are being dealt with, for the trace (idsOf). */
+  about?: string[];
   /** The draft's own reason for giving no reply. */
   quiet?: string;
   /** What of the user's notes could be told here when the conversation of the drafts began. */
@@ -350,7 +353,7 @@ export class Desk {
     this.present = async () => receiverRunning(dir) && (await atMac(this.exec));
     this.db = new Database(join(dir, "desk.sqlite"));
     this.db.exec(
-      "pragma busy_timeout=4000;create table if not exists local(k text primary key,v text);create table if not exists events(at integer,chat text,state text,run text);create table if not exists health(minute integer primary key,good integer)",
+      "pragma busy_timeout=4000;create table if not exists local(k text primary key,v text);create table if not exists events(at integer,chat text,state text,run text);create table if not exists health(minute integer primary key,good integer);" + tracesTable,
     );
     this.trials = new Trials(this.db);
     api.heard = (rows) => hear(this, rows);
@@ -881,6 +884,7 @@ export class Desk {
         if (this.plan().epoch !== p.epoch) throw Error("Plan changed");
         if (status !== r.status)
           this.event(r.target.chat, status, r.run || r.previous);
+        if ((status !== r.status || why !== r.why || status === "silent") && !this.trial()) trace(this, r.target.chat, status, why, r.about, r.quiet, r.cursor, now());
         r.why = why;
         const limited = status === "review" && why === "limit" ? usedUp(this, r.target.chat) : undefined;
         const said = (status === "review" && why === "quota" && now() - (r.short ?? 0) < QUOTA_SAID_MS) || (limited !== undefined && now() - (r.full ?? 0) < QUOTA_SAID_MS);
@@ -1237,6 +1241,7 @@ export class Desk {
     const led = this.led(t);
     // More was written than one page holds: a group goes on with what is there.
     if (!led && !held && (cut < 0 || (!assignment && !r.cursor && has_more))) {
+      r.about = idsOf(messages.slice(0, 1));
       this.save(p, r, "review", "gap");
       return;
     }
@@ -1246,6 +1251,7 @@ export class Desk {
       ? messages.filter((m) => assignment.ids.includes(m.message_id!))
       : messages.slice(0, cut < 0 ? messages.length : cut).filter((x) => !wake || !isAnswer(wake, x));
     const m = fresh[0];
+    if (m) r.about = idsOf(fresh);
     // What the chat's own session sent is not the owner speaking.
     const said = this.get<string[]>("said:" + t.chat) ?? [];
     const own = said.length
@@ -1312,6 +1318,7 @@ export class Desk {
       r.run = r.previous = r.ready = r.look = undefined;
       r.cursor = m.message_id;
       r.wants = { asked: asked([...fresh].reverse()).slice(0, 300) };
+      r.quiet = undefined;
       return this.save(p, r, "silent", "open");
     }
     if (r.status === "waiting" && r.ready) {
@@ -2354,6 +2361,7 @@ export class Desk {
           await carry(this);
         } catch { /* the next look */ }
         this.db.run("delete from events where at<?", [now() - 7 * 86400000]);
+        tidyTraces(this, now());
         await Bun.sleep(4500);
       }
     };

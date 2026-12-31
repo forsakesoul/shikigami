@@ -83,6 +83,7 @@ func snapshot(scene Scene, now time.Time, lang string) desk.Snapshot {
 		{ID: "c10", Name: n["c10"], App: desk.Lark, Scope: desk.Group, State: desk.Held, Session: desk.Idle, Last: ago(60 * 5)},
 		{ID: "c11", Name: n["c11"], App: desk.WeChat, Scope: desk.Group, State: desk.Off, Last: ago(60 * 27)},
 	}
+	endings(&s, lang)
 	for i := range s.Chats {
 		c := &s.Chats[i]
 		if c.Followed {
