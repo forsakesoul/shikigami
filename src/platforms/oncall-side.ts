@@ -390,7 +390,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
     return study(this, main, () => {
       if (!this.api.owner) this.ready();
       const api = this.api;
-      return { past: (c, _n, peer) => { const f = friends(main).find((x) => x.chat === c); return api.theirs(c, peer ?? f?.peer ?? f!.key.slice(this.app.length + 1)); }, get owner() { return api.owner; }, ours: (text) => api.sent().some((x) => x.text === text),
+      return { past: (c, _n, peer) => { const f = friends(main).find((x) => x.chat === c); return api.theirs(c, peer ?? (f ? f.peer ?? f.key.slice(this.app.length + 1) : c)); }, get owner() { return api.owner; }, ours: (text) => api.sent().some((x) => x.text === text),
         group: (c, since) => api.inGroup(c, since), size: async () => undefined, title: async (c) => (await api.recent("group")).find((t) => t.chat === c)?.name ?? "" };
     }, undefined, async () => {
       // These apps tell the latest chats, not all there are.

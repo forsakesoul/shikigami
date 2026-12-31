@@ -144,11 +144,11 @@ var aiEn = AI{
 	QuotaSub: func(n int) string {
 		return fmt.Sprintf("Chats without a reply because of it: %d. Replies go on by themselves once the allowance resets. Messages older than half an hour are left to you. Or choose another AI in the settings now.", n)
 	},
-	Which: "Which AI should learn?", Sub: "It gets the text of the chats, and your allowance there is used. It can only read and answer, and cannot touch your computer.",
+	Which: "Which AI should read them?", Sub: "It gets the text of the chats, and your allowance there is used. It can only read and answer, and cannot touch your computer.",
 	Ready: "Signed in", SignedOut: "Installed, not signed in", Here: "Running on this Mac", Relay: "Passes the text on to the model chosen below",
 	None: "No AI found to use", NoneSub: "Install and sign in to any of Claude Code, Codex, OpenCode and Pi, or open Ollama, LM Studio or magpie. Then look again.", Again: "Look again",
-	Model: "Model", Use: "Learn with it",
-	Setting: "Which AI", SettingSub: "It learns, drafts replies, goes through mail and finds dates. Claude Code or Codex also runs the sessions opened from Tools and Mail", Changed: "Changed",
+	Model: "Model", Use: "Use it",
+	Setting: "Which AI", SettingSub: "It reads chats to know people, drafts replies, goes through mail and finds dates. Claude Code or Codex also runs the sessions opened from Tools and Mail", Changed: "Changed",
 	Lacks: map[string]string{
 		"signin":   "{AI} is installed and not signed in. Sign in, then look again.",
 		"key":      "{AI} has no key: its settings take it from the variable {KEY}, which your login shell does not set. Put it into the file your shell starts with (~/.zshrc for zsh), then look again.",
@@ -166,7 +166,7 @@ var aiEn = AI{
 	Times:     func(n int) string { return count(n, "question", "questions") },
 	Unsaid:    func(n int) string { return fmt.Sprintf(", unknown for %d more", n) },
 	Unknown:   "use unknown", Tokens: func(n int) string { return "about " + inThousands(n, "K", "M") + " tokens" },
-	For: map[string]string{"reply": "replies", "learn": "learning", "follow": "follow-ups", "daily": "the daily report", "dates": "dates", "mail": "mail", "memory": "memory", "sort": "whose a message is", "assistant": "the assistant", "front": "the group front desk", "other": "other things"},
+	For: map[string]string{"reply": "replies", "learn": "knowing people", "follow": "follow-ups", "daily": "the daily report", "dates": "dates", "mail": "mail", "memory": "memory", "sort": "whose a message is", "assistant": "the assistant", "front": "the group front desk", "other": "other things"},
 }
 
 var aiJa = AI{
@@ -175,11 +175,11 @@ var aiJa = AI{
 	QuotaSub: func(n int) string {
 		return fmt.Sprintf("そのため %d 件のチャットに返信していません。利用枠が回復すると、自動で返信を続けます。30 分を過ぎたメッセージには返信しないので、ご自分で返信してください。設定で別の AI に替えることもできます。", n)
 	},
-	Which: "どの AI で学びますか？", Sub: "チャットの内容はその AI に渡り、そちらの利用枠を使います。読んで答えるだけで、パソコンの操作はできません。",
+	Which: "どの AI で読みますか？", Sub: "チャットの内容はその AI に渡り、そちらの利用枠を使います。読んで答えるだけで、パソコンの操作はできません。",
 	Ready: "ログイン済み", SignedOut: "インストール済み、未ログイン", Here: "この Mac で動作中", Relay: "内容を下で選んだモデルに渡します",
 	None: "使える AI が見つかりません", NoneSub: "Claude Code、Codex、OpenCode、Pi のどれかを入れてログインするか、Ollama、LM Studio、magpie を開いてから、もう一度探してください。", Again: "もう一度探す",
-	Model: "モデル", Use: "これで学ぶ",
-	Setting: "使う AI", SettingSub: "学習、返信の下書き、メールの確認、予定の検出に使います。Claude Code か Codex を選ぶと、ツールとメールから開くセッションにも使います", Changed: "切り替えました",
+	Model: "モデル", Use: "これを使う",
+	Setting: "使う AI", SettingSub: "人脈の読み取り、返信の下書き、メールの確認、予定の検出に使います。Claude Code か Codex を選ぶと、ツールとメールから開くセッションにも使います", Changed: "切り替えました",
 	Lacks: map[string]string{
 		"signin":   "{AI} は入っていますが、ログインしていません。ログインしてから、もう一度探してください。",
 		"key":      "{AI} のキーがありません。設定では環境変数 {KEY} から読みますが、ログインシェルにありません。シェルの起動ファイル（zsh なら ~/.zshrc）に書いてから、もう一度探してください。",
@@ -197,7 +197,7 @@ var aiJa = AI{
 	Times:     func(n int) string { return fmt.Sprintf("%d 回", n) },
 	Unsaid:    func(n int) string { return fmt.Sprintf("、ほかに %d 回は不明", n) },
 	Unknown:   "使用量は不明", Tokens: func(n int) string { return "約 " + inTenThousands(n, "万") + "トークン" },
-	For: map[string]string{"reply": "返信", "learn": "学習", "follow": "フォローアップ", "daily": "日報", "dates": "予定の検出", "mail": "メールの確認", "memory": "記憶", "sort": "メッセージの担当", "assistant": "アシスタント", "front": "グループ受付", "other": "その他"},
+	For: map[string]string{"reply": "返信", "learn": "人脈の読み取り", "follow": "フォローアップ", "daily": "日報", "dates": "予定の検出", "mail": "メールの確認", "memory": "記憶", "sort": "メッセージの担当", "assistant": "アシスタント", "front": "グループ受付", "other": "その他"},
 }
 
 var aiEs = AI{
@@ -206,11 +206,11 @@ var aiEs = AI{
 	QuotaSub: func(n int) string {
 		return fmt.Sprintf("Chats sin respuesta por eso: %d. Cuando se renueve la cuota, se sigue respondiendo solo. Los mensajes de hace más de media hora quedan para ti. O elige ya otra IA en Ajustes.", n)
 	},
-	Which: "¿Con qué IA aprender?", Sub: "Recibe el texto de los chats y gasta tu cuota allí. Solo puede leer y responder; no puede tocar tu ordenador.",
+	Which: "¿Qué IA debe leerlos?", Sub: "Recibe el texto de los chats y gasta tu cuota allí. Solo puede leer y responder; no puede tocar tu ordenador.",
 	Ready: "Sesión iniciada", SignedOut: "Instalada, sin sesión", Here: "En marcha en este Mac", Relay: "Pasa el texto al modelo elegido abajo",
 	None: "No se encontró ninguna IA", NoneSub: "Instala Claude Code, Codex, OpenCode o Pi e inicia sesión, o abre Ollama, LM Studio o magpie. Después busca otra vez.", Again: "Buscar otra vez",
-	Model: "Modelo", Use: "Aprender con ella",
-	Setting: "Qué IA usar", SettingSub: "Aprende, redacta respuestas, revisa el correo y detecta fechas. Claude Code o Codex también lleva las sesiones que se abren desde Herramientas y Correo", Changed: "Cambiada",
+	Model: "Modelo", Use: "Usarla",
+	Setting: "Qué IA usar", SettingSub: "Lee los chats para conocer a tu gente, redacta respuestas, revisa el correo y detecta fechas. Claude Code o Codex también lleva las sesiones que se abren desde Herramientas y Correo", Changed: "Cambiada",
 	Lacks: map[string]string{
 		"signin":   "{AI} está instalada, sin sesión iniciada. Inicia sesión y busca otra vez.",
 		"key":      "A {AI} le falta la clave: su configuración la toma de la variable {KEY}, que tu shell de inicio no define. Ponla en el archivo de arranque del shell (~/.zshrc en zsh) y busca otra vez.",
@@ -228,5 +228,5 @@ var aiEs = AI{
 	Times:     func(n int) string { return count(n, "pregunta", "preguntas") },
 	Unsaid:    func(n int) string { return fmt.Sprintf(", sin datos de otras %d", n) },
 	Unknown:   "consumo desconocido", Tokens: func(n int) string { return "unos " + inThousands(n, " mil", " M") + " tokens" },
-	For: map[string]string{"reply": "respuestas", "learn": "aprendizaje", "follow": "seguimientos", "daily": "el informe diario", "dates": "fechas", "mail": "correo", "memory": "memoria", "sort": "asignar mensajes", "assistant": "el asistente", "front": "la recepción de grupos", "other": "otras cosas"},
+	For: map[string]string{"reply": "respuestas", "learn": "conocer a tu gente", "follow": "seguimientos", "daily": "el informe diario", "dates": "fechas", "mail": "correo", "memory": "memoria", "sort": "asignar mensajes", "assistant": "el asistente", "front": "la recepción de grupos", "other": "otras cosas"},
 }

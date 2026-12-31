@@ -25,7 +25,7 @@ var heardEn = Heard{
 	Reach: named("Reach them through %s"), By: named("According to %s"), Through: named("Heard about from %s"),
 	Kinds: map[string]string{"todo": "To do", "did": "Did"}, Due: named("Due %s"), Kept: "It is done",
 	IsKnown: "I know this person", Drop: "Do not keep this person",
-	Keep: "Note people you hear about", KeepSub: "When a chat passes on words of somebody you never talked to, twice or more, they are noted with who said so. Lark is read together with the learning; other apps and mail together with Dates, and only messages with a date in them, in WeChat only from the people you picked for learning. It stays on this computer.",
+	Keep: "Note people you hear about", KeepSub: "When a chat passes on words of somebody you never talked to, twice or more, they are noted with who said so. Lark is read together with your people; other apps and mail together with Dates, and only messages with a date in them, in WeChat only from the people you picked to be read. It stays on this computer.",
 }
 
 var heardJa = Heard{
@@ -33,7 +33,7 @@ var heardJa = Heard{
 	Reach: named("%sさん経由で連絡"), By: named("%sさんによると"), Through: named("%sさんから聞いた人"),
 	Kinds: map[string]string{"todo": "依頼", "did": "対応済み"}, Due: named("%s まで"), Kept: "済んだ",
 	IsKnown: "知っている人", Drop: "この人を記録しない",
-	Keep: "話に聞く人を記録", KeepSub: "直接話したことのない人の話がチャットで 2 回以上伝えられると、誰から聞いたかと一緒に記録します。Lark は学習と一緒に、ほかのアプリとメールは「予定」と一緒に日付のあるメッセージだけを読みます。WeChat は学習に選んだ人だけです。このパソコンにだけ保存します。",
+	Keep: "話に聞く人を記録", KeepSub: "直接話したことのない人の話がチャットで 2 回以上伝えられると、誰から聞いたかと一緒に記録します。Lark は人脈の読み取りと一緒に、ほかのアプリとメールは「予定」と一緒に日付のあるメッセージだけを読みます。WeChat は自分で選んだ人だけです。このパソコンにだけ保存します。",
 }
 
 var heardEs = Heard{
@@ -41,5 +41,5 @@ var heardEs = Heard{
 	Reach: named("Contacto a través de %s"), By: named("Según %s"), Through: named("Personas de las que habla %s"),
 	Kinds: map[string]string{"todo": "Por hacer", "did": "Hecho"}, Due: named("Para el %s"), Kept: "Ya está",
 	IsKnown: "Conozco a esta persona", Drop: "No guardar a esta persona",
-	Keep: "Anotar a personas de las que oyes hablar", KeepSub: "Si en un chat te cuentan dos veces o más algo de alguien con quien nunca has hablado, se anota junto con quién lo dijo. Lark se lee junto con el aprendizaje; las demás apps y el correo, junto con Fechas y solo los mensajes con fecha; en WeChat, solo de las personas que elegiste para aprender. No sale de este ordenador.",
+	Keep: "Anotar a personas de las que oyes hablar", KeepSub: "Si en un chat te cuentan dos veces o más algo de alguien con quien nunca has hablado, se anota junto con quién lo dijo. Lark se lee junto con la lectura de tu gente; las demás apps y el correo, junto con Fechas y solo los mensajes con fecha; en WeChat, solo de las personas que elegiste. No sale de este ordenador.",
 }

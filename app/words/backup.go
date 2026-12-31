@@ -59,7 +59,7 @@ var backupZh = Backup{
 		if busy {
 			return fmt.Sprintf("正在飞书里找回同事，共 %d 位，已找到 %d 位。", all, met)
 		}
-		return fmt.Sprintf("飞书里的同事找回 %d 位，共 %d 位。没找到的要重新学。", met, all)
+		return fmt.Sprintf("飞书里的同事找回 %d 位，共 %d 位。没找到的要重新读。", met, all)
 	},
 }
 
@@ -85,7 +85,7 @@ var backupEn = Backup{
 	Partly:    "Part of it could not be put in place. Try once more.",
 	Title:     "Backup", Daily: "A copy every day", None: "None yet. The first is made while on-call runs", Back: "Go back",
 	Newest: func(ago string) string { return "Only on this Mac, the newest " + ago },
-	Goes:   "Goes back to that day: covered chats, trusted people, settings, people, who does what, what was learned, follow-ups.",
+	Goes:   "Goes back to that day: covered chats, trusted people, settings, people, who does what, what was read from chats, follow-ups.",
 	Stays:  "Stays as it is: the daily report, memory, dates and to-dos. They come from the copy only if they are gone or broken. Chat history and sign-ins are not in it.",
 	Whys:   map[string]string{"day": "Daily", "update": "Before an update", "back": "Before going back; choose it to undo that"}, Gaps: "part of it could not be read", Newer: "from a newer version, update Shikigami first",
 	Failed: "The last copy could not be made. The disk may be full. It is tried again later.",
@@ -99,7 +99,7 @@ var backupEn = Backup{
 		if busy {
 			return fmt.Sprintf("Looking for your colleagues in Lark: %d of %d found so far.", met, all)
 		}
-		return fmt.Sprintf("%d of %d colleagues were found again in Lark. The others are learned anew.", met, all)
+		return fmt.Sprintf("%d of %d colleagues were found again in Lark. The others are read anew.", met, all)
 	},
 }
 
@@ -125,7 +125,7 @@ var backupJa = Backup{
 	Partly:    "一部を置き換えられませんでした。もう一度お試しください。",
 	Title:     "バックアップ", Daily: "毎日自動で保存", None: "まだありません。当番が動いている間に最初の 1 つを作ります", Back: "復元",
 	Newest: func(ago string) string { return "この Mac にだけ保存します。最新は" + ago },
-	Goes:   "その日に戻るもの：対応するチャット、信頼する人、設定、人の情報、担当、学んだこと、フォローアップ。",
+	Goes:   "その日に戻るもの：対応するチャット、信頼する人、設定、人の情報、担当、読み取った内容、フォローアップ。",
 	Stays:  "そのままのもの：日報、記憶、予定、ToDo。なくなったか壊れたときだけバックアップから戻します。チャットの履歴と各アプリのログインは含みません。",
 	Whys:   map[string]string{"day": "毎日", "update": "更新の前", "back": "復元の前。選ぶと元に戻せます"}, Gaps: "一部を読み取れませんでした", Newer: "新しい版のものです。先に式神を更新してください",
 	Failed: "前回は保存できませんでした。ディスクの空きがないのかもしれません。後でもう一度試します。",
@@ -139,7 +139,7 @@ var backupJa = Backup{
 		if busy {
 			return fmt.Sprintf("Lark で同僚を探しています。%d 人中 %d 人が見つかりました。", all, met)
 		}
-		return fmt.Sprintf("Lark の同僚は %d 人中 %d 人が見つかりました。ほかの人は学び直します。", all, met)
+		return fmt.Sprintf("Lark の同僚は %d 人中 %d 人が見つかりました。ほかの人は読み直します。", all, met)
 	},
 }
 
@@ -165,7 +165,7 @@ var backupEs = Backup{
 	Partly:    "Una parte no se pudo sustituir. Inténtalo otra vez.",
 	Title:     "Copia de seguridad", Daily: "Una copia cada día", None: "Aún no hay ninguna. La primera se hace con la guardia en marcha", Back: "Restaurar",
 	Newest: func(ago string) string { return "Solo en este Mac, la última " + ago },
-	Goes:   "Vuelve a ese día: chats cubiertos, personas de confianza, ajustes, personas, quién hace qué, lo aprendido y los seguimientos.",
+	Goes:   "Vuelve a ese día: chats cubiertos, personas de confianza, ajustes, personas, quién hace qué, lo leído en los chats y los seguimientos.",
 	Stays:  "No cambia: el informe diario, la memoria, las fechas y las tareas. Solo salen de la copia si faltan o están dañados. No incluye el historial de los chats ni las sesiones iniciadas.",
 	Whys:   map[string]string{"day": "Diaria", "update": "Antes de actualizar", "back": "Antes de restaurar; elígela para deshacerlo"}, Gaps: "una parte no se pudo leer", Newer: "es de una versión más nueva, actualiza antes Shikigami",
 	Failed: "No se pudo hacer la última copia. Quizá el disco esté lleno. Se intentará más tarde.",
@@ -179,6 +179,6 @@ var backupEs = Backup{
 		if busy {
 			return fmt.Sprintf("Buscando a tus colegas en Lark: %d de %d por ahora.", met, all)
 		}
-		return fmt.Sprintf("Colegas encontrados de nuevo en Lark: %d de %d. Lo de los demás se aprende otra vez.", met, all)
+		return fmt.Sprintf("Colegas encontrados de nuevo en Lark: %d de %d. Lo de los demás se lee otra vez.", met, all)
 	},
 }

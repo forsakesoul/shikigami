@@ -99,15 +99,15 @@ var learnZh = Learn{
 	Boss:   func(name, boss string) string { return name + "的上级是" + boss + "吗？" },
 	Twice:  "只读到过两次，会影响找谁拍板，所以问你", Split: "读到过不同的说法，会影响找谁拍板，所以问你", Unclear: "不清楚",
 	InUse:    func(n int) string { return fmt.Sprintf("%d 条推测已经在用", n) },
-	InUseSub: "名片上标着「推测」，看到不对的随时改", See: "看看",
+	InUseSub: "名片上带虚线的就是，看到不对的随时改", See: "看看",
 	One: "只梳理某一个人", OneSub: "打开上面的开关后不用点，聊得多的人会自己读到", Pick: "选人", Shut: "收起",
-	Clear: "清掉梳理出来的", ClearSub: "你自己写的留着", Choose: "清掉…", ClearOf: named("从%s读到的"),
+	Clear: "清掉梳理出来的", ClearSub: "可以只清一个软件，你自己写的会留着。全部忘掉会连你写的一起删", Choose: "清掉…", ClearOf: named("从%s读到的"),
 	Waits:    map[string]string{"busy": "这台 Mac 正忙", "records": "先翻一遍这台 Mac 上的会话记录，可能要半小时", "unread": "现在读不到{App}", "account": "{App}换了账号，换回来才接着读", "today": "今天的读取次数用完了"},
 	Everyone: "看所有人",
 }
 
 var learnEn = Learn{
-	Held:    held("Everything is paused, and learning too", "On-call is paused, and learning too"),
+	Held:    held("Everything is paused, and reading too", "On-call is paused, and reading too"),
 	Nothing: func(ago string) string { return "Looked " + ago + ", hardly anything new" },
 	Lead:    "Shikigami reads your chats to remember who is who, what they do and what you call them, and uses that when it answers for you.", LeadSub: "What it notes stays on this Mac. Reading uses the AI you chose.",
 	States: map[string]string{"read": "Reading", "wait": "Waiting", "done": "Up to date", "off": "Stopped"},
@@ -134,15 +134,15 @@ var learnEn = Learn{
 	Boss:   func(name, boss string) string { return "Does " + name + " report to " + boss + "?" },
 	Twice:  "It was read only twice, and decides who is asked for a yes", Split: "It was read two ways, and decides who is asked for a yes", Unclear: "Not sure",
 	InUse:    many("1 guess is in use", "%d guesses are in use"),
-	InUseSub: "Cards mark them as guesses. Change what is wrong at any time", See: "Show",
+	InUseSub: "They have a dotted underline on the cards. Change what is wrong at any time", See: "Show",
 	One: "Read about one person only", OneSub: "Not needed with a switch above on: those you talk with most are read anyway", Pick: "Pick", Shut: "Close",
-	Clear: "Clear what was found", ClearSub: "What you wrote yourself stays", Choose: "Clear…", ClearOf: named("What was read in %s"),
+	Clear: "Clear what was found", ClearSub: "Clear one app, and what you wrote yourself stays. Forgetting everything deletes that too", Choose: "Clear…", ClearOf: named("What was read in %s"),
 	Waits:    map[string]string{"busy": "This Mac is busy", "records": "First it goes through the sessions on this Mac, which can take half an hour", "unread": "{App} cannot be read now", "account": "{App} has another account now. It goes on with the first one", "today": "Today's questions are used up"},
 	Everyone: "Show everyone",
 }
 
 var learnJa = Learn{
-	Held: held("すべて一時停止中です。学習も止まっています", "当番は一時停止中です。学習も止まっています"),
+	Held: held("すべて一時停止中です。読み取りも止まっています", "当番は一時停止中です。読み取りも止まっています"),
 	Nothing: func(ago string) string {
 		return "前回：" + ago + "。新しい内容はほとんどありません"
 	},
@@ -169,15 +169,15 @@ var learnJa = Learn{
 	Boss:   func(name, boss string) string { return name + "さんの上司は" + boss + "さんですか？" },
 	Twice:  "2 回しか読み取れていません。誰に判断を仰ぐかに関わるので確認します", Split: "違う内容が読み取れました。誰に判断を仰ぐかに関わるので確認します", Unclear: "わからない",
 	InUse:    func(n int) string { return fmt.Sprintf("推測 %d 件を使っています", n) },
-	InUseSub: "カードに推測と表示しています。違っていればいつでも直せます", See: "見る",
+	InUseSub: "カードでは点線が付いています。違っていればいつでも直せます", See: "見る",
 	One: "1 人だけ読む", OneSub: "上のスイッチがオンなら不要です。よく話す人は自動で読みます", Pick: "選ぶ", Shut: "閉じる",
-	Clear: "読み取った内容を消す", ClearSub: "自分で書いた内容は残ります", Choose: "消す…", ClearOf: named("%s から読み取った内容"),
+	Clear: "読み取った内容を消す", ClearSub: "アプリごとに消せば、自分で書いた内容は残ります。すべて忘れると、それも消えます", Choose: "消す…", ClearOf: named("%s から読み取った内容"),
 	Waits:    map[string]string{"busy": "この Mac が混み合っています", "records": "先にこの Mac のセッション記録を調べます。30 分ほどかかることがあります", "unread": "今は {App} を読めません", "account": "{App} が別のアカウントです。元に戻すと続けます", "today": "今日の回数を使い切りました"},
 	Everyone: "全員を表示",
 }
 
 var learnEs = Learn{
-	Held: held("Todo está en pausa, y el aprendizaje también", "La guardia está en pausa, y el aprendizaje también"),
+	Held: held("Todo está en pausa, y la lectura también", "La guardia está en pausa, y la lectura también"),
 	Nothing: func(ago string) string {
 		return "Última lectura " + ago + ", casi nada nuevo"
 	},
@@ -206,9 +206,9 @@ var learnEs = Learn{
 	Boss:   func(name, boss string) string { return "¿" + name + " depende de " + boss + "?" },
 	Twice:  "Solo se leyó dos veces, y decide a quién se pide el visto bueno", Split: "Se leyó de dos formas, y decide a quién se pide el visto bueno", Unclear: "No lo sé",
 	InUse:    many("1 suposición en uso", "%d suposiciones en uso"),
-	InUseSub: "Las tarjetas las marcan como suposiciones. Corrígelas cuando quieras", See: "Ver",
+	InUseSub: "Llevan un subrayado de puntos en las tarjetas. Corrígelas cuando quieras", See: "Ver",
 	One: "Leer sobre una sola persona", OneSub: "No hace falta con un interruptor de arriba activado: se lee a quienes más tratas", Pick: "Elegir", Shut: "Cerrar",
-	Clear: "Borrar lo encontrado", ClearSub: "Lo que escribiste tú se queda", Choose: "Borrar…", ClearOf: named("Lo leído en %s"),
+	Clear: "Borrar lo encontrado", ClearSub: "Si borras solo una app, lo que escribiste tú se queda. Olvidarlo todo lo borra también", Choose: "Borrar…", ClearOf: named("Lo leído en %s"),
 	Waits:    map[string]string{"busy": "Este Mac está ocupado", "records": "Primero revisa las sesiones de este Mac; puede tardar media hora", "unread": "Ahora no se puede leer {App}", "account": "{App} tiene otra cuenta. Sigue cuando vuelva la primera", "today": "Se acabaron las preguntas de hoy"},
 	Everyone: "Ver a todos",
 }

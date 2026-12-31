@@ -34,7 +34,7 @@ func (w *webbing) study(now func() desk.Side) {
 // needed below.
 func (w *webbing) sources() {
 	l := w.T.Learn
-	ui.Column().Style(s.Gap(2), s.Padding(0, 4), s.NoShrink(true)).Children(func() {
+	ui.Column().Style(s.Gap(2), s.Padding(8, 4, 0, 4), s.NoShrink(true)).Children(func() {
 		ui.Text(l.Lead).Style(normal)
 		ui.Text(l.LeadSub).Style(small)
 	})
