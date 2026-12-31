@@ -2,6 +2,7 @@ package view
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -119,6 +120,15 @@ func (m *Model) finder(query *ui.Signal[string], scope func() int, in func(desk.
 		})
 		return out
 	}
+	m.twins = ui.NewMemoFunc(func() map[string]bool {
+		n, out := map[string]int{}, map[string]bool{}
+		for _, c := range slices.Concat(mine(), others()) {
+			if n[alike(c)]++; n[alike(c)] > 1 {
+				out[alike(c)] = true
+			}
+		}
+		return out
+	}, maps.Equal)
 	// Lark answers at once and WeChat after seconds: each shows as it comes.
 	round, stop := 0, func() {}
 	look := func(q string) {

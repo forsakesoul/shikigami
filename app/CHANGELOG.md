@@ -1,5 +1,18 @@
 # Shikigami for Mac
 
+## 0.39.0
+
+- **Birthday, company and how somebody wants to be written to,** as they said it themselves in a chat. Birthdays also stand in Dates. "Write, no voice messages" is shown to sessions before they write to that person, with the day it was said, and you can change or delete it. Every one of them can be filled in by hand.
+- **Import** under Memory brings in what Claude Code, Codex and other AIs remember. You tick what to take, and one press takes it back.
+- **A session that waits for you** can be put aside with Got it. When Rex does not switch to its tab, you are told which window and which tab.
+- **Sessions in herdr** open at their own pane.
+- **A mailbox** can be disconnected under Mail.
+- **What time it is for somebody elsewhere** stands on their card when their city is known. A question that would reach them at night says so; you decide whether to move it.
+- **On-call no longer works in Documents, Desktop or Downloads.** Set up in a project there, it had macOS ask for the folder again after an update. It now stands in your home folder, and its sessions still open in the project.
+- **Two of the same name** on the Chats page are told apart: by department and job, or by what the group is for and who owns it. Lark only for now.
+- **An AI that is too old** is named with its version, and for Codex the lowest that works.
+- Needs shikigami 0.95.0.
+
 ## 0.38.0
 
 - **The graph of people no longer holds up the window.** With hundreds of people it is laid out in the background, also while you drag the window larger, and pictures are read there too. With 700 people opening it held everything up for half a second.

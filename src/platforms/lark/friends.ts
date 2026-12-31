@@ -14,6 +14,7 @@ import { draftState } from "./oncall-policy.ts";
 import { takeContacts } from "./contact.ts";
 import { GIST_FORM, hasImpressions, mergeNotes, MOMENTS_FORM, momentsPart, takeMoments, type Shown } from "./impression.ts";
 import { apart, appOf, circleOf, HOME, metIn, setApart, type ApartWhat, type AppName } from "./people.ts";
+import { takeOwn, wishPrompt } from "./own.ts";
 import { heardPronouns } from "./pronoun.ts";
 import { family, fromRemark, hintsOf, kindOf, near, PARTED, RELATION, relationIn, vaguer, type Relation } from "./relation.ts";
 import { readsAsAi } from "./style.ts";
@@ -136,8 +137,8 @@ export function byRemark(desk: Desk, k: string, name: string, remark: string | u
 }
 
 function apply(desk: Desk, f: Friend, run: Run, reply: string, now: number): void {
-  const got = JSON.parse(reply.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "")) as { about?: unknown; moments?: unknown; gist?: unknown }, seen = new Set<string>();
-  const memories = () => { if (run.said) takeMoments(desk, f, got.moments, got.gist, run.said, { name: f.name }, now); };
+  const got = JSON.parse(reply.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "")) as { about?: unknown; moments?: unknown; gist?: unknown; own?: unknown }, seen = new Set<string>();
+  const memories = () => { if (run.said) { takeMoments(desk, f, got.moments, got.gist, run.said, { name: f.name }, now); takeOwn(desk, f, got.own, run.said, { name: f.name }); } };
   if (run.old) return memories();
   const kin = (Array.isArray(got.about) ? got.about : []).some((x) => x?.what === "relation" && (x.kind === "family" || (typeof x.value === "string" && family(x.value))));
   // Of family nothing else is noted: nobody forgets who they are.
@@ -239,7 +240,8 @@ export function privately(desk: Desk, chat: string, at = "wechat:" + chat): stri
   const tone = notes.find((n) => n.what === "tone"), call = notes.find((n) => n.what === "call"), sure = notes.filter((n) => n.by !== "read" && !["tone", "care", "call", "mention"].includes(n.what)).map((n) => n.what + ": " + n.text);
   return (sure.length === 0 ? "" : "Noted by the owner about this person, only for you to know whom you write to: " + JSON.stringify(sure) + ". Do not recite it. ") +
     (tone === undefined ? "" : (tone.by === "read" ? "How the owner seems to write to them: " : "How the owner writes to them: ") + JSON.stringify(manner(tone.text, "en")) + " ") +
-    (call === undefined || call.text === PLAIN ? "" : (call.by === "read" ? "What the owner seems to call them: " : "What the owner calls them: ") + JSON.stringify(call.text) + ". Use it only where the owner usually would: most replies need no name. ");
+    (call === undefined || call.text === PLAIN ? "" : (call.by === "read" ? "What the owner seems to call them: " : "What the owner calls them: ") + JSON.stringify(call.text) + ". Use it only where the owner usually would: most replies need no name. ") +
+    (circleOf(desk, at) === HOME[appOf(at)] ? wishPrompt(desk.db, [...new Set([at, ...(named === undefined ? [] : [named])])]) : "");
 }
 /** What must not be written to them there. Nothing from another app counts. */
 export function behindPrivately(desk: Desk, chat: string, k = "wechat:" + chat): Behind | undefined {

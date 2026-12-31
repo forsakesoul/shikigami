@@ -324,6 +324,8 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 				return x.Subject, true
 			}
 		}
+	case desk.MailCut:
+		return words.For(d.lang).Ask[desk.Unwatch].Body(""), true
 	case desk.MailRound:
 		// Asked once, about the mailboxes it may read.
 		return mailbox, d.s.Mail.Round.Last.IsZero()
@@ -333,7 +335,7 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 		return d.awayCard(a), true
 	case desk.ToolAdd, desk.ToolRemove, desk.ToolTry:
 		return d.toolDetail(a), true
-	case desk.NotesStart, desk.NotesNew, desk.NotesConnect:
+	case desk.NotesStart, desk.NotesNew, desk.NotesConnect, desk.BringTake, desk.BringUndo:
 		return "", true
 	case desk.DatesOn:
 		return "Lark\n" + mailbox, true
@@ -707,6 +709,8 @@ func (d *Service) apply(a desk.Action) error {
 		return d.keep(a.Text)
 	case desk.DateUndo:
 		return d.takeBack(a.ID)
+	case desk.MailCut:
+		s.Mail.Round.Boxes = slices.DeleteFunc(slices.Clone(s.Mail.Round.Boxes), func(x string) bool { return x == a.ID })
 	case desk.MailStart:
 		s.Mail.Trouble = ""
 	case desk.MailRound:
@@ -993,7 +997,8 @@ func (d *Service) apply(a desk.Action) error {
 	case desk.ToolsList, desk.ToolLook, desk.ToolAdd, desk.ToolUpgrade, desk.ToolRemove, desk.ToolFix, desk.ToolTry, desk.ToolEnd, desk.ToolCalm:
 		return d.tool(a)
 	case desk.NotesOpen:
-	case desk.NotesStart, desk.NotesUpdate, desk.NotesSync, desk.NotesRepos, desk.NotesNew, desk.NotesConnect, desk.NotesStop, desk.NotesCalm:
+	case desk.NotesStart, desk.NotesUpdate, desk.NotesSync, desk.NotesRepos, desk.NotesNew, desk.NotesConnect, desk.NotesStop, desk.NotesCalm,
+		desk.BringLook, desk.BringShut, desk.BringBack, desk.BringFrom, desk.BringFolder, desk.BringWeb, desk.BringPaste, desk.BringRead, desk.BringOpen, desk.BringAll, desk.BringGroup, desk.BringOne, desk.BringPick, desk.BringTake, desk.BringUndo:
 		return d.notes(a)
 	case desk.NoRex:
 		x := *s.Extras

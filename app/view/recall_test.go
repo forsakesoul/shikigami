@@ -5,6 +5,7 @@ import (
 	"os"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -137,6 +138,10 @@ func TestRecallShots(t *testing.T) {
 		b.tt.SetDark(slices.Contains([]string{"es", "ja"}, lang))
 		b.settle()
 		shot(b, "card-"+lang)
+		b.m.openCard = "p1"
+		b.tt = ui.NewTester(b.m.Main, 1080, 1500)
+		b.settle()
+		shot(b, "tall-"+lang)
 		if lang == "zh-Hans" {
 			b.click(b.known("p1").Moments[1].Text)
 			shot(b, "card-open")
@@ -144,6 +149,88 @@ func TestRecallShots(t *testing.T) {
 			b.tt = ui.NewTester(b.m.Main, 1080, 860)
 			b.settle()
 			shot(b, "graph-room")
+			b.m.Go(pageDates)
+			b.settle()
+			shot(b, "birthday")
+			b.m.Go(pagePeople)
 		}
+		b.m.openCard = "p3"
+		b.tt = ui.NewTester(b.m.Main, 1080, 860)
+		b.settle()
+		shot(b, "there-"+lang)
+	}
+}
+
+// What somebody said about themselves: how to write to them says at once where
+// it is from, and all of it can be changed, taken away and written by hand.
+func TestOwn(t *testing.T) {
+	b := tall(t)
+	w := b.m.T.Recall
+	b.click("林知夏")
+	own := b.known("p1").Own
+	month, day := monthDay(own[0].Text)
+	b.has(w.About, w.Day(month, day), w.Whats["habit"], own[1].Text, dotted(b.m.T.Net.Apps["lark"], own[1].At.Local().Format("2006-01-02")))
+	b.click(w.Whats["habit"] + " " + own[1].Text)
+	b.has(w.Them + own[1].Quote[0].Text)
+	b.click(w.Delete + " " + own[1].Text)
+	if n := len(b.known("p1").Own); n != 1 {
+		t.Fatal(n)
+	}
+	b.m.note(desk.Action{Do: desk.NoteSet, ID: "p1", Tag: "habit", Text: "周三下午别找"})
+	b.settle()
+	b.has("周三下午别找")
+	if m, d := monthDay("农历八月初三"); m != 0 || d != 0 {
+		t.Error("a lunar day has no fixed date")
+	}
+	b.m.Go(pageDates)
+	b.settle()
+	b.m.turnTo(func(c *calendar) { c.At, c.Day = b.m.now.Peek().AddDate(0, 0, 1), true })
+	b.settle()
+	b.has(w.Birthday("林知夏"))
+	b.m.note(desk.Action{Do: desk.NoteSet, ID: own[0].ID, Tag: "own"})
+	b.settle()
+	if b.shown(w.Birthday("林知夏")) {
+		t.Error("still in the calendar")
+	}
+}
+
+// The clock of somebody elsewhere, and a question that would reach them at
+// night. Where the clocks agree nothing is said.
+func TestThere(t *testing.T) {
+	was := time.Local
+	defer func() { time.Local = was }()
+	time.Local, _ = time.LoadLocation("Asia/Shanghai")
+	k := desk.Known{Zone: "Europe/London"}
+	winter := time.Date(2026, 12, 23, 9, 30, 0, 0, time.Local)
+	if at, ok := there(k, winter); !ok || at.Format("15:04") != "01:30" {
+		t.Error(at, ok)
+	}
+	if at, ok := there(k, winter.AddDate(0, 7, 0)); !ok || at.Format("15:04") != "02:30" {
+		t.Error(at, ok)
+	}
+	for _, zone := range []string{"", "Asia/Hong_Kong", "Nowhere/Else"} {
+		if _, ok := there(desk.Known{Zone: zone}, winter); ok {
+			t.Error(zone)
+		}
+	}
+	b := tall(t)
+	w := b.m.T.Recall
+	f := desk.Follow{Who: "p3", State: "set", Due: winter}
+	if got := b.m.followNote(f); got != w.Night("02:30") {
+		t.Error(got)
+	}
+	f.Due = winter.Add(6 * time.Hour)
+	if got := b.m.followNote(f); got != "" {
+		t.Error(got)
+	}
+	f.Who, f.Due = "p1", winter
+	if got := b.m.followNote(f); got != "" {
+		t.Error(got)
+	}
+	b.click("Theo Lindqvist")
+	b.has(w.There)
+	b.click("林知夏")
+	if b.shown(w.There) {
+		t.Error("a clock for somebody here")
 	}
 }

@@ -26,6 +26,6 @@ export async function remindNotes(desk: Desk, notes: Pick<Notes, "alone">, now =
   await tell(desk, w.text(n), { id: "notes-alone", tier: "fyi", title: w.title, open: { page: "memory" } }, now);
 }
 export function notesPage(desk: Desk, env: NodeJS.ProcessEnv = process.env): NotesPage {
-  const notes = new Notes(notesDeps(env, forgetNotesDir));
+  const notes = new Notes(notesDeps(env, forgetNotesDir), env);
   return Object.assign(notes, { remind: () => remindNotes(desk, notes) });
 }

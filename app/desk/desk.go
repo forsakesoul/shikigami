@@ -111,6 +111,10 @@ type Chat struct {
 	Until time.Time
 	// Who is the key of the other person, as in Net.
 	Who string
+	// About and Head tell two of one name apart: the department of a person, or
+	// what a group is for, and the key of who owns it. Empty where the apps did
+	// not say, and on a phone.
+	About, Head string
 	// Mark is on or off where the chat has its own setting for Marks.
 	Mark string
 	// Marked: what an AI sends there carries the mark, by whichever setting. It
@@ -476,6 +480,17 @@ type Mailbox struct {
 type Elsewhere struct{ App, TTY string }
 
 func (e *Elsewhere) Error() string { return "open in " + e.App }
+
+// Shut says that Rex did not let itself be switched to a tab, and where the user
+// finds that tab: which one from the left, in the window of this name.
+type Shut struct {
+	Window string
+	Tab    int
+	Name   string
+}
+
+func (e *Shut) Error() string { return "blocked" }
+func (e *Shut) Unwrap() error { return ErrBlocked }
 
 // Moved says that the directory of a session is gone.
 type Moved struct{ Dir string }
@@ -1087,6 +1102,8 @@ const (
 	MoveAgain  Verb = "bg-again"
 	// Tick finishes what is on the board.
 	Tick Verb = "bd-done"
+	// SeenWait takes a session that waits off the list, until it stops anew.
+	SeenWait Verb = "aw-seen"
 	// MarkDone says that something in a daily report is over, MarkOpen that it
 	// is not, whatever was found.
 	MarkDone Verb = "dd-done"
@@ -1254,4 +1271,6 @@ type Blank struct {
 }
 
 // Link is a page for the user to open. Copy goes to the clipboard first.
-type Link struct{ URL, Label, Copy string }
+//
+// With Next the service opens it: the button sends that step instead.
+type Link struct{ URL, Label, Copy, Next string }

@@ -11,7 +11,8 @@ import { Kept, NotSent, Several } from "./oncall-api.ts";
 import { appropriateLanguage, draftState, readable, type Follow, type Target } from "./oncall-policy.ts";
 import { ask, type Ask } from "./oncall-ask.ts";
 import { tell, type Say } from "./notify.ts";
-import { appOf, keyOf } from "./people.ts";
+import { appOf, circleOf, keyOf } from "./people.ts";
+import { nightText } from "./there.ts";
 import { daytime, nextTime, Unclear, when, type Doubt, type Repeat } from "./followup-time.ts";
 import { commitmentHits } from "./commitment.ts";
 import { graveHits, requestHits } from "./request.ts";
@@ -32,6 +33,7 @@ import { voiceIn } from "../../chat-voice.ts";
 import { voiceOf } from "../../voice.ts";
 import { draftStyle, draftVoice } from "../../reply-style.ts";
 import { troubleOf } from "../../confined.ts";
+import { troubleSaid } from "../../ai-old.ts";
 import { troubleText, type RunTrouble } from "../../run-trouble.ts";
 import { selfTyped } from "../../idle.ts";
 import { reaches } from "../../sessions/put-state.ts";
@@ -347,6 +349,11 @@ function putOffText(desk: Desk, f: Followup, l: Locale, was: Followup = f): stri
 }
 const notedText = (desk: Desk, f: Followup, l: Locale) => words[l].noted(f.name + (desk.app === "lark" ? "" : " · " + desk.called(l)) + (f.knew ? " · " + goneWord[l] : ""), timeText(f, l), f.wish, numbered(desk, f)) + (f.chase ? "\n" + words[l].chased : "") + (desk.untried() ? "\n" + words[l].untried : "");
 
+/** That it is night where they are at that time. Only a remark: the time stays as the user gave it. */
+function nightNote(desk: Desk, f: Followup, l: Locale, now: number, main: Desk = desk): string {
+  return f.scope !== "person" ? "" : nightText(main.db, keyOf(desk.app, f.peer ?? f.chat), f.due, l, now);
+}
+
 // ---- noted in Lark, or by a session ----
 
 /** Who is meant at the start of "小林好了没" or "Owen if it is done"? Tried against the contacts, never guessed. */
@@ -400,13 +407,14 @@ export async function byMessage(main: Desk, follow: Follow, l: Locale, now = Dat
     if (hits.length !== 1) return w.gone + (hits.length ? "\n" + hits.map((x) => line(x.d, x.f)).join("\n") : "");
     const { d, f } = hits[0]!;
     if (follow.op === "cancel") { cancel(d, f.id, now); return w.cancelled(f.name); }
-    try { const next = move(d, f.id, follow.when, now); return w.moved(f.name, timeText(next, l)); } catch (e) { if (e instanceof Unclear) return w.doubt[e.why]; throw e; }
+    try { const next = move(d, f.id, follow.when, now), dark = nightNote(d, next, l, now, main); return w.moved(f.name, timeText(next, l)) + (dark && "\n" + dark); } catch (e) { if (e instanceof Unclear) return w.doubt[e.why]; throw e; }
   }
   try {
     when(follow.when, now); // the time first: it needs no lookup
     const { desk, target, wish } = await where(main, desks, follow, now);
     const f = note(desk, { target, time: follow.when, wish, owner }, now);
-    return notedText(desk, f, l) + (f.before === undefined ? "" : "\n" + putOffText(desk, f, l));
+    const dark = nightNote(desk, f, l, now, main);
+    return notedText(desk, f, l) + (dark && "\n" + dark) + (f.before === undefined ? "" : "\n" + putOffText(desk, f, l));
   } catch (e) {
     if (e instanceof Unclear) return w.doubt[e.why] + "\n" + w.form;
     if (e instanceof Refused) return w.no[e.why] + "\n" + w.form;
@@ -443,7 +451,7 @@ export async function followup(desk: Desk, args: string[], running: () => boolea
   const setup = "Follow-ups are sent by the on-call service on this computer";
   if (!desk.plan()) throw Error(setup + ", which is not set up" + (desk.app === "lark" ? "" : " for " + APPS[desk.app].en) + ". Nothing was noted. Tell the user; once they agree, run: shikigami oncall " + (desk.app === "lark" ? "install" : "prepare"));
   if (op === "list" && rest.length === 0) return console.log(JSON.stringify(followList(desk, now)));
-  const l = lang(desk), said = (f: Followup) => console.log("Follow-up " + f.id + ": " + f.name + " (" + f.chat + "), " + timeText(f, l) + ": " + f.wish + (f.chase ? " [" + words[l].chased + "]" : "") + (f.knew ? " [" + goneWord[l] + ": tell the user]" : ""));
+  const l = lang(desk), main = (desk as Desk & { main?: Desk }).main ?? desk, said = (f: Followup) => console.log("Follow-up " + f.id + ": " + f.name + " (" + f.chat + "), " + timeText(f, l) + ": " + f.wish + (f.chase ? " [" + words[l].chased + "]" : "") + (f.knew ? " [" + goneWord[l] + ": tell the user]" : "") + ((dark) => (dark && " [" + dark + " Tell the user; the time stays unless they want another]"))(f.scope === "person" && circleOf(main, keyOf(desk.app, f.peer ?? f.chat)) === "work" ? nightNote(desk, f, l, now, main) : ""));
   if (op === "cancel" && rest.length === 1) { cancel(desk, rest[0]!, now); return console.log("Cancelled"); }
   if (op === "move" && rest.length === 2) return said(move(desk, rest[0]!, rest[1]!, now));
   if (op === "chase" && (rest.length === 1 || (rest.length === 2 && rest[1] === "off"))) return said(chase(desk, rest[0]!, rest[1] === undefined));
@@ -523,7 +531,7 @@ function settle(main: Desk, desk: Desk, f: Followup, result: Result, at: number,
 }
 /** A click opens the chat it is about. */
 const about = (desk: Desk, f: Followup, tier: "fault" | "fyi"): Say => ({ tier, title: f.name, group: "follow:" + f.id, open: { chat: f.chat, app: desk.app }, ...(f.scope === "person" && f.peer ? { who: keyOf(desk.app, f.peer) } : {}) });
-const reason = (main: Desk, result: Result, why: string) => words[lang(main)].result[result] + (why ? " · " + why : "");
+const reason = (main: Desk, result: Result, why: string) => (result === "old" ? troubleSaid(lang(main), result) : words[lang(main)].result[result]) + (why ? " · " + why : "");
 async function fail(main: Desk, desk: Desk, f: Followup, result: Result, at: number, why = ""): Promise<void> {
   settle(main, desk, f, result, at, why, result === "account" || result === "left");
   await tell(main, words[lang(main)].fail(f.name) + reason(main, result, why) + "\n" + f.wish, about(desk, f, "fault"), at);

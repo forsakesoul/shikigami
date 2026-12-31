@@ -21,6 +21,7 @@ import { clean, key as plain } from "./lark/duty.ts";
 import { friends, personal } from "./lark/friends.ts";
 import { changed, outside, whoLines } from "./lark/know.ts";
 import type { Desk } from "./lark/oncall.ts";
+import { wishLines } from "./lark/own.ts";
 import { apart, appNamed, appOf, circleOf, hiddenApp, keyOf, personOf, persons, type AppName, type Met } from "./lark/people.ts";
 import { book, pronounLine } from "./lark/pronoun.ts";
 
@@ -42,7 +43,7 @@ export function aboutThem(env: NodeJS.ProcessEnv, k: string, typed: boolean, tol
     if (side === undefined || (side === "life" && !typed)) return NONE;
     // How the user wants it in this one chat comes before the tone towards the person, and that before how they usually write.
     const to = { person: k, ...((c) => (c === undefined ? {} : { chat: c }))(chatOf(env, desk, k)) }, voice = voiceIn(to, env), way = "way:own " + k + ":" + Bun.hash(voice).toString(36);
-    const own = voice === "" || told.includes(way) ? NONE : { lines: [habits(env, to, lang === "zh")], tells: [way] }, close = side === "work" || personal(desk, k), pron = close ? pronounLine(env, app, "", [k], told, lang) : NONE, called = { lines: [...pron.lines, ...own.lines], tells: [...pron.tells, ...own.tells] };
+    const own = voice === "" || told.includes(way) ? NONE : { lines: [habits(env, to, lang === "zh")], tells: [way] }, close = side === "work" || personal(desk, k), pron = close ? pronounLine(env, app, "", [k], told, lang) : NONE, wish = app === "lark" && side === "work" ? NONE : wishLines(db, k, told, lang), called = { lines: [...pron.lines, ...wish.lines, ...own.lines], tells: [...pron.tells, ...wish.tells, ...own.tells] };
     if (app === "lark" && side === "work") { const who = whoLines(env, [k], told, lang, now, voice !== ""); return { lines: [...who.lines, ...called.lines], tells: [...who.tells, ...called.tells] }; }
     const also = friends(desk).find((f) => f.key === k)?.chat, notes = apart(db).filter((n) => n.key === k || (also !== undefined && n.key === keyOf(app, also)));
     const known = (what: string): Known | undefined => { const n = notes.find((x) => x.what === what); return n && { text: n.text, by: n.by === "read" ? "read" : "said", sure: n.by !== "read", firm: n.by !== "read" }; };

@@ -336,9 +336,9 @@ test.skipIf(process.platform === "win32")("a task gets a new session in the term
   expect(readFileSync(script, "utf8")).toContain("cd " + app + " && ");
   expect(readFileSync(script, "utf8")).toContain("'先看 README'");
   expect(asked()).toBe("");
-  for (const [more, ai] of [[{}, "codex"], [{ has: (p: string) => p === "rex" }, undefined], [{ mac: false }, "claude"]] as const) {
+  for (const [more, ai, via] of [[{}, "codex", " --via ghostty"], [{ has: (p: string) => p === "rex" }, undefined, ""], [{ mac: false }, "claude", ""]] as const) {
     expect(await open(more, ai)).toEqual({ address: "x-1" });
-    expect(asked()).toBe("spawn " + app + (ai ? " --host " + ai : "") + " --no-report --json --title 修登录 -- 先看 README");
+    expect(asked()).toBe("spawn " + app + (ai ? " --host " + ai : "") + via + " --no-report --json --title 修登录 -- 先看 README");
   }
   // Rex gives no answer. Its server decides: it is there, it is not, or that cannot be told.
   const silent = (servers: string | null) => open({ has: (p) => p === "rex", run: async (...c) => { await run(...c); return c[0] === "rex" ? null : ""; }, look: (...c) => (c.includes("-xww") ? servers : deps.look(...c)) });

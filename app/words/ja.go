@@ -67,6 +67,7 @@ var ja = Text{
 	Front:     frontJa,
 	Memory:    memoryJa,
 	Notes:     notesJa,
+	Bring:     bringJa,
 	Net:       netJa,
 	Tune:      tuneJa,
 	Assist:    assistJa,
@@ -169,7 +170,7 @@ var ja = Text{
 		return "あなたが発言したため " + clock(t) + " に自動返信を再開"
 	},
 	Reasons: map[desk.Reason]string{
-		desk.ReasonQuota: "{AI} の利用枠を使い切ったため、作成していません", desk.ReasonModel: "{AI} の今のモデルが使えないため、作成していません", desk.ReasonKey: "{AI} のキーがないため、作成していません。足りないものは設定で確認できます", desk.ReasonNet: "{AI} がサーバーに接続できないため、作成していません。ネットワークとプロキシを確認してください", desk.ReasonSignIn: "{AI} にログインしていないため、作成していません", desk.ReasonStart: "{AI} を起動できないため、作成していません", desk.ReasonOld: "{AI} が古く、制限付きで実行できません。先に更新してください",
+		desk.ReasonQuota: "{AI} の利用枠を使い切ったため、作成していません", desk.ReasonModel: "{AI} の今のモデルが使えないため、作成していません", desk.ReasonKey: "{AI} のキーがないため、作成していません。足りないものは設定で確認できます", desk.ReasonNet: "{AI} がサーバーに接続できないため、作成していません。ネットワークとプロキシを確認してください", desk.ReasonSignIn: "{AI} にログインしていないため、作成していません", desk.ReasonStart: "{AI} を起動できないため、作成していません", desk.ReasonOld: "{AI} が古く{OLD}、制限付きで実行できません。先に更新してください",
 		desk.ReasonUnread: "画像かファイルです。ご確認ください", desk.ReasonChecks: "下書きが確認を通らず、未送信",
 		desk.ReasonUnsure: "返信が届いたか不明", desk.ReasonOffline: "セッションが閉じています",
 		desk.ReasonGap: "新着が多く、すべて読めていません", desk.ReasonRun: "下書きを作成できませんでした", desk.ReasonSender: "送信者を確認できません",
@@ -287,6 +288,7 @@ var ja = Text{
 			return "これから、Lark のすべての個人チャットとグループの新着に、本人のアカウントで自動返信します。"
 		}, Yes: "対応する"},
 		desk.GoLive:        {Title: fixed("実際に返信しますか？"), Body: body("これから、新着メッセージに本人のアカウントで自動返信します。"), Yes: "本番で返信"},
+		desk.MailCut:       {Title: named("%s を切断しますか？"), Body: body("mail-use から外すだけです。"), Yes: "切断", Danger: true},
 		desk.Unwatch:       {Title: named("「%s」のためにこのメールを待つのをやめますか？"), Body: body("返信が届いてもセッションは再開しません。もう一度待つには、セッションに頼み直してください。メール自体は変わりません。"), Yes: "やめる"},
 		desk.Leave:         {Title: named("「%s」の担当を終了しますか？"), Body: body("グループには残り、セッションも閉じません。"), Yes: "担当を終了", Danger: true},
 		desk.Trust:         {Title: named("「%s」を信頼しますか？"), Body: body("頼まれたことを、AI が確認なしで引き受けて実行できます。" + stillAsksJa), Yes: "信頼する"},
@@ -309,6 +311,8 @@ var ja = Text{
 		desk.NotesConnect:  {Title: named("メモを「%s」に入れますか？"), Body: body(""), Yes: "つなげる"},
 		desk.NotesNew:      {Title: fixed("GitHub で非公開リポジトリを作りますか？"), Body: body(""), Yes: "GitHub を開く"},
 		desk.NotesRepos:    {Title: fixed("gh を入れて GitHub にログインしますか？"), Body: body(""), Yes: "入れてログイン"},
+		desk.BringTake:     {Title: named("%s 件をメモに保存しますか？"), Body: body(""), Yes: "保存"},
+		desk.BringUndo:     {Title: named("取り込んだ %s 件を取り消しますか？"), Body: body(""), Yes: "取り消す"},
 		desk.ToolAdd:       {Title: named("「%s」を入れますか？"), Body: body("下に書いた場所から入手します。入れたあと、使えるかどうかを確かめます。"), Yes: "入れる"},
 		desk.ToolRemove:    {Title: named("「%s」を削除しますか？"), Body: body("ご自分のデータはそのまま残ります。場所は下のとおりです。"), Yes: "削除", Danger: true},
 		desk.ToolTry:       {Title: named("「%s」を AI に試してもらいますか？"), Body: body("新しいセッションが実際に行います。ご自分の AI の利用枠を使います"), Yes: "始める"},
@@ -325,6 +329,7 @@ var ja = Text{
 		desk.HandSend: fixed("引き継ぎメモを送りました"), desk.HandMake: fixed("作り直しています"),
 		desk.SetAway: fixed("休暇を設定しました"), desk.EndAbsence: fixed("復帰を記録しました"), desk.EndAway: fixed("休暇を終えました"), desk.Unsettle: fixed("却下に変えました。セッションに伝えます"), desk.SeenAway: fixed("片付けました"),
 		desk.Appoint: fixed("設定しました"), desk.Unappoint: fixed("解除しました"),
+		desk.MailCut: fixed("メールを切断しました"),
 		desk.Unwatch: fixed("このメールを待つのをやめました"), desk.ToolFix: fixed("開いたウインドウを見てください。順番に案内します"), desk.MailStart: fixed("新着メールの確認を始めました"),
 		desk.BrowserConnect: fixed("開いた Chrome のウインドウを確認し、接続できたら更新してください"), desk.AccountOff: named("「%s」の対応をやめました"), desk.AccountRemove: named("「%s」を削除しました"),
 		desk.Reopen: named("「%s」のセッションを開き直しました"), desk.LearnAll: fixed("読み始めました"), desk.StopAll: fixed("停止しました"), desk.LearnAgain: fixed("数え直しています"), desk.LearnMore: fixed("今日も続けて読みます"), desk.ForgetAll: fixed("忘れました"), desk.Forget: fixed("すべて忘れました"), desk.OpenCopy: fixed("復元しました。すべて一時停止中です"), desk.SaveCopy: fixed("バックアップを保存しました"), desk.GoBack: fixed("復元しました。すべて一時停止中です"), desk.SameThing: fixed(memoryJa.SameDone), desk.OtherThing: fixed(memoryJa.OtherDone), desk.SplitThing: fixed(memoryJa.SplitDone), desk.ForgetThing: fixed("忘れました"), desk.NameThing: fixed("名前を変えました"), desk.Untie: fixed("つながりを外しました"),

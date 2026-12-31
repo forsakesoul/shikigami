@@ -34,7 +34,8 @@ import { askThem, begin, goesTo, speaks } from "./oncall-deputy.ts";
 import { askSide, sideGoes } from "../side-deputy.ts";
 import { choiceFrom, lacks, whole } from "../../choices.ts";
 import { keepPlace } from "../../place.ts";
-import { projectOf } from "../../sessions/history.ts";
+import { SET_UP_IN, standsIn } from "./service-place.ts";
+import { asksFirst, projectOf } from "../../sessions/history.ts";
 import { covers, end, FREE, given, HOURS, isFree, note as noteStep, steps } from "./oncall-mandate.ts";
 import { phone } from "./oncall-phone.ts";
 import { byMessage, followup } from "./followup.ts";
@@ -166,7 +167,8 @@ const IN_AN_APP = new Set(["note", "voice", "say", "trusted", "trial", "followup
 export async function oncall(args: string[], party?: PartyActions, session?: (explicit?: string) => string) {
   process.umask(0o077);
   const t = setup[detectLang()];
-  if (["app", "serve", "supervise"].includes(args[0]!)) keepPlace();
+  let from = "";
+  if (["app", "serve", "supervise"].includes(args[0]!)) { try { from = process.cwd(); } catch { /* it is gone */ } keepPlace(); }
   if (args[0] === "bar") {
     // Exit 1 hides it: on-call is not set up here.
     const shown = existsSync(servicePlist()) ? bar(withApps(new Desk(undefined, undefined, party)), linksWork(), args[1] === "chats") : null;
@@ -178,6 +180,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   if (args[0] === "app") return app((at) => withApps(new Desk(undefined, undefined, party), undefined, true, at, skip), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), (desk, told) => standings(desk, asks(skip), told), (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage(), helping, frontPage(), todosPage(), (desk) => memoryPage(() => desk), (desk) => backupPage(() => desk), skip, (desk) => notesPage(desk));
   if (args[0] === "recall") { process.exitCode = recallCommand(args.slice(1), detectLang(), () => withApps(new Desk(undefined, undefined, party))); return; }
   const desk = withApps(new Desk(undefined, undefined, party));
+  if (from !== "" && asksFirst(from)) desk.set(SET_UP_IN, from);
   const moved = args[0] === "serve" ? await rexInstead(desk) : null;
   const [said, ...rest] = moved === null ? args : ["supervise", moved];
   // Somebody who has no Lark at all means the service. One whose sign-in to Lark ran out has a plan and hears of it.
@@ -359,7 +362,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       ...(rex ? ["supervise", rex] : ["serve"]),
     ];
     // Not a worktree, which goes when its branch is merged.
-    const content = loginItem(argv, { cwd: op === "prepare" ? preparedIn(process.cwd()) : projectOf(process.cwd()).dir, path: process.env.PATH || "/usr/bin:/bin", dir: home() });
+    const content = loginItem(argv, { cwd: standsIn(desk, op === "prepare" ? preparedIn(process.cwd()) : projectOf(process.cwd()).dir), path: process.env.PATH || "/usr/bin:/bin", dir: home() });
     mkdirSync(dir, { recursive: true });
     writeFileSync(plist, content, { mode: 0o600 });
     try {

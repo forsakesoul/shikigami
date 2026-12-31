@@ -201,11 +201,11 @@ export async function candidates(
   scope: Page["scope"],
   token?: string,
   every = false,
-): Promise<{ items: Target[]; token?: string }> {
+): Promise<{ items: Hit[]; token?: string; beside?: Hit[] }> {
   const p = desk.plan();
   const skip = new Set(every ? [] : desk.status().coverage.separate.map((x) => x.chat));
   const drill = desk.get<{ group: string; direct: string }>("drill");
-  const items: Target[] = [];
+  const items: Hit[] = [], beside: Hit[] = []; // beside: those that sessions have
   {
     const data = await desk.api.get(
       "im",
@@ -226,7 +226,6 @@ export async function candidates(
         !/^oc_\w+$/.test(chat) ||
         !x.name ||
         x.chat_status !== "normal" ||
-        skip.has(chat) ||
         chat === desk.get("self")
       )
         continue;
@@ -241,13 +240,21 @@ export async function candidates(
         continue;
       if (drill && chat !== (scope === "person" ? drill.direct : drill.group))
         continue;
-      items.push({ name: x.name, chat, scope, peer, since: 0 });
+      (skip.has(chat) ? beside : items).push({ name: x.name, chat, scope, peer, since: 0, ...(scope === "group" ? aboutGroup(x) : {}) });
     }
   }
-  return { items, token };
+  return { items, token, ...(beside.length > 0 ? { beside } : {}) };
 }
 /** A chat that was looked for: `match` is the other name it was found by, such as the English name of a colleague. */
-export type Hit = Target & { match?: string };
+export type Hit = Target & { match?: string } & About;
+/** `about`: the department of a person, or what a group is for. `head`: who owns the group. */
+export type About = { about?: string; head?: string };
+/** What is kept of a chat once it is chosen. */
+export const plain = ({ about: _a, head: _h, ...t }: Hit): Target => t;
+const aboutGroup = (x: { description?: unknown; owner_id?: unknown }): About => {
+  const about = typeof x.description === "string" ? safe(x.description).replace(/\s+/g, " ").trim().slice(0, 60) : "";
+  return { ...(about ? { about } : {}), ...(typeof x.owner_id === "string" && /^ou_\w+$/.test(x.owner_id) ? { head: x.owner_id } : {}) };
+};
 /** Somebody an app finds by a name. `chat`: the direct chat there is with them, "" where there is none; left out where the app
  * does not say. `team`: their department, to tell two of one name apart. */
 export type Folk = { peer: string; name: string; chat?: string; team?: string; match?: string };
@@ -269,13 +276,13 @@ export async function searched(desk: Desk, scope: Target["scope"], query: string
   const p = desk.plan(), drill = desk.get<{ group: string; direct: string }>("drill"), out: Hit[] = [], q = query.trim().toLowerCase();
   if (scope === "person") {
     // Without a chat there is nothing to cover yet.
-    for (const f of await directory(desk, query)) if (f.chat) out.push({ name: f.name, chat: f.chat, scope, peer: f.peer, since: 0, ...(f.match ? { match: f.match } : {}) });
+    for (const f of await directory(desk, query)) if (f.chat) out.push({ name: f.name, chat: f.chat, scope, peer: f.peer, since: 0, ...(f.match ? { match: f.match } : {}), ...(f.team ? { about: f.team } : {}) });
   } else {
     const r = await desk.api.get("im", "+chat-search", "--query", query);
     if (!Array.isArray(r?.chats)) throw Error("Invalid search page");
     // Lark also returns groups with a member of that name: too many to be of use.
-    for (const x of r.chats as { chat_id?: string; name?: string; chat_status?: string }[])
-      if (/^oc_\w+$/.test(x.chat_id ?? "") && x.name?.toLowerCase().includes(q) && (x.chat_status ?? "normal") === "normal") out.push({ name: x.name, chat: x.chat_id!, scope, peer: undefined, since: 0 } as Hit);
+    for (const x of r.chats as { chat_id?: string; name?: string; chat_status?: string; description?: string; owner_id?: string }[])
+      if (/^oc_\w+$/.test(x.chat_id ?? "") && x.name?.toLowerCase().includes(q) && (x.chat_status ?? "normal") === "normal") out.push({ name: x.name, chat: x.chat_id!, scope, peer: undefined, since: 0, ...aboutGroup(x) } as Hit);
   }
   return out.filter((t) => t.chat !== desk.get("self") && (!drill || t.chat === (scope === "person" ? drill.direct : drill.group)));
 }
@@ -287,7 +294,7 @@ async function picker(desk: Desk, lang: Locale, page: Page) {
   const status = desk.status();
   let items = page.remaining || [],
     token = page.token;
-  if (!items.length) ({ items, token } = await candidates(desk, scope, token));
+  if (!items.length) { const got = await candidates(desk, scope, token); [items, token] = [got.items.map(plain), got.token]; }
   // Who left the company comes last, and says so.
   const gone = leftIn(desk.db), last = (t: Target) => Number(gone.has(t.peer ?? ""));
   items = [...items].sort((a, b) => last(a) - last(b));

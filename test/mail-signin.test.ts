@@ -2,14 +2,16 @@
 import { expect, test } from "bun:test";
 import { MailSignIn, type MailSignInDeps } from "../src/platforms/mail/signin.ts";
 import { mailWords } from "../src/platforms/mail/signin-words.ts";
+import { pathOf, walk } from "../src/platforms/mail/walk.ts";
 import type { Json } from "../src/platforms/mail/chat.ts";
+import type { CliRun } from "../src/platforms/types.ts";
 
 const w = mailWords.en, SECRET = "abcdefghijklmnop";
 const qq = { success: true, provider: "qq", label: "QQ", kind: "code", like: "[a-z]{16}", url: "https://wx.mail.qq.com", exists: false };
 function made(answers: Record<string, Json | null>, more: Partial<MailSignInDeps> = {}) {
   const calls: { args: string[]; input?: string }[] = [];
   let connected = 0;
-  const s = new MailSignIn({ mail: async (args, input) => { calls.push({ args, input }); return answers[args.slice(0, 2).join(" ")] ?? null; }, bring: async () => true, profile: async () => [], vault: () => false, ...more }, () => { connected++; });
+  const s = new MailSignIn({ mail: async (args, input) => { calls.push({ args, input }); return answers[args.slice(0, 2).join(" ")] ?? null; }, bring: async () => true, profile: async () => [], note: async () => false, walk: () => null, open: () => {}, vault: () => false, ...more }, () => { connected++; });
   /** Sends a step and waits for what comes of it, as the window does. */
   const send = async (field: string, key = "") => { let r = await s.step(key, field, "en"); while (r.next === "wait") { await Bun.sleep(1); r = await s.step("", "wait", "en"); } return r; };
   return { s, send, calls, connected: () => connected };
@@ -83,4 +85,52 @@ test("Bitwarden only by choice, and what comes after the window closed is let go
   await x.s.step("", "stop", "en");
   await Bun.sleep(5);
   expect((await x.s.step("", "wait", "en")).next).toBe("address");
+});
+
+test("memory-use gets the address and how it was connected, never the code", async () => {
+  const notes: unknown[] = [], x = made({ "account plan": qq, "account add": { success: true, stored: "keychain", latest: null } }, { note: async (address, what) => { notes.push([address, what]); return true; } });
+  await x.send("address", "me@qq.com");
+  expect(notes).toEqual([]);
+  expect((await x.send("code", SECRET)).text).toContain(w.noted);
+  expect(notes).toEqual([["me@qq.com", { title: "Mailbox me@qq.com", body: expect.stringContaining("QQ Mail") }]]);
+  expect(JSON.stringify(notes)).not.toContain(SECRET);
+});
+
+test("the page opens in Chrome where chrome-use is there, and in the usual browser where it cannot", async () => {
+  const opened: string[] = [], walked: { url: string; path: string[][]; stop: AbortSignal }[] = [];
+  let can = true;
+  const x = made({ "account plan": qq }, { open: (url) => opened.push(url), walk: () => async (url, path, stop) => { walked.push({ url, path, stop }); return can; } });
+  const code = await x.send("address", "me@qq.com");
+  expect([code.link!.next, opened, walked]).toEqual(["page", [], []]);
+  expect(await x.send("page")).toEqual(code);
+  await Bun.sleep(1);
+  expect([walked[0]!.url, walked[0]!.path, opened]).toEqual([qq.url, pathOf("qq"), []]);
+  can = false;
+  await x.send("page");
+  await Bun.sleep(1);
+  expect([walked[0]!.stop.aborted, opened]).toEqual([true, [qq.url]]);
+  await x.send("stop");
+  expect(walked[1]!.stop.aborted).toBe(true);
+  expect((await made({ "account plan": { ...qq, provider: "gmail" } }, { walk: () => async () => true }).send("address", "me@gmail.com")).link).not.toHaveProperty("next");
+});
+
+test("in Chrome it waits for each name, clicks it, reads nothing after the last and leaves the page open", async () => {
+  const said: string[][] = [];
+  let users: object[] = [{ dir: "Default", connected: true, root: "/x/Google/Chrome" }, { dir: "Profile 1", connected: false, root: "/x/Google/Chrome" }], signedIn = false;
+  const chrome: CliRun = async (args) => {
+    const a = args.filter((x) => !["--session", "shikigami-mail", "--json"].includes(x));
+    said.push(a);
+    const ok = a[0] === "wait" ? signedIn : true;
+    return { code: ok ? 0 : 1, stdout: JSON.stringify({ success: ok, data: { browsers: users } }), stderr: "" };
+  };
+  const wait = async () => { signedIn = true; };
+  expect(await walk(chrome, "https://mail.example/", [["Settings"], ["IMAP"]], new AbortController().signal, wait)).toBe(true);
+  for (let i = 0; i < 100 && said.at(-1)![0] !== "done"; i++) await Bun.sleep(1);
+  expect(said.map((a) => a[0])).toEqual(["browsers", "--browser", "bringToFront", "wait", "wait", "find", "wait", "find", "done"]);
+  expect(said.filter((a) => a[0] === "find").map((a) => a[2])).toEqual(["Settings", "IMAP"]);
+  expect(said.at(-1)).toEqual(["done", "--keep"]);
+  // Two that are open: which one is meant is not guessed.
+  users = users.map((u) => ({ ...u, connected: true })); said.length = 0;
+  expect(await walk(chrome, "https://mail.example/", [], new AbortController().signal, wait)).toBe(false);
+  expect(said.length).toBe(1);
 });

@@ -1,6 +1,7 @@
 package view
 
 import (
+	"context"
 	"testing"
 
 	"github.com/leeguooooo/shikigami/app/desk"
@@ -40,4 +41,44 @@ func TestAwaits(t *testing.T) {
 		t.Errorf("%d count", n)
 	}
 	b.click(b.m.T.GoTo + " 导出接口分页")
+}
+
+// taker writes down what it is told to do.
+type taker struct {
+	desk.Service
+	did []desk.Action
+}
+
+func (x *taker) Do(_ context.Context, a desk.Action) (*desk.Question, error) {
+	x.did = append(x.did, a)
+	return nil, nil
+}
+
+// One with nothing to answer is taken off the list; one that the AI's own
+// check stopped is not.
+func TestSeenWait(t *testing.T) {
+	b := open(t, demo.Normal, pageHome)
+	x := &taker{Service: b.m.svc}
+	b.m.svc = x
+	seen := b.m.T.Board.Seen
+	if b.tt.HasText(seen) {
+		t.Error("a stopped session can be put aside")
+	}
+	b.alter(func(x *desk.Snapshot) {
+		x.Awaits = []desk.Halted{{ID: "s9", Name: "分页", Text: "有空时做一下"}}
+	})
+	b.click(seen + " 分页")
+	if len(x.did) != 1 || x.did[0].Do != desk.SeenWait || x.did[0].ID != "s9" {
+		t.Errorf("%+v", x.did)
+	}
+}
+
+// What Rex did not switch to is found by its window and its place there.
+func TestShut(t *testing.T) {
+	b := open(t, demo.Normal, pageHome)
+	b.m.fail(&desk.Shut{Window: "工作", Tab: 5, Name: "分页"})
+	b.has("在 Rex 的窗口「工作」里，第 5 个标签「分页」", b.m.T.Blocked)
+	if got := b.m.T.Board.Where("", 2, ""); got != "在 Rex 里，第 2 个标签" {
+		t.Error(got)
+	}
 }

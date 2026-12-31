@@ -103,7 +103,13 @@ test("a session in Rex is shown with Rex in front, and Rex stays where it is whe
     expect(ran.at(-1)).toEqual(front);
   }
   fail = "session.select"; ran = [];
-  expect(await act("session", { id: "a1" })).toMatchObject({ error: "blocked" });
+  // Where it is, for the user to go there: the label of its tab without the sign of its state.
+  const listed = { label: "work", windows: [{ label: "zsh", layers: [{ blocks: [{ block_id: "block:0" }] }] }, { label: "发布", layers: [{ blocks: [{ block_id: "block:9" }, { block_id: "block:1" }] }] }] };
+  s = new AppSession(desk, { ...deps, run: async (...c) => (c.join(" ") === "rex window list -s block:1 --json" ? JSON.stringify(listed) : run(...c)), tabs: () => ({ "claude-a": { block: "block:1" } }) as unknown as ReturnType<Deps["tabs"]> });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  expect(await act("session", { id: "a1" })).toMatchObject({ error: "blocked", at: { window: "work", tab: 2, name: "发布" } });
+  listed.windows = [];
+  expect(await act("session", { id: "a1" })).not.toHaveProperty("at");
   expect(ran).not.toContainEqual(front);
   fail = "inspect"; ran = []; // the tab was closed
   expect(await act("session", { id: "a1" })).toMatchObject({ error: "gone" });
@@ -207,6 +213,25 @@ test("anybody in Lark is found, also by a name that does not show here", async (
   expect((await act("cover", { id: "oc_old" })).ask).toBeDefined();
   // Without Lark the recent ones are still looked through.
   expect(await find("x")).toEqual([]);
+});
+
+test("two of one name are told apart by what Lark says of them anyway; a phone gets none of it", async () => {
+  desk.api.get = async (...args: string[]) => (args[1] === "+search-user" ? { users: [
+    { open_id: "ou_a", localized_name: "陈安", p2p_chat_id: "oc_a", department: "账务组" }, { open_id: "ou_b", localized_name: "陈安", p2p_chat_id: "oc_b", department: "设计组" },
+  ] } : { chats: [{ chat_id: "oc_x", name: "排障", chat_status: "normal", chat_mode: "group", description: "支付\n回调", owner_id: "ou_a" }, { chat_id: "oc_y", name: "排障", chat_status: "normal", chat_mode: "group", description: "", owner_id: "ou_b" }] });
+  desk.candidates = async () => ({ items: [] });
+  const find = async (query: string, scope: string) => (await send({ id: 1, do: "find", scope, query })).ok.items as object[];
+  await send({ id: 1, do: "hello", protocol: PROTOCOL });
+  for (const x of [...await find("陈安", "person"), ...await find("排障", "group")]) { expect(x).not.toHaveProperty("about"); expect(x).not.toHaveProperty("head"); }
+  s = new AppSession(desk, deps);
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  expect(await find("陈安", "person")).toMatchObject([{ id: "oc_a", about: "账务组" }, { id: "oc_b", about: "设计组" }]);
+  expect(await find("排障", "group")).toMatchObject([{ id: "oc_x", about: "支付 回调", head: "ou_a" }, { id: "oc_y", head: "ou_b" }]);
+  // What is covered keeps nothing of that.
+  const q = await act("cover", { id: "oc_x" });
+  if (q.ask) await confirm(q.ask.question);
+  expect(JSON.stringify(desk.plan())).toContain("oc_x");
+  expect(JSON.stringify(desk.plan())).not.toContain("支付");
 });
 
 test("no wish that needs a yes gets by without one", async () => {
@@ -1203,10 +1228,18 @@ test("a direct chat in which a session waits for an answer is in the list with t
 
 test("what a session cannot do without the user, and what is open, are in the state; one of a session can be ticked off", async () => {
   const item = put(desk, undefined, { what: "对字段", owner: "claude-aaaaaaaa", waits: "小林", next: "改脚本" }, now - 60_000);
-  s = new AppSession(desk, { ...deps, blocked: () => [{ id: "x1", title: "对账", text: "想在测试环境跑一次", at: now }], awaits: async () => [{ id: "claude-bbbbbbbb", title: "分页", text: "选一种分页", at: now }] });
+  let stopped = now;
+  s = new AppSession(desk, { ...deps, blocked: () => [{ id: "x1", title: "对账", text: "想在测试环境跑一次", at: now }], awaits: async () => [{ id: "claude-bbbbbbbb", title: "分页", text: "选一种分页", at: stopped }] });
   await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
   await s.lookAtSessions();
   expect(s.state()).toMatchObject({ board: [{ id: item.id, what: "对字段", waits: "小林", next: "改脚本" }], blocked: [{ id: "x1", name: "对账", text: "想在测试环境跑一次" }], awaits: [{ id: "claude-bbbbbbbb", name: "分页", text: "选一种分页" }] });
+  // Seen, it is gone until the session stops anew.
+  expect((await act("aw-seen", { id: "claude-bbbbbbbb" })).error).toBeUndefined();
+  expect((s.state() as any).awaits).toEqual([]);
+  stopped = now + 60_000;
+  await s.lookAtSessions();
+  expect((s.state() as any).awaits).toHaveLength(1);
+  expect(await act("aw-seen", { id: "claude-cccccccc" })).toMatchObject({ error: "gone" });
   expect((await act("bd-done", { id: item.id })).error).toBeUndefined();
   expect(items(desk)).toEqual([]);
   expect(await act("bd-done", { id: item.id })).toMatchObject({ error: "gone" });
@@ -1399,6 +1432,16 @@ test("a sentence is read and nothing is kept, for the Mac alone", async () => {
   expect((await send({ id: 2, do: "draft", text: "过方案", at: "2099-12-30T10:00:00Z" })).ok).toEqual({ title: "过方案", at: "2099-12-30T10:00:00.000Z" });
   expect((await send({ id: 2, do: "taken", at: "2099-12-30T10:00:00Z" })).ok).toEqual({ titles: [] }); // the calendar cannot be read here
   expect(await send({ id: 2, do: "taken", at: "soon" })).toMatchObject({ error: "unknown" });
+});
+
+test("a phone gets one day, with what will be asked and nothing of calendars or colleagues", async () => {
+  await send({ id: 1, do: "hello", protocol: PROTOCOL });
+  const day = (m: object = {}) => send({ id: 2, do: "agenda", from: "2026-12-28", days: 1, ids: ["*"], ...m });
+  expect((await day()).ok).toMatchObject({ lark: false, why: "mac", colleagues: false, people: [], events: [], plans: [], leaves: [], before: [], ahead: [] });
+  expect((await day()).ok.circle).toBeUndefined();
+  expect(await day({ days: 7 })).toMatchObject({ error: "unknown" });
+  expect(await day({ keep: ["ou_lin"] })).toMatchObject({ error: "unknown" });
+  expect(await send({ id: 3, do: "act", act: { do: "dt-undo", id: "p1", app: "lark" } })).toMatchObject({ error: "unknown" });
 });
 
 test("the days of the page: whom to show beside them, for the Mac alone", async () => {

@@ -5,8 +5,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, isAbsolute, join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { APPS, localeOf, type Locale } from "../../i18n.ts";
+import { findNotes } from "../../notes-dir.ts";
 import { SECRETS } from "../../secretive.ts";
 import type { Desk } from "./oncall.ts";
 import { ask, type Ask } from "./oncall-ask.ts";
@@ -31,15 +32,6 @@ export function notesDir(env: NodeJS.ProcessEnv = process.env, now = Date.now())
 }
 /** They were set up or moved just now. */
 export const forgetNotesDir = (): void => { known = undefined; };
-export function findNotes(env: NodeJS.ProcessEnv): string | null {
-  const bin = [...(env.PATH ?? "").split(delimiter), join(env.HOME || homedir(), ".local", "bin")].filter(Boolean).map((d) => join(d, "memory-use")).find((f) => existsSync(f));
-  if (bin === undefined) return null;
-  try {
-    const r = Bun.spawnSync([bin, "path"], { env: { ...env, MEMORY_USE_NO_UPDATE_CHECK: "1" }, stdout: "pipe", stderr: "ignore", timeout: 5000 });
-    const dir = r.exitCode === 0 ? r.stdout.toString().trim() : "";
-    return isAbsolute(dir) && existsSync(join(dir, ".git")) ? realpathSync(dir) : null;
-  } catch { return null; }
-}
 /** For the runs that write drafts: memory-use finds an empty folder there, so neither its hooks nor its skill put a note into one. */
 export function withoutNotes(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const dir = join(env.SHIKIGAMI_HOME || join(env.HOME || homedir(), ".shikigami"), "oncall", "no-notes");

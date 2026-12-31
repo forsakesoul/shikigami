@@ -3,7 +3,8 @@
 import { version } from "../../package.json";
 import { AI_NAME, choiceOf, findAis, firstOf, SERVED, type AiId, type FoundAi } from "../ai.ts";
 import { APPS, type ChatApp, type Locale } from "../i18n.ts";
-import { troubleIn, troubleText } from "../run-trouble.ts";
+import { oldAi, troubleSaid } from "../ai-old.ts";
+import { troubleIn } from "../run-trouble.ts";
 import { friends } from "./lark/friends.ts";
 import { learning, paused } from "./lark/know.ts";
 import type { Desk } from "./lark/oncall.ts";
@@ -90,7 +91,7 @@ export function checkup(main: Desk, seen: Seen, l: Locale, env: NodeJS.ProcessEn
   // Only while the chat still waits for the user: what went well since then is no trouble any more.
   const stuck = [main, ...main.others].flatMap((d) => d.rooms()).filter((r) => r.status === "review" && now - r.at < DAY).sort((a, b) => b.at - a.at)[0];
   const why = troubleIn({ trouble: stuck?.why });
-  if (why && why !== "failed") out.push({ mark: "✗", text: w.last(troubleText[l][why]) });
+  if (why && why !== "failed") out.push({ mark: "✗", text: w.last(troubleSaid(l, why, env)) + (why === "old" && oldAi(env)?.lacks ? " [" + oldAi(env)!.lacks!.join(" ") + "]" : "") });
   // Says nothing about on-call itself: for reports of a slow or stuck Mac (#643).
   if (seen.rex === "silent") out.push({ mark: "·", text: w.rexSilent });
   else if (seen.rex) out.push({ mark: seen.rex.owner === null ? "✓" : "·", text: w.rex(seen.rex.version, new Date(seen.rex.since).toLocaleString("sv-SE").slice(0, 16)) + sep + (seen.rex.owner === null ? w.rexOwn : w.rexOther(seen.rex.owner)) });

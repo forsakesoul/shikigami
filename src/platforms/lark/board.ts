@@ -19,7 +19,7 @@ export type Line = Item & { own: boolean; answered?: number; /** Of a chat that 
 
 /** The same session, by its ID or by an address made of the start of it. */
 const sameWho = (a: string, b: string) => { const id = (s: string) => s.toLowerCase().replace(/^(claude|codex)-/, "").slice(0, 8); return id(a) === id(b); };
-const KEY = "board:", OVER = "board-over:", USED = "board-used", KEPT_MS = 30 * 24 * 60 * 60_000, MOST = 200, SETTLE_MS = 10 * 60_000;
+const SEEN = "awaits-seen", KEY = "board:", OVER = "board-over:", USED = "board-used", KEPT_MS = 30 * 24 * 60 * 60_000, MOST = 200, SETTLE_MS = 10 * 60_000;
 const clean = (s: string, n: number) => [...redact(s.replace(/\s+/g, " ").trim()).text].slice(0, n).join("");
 
 export const items = (desk: Desk): Item[] =>
@@ -92,11 +92,19 @@ export interface Seen {
   /** Sessions that said they wait for the user, by address. */
   awaits?: Seen["blocked"];
 }
-/** Without those that asked properly or have it on the board: that is listed already. */
+/** The user has seen what a session waits with. It is listed again once the session stops anew. */
+export function seenAwaits(desk: Desk, awaits: Seen["blocked"], id: string): boolean {
+  const a = awaits.find((x) => x.id === id);
+  if (!a) return false;
+  const { [id]: _, ...others } = desk.get<Record<string, number>>(SEEN) ?? {};
+  desk.set(SEEN, Object.fromEntries([...Object.entries(others), [id, a.at]].slice(-MOST)));
+  return true;
+}
+/** Without those the user has seen, and those that asked properly or have it on the board: that is listed already. */
 export const unasked = (desk: Desk, awaits: Seen["blocked"]): Seen["blocked"] => {
   if (awaits.length === 0) return awaits;
-  const listed = [...openAsks(desk).map((a) => a.owner), ...items(desk).filter((x) => x.waits === "me").map((x) => x.owner)];
-  return awaits.filter((a) => !listed.some((o) => sameWho(o, a.id)));
+  const seen = desk.get<Record<string, number>>(SEEN) ?? {}, listed = [...openAsks(desk).map((a) => a.owner), ...items(desk).filter((x) => x.waits === "me").map((x) => x.owner)];
+  return awaits.filter((a) => a.at > (seen[a.id] ?? 0) && !listed.some((o) => sameWho(o, a.id)));
 };
 /** All of it, whatever waits longest first. */
 export function lines(desk: Desk, seen: Seen, at = Date.now(), lang: Locale = detectLang()): Line[] {

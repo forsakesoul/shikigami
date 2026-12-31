@@ -27,6 +27,24 @@ Notes are what you ask your AI to remember. [memory-use](https://github.com/leeg
 
 A new Mac has no git and python3. Apple then shows a window of its own to install them, and Shikigami says so before you agree. If the notes stay only on this computer, you are told once, after five days.
 
+### Bring in from elsewhere
+
+You are asked once right after Start. Later, press Import in the same place.
+
+| From | |
+| --- | --- |
+| The memory of Claude Code | By project. Project status is not ticked. |
+| The memory of Codex | Summaries of sessions are not ticked. |
+| CLAUDE.md, rules and AGENTS.md | Not ticked, as the AI reads them anyway. |
+| A folder of Markdown | Such as an Obsidian vault. Hidden files and links are not read. |
+| ChatGPT and Claude on the web | The memory in an exported file, if it has one. Chats are not read. Otherwise copy what the web app lists under Memory and paste it. |
+
+First you see what there is and how much, and only what you tick is read. Then it is listed by project, with one tick for each. Open one to see every entry. Nothing is saved before you press Save. What is there twice becomes one, and what is among your notes already is left out. Where a note has the same name, you see both and choose; yours stays if you do not.
+
+What looks like a password or key stays out, and so does what has the number of a document or card, or an address. You are told how many there are and in which file. This goes by rules and not by an AI, so it can miss something: have a look before you save. The original files are only read.
+
+Every note says where it came from. A whole import can be taken back. Notes that you edited stay, and those that were replaced hold again. If your notes are synced, the history of the repository still has them.
+
 ## Where it comes from
 
 | What | From |

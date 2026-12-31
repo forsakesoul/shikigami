@@ -51,7 +51,7 @@ export default {
       return new Response(null, { status: 302, headers: { Location: SCRIPTS + url.pathname, "Cache-Control": "no-store" } });
     }
     if (url.pathname === "/latest.json") {
-      const [page, latest] = await Promise.all([env.ASSETS.fetch(request), newest()]);
+      const [page, latest] = await Promise.all([env.ASSETS.fetch(new Request(url)), newest()]); // whatever was asked, a HEAD too: its body is read here
       if (!page.ok) return page;
       return Response.json({ ...(latest ? { latest } : {}), versions: await page.json() }, { headers: { "Cache-Control": "no-store" } });
     }

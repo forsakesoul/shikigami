@@ -9,7 +9,7 @@ import { cpus, homedir, loadavg, userInfo } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { version } from "../../../package.json";
-import { running, Sessions, systemDeps, Trouble, typed } from "../../sessions/index.ts";
+import { running, Sessions, spotOf, systemDeps, Trouble, typed, type Spot } from "../../sessions/index.ts";
 import { ensureKeeper } from "../../sessions/put-away.ts";
 import { changePuts, readPuts } from "../../sessions/put-state.ts";
 import { projectOf, type Doing } from "../../sessions/history.ts";
@@ -42,7 +42,7 @@ import { askTry, endTry, startTry, tryNow, tryView } from "../try-one.ts";
 import { answersNow, answerView, askAnswer, dropAnswer, goAnswer, pressAnswer, shutFor, UNDO_MS, undoAnswer } from "../answer.ts";
 import { dropWaiting, waitingView, waitOf, wantWaiting } from "../waiting.ts";
 import { LastSaid, type Wanted } from "../last-said.ts";
-import { endings, missedOne, stepsOf } from "../trace.ts";
+import { endedAfter, endings, missedOne, stepsOf, type Ending } from "../trace.ts";
 import { carry, claim, forget as endGiving, givingOf, givings, note as noteGiving, openFor, type Giving, type Opening } from "../give.ts";
 import { moveHost, moveMatter } from "../move.ts";
 import { bothIn, isSides, listed, pickOf, question, settle, type Both } from "../sides.ts";
@@ -55,7 +55,8 @@ import { job, jobPrompt, keep, type Job } from "../job.ts";
 import { change as changeTalk, entries as talkEntries, MAX_SAID, press, say as sayTo, talkView, type Part as TalkPart, type Press } from "../talk.ts";
 import { LETTERS } from "../../choices.ts";
 import { Phones, sessionAsks } from "./oncall-phone.ts";
-import { finish, lines, unasked, waits, type Seen } from "./board.ts";
+import { oldAi } from "../../ai-old.ts";
+import { finish, lines, seenAwaits, unasked, waits, type Seen } from "./board.ts";
 import { doubts, readings, skipDoubt } from "./reading.ts";
 import { cancel, clockText, everyText, type Followed, halted, move, otherTimes, skip, words as followWords } from "./followup.ts";
 import { who } from "../../live.ts";
@@ -64,7 +65,7 @@ import { forApp, hasId, unnamed } from "./no-ids.ts";
 import { serviceLabel, showOnCall, touchBar } from "./oncall-bar.ts";
 import { heldSince, tryAppAgain } from "./by-app.ts";
 import { schtasks, taskName } from "./oncall-task.ts";
-import type { Folk, Hit } from "./oncall-menu.ts";
+import { plain, type Folk, type Hit } from "./oncall-menu.ts";
 import { shutOf } from "../shut.ts";
 import { pausable, perform, type Act, type Panel, type Paused } from "./oncall-controls.ts";
 import { alone, back, callOff, done, followed, give, handed, macId, NoShift, reachNow, take, took, type Cover, type Reach } from "./shift.ts";
@@ -87,7 +88,7 @@ import { leftIn } from "./left.ts";
 import { People, peopleView, type Contact } from "./people-view.ts";
 import { appOf, keyOf } from "./people.ts";
 import { BESIDE, today } from "./free.ts";
-import { agenda } from "./agenda.ts";
+import { agenda, type Private } from "./agenda.ts";
 import { larkSetup } from "./lark-setup.ts";
 import { isMarked, opening, without } from "../../mark.ts";
 import { chatVoices, fitsVoice, setChatVoice, type ChatVoice } from "../../chat-voice.ts";
@@ -141,17 +142,19 @@ const voiced = (v: ChatVoice | undefined, here: boolean) => {
   const lines = v.text.split("\n"), own = here || !v.learnt ? lines : lines.filter((l) => !l.includes(" → ")), hidden = lines.length - own.length;
   return { voice: { text: own.join("\n"), before: here || !v.learnt || !v.before.includes(" → ") ? v.before : "", at: new Date(v.at).toISOString(), ...(hidden ? { hidden } : {}), ...(v.learnt?.at === v.at ? { learnt: v.learnt.n } : {}) } };
 };
-class Refused extends Error { constructor(public code: Code, message: string = code) { super(message); } }
+class Refused extends Error { constructor(public code: Code, message: string = code, public at?: Spot) { super(message); } }
 
 /** When the user was told what WeChat announced on December 3, 2026 about automatic replies. Those who had connected it before are told once. */
 const WECHAT_NEWS = "wechat-news";
+/** Of a day, what a phone does not get. Only the user can take something off this list. */
+const NOT_FOR_PHONE: readonly Private[] = ["calendar", "dates", "leaves"];
 /** Opens something on this Mac and changes nothing about on-call. */
 const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["mv-host", "mv-thing", "mv-now", "mv-no", "pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "unhold", "off", "admit", "leave", "review", "direct", "limit", "level", "ch-voice", "ch-wish", "ch-back", "ch-keep", "ch-plain", "pm-end", "pl-drop", "unexcept", "ch-usual", "ch-learn", "reopen", "agree", "agree-once", "refuse", "later", "reply",
-  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-calm", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "fu-move", "fu-skip", "fu-cancel", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow", "dt-new",
+  "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-calm", "ml-cut", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "fu-move", "fu-skip", "fu-cancel", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow", "dt-new",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
   "fd-cover", "fd-uncover", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-hide", "pp-heard", "pp-skip", "all-learn", "all-stop", "all-forget", "all-again", "all-more", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "bk-back", "bk-save", "bk-open", "pa-on", "pa-off", "wx-seen", "up-seen", "tr-open", "tr-one", "tr-next", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "wt-need", "tk-say", "tk-pick", "tk-yes", "tk-no", "tk-undo", "tk-again", "tk-work", "bg-show", "bg-again", "mw-look", "me-look", "me-start", "me-update", "me-open", "me-sync", "me-hub", "me-new", "me-connect", "me-stop", "me-calm"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-hide", "pp-heard", "pp-skip", "all-learn", "all-stop", "all-forget", "all-again", "all-more", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "bk-back", "bk-save", "bk-open", "pa-on", "pa-off", "wx-seen", "up-seen", "tr-open", "tr-one", "tr-next", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "aw-seen", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "wt-need", "tk-say", "tk-pick", "tk-yes", "tk-no", "tk-undo", "tk-again", "tk-work", "bg-show", "bg-again", "mw-look", "me-look", "me-start", "me-update", "me-open", "me-sync", "me-hub", "me-new", "me-connect", "me-stop", "me-calm", "me-in-look", "me-in-shut", "me-in-back", "me-in-from", "me-in-folder", "me-in-web", "me-in-paste", "me-in-read", "me-in-open", "me-in-all", "me-in-group", "me-in-one", "me-in-pick", "me-in-take", "me-in-undo"] as const;
 type Standing = { app: string; state: string; how?: string };
 type Standings = Standing[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
@@ -536,7 +539,8 @@ export class AppSession {
       }
     } catch (error) {
       const known = error instanceof Refused ? error.code : error instanceof Trouble ? (error.code === "args" ? "failed" : error.code) : error instanceof SyntaxError ? "unknown" : "failed";
-      return { id, error: known, message: error instanceof Error && !(error instanceof SyntaxError) ? error.message.slice(0, 200) : "" }; // a syntax error quotes the line, which may hold a key
+      const at = this.withPeople && (error instanceof Refused || error instanceof Trouble) ? error.at : undefined;
+      return { id, error: known, ...(at ? { at } : {}), message: error instanceof Error && !(error instanceof SyntaxError) ? error.message.slice(0, 200) : "" }; // a syntax error quotes the line, which may hold a key
     }
   }
 
@@ -669,9 +673,14 @@ export class AppSession {
     return there ? this.addressIn(owner) : this.covers(d, chat, person) ? "oncall" : "";
   }
   /** That, the matters of single sessions, and what is on its way to another one. A phone gets no words of anybody. */
-  private hosted(d: Desk, chat: string, group: boolean): object {
+  private hosted(d: Desk, chat: string, group: boolean, end?: Ending): object {
     const things = chatView(this.stateIn(d), d.app, chat, null, this.deps.now()).things, giving = this.read ? (this.read.giving ??= givings(this.desk, this.deps.now())) : givings(this.desk, this.deps.now()), by = this.hostOf(d, chat, !group);
-    const way = (kind: Giving["kind"], id: string) => { const g = giving.find((x) => x.kind === kind && x.app === d.app && x.id === id); return g ? { giving: { to: g.to, state: g.state, ...(g.why ? { why: g.why } : {}) } } : {}; };
+    const way = (kind: Giving["kind"], id: string) => {
+      const g = giving.find((x) => x.kind === kind && x.app === d.app && x.id === id);
+      if (!g) return {};
+      if (kind === "host" && g.state === "trouble" && ((end && end.at > g.at && ["sent", "quiet", "you", "trouble"].includes(end.is)) || endedAfter(d, chat, g.at))) return {};
+      return { giving: { to: g.to, state: g.state, ...(g.why ? { why: g.why } : {}) } };
+    };
     return { ...(by ? { by } : {}), ...way("host", chat), ...(d.app === "slack" && group ? { fixed: true } : {}),
       ...(things.length > 0 ? { things: things.map((t) => ({ id: t.id, session: this.addressIn(t.session), ...(t.waits ? { waits: t.waits } : {}), since: iso(t.since), ...way("thing", t.id), ...(this.withPeople ? { title: t.title, ...(t.asked ? { asked: t.asked } : {}) } : {}) })) } : {}) };
   }
@@ -735,7 +744,7 @@ export class AppSession {
     this.done();
     const own = had && this.deps.tabs()[had]?.start?.cwd, open = G?.open ?? { start: (title, task, dir) => taskSession(title, task, dir, process.env), live: () => liveAddresses(process.env) };
     // It takes as long as Claude Code needs to start: the row says so meanwhile.
-    void carry(this.desk, g, async (x) => { const at = await openFor(name, [...(own ? [own] : []), project(this.desk), deskDir(process.env)], this.lang(), open); await move({ ...x, to: at }); endGiving(this.desk, x); }, this.deps.now()).then(() => this.done());
+    void carry(this.desk, g, async (x) => { const at = await openFor(name, [...(own ? [own] : []), project(this.desk), deskDir(process.env)], this.lang(), open); await move({ ...x, to: at }); endGiving(this.desk, x); }, () => this.deps.now()).then(() => this.done());
     return { from, later: true };
   }
   private last = new LastSaid(() => this.deps.now());
@@ -967,7 +976,7 @@ export class AppSession {
     if (verb.startsWith("tl-")) return this.allowed().then(() => this.tool(verb, wish.id, text(a.text, 100)));
     if (verb.startsWith("me-")) return this.allowed().then(async () => {
       if (!this.deps.notes || !this.withPeople) throw new Refused("unknown");
-      return this.settle(await this.deps.notes.act(verb, text(a.text, 300), this.lang()));
+      return this.settle(await this.deps.notes.act(verb, text(a.text, verb === "me-in-paste" ? 60_000 : 1000), this.lang()));
     });
     return this.inTurn(async () => {
       await this.allowed();
@@ -986,6 +995,7 @@ export class AppSession {
       if (verb === "wt-need") return this.needs(this.on(wish.app, wish.id), wish.id);
       if (verb.startsWith("wt-")) return this.onWait(verb, this.on(wish.app, wish.id), wish.id, text(a.text, 2_000).trim());
       if (verb === "bd-done") { if (!finish(this.desk, wish.id)) throw new Refused("gone"); this.changed(); return undefined; }
+      if (verb === "aw-seen") { if (!seenAwaits(this.desk, this.awaits, wish.id)) throw new Refused("gone"); this.changed(); return undefined; }
       if (verb === "dd-done" || verb === "dd-open") { if (!this.deps.daily?.mark(wish.id, verb === "dd-done")) throw new Refused("gone"); this.changed(); return undefined; }
       if (verb.startsWith("mm-")) return this.remembered(verb, wish.id, wish.tag, verb === "mm-cut" ? text(a.text, 400) : text(a.text));
       if (verb === "tr-one" || verb === "tr-next") {
@@ -1174,8 +1184,8 @@ export class AppSession {
   /** Which AI there is, and which one gets the next text. */
   private ai() {
     if (!this.ais) return undefined;
-    const had = choiceOf(process.env), on = had ?? firstOf(this.ais), small = on ? smallOf(on.id, process.env)?.name ?? "" : "", saves = had?.full !== true;
-    return { on: on?.id ?? "", name: on ? AI_NAME[on.id] : "", model: on?.model ?? "", chosen: had?.by === "user", found: this.ais, small, saves,
+    const had = choiceOf(process.env), on = had ?? firstOf(this.ais), small = on ? smallOf(on.id, process.env)?.name ?? "" : "", saves = had?.full !== true, old = oldAi();
+    return { on: on?.id ?? "", name: on ? AI_NAME[on.id] : "", model: on?.model ?? "", chosen: had?.by === "user", ...(old && old.id === on?.id ? { old: { version: old.version, least: old.least ?? "" } } : {}), found: this.ais, small, saves,
       sort: levelOf(process.env), spent: spent(process.env) };
   }
   /** Whether the small model sorts and finds, or the user's own does that too. */
@@ -1281,13 +1291,19 @@ export class AppSession {
   }
   /** A few days as the app draws them. ids: whose calendar comes along, "*" for all that stand beside the user's. keep: these stand there from now on. */
   private async agenda(m: Record<string, unknown>): Promise<object> {
-    if (!this.withPeople) throw new Refused("unknown");
     const from = text(m.from, 10), days = m.days === 1 ? 1 : 7, now = this.deps.now();
     if (!/^\d{4}-\d\d-\d\d$/.test(from) || Number.isNaN(Date.parse(from))) throw new Refused("unknown");
+    const base = { from, days, dates: this.deps.dates, followed: (d: Desk, rows: Followed[]) => this.followRows(d, rows), desks: this.desks.filter(this.shows), now };
+    // A phone has one day, without colleagues and without whom to look at.
+    if (!this.withPeople) {
+      if (days !== 1 || m.keep !== undefined) throw new Refused("unknown");
+      const { people: _, plans, ...rest } = await agenda(this.desk, { ...base, with: [], chosen: true, without: NOT_FOR_PHONE }) as { people: object[]; plans: object[] };
+      return { ...rest, colleagues: false, people: [], plans: plans.map((p) => ({ ...p, quote: "" })) };
+    }
     const list = (x: unknown) => (Array.isArray(x) ? x.filter((y): y is string => typeof y === "string").slice(0, BESIDE) : []);
     if (m.keep !== undefined) { await this.allowed(); this.desk.set("freeWith", list(m.keep)); }
     const ids = list(m.ids), { chosen, people } = this.beside(undefined), all = ids.includes("*");
-    const got = await agenda(this.desk, { from, days, with: all ? people : this.beside(ids).people, chosen: chosen || !all, dates: this.deps.dates, followed: (d, rows) => this.followRows(d, rows), desks: this.desks.filter(this.shows), now }) as { people: object[] };
+    const got = await agenda(this.desk, { ...base, with: all ? people : this.beside(ids).people, chosen: chosen || !all }) as { people: object[] };
     return { ...got, people: got.people.slice(0, BESIDE), circle: people.slice(0, BESIDE).map((p) => ({ id: p.id, name: p.name })) };
   }
   /** What the user has in the hour from then on, by title. Without a calendar that can be read: what was agreed in chats. */
@@ -1438,7 +1454,8 @@ export class AppSession {
     return this.settle(await this.deps.round.act(verb, id, this.locale ?? localeOf(this.desk.get("locale")), { run: this.deps.run, cwd: () => project(this.desk), ...(alone ? { open: async (title, prompt, dir) => { const { command, cwd } = workCommand(prompt, dir, this.lang()); return (await this.deps.sessions().start(randomUUID(), title, command, cwd)) !== null; } } : {}) }));
   }
   private async date(verb: Verb, id: string, words: string): Promise<Asked | undefined> {
-    if (!this.deps.dates || !this.withPeople) throw new Refused("unknown");
+    // A phone takes back what it can see.
+    if (!this.deps.dates || !(this.withPeople || (verb === "dt-undo" && !NOT_FOR_PHONE.includes("dates")))) throw new Refused("unknown");
     return this.settle(await this.deps.dates.act(verb, id, words, this.locale ?? localeOf(this.desk.get("locale")), this.desks.filter((d) => d.plan()).map((d) => d.app)));
   }
   /** What is to be asked at a time, in every chat app. The reasons are in the app's language; the rest it says itself. */
@@ -1521,7 +1538,7 @@ export class AppSession {
   private target(d: Desk, chat: string): Target | undefined {
     const p = d.plan();
     return p?.exceptions?.[chat] ?? p?.targets[chat] ?? this.roomsOf(d).find((r) => r.target.chat === chat)?.target
-      ?? d.get<Paused | null>("paused")?.targets[chat] ?? [...this.found].flatMap(([k, f]) => (k.startsWith(d.ref + " ") ? f.items : [])).find((t) => t.chat === chat);
+      ?? d.get<Paused | null>("paused")?.targets[chat] ?? [...this.found].flatMap(([k, f]) => (k.startsWith(d.ref + " ") ? f.items : [])).filter((t) => t.chat === chat).map(plain)[0];
   }
   private member(d: Desk, chat: string) { const x = this.statusOf(d).coverage.separate.find((x) => (x.party || x.by !== undefined) && x.chat === chat); return x && { ...x, owner: x.owner ?? x.by }; }
   private nameOf(d: Desk, chat: string): string { return this.target(d, chat)?.name || this.member(d, chat)?.name || this.names.get(chat) || (d === this.desk ? chat : unnamed(d.app, (this.target(d, chat) ?? this.member(d, chat))?.scope !== "person", this.lang())); }
@@ -1631,7 +1648,8 @@ export class AppSession {
     const tabs = this.deps.tabs(), again = (o: string, n: string) => this.desk.reopen.open(o, n);
     const show = async (to: Parameters<typeof jump>[0], make: Parameters<typeof jump>[1] = async () => null) => {
       const got = await this.toRex(to, make, again);
-      if (got !== "ok") throw new Refused(got === "blocked" ? "blocked" : "gone");
+      if (got === "blocked") { const block = to.kind === "pane" ? to.block : kept?.block; throw new Refused("blocked", undefined, block ? await spotOf(block, this.deps.run) : undefined); }
+      if (got !== "ok") throw new Refused("gone");
       return undefined;
     };
     if (w.do === "chat") {
@@ -1791,6 +1809,20 @@ export class AppSession {
       return { id: t.chat, name: t.name, app: d.app, state: on && !p.excluded.includes(t.chat) && !taken.has(t.chat) ? "covered" : "off" };
     });
   }
+  /** What the lists of chats said of them, to tell two of one name apart: the department, or what a group is for and who owns it. */
+  private about = new Map<string, { about?: string; head?: string }>();
+  private tell(app: Desk["app"], items: Hit[]): void {
+    let news = false;
+    for (const t of items) {
+      if (!t.about && !t.head) continue;
+      const x = { ...(t.about ? { about: t.about } : {}), ...(t.head ? { head: keyOf(app, t.head) } : {}) }, had = this.about.get(t.chat);
+      if (had?.about === x.about && had?.head === x.head) continue;
+      this.about.set(t.chat, x);
+      news = true;
+    }
+    for (const k of [...this.about.keys()].slice(0, -2_000)) this.about.delete(k);
+    if (news) this.changed(); // the ones in the list already have theirs too
+  }
   private async findIn(d: Desk, scope: Target["scope"], query: string) {
     const app = d.app, key = d.ref + " " + scope, now = this.deps.now(), wanted = query.trim().toLowerCase(), old = this.found.get(key);
     if (old === undefined || now - old.at > FOUND_MS) {
@@ -1812,6 +1844,7 @@ export class AppSession {
         for (const [x, y] of this.found) if (x.split(" ").length > 2 && now - y.at > 10 * FOUND_MS) this.found.delete(x);
       }
     }
+    if (this.withPeople) this.tell(app, [...f?.items ?? [], ...(f as { beside?: Hit[] } | undefined)?.beside ?? [], ...wide ?? []]);
     const p = d.plan(), wake = d.wake(), all = p.allSince > 0 && (app === "lark" || scope === "person");
     const free = (t: Target) => binding(wake, t.chat) === undefined && p.targets[t.chat] === undefined && !p.excluded.includes(t.chat);
     const listed = new Set(wide?.some((t) => t.match) ? (this.chats(d, this.deps.tabs()) as { id: string }[]).map((c) => c.id) : []);
@@ -1829,7 +1862,7 @@ export class AppSession {
     }
     // Who left the company comes last.
     const gone = app === "lark" ? leftIn(d.db) : new Map(), last = (t: Target) => Number(gone.has(t.peer ?? ""));
-    return hits().sort((a, b) => last(a) - last(b)).slice(0, SHOWN).map((t) => ({ id: t.chat, name: t.name, ...(t.match ? { match: t.match, query: wanted } : {}), app, ...(d.label ? { account: d.label } : {}), scope, ...(this.withPeople && t.peer ? { who: keyOf(app, t.peer) } : {}), state: all ? "covered" : "off", trusted: d.trustOf(t.chat).on }));
+    return hits().sort((a, b) => last(a) - last(b)).slice(0, SHOWN).map((t) => ({ id: t.chat, name: t.name, ...(t.match ? { match: t.match, query: wanted } : {}), app, ...(d.label ? { account: d.label } : {}), scope, ...(this.withPeople && t.peer ? { who: keyOf(app, t.peer) } : {}), ...this.about.get(t.chat), state: all ? "covered" : "off", trusted: d.trustOf(t.chat).on }));
   }
 
   // ---- what the app shows ----
@@ -1883,7 +1916,7 @@ export class AppSession {
     const paused = d.get<Paused | null>("paused"), stopped = new Set(paused?.groups.map((g) => g.chat));
     const out = new Map<string, object>(), marks = shownMarks(), voices = chatVoices(), learning = learningHere(this.desk, this.learner ??= new ChatLearner(this.desk)), ends = endings(d, this.deps.now());
     // Why, and what a message was about, stays on this Mac: a phone gets no more than the outcome.
-    const ended = (chat: string, state: string) => { const e = ends.get(chat); return !e || (state !== "covered" && state !== "stuck") ? {} : { ending: this.withPeople ? { ...e, at: iso(e.at) } : { is: e.is, at: iso(e.at) } }; };
+    const ended = (e: Ending | undefined) => (!e ? {} : { ending: this.withPeople ? { ...e, at: iso(e.at) } : { is: e.is, at: iso(e.at) } });
     const setBy = origins();
     const markOf = (chat: string, person: boolean) => marks?.chats[chat] ?? (person ? marks?.people[this.whoIn(d, chat) ?? ""] : undefined);
     const put = (chat: string, name: string, scope: string, state: string, more: object = {}) => {
@@ -1891,7 +1924,8 @@ export class AppSession {
       const r = rooms.get(chat), followed = "followed" in more, own = markOf(chat, scope === "person");
       const most = this.hourly(d, chat, followed, followed || r?.why === "limit"), why = state === "stuck" ? { reason: r?.why ?? (r?.status === "unread" ? "unread" : "run") } : {};
       const levels = this.levels(scope === "person" ? "person" : "group", followed), manner = mannerOf(d, chat);
-      out.set(chat, { id: chat, name: this.names.get(chat) || name || (d === this.desk ? chat : unnamed(d.app, scope !== "person", this.lang())), app: d.app, ...(d.label ? { account: d.label } : {}), scope: scope === "person" ? "person" : "group", state, ...why, ...(this.withPeople && scope === "person" ? { who: this.whoIn(d, chat) } : {}), trusted: d.trustOf(chat).on, ...(own === undefined ? {} : { mark: own ? "on" : "off" }), ...(marks && isMarked({ chat, person: scope === "person" ? this.whoIn(d, chat) : undefined }) ? { marked: true } : {}), ...voiced(voices[chat], this.withPeople), ...(learning(chat) ? { learn: learning(chat) } : {}), ...(followed ? (this.withPeople && d === this.desk ? { follow: this.followed(chat) } : {}) : { wish: d.get<string | null>("note:" + chat) ?? "" }), ...this.setBy(d, chat, setBy), level: levels.includes(manner) ? manner : "normal", levels, review: manner === "careful", ...(most ? { limit: { most: most.most ?? 0, ...(most.until === undefined ? {} : { until: clockMinute(most.until) }), ...(followed && d === this.desk ? { free: true } : {}) } } : {}), last: iso(r?.at), session: this.chatSession(d, chat), ...ended(chat, state), ...this.hosted(d, chat, scope !== "person"), ...more });
+      const end = state === "covered" || state === "stuck" ? ends.get(chat) : undefined;
+      out.set(chat, { id: chat, name: this.names.get(chat) || name || (d === this.desk ? chat : unnamed(d.app, scope !== "person", this.lang())), app: d.app, ...(d.label ? { account: d.label } : {}), scope: scope === "person" ? "person" : "group", state, ...why, ...(this.withPeople && scope === "person" ? { who: this.whoIn(d, chat) } : {}), ...this.about.get(chat), trusted: d.trustOf(chat).on, ...(own === undefined ? {} : { mark: own ? "on" : "off" }), ...(marks && isMarked({ chat, person: scope === "person" ? this.whoIn(d, chat) : undefined }) ? { marked: true } : {}), ...voiced(voices[chat], this.withPeople), ...(learning(chat) ? { learn: learning(chat) } : {}), ...(followed ? (this.withPeople && d === this.desk ? { follow: this.followed(chat) } : {}) : { wish: d.get<string | null>("note:" + chat) ?? "" }), ...this.setBy(d, chat, setBy), level: levels.includes(manner) ? manner : "normal", levels, review: manner === "careful", ...(most ? { limit: { most: most.most ?? 0, ...(most.until === undefined ? {} : { until: clockMinute(most.until) }), ...(followed && d === this.desk ? { free: true } : {}) } } : {}), last: iso(r?.at), session: this.chatSession(d, chat), ...ended(end), ...this.hosted(d, chat, scope !== "person", end), ...more });
     };
     for (const x of v.separate) {
       // One that a session wrote in and waits for, or was handed, is just as taken: on-call stays out of it.

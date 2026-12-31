@@ -96,6 +96,9 @@ func (m *Model) followNote(f desk.Follow) string {
 	case !f.Before.IsZero():
 		note = t.Before(when(f.Before))
 	}
+	if f.State == "set" {
+		return dotted(note, m.night(f))
+	}
 	return note
 }
 
@@ -115,7 +118,7 @@ func (m *Model) askRow(f desk.Follow) {
 		if over {
 			return
 		}
-		if f.State == "ask" && !m.afar() {
+		if f.State == "ask" {
 			button(t.See, nil, plain, func() { m.Go(pageHome) }).Label(t.See + " " + f.Name)
 		}
 		button(t.Move, icons.Clock, plain, func() {}).Label(t.Move + " " + f.Name).Disabled(m.locked).PopoverMenuButton(func(menu *ui.Menu) { m.otherTimes(menu, f, func() { writing.Set(true) }) })
@@ -130,29 +133,24 @@ func (m *Model) askRow(f desk.Follow) {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
 			ui.Text(func() string { return at() + "  " + f.Name }).Style(strong, digits, oneLine)
 			ui.Text(f.What).Style(normal, s.MaxLines(2))
-			if note := m.followNote(f); note != "" {
+			// Where they live may be read later than this.
+			note := func() string { return m.followNote(f) }
+			ui.Show(func() bool { return note() != "" }, func() {
 				ink := gray
 				if f.State == "ask" || f.Halted {
 					ink = amber
 				}
 				ui.Text(note).Style(small, s.TextColor(ink), s.MaxLines(3))
-			}
+			})
 			from := ""
 			if f.From != "" {
 				from = t.From(f.From)
 			}
 			ui.Text(dotted(m.T.Kind(f.App, f.Scope), f.Every, from)).Style(small, oneLine)
-			if onPhone && !over {
-				ui.Row().Style(s.Gap(8), s.Margin(6, 0, 0, 0), s.Wrap(true)).Children(buttons)
-			}
 			ui.Show(writing.Get, func() { m.writeTime(f, func() { writing.Set(false) }) })
 		})
-		if !m.afar() {
-			iconButton(icons.ExternalLink, m.T.OpenChat[f.App]+" "+f.Name, m.about(c, desk.OpenChat))
-		}
-		if !onPhone {
-			buttons()
-		}
+		iconButton(icons.ExternalLink, m.T.OpenChat[f.App]+" "+f.Name, m.about(c, desk.OpenChat))
+		buttons()
 	})
 }
 

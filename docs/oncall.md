@@ -10,7 +10,7 @@ On-call answers your chats from your own account while you are away. Until you c
 
 If you already have the macOS service installed, **do not reinstall the login item**. It [updates itself](guide.md#installing-and-updating). The installer refreshes matching running processes and preserves the current scope. Check `shikigami lark status --json` and `shikigami oncall status` after upgrading. Custom service managers can set `SHIKIGAMI_REFRESH=0` and restart their own processes. Versions before v0.4.0 lack automatic group fallback: run `shikigami upgrade`, or before v0.2.0 the installer.
 
-With Lark: after signing into Lark CLI and an AI (Codex, Claude Code, OpenCode or Pi; Ollama, LM Studio and magpie work too), run the following once from a trusted Git checkout on your Mac. Installing or upgrading the binary alone never enables automatic replies.
+With Lark: after signing into Lark CLI and an AI (Codex 0.179.0 or newer, Claude Code, OpenCode or Pi; Ollama, LM Studio and magpie work too), run the following once from a trusted Git checkout on your Mac. Installing or upgrading the binary alone never enables automatic replies.
 
 ```sh
 shikigami oncall install
@@ -96,6 +96,8 @@ The tab shows the running version, whether on-call works, what it covers, which 
 
 On-call that ran in a tab moves to the background by itself about a minute after the app is there, once no reply is being written or sent, and the old tab closes. The login item stays as it is. macOS then counts what on-call reads as the app's: it may ask once more, in the name of Shikigami, for a folder such as Documents. While nobody answers, on-call can stand still. After about four minutes it then goes back to how it ran before, and you are told: press **Allow** in that window, then **Try again** under **Waiting for you** on the Overview. Without that it is tried again after an hour, then after six, then once a day. After an update of the app on-call starts again, also in a quiet moment.
 
+On-call itself does not work in Documents, Desktop or Downloads, as macOS would ask about them again after every update. Set up in a project there, it stands in your home folder, and the sessions it opens still start in the project. An on-call from before moves by itself with the next update.
+
 The buttons at the top cover all chats, pause everything, resume, or let you pick a recent person or group. Anything that starts replies in a new place asks you to confirm first.
 
 Each chat has its own state:
@@ -150,7 +152,7 @@ Two more buttons beside a chat take you there:
 - **Session** opens the agent: the tab of the session that follows a group, or the [session for a covered chat](#a-session-for-each-chat-you-hand-over). If that one is closed, it opens again with its conversation.
 - **Lark** opens the chat in the Lark app. When you write there, on-call keeps quiet for five minutes.
 
-Switching to a tab in another Rex session needs Remote Control, in Rex Settings > General > Client Info.
+Switching to a tab in another Rex session needs Remote Control, in Rex Settings > General > Client Info. Without it, the app says in which window the tab is, and which one from the left.
 
 ## The Mac app
 
@@ -248,7 +250,7 @@ Mails are read with [mail-use](platforms.md#mail), and on-call has to be running
 - **Allowance**: at most 40 questions a day, and none when nothing new names a time. When your AI allowance is used up it waits an hour, so that drafts come first.
 - **Where it stays**: the entries and the sentence each came from, on this Mac only, until 30 days after the date.
 
-Phones do not show dates.
+A phone has one day on its Overview: what will be asked and what came of it, a line for each. Turn to other days, or press a line to change the time, skip it or drop it. Your calendar, the dates found in messages and colleagues on leave do not go to the phone, and it says so.
 
 <a id="todos"></a>
 
@@ -478,7 +480,17 @@ After some months a name alone often says little. Open somebody under **People**
 
 **Contact** has the phone number and mail address they gave in a chat, with **Copy**. It counts as certain when they said it is theirs ("my number is …"), or sent just that when you asked for it. A number sent in a direct chat without a word on whose it is says **Maybe**, and you say whether it is. An earlier number shows when you open the row. From groups only what somebody plainly calls their own is taken. No AI is asked for numbers, and only chats that are read anyway are looked at.
 
-No session gets an impression, and none is in a draft, on the phone, in statistics or in a log. A session gets a number in one case only: you typed the request in Claude Code yourself, and it runs `shikigami who <name> --contact`. Sessions woken by a message and other agents get none, and are not told whether there is one.
+**Birthday, company and habits** come out of chats too, by the same question as impressions, and only from what somebody says about themselves.
+
+- **Birthday**: they gave the date, or said "it is my birthday today". Where you wished them well and they thanked you, it says **Probably**. Only month and day are kept, never the year. A day of the lunar calendar is kept in their words. A certain one stands in **Dates** on that day; lunar and probable ones do not. No wishes are sent by themselves.
+- **Company**: only for people who are not colleagues in Lark. After a change, click it for the earlier ones and their dates.
+- **Prefers**: how they want to be reached, such as "Write, no voice messages" or "Reads no messages at night". It stands under **How you talk**, with the app and the day it was said. Click it for their words, to change or to delete it. Sessions see it before they write to that person, like the tone. The AI can only choose from eight fixed habits, so no words out of a chat are passed to a session. Your own can say anything.
+
+**Time there**: where the city of somebody is known and their clock differs from yours, the card shows what time it is for them. It comes from a table of cities, without AI. A country with several time zones, such as the USA, or accounts with cities that do not agree show nothing. When a follow-up falls between 22:00 and 8:00 for them, you are told as it is noted and in **Dates**. The time is never changed by itself.
+
+You can fill in birthday, company and habits under **More**. The AI never changes what you wrote, and what you delete does not come back. Chats that were read once more for impressions are not read again for these.
+
+No session gets an impression, a birthday or a company, and none is in a draft, on the phone, in statistics or in a log. A session gets a number in one case only: you typed the request in Claude Code yourself, and it runs `shikigami who <name> --contact`. Sessions woken by a message and other agents get none, and are not told whether there is one.
 
 ### People you only hear about
 
@@ -590,7 +602,7 @@ shikigami oncall board done 0b1e
 
 **Sessions that were stopped.** The permission check of Claude Code sometimes does not let a session take a step until you say so yourself in its tab. Such a session is at the top of what waits for you on the Overview, with what it wants to do, and **Go to** opens the tab. Shikigami does not answer for you and is no way around that check.
 
-**Sessions that stopped to wait for you.** A session that ended its turn with the line `[ocs-status: needs-user]`, as sessions opened with `ocs spawn` do, and to which nobody said anything since, is listed there too, in its own words, and **Go to** opens its tab. It goes away once you type there. One that already sent you a request is not listed twice. One that another session opened is listed only if it still waits after ten minutes, so that the other session can answer first. `shikigami oncall board` and the list of sessions show them as well.
+**Sessions that stopped to wait for you.** A session that ended its turn with the line `[ocs-status: needs-user]`, as sessions opened with `ocs spawn` do, and to which nobody said anything since, is listed there too, in its own words, and **Go to** opens its tab. It goes away once you type there. If there is nothing to answer, **Got it** takes it off the list until the session stops again. One that already sent you a request is not listed twice. One that another session opened is listed only if it still waits after ten minutes, so that the other session can answer first. `shikigami oncall board` and the list of sessions show them as well.
 
 ## Notifications
 
@@ -654,7 +666,7 @@ An unclear time ("tomorrow at 3") or a name that nobody or several people have i
 
 **Times.** Without a clock time from you, it only sends between 9:00 and 21:00. If the Mac was asleep, it makes up for up to an hour. After that, or when it has become night, it asks you whether to ask now.
 
-The Dates page of the Mac app has them in the week and the day, for every chat app, with how they ended for as long as they are kept, which is 7 days. A repeating one shows every time to come; how its earlier times went is not kept. Click one to change the time, skip one of a repeating question or drop it, or drag it to another time. A paired phone has the list on its Overview. The on-call tab lists them too, with **Change time** and **Cancel**. **Pause everything** and a trial stop them too. Handing chats back does not, since you asked for them separately. They need the on-call service. If it is not installed or not running, the command says so and notes nothing. For agents: `shikigami oncall followup` (`add`, `list`, `move`, `cancel`, `chase`).
+The Dates page of the Mac app has them in the week and the day, for every chat app, with how they ended for as long as they are kept, which is 7 days. A repeating one shows every time to come; how its earlier times went is not kept. Click one to change the time, skip one of a repeating question or drop it, or drag it to another time. A paired phone has them day by day on its Overview. The on-call tab lists them too, with **Change time** and **Cancel**. **Pause everything** and a trial stop them too. Handing chats back does not, since you asked for them separately. They need the on-call service. If it is not installed or not running, the command says so and notes nothing. For agents: `shikigami oncall followup` (`add`, `list`, `move`, `cancel`, `chase`).
 
 WeChat, DingTalk, Slack, Telegram and WhatsApp work the same once on-call is connected to them: `shikigami wechat|dingtalk|slack|telegram|whatsapp oncall followup`, or "Shikigami tomorrow 9am on DingTalk ask Owen …". Without Lark you need not name the app if only one of them knows the name. The person need not be covered. Their numbers start with a letter: w3 is WeChat, d3 DingTalk, s3 Slack, t3 Telegram, h3 WhatsApp. **Show me first** holds there too, and in a chat that you paused you also see the text first. Tags do not apply.
 

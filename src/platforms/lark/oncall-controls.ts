@@ -1,6 +1,7 @@
 // What the switches on the on-call tab do. Anything that starts automatic replies in a new place asks first.
 import { forgetCopies } from "../../backup.ts";
 import type { Desk } from "./oncall.ts";
+import { plain } from "./oncall-menu.ts";
 import type { Plan, Target } from "./oncall-policy.ts";
 import { binding } from "./routing.ts";
 import { decide, dropDrafts, letGo, postpone, recall, type Ask } from "./oncall-ask.ts";
@@ -261,7 +262,7 @@ const known = (p: Plan, t: Target): boolean => (p.exceptions?.[t.chat] !== undef
 
 async function page(desk: Desk, scope: "person" | "group", token?: string, trust = false, tag = false): Promise<{ items: Target[]; token?: string }> {
   const p = desk.plan(), found = await desk.candidates(scope, token, trust || tag), wake = desk.wake(), gone = leftIn(desk.db), last = (t: Target) => Number(gone.has(t.peer ?? ""));
-  found.items = [...found.items].sort((a, b) => last(a) - last(b)); // who left the company comes last
+  found.items = found.items.map(plain).sort((a, b) => last(a) - last(b)); // who left the company comes last
   if (tag) return { token: found.token, items: found.items.filter((t) => t.peer !== undefined) };
   if (trust) { const people = desk.trusted(); return { token: found.token, items: found.items.filter((t) => t.peer !== undefined && !Object.hasOwn(people, t.peer)) }; }
   return { token: found.token, items: found.items.filter((t) => p.targets[t.chat] === undefined && binding(wake, t.chat) === undefined) };

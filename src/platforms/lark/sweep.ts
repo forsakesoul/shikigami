@@ -72,6 +72,7 @@ export function unsweep(main: Desk, app: SideApp = "wechat"): void {
   main.db.transaction(() => {
     for (const n of apart(main.db)) if (n.by === "read" && appOf(n.key) === app) main.db.run("delete from local where k=?", ["apart:" + n.key + "|" + n.what]);
     main.db.run("delete from local where k glob ? and json_extract(v,'$.by')<>'said' and json_extract(v,'$.no') is null", ["contact:" + app + ":*"]);
+    main.db.run("delete from local where k glob ? and json_extract(v,'$.by')='read' and json_extract(v,'$.no') is null", ["own:" + app + ":*"]);
     main.db.run("delete from local where (k glob 'impress:*' or k glob 'gist:*') and json_extract(v,'$.by')='read' and json_extract(v,'$.key') glob ?", [app + ":*"]);
     main.db.run("delete from local where k=? or (k glob ? and json_extract(v,'$.no') is null)", [sweepKey(app), "met:" + app + ":*"]);
   })();

@@ -3,8 +3,10 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { spent } from "../src/ai-use.ts";
+import { OTHERS } from "../src/confined-others.ts";
 import { findAis, linking } from "../src/ai.ts";
 import { signInLine } from "../src/codex-signin.ts";
+import { oldAi, troubleSaid } from "../src/ai-old.ts";
 import { chosen, confined, confinedArgs, ownHome, readRun, signInScript, whyNot } from "../src/confined.ts";
 import { kindOf } from "../src/run-trouble.ts";
 import { forgetShell, withShell } from "../src/shell-env.ts";
@@ -38,7 +40,7 @@ beforeEach(() => {
   for (const d of ["bin", "log", "home/.codex", "home/.config/stop-slop-zh"]) mkdirSync(join(root, d), { recursive: true });
   writeFileSync(join(log, "help"), HELP); writeFileSync(join(log, "features"), FEATURES);
   writeFileSync(join(root, "bin", "codex"), `#!/bin/sh
-case "$1 $2" in "exec --help") cat "$FAKE_CODEX/help"; exit;; "features list") cat "$FAKE_CODEX/features"; exit;; esac
+case "$1 $2" in "exec --help") cat "$FAKE_CODEX/help"; exit;; "features list") cat "$FAKE_CODEX/features"; exit;; "--version ") echo "codex-cli 0.165.0-alpha.1.2"; exit;; esac
 n=$(printf %03d $(ls "$FAKE_CODEX" | grep -c args))-$$
 env >"$FAKE_CODEX/$n.env"; cat >"$FAKE_CODEX/$n.in"; printf '%s\\n' "$@" >"$FAKE_CODEX/$n.args"
 [ -e "$FAKE_CODEX/slow" ] && sleep 30
@@ -105,6 +107,22 @@ test("a Codex that cannot be confined is not started, and there is no other way"
   writeFileSync(join(log, "help"), "");
   expect(() => confined("spawn", "/", "--run-id", id(), "--", "x")).toThrow(expect.objectContaining({ trouble: "old" }));
   expect(started()).toEqual([]);
+});
+
+test("one that is too old is named with its version and the least that would do, until another one is there", async () => {
+  writeFileSync(join(log, "help"), HELP.replace("--no-subagents ", ""));
+  expect(() => confined("spawn", "/", "--run-id", id(), "--", "x")).toThrow(expect.objectContaining({ trouble: "old" }));
+  expect(oldAi()).toEqual({ id: "codex", version: "0.165.0-alpha.1.2", least: "0.179.0", lacks: ["--no-subagents"] });
+  for (const l of ["zh", "en", "ja", "es"] as const) for (const part of ["Codex", "0.165.0-alpha.1.2", "0.179.0"]) expect(troubleSaid(l, "old")).toContain(part);
+  // Another program in its place: nothing is known of that one yet.
+  const bin = join(root, "bin", "codex");
+  writeFileSync(bin, readFileSync(bin, "utf8") + "# new\n");
+  expect(oldAi()).toBeUndefined();
+  expect(troubleSaid("en", "old")).toBe(reasons.en.old);
+  // One that does not answer need not be old.
+  writeFileSync(join(log, "help"), "");
+  expect(() => confined("spawn", "/", "--run-id", id(), "--", "x")).toThrow(expect.objectContaining({ trouble: "old" }));
+  expect(oldAi()).toBeUndefined();
 });
 
 test("an answer after any use of a tool is not used", async () => {
@@ -243,7 +261,8 @@ test("Codex cannot run: the chat waits for the user, who is told why", async () 
   d.set("notify", { from: 0, to: 0 }); // at any hour
   Object.assign(d.api, { get: async (...a: string[]) => { if (a.includes("--text")) told = a[a.indexOf("--text") + 1]!; return {}; } });
   await d.alerts();
-  expect(told).toContain(reasons.en.old);
+  expect(told).toContain(troubleSaid("en", "old"));
+  expect(told).toContain("Codex is too old (it is 0.165.0-alpha.1.2");
   d.db.close();
 });
 
@@ -381,4 +400,51 @@ test("for the anonymous count: a draft for somebody, or an AI that did not work,
   expect(noted()).toEqual(["drafted"]);
   writeFileSync(join(log, "err"), "You hit your usage limit"); await go("sort");
   expect(noted()).toEqual(["ai", "drafted"]);
+});
+
+test("pictures go with the prompt as images, and the session gets no tool or folder for them", async () => {
+  // A Codex without -i is not started for pictures.
+  expect(confinedArgs(HELP, FEATURES, { pictures: ["/p/a.png"] })).toBeNull();
+  const WITH = HELP + " -i, --image <FILE>...";
+  const one = confinedArgs(WITH, FEATURES, { pictures: ["/p/a.png", "/p/b.jpg"] })!;
+  expect(one.slice(one.indexOf("-i"), one.indexOf("-i") + 4)).toEqual(["-i", "/p/a.png", "-i", "/p/b.jpg"]);
+  expect(one.at(-1)).toBe("-");
+  const two = confinedArgs(WITH, FEATURES, { session: "thread-0001", pictures: ["/p/a.png"] })!;
+  expect(two.slice(0, 2)).toEqual(["exec", "resume"]);
+  expect(two.indexOf("/p/a.png")).toBeLessThan(two.indexOf("thread-0001"));
+  expect(confinedArgs(WITH, FEATURES)!.some((a) => a === "-i")).toBeFalse();
+  writeFileSync(join(log, "help"), WITH);
+  const run = id();
+  confined("spawn", "/", "--host", "codex", "--via", "headless", "--run-id", run, "--picture", "/p/a.png", "--picture", "/p/b.png", "--", "a text that names no file");
+  expect(await over(run)).toMatchObject({ state: "ended", code: 0 });
+  const s = started()[0]!;
+  expectConfined(s);
+  expect(s.args.filter((a) => a === "-i")).toHaveLength(2);
+  expect(s.args).toContain("/p/a.png");
+  expect(s.args.at(-1)).toBe("-");
+  expect(s.prompt).toBe("a text that names no file");
+});
+
+test("Claude gets pictures in the stream of messages, with no tool; a run that saw them is a success", async () => {
+  const bin = join(root, "bin", "claude"), pic = join(root, "a.png");
+  writeFileSync(pic, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  writeFileSync(bin, '#!/bin/sh\ncase "$1" in --help) printf "%s\\n" "--safe-mode" "--strict-mcp-config" "--disable-slash-commands" "--no-session-persistence" "--no-chrome" "--tools <tools...>" "--output-format" "--input-format <format>"; exit;; esac\n');
+  chmodSync(bin, 0o755);
+  const ai = { id: "claude" } as const, plain = OTHERS.claude.ready(bin, process.env, ai)!;
+  expect(plain.args).toEqual(["-p", "--safe-mode", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence", "--no-chrome", "--tools", "", "--output-format", "stream-json", "--verbose"]);
+  expect(OTHERS.claude.body!("hi", ai)).toBe("hi");
+  const withPic = OTHERS.claude.ready(bin, process.env, ai, [pic])!;
+  expect(withPic.args).toContain("--tools");
+  expect(withPic.args[withPic.args.indexOf("--tools") + 1]).toBe("");
+  expect(withPic.args[withPic.args.indexOf("--input-format") + 1]).toBe("stream-json");
+  expect(withPic.args.some((a) => a === "--add-dir" || a === "Read")).toBeFalse();
+  const sent = JSON.parse(OTHERS.claude.body!("look", ai, [pic]));
+  expect(sent.type).toBe("user");
+  expect(sent.message.content[0]).toEqual({ type: "text", text: "look" });
+  expect(sent.message.content[1].type).toBe("image");
+  expect(sent.message.content[1].source).toEqual({ type: "base64", media_type: "image/png", data: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).toString("base64") });
+  // It says itself what it was given: nothing is a success, any tool is not.
+  const run = (tools: string[]) => OTHERS.claude.read([{ type: "system", subtype: "init", tools, mcp_servers: [] }, { type: "result", is_error: false, subtype: "success", result: '{"reply":"a red mug"}' }].map((x) => JSON.stringify(x)).join("\n") + "\n");
+  expect(run([])).toMatchObject({ done: true, acted: false, reply: '{"reply":"a red mug"}' });
+  for (const tools of [["Bash"], ["Read", "Bash"], ["Read"]]) expect(run(tools).acted).toBeTrue();
 });

@@ -3,6 +3,9 @@
 // in to GitHub and making the repository there is left to the user.
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { bodyOf, folder, read, sources, webMemory, type Existing, type Found, type Source } from "./notes-import.ts";
 import { byUse, getGh, type Fault } from "./recommended.ts";
 import { toolEnv, type Asks } from "./tools.ts";
 import SHIPPED from "./tools-list.json";
@@ -15,7 +18,7 @@ export interface NotesDeps {
   /** memory-use can run on this computer at all. */
   fits: boolean;
   /** Runs memory-use; null where it is not installed. */
-  run: (args: string[], ms: number) => Promise<Said | null>;
+  run: (args: string[], ms: number, input?: string) => Promise<Said | null>;
   /** Apple's own git and python3 are missing, which memory-use needs. */
   lacks: () => Promise<boolean>;
   /** Shows the window of Apple that installs them. */
@@ -34,16 +37,18 @@ export interface NotesDeps {
 }
 /** How the notes stand, as `memory-use status --json` has it. */
 interface Status { dir: string; mode: "none" | "local" | "synced"; repo: string | null; notes: number; last_sync: string | null; waiting: number; problem: string | null }
-export type Doing = "apple" | "install" | "update" | "start" | "gh" | "login" | "repos" | "create" | "connect" | "sync";
-type Trouble = { what: Doing; why?: "public" | "secret" | "login" | "offline" | "download" };
+export type Doing = "apple" | "install" | "update" | "start" | "gh" | "login" | "repos" | "create" | "connect" | "sync" | "read" | "import" | "undo";
+type Trouble = { what: Doing | "folder" | "web"; why?: "public" | "secret" | "login" | "offline" | "download" };
+/** An import that was made: its notes have keys that begin with import/<id>/. */
+interface Batch { id: string; count: number }
 
 const AGE_MS = 20_000, APPLE_MS = 30 * 60_000, MADE_MS = 15 * 60_000, STEP_MS = 5_000;
 const NEW = "https://github.com/new?visibility=private&name=";
 
-async function run(bin: string | null, args: string[], env: Env, ms: number, signal?: AbortSignal, heard?: (text: string) => void): Promise<Said | null> {
+async function run(bin: string | null, args: string[], env: Env, ms: number, signal?: AbortSignal, heard?: (text: string) => void, input?: string): Promise<Said | null> {
   if (bin === null) return null;
   try {
-    const p = Bun.spawn([bin, ...args], { env, cwd: env.HOME || homedir(), stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: ms, windowsHide: true, ...(signal ? { signal } : {}) });
+    const p = Bun.spawn([bin, ...args], { env, cwd: env.HOME || homedir(), stdin: input === undefined ? "ignore" : new Blob([input]), stdout: "pipe", stderr: "pipe", timeout: ms, windowsHide: true, ...(signal ? { signal } : {}) });
     const read = async (from: ReadableStream<Uint8Array>) => { let all = ""; const d = new TextDecoder(); for await (const part of from as unknown as AsyncIterable<Uint8Array>) { all += d.decode(part, { stream: true }); heard?.(all); } return all; };
     const [out, err, code] = await Promise.all([read(p.stdout), read(p.stderr), p.exited]);
     return { code, out, err };
@@ -57,7 +62,7 @@ export function notesDeps(env: Env = process.env, moved: () => void = () => {}):
   const bin = (name: string) => Bun.which(name, { PATH: full.PATH! }), mac = process.platform === "darwin";
   return {
     fits: SHIPPED.tools.find((t) => t.name === "memory-use")?.platforms.includes(process.platform + "-" + process.arch) === true,
-    run: (args, ms) => run(bin("memory-use"), args, full, ms),
+    run: (args, ms, input) => run(bin("memory-use"), args, full, ms, undefined, undefined, input),
     lacks: async () => {
       const at = ["git", "python3"].map(bin);
       if (at.includes(null)) return true;
@@ -130,8 +135,14 @@ export class Notes {
   private trouble: Trouble | undefined;
   private repos: { name: string; empty: boolean }[] | undefined;
   private stop: AbortController | undefined;
+  private batches: Batch[] = [];
+  private from: Source[] | undefined;
+  private found: Found | undefined;
+  private group = "";
+  /** How the last import or its undoing ended. */
+  private ended: { added?: number; removed?: number; kept?: string[]; left?: number } | undefined;
   changed: () => void = () => {};
-  constructor(private deps: NotesDeps) {}
+  constructor(private deps: NotesDeps, private env: Env = process.env, private home = homedir()) {}
 
   /** Asks memory-use, which reads only this computer for that. One look at a time. */
   look(): Promise<void> { return (this.looking ??= this.lookNow().finally(() => { this.looking = undefined; this.read = this.deps.now(); this.changed(); })); }
@@ -144,6 +155,7 @@ export class Notes {
       const s = JSON.parse(r.out) as Status;
       if (!["none", "local", "synced"].includes(s.mode)) throw Error("mode");
       this.status = s;
+      this.batches = s.mode === "none" ? [] : batchesOf(await this.notes());
     } catch {
       // argparse ends with 2 for a command that it does not know. Anything else is a bad moment: what was known stays.
       if (r.code === 2) { this.old = true; this.status = undefined; }
@@ -158,6 +170,7 @@ export class Notes {
     const state = this.read === 0 ? "looking" : this.old ? "old" : !this.here || !s || s.mode === "none" ? "none" : s.mode;
     return {
       state, ...(this.doing ? { doing: this.doing } : {}), ...(this.code ? { code: this.code } : {}), ...(this.trouble ? { trouble: this.trouble } : {}), ...(this.repos ? { picking: true, repos: this.repos } : {}),
+      ...(this.batches.length > 0 ? { batches: this.batches } : {}), ...(this.ended ? { ended: this.ended } : {}), ...(this.from ? { import: this.showImport() } : {}),
       ...(s && s.mode !== "none" ? { dir: s.dir.startsWith(home + "/") ? "~" + s.dir.slice(home.length) : s.dir, count: s.notes, repo: s.repo ?? "", waiting: s.waiting, problem: s.problem ?? "", ...(s.last_sync && !Number.isNaN(Date.parse(s.last_sync)) ? { last: new Date(s.last_sync).toISOString() } : {}) } : {}),
     };
   }
@@ -167,7 +180,7 @@ export class Notes {
   async act(verb: string, words: string, l: Locale): Promise<Ended | Asks> {
     const w = WORDS[l], n = this.status?.notes ?? 0;
     if (verb === "me-look") { if (!this.doing && this.deps.now() - this.read > AGE_MS) void this.look(); return undefined; }
-    if (verb === "me-calm") { this.trouble = undefined; this.repos = undefined; this.changed(); return undefined; }
+    if (verb === "me-calm") { this.trouble = undefined; this.repos = undefined; this.ended = undefined; this.changed(); return undefined; }
     if (verb === "me-stop") { this.stop?.abort(); return undefined; }
     if (verb === "me-open") {
       if (!this.status || !existsSync(this.status.dir)) return "gone";
@@ -184,6 +197,7 @@ export class Notes {
     if (verb === "me-update") { void this.work("update", async () => { const f = await this.deps.put(true); return f && { what: "update", ...(f === "download" ? { why: f } : {}) }; }); return undefined; }
     if (!this.status || this.status.mode === "none") return "gone";
     if (verb === "me-sync") { void this.sync(); return undefined; }
+    if (verb.startsWith("me-in-")) return this.bring(verb.slice(6), words, l);
     if (this.status.mode !== "local") return "gone";
     if (verb === "me-hub") {
       if ((await this.deps.gh(["--version"], 15_000)) === null) return { name: "gh", detail: w.gh, do: async () => { void this.choose(); return undefined; } };
@@ -233,7 +247,10 @@ export class Notes {
       had = await this.deps.run(["init", "--local", "--yes"], 120_000);
       // What it ends with also counts other things that are not in order. Whether there are notes now is what matters.
       await this.look();
-      return this.status && this.status.mode !== "none" ? undefined : { what: "start" };
+      if (!this.status || this.status.mode === "none") return { what: "start" };
+      const from = sources(this.env, this.home); // asked at once, so that nobody has to look for it
+      if (from.length > 0) this.from = from;
+      return undefined;
     });
   }
   private sync(): Promise<void> {
@@ -303,4 +320,113 @@ export class Notes {
     const why = whyNot(r?.err ?? "");
     return { what: "connect", ...(why ? { why } : {}) };
   }
+
+  // ---- bringing in what other AIs know ----
+
+  private async notes(): Promise<{ path: string; title: string; key: string | null }[]> {
+    const r = await this.deps.run(["notes", "--json"], 60_000);
+    try { return JSON.parse(r?.out ?? "[]"); } catch { return []; }
+  }
+  private showImport(): object {
+    const f = this.found, out = { sources: this.from!.map((s) => ({ id: s.id, kind: s.kind, count: s.count, on: s.on, ...(s.at ? { name: s.at.split(/[\\/]/).pop() } : {}) })) };
+    if (!f) return out;
+    const lost = (x: Record<string, number>) => Object.entries(x).map(([from, count]) => ({ from, count }));
+    return {
+      ...out, read: true, ticked: chosen(f).length, merged: f.merged, already: f.already, long: f.long, secrets: lost(f.secrets), personal: lost(f.personal),
+      groups: f.groups.map((g) => { const of = f.entries.filter((e) => e.group === g.id); return { ...g, count: of.length, on: of.filter((e) => e.on).length }; }), open: this.group,
+      entries: f.entries.filter((e) => e.group === this.group).slice(0, SHOWN).map((e) => ({ id: e.id, title: e.title, on: e.on, why: e.why ?? "" })),
+      conflicts: f.conflicts.map((c) => ({ id: c.entry.id, title: c.title, path: c.path, old: c.old.slice(0, 400), new: c.entry.body.slice(0, 400), pick: c.pick })),
+    };
+  }
+  private async bring(verb: string, words: string, l: Locale): Promise<Ended | Asks> {
+    const w = BRING[l], f = this.found;
+    const plus = (s: Source) => { this.from = [...(this.from ?? sources(this.env, this.home)).filter((x) => x.id !== s.id), s]; this.found = undefined; this.trouble = undefined; };
+    switch (verb) {
+      case "look": this.from = sources(this.env, this.home); this.found = undefined; this.ended = undefined; this.trouble = undefined; break;
+      case "shut": this.from = this.found = undefined; this.trouble = undefined; break;
+      case "back": this.found = undefined; break;
+      case "from": { const s = this.from?.find((x) => x.id === words); if (!s) return "gone"; s.on = !s.on; break; }
+      case "folder": { const s = folder(words); if (s) plus(s); else this.trouble = { what: "folder" }; break; }
+      case "web": { const text = await webMemory(words); if (text) plus({ id: "web", kind: "web", count: 1, on: true, at: words, text }); else this.trouble = { what: "web" }; break; }
+      case "paste": if (!words.trim()) return "gone"; plus({ id: "paste", kind: "paste", count: 1, on: true, text: words }); break;
+      case "read": if (!this.from?.some((s) => s.on)) return "gone"; void this.readThem(); return undefined;
+      case "open": this.group = this.group === words ? "" : words; break;
+      case "all": case "group": {
+        const of = f?.entries.filter((e) => e.group === words) ?? [];
+        if (of.length === 0) return "gone";
+        // One press takes what is likely wanted, the next one nothing.
+        const none = of.every((e) => !e.on), usual = of.filter((e) => !e.why);
+        for (const e of of) e.on = verb === "all" || (none && (usual.length === 0 || !e.why));
+        break;
+      }
+      case "one": { const e = f?.entries.find((x) => x.id === words); if (!e) return "gone"; e.on = !e.on; break; }
+      case "pick": { const [id, pick] = words.split(":"), c = f?.conflicts.find((x) => x.entry.id === id); if (!c || !["old", "new", "both"].includes(pick!)) return "gone"; c.pick = pick as typeof c.pick; break; }
+      case "take": { const n = f ? chosen(f).length : 0; return n === 0 ? "gone" : { name: String(n), detail: w.take(this.status?.repo ?? ""), do: async () => { void this.save(); return undefined; } }; }
+      case "undo": { const b = this.batches.find((x) => x.id === words); return b ? { name: String(b.count), detail: w.undo, do: async () => { void this.undo(b.id); return undefined; } } : "gone"; }
+      default: return "gone";
+    }
+    this.changed();
+    return undefined;
+  }
+  private readThem(): Promise<void> {
+    return this.work("read", async () => {
+      if ((await this.deps.run(["note", "--batch", "--dry-run"], 30_000, "[]"))?.code !== 0) {
+        this.step("update");
+        const f = await this.deps.put(true);
+        if (f || (await this.deps.run(["note", "--batch", "--dry-run"], 30_000, "[]"))?.code !== 0) return { what: "update", ...(f === "download" ? { why: f } : {}) };
+        this.step("read");
+      }
+      const there: Existing[] = [];
+      for (const x of await this.notes()) there.push({ ...x, body: bodyOf(await readFile(join(this.status!.dir, x.path), "utf8").catch(() => "")) });
+      const f = await read(this.from!, there, this.env, this.home);
+      // memory-use knows what a password or a key looks like, also the ones that the user told it about.
+      const all = [...f.entries, ...f.conflicts.map((c) => c.entry)], said = await this.batch(all, "check", ["--dry-run"]);
+      if (!said) return { what: "read" };
+      const out = new Map(said.map((r) => [r.key!.split("/").pop(), r.outcome]));
+      for (const e of all) if (out.get(e.id) === "secret") f.secrets[e.from] = (f.secrets[e.from] ?? 0) + 1; else if (out.get(e.id) !== "created") f.long++;
+      const fine = (e: { id: string }) => out.get(e.id) === "created";
+      f.entries = f.entries.filter(fine); f.conflicts = f.conflicts.filter((c) => fine(c.entry));
+      f.groups = f.groups.filter((g) => f.entries.some((e) => e.group === g.id));
+      this.found = f; this.group = "";
+      return undefined;
+    });
+  }
+  private async batch(list: (Found["entries"][number] & { replaces?: string })[], id: string, more: string[]): Promise<{ key: string | null; outcome: string }[] | undefined> {
+    const items = list.map((e) => ({ title: e.title, body: e.body, key: "import/" + id + "/" + e.id, ...(e.from ? { source: e.from.slice(0, 290) } : {}), ...(e.date ? { date: e.date } : {}), ...(e.replaces ? { replaces: e.replaces } : {}) }));
+    const r = await this.deps.run(["note", "--batch", ...more], 15 * 60_000, JSON.stringify(items));
+    try { return r?.code === 0 ? JSON.parse(r.out) : undefined; } catch { return undefined; }
+  }
+  private save(): Promise<void> {
+    return this.work("import", async () => {
+      const list = chosen(this.found!), id = stamp(this.deps.now()), said = await this.batch(list, id, ["--folder", "import-" + id]);
+      if (!said) return { what: "import" };
+      const added = said.filter((r) => r.outcome === "created").length;
+      this.ended = { added, left: list.length - added };
+      this.from = this.found = undefined;
+      return undefined;
+    });
+  }
+  private undo(id: string): Promise<void> {
+    return this.work("undo", async () => {
+      const names = new Map((await this.notes()).map((x) => [x.path, x.title])), r = await this.deps.run(["forget", "--prefix", "import/" + id + "/"], 15 * 60_000);
+      if (r?.code !== 0) return { what: "undo" };
+      const said = JSON.parse(r.out) as { path: string; outcome: string }[], kept = said.filter((x) => x.outcome === "kept");
+      this.ended = { removed: said.length - kept.length, kept: kept.map((x) => names.get(x.path) ?? x.path) };
+      return undefined;
+    });
+  }
 }
+const SHOWN = 300;
+const chosen = (f: Found) => [...f.entries.filter((e) => e.on), ...f.conflicts.filter((c) => c.pick !== "old").map((c) => ({ ...c.entry, ...(c.pick === "new" ? { replaces: c.path } : {}) }))];
+const stamp = (t: number): string => { const d = new Date(t), p = (n: number) => String(n).padStart(2, "0"); return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()); };
+function batchesOf(notes: { key: string | null }[]): Batch[] {
+  const n = new Map<string, number>();
+  for (const x of notes) { const id = /^import\/(\d{8}-\d{6})\//.exec(x.key ?? "")?.[1]; if (id) n.set(id, (n.get(id) ?? 0) + 1); }
+  return [...n].map(([id, count]) => ({ id, count })).sort((a, b) => b.id.localeCompare(a.id)).slice(0, 5);
+}
+const BRING: Record<Locale, { take: (repo: string) => string; undo: string }> = {
+  zh: { take: (r) => "原来的文件不动。以后想撤回，在这一页点一下就行。" + (r ? "\n\n笔记会同步到 " + r + "。撤回以后，仓库的历史里还留着。" : ""), undo: "这次导入的笔记会去掉，被替换的旧笔记恢复。你改过的留着。原来的文件不受影响。" },
+  en: { take: (r) => "The original files stay as they are. You can take the import back on this page." + (r ? "\n\nThe notes are synced to " + r + ". Its history keeps them even after you take them back." : ""), undo: "The notes of this import go, and the notes they replaced hold again. What you edited stays. The original files are not touched." },
+  ja: { take: (r) => "元のファイルはそのままです。あとからこのページで取り消せます。" + (r ? "\n\nメモは " + r + " に同期されます。取り消しても、リポジトリの履歴には残ります。" : ""), undo: "この取り込みで入れたメモを消し、置き換えた元のメモを戻します。編集したものは残ります。元のファイルには触れません。" },
+  es: { take: (r) => "Los archivos originales no cambian. Puedes deshacer la importación en esta página." + (r ? "\n\nLas notas se sincronizan con " + r + ". Su historial las conserva aunque la deshagas." : ""), undo: "Se quitan las notas de esta importación y vuelven las que sustituyeron. Lo que editaste se queda. Los archivos originales no se tocan." },
+};

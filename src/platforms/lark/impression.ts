@@ -7,6 +7,7 @@ import { redact } from "../../report.ts";
 import { secretive } from "../../secretive.ts";
 import type { Locale } from "../../i18n.ts";
 import { clean, key as plain } from "./duty.ts";
+import { OWN_FORM, OWN_PART } from "./own.ts";
 import { apart, appOf, delicate, hiddenApp, setApart, type AppName, type Met } from "./people.ts";
 
 export interface Quoted { mine: boolean; text: string }
@@ -34,7 +35,7 @@ const put = (desk: Store, i: Impression) => desk.set("impress:" + i.id, i);
 const wanted = (desk: Store, k: string) => !hiddenApp(desk, appOf(k)) && !desk.get<Met | null>("met:" + k)?.no;
 
 /** What the question about a chat asks for as well. who: several people are asked about, each by a key. */
-export const MOMENTS_FORM = (who: boolean): string => '"moments":[{' + (who ? '"who":string,' : "") + '"text":string,"proof":[number],"sure":boolean,"weight":1|2|3,"same":string|null}]';
+export const MOMENTS_FORM = (who: boolean): string => '"moments":[{' + (who ? '"who":string,' : "") + '"text":string,"proof":[number],"sure":boolean,"weight":1|2|3,"same":string|null}],' + OWN_FORM(who);
 export function momentsPart(desk: Store, lang: Locale, people: readonly { alias?: string; key: string }[], gist: boolean): string {
   const all = impressions(desk.db), known = people.flatMap((p) => all.filter((i) => i.key === p.key).sort(order).slice(0, 12).map((i) => ({ id: i.id, ...(p.alias ? { who: p.alias } : {}), text: i.text, ...(i.by === "said" ? { fixed: true } : {}) })));
   const was = gist && people[0] ? desk.get<Gist | null>("gist:" + people[0].key) : undefined, old = was?.by === "read" ? was.text : undefined, met = was?.met, them = people[0]?.alias ? "that person" : '"them"';
@@ -45,6 +46,7 @@ export function momentsPart(desk: Store, lang: Locale, people: readonly { alias?
     "same: the id under Known moments that is about the same thing, then text puts both into one statement; else null. Do not give a known one again without anything new. " +
     (gist ? 'gist: who this is, for "me" who has forgotten: in at most 60 characters in ' + speak[lang] + ", one or two sentences, what they are to \"" + you[lang] + "\", how the two know each other, and what they talked about last. Only what the lines or Known gist say; leave out what is not known, do not say that it is not known, and give null if nothing is. " : "") +
     "For " + (gist ? "both" : "moments") + ": never health, money, pay, addresses, papers, numbers, beliefs, politics, quarrels, love affairs, what they confided about somebody else, or any judgement of a person, good or bad. Invent nothing and combine nothing that the lines do not combine. Few or none is a good answer. " +
+    OWN_PART +
     (known.length ? "Known moments: " + JSON.stringify(known) + " " : "") + (old ? "Known gist: " + JSON.stringify(old) + " " : "") + (met ? "How they met is noted already, do not say it again: " + JSON.stringify(met) + " " : "") + "\n";
 }
 export const GIST_FORM = '"gist":string|null';

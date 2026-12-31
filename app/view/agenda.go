@@ -108,7 +108,8 @@ func (m *Model) readAgenda(keep []string) {
 	first, n := m.daysNow()
 	c := m.agenda.Peek()
 	ask := desk.AgendaAsk{From: first, Days: n, Keep: keep}
-	if c.Day {
+	if m.afar() { // colleagues are for the page of dates
+	} else if c.Day {
 		ask.With = []string{"*"}
 	} else if c.With.ID != "" {
 		ask.With = []string{c.With.ID}
@@ -125,6 +126,8 @@ func (m *Model) readAgenda(keep []string) {
 			switch {
 			case err != nil && keep != nil:
 				m.fail(err)
+			case err != nil && m.afar() && turn == m.agendaAsk: // nothing there is no sign of a free day
+				m.agenda.Update(func(c calendar) calendar { c.Got, c.Of = desk.Agenda{Why: "failed"}, first; return c })
 			case err == nil && turn == m.agendaAsk: // else the user went on meanwhile
 				m.agenda.Update(func(c calendar) calendar { c.Got, c.Of = got, first; return c })
 			}
@@ -150,14 +153,7 @@ func (m *Model) allFollows(x desk.Agenda) (out []piece) {
 			return
 		}
 		seen[f.ID] = f
-		p := piece{follow: f, kind: toAsk}
-		switch {
-		case f.State == "done":
-			p.kind = settledAsk
-		case f.State == "ask" || f.Halted:
-			p.kind = toNod
-		}
-		out = append(out, p)
+		out = append(out, pieceFor(f))
 	}
 	for _, f := range m.snap.Get().Follow {
 		add(f)
@@ -179,6 +175,18 @@ func (m *Model) allFollows(x desk.Agenda) (out []piece) {
 		}
 	}
 	return out
+}
+
+// pieceFor is a question as one of a day.
+func pieceFor(f desk.Follow) piece {
+	p := piece{follow: f, kind: toAsk}
+	switch {
+	case f.State == "done":
+		p.kind = settledAsk
+	case f.State == "ask" || f.Halted:
+		p.kind = toNod
+	}
+	return p
 }
 
 // askedAt is where a question stands: when it went out, or else when it will.
@@ -254,6 +262,22 @@ func (m *Model) laid(first time.Time, n int, x desk.Agenda) (timed []piece, whol
 	}
 	for _, l := range leaves {
 		lay(band{title: t.Away(l.Name), look: toneWait}, l.Day, l.Last)
+	}
+	if net := m.snap.Get().Net; net != nil {
+		for _, k := range net.People {
+			for _, o := range k.Own {
+				month, date := monthDay(o.Text)
+				if o.What != "birthday" || !o.Sure || month == 0 {
+					continue
+				}
+				for i := range n {
+					if d := first.AddDate(0, 0, i); int(d.Month()) == month && d.Day() == date {
+						on := d.Format(time.DateOnly)
+						lay(band{title: m.T.Recall.Birthday(k.Name), look: toneAccent}, on, on)
+					}
+				}
+			}
+		}
 	}
 	plans := x.Plans
 	if x.Plans == nil {
@@ -557,6 +581,16 @@ func (m *Model) agendaKey() string {
 	out := fmt.Sprint(x.Follow == nil, x.Absent, m.dates().Made, m.dates().Gone)
 	if x.Away != nil {
 		out += fmt.Sprint(x.Away.On, x.Away.From, x.Away.To)
+	}
+	if x.Net != nil {
+		for _, k := range x.Net.People {
+			out += k.Zone
+			for _, o := range k.Own {
+				if o.What == "birthday" && o.Sure {
+					out += k.Name + o.Text
+				}
+			}
+		}
 	}
 	for _, f := range x.Follow {
 		f.Times = nil
@@ -894,9 +928,14 @@ func (m *Model) aboutEvent(e desk.Event) {
 }
 
 func (m *Model) aboutPlan(p desk.Agreed) {
-	t := m.T.Dates
 	ui.Text(p.Title).Style(strong)
 	ui.Text(m.when(p.When)).Style(small, digits)
+	m.planMore(p)
+}
+
+// planMore is what the entry itself does not say, and the button to take it back.
+func (m *Model) planMore(p desk.Agreed) {
+	t := m.T.Dates
 	note := ""
 	switch {
 	case p.Yours:
@@ -920,10 +959,9 @@ func (m *Model) aboutPlan(p desk.Agreed) {
 // aboutFollow is a question with what is to happen or what came of it, and the
 // buttons to change it.
 func (m *Model) aboutFollow(p piece, shut func()) {
-	t, w, f := m.T.Agenda, m.T.Follow, p.follow
-	over, writing := p.kind == settledAsk, ui.NewSignal(false)
+	t, f := m.T.Agenda, p.follow
 	title := t.Ask(f.Name)
-	if over {
+	if p.kind == settledAsk {
 		title = t.Asked(f.Name)
 	}
 	ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
@@ -933,6 +971,12 @@ func (m *Model) aboutFollow(p piece, shut func()) {
 			ui.Text(dotted(m.when(desk.When{At: askedAt(f)}), m.T.Kind(f.App, f.Scope))).Style(small, digits)
 		})
 	})
+	m.followMore(p, shut)
+}
+
+func (m *Model) followMore(p piece, shut func()) {
+	t, w, f := m.T.Agenda, m.T.Follow, p.follow
+	over, writing := p.kind == settledAsk, ui.NewSignal(false)
 	if f.Text != "" && !p.again {
 		ui.Column().Style(s.Background(quiet), s.Radius(8), s.Padding(8, 10)).Children(func() {
 			ui.Text(f.Text).Style(s.FontSize(12), s.LineHeight(1.5), s.MaxLines(6))
@@ -942,7 +986,7 @@ func (m *Model) aboutFollow(p piece, shut func()) {
 	if p.kind == toNod {
 		ink = amber
 	}
-	known(icons.MessageCircle, m.followNote(f), ink)
+	known(icons.MessageCircle, ui.Untrack(func() string { return m.followNote(f) }), ink)
 	if f.Every != "" && !over {
 		known(icons.RefreshCw, dotted(f.Every, t.Repeats), s.Palette.Text)
 	}
@@ -954,7 +998,7 @@ func (m *Model) aboutFollow(p piece, shut func()) {
 	}
 	ui.Row().Style(s.Gap(8), s.Margin(4, 0, 0, 0), s.Wrap(true)).Children(func() {
 		if !over {
-			if f.State == "ask" {
+			if f.State == "ask" && !m.afar() {
 				button(w.See, nil, primary, func() { shut(); m.Go(pageHome) }).Label(w.See + " " + f.Name)
 			}
 			button(w.Move, icons.Clock, plain, func() {}).Label(w.Move + " " + f.Name).Disabled(m.locked).PopoverMenuButton(func(menu *ui.Menu) {
@@ -972,7 +1016,9 @@ func (m *Model) aboutFollow(p piece, shut func()) {
 			button(no, nil, plain, m.press(desk.FollowCancel, f.ID, f.Name)).Label(no + " " + f.Name).Disabled(m.locked)
 		}
 		c := desk.Chat{ID: f.Chat, App: f.App, Name: f.Name, Scope: f.Scope, Who: f.Who}
-		iconButton(icons.ExternalLink, m.T.OpenChat[f.App]+" "+f.Name, m.about(c, desk.OpenChat))
+		if !m.afar() {
+			iconButton(icons.ExternalLink, m.T.OpenChat[f.App]+" "+f.Name, m.about(c, desk.OpenChat))
+		}
 	})
 	ui.Show(writing.Get, func() { m.writeTime(f, func() { writing.Set(false) }) })
 }

@@ -4,6 +4,12 @@
 import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
+  "0.95.0": {
+    en: "`shikigami who <name>` now also says how somebody wants to be reached, such as no voice messages: go by it. A follow-up says when it is night for them",
+    zh: "`shikigami who <名字>` 现在还会写对方希望怎么联系，比如别发语音，照着做。记跟进时，如果对方那边是夜里会写出来，把它告诉用户",
+    ja: "`shikigami who <名前>` に連絡のしかたの希望（音声は避ける等）も出ます。それに従ってください。フォローアップが相手の夜に当たるとその旨が出ます",
+    es: "`shikigami who <nombre>` dice también cómo quiere que le escriban, por ejemplo sin audios: síguelo. Un seguimiento avisa si allí es de noche",
+  },
   "0.94.0": {
     en: "The user typed a wish for somebody's number or mail: `shikigami who <name> --contact`. Limits you set now carry your name, and the user can undo them",
     zh: "用户亲手打字问某人的电话或邮箱，用 `shikigami who <名字> --contact`。你给聊天定的要求和限制，会写明是你定的，用户能撤掉，撤掉的不要再设回去",

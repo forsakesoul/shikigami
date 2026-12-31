@@ -63,7 +63,7 @@ var datesZh = Dates{
 	},
 	Undo: "撤销", Back: "恢复", Gone: "对方取消了，已去掉", Moved: "改过时间", Yours: "你改过，之后不再动它", Waiting: "还没写进日历",
 	Day:      func(t time.Time) string { return i18n.FormatDate("zh-Hans", t, i18n.DateOptions{Skeleton: "MMMEd"}) },
-	Troubles: map[string]string{"quota": "{AI} 的额度用完了，恢复以后接着看", "key": "{AI} 缺 key，设置里写着缺哪个。补上后接着看", "net": "{AI} 连不上它的服务器，检查网络和代理。过一会儿再试", "old": "{AI} 版本太旧，升级后接着看", "start": "{AI} 打不开，或者没装", "model": "{AI} 现在的模型用不了，换一个后接着看", "signin": "{AI} 的登录过期了，重新登录后接着看", "unread": "有个地方这次没读到，过一会儿再试", "failed": "刚才没看成，过一会儿再试"},
+	Troubles: map[string]string{"quota": "{AI} 的额度用完了，恢复以后接着看", "key": "{AI} 缺 key，设置里写着缺哪个。补上后接着看", "net": "{AI} 连不上它的服务器，检查网络和代理。过一会儿再试", "old": "{AI} 版本太旧{OLD}，升级后接着看", "start": "{AI} 打不开，或者没装", "model": "{AI} 现在的模型用不了，换一个后接着看", "signin": "{AI} 的登录过期了，重新登录后接着看", "unread": "有个地方这次没读到，过一会儿再试", "failed": "刚才没看成，过一会儿再试"},
 }
 
 var datesEn = Dates{
@@ -88,7 +88,7 @@ var datesEn = Dates{
 	},
 	Undo: "Undo", Back: "Bring back", Gone: "They called it off, removed", Moved: "Moved", Yours: "You changed it, so it is left alone", Waiting: "Not in the calendar yet",
 	Day:      func(t time.Time) string { return i18n.FormatDate("en", t, i18n.DateOptions{Skeleton: "MMMEd"}) },
-	Troubles: map[string]string{"quota": "Your {AI} usage limit is reached; it goes on once it resets", "key": "{AI} has no key; the settings say which one is missing. It goes on once it is there", "net": "{AI} cannot reach its server. Check the network and the proxy; it tries again in a while", "old": "{AI} is too old; it goes on once it is upgraded", "start": "{AI} does not start or is not installed", "model": "{AI} cannot use its current model; it goes on once you pick another", "signin": "{AI} is signed out; it goes on once you sign in again", "unread": "One place could not be read; it tries again in a while", "failed": "That did not work; it tries again in a while"},
+	Troubles: map[string]string{"quota": "Your {AI} usage limit is reached; it goes on once it resets", "key": "{AI} has no key; the settings say which one is missing. It goes on once it is there", "net": "{AI} cannot reach its server. Check the network and the proxy; it tries again in a while", "old": "{AI} is too old{OLD}; it goes on once it is upgraded", "start": "{AI} does not start or is not installed", "model": "{AI} cannot use its current model; it goes on once you pick another", "signin": "{AI} is signed out; it goes on once you sign in again", "unread": "One place could not be read; it tries again in a while", "failed": "That did not work; it tries again in a while"},
 }
 
 var datesJa = Dates{
@@ -113,7 +113,7 @@ var datesJa = Dates{
 	SwitchSub: "チャットとメールで決まった日時や締め切り、同僚の休暇を自動で記録します",
 	Undo:      "元に戻す", Back: "戻す", Gone: "相手が中止したため削除しました", Moved: "日時を変更済み", Yours: "ご自身で変更したため、以後は触りません", Waiting: "カレンダーには未登録",
 	Day:      func(t time.Time) string { return i18n.FormatDate("ja", t, i18n.DateOptions{Skeleton: "MMMEd"}) },
-	Troubles: map[string]string{"quota": "{AI} の利用上限に達しました。回復後に再開します", "key": "{AI} のキーがありません。足りないものは設定で確認できます。追加後に再開します", "net": "{AI} がサーバーに接続できません。ネットワークとプロキシを確認してください。しばらくして再試行します", "old": "{AI} が古すぎます。更新後に再開します", "start": "{AI} を起動できないか、入っていません", "model": "{AI} の今のモデルが使えません。別のモデルに変えると再開します", "signin": "{AI} のログインが切れています。再ログイン後に再開します", "unread": "読めなかった場所があります。しばらくして再試行します", "failed": "うまくいきませんでした。しばらくして再試行します"},
+	Troubles: map[string]string{"quota": "{AI} の利用上限に達しました。回復後に再開します", "key": "{AI} のキーがありません。足りないものは設定で確認できます。追加後に再開します", "net": "{AI} がサーバーに接続できません。ネットワークとプロキシを確認してください。しばらくして再試行します", "old": "{AI} が古すぎます{OLD}。更新後に再開します", "start": "{AI} を起動できないか、入っていません", "model": "{AI} の今のモデルが使えません。別のモデルに変えると再開します", "signin": "{AI} のログインが切れています。再ログイン後に再開します", "unread": "読めなかった場所があります。しばらくして再試行します", "failed": "うまくいきませんでした。しばらくして再試行します"},
 }
 
 var datesEs = Dates{
@@ -138,5 +138,5 @@ var datesEs = Dates{
 	},
 	Undo: "Deshacer", Back: "Recuperar", Gone: "La cancelaron, ya no está", Moved: "Cambiado de hora", Yours: "Lo cambiaste tú, así que ya no se toca", Waiting: "Aún no está en el calendario",
 	Day:      func(t time.Time) string { return i18n.FormatDate("es", t, i18n.DateOptions{Skeleton: "MMMEd"}) },
-	Troubles: map[string]string{"quota": "Se agotó el límite de uso de {AI}; seguirá cuando se renueve", "key": "A {AI} le falta la clave; los ajustes dicen cuál. Seguirá cuando la pongas", "net": "{AI} no llega a su servidor. Revisa la red y el proxy; lo intentará de nuevo en un rato", "old": "{AI} es demasiado antiguo; seguirá cuando lo actualices", "start": "{AI} no arranca o no está instalado", "model": "{AI} no puede usar su modelo actual; seguirá cuando elijas otro", "signin": "{AI} cerró la sesión; seguirá cuando vuelvas a entrar", "unread": "No se pudo leer un sitio; lo intentará de nuevo en un rato", "failed": "No funcionó; lo intentará de nuevo en un rato"},
+	Troubles: map[string]string{"quota": "Se agotó el límite de uso de {AI}; seguirá cuando se renueve", "key": "A {AI} le falta la clave; los ajustes dicen cuál. Seguirá cuando la pongas", "net": "{AI} no llega a su servidor. Revisa la red y el proxy; lo intentará de nuevo en un rato", "old": "{AI} es demasiado antiguo{OLD}; seguirá cuando lo actualices", "start": "{AI} no arranca o no está instalado", "model": "{AI} no puede usar su modelo actual; seguirá cuando elijas otro", "signin": "{AI} cerró la sesión; seguirá cuando vuelvas a entrar", "unread": "No se pudo leer un sitio; lo intentará de nuevo en un rato", "failed": "No funcionó; lo intentará de nuevo en un rato"},
 }

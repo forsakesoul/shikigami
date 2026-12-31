@@ -17,16 +17,30 @@ import { enter, forgetPut, listening, type Put } from "./put-state.ts";
 import { readState } from "../wake.ts";
 import { readSpawned } from "../wake-cli.ts";
 import { orcaCli, orcaPane, showInOrca } from "./orca.ts";
+import { herdrOf, herdrWindow, showInHerdr, type Herdr } from "./herdr.ts";
 import { runIn, showByTty, TERMINALS } from "./terminals.ts";
 import { hostOf, openTab, processes, script as resume, type Proc } from "./windows.ts";
 import { OPEN_COMMAND } from "../run-windows.ts";
 
 /** A session that runs, and what it runs in. */
-export interface Running { id: string; agent: Agent; pid: number; ppid: number; cwd: string; busy: boolean; /** It stands at a question or a permission prompt. */ waits: boolean; /** Its turn is over, and a command of it goes on. */ background: boolean; tty: string; block?: string; tmux?: { socket: string; pane: string }; /** The pane of Orca. */ orca?: string; host: string; /** Put away: its tab waits for a message, or for Return. */ put?: Put }
+export interface Running { id: string; agent: Agent; pid: number; ppid: number; cwd: string; busy: boolean; /** It stands at a question or a permission prompt. */ waits: boolean; /** Its turn is over, and a command of it goes on. */ background: boolean; tty: string; block?: string; tmux?: { socket: string; pane: string }; /** The pane of Orca. */ orca?: string; herdr?: Herdr; host: string; /** Put away: its tab waits for a message, or for Return. */ put?: Put }
 export type Where = { how: "shown" } | /** A new one, for a covered chat. */ { how: "started" } | { how: "resumed"; plain?: true } | { how: "elsewhere"; app: string; tty: string };
 /** `gone`: no such session. `moved`: its directory is gone. `args`: started with an option not known here.
  * `unsure`: cannot tell whether it runs. `blocked`: Rex does not let itself be controlled. */
-export class Trouble extends Error { constructor(public code: "gone" | "moved" | "args" | "unsure" | "blocked" | "failed", message = "") { super(message); } }
+export class Trouble extends Error { constructor(public code: "gone" | "moved" | "args" | "unsure" | "blocked" | "failed", message = "", public at?: Spot) { super(message); } }
+
+/** Where the user finds a tab of Rex by themselves: in which window, and which one from the left. A name that says nothing is left out. */
+export interface Spot { window: string; tab: number; name: string }
+export async function spotOf(block: string, run: Exec): Promise<Spot | undefined> {
+  try {
+    const got = JSON.parse(await run("rex", "window", "list", "-s", block, "--json") ?? "") as { label?: string; windows?: Listed[] };
+    const at = got.windows?.findIndex((w) => blocksOf(w).includes(block)) ?? -1;
+    return at < 0 ? undefined : { window: (got.label ?? "").trim(), tab: at + 1, name: nameOf(got.windows![at]!) };
+  } catch { return undefined; }
+}
+interface Listed { label?: string; layers?: { blocks?: { block_id: string }[] }[] }
+const blocksOf = (w: Listed) => w.layers?.flatMap((l) => l.blocks ?? []).map((b) => b.block_id) ?? [];
+const nameOf = (w: Listed) => { const name = (w.label ?? "").replace(MARK, "").trim(); return UNNAMED.test(name) ? "" : name; };
 
 /** Output, whatever the exit code; null when it did not run. */
 export type Look = (...command: string[]) => string | null;
@@ -69,6 +83,23 @@ function onWindows(found: Found[], win: NonNullable<Deps["windows"]>): Running[]
 const HOUR = 3_600_000;
 const APPS: Record<string, string> = { Apple_Terminal: "Terminal", "iTerm.app": "iTerm", vscode: "VS Code", ghostty: "Ghostty", WarpTerminal: "Warp", rex: "Rex" };
 
+/** The terminal that a process runs in, by its environment. It comes after the arguments, and those can hold anything. */
+function terminalOf(command: string, ps: string, app?: string): Pick<Running, "tty" | "block" | "tmux" | "orca" | "herdr" | "host"> {
+  const env = (name: string) => [...command.matchAll(new RegExp("(?:^|\\s)" + name + "=(\\S*)", "g"))].at(-1)?.[1];
+  const none = ps.startsWith("?"), tmux = env("TMUX"), pane = env("TMUX_PANE"), block = env("REX_BLOCK"), term = env("__CFBundleIdentifier") === "com.cmuxterm.app" ? "cmux" : env("TERM_PROGRAM"); // cmux says it is Ghostty
+  const inTmux = tmux && pane ? { socket: tmux.split(",")[0]!, pane } : undefined;
+  const herdr = !inTmux && app === undefined && !none ? herdrOf(env) : undefined;
+  // What Orca passes on also reaches a terminal of another app that was opened from there.
+  const orca = term === "Orca" && !tmux && block === undefined && app === undefined && !none ? orcaPane(env("ORCA_PANE_KEY")) : undefined;
+  return {
+    tty: none ? "" : ps,
+    // Rex's mark is passed on to a server of tmux or herdr that was started in it.
+    ...(inTmux ? { tmux: inTmux } : herdr ? { herdr } : block !== undefined && /^block:[0-9a-f-]{36}$/.test(block) && app === undefined && !none ? { block } : {}),
+    ...(orca ? { orca } : {}),
+    host: app ?? (inTmux ? "tmux" : none ? "" : (term && (APPS[term] ?? term)) || ""),
+  };
+}
+
 /** Every session that runs now. Throws `unsure` when that cannot be told: opening one twice would damage it. */
 export function running(deps: Deps): Running[] {
   const found: Found[] = [];
@@ -108,16 +139,9 @@ export function running(deps: Deps): Running[] {
     // The note of one that crashed; its number may belong to another program by now.
     if (m === undefined || !m[4]!.toLowerCase().includes(put ? put.id : f.agent)) return [];
     if (put?.id === f.id) return [{ id: f.id, agent: f.agent, pid: f.pid, cwd: f.cwd, busy: false, waits: false, background: false, ppid: Number(m[2]), tty: m[3]!, block: put.block, host: "", put }];
-    // The environment comes after the arguments, and those can hold anything.
-    const env = (name: string) => [...m[4]!.matchAll(new RegExp("(?:^|\\s)" + name + "=(\\S*)", "g"))].at(-1)?.[1];
-    const tmux = env("TMUX"), pane = env("TMUX_PANE"), block = env("REX_BLOCK"), term = env("__CFBundleIdentifier") === "com.cmuxterm.app" ? "cmux" : env("TERM_PROGRAM"); // cmux says it is Ghostty
-    // What Orca passes on also reaches a terminal of another app that was opened from there.
-    const orca = term === "Orca" && !tmux && block === undefined && f.app === undefined && !m[3]!.startsWith("?") ? orcaPane(env("ORCA_PANE_KEY")) : undefined;
-    return [{ id: f.id, agent: f.agent, pid: f.pid, cwd: f.cwd, busy: f.busy, waits: f.waits === true, background: f.background === true, ppid: Number(m[2]), tty: m[3]!.startsWith("?") ? "" : m[3]!,
-      // Rex's mark is passed on to a tmux server started in it.
-      ...(tmux && pane ? { tmux: { socket: tmux.split(",")[0]!, pane } } : block !== undefined && /^block:[0-9a-f-]{36}$/.test(block) && f.app === undefined && !m[3]!.startsWith("?") ? { block } : {}),
-      ...(orca ? { orca } : {}),
-      host: f.app ?? (tmux && pane ? "tmux" : m[3]!.startsWith("?") ? (f.agent === "codex" ? "Codex" : "") : (term && (APPS[term] ?? term)) || "") }];
+    const at = terminalOf(m[4]!, m[3]!, f.app);
+    return [{ id: f.id, agent: f.agent, pid: f.pid, cwd: f.cwd, busy: f.busy, waits: f.waits === true, background: f.background === true, ppid: Number(m[2]), ...at,
+      host: at.host || (m[3]!.startsWith("?") && f.agent === "codex" ? "Codex" : "") }];
   });
 }
 
@@ -186,9 +210,9 @@ export class Sessions {
     await Promise.all((JSON.parse(listed) as { sessions?: { session_id: string }[] }).sessions?.map(async (s) => {
       const out = await this.deps.run("rex", "window", "list", "-s", s.session_id, "--json");
       if (!out) return;
-      for (const w of (JSON.parse(out) as { windows?: { label?: string; layers?: { blocks?: { block_id: string }[] }[] }[] }).windows ?? []) {
-        const here = w.layers?.flatMap((l) => l.blocks ?? []).map((b) => of.get(b.block_id)).filter((x) => x !== undefined) ?? [], id = here.length === 1 ? here[0] : undefined, name = (w.label ?? "").replace(MARK, "").trim();
-        if (id && name && !UNNAMED.test(name)) this.history.tab(id, name);
+      for (const w of (JSON.parse(out) as { windows?: Listed[] }).windows ?? []) {
+        const here = blocksOf(w).map((b) => of.get(b)).filter((x) => x !== undefined), id = here.length === 1 ? here[0] : undefined, name = nameOf(w);
+        if (id && name) this.history.tab(id, name);
       }
     }) ?? []);
   }
@@ -280,7 +304,7 @@ export class Sessions {
     const got = await jump({ kind: "pane", block }, async () => null, this.deps.run);
     if (got === "gone") throw new Trouble("failed", "The tab is gone");
     if (this.deps.mac) await this.deps.run("/usr/bin/open", "-a", "Rex");
-    if (got === "blocked") throw new Trouble("blocked");
+    if (got === "blocked") throw new Trouble("blocked", "", await spotOf(block, this.deps.run));
     return { how: "shown" };
   }
   /** Where it runs; never starts a second one. */
@@ -292,6 +316,13 @@ export class Sessions {
       const client = (await tmux("list-clients", "-t", l.tmux.pane, "-F", "#{client_pid}"))?.trim().split("\n")[0];
       const env = client ? this.deps.look("/bin/ps", "eww", "-o", "command=", "-p", client) ?? "" : "", block = /(?:^|\s)REX_BLOCK=(block:[0-9a-f-]{36})(?:\s|$)/.exec(env)?.[1];
       if (block) return this.show(block);
+    }
+    if (l.herdr) {
+      const shown = await showInHerdr(l.herdr, this.deps.run), pid = herdrWindow(l.herdr.socket, this.deps.look);
+      const m = pid === undefined ? null : /^\s*(\S+)\s+(.*)$/.exec(this.deps.look("/bin/ps", "eww", "-o", "tty=,command=", "-p", String(pid))?.trim() ?? "");
+      const at = m && terminalOf(m[2]!, m[1]!);
+      const there = at && !at.herdr ? await this.visit({ ...l, block: undefined, tmux: undefined, orca: undefined, herdr: undefined, ...at }) : undefined;
+      return shown && there?.how === "shown" ? there : { how: "elsewhere", app: "herdr", tty: l.tty };
     }
     const cli = this.deps.mac && l.orca ? this.deps.orca?.() : undefined;
     if (cli && (await showInOrca(l.orca!, cli, this.deps.run))) { await this.deps.run("/usr/bin/open", "-a", "Orca"); return { how: "shown" }; }

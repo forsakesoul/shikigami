@@ -15,7 +15,7 @@ const program = (name: string, help: string, out: string) => {
 case "$*" in *--help) cat <<'X'
 ${help}
 X
-exit;; "auth status") cat "${root}/auth-${name}"; exit;; esac
+exit;; --version) echo 1.2.3; exit;; "auth status") cat "${root}/auth-${name}"; exit;; esac
 cat >"${root}/${name}.in"; printf '%s\\n' "$@" >"${root}/${name}.args"; env >"${root}/${name}.env"
 cat <<'X'
 ${out}

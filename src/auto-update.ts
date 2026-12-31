@@ -94,7 +94,7 @@ export function keepCurrent(env: Env = process.env, now = Date.now() / 1000, sel
     if (now < next && next < now + 2 * DAY) return false; // a clock that was set back does not end the updates
     noteFound(env, { next_at: Math.floor(now + 15 * MINUTE) }); // claimed first: others that come now start none
     const log = openSync(join(cacheDir(env), "update.log"), "w", 0o600);
-    try { spawnDetached(self[0]!, [...self.slice(1), UPDATE_CHECK_COMMAND], { stdio: ["ignore", log, log], env: env as NodeJS.ProcessEnv }).unref(); } finally { closeSync(log); }
+    try { spawnDetached(self[0]!, [...self.slice(1), UPDATE_CHECK_COMMAND], { cwd: homedir(), stdio: ["ignore", log, log], env: env as NodeJS.ProcessEnv }).unref(); } finally { closeSync(log); }
     return true;
   } catch { return false; /* the next round */ }
 }
