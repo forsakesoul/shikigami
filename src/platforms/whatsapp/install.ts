@@ -10,6 +10,7 @@ export const PACKAGES: Record<string, { file: string; sha256: string }> = {
   "darwin-arm64": { file: "wacli_0.31.0_darwin_arm64.tar.gz", sha256: "94210577de74639d34f463d84adc44b07d9b75c46043a981efbe70d2a39a275e" },
   "darwin-x64": { file: "wacli_0.31.0_darwin_amd64.tar.gz", sha256: "8f721f86a4b2425ac6636539a8c7b805c8436b59d73ef69dc2f29e344763610c" },
   "linux-arm64": { file: "wacli_0.31.0_linux_arm64.tar.gz", sha256: "0ab1108db10bb32c0e4e2d92766e4914b99958c634c2baa0276531f1aad4ec23" },
+  "win32-x64": { file: "wacli_0.31.0_windows_amd64.zip", sha256: "b3c6dc67cd1734be131b58977fc4039b9036d66719e2bd53e308fa9f04f644e6" },
   "linux-x64": { file: "wacli_0.31.0_linux_amd64.tar.gz", sha256: "fc6cda6e09caa11512effd121388ea5395c5d54a748c0798a4dbe4704a83260d" },
 };
 const MOST_BYTES = 60_000_000;
@@ -29,7 +30,7 @@ export interface InstallDeps { fetch: typeof fetch; platform: NodeJS.Platform; a
 const system = (env: NodeJS.ProcessEnv): InstallDeps => ({
   fetch, platform: process.platform, arch: process.arch,
   // Only the program: nothing else of the archive is written.
-  unpack: (archive, dir) => spawnSync("tar", ["-xzf", archive, "-C", dir, programName()], { timeout: 60_000 }).status === 0,
+  unpack: (archive, dir) => spawnSync("tar", [process.platform === "win32" ? "-xf" : "-xzf", archive, "-C", dir, programName()], { windowsHide: true, timeout: 60_000 }).status === 0,
   version: (bin) => versionOf(bin, env),
 });
 /** Downloads, checks and puts it in place. Nothing is run or kept before the checksum fits. */

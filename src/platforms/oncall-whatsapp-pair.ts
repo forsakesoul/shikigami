@@ -23,7 +23,7 @@ const system = (env: NodeJS.ProcessEnv): PairDeps => ({
   program: () => program(env),
   linked: () => isLinked(wacliPath(env), env),
   clear: () => rmSync(storeDir(env), { recursive: true, force: true }),
-  start: (bin) => { mkdirSync(storeDir(env), { recursive: true, mode: 0o700 }); return spawn(bin, ["--store", storeDir(env), "--events", "auth"], { env: childEnv(bin, env), stdio: ["ignore", "ignore", "pipe"] }); },
+  start: (bin) => { mkdirSync(storeDir(env), { recursive: true, mode: 0o700 }); return spawn(bin, ["--store", storeDir(env), "--events", "auth"], { windowsHide: true, env: childEnv(bin, env), stdio: ["ignore", "ignore", "pipe"] }); },
 });
 
 type Now = { at: "fetching" | "opening" } | { at: "code"; qr: string } | { at: "linked" } | { at: "failed"; lacks?: Lacks };
