@@ -43,4 +43,10 @@ export const CASES: Case[] = [
   { said: "¿Me espera alguien en WhatsApp?", want: [{ act: "waiting", app: "whatsapp" }] },
   { said: "¿Cómo va lo de las etiquetas de envío?", want: [{ act: "matter", who: "etiquetas de envío" }] },
   { said: "¿Cómo hago para que deje de contestar por la noche?", want: [{ act: "help" }] },
+  { said: "看下 Telegram 的观鸟群归哪个会话，打开给我看，再看看群里没回的消息，适当回一次", want: [{ act: "session", who: "观鸟", app: "telegram" }, { act: "work", who: "观鸟", app: "telegram" }] },
+  { said: "帮我总结一下周末骑行群今天聊了什么", want: [{ act: "work", who: "周末骑行" }] },
+  { said: "跟小林说一声我晚点到", want: [{ act: "work", who: "小林" }] },
+  { said: "Open the session that has the chat with Kim", want: [{ act: "session", who: "Kim" }] },
+  { said: "Read what Kim wrote and answer her", want: [{ act: "work", who: "Kim" }] },
+  { said: "給群换个头像", want: [{ act: "page" }] },
 ];

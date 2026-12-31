@@ -208,13 +208,14 @@ async function tab(run: Exec, cwd: string, beside: string | undefined, command: 
 }
 export const agent = () => (Bun.which("claude") || existsSync(join(homedir(), ".local", "bin", "claude")) ? "claude" : "codex");
 /** The session of a chat stays with agent(): only one of Claude Code is known by its id, and can be woken and resumed. */
-export function workCommand(prompt: string, project: string, lang: Locale): { command: string[]; cwd: string } {
+export function workCommand(prompt: string, project: string, lang: Locale, id?: string): { command: string[]; cwd: string; /** It has the id, by which it is known. */ known: boolean } {
   const host = sessionAi(process.env) ?? agent(), room = roomFor(project, host);
-  return { command: [host, ...room.args, prompt + readFirst(room, lang)], cwd: room.cwd };
+  const known = id !== undefined && host === "claude";
+  return { command: [host, ...room.args, ...(known ? ["--session-id", id] : []), prompt + readFirst(room, lang)], cwd: room.cwd, known };
 }
 /** A new session for a piece of work that belongs to no chat. */
-export async function sessionWith(run: Exec, dir: string, title: string, prompt: string, lang: Locale, beside: () => string | undefined = lastTyped): Promise<string | null> {
-  const { command, cwd } = workCommand(prompt, dir, lang), made = await tab(run, cwd, besideOf({ beside }), command);
+export async function sessionWith(run: Exec, dir: string, title: string, prompt: string, lang: Locale, beside: () => string | undefined = lastTyped, id?: string): Promise<string | null> {
+  const { command, cwd } = workCommand(prompt, dir, lang, id), made = await tab(run, cwd, besideOf({ beside }), command);
   await made?.name(safe(title));
   return made?.block ?? null;
 }
