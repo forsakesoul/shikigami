@@ -7,7 +7,8 @@ import type { Asker } from "../src/confined.ts";
 import { larkMessages } from "../src/platforms/lark/i18n.ts";
 import type { LarkMessage, LarkRun } from "../src/platforms/lark/chat.ts";
 import { atWork } from "../src/platforms/lark/know.ts";
-import { pass, passMessages } from "../src/platforms/lark/pass.ts";
+import { LARK_CHAT } from "../src/platforms/lark/chat.ts";
+import { pass, passMessages } from "../src/platforms/pass.ts";
 import { mayHave, sortLark } from "../src/platforms/lark/sorting.ts";
 import { pickTopic, withReaders, type Room } from "../src/platforms/lark/topic.ts";
 import { setLevel, worksOn, type Level } from "../src/triage.ts";
@@ -39,7 +40,7 @@ function world(o: { work?: boolean; level?: Level | null; waitMs?: number; rooms
     says_: (to: string, after?: number) => { answer = { to, ...(after ? { after } : {}) }; },
     types: (id: string, text: string) => put(ME, id, text), says: (id: string, text: string, to?: string) => put(MIA, id, text, to),
     sends: (owner: string, id: string, text: string) => { put(ME, id, text); registerWatch({ id, chat: CHAT, as: "user", owner, ttlMs: 86_400_000, chatWide: false, sent: true, position: chat.length }, env, clock); },
-    pass: (id: string, from: string, to: string) => pass(id, to, undefined, { env, run, self: ME, me: [from], live: async () => new Map(live.map((r) => [r.owner, r.owner])), deliver: async (owner, text) => { woken.push({ owner, text }); return 0; },
+    pass: (id: string, from: string, to: string) => pass(id, to, undefined, { env, run, P: LARK_CHAT, read: (chat) => "shikigami lark party read " + chat, self: [ME], me: [from], live: async () => new Map(live.map((r) => [r.owner, r.owner])), deliver: async (owner, text) => { woken.push({ owner, text }); return 0; },
       follows: () => undefined, forget: () => () => {}, stopped: () => false, say: () => {}, T: passMessages("en") }),
     round: async () => {
       clock += 5_000;

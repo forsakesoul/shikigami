@@ -18,6 +18,8 @@ import {
   readState, registerWatch, removeWatch, updateState, isAuthError, type About, type Delivered, type NoteText, type Watch,
 } from "./wake.ts";
 import { settleInflight } from "./unsettled.ts";
+import { chatView, othersLine, type Said } from "./things.ts";
+import { History } from "./sessions/history.ts";
 import { goHome } from "./place.ts";
 import { acquireLock, replaceFile } from "./store.ts";
 import { runs } from "./windows-pid.ts";
@@ -194,7 +196,7 @@ export interface WakeCli {
   /** Why no session may go into a chat that the user switched off (platforms/shut.ts); undefined: it may. */
   shut?(chat: string, env: NodeJS.ProcessEnv): string | undefined;
   /** `take`, `handoff` and `give-back`: a session has a whole chat (platforms/take.ts). */
-  whole?(c: { sub: string; rest: string[]; all: boolean; to?: string; brief?: string; env: NodeJS.ProcessEnv; run: CliRun; deliver: (owner: string, text: string, later?: boolean) => Promise<Delivered> }): Promise<void>;
+  whole?(c: { sub: string; rest: string[]; all: boolean; to?: string; brief?: string; note?: string; env: NodeJS.ProcessEnv; run: CliRun; deliver: (owner: string, text: string, later?: boolean) => Promise<Delivered> }): Promise<void>;
   /** More for `status`: wake targets, JSON fields, and lines for what is wrong. */
   status?(env: NodeJS.ProcessEnv): { owners: string[]; json: Record<string, unknown>; lines: string[]; needsAutostart: boolean;
     /** Whole chats that a session follows apart from the watches (Lark's groups). `stuck`: something is wrong there. */
@@ -202,6 +204,17 @@ export interface WakeCli {
 }
 
 /** A message the platform CLI just sent. position null = the poller looks it up. */
+/** What a session is at, by the title of its conversation. */
+export function workOf(owner: string): string | undefined {
+  try { return new History().doing(owner)?.title || undefined; } catch { return undefined; }
+}
+const given = (args: readonly string[], ...names: string[]): string | undefined => {
+  for (const [i, a] of args.entries()) for (const n of names) if (a === n) return args[i + 1]; else if (a.startsWith(n + "=")) return a.slice(n.length + 1);
+  return undefined;
+};
+/** The message that a send command answers, by the flags of the apps. */
+export const answersIn = (args: readonly string[]): string | undefined => given(args, "--reply-to", "--message-id", "--msg-id");
+
 export interface Sent { id: string; chat: string; as: Identity; position: number | null; thread: string | null; match?: Record<string, string>; about?: About; /** Known to be a chat of two. */ direct?: true }
 
 export interface PollerRecord { pid: number; interval: number; started: number; lastPoll?: number; lastError?: string; code?: string;
@@ -391,6 +404,8 @@ function listWatches(json: boolean, L: WakeText, env: NodeJS.ProcessEnv, only?: 
   const follows = only === undefined ? [] : (cli.status?.(env).follows ?? []).filter(about);
   for (const f of follows) (json ? console.error : console.log)(f.line);
   if (json) { console.log(JSON.stringify(watches)); return; }
+  const view = only !== undefined && P.ids.chat.test(only) ? chatView(readState(env, P), P.id, only) : undefined;
+  for (const t of view?.things ?? []) console.log(["\"" + t.title + "\"", "→ " + t.session, t.waits === "them" ? "waits for them" + (t.asked ? ": " + t.asked : "") : t.waits === "us" ? "waits for us" : "", t.moved ? "from " + t.moved.from : ""].filter((s) => s !== "").join("  "));
   if (watches.length + follows.length === 0) { console.log(only === undefined ? L.none : L.nobody(only)); return; }
   for (const w of watches) console.log(watchLine(w));
 }
@@ -710,7 +725,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
       stamp("auth failure: " + error.type + " " + error.subtype + " " + error.message);
       for (const owner of new Set(owners)) await runDm(owner, L.authFailed(error.type + (error.subtype ? "/" + error.subtype : "")), clean);
     };
-    const text: NoteText = { replied: L.replied, matched: L.matched, replyHint: L.replyHint, replyStyle: L.replyStyle, styleAgain: L.styleAgain ?? (/\p{Script=Han}/u.test(L.replyStyle ?? "") ? styleAgain.zh : styleAgain.en), quoted: L.quoted, onlyLark: L.onlyLark, stop: L.stop, ended: L.ended, whole: L.whole, late: L.late, again: L.again, wrote: L.wrote, mayBe: L.mayBe, senderGone: L.senderGone, inherited: L.inherited, picked: L.picked, byHand: L.byHand, sorted: L.sorted, guessed: L.guessed, reaction: L.reaction, ...(L.cut !== undefined ? { cutWithVoice: L.cut } : {}) };
+    const text: NoteText = { replied: L.replied, matched: L.matched, replyHint: L.replyHint, replyStyle: L.replyStyle, styleAgain: L.styleAgain ?? (/\p{Script=Han}/u.test(L.replyStyle ?? "") ? styleAgain.zh : styleAgain.en), quoted: L.quoted, onlyLark: L.onlyLark, stop: L.stop, ended: L.ended, whole: L.whole, late: L.late, again: L.again, wrote: L.wrote, mayBe: L.mayBe, others: (rows, id) => othersLine(P.id, rows, id, /\p{Script=Han}/u.test(L.replyStyle ?? "") && !/\p{Script=Hiragana}/u.test(L.replyStyle ?? "")), senderGone: L.senderGone, inherited: L.inherited, picked: L.picked, byHand: L.byHand, sorted: L.sorted, guessed: L.guessed, reaction: L.reaction, ...(L.cut !== undefined ? { cutWithVoice: L.cut } : {}) };
     const roster = cli.roster === undefined ? undefined : (need: readonly string[]) => cli.roster!(env, need);
     // Lark says more about who wrote; how to speak of those who come up is told in every app.
     const { spokenOf } = await import("./platforms/index.ts"), called = await spokenOf(P.id, env), zh = /\p{Script=Han}/u.test(L.replyStyle ?? "");
@@ -800,7 +815,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
   }
 
   /** Register a message the agent sent (or wants to watch) and make sure the poller runs. */
-  async function watch(input: { id: string; chat: string; as: Identity; owner: string; ttlMs: number; chatWide: boolean; once: boolean; thread?: string | null; position?: number | null; match?: Record<string, string>; about?: About; sent?: boolean }, L: WakeText, env: NodeJS.ProcessEnv): Promise<Watch> {
+  async function watch(input: { id: string; chat: string; as: Identity; owner: string; ttlMs: number; chatWide: boolean; once: boolean; thread?: string | null; position?: number | null; match?: Record<string, string>; about?: About; sent?: boolean; said?: Said }, L: WakeText, env: NodeJS.ProcessEnv): Promise<Watch> {
     const w = registerWatch(input, env, Date.now(), P);
     console.error(L.watching(w.id, w.owner, new Date(w.expires).toLocaleString()));
     await reportPoller(L, env);
@@ -823,7 +838,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
 
 
 /** Flags of the shared command (`shikigami <platform> …` for platforms without their own command layer). */
-export const WAKE_SPEC = { value: ["to", "for", "as", "interval", "brief", "need"], bool: ["json", "wide", "once", "now", "all"], minPos: 1, maxPos: null } as const;
+export const WAKE_SPEC = { value: ["to", "for", "as", "interval", "brief", "need", "note"], bool: ["json", "wide", "once", "now", "all"], minPos: 1, maxPos: null } as const;
 
 /** `shikigami <platform> send|reply|watch|unwatch|list|start|serve|status|stop|autostart`, all from a WakeCli. */
 export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; flags: Map<string, string | true> }, env: NodeJS.ProcessEnv = process.env): Promise<void> {
@@ -834,7 +849,7 @@ export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; 
   const flag = (name: string) => { const v = parsed.flags.get(name); return typeof v === "string" ? v : undefined; };
   const allowed: Record<string, string[]> = {
     send: ["to", "for", "wide", "once", "now", "need"], reply: ["to", "for", "once", "now", "need"], watch: ["to", "for", "as", "wide", "once"], unwatch: [], list: ["json"],
-    start: ["interval"], serve: ["interval", "once"], status: ["json"], stop: [], autostart: [], ...(cli.whole ? { take: ["all"], handoff: ["to", "brief", "all"], "give-back": [] } : {}),
+    start: ["interval"], serve: ["interval", "once"], status: ["json"], stop: [], autostart: [], ...(cli.whole ? { take: ["all"], handoff: ["to", "brief", "all"], "give-back": [], pass: ["to", "note"] } : {}),
   };
   if (sub === undefined || allowed[sub] === undefined || (sub === "reply" && cli.send === undefined) || (sub === "send" && cli.send === undefined)) throw new Error(L.usage);
   for (const key of parsed.flags.keys()) if (!allowed[sub]!.includes(key)) throw new Error(L.usage);
@@ -864,10 +879,10 @@ export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; 
   const bin = cli.binary(env);
   if (bin === null) throw new Error(L.noCli);
   const run = cli.runner(bin, env);
-  if (cli.whole !== undefined && ["take", "handoff", "give-back"].includes(sub)) {
-    const to = flag("to"), brief = flag("brief"), all = parsed.flags.has("all");
-    await cli.whole({ sub, rest, all, ...(to !== undefined ? { to } : {}), ...(brief !== undefined ? { brief } : {}), env, run, deliver: (owner, text, later) => W.runDm(owner, text, env, later) });
-    if (sub !== "give-back") await W.reportPoller(L, env);
+  if (cli.whole !== undefined && ["take", "handoff", "give-back", "pass"].includes(sub)) {
+    const to = flag("to"), brief = flag("brief"), note = flag("note"), all = parsed.flags.has("all");
+    await cli.whole({ sub, rest, all, ...(to !== undefined ? { to } : {}), ...(brief !== undefined ? { brief } : {}), ...(note !== undefined ? { note } : {}), env, run, deliver: (owner, text, later) => W.runDm(owner, text, env, later) });
+    if (sub !== "give-back" && sub !== "pass") await W.reportPoller(L, env);
     return;
   }
   const owner = W.resolveOwner(flag("to"), L, env);
@@ -898,5 +913,5 @@ export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; 
   }
   const { direct, ...message } = sent;
   await cli.sent?.(sent, env);
-  await W.watch({ ...message, ...common }, L, env);
+  await W.watch({ ...message, ...common, ...(isChatApp(P.id) ? { sent: true, said: { text: given(rest, "--text", "--markdown", "--content") ?? "", work: workOf(owner), answers: answersIn(rest) } } : {}) }, L, env);
 }

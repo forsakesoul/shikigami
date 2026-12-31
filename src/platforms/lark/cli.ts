@@ -16,7 +16,7 @@ import { startOf } from "./reopen.ts";
 import { cover } from "./cover.ts";
 import { ownTerminal } from "./own-terminal.ts";
 import { shutIn, shutWhy } from "../shut.ts";
-import { pass, passMessages } from "./pass.ts";
+import { pass, passMessages } from "../pass.ts";
 // `shikigami lark …`: the shared wake commands (src/wake-cli.ts) for Lark, plus the Lark-only ones:
 // agent party, the PostToolUse reminder hook (docs/lark.md).
 import { ChatActivity, FEW } from "./activity.ts";
@@ -42,6 +42,7 @@ import type { AutostartPlan } from "../../lan-autostart.ts";
 import type { PollerService } from "../../poller-service.ts";
 import {
   askOcs, spawnerOf, liveAddresses, cleanEnvironment, codeStamp, legacyContent, parseAs, parseInterval, parseTtl, platformAutostartPlan, stamp, toolPath, wakeCommands, whoAmI, type RoundContext, type WakeCli,
+  workOf,
 } from "../../wake-cli.ts";
 // Agent party (./party/) hooks in at three points: the `party` subcommand, one pollParty per poller round, and status lines.
 import { forgetAnswer, handParty, movedOn, moveGroup, setDesk, partyTitle, leaveParty, transferParty, LOOP_LIMIT, party, pollParty, sendCount, sendLimit, setLimit, hourlyOf, looping, skipsAck, wakesUs, wantsAnswer, type PartyPollDeps } from "./party/party.ts";
@@ -323,16 +324,16 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     return;
   }
   const H = handoffMessages(lang);
-  /** Stops a command of a session that may not write in this chat. */
-  const stopped = (chat: string | undefined, me: () => string[], replyTo?: string): boolean => {
+  /** Stops a command of a session that may not answer this message, or (`take`) not take this chat. */
+  const stopped = (chat: string | undefined, me: () => string[], replyTo?: string, take = false): boolean => {
     const state = readState(env), mine = passedTo(state, replyTo);
     if (mine !== undefined && me().includes(mine.owner.toLowerCase())) return false; // passed to it, whoever has the chat
     if (chat !== undefined && party(state).members.some((m) => m.chat === chat && m.former !== undefined)) {
       const now = movedOn(state, chat, me());
       if (now !== undefined) { console.error(partyMessages(lang).partyMoved(now)); process.exitCode = 4; return true; }
     }
-    if (chat === undefined || (holder(state, chat) === undefined && replyTo === undefined)) return false;
-    const why = refused(state, chat, me(), H, replyTo);
+    if (chat === undefined || (take ? holder(state, chat) === undefined : true) && replyTo === undefined) return false;
+    const why = refused(state, chat, me(), H, replyTo, take);
     if (why === undefined) return false;
     console.error(why);
     process.exitCode = 4;
@@ -348,7 +349,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   };
   if ((sub === "party" && CHAT_ID_RE.test(rest[1] ?? "") && (["join", "react", "fresh"].includes(rest[0]!) || (rest[0] === "send" && !parsed.flags.has("check")) || (rest[0] === "resume" && !ownTerminal(() => W.resolveOwner(undefined, L, env))))) || (sub === "desk" && rest[0] === "open")) { if (barred({ chat: rest[1] })) return; }
   if (sub === "party" && ((rest[0] === "send" && !parsed.flags.has("check")) || rest[0] === "react") && stopped(rest[1], () => whoAmI(env), rest[0] === "react" ? rest[2] : flag("reply-to"))) return;
-  if (sub === "party" && rest[0] === "join" && stopped(rest[1], () => { const to = flag("to"); return to === undefined ? whoAmI(env) : [to.toLowerCase()]; })) return;
+  if (sub === "party" && rest[0] === "join" && stopped(rest[1], () => { const to = flag("to"); return to === undefined ? whoAmI(env) : [to.toLowerCase()]; }, undefined, true)) return;
   const briefOf = (): string | undefined => {
     const from = flag("brief");
     try { return from === undefined ? undefined : readFileSync(from === "-" ? 0 : from, "utf8"); } catch { throw new Error(H.noBrief(from!)); }
@@ -466,8 +467,9 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
       const state = readState(env), chat = CHAT_ID_RE.test(id) ? id : state.watches.find((w) => w.id === id)?.chat;
       const whole = chat === undefined ? undefined : holder(state, chat), me = whole === undefined ? [] : whoAmI(env);
       // Outside a session it is the user, who may end anything.
-      if (me.length > 0 && stopped(chat, () => me)) return;
-      if (CHAT_ID_RE.test(id)) { const n = release(env, id); console.log(n > 0 ? H.released(id, n) : L.notWatched(id)); return; }
+      // Another session ends what is its own, and nothing else.
+      if (me.length > 0 && !(state.watches.find((w) => w.id === id) !== undefined && me.includes((state.senders?.[id]?.owner ?? state.watches.find((w) => w.id === id)!.owner).toLowerCase())) && stopped(chat, () => me, undefined, true)) return;
+      if (CHAT_ID_RE.test(id)) { const own = whoAmI(env), n = release(env, id, undefined, own.length > 0 ? own : undefined); console.log(n > 0 ? H.released(id, n) : L.notWatched(id)); return; }
       if (whole?.id === id) { console.log(H.keep(whole.chat)); return; }
       return W.unwatch(id, L, env);
     }
@@ -513,9 +515,9 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     if (!MESSAGE_ID_RE.test(id)) throw new Error(L.badMessageId(id));
     W.resolveOwner(to, L, env); // a well-formed address
     const outside = larkEnvironment(env), me = whoAmI(env);
-    await pass(id, to, flag("note"), { env, run, T: P, me, self: (await selfIds(run)).user, live: () => liveAddresses(env), deliver: (owner, text) => W.runDm(owner, text, outside),
+    await pass(id, to, flag("note"), { env, run, P: LARK_CHAT, T: P, me, self: [(await selfIds(run)).user ?? []].flat(), read: (chat) => "shikigami lark party read " + chat + " --limit 50", live: () => liveAddresses(env), deliver: (owner, text) => W.runDm(owner, text, outside),
       follows: (state, chat) => party(state).members.find((m) => m.chat === chat)?.owner, forget: forgetAnswer,
-      stopped: (chat, m) => barred({ chat }) || (me.length > 0 && stopped(chat, () => me, m)), say: (line) => console.log(line) }); // outside a session it is the user, who may give it to anybody
+      stopped: (chat, m) => barred({ chat }) || (me.length > 0 && stopped(chat, () => me, m, true)), say: (line) => console.log(line) }); // outside a session it is the user, who may give it to anybody
     return;
   }
   if (sub === "recall") {
@@ -560,7 +562,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     const message = ((result.data.messages as LarkMessage[] | undefined) ?? []).find((m) => m.message_id === id);
     if (message === undefined || typeof message.chat_id !== "string" || !CHAT_ID_RE.test(message.chat_id)) throw new Error(L.lookupFailed(id, "not found"));
     if (barred({ chat: message.chat_id })) return;
-    if (stopped(message.chat_id, () => [owner.toLowerCase(), ...(flag("to") === undefined ? whoAmI(env) : [])])) return;
+    if (stopped(message.chat_id, () => [owner.toLowerCase(), ...(flag("to") === undefined ? whoAmI(env) : [])], undefined, true)) return;
     overlap(message.chat_id);
     await W.watch({ id, chat: message.chat_id, as, owner, ttlMs: ttl, chatWide: parsed.flags.has("wide"), once: parsed.flags.has("once"),
       thread: typeof message.thread_id === "string" && THREAD_ID_RE.test(message.thread_id) ? message.thread_id : null,
@@ -622,7 +624,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   // Chat-wide is opt-in: as the user, a direct chat is that person's whole conversation with them.
   const sentAs = parsedResult.identity === "bot" || parsedResult.identity === "user" ? parsedResult.identity : as;
   overlap(chat);
-  await W.watch({ id, chat, as: sentAs, owner, ttlMs: ttl, chatWide: parsed.flags.has("wide"), once: parsed.flags.has("once"), sent: true }, L, env);
+  await W.watch({ id, chat, as: sentAs, owner, ttlMs: ttl, chatWide: parsed.flags.has("wide"), once: parsed.flags.has("once"), sent: true, said: { text: inlineText(rest) ?? "", work: workOf(owner), answers: flagOf(rest, "--message-id") } }, L, env);
   await nameAfterChat(run, chat, flag("to"), env, sentAs);
   if (sentAs === "user") await afterAcknowledgment(inlineText(rest), env);
 }
