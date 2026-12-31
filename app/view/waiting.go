@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -122,20 +123,48 @@ func (m *Model) waitRow(w desk.Wait, old bool) {
 	if w.Who != "" {
 		said = w.Who + ": " + said
 	}
-	open := w.Idle == "" && !old
+	open, kind, why := w.Idle == "" && !old, func() string { return m.T.Kind(w.App, w.Scope) }, t.Why[w.Idle]
+	if w.Moment != nil {
+		kind = func() string { return t.Moments }
+		if w.Idle == "dropped" {
+			why = t.PutAway
+		}
+	}
 	buttons := func() {
 		if open && w.Answer == nil && !w.Shut {
 			button(t.Write, nil, plain, m.about(c, desk.WriteFor)).Label(t.Write + " " + w.Name).Disabled(m.locked)
 		}
 		if open && (w.Answer == nil || w.Answer.State == "draft") {
-			button(t.Skip, nil, bare, m.about(c, desk.NoAnswer)).Label(t.Skip + " " + w.Name).Disabled(m.locked)
+			skip := func(word string) {
+				button(word, nil, bare, m.about(c, desk.NoAnswer)).Label(word + " " + w.Name).Disabled(m.locked)
+			}
+			if w.Moment == nil || w.Answer == nil {
+				skip(t.Skip)
+				return
+			}
+			// Whether they answered there cannot be seen from here.
+			ui.DynamicOn(m.copied(w.Answer.ID).Get, func(on string) {
+				if on != "" || w.Answer.Trouble == "unsure" {
+					skip(t.Answered)
+				} else {
+					skip(t.Skip)
+				}
+			})
 		}
 	}
 	ui.Row().Style(row).Children(func() {
 		m.likeness(c, 32)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
 			ui.Text(w.Name).Style(strong, oneLine)
-			ui.Text(func() string { return dotted(m.ago(w.From)(), m.T.Kind(w.App, w.Scope), w.Account, t.Why[w.Idle]) }).Style(small, oneLine)
+			ui.Text(func() string { return dotted(m.ago(w.From)(), kind(), w.Account, why) }).Style(small, oneLine)
+			if x := w.Moment; x != nil {
+				if x.Post != "" {
+					ui.Text(t.Post(x.Post)).Style(small, s.MaxLines(2))
+				}
+				if x.Mine {
+					ui.Text(t.ToMine).Style(small, oneLine)
+				}
+			}
 			ui.Text(said).Style(normal, s.MaxLines(3)).Selectable()
 			if open && w.Given != nil {
 				m.givenTo(*w.Given)
@@ -147,7 +176,7 @@ func (m *Model) waitRow(w desk.Wait, old bool) {
 				ui.Row().Style(s.Gap(8), s.Margin(6, 0, 0, 0), s.Wrap(true)).Children(buttons)
 			}
 		})
-		if m.chatOpens(w.App) {
+		if m.chatOpens(w.App) && w.Moment == nil {
 			iconButton(icons.ExternalLink, m.T.OpenChat[w.App]+" "+w.Name, m.about(c, desk.OpenChat))
 		}
 		if !onPhone {
@@ -179,6 +208,12 @@ func (m *Model) givenTo(g desk.Given) {
 		Children(func() { line().Style(s.Hover(s.Underline(true))) })
 }
 
+// putCopy is replaced in tests, where there is no clipboard.
+var putCopy = func(text string) { mygo.Clipboard.WriteText(text) }
+
+// copied is set once the user copied this answer to a comment.
+func (m *Model) copied(answer string) *ui.Signal[string] { return m.answer("copied " + answer) }
+
 // answering is the answer below what they wrote: the AI writes, the user
 // changes and sends it, and for ten seconds they can take it back.
 func (m *Model) answering(w desk.Wait, a desk.Answer) {
@@ -205,6 +240,10 @@ func (m *Model) answering(w desk.Wait, a desk.Answer) {
 				draft.Set(a.Text)
 			}
 			note := t.Trouble[a.Trouble]
+			unsure := w.Moment != nil && a.Trouble == "unsure"
+			if unsure {
+				note = t.MaybeOut
+			}
 			if note == "" && a.Text == "" {
 				note = t.NoDraft(a.Why)
 			}
@@ -215,9 +254,25 @@ func (m *Model) answering(w desk.Wait, a desk.Answer) {
 			ui.TextArea(draft).Lines(1, 8).Placeholder(t.Own).Label(t.Own+" "+w.Name).
 				Style(s.Width(s.Fill), s.MinHeight(0), s.FontSize(13))
 			ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
-				button(t.Send, icons.Send, primary, func() { do(desk.SendIt, ui.Untrack(written)) }).Label(t.Send + " " + w.Name).
-					Disabled(func() bool { return m.locked.Get() || written() == "" })
-				button(t.Again, nil, bare, func() { do(desk.WriteFor, "") }).Label(t.Again + " " + w.Name).Disabled(m.locked)
+				send := w.Moment == nil || w.Moment.Send && !unsure
+				if send {
+					button(t.Send, icons.Send, primary, func() { do(desk.SendIt, ui.Untrack(written)) }).Label(t.Send + " " + w.Name).
+						Disabled(func() bool { return m.locked.Get() || written() == "" })
+				}
+				if w.Moment != nil {
+					look := primary
+					if send {
+						look = plain
+					}
+					button(t.Copy, icons.Copy, look, func() {
+						putCopy(ui.Untrack(written))
+						m.copied(a.ID).Set("yes")
+						m.say(ui.Toast{Title: m.T.Daily.Copied})
+					}).Label(t.Copy + " " + w.Name).Disabled(func() bool { return written() == "" })
+				}
+				if !unsure { // it may be there already: no second one
+					button(t.Again, nil, bare, func() { do(desk.WriteFor, "") }).Label(t.Again + " " + w.Name).Disabled(m.locked)
+				}
 			})
 		}
 	})

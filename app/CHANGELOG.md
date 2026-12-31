@@ -1,5 +1,9 @@
 # Shikigami for Mac
 
+## 0.44.0
+
+- **Comments in WeChat Moments.** What others write below your own posts is in the list of who waits, with the post it is about. The AI drafts an answer in your tone with that person when you press Draft a reply; you copy it and paste it in WeChat. It cannot be sent from here yet. It takes wechat-use 1.19.56 or newer (#755).
+
 ## 0.43.0
 
 - **Another of your Macs may do everything on this one,** once you allow it here and confirm with Touch ID or the password of this Mac: a new Mac when you connect it, one connected before under Settings > Devices, or when it asks. Each row there says what that Mac may do and since when, and takes it back, which ends its connection at once. A yes in Lark stays for what a phone may do, since a session could send it in your name. What another Mac changes here is written down on this Mac: which one, when and which step, without any content.
