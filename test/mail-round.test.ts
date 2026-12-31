@@ -10,6 +10,9 @@ import { change, cover, findings, look, piles, round, withholds, workPrompt, typ
 import { draftVoice } from "../src/reply-style.ts";
 import { chooseVoice, dropVoice, voiceOf } from "../src/voice.ts";
 import { cliRunner } from "../src/platforms/run.ts";
+import { chatPlatform } from "../src/platforms/index.ts";
+import { mailWords } from "../src/platforms/mail/signin-words.ts";
+import { readState, updateState } from "../src/wake.ts";
 import { tempDir } from "./tmp.ts";
 
 const DAY = 86_400_000;
@@ -48,6 +51,28 @@ test("the page knows the mailboxes after a look, and that there are none without
   expect(at.view()).toMatchObject({ joins: true, boxes: ["me@example.com"] });
   await lookAtBoxes(env, () => null, now);
   expect(at.view()).toMatchObject({ joins: true, boxes: [] });
+});
+
+test("disconnecting says first what stops, and takes the mailbox out of mail-use only after a yes", async () => {
+  const P = chatPlatform("mail"), said: string[][] = [], notes: unknown[] = [];
+  let answer: any = { success: true, dry_run: true, account: { id: "work", email: "me@example.com" } };
+  const at = mailRound(() => on, env, run, () => now, undefined, { mail: async (args) => { said.push(args); return args.includes("--confirm") ? { success: true } : answer; }, note: async (...x) => { notes.push(x); return true; } });
+  box([]);
+  const watch = (id: string, chat: string) => ({ id: id + "@example.com", chat, as: "user", owner: "claude-1", created: now, expires: now + DAY, position: null, thread: null, chatWide: false, replies: [] });
+  updateState(env, P, (s) => { s.watches.push(watch("a", "work") as any, watch("b", "home") as any); });
+  const ask = (await at.act("ml-cut", "me@example.com", "en")) as { name: string; detail: string; do: () => Promise<unknown> };
+  expect(ask.name).toBe("me@example.com");
+  expect(ask.detail).toStartWith(mailWords.en.cut.waits(1));
+  expect([said, notes, readState(env, P).watches.length]).toEqual([[["account", "remove", "me@example.com"]], [], 2]);
+  expect(await ask.do()).toBeUndefined();
+  expect(said.at(-1)).toEqual(["account", "remove", "work", "--confirm"]);
+  expect(readState(env, P).watches.map((w) => w.id)).toEqual(["b@example.com"]);
+  expect(notes).toEqual([["me@example.com", null]]);
+  // One that does not know the command, and a mailbox that is not there.
+  answer = { success: false, error_code: "invalid_argument" };
+  expect(await at.act("ml-cut", "me@example.com", "en")).toBe("failed");
+  answer = { success: false, error_code: "account_not_found" };
+  expect(await at.act("ml-cut", "me@example.com", "en")).toBe("gone");
 });
 
 test("the first round asks which mailboxes it may read, later ones do not, and a new mailbox asks again", async () => {

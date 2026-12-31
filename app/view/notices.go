@@ -71,6 +71,7 @@ func (m *Model) noticeSection() {
 				})
 				line()
 			})
+			m.placeSettings()
 			ui.Show(func() bool { return !m.noLark() }, func() {
 				setting(t.Lark, t.LarkSub, func() {
 					m.toggle(t.Lark, func() bool { return m.notify().Lark }, func(on bool) { set("lark", map[bool]string{true: "on", false: "off"}[on]) })

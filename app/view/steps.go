@@ -205,7 +205,7 @@ func (m *Model) stepDialog() {
 			x.Wrong = ""
 			link := ""
 			if x.Link != nil {
-				link = x.Link.URL + x.Link.Label + x.Link.Copy
+				link = x.Link.URL + x.Link.Label + x.Link.Copy + x.Link.Next
 			}
 			also := ""
 			if x.Also != nil {
@@ -270,6 +270,10 @@ func (m *Model) stepDialog() {
 					clip(x.Link.Copy)
 				}
 				watch()
+				if x.Link.Next != "" {
+					ask(x.Link.Next, "")
+					return
+				}
 				openPage(x.Link.URL)
 			}
 			if linked && x.Next != "scan" {

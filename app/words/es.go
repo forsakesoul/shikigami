@@ -291,6 +291,7 @@ var es = Text{
 			return "Desde ahora, los mensajes nuevos de todos los chats directos y grupos de Lark se responderán desde tu cuenta."
 		}, Yes: "Cubrir"},
 		desk.GoLive:        {Title: fixed("¿Responder de verdad?"), Body: body("Desde ahora, los mensajes nuevos se responderán desde tu cuenta."), Yes: "Responder de verdad"},
+		desk.MailCut:       {Title: named("¿Desconectar %s?"), Body: body("Solo se quita de mail-use."), Yes: "Desconectar", Danger: true},
 		desk.Unwatch:       {Title: named("¿Dejar de esperar este correo para «%s»?"), Body: body("Una respuesta ya no reactivará la sesión. Para volver a esperar, la sesión tiene que vigilarlo de nuevo. El correo no cambia."), Yes: "Dejar de esperar"},
 		desk.Leave:         {Title: named("¿Dejar de seguir «%s»?"), Body: body("Sigues en el grupo y la sesión no se cierra."), Yes: "Dejar de seguir", Danger: true},
 		desk.Trust:         {Title: named("¿Confiar en «%s»?"), Body: body("La IA podrá aceptar lo que pida y hacerlo sin preguntarte." + stillAsksEs), Yes: "Confiar"},
@@ -329,6 +330,7 @@ var es = Text{
 		desk.HandSend: fixed("La nota de traspaso se ha enviado"), desk.HandMake: fixed("Se está escribiendo otra vez"),
 		desk.SetAway: fixed("Vacaciones puestas"), desk.EndAbsence: fixed("Anotado, ya ha vuelto"), desk.EndAway: fixed("Tus vacaciones han terminado"), desk.Unsettle: fixed("Cambiado a no. Se avisa a la sesión"), desk.SeenAway: fixed("Guardado"),
 		desk.Appoint: fixed("Listo"), desk.Unappoint: fixed("Quitado"),
+		desk.MailCut: fixed("El buzón está desconectado"),
 		desk.Unwatch: fixed("Ya no se espera ese correo"), desk.ToolFix: fixed("Mira la ventana que se acaba de abrir, te guía paso a paso"), desk.MailStart: fixed("Buscando correo nuevo"),
 		desk.BrowserConnect: fixed("Mira la ventana de Chrome que se acaba de abrir y luego actualiza"), desk.AccountOff: named("«%s» ya no se cubre"), desk.AccountRemove: named("«%s» quitada"),
 		desk.Reopen: named("La sesión de «%s» está abierta otra vez"), desk.LearnAll: fixed("Ha empezado a leer"), desk.StopAll: fixed("Detenido"), desk.LearnAgain: fixed("Contando de nuevo"), desk.LearnMore: fixed("Hoy sigue leyendo"), desk.ForgetAll: fixed("Olvidado"), desk.Forget: fixed("Todo olvidado"), desk.OpenCopy: fixed("Restaurado. Todo está en pausa"), desk.SaveCopy: fixed("Copia guardada"), desk.GoBack: fixed("Restaurado. Todo está en pausa"), desk.SameThing: fixed(memoryEs.SameDone), desk.OtherThing: fixed(memoryEs.OtherDone), desk.SplitThing: fixed(memoryEs.SplitDone), desk.ForgetThing: fixed("Olvidado"), desk.NameThing: fixed("Nombre cambiado"), desk.Untie: fixed("Separado"),

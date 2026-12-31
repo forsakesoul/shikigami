@@ -10,9 +10,11 @@ import type { Locale } from "../../i18n.ts";
 import { programPath } from "../../program-path.ts";
 import { byUse } from "../../recommended.ts";
 import { toolDeps } from "../../tools.ts";
+import { findNotes } from "../lark/memory.ts";
 import type { Step } from "../step.ts";
 import { isObject, line, mailCliPath, type Json } from "./chat.ts";
 import { mailWords, providerName } from "./signin-words.ts";
+import { pathOf, walker } from "./walk.ts";
 
 type Kind = "code" | "app_password" | "password";
 interface Plan { email: string; kind: Kind; provider: string; like?: string; unconfirmed: boolean; url: string; imap?: string; smtp?: string }
@@ -24,6 +26,12 @@ export interface MailSignInDeps {
   bring(): Promise<boolean>;
   /** The addresses in the user's personal details, those two fields and nothing else. */
   profile(): Promise<string[]>;
+  /** Keeps a note with memory-use, or takes it away again; false where that is not set up. Never the code. */
+  note(address: string, what: { title: string; body: string } | null): Promise<boolean>;
+  /** Opens a page in the user's Chrome and clicks its way there (walk.ts); null without chrome-use. */
+  walk(): ReturnType<typeof walker>;
+  /** Opens a page in whichever browser they have. */
+  open(url: string): unknown;
   /** bitwarden-use is installed. */
   vault(): boolean;
 }
@@ -52,11 +60,23 @@ export const mailSignInDeps = (env: NodeJS.ProcessEnv): MailSignInDeps => ({
     const got = at === undefined ? null : json(await run("/usr/bin/python3", [at, "values", "contact.email", "contact.work_email"], env, "", 20_000));
     return got === null ? [] : [text(got["contact.email"]), text(got["contact.work_email"])];
   },
+  async note(address, what) {
+    const bin = programPath(env, "memory-use");
+    if (bin === null || findNotes(env) === null) return false;
+    const key = ["--key", "shikigami-mailbox-" + address.toLowerCase()], quiet = { ...env, MEMORY_USE_NO_UPDATE_CHECK: "1" };
+    return json(await run(bin, what === null ? ["forget", ...key] : ["note", "--title", what.title, "--body", what.body, "--source", "Shikigami", ...key], quiet, "", 20_000))?.committed === true;
+  },
+  walk: () => walker(env),
+  open: (url) => { spawn("/usr/bin/open", [url], { stdio: "ignore" }).on("error", () => {}); },
   vault: () => programPath(env, "bitwarden-use") !== null,
 });
 
 const ADDRESS = /^[^@\s"\\]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)+$/i, HOST = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
+/** In the order of the names in walk.ts. */
+const LOCALES: Locale[] = ["zh", "en", "ja", "es"];
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
+
+const nameOf = (p: Plan, l: Locale): string => providerName(p.provider, l) || p.email.slice(p.email.indexOf("@") + 1);
 
 export class MailSignIn {
   private plan?: Plan;
@@ -67,6 +87,8 @@ export class MailSignIn {
   private work?: { says: (l: Locale) => string; out?: (l: Locale) => Step };
   /** Codes that were refused, hashed, while the window is open: a provider locks an account that tries the same again and again. */
   private refused = new Set<string>();
+  /** Ends the clicks in Chrome. */
+  private walking?: AbortController;
   constructor(private d: MailSignInDeps, private connected: () => unknown = () => {}) {}
 
   async step(key: string, field: string | undefined, l: Locale): Promise<Step> {
@@ -97,17 +119,24 @@ export class MailSignIn {
         this.plan = { ...plan, imap, smtp };
         return this.code(l);
       }
+      case "page": {
+        if (!plan?.url) return this.address(l);
+        this.walking?.abort();
+        const { signal } = (this.walking = new AbortController());
+        void (async () => { if (!(await this.d.walk()?.(plan.url, pathOf(plan.provider), signal).catch(() => false)) && !signal.aborted) this.d.open(plan.url); })();
+        return this.code(l);
+      }
       case "vault": this.store = this.store === "" ? "bitwarden" : ""; return plan ? this.code(l) : this.address(l);
       case "code": {
         const secret = key.trim();
         if (!plan) return this.address(l);
         if (secret === "" || this.refused.has(digest(secret))) return { ...this.code(l), wrong: w.same };
-        return this.go(l, (m) => mailWords[m].checking, () => this.enter(plan, secret));
+        return this.go(l, (m) => mailWords[m].checking, () => this.enter(plan, secret, l));
       }
       default: this.stop(); return { done: false, text: "" };
     }
   }
-  stop(): void { this.email = ""; this.plan = undefined; this.work = undefined; this.store = ""; this.refused.clear(); }
+  stop(): void { this.walking?.abort(); this.email = ""; this.plan = undefined; this.work = undefined; this.store = ""; this.refused.clear(); }
 
   private go(l: Locale, says: (l: Locale) => string, job: () => Promise<(l: Locale) => Step>): Step {
     const at: NonNullable<MailSignIn["work"]> = (this.work = { says });
@@ -122,10 +151,10 @@ export class MailSignIn {
   private lacking(l: Locale): Step { const w = mailWords[l]; return { done: false, next: "bring", text: w.bring, button: w.bringIt }; }
   private servers(l: Locale): Step { const w = mailWords[l]; return { done: false, next: "servers", text: w.unknown, ask: [{ label: w.imap }, { label: w.smtp }] }; }
   private code(l: Locale): Step {
-    const w = mailWords[l], p = this.plan!, vault = this.store !== "", name = providerName(p.provider, l) || p.email.slice(p.email.indexOf("@") + 1);
+    const w = mailWords[l], p = this.plan!, vault = this.store !== "", name = nameOf(p, l), path = pathOf(p.provider), walks = path.length > 0 && this.d.walk() !== null;
     return {
-      done: false, next: "code", text: [...(p.unconfirmed ? [w.unconfirmed] : []), w.code[p.kind](name), vault ? w.vaulted : w.kept].join("\n"), ask: [{ label: w.field[p.kind], secret: true, ...(p.like ? { like: p.like } : {}) }],
-      ...(p.url ? { link: { url: p.url, label: w.open(name) } } : {}), ...(this.d.vault() ? { also: { label: vault ? w.toKeychain : w.toVault, next: "vault" } } : {}),
+      done: false, next: "code", text: [...(p.unconfirmed ? [w.unconfirmed] : []), w.code[p.kind](name), ...(walks ? [w.walks(path.map((x) => x[LOCALES.indexOf(l)] ?? x[0]!).join(" → "))] : []), vault ? w.vaulted : w.kept].join("\n"), ask: [{ label: w.field[p.kind], secret: true, ...(p.like ? { like: p.like } : {}) }],
+      ...(p.url ? { link: { url: p.url, label: w.open(name), ...(walks ? { next: "page" } : {}) } } : {}), ...(this.d.vault() ? { also: { label: vault ? w.toKeychain : w.toVault, next: "vault" } } : {}),
     };
   }
 
@@ -147,12 +176,14 @@ export class MailSignIn {
     this.plan = { email, kind: kind === "code" || kind === "app_password" ? kind : "password", provider: text(r.provider), url: url.startsWith("https://") ? url : "", ...(text(r.like) ? { like: text(r.like) } : {}), unconfirmed: r.unconfirmed === true };
     return (l) => (r.success === true ? this.code(l) : this.servers(l));
   }
-  private async enter(p: Plan, secret: string): Promise<(l: Locale) => Step> {
+  private async enter(p: Plan, secret: string, l: Locale): Promise<(l: Locale) => Step> {
     const r = await this.d.mail(["account", "add", p.email, "--password-stdin", ...(p.imap && p.smtp ? ["--imap-host", p.imap, "--smtp-host", p.smtp] : []), ...(this.store ? ["--store", this.store] : [])], secret + "\n");
     if (r?.success === true) {
+      this.walking?.abort();
       const latest = isObject(r.latest) ? line(r.latest.subject, 60) : "", checked = isObject(r.checked) && isObject(r.checked.smtp) ? r.checked.smtp.success : true;
       await this.connected();
-      return (l) => { const w = mailWords[l]; return { done: true, text: [latest ? w.done(p.email, latest) : w.empty(p.email), ...(checked === false ? [w.noSending] : []), ...(r.stored === "file" && process.platform === "darwin" ? [w.plain] : [])].join("\n") }; };
+      const m = mailWords[l], noted = await this.d.note(p.email, m.note(p.email, nameOf(p, l), m.field[p.kind])).catch(() => false);
+      return (l) => { const w = mailWords[l]; return { done: true, text: [latest ? w.done(p.email, latest) : w.empty(p.email), ...(checked === false ? [w.noSending] : []), ...(noted ? [w.noted] : []), ...(r.stored === "file" && process.platform === "darwin" ? [w.plain] : [])].join("\n") }; };
     }
     const reason = r?.error_code === "secret_store_failed" ? "store" : text(r?.reason);
     if (r?.error_code === "auth_failed" && reason !== "blocked_for_now") this.refused.add(digest(secret));
