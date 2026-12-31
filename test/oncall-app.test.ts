@@ -545,6 +545,31 @@ test("what on-call wrote around a request is in the app's language; the message 
   expect(desk.get<string>("locale")).toBe("zh");
 });
 
+test("a program that hangs keeps neither the greeting nor anything else waiting (#571)", async () => {
+  const start = async (hang: boolean) => {
+    const root = tempDir("oncall-app-hang-"), home = join(root, "s"), bin = join(root, "bin");
+    seeded(home);
+    mkdirSync(bin);
+    if (hang) for (const name of ["wechat-use", "dws", "lark-cli", "ocs", "claude", "codex"]) writeFileSync(join(bin, name), "#!/bin/sh\nexec /bin/sleep 60\n", { mode: 0o755 });
+    const at = Date.now(), c = child({ PATH: bin + ":/usr/bin:/bin", OCS_WECHAT_CLI: join(bin, "wechat-use"), HOME: root, SHIKIGAMI_HOME: home, OCS_HOME: join(root, "o") });
+    await c.send({ do: "hello", protocol: PROTOCOL, people: true });
+    return { c, ms: Date.now() - at };
+  };
+  const plain = await start(false);
+  plain.c.p.kill();
+  const { c, ms } = await start(true);
+  // Starting the program itself takes a while on a busy computer.
+  expect(ms).toBeLessThan(plain.ms + 1_000);
+  for (let i = 0; i < 10; i++) {
+    const at = Date.now();
+    await c.send({ do: "front", on: true });
+    expect(Date.now() - at).toBeLessThan(2_000);
+    await Bun.sleep(300);
+  }
+  await c.send({ do: "hello", protocol: PROTOCOL, people: true });
+  c.p.kill();
+}, 60_000);
+
 test("the command: greets, pushes the state, asks, acts on the ID and ends with the pipe", async () => {
   const root = tempDir("oncall-app-run-"), home = join(root, "s");
   seeded(home);
@@ -900,7 +925,7 @@ test("the user chooses among the AIs that are there, and what rested goes on", a
   const home = process.env.SHIKIGAMI_HOME;
   process.env.SHIKIGAMI_HOME = tempDir("oncall-app-ai-");
   try {
-    deps.ais = () => [{ id: "claude", name: "Claude Code", ready: true }, { id: "pi", name: "Pi", ready: false }, { id: "ollama", name: "Ollama", ready: true, models: ["a", "b"] }];
+    deps.ask = async () => ({ wacli: false, ais: [{ id: "claude", name: "Claude Code", ready: true }, { id: "pi", name: "Pi", ready: false }, { id: "ollama", name: "Ollama", ready: true, models: ["a", "b"] }] });
     const ai = () => (s.state() as any).ai;
     await send({ id: 1, do: "hello", protocol: PROTOCOL });
     await act("ai-look");

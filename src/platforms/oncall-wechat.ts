@@ -40,6 +40,7 @@ import type { CliRun } from "./types.ts";
 import { sayTrouble, stopWaiting, withoutClosed } from "./side-faults.ts";
 import { ORIGINAL, accountWords, as, firstOf, joinChat, signedIn, splitChat, title, told, type Account, unclear, type Told } from "./wechat/accounts.ts";
 import { later } from "./later.ts";
+import { answered, LOOK_MS } from "./look.ts";
 import { maintenance, STALLED, UNCONFIRMED } from "./wechat/hold.ts";
 import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_SELF, accountsOf, isObject, json, toWechatMessage, wechatCliPath, wechatToMe } from "./wechat/chat.ts";
 
@@ -68,6 +69,10 @@ export class WechatTrouble extends Error {
 }
 const closed = () => (maintenance() ? held() : new WechatTrouble((l) => setup[l].wechat, true));
 const held = () => new WechatTrouble((l) => setup[l].wechatHeld, true, undefined, true);
+function signedInTo({ expected_account: me }: Record<string, unknown>): string {
+  if (typeof me !== "string" || me === "") throw closed();
+  return me;
+}
 /** After opening WeChat, leave it alone this long: it may be starting, or the user has quit it again. */
 const REOPEN_MS = 30 * 60_000;
 /** WeChat may sign in by itself after it starts; only then is it worth calling the user. */
@@ -85,17 +90,26 @@ export function wechatTrouble(stdout: string, stderr: string): WechatTrouble {
 const reasonOf = (e: unknown, l: Locale): string => (e instanceof WechatTrouble ? e.text(l) : e instanceof Error ? e.message.slice(0, 100) : "check WeChat");
 type Session = Target & { at: number; type: unknown };
 
+/** Where a message to this chat would go, without sending one. */
+const rehearsal = (chat: string): string[] => ["send", "--text=x", "--wxid", chat, "--dry-run", "--json"];
 const validMember = (id: string) => /^wxid_[A-Za-z0-9_-]{4,40}$/.test(id);
 export class WechatApi implements DeskApi {
   owner = "";
-  constructor(readonly bin: string, private base: CliRun = cliRunner(bin, process.env, 120_000), 
-    /** Where a message would go, without sending one. */
-    private rehearse = (chat: string, pin = ""): Record<string, unknown> => invoke(bin, [...(pin ? ["--account", pin] : []), "send", "--text=x", "--wxid", chat, "--dry-run", "--json"], undefined, ([out, err]) => { throw wechatTrouble(out!, err!); }),
+  private base: CliRun;
+  /** For a look that must not take long. */
+  private quick: CliRun;
+  constructor(readonly bin: string, base?: CliRun,
+    /** Given by a test. */
+    private rehearse?: (chat: string, pin?: string) => Record<string, unknown>,
     private pause = 2_000,
     /** Opens an app: behind the other windows, unless the user asked for it. */
     private launch: (app: string, front: boolean) => boolean = (app, front) => Bun.spawnSync(["/usr/bin/open", ...(front ? [] : ["-g"]), app], { stdout: "ignore", stderr: "ignore" }).exitCode === 0,
     /** Of two accounts the one that is not the first: it stands in front of its chats' ids (wechat/accounts.ts). */
-    readonly account = "") { this.pin = account; }
+    readonly account = "") {
+    this.pin = account;
+    this.base = base ?? cliRunner(bin, process.env, 120_000);
+    this.quick = base ?? cliRunner(bin, process.env, LOOK_MS);
+  }
   /** Which account wechat-use is told to work in. "" while there is only one. */
   pin: string;
   private run: CliRun = async (args) => {
@@ -112,8 +126,9 @@ export class WechatApi implements DeskApi {
     return true;
   }
   private ask(chat: string): Record<string, unknown> {
-    try { return this.rehearse(chat, this.pin); }
-    catch (e) { if (e instanceof WechatTrouble && this.stay(e.named)) return this.rehearse(chat, this.pin); throw e; }
+    const look = () => (this.rehearse ? this.rehearse(chat, this.pin) : invoke(this.bin, [...(this.pin ? ["--account", this.pin] : []), ...rehearsal(chat)], undefined, ([out, err]) => { throw wechatTrouble(out!, err!); }));
+    try { return look(); }
+    catch (e) { if (e instanceof WechatTrouble && this.stay(e.named)) return look(); throw e; }
   }
   private id(raw: string): string { return joinChat(this.account, raw); }
   /** The id as WeChat has it. A chat of the other account is never looked up in this one. */
@@ -123,7 +138,7 @@ export class WechatApi implements DeskApi {
     return x.chat;
   }
   /** The accounts on this Mac, none when there is only one, and which of them is the first. */
-  accounts(): ReturnType<typeof accountsOf> { return accountsOf(this.base); }
+  accounts(): ReturnType<typeof accountsOf> { return accountsOf(this.quick); }
 
   /** Is the WeChat that wechat-use works with running? Undefined when it does not say. */
   async running(): Promise<boolean | undefined> {
@@ -139,10 +154,17 @@ export class WechatApi implements DeskApi {
   }
 
   /** The account messages would go out from. `accounts` cannot tell: it also lists those signed in here before. */
-  identity(): string {
-    const { expected_account: me } = this.ask("filehelper");
-    if (typeof me !== "string" || me === "") throw closed();
-    return me;
+  identity(): string { return signedInTo(this.ask(OWN)); }
+  /** The same, while everything else goes on. */
+  async signedInAs(): Promise<string> {
+    if (this.rehearse) return this.identity();
+    const look = async () => {
+      const r = answered(await as(this.quick, this.pin)(rehearsal(OWN)), "wechat-use", "wechat");
+      if (r.code !== 0) throw wechatTrouble(r.stdout, r.stderr);
+      return JSON.parse(r.stdout) as Record<string, unknown>;
+    };
+    try { return signedInTo(await look()); }
+    catch (e) { if (e instanceof WechatTrouble && this.stay(e.named)) return signedInTo(await look()); throw e; }
   }
   private async rows(...args: string[]): Promise<Record<string, unknown>[]> {
     let r = json(await this.run([...args, "--json", "--no-images"]));
@@ -521,8 +543,8 @@ export class WechatDesk extends Desk {
   }
   override search(scope: Target["scope"], query: string) { return this.api.search(scope, query); }
   /** Start on standby; another account signed in starts over, so nobody is answered from the wrong one. */
-  override ready(): void {
-    const owner = this.api.identity(), p = this.plan();
+  override ready(owner = this.api.identity()): void {
+    const p = this.plan();
     if (this.acct && owner !== this.acct) throw closed(); // never the plan of one for the other
     this.api.owner = owner;
     this.api.switched = false;
@@ -581,8 +603,10 @@ export class WechatDesk extends Desk {
       // Who is signed in is remembered for a minute, while nothing new is read. A draft and everything that sends ask WeChat again.
       if (this.api.switched) this.account = undefined;
       const known = this.account;
-      if (this.signedIn()) this.api.owner = this.plan().owner;
-      else this.ready();
+      // The whole service waits for whatever is asked directly, and wechat-use can hang.
+      const me = this.lately() ? undefined : await this.api.signedInAs();
+      if (me === undefined || this.signedIn(() => me)) this.api.owner = this.plan().owner;
+      else this.ready(me);
       this.api.sure = known === undefined || this.account !== known;
       this.set("locale", localeOf(main.get("locale")));
       const p = this.plan();
@@ -626,7 +650,7 @@ export class WechatDesk extends Desk {
   sibling(bin: string, account: string): WechatDesk { return new WechatDesk(new WechatApi(bin, undefined, undefined, undefined, undefined, account)); }
   /** Runs beside the Lark receiver, which holds the service lock. */
   async follow(main: Desk): Promise<void> {
-    void (async () => { while (!main.stopping) { await this.study(main).catch(() => {}); await Bun.sleep(STUDY_MS); } })();
+    void (async () => { while (!main.stopping) { try { if (!this.api.owner) this.ready(await this.api.signedInAs()); await this.study(main); } catch { /* next time */ } await Bun.sleep(STUDY_MS); } })();
     while (!main.stopping) {
       await this.round(main);
       await Bun.sleep(this.get("error") ? 15_000 : this.rooms().some((r) => r.run) ? 1_800 : 4_500);
@@ -634,13 +658,15 @@ export class WechatDesk extends Desk {
   }
 }
 
-/** One for each account, the first one first. None where wechat-use is not installed. */
-export function wechatDesks(env: NodeJS.ProcessEnv = process.env): WechatDesk[] {
+/** One for each account, the first one first. None where wechat-use is not installed. later: without asking wechat-use for the
+ * accounts, which can hang; a second one is found by moreWechats(). */
+export function wechatDesks(later = false, env: NodeJS.ProcessEnv = process.env): WechatDesk[] {
   const bin = process.platform === "darwin" ? wechatCliPath(env) : null;
   if (bin === null) return [];
   const one = new WechatDesk(new WechatApi(bin));
+  if (later) return [one];
   let list: Account[] = [];
-  try { list = signedIn(invoke(bin, ["accounts", "--json"])); } catch { /* looked at again while it runs */ }
+  try { list = signedIn(invoke(bin, ["accounts", "--json"], undefined, undefined, undefined, LOOK_MS)); } catch { /* looked at again while it runs */ }
   if (list.length < 2) { one.bundle = list[0]?.bundle ?? ORIGINAL; return [one]; }
   const first = firstOf(list, one.plan()?.owner);
   one.named(list, first);
