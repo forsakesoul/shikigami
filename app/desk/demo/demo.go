@@ -496,6 +496,10 @@ func (d *Service) apply(a desk.Action) error {
 		s.Folder = ""
 	case desk.WeChatSeen:
 		s.WeChatNews = false
+	case desk.LateSeen:
+		if s.Update != nil {
+			s.Update = &desk.Update{Latest: s.Update.Latest, Checked: s.Update.Checked, Failed: s.Update.Failed}
+		}
 	case desk.Tick:
 		n := len(s.Board)
 		s.Board = slices.DeleteFunc(s.Board, func(x desk.Pending) bool { return x.ID != "" && x.ID == a.ID })

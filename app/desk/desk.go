@@ -401,6 +401,14 @@ type Update struct {
 	Latest  string
 	Checked time.Time
 	Failed  bool // several times in a row
+	// Late is said once, on the overview: it is far behind, or cannot look.
+	Late *Late
+}
+
+// Late is in the user's language already. Can: the button for it helps.
+type Late struct {
+	Title, Text string
+	Can         bool
 }
 
 // Connection is a chat app and where it stands: ready, missing (its program is
@@ -751,6 +759,8 @@ const (
 	PutAwayOff Verb = "pa-off"
 	// WeChatSeen says that the user read what WeChat announced.
 	WeChatSeen Verb = "wx-seen"
+	// LateSeen says that the user read that shikigami is behind.
+	LateSeen Verb = "up-seen"
 	// ConfirmFolder opens the tab in which Claude Code asks for it.
 	ConfirmFolder Verb = "tr-open"
 	// Tick finishes what is on the board.

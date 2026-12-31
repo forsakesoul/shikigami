@@ -58,11 +58,17 @@ export interface Found {
   first?: string; first_at?: number; behind_at?: number;
   /** The version here when the newest one published was older: it was taken back. */
   withdrawn?: string;
+  /** Since when no look got an answer, how many did not, and why the last one did not. */
+  unsure_at?: number; misses?: number; unsure?: string;
+  /** The newer version that Homebrew holds back, because the user pinned this one. */
+  pinned?: string;
+  /** What is said once only, for the installed version: in a session, by the service, and closed by the user in the app. */
+  said?: string; rang?: string; closed?: string;
 }
 const foundPath = (env: Env) => join(cacheDir(env), "update-check.json");
 export function readFound(env: Env = process.env): Found {
   const x = read(foundPath(env)) ?? {}, number = (k: string) => (typeof x[k] === "number" ? { [k]: x[k] } : {}), text = (k: string) => (typeof x[k] === "string" ? { [k]: x[k] } : {});
-  return { checked_at: 0, latest: null, ...number("checked_at"), ...text("latest"), ...number("next_at"), ...text("told"), ...number("told_at"), ...number("fails"), ...text("error"), ...number("waits"), ...text("first"), ...number("first_at"), ...number("behind_at"), ...text("withdrawn") };
+  return { checked_at: 0, latest: null, ...number("checked_at"), ...text("latest"), ...number("next_at"), ...text("told"), ...number("told_at"), ...number("fails"), ...text("error"), ...number("waits"), ...text("first"), ...number("first_at"), ...number("behind_at"), ...text("withdrawn"), ...number("unsure_at"), ...number("misses"), ...text("unsure"), ...text("pinned"), ...text("said"), ...text("rang"), ...text("closed") };
 }
 export function noteFound(env: Env, change: Partial<Found>) {
   mkdirSync(cacheDir(env), { recursive: true });

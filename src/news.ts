@@ -4,6 +4,12 @@
 import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
+  next: {
+    en: "Something works badly or is missing: run `shikigami upgrade --check` first. It now lists what a newer version brings; tell the user",
+    zh: "用户说哪里不好用、缺什么功能时，先运行 `shikigami upgrade --check`：现在会列出新版多了什么，直接告诉用户，别让用户自己查",
+    ja: "不具合や足りない機能の話が出たら、まず `shikigami upgrade --check` を実行してください。新しい版の内容が出るので、そのまま伝えてください",
+    es: "Si algo va mal o falta, ejecuta primero `shikigami upgrade --check`: ahora dice qué trae la versión nueva. Cuéntaselo al usuario",
+  },
   "0.91.0": {
     en: "End a turn that needs the user with [ocs-status: needs-user] and what you need: the app lists it. Its assistant now answers how to use Shikigami",
     zh: "要等用户的那一轮，用 [ocs-status: needs-user] 结尾并写明等什么，App 会替你列给用户看。用户问式神怎么用，可以请用户问 App 里的助手",

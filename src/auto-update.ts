@@ -9,11 +9,13 @@ import { join } from "node:path";
 import { spawnDetached } from "./detach.ts";
 import { CHAT_APPS, detectLang, type Locale } from "./i18n.ts";
 import { selfCommand } from "./idle.ts";
+import { day as built } from "./built.ts" with { type: "macro" };
 import { news } from "./news.ts";
 import { skillPlaces } from "./skill.ts";
 import { keepCounted } from "./stats.ts";
 import { autoUpdates, cacheDir, goesFirst, noteFound, readFound, shikigamiHome, TELL_AFTER, type Env } from "./update-state.ts";
 import { cmdUpgrade, compareVersions, fetchLatest, installedBinary, NAME, OTHER_RUNS, parseVersion, type UpgradeDeps } from "./upgrade.ts";
+import { ask, brings, kept } from "./whats-new.ts";
 
 export const UPDATE_CHECK_COMMAND = "_update-check";
 const MINUTE = 60, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
@@ -27,26 +29,50 @@ const BEHIND = 12 * HOUR;
 /** Where this computer stands in that order, from 0 to 1. Always the same place. */
 const place = (env: Env): number => createHash("sha256").update(hostname() + "\n" + (env.HOME || homedir())).digest().readUInt32BE(0) / 2 ** 32;
 
-interface Words { off(latest: string, have: string): string; failed(latest: string, have: string, why: string): string; now(v: string, news: string): string; read(path: string): string }
+interface Words {
+  /** Nobody hears more than one of these four. more: how far behind, and what is new. */
+  off(latest: string, have: string, more: string): string; failed(latest: string, have: string, why: string, more: string): string; pinned(latest: string, have: string, more: string): string;
+  unsure(since: string, why: string, have: string, day: string): string;
+  days(n: number): string; brings(what: string): string;
+  /** For the user, in the app. */
+  behind(days: number): string; unknown: string; unknownText(since: string, have: string, day: string): string; how: string;
+  now(v: string, news: string): string; read(path: string): string;
+}
 const words: Record<Locale, Words> = {
   en: {
-    off: (latest, have) => latest + " is available (you have " + have + "). The user turned automatic updates off: ask before you run shikigami upgrade",
-    failed: (latest, have, why) => latest + " is available (you have " + have + "), but it could not be installed automatically" + (why && " (" + why + ")") + ". Run: shikigami upgrade",
+    off: (latest, have, more) => latest + " is available (you have " + have + more + ". The user turned automatic updates off: tell them once what is new, and ask before you run shikigami upgrade",
+    failed: (latest, have, why, more) => latest + " is available (you have " + have + "), but it could not be installed automatically" + (why && " (" + why + ")") + more + ". Run: shikigami upgrade",
+    pinned: (latest, have, more) => latest + " is available (you have " + have + more + ". Homebrew holds it back because it is pinned: tell the user once what is new. If they want it, run: brew unpin shikigami && shikigami upgrade",
+    unsure: (since, why, have, day) => "no newer version could be looked up since " + since + " (" + why + "). This is " + have + " of " + day + " and may be out of date: do not call it the newest. Tell the user once. When GitHub can be reached again, through a proxy perhaps, run: shikigami upgrade",
+    days: (n) => ", " + n + (n === 1 ? " day" : " days") + " behind", brings: (what) => ". New: " + what,
+    behind: (n) => "Shikigami is " + n + " days behind", unknown: "Shikigami cannot look for updates", unknownText: (since, have, day) => "This is " + have + " of " + day + ". GitHub has not answered since " + since + ". Check the network or the proxy.", how: "To update, tell your AI “update Shikigami”.",
     now: (v, news) => "was updated to " + v + (news && ": " + news) + ".", read: (path) => " Read the skill again: " + path,
   },
   zh: {
-    off: (latest, have) => "有新版本 " + latest + "（现在是 " + have + "）。用户关掉了自动更新，先问过再运行 shikigami upgrade",
-    failed: (latest, have, why) => "有新版本 " + latest + "（现在是 " + have + "），自动更新没成功" + (why && "（" + why + "）") + "。请运行：shikigami upgrade",
+    off: (latest, have, more) => "有新版本 " + latest + "（现在是 " + have + more + "。用户关掉了自动更新：把新版多了什么告诉用户一次，先问过再运行 shikigami upgrade",
+    failed: (latest, have, why, more) => "有新版本 " + latest + "（现在是 " + have + "），自动更新没成功" + (why && "（" + why + "）") + more + "。请运行：shikigami upgrade",
+    pinned: (latest, have, more) => "有新版本 " + latest + "（现在是 " + have + more + "。Homebrew 里固定了版本，所以没更新：把新版多了什么告诉用户一次。用户要更新就运行：brew unpin shikigami && shikigami upgrade",
+    unsure: (since, why, have, day) => "从 " + since + " 起一直查不到有没有新版（" + why + "）。现在是 " + day + " 的 " + have + "，可能已经旧了，不要说成最新版。告诉用户一次。能连上 GitHub 以后（可能要开代理）运行：shikigami upgrade",
+    days: (n) => "，落后 " + n + " 天", brings: (what) => "。新版多了：" + what,
+    behind: (n) => "式神落后 " + n + " 天了", unknown: "式神查不到新版", unknownText: (since, have, day) => "现在是 " + day + " 的 " + have + "。从 " + since + " 起一直连不上 GitHub，请检查网络或代理。", how: "想更新，跟 AI 说「更新式神」就行。",
     now: (v, news) => "已更新到 " + v + (news && "：" + news) + "。", read: (path) => "请重读 skill：" + path,
   },
   ja: {
-    off: (latest, have) => latest + " が公開されています（現在 " + have + "）。自動更新はユーザーがオフにしています。shikigami upgrade を実行する前に確認してください",
-    failed: (latest, have, why) => latest + " が公開されています（現在 " + have + "）が、自動更新できませんでした" + (why && "（" + why + "）") + "。実行してください: shikigami upgrade",
+    off: (latest, have, more) => latest + " が公開されています（現在 " + have + more + "。自動更新はユーザーがオフにしています。新しい点を一度だけ伝え、shikigami upgrade を実行する前に確認してください",
+    failed: (latest, have, why, more) => latest + " が公開されています（現在 " + have + "）が、自動更新できませんでした" + (why && "（" + why + "）") + more + "。実行してください: shikigami upgrade",
+    pinned: (latest, have, more) => latest + " が公開されています（現在 " + have + more + "。Homebrew で固定されているため更新していません。新しい点を一度だけ伝え、希望されたら実行してください: brew unpin shikigami && shikigami upgrade",
+    unsure: (since, why, have, day) => since + " から新しい版を確認できていません（" + why + "）。現在は " + day + " の " + have + " で、古い可能性があります。最新とは言わないでください。ユーザーに一度だけ伝え、GitHub に接続できたら（プロキシが要ることもあります）実行してください: shikigami upgrade",
+    days: (n) => "、" + n + " 日遅れ", brings: (what) => "。新しい点：" + what,
+    behind: (n) => "式神が " + n + " 日遅れています", unknown: "式神の新しい版を確認できません", unknownText: (since, have, day) => "現在は " + day + " の " + have + " です。" + since + " から GitHub に接続できません。ネットワークかプロキシを確認してください。", how: "更新するには、AI に「式神を更新して」と言ってください。",
     now: (v, news) => v + " に更新されました" + (news && "：" + news) + "。", read: (path) => "スキルを読み直してください: " + path,
   },
   es: {
-    off: (latest, have) => "hay una versión nueva, " + latest + " (tienes " + have + "). El usuario desactivó las actualizaciones automáticas: pregúntale antes de ejecutar shikigami upgrade",
-    failed: (latest, have, why) => "hay una versión nueva, " + latest + " (tienes " + have + "), pero no se pudo instalar automáticamente" + (why && " (" + why + ")") + ". Ejecuta: shikigami upgrade",
+    off: (latest, have, more) => "hay una versión nueva, " + latest + " (tienes " + have + more + ". El usuario desactivó las actualizaciones automáticas: cuéntale una vez qué hay de nuevo y pregúntale antes de ejecutar shikigami upgrade",
+    failed: (latest, have, why, more) => "hay una versión nueva, " + latest + " (tienes " + have + "), pero no se pudo instalar automáticamente" + (why && " (" + why + ")") + more + ". Ejecuta: shikigami upgrade",
+    pinned: (latest, have, more) => "hay una versión nueva, " + latest + " (tienes " + have + more + ". Homebrew la retiene porque está fijada: cuéntale una vez al usuario qué hay de nuevo. Si la quiere, ejecuta: brew unpin shikigami && shikigami upgrade",
+    unsure: (since, why, have, day) => "no se ha podido buscar una versión nueva desde el " + since + " (" + why + "). Esta es la " + have + " del " + day + " y puede estar anticuada: no digas que es la última. Díselo una vez al usuario. Cuando se llegue a GitHub, quizá con un proxy, ejecuta: shikigami upgrade",
+    days: (n) => ", " + n + (n === 1 ? " día" : " días") + " de retraso", brings: (what) => ". Novedades: " + what,
+    behind: (n) => "Shikigami lleva " + n + " días de retraso", unknown: "Shikigami no puede buscar versiones nuevas", unknownText: (since, have, day) => "Esta es la " + have + " del " + day + ". GitHub no responde desde el " + since + ". Revisa la red o el proxy.", how: "Para actualizar, dile a tu IA «actualiza Shikigami».",
     now: (v, news) => "se actualizó a " + v + (news && ": " + news) + ".", read: (path) => " Vuelve a leer la skill: " + path,
   },
 };
@@ -95,12 +121,19 @@ export async function updateCheck(current: string, around: Around = {}): Promise
   const env = around.env ?? process.env, now = around.now ?? (() => Date.now() / 1000), later = (s: number) => ({ next_at: Math.floor(now() + s) });
   forget(env);
   const latest = await fetchLatest(env);
-  if ("error" in latest) { noteFound(env, later(10 * MINUTE)); console.error(latest.error); return "failed"; } // offline, mostly: no failure of the update
+  if ("error" in latest) { // offline, mostly: no failure of the update
+    const had = readFound(env);
+    noteFound(env, { unsure_at: had.unsure_at || Math.floor(now()), misses: (had.misses ?? 0) + 1, unsure: latest.error.slice(0, 200), ...later(10 * MINUTE) });
+    console.error(latest.error);
+    return "failed";
+  }
   const v = latest.tag.replace(/^v/, "");
-  noteFound(env, { checked_at: Math.floor(now()), latest: v, ...later(HOUR) });
-  if (!older(current, v)) { noteFound(env, { fails: 0, error: "", waits: 0, first: "", behind_at: 0, ...(older(v, current) ? { withdrawn: current } : {}) }); return "current"; }
-  if (muted(env) || !autoUpdates(env) || !installedBinary(around.execPath)) return "off";
+  noteFound(env, { checked_at: Math.floor(now()), latest: v, unsure_at: 0, misses: 0, unsure: "", ...later(HOUR) });
+  if (!older(current, v)) { noteFound(env, { fails: 0, error: "", waits: 0, first: "", behind_at: 0, pinned: "", ...(older(v, current) ? { withdrawn: current } : {}) }); return "current"; }
   const had = readFound(env), at = now(), past = (t: number | undefined) => (t && t <= at ? t : at);
+  // Whoever stays behind is told what they miss.
+  const learn = async () => { if (!kept(env).versions[v]) await ask(env); };
+  if (muted(env) || !autoUpdates(env) || !installedBinary(around.execPath)) { noteFound(env, { behind_at: Math.floor(past(had.behind_at)) }); await learn(); return "off"; }
   const first = had.first === v ? past(had.first_at) : at, behind = past(had.behind_at);
   // Whoever has a version that was taken back gets the next one at once.
   const due = had.withdrawn === current ? 0 : Math.min(first + (around.place ?? (goesFirst(env) ? 0 : place(env))) * SPREAD, behind + BEHIND);
@@ -114,17 +147,49 @@ export async function updateCheck(current: string, around: Around = {}): Promise
   if (!autoUpdates(env)) return "off"; // turned off in the meantime
   let why = "";
   const code = await cmdUpgrade(current, { check: false, json: false }, { wait: 0, ...around, env, err: (s) => { why = s.replace(NAME + ": ", ""); (around.err ?? console.error)(s); } });
-  if (code === 0) { noteFound(env, later(HOUR)); return "done"; }
+  if (code === 0) { noteFound(env, later(HOUR)); if (readFound(env).pinned) await learn(); return "done"; }
   if (code === OTHER_RUNS) { noteFound(env, later(10 * MINUTE)); return "waits"; }
   const fails = (readFound(env).fails ?? 0) + 1;
   noteFound(env, { fails, error: why.slice(0, 200), waits: 0, ...later(Math.min(2 ** (fails - 1), 6) * HOUR) });
+  if (fails >= TELL_AFTER) await learn();
   return "failed";
 }
 
+// ---- what does not end by itself -------------------------------------------------------------------------------
+
+interface Stuck { why: "off" | "failed" | "pinned" | "unsure"; days: number; /** Once for the installed version, however many come out. */ key: string; line: string; title: string; text: string }
+const UNSURE = 2 * DAY, YOUNG = 3 * DAY, LATE_DAYS = 7;
+/** Why this version stays, though it may be old; null when it is the newest, or the next look will see to it. */
+export function stuck(current: string, env: Env, now: number, lang: Locale = detectLang(), born: string = built()): Stuck | null {
+  const f = readFound(env), auto = autoUpdates(env), w = words[lang], cjk = lang === "zh" || lang === "ja";
+  if (older(current, f.latest)) {
+    const why = !auto ? "off" : f.pinned ? "pinned" : (f.fails ?? 0) >= TELL_AFTER ? "failed" : null;
+    if (why) {
+      const x = brings(kept(env), current, f.latest!, now), days = Math.max(x.days, f.behind_at ? Math.floor((now - f.behind_at) / DAY) : 0);
+      const what = x.titles.map((t) => t[lang]).join(cjk ? "；" : "; "), late = days > 0 ? w.days(days) : "", end = cjk ? "）" : ")", more = what && w.brings(what);
+      const line = why === "failed" ? w.failed(f.latest!, current + late, f.error ?? "", more) : w[why](f.latest!, current, late + end + more);
+      return { why, days, key: why + ":" + current, line, title: w.behind(days), text: [what && w.brings(what).replace(/^[.。] ?/, "") + (cjk ? "。" : "."), w.how].filter(Boolean).join(cjk ? "" : " ") };
+    }
+  }
+  if (!f.unsure_at || now - f.unsure_at < UNSURE || (f.misses ?? 0) < 6 || now - Date.parse(born + "T00:00:00Z") / 1000 <= YOUNG) return null;
+  const since = new Date(f.unsure_at * 1000).toISOString().slice(0, 10);
+  return { why: "unsure", days: 0, key: (auto ? "unsure:" : "off:") + current, line: w.unsure(since, f.unsure ?? "", current, born), title: w.unknown, text: w.unknownText(since, current, born) + (cjk ? "" : " ") + w.how };
+}
+/** For the service: what the user has to hear now, once for the installed version. Whoever turned updates off and heard of it in a session does not hear it again. */
+export function overdue(current: string, lang?: Locale, { env = process.env as Env, now = Date.now() / 1000, execPath = process.execPath, born = undefined as string | undefined } = {}): { title: string; text: string } | null {
+  if (muted(env) || !installedBinary(execPath)) return null;
+  const x = stuck(current, env, now, lang, born), f = readFound(env);
+  if (!x || (x.why !== "unsure" && x.days <= LATE_DAYS) || f.rang === x.key || (x.key.startsWith("off:") && f.said === x.key)) return null;
+  noteFound(env, { rang: x.key, ...(x.key.startsWith("off:") ? { said: x.key } : {}) });
+  return { title: x.title, text: x.text };
+}
+/** The user has read it on the overview. */
+export function readLate(current: string, env: Env = process.env): void { const f = readFound(env); if (f.rang?.endsWith(":" + current)) noteFound(env, { closed: f.rang }); }
+
 /** What the app shows about it. */
-export function updateView(env: Env = process.env) {
-  const f = readFound(env);
-  return { latest: f.latest ?? "", ...(f.checked_at > 0 ? { checked: new Date(f.checked_at * 1000).toISOString() } : {}), ...((f.fails ?? 0) >= TELL_AFTER ? { failed: true } : {}) };
+export function updateView(current: string, lang?: Locale, env: Env = process.env, now = Date.now() / 1000) {
+  const f = readFound(env), x = f.rang && f.rang !== f.closed ? stuck(current, env, now, lang) : null;
+  return { ...(x && x.key === f.rang ? { late: { title: x.title, text: x.text, ...(x.why === "off" || x.why === "failed" ? { can: true } : {}) } } : {}), latest: f.latest ?? "", ...(f.checked_at > 0 ? { checked: new Date(f.checked_at * 1000).toISOString() } : {}), ...((f.fails ?? 0) >= TELL_AFTER ? { failed: true } : {}) };
 }
 
 // ---- what a session is told -----------------------------------------------------------------------------------
@@ -167,10 +232,11 @@ export function maybeNotice(current: string, args: readonly string[], env: Env =
     else if (!args.some((a) => a === "--json" || a.startsWith("--format") || a === "--jq")) {
       const line = newsFor(current, env);
       if (line) say(line);
-      const found = readFound(env), auto = autoUpdates(env), w = words[detectLang()];
-      if (older(current, found.latest) && (!auto || (found.fails ?? 0) >= TELL_AFTER) && (found.told !== found.latest || now - (found.told_at ?? 0) >= DAY)) {
-        say(NAME + " " + (auto ? w.failed(found.latest!, current, found.error ?? "") : w.off(found.latest!, current)));
-        noteFound(env, { told: found.latest!, told_at: Math.floor(now) });
+      const found = readFound(env), x = stuck(current, env, now);
+      // What failed is for the session to put right, so it hears of it every day. The rest is the user's choice.
+      if (x && (x.why === "failed" ? found.told !== found.latest || now - (found.told_at ?? 0) >= DAY : found.said !== x.key)) {
+        say(NAME + " " + x.line);
+        noteFound(env, x.why === "failed" ? { told: found.latest!, told_at: Math.floor(now) } : { said: x.key });
       }
     }
   } catch { /* no reason to fail a command */ }
