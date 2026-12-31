@@ -757,6 +757,8 @@ type Snapshot struct {
 	Handover *Handover
 	// Decide is what the sessions of others ask the user.
 	Decide []Dilemma
+	// Folks: people can be asked for a page at a time. Only a phone gets this.
+	Folks bool
 	// Waiting is who waits for an answer, the longest first. It is nil when
 	// shikigami is too old to say.
 	Waiting []Wait
@@ -1241,6 +1243,9 @@ type Service interface {
 	Folk(ctx context.Context, app App, query string) (Folk, error)
 	// Daily is the report of a day.
 	Daily(ctx context.Context, ask DailyAsk) (Daily, error)
+	// Folks is a page of the people, for a phone, and Card what is noted about one.
+	Folks(ctx context.Context, ask FolksAsk) (Folks, error)
+	Card(ctx context.Context, id string) (Card, error)
 	// Year is the review of a year that a daily report named.
 	Year(ctx context.Context, year int) (Year, error)
 	// Calendars are the days of these people, by their IDs. Without any: of those

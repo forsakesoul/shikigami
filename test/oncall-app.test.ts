@@ -1558,3 +1558,13 @@ test("tells the app in which chat apps learning stands still, and why", async ()
   await act("resume");
   expect(learning()).not.toHaveProperty("why");
 });
+
+test("a phone asks for people by the page, and gets none unasked", async () => {
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, folks: true });
+  expect(s.state() as any).toMatchObject({ folks: true });
+  expect(s.state() as any).not.toHaveProperty("people");
+  expect(await send({ id: 2, do: "folks", query: "", circle: "", from: 0 })).toMatchObject({ id: 2, ok: { people: expect.any(Array), total: expect.any(Number) } });
+  expect(await send({ id: 3, do: "person", key: "nobody" })).toMatchObject({ id: 3, error: "gone" });
+  await send({ id: 4, do: "hello", protocol: PROTOCOL });
+  expect(s.state() as any).not.toHaveProperty("folks");
+});

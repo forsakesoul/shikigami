@@ -1,0 +1,92 @@
+package view
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/leeguooooo/shikigami/app/desk"
+	"github.com/leeguooooo/shikigami/app/desk/demo"
+	"github.com/leeguooooo/shikigami/app/words"
+)
+
+// folksOf opens the page as a real phone has it: the snapshot has no people.
+func folksOf(t *testing.T, tag string) *bench {
+	b := phone(t, demo.Normal, pageChats, tag, Remote{})
+	x := b.m.snap.Peek()
+	x.Net = nil
+	b.m.snap.Set(x)
+	b.settle()
+	b.click(b.m.T.Folks.Title)
+	b.tt.Advance(time.Second)
+	b.settle()
+	return b
+}
+
+func TestPhonePeople(t *testing.T) {
+	for _, tag := range words.Tags {
+		t.Run(tag, func(t *testing.T) {
+			b := folksOf(t, tag)
+			got, err := b.d.Folks(t.Context(), desk.FolksAsk{})
+			if err != nil || len(got.People) == 0 {
+				t.Fatal(got, err)
+			}
+			all, _ := b.d.Load(t.Context())
+			for _, k := range all.Net.People { // the one of whom most is held back
+				if len(k.Moments) > 0 && len(k.Contacts) > 0 {
+					b.click(k.Name)
+					b.tt.Advance(2 * time.Second)
+					b.settle()
+					shown := strings.Join(b.tt.Texts(), "\n")
+					if !strings.Contains(shown, b.m.T.Folks.OnMac) {
+						t.Errorf("does not say what stays on the Mac: %q", shown)
+					}
+					for _, secret := range []string{k.Gist.Text, k.Moments[0].Text, k.Contacts[0].Text} {
+						if secret != "" && strings.Contains(shown, secret) {
+							t.Errorf("shows %q", secret)
+						}
+					}
+					if u := b.tt.Untracked(); len(u) > 0 {
+						t.Errorf("read once and never again: %v", u)
+					}
+					if tag != "zh-Hans" {
+						if f := b.foreign(tag); len(f) > 0 {
+							t.Errorf("in Chinese: %q", f)
+						}
+					}
+					return
+				}
+			}
+			t.Fatal("nobody to look at")
+		})
+	}
+}
+
+// TestPhonePeopleShots draws the list and a card when SHOTS names a folder.
+func TestPhonePeopleShots(t *testing.T) {
+	dir := os.Getenv("SHOTS")
+	if dir == "" {
+		t.Skip("SHOTS is not set")
+	}
+	for _, tag := range words.Tags {
+		b := phone(t, demo.Normal, pageChats, tag, Remote{})
+		draw := func(name string) {
+			shoot(t, filepath.Join(dir, "folks-"+name+"-"+tag+".png"), b.tt.Image())
+		}
+		draw("chats")
+		b = folksOf(t, tag)
+		draw("list")
+		all, _ := b.d.Load(t.Context())
+		for _, k := range all.Net.People {
+			if len(k.Moments) > 0 && len(k.Contacts) > 0 {
+				b.click(k.Name)
+				b.tt.Advance(2 * time.Second)
+				b.settle()
+				draw("card")
+				break
+			}
+		}
+	}
+}

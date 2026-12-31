@@ -120,6 +120,8 @@ func sift(line []byte) (on, answer []byte) {
 		By       string          `json:"by"`
 		Span     string          `json:"span"`
 		Year     int             `json:"year"`
+		Circle   string          `json:"circle"`
+		From     int             `json:"from"`
 		Question string          `json:"question"`
 		Act      struct {
 			Do   string `json:"do"`
@@ -147,6 +149,7 @@ func sift(line []byte) (on, answer []byte) {
 		return nil, []byte(`{"event":"pong"}`)
 	case "hello":
 		out["protocol"], out["locale"] = m.Protocol, m.Locale
+		out["folks"] = true // this Mac passes on what a phone asks about people
 		if m.Apps != nil {
 			out["apps"] = m.Apps // those the phone can show
 		}
@@ -159,6 +162,10 @@ func sift(line []byte) (on, answer []byte) {
 		out["day"], out["kind"], out["key"], out["by"], out["span"] = m.Day, m.Kind, m.Key, m.By, m.Span
 	case "year":
 		out["year"] = m.Year
+	case "folks":
+		out["query"], out["circle"], out["from"] = m.Query, m.Circle, m.From
+	case "person":
+		out["key"] = m.Key
 	case "confirm":
 		// It can only be to a question that this phone's own service asked.
 		out["question"] = m.Question

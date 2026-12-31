@@ -148,6 +148,7 @@ func (d *Service) wait(ctx context.Context) error {
 func (d *Service) fill() {
 	if d.s.Version == "" {
 		d.s = snapshot(d.scene, d.Now(), d.lang)
+		d.s.Folks = d.s.Net != nil
 		d.s.Follow = follow(d.scene, d.Now(), d.lang, d.s.Chats)
 		d.past = threads(d.scene, d.Now(), cast[d.lang])
 	}

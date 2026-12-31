@@ -513,6 +513,13 @@ func TestNoPeople(t *testing.T) {
 	if on, _ := sift([]byte(`{"id":1,"do":"hello","protocol":1,"cards":["did"]}`)); !strings.Contains(string(on), `"cards":["did"]`) {
 		t.Errorf("which cards the phone knows is lost: %s", on)
 	}
+	// A page of names and one card can be asked for, with nothing beside it.
+	if on, _ := sift([]byte(`{"id":1,"do":"folks","query":"q","circle":"work","from":50,"all":true}`)); string(on) != `{"circle":"work","do":"folks","from":50,"id":1,"query":"q"}` {
+		t.Errorf("%s", on)
+	}
+	if on, _ := sift([]byte(`{"id":1,"do":"person","key":"ou_a","people":true}`)); string(on) != `{"do":"person","id":1,"key":"ou_a"}` {
+		t.Errorf("%s", on)
+	}
 	for _, v := range []string{"pp-set", "pp-say", "pp-link", "pp-undo", "pp-mark"} {
 		if on, _ := sift([]byte(`{"id":1,"do":"act","act":{"do":"` + v + `"}}`)); on != nil {
 			t.Errorf("a phone may %s", v)

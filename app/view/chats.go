@@ -62,13 +62,32 @@ func (m *Model) chats() {
 		m.hall()
 		return
 	}
+	known := ui.NewSignal(false)
+	ui.DynamicOn(func() bool { return known.Get() && m.snap.Get().Folks }, func(on bool) {
+		if !on {
+			m.talkList(func() { known.Set(true) })
+			return
+		}
+		ui.Row().Style(s.Padding(12, 16, 8, 8), s.Gap(4), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			iconButton(icons.ChevronLeft, m.T.Tools.Back, func() { known.Set(false) })
+			ui.Text(m.T.Folks.Title).Style(heading, oneLine)
+		})
+		sheet(m.folks)
+	})
+}
+
+// talkList is the page of chats on a phone. people opens those the user knows.
+func (m *Model) talkList(people func()) {
 	t := m.T
 	ui.DynamicOn(func() bool { return m.snap.Get().Waiting != nil }, func(tells bool) {
 		tab, labels, first := m.chatTab, []string{t.Waits.Tab, t.AllTab, t.PersonTab, t.GroupTab}, 1
 		if !tells {
 			tab, labels, first = ui.NewSignal(0), labels[1:], 0
 		}
-		column(t.Chats, nil)
+		column(t.Chats, func() {
+			// An older Mac has no such page to give.
+			ui.Show(func() bool { return m.snap.Get().Folks }, func() { button(t.Folks.Title, icons.Users, plain, people) })
+		})
 		ui.Row().Style(s.Padding(0, 16, 12, 16), s.NoShrink(true)).Children(func() { ui.Segmented(tab, labels...).Label(t.Chats) })
 		// The finder asks every app as soon as it shows.
 		ui.DynamicOn(func() bool { return tab.Get() < first }, func(waits bool) {

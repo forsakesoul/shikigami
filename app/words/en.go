@@ -90,6 +90,7 @@ var en = Text{
 	Agenda:    agendaEn,
 	Draft:     draftEn,
 	Follow:    followEn,
+	Folks:     folksEn,
 	Todos:     todosEn,
 	Tools:     toolsEn,
 	Notify:    notifyEn,

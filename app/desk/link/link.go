@@ -806,6 +806,22 @@ func (c *Client) Year(ctx context.Context, year int) (y desk.Year, err error) {
 	return y, err
 }
 
+func (c *Client) Folks(ctx context.Context, ask desk.FolksAsk) (x desk.Folks, err error) {
+	got, err := c.call(ctx, map[string]any{"do": "folks", "query": ask.Query, "circle": ask.Circle, "from": ask.From})
+	if err == nil {
+		err = json.Unmarshal(got.OK, &x)
+	}
+	return x, err
+}
+
+func (c *Client) Card(ctx context.Context, id string) (x desk.Card, err error) {
+	got, err := c.call(ctx, map[string]any{"do": "person", "key": id})
+	if err == nil {
+		err = json.Unmarshal(got.OK, &x)
+	}
+	return x, err
+}
+
 func (c *Client) Calendars(ctx context.Context, ids []string, keep bool) (x desk.Calendars, err error) {
 	if ids == nil {
 		ids = []string{}

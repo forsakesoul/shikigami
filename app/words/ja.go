@@ -77,6 +77,7 @@ var ja = Text{
 	Agenda:    agendaJa,
 	Draft:     draftJa,
 	Follow:    followJa,
+	Folks:     folksJa,
 	Todos:     todosJa,
 	Tools:     toolsJa,
 	Notify:    notifyJa,
