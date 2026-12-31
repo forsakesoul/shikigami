@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { letsIn, shutInbound } from "../src/platforms/lark/inbound.ts";
-import { followRules } from "../src/platforms/lark/follow-rules.ts";
+import { followRules } from "../src/platforms/lark/party/follow.ts";
 import type { LarkState } from "../src/platforms/lark/chat.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();

@@ -13,7 +13,10 @@ func (r Rect) holds(x, y float64) bool {
 }
 
 type Display struct {
-	Frame Rect
+	// ID stays the same when the display is plugged in again, Name is what the
+	// system calls it.
+	ID, Name string
+	Frame    Rect
 	// Notch is the cut in the top edge, without a width where there is none.
 	Notch Rect
 	// Bar is the height of the menu bar, 0 where none shows.

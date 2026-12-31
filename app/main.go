@@ -158,6 +158,11 @@ func main() {
 		dir = filepath.Join(dir, "Shikigami")
 		mygo.App.SetPath(mygo.PathUserData, dir)
 		first, err := keepIn(dir)
+		if *made || quietly || err != nil {
+			a.placed("")
+		} else {
+			a.placed(dir)
+		}
 		if err != nil {
 			log.Println("settings:", err)
 		} else if updating {

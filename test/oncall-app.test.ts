@@ -958,7 +958,8 @@ test("what is allowed, the plugins and who is left out are listed on the Mac and
 });
 
 test("the rules that a session follows a group by have an origin and go back to the usual", async () => {
-  const { noteOrigin } = await import("../src/origin.ts"), { party, setAcks, setHold, setTrusted } = await import("../src/platforms/lark/party/party.ts");
+  const { noteOrigin } = await import("../src/origin.ts"), { party, setAcks, setHold, setTrusted } = await import("../src/platforms/lark/party/party.ts"), { followRule, followRules, setFollowRule } = await import("../src/platforms/lark/party/follow.ts");
+  desk.party = { members: () => party(readState()).members, leave: () => true, transfer: () => true, followed: (c, l, x) => followRules(x ?? readState(), c, l), rule: (r, c, x) => followRule(x ?? readState(), r, c), setRule: (r, c, to) => setFollowRule(r, c, to, process.env) };
   await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
   const g = () => chat("oc_g") as any;
   updateState(process.env, (x) => { party(x).members = [{ chat: "oc_g", owner: "claude-a", title: "联调群", joined: 1, active: now, tenant: null }]; });

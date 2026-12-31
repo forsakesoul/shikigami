@@ -62,6 +62,8 @@ const (
 	MailNote    Verb = "ml-note"
 	// MailCalm puts away the notice about what was in the way.
 	MailCalm Verb = "ml-calm"
+	// MailCut takes a mailbox out of mail-use. Its ID is the address.
+	MailCut Verb = "ml-cut"
 	// MailWork opens one session for all the mails named, their IDs joined by
 	// commas, or goes to the one that has them.
 	MailWork Verb = "ml-work"

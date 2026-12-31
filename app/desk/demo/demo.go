@@ -324,6 +324,8 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 				return x.Subject, true
 			}
 		}
+	case desk.MailCut:
+		return words.For(d.lang).Ask[desk.Unwatch].Body(""), true
 	case desk.MailRound:
 		// Asked once, about the mailboxes it may read.
 		return mailbox, d.s.Mail.Round.Last.IsZero()
@@ -351,6 +353,9 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 func (d *Service) Do(ctx context.Context, a desk.Action) (*desk.Question, error) {
 	if err := d.wait(ctx); err != nil {
 		return nil, err
+	}
+	if a.Do == desk.NotesLook { // nothing is new, so nobody hears of it
+		return nil, nil
 	}
 	if a.Do == desk.Skip {
 		d.Show(Normal)
@@ -704,6 +709,8 @@ func (d *Service) apply(a desk.Action) error {
 		return d.keep(a.Text)
 	case desk.DateUndo:
 		return d.takeBack(a.ID)
+	case desk.MailCut:
+		s.Mail.Round.Boxes = slices.DeleteFunc(slices.Clone(s.Mail.Round.Boxes), func(x string) bool { return x == a.ID })
 	case desk.MailStart:
 		s.Mail.Trouble = ""
 	case desk.MailRound:
@@ -989,7 +996,7 @@ func (d *Service) apply(a desk.Action) error {
 		return d.front(a)
 	case desk.ToolsList, desk.ToolLook, desk.ToolAdd, desk.ToolUpgrade, desk.ToolRemove, desk.ToolFix, desk.ToolTry, desk.ToolEnd, desk.ToolCalm:
 		return d.tool(a)
-	case desk.NotesLook, desk.NotesOpen:
+	case desk.NotesOpen:
 	case desk.NotesStart, desk.NotesUpdate, desk.NotesSync, desk.NotesRepos, desk.NotesNew, desk.NotesConnect, desk.NotesStop, desk.NotesCalm:
 		return d.notes(a)
 	case desk.NoRex:

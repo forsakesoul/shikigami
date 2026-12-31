@@ -26,6 +26,8 @@ type isle struct {
 // other displays get theirs once there is something to show.
 func (a *app) islands() {
 	a.island()
+	a.moved()
+	mygo.Screen.OnDisplaysChanged(a.moved)
 	// At once, not when somebody next looks.
 	mygo.Power.OnLockScreen(func() {
 		for _, x := range a.isles {
@@ -74,9 +76,19 @@ func (a *app) island() {
 		if islandOn > 0 && islandOn <= len(now.Displays) {
 			now.Active = islandOn - 1
 		}
+		place := a.m.IslandAt.Peek()
+		if only := place.On(screens(now)); only >= 0 {
+			if at != only {
+				return view.Setting{Hidden: true}
+			}
+			now.Active = only // cards come up there, wherever the user works
+		}
 		d := now.Displays[at]
 		if islandOn < 0 {
 			d.Notch = screen.Rect{}
+		}
+		if place.Side != view.Middle {
+			d.Notch = screen.Rect{} // it is not around it
 		}
 		mid := d.Frame.X + d.Frame.W/2
 		var notch [2]float32
@@ -85,12 +97,15 @@ func (a *app) island() {
 			notch = [2]float32{float32(d.Notch.W), float32(max(d.Bar, d.Notch.H))}
 		}
 		left, top := int(mid)-view.IslandWidth/2, int(d.Frame.Y)
+		if place.Side != view.Middle {
+			left = place.WindowLeft(d.Frame.X, d.Frame.W)
+		}
 		if wasLeft, wasTop := win.Position(); left != wasLeft || top != wasTop {
 			win.SetPosition(left, top)
 		}
 		return view.Setting{
 			Hidden: now.Locked, Aside: at != now.Active, Film: d.Film, Shared: now.Watched, Idle: now.Idle > leftFor,
-			Slim: d.Full && d.Notch.W == 0, Notch: notch, Bar: float32(d.Bar),
+			Slim: d.Full && d.Notch.W == 0, Notch: notch, Bar: float32(d.Bar), Side: place.Side,
 		}
 	}
 	x.Region = func(parts []ui.Rect) {
