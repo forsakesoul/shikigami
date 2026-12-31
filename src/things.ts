@@ -54,7 +54,7 @@ function pick(state: WakeState, chat: string, owner: string, answers: string | u
   return own.find((t) => t.id === named || (answers !== undefined && t.got?.id === answers)) ?? own.filter((t) => t.waits === "us").sort((a, b) => b.at - a.at)[0] ?? own.sort((a, b) => b.at - a.at)[0];
 }
 function begin(state: WakeState, chat: string, owner: string, title: string, now: number): Thing {
-  const t: Thing = { id: randomUUID().slice(0, 8), chat, owner, title: short(title, TITLE), since: now, at: now };
+  const t: Thing = { id: "t" + randomUUID().slice(0, 7), /* never all digits: such keys would come first */ chat, owner, title: short(title, TITLE), since: now, at: now };
   state.things = { ...state.things, [t.id]: t };
   return t;
 }
