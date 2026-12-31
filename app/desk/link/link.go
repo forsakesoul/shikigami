@@ -715,6 +715,15 @@ func (c *Client) Give(ctx context.Context, a desk.Action) (g desk.Gave, err erro
 	return g, json.Unmarshal(got.OK, &g)
 }
 
+func (c *Client) Steps(ctx context.Context, of desk.Chat) ([]desk.Trace, error) {
+	got, err := c.call(ctx, map[string]any{"do": "steps", "app": of.App, "chat": of.ID})
+	if err != nil {
+		return nil, err
+	}
+	var x struct{ Items []desk.Trace }
+	return x.Items, json.Unmarshal(got.OK, &x)
+}
+
 func (c *Client) Said(ctx context.Context, of []desk.Chat) ([]desk.LastWord, error) {
 	list := make([]map[string]any, len(of))
 	for i, x := range of {

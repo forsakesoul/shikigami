@@ -33,6 +33,18 @@ The **Chats** page of the Mac app has your open sessions on the left and the cha
 
 The last messages are read when the page shows them and are not kept. A phone and another Mac get neither them nor the titles of matters.
 
+### What became of a message
+
+Where on-call answers, the line below the name says how the last message ended:
+
+- **Answered**, with what went out.
+- **Not answered**, with the reason. Grey means that no answer was needed. Amber means that something kept it from answering, such as a picture it cannot read or an AI allowance that is used up.
+- **Needs you**, with what they want.
+
+Press the row for the steps: what was said, when a reply was begun and how it ended. **Should be answered** writes a draft for you and puts it under Waiting; nothing is sent. Press twice, or use the icon that shows under the pointer, to open the chat itself. Rows without steps open it with one press.
+
+Kept for 7 days on this Mac are the ids of the messages, the times, what was done and the reason, which the AI puts in its own words. What people wrote is read from the chat when you open the row. If that fails, it says so. A phone shows how it ended, without the AI's reason and without the steps. Chats that a session answers show their last message, since a session does not note why it stays silent.
+
 ## Several matters in one chat
 
 One person often deals with two projects of yours, each with its own session. The session that has the chat is its host. Another session that has a question there just sends it, in every chat app:

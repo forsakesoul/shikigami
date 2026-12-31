@@ -29,6 +29,7 @@ import { sideStyle, sideStyleCommand } from "./side-style.ts";
 import { sideDelegate } from "./side-deputy.ts";
 import { study, STUDY_MS } from "./study.ts";
 import type { Room } from "./lark/sweep.ts";
+import { tidyTraces } from "./trace.ts";
 import type { Heard } from "./waiting.ts";
 import type { StyleSource } from "./lark/style.ts";
 import type { ChatPlatform } from "./types.ts";
@@ -379,6 +380,7 @@ export abstract class TalkDesk<A extends TalkApi = TalkApi> extends Desk {
       this.db.run("delete from local where k=? and v=?", [k, v]);
     }
     this.db.run("delete from events where at<?", [Date.now() - 7 * 86400000]);
+    tidyTraces(this, Date.now());
   }
   /** What the user noted about somebody, in the direct chat with them. */
   override knows(t: Target, writers: ReadonlySet<string> = new Set(), about = "", at = Date.now()): string { return this.main ? (t.scope === "person" && t.peer ? privately(this.main, t.chat, this.app + ":" + t.peer) : "") + restingBeside(this.main, this.app, t, writers, about, at) + dutiesBeside(this.main, this.app, about, at) + hereNow(this, t, about, writers, at) + heardHere(this.main, this.app, t, about, at) : ""; }

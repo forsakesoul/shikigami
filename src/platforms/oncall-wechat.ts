@@ -31,6 +31,7 @@ import { pronounPrompt } from "./lark/pronoun.ts";
 import { sideStyle, sideStyleCommand } from "./side-style.ts";
 import { sideDelegate } from "./side-deputy.ts";
 import { study, STUDY_MS } from "./study.ts";
+import { tidyTraces } from "./trace.ts";
 import { heardIn, type Heard } from "./waiting.ts";
 import type { StyleSource } from "./lark/style.ts";
 import { Desk, home, receiverRunning } from "./lark/oncall.ts";
@@ -653,6 +654,7 @@ export class WechatDesk extends Desk {
       this.db.run("delete from local where k=? and v=?", [k, v]);
     }
     this.db.run("delete from events where at<?", [Date.now() - 7 * 86400000]);
+    tidyTraces(this, Date.now());
   }
   /** The desk of another account, beside this one. */
   sibling(bin: string, account: string): WechatDesk { return new WechatDesk(new WechatApi(bin, undefined, undefined, undefined, undefined, account)); }

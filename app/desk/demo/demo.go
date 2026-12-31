@@ -615,6 +615,13 @@ func (d *Service) apply(a desk.Action) error {
 		s.Decide = slices.Delete(slices.Clone(s.Decide), i, i+1)
 	case desk.Say, desk.SayPick, desk.SayYes, desk.SayNo, desk.SayUndo, desk.SayAgain, desk.SayWork:
 		return d.talk(a)
+	case desk.NeedsOne:
+		c := d.chat(a.ID)
+		if c == nil {
+			return errGone
+		}
+		s.Waiting = slices.DeleteFunc(slices.Clone(s.Waiting), func(w desk.Wait) bool { return w.ID == a.ID })
+		s.Waiting = append(s.Waiting, desk.Wait{ID: c.ID, App: c.App, Scope: c.Scope, Name: c.Name, Peer: c.Who, Text: spoken[d.lang][c.ID], Type: "text", At: c.Last, From: c.Last, Answer: &desk.Answer{ID: "answer-" + c.ID, State: "writing"}})
 	case desk.WriteFor, desk.SendIt, desk.UndoIt:
 		i := slices.IndexFunc(s.Waiting, func(w desk.Wait) bool { return w.ID == a.ID && w.Idle == "" })
 		if i < 0 {

@@ -169,7 +169,7 @@ var ja = Text{
 		desk.ReasonUnsure: "返信が届いたか不明", desk.ReasonOffline: "セッションが閉じています",
 		desk.ReasonGap: "新着が多く、すべて読めていません", desk.ReasonRun: "下書きを作成できませんでした", desk.ReasonSender: "送信者を確認できません",
 		desk.ReasonLimit: "この 1 時間の送信件数が上限に達しました", desk.ReasonLong: "メッセージが長すぎます", desk.ReasonPace: "アカウントが制限されるおそれがあるため未送信。返信は通知にあります", desk.ReasonFront: "WeChat が前面にあり、送信できませんでした",
-		desk.ReasonOpen: "返信していません。相手が待っているかもしれません", desk.ReasonLook: "「確認します」と返しました。ご確認ください", desk.ReasonTag: "タグにより送信していません。ご自身で返信してください",
+		desk.ReasonOpen: "返信していません。相手が待っているかもしれません", desk.ReasonLook: "「確認します」と返しました。ご確認ください", desk.ReasonRequest: "判断を求められています。代わりには答えていません", desk.ReasonShown: "返信の下書きができました。送信を押すと送られます", desk.ReasonTag: "タグにより送信していません。ご自身で返信してください",
 	},
 
 	Sessions: map[desk.Session]string{desk.NoSession: "セッションなし", desk.Idle: "待機中", desk.Waiting: "返答待ち", desk.Working: "作業中", desk.Closed: "終了"},

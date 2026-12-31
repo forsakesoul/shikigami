@@ -62,6 +62,8 @@ const (
 	ReasonOpen    Reason = "open"    // not answered, and they may wait
 	ReasonLook    Reason = "look"    // the user was said to be on it
 	ReasonTag     Reason = "tag"     // a tag says that the user looks first
+	ReasonRequest Reason = "request" // they ask the user to decide something
+	ReasonShown   Reason = "shown"   // written, and goes out once the user presses Send
 	ReasonQuota   Reason = "quota"   // Codex: the allowance is used up
 	ReasonModel   Reason = "model"   // Codex: this account may not use the model
 	ReasonSignIn  Reason = "signin"  // Codex is not signed in
@@ -123,6 +125,45 @@ type Chat struct {
 	Giving *Giving
 	// Fixed: only one session can have it, the one that follows it.
 	Fixed bool
+	// Ending is what became of the last message there, nil where nobody knows.
+	Ending *Ending
+}
+
+// EndKind is what was done about a message.
+type EndKind string
+
+const (
+	EndWrite   EndKind = "write"   // a reply was begun
+	EndAgain   EndKind = "again"   // the chat went on, so once more
+	EndLater   EndKind = "later"   // the app refuses it for now
+	EndSent    EndKind = "sent"    // answered
+	EndQuiet   EndKind = "quiet"   // no answer needed
+	EndYou     EndKind = "you"     // it waits for the user
+	EndTrouble EndKind = "trouble" // it could not
+	EndYours   EndKind = "yours"   // the user wrote there themselves
+	StepSaid   EndKind = "said"    // in a Trace: a message
+	StepLost   EndKind = "lost"    // in a Trace: one that cannot be read now
+)
+
+// Ending is what became of the last message of a chat. Text is the reason of
+// the AI. A phone gets neither that nor Why.
+type Ending struct {
+	Is   EndKind
+	Why  Reason
+	Text string
+	At   time.Time
+}
+
+// Trace is one step of how a message was dealt with. Text is read from the
+// chat when it is asked for, and Type tells what a message without any is.
+type Trace struct {
+	Is   EndKind
+	From string
+	Mine bool
+	Text string
+	Type string
+	Why  Reason
+	At   time.Time
 }
 
 // OnCall is the service itself, where a chat has no session.
@@ -835,6 +876,8 @@ const (
 	WriteFor Verb = "wt-write"
 	SendIt   Verb = "wt-send"
 	UndoIt   Verb = "wt-undo"
+	// NeedsOne has a draft written where on-call saw no need to answer.
+	NeedsOne Verb = "wt-need"
 
 	// Say tells the assistant Text, under an ID that the app makes up: the same
 	// one twice is done once. The others press a button of what it showed, with
@@ -970,6 +1013,9 @@ type Service interface {
 	// Said are the last messages of chats, on this Mac only. One that is left out
 	// is still being read.
 	Said(ctx context.Context, of []Chat) ([]LastWord, error)
+	// Steps is how the last message of a chat was dealt with, the first step
+	// first; empty where nothing is known of it.
+	Steps(ctx context.Context, c Chat) ([]Trace, error)
 	// Confirm is the user's yes to a question. It fails once the question
 	// expired or something else changed meanwhile.
 	Confirm(ctx context.Context, id string) error
