@@ -5,10 +5,10 @@ import type { Locale } from "./i18n.ts";
 
 export const news: Record<string, Record<Locale, string>> = {
   "0.91.0": {
-    en: "End a turn that needs the user with the [ocs-status: needs-user] line and what you need: the app lists it for them. The app's assistant now answers how to use Shikigami",
+    en: "End a turn that needs the user with [ocs-status: needs-user] and what you need: the app lists it. Its assistant now answers how to use Shikigami",
     zh: "要等用户的那一轮，用 [ocs-status: needs-user] 结尾并写明等什么，App 会替你列给用户看。用户问式神怎么用，可以请用户问 App 里的助手",
     ja: "ユーザー待ちで終えるときは [ocs-status: needs-user] と必要な内容を書いてください。アプリに表示されます。使い方はアプリのアシスタントにも聞けます",
-    es: "Si un turno acaba esperando al usuario, ciérralo con [ocs-status: needs-user] y lo que necesitas: la app se lo muestra. Su asistente también explica cómo se usa Shikigami",
+    es: "Si un turno espera al usuario, ciérralo con [ocs-status: needs-user] y lo que necesitas: la app lo muestra. Su asistente explica cómo se usa",
   },
   "0.90.0": {
     en: "The app's Dates page is a calendar by week or day, with what was set with `followup`. Tell the user once if they ask when something will be asked",
