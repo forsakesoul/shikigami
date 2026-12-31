@@ -126,7 +126,7 @@ curl -fsSL https://shikigami.leeguoo.com/install.sh | sh
   <img src="docs/assets/flow.zh-CN.png" width="100%" alt="新消息从你自己的聊天账号到你电脑上的式神，由你的 Claude Code 或 Codex 判断要不要回并写草稿，再从你的账号回出去；拿不准的和要你定的交给你">
 </p>
 
-记录留在你的电脑上。要回的内容会交给你选的那个 AI。每天最多发一次[匿名计数](docs/guide.zh-CN.md#匿名统计)，不含账号、名字和聊天内容，你看过说明以后才开始，`shikigami stats off` 关掉。更细的结构见[系统架构](docs/guide.zh-CN.md#系统架构)。
+记录留在你的电脑上。要回的内容会交给你选的那个 AI。每天最多发一次[匿名计数](docs/guide.zh-CN.md#匿名统计)，不含账号、名字和聊天内容，你同意了才开始：App 或安装脚本会问一次，不参加也什么都能用。`shikigami stats off` 关掉。更细的结构见[系统架构](docs/guide.zh-CN.md#系统架构)。
 
 ## 常见问题
 

@@ -24,6 +24,8 @@ type Stats struct {
 	// explained. Next goes out meanwhile without it, Like is the one with it.
 	Again bool
 	Like  string
+	// Pop: the user has not closed the window that asks, nor answered.
+	Pop bool
 	// Counted: this is not a test or a run from source.
 	Counted bool
 }

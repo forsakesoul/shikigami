@@ -126,7 +126,7 @@ The four on trial have not yet run with a real account. [Tell us how it goes](ht
   <img src="docs/assets/flow.en.png" width="100%" alt="A message goes from your own chat account to Shikigami on your computer. Your Claude Code or Codex says whether to answer and drafts it, and the reply goes out from your account. What is unsure or yours to decide comes to you">
 </p>
 
-Records stay on your computer. What it answers goes to the AI you chose. Once a day at most it sends an [anonymous count](docs/guide.md#the-anonymous-count) without ids, names or anything from your chats, and not before you have seen the explanation. `shikigami stats off` turns it off. The details are under [architecture](docs/guide.md#architecture).
+Records stay on your computer. What it answers goes to the AI you chose. Once a day at most it sends an [anonymous count](docs/guide.md#the-anonymous-count) without ids, names or anything from your chats, and only if you say yes: the app or the installer asks once, and everything works without it. `shikigami stats off` turns it off. The details are under [architecture](docs/guide.md#architecture).
 
 ## FAQ
 

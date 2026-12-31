@@ -116,4 +116,6 @@ try {
     if ($LASTEXITCODE -ne 0) { Write-Host "The skill was not installed. Try again: shikigami skill install" }
     $global:LASTEXITCODE = 0
   }
+  # Whether to take part in the anonymous count. It asks only a person at a console, for 30 seconds at most; no answer is no.
+  if (!$env:CI) { & $Target stats ask; $global:LASTEXITCODE = 0 }
 } finally { Remove-Item -LiteralPath $Temp -Force -Recurse -ErrorAction SilentlyContinue }

@@ -9,7 +9,7 @@ import { note } from "../src/ai-use.ts";
 import { choose } from "../src/ai.ts";
 import { CHAT_APPS, LOCALES } from "../src/i18n.ts";
 import { lately, type Kind } from "../src/lately.ts";
-import { ADDRESS, agree, allowed, ASKED, banned, cmdStats, counts, due, explain, EXPLAINS, inPerson, inSession, keepCounted, letter, ownBan, readState, refuse, sendDaily, SINCE, statePath, view, words } from "../src/stats.ts";
+import { ADDRESS, agree, allowed, ASKED, askHere, banned, cmdStats, counts, due, explain, explained, EXPLAINS, inPerson, inSession, keepCounted, letter, NEW as ADDED, ownBan, readState, refuse, sendDaily, SINCE, statePath, view, words } from "../src/stats.ts";
 import { chooseAuto, noteFound, type Env } from "../src/update-state.ts";
 import { SESSION_KEYS } from "../src/wake-cli.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp.ts";
@@ -23,20 +23,22 @@ beforeEach(() => {
 });
 const at = { get deps() { return { execPath, admin, current, send: async (url: string, init: RequestInit) => { sent.push({ url, init }); return answer(); } }; } };
 const send = (now: number) => sendDaily(env, now, at.deps);
-const seen = (more = {}) => { const said: string[] = []; explain(["status"], env, { person: true, app: false, now: T0, execPath, admin, say: (s) => said.push(s), ...more }); return said; };
+const seen = (more = {}) => { const said: string[] = []; explain(["status"], env, { person: true, app: false, execPath, admin, say: (s) => said.push(s), ...more }); return said; };
 const run = (...args: string[]) => { const out: string[] = []; const code = cmdStats(args, env, { now: T0, execPath, admin, person: false, out: (s) => out.push(s) }); return { code, out: out.join("\n") }; };
 const make = (path: string) => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, ""); };
 const body = (i = 0) => String(sent[i]!.init.body);
 
-test("nothing goes out before the explanation was seen", async () => {
+test("nothing goes out before the user said yes", async () => {
   expect(await send(T0 + 30 * DAY)).toBe(false);
   expect(sent).toEqual([]);
   expect(existsSync(statePath(env))).toBe(false);
   expect(view(env, T0, admin).state).toBe("ask");
 });
 
-test("the first one goes out a day after it, not sooner", async () => {
+test("the first one goes out a day after the yes, not sooner, and having seen it is no yes", async () => {
   expect(seen().join()).toContain("shikigami stats off");
+  expect([await send(T0 + 9 * DAY), readState(env)]).toEqual([false, undefined]);
+  agree(env, T0);
   expect([await send(T0), await send(T0 + DAY - 1), sent.length]).toEqual([false, false, 0]);
   expect(view(env, T0 + HOUR, admin)).toMatchObject({ state: "waits", at: T0 + DAY });
   expect(await send(T0 + DAY)).toBe(true);
@@ -151,7 +153,7 @@ test("tests, CI and a run from source are not counted", async () => {
   keepCounted(env); // these tests run from source
 });
 
-test("only a person's own terminal counts as seen; not a session, a pipe, --json, or where the app tells it", () => {
+test("only a person's own terminal is told of the choice; not a session, a pipe, --json, or where the app tells it", () => {
   expect(inPerson({ TERM: "xterm", TERM_SESSION_ID: "x" }, true)).toBe(true);
   for (const e of [{ CLAUDECODE: "1" }, { CODEX_THREAD_ID: "x" }, { PI_SESSION_ID: "x" }, { TERM: "dumb" }]) expect(inPerson(e, true)).toBe(false);
   expect(inPerson({ TERM: "xterm" }, false)).toBe(false);
@@ -185,10 +187,62 @@ test("a session cannot say yes: not for a user who has not read it, not after a 
   rmSync(statePath(env));
 });
 
+/** The installer's question, with what is typed. */
+const asked = async (typed: string | undefined, more = {}) => { let said = "", reads = 0; await askHere(env, { person: true, app: false, now: T0, execPath, admin, say: (s) => { said += s; }, read: async () => { reads++; return typed; }, ...more }); return { said, reads }; };
+test("the installer asks: only a yes is one, Return is no for good, and no answer sends nothing", async () => {
+  for (const [typed, state] of [["y", "waits"], [" YES ", "waits"], ["是", "waits"], ["", "off"], ["n", "off"], ["what", "off"], [undefined, "ask"]] as const) {
+    rmSync(join(env.HOME!, ".shikigami"), { recursive: true, force: true });
+    const { said } = await asked(typed);
+    for (const x of [words.en.title, words.en.free, ...words.en.items, words.en.never]) expect(said).toContain(x);
+    expect(view(env, T0, admin).state).toBe(state);
+    expect((await asked("y")).reads).toBe(0); // once, whatever came of it
+    expect(seen()).toEqual([]);
+  }
+  expect(await send(T0 + 9 * DAY)).toBe(false);
+});
+
+test("the installer does not ask a session, a script, where the app asks, or where it is blocked", async () => {
+  for (const more of [{ person: false }, { app: true }, { execPath: "/usr/bin/bun" }]) expect(await asked("y", more)).toEqual({ said: "", reads: 0 });
+  make(admin);
+  expect((await asked("y")).reads).toBe(0);
+  rmSync(admin); refuse(env);
+  expect((await asked("y")).reads).toBe(0); // no is no, also after an update
+  expect(readState(env)).toEqual({ on: false });
+});
+
+test("the installer asks who takes part for what is new alone; no ends all of it, no answer changes nothing", async () => {
+  early();
+  const { said } = await asked(undefined);
+  for (const x of [words.en.again.title, words.en.again.stop, ...words.en.items.slice(-ADDED)]) expect(said).toContain(x);
+  expect(said).not.toContain(words.en.items[0]!);
+  expect(readState(env)).toMatchObject({ on: true, asked: 1 });
+  rmSync(join(env.HOME!, ".shikigami", "stats-asked-terminal"));
+  await asked("");
+  expect(readState(env)).toEqual({ on: false });
+});
+
+test("the app's window: once until it is closed, not after an answer, and a session cannot close it", () => {
+  const app = (what: string, more: Env = {}) => { const out: string[] = []; cmdStats([what, "--json"], { ...env, [EXPLAINS]: "2", ...more }, { now: T0, execPath, admin, person: false, out: (s) => out.push(s) }); return JSON.parse(out[0]!); };
+  expect([app("show").pop, app("show").pop, app("shown", { CLAUDECODE: "1" }).pop]).toEqual([true, true, true]);
+  expect(app("shown")).toMatchObject({ state: "ask" });
+  expect([app("show").pop, readState(env)]).toEqual([undefined, undefined]);
+  expect(run("shown").code).toBe(2); // not a word for people
+  rmSync(join(env.HOME!, ".shikigami", "stats-asked-app"));
+  early();
+  expect(app("show")).toMatchObject({ again: true, pop: true });
+  expect(app("off").pop).toBeUndefined();
+});
+
+test("the app says the same as the terminal, in every language", () => {
+  const go = readFileSync(join(import.meta.dir, "..", "app", "words", "stats.go"), "utf8");
+  for (const l of LOCALES) { const w = words[l], { note: _, ...again } = w.again; for (const x of [w.title, w.why, w.lead, ...w.items, w.never, w.rules, w.free, ...Object.values(again)]) expect(go).toContain(JSON.stringify(x)); }
+  expect(go).toContain("const NewItems = " + ADDED);
+});
+
 test("a person who says yes gets to read it", () => {
   const out: string[] = [];
   expect(cmdStats(["on"], env, { now: T0, execPath, admin, person: true, out: (s) => out.push(s) })).toBe(0);
-  expect(out.join()).toContain(words.en.text);
+  expect(out.join()).toContain(explained(words.en, false));
   expect(view(env, T0, admin).state).toBe("waits");
 });
 
@@ -212,7 +266,7 @@ test("a field that is added later waits until its own explanation was seen", () 
 
 test("every chat app is known to the server, and the explanation is there in every language", () => {
   expect(CHAT_APPS.filter((a) => !(CHATS as readonly string[]).includes(a))).toEqual([]);
-  for (const l of LOCALES) { expect(words[l].text).toContain("24"); expect(words[l].how).toContain("shikigami stats off"); }
+  for (const l of LOCALES) { expect(words[l].rules).toContain("24"); expect(words[l].again.rules).toContain("24"); expect(words[l].how).toContain("shikigami stats off"); }
   expect(letter({ v: 1 })).toBe('{\n  "v": 1\n}');
 });
 
@@ -220,7 +274,7 @@ test("every chat app is known to the server, and the explanation is there in eve
 const early = (seenAt = T0 - 9 * DAY) => { mkdirSync(dirname(statePath(env)), { recursive: true }); writeFileSync(statePath(env), JSON.stringify({ on: true, asked: 1, seen: seenAt })); };
 const NEW = ["ai", "drafted", "faults", "sent", "step"], has = (text: string) => { const r = JSON.parse(text); return [r.v, ...NEW.filter((k) => k in r)]; };
 
-test("who agreed before goes on as before, sees what is new once, and reports it a day after that", async () => {
+test("who agreed before goes on as before, is told of what is new once, and reports it a day after the yes", async () => {
   early();
   expect(await send(T0)).toBe(true);
   expect(has(body())).toEqual([1]);
@@ -228,9 +282,10 @@ test("who agreed before goes on as before, sees what is new once, and reports it
   expect(view(env, T0, admin)).toMatchObject({ state: "ask", again: true });
   expect([has(view(env, T0, admin).next!), has(view(env, T0, admin).like!)]).toEqual([[1], [2, ...NEW]]);
   const said = seen().join();
-  expect(said).toContain(words.en.again.text);
-  expect(said).not.toContain(words.en.text);
+  expect(said).toContain(explained(words.en, true));
   expect(seen()).toEqual([]); // once
+  expect(readState(env)).toMatchObject({ asked: 1 }); // told is not asked
+  agree(env, T0);
   expect(view(env, T0 + HOUR, admin).state).toBe("on");
   expect(await send(T0 + 15 * HOUR)).toBe(true); // the next day in UTC, not a day after the explanation
   expect(await send(T0 + 38 * HOUR)).toBe(true);
@@ -276,7 +331,7 @@ test("sent, drafted and the kinds of fault: yes or no for the last day, and noth
   for (const k of kinds) expect(readFileSync(join(env.HOME!, ".shikigami", "lately", k), "utf8")).toBe("");
 });
 
-test("nothing is noted for it before the explanation, and nothing is left after a no", () => {
+test("nothing is noted for it before the yes, and nothing is left after a no", () => {
   const dir = join(env.HOME!, ".shikigami", "lately");
   lately("sent", env);
   early(); lately("sent", env);
@@ -309,6 +364,6 @@ test("the furthest step stays, also when everything is disconnected later", asyn
 });
 
 test("what is new is explained in every language, and that no error text goes out", () => {
-  for (const l of LOCALES) for (const text of [words[l].text, words[l].again.text]) { expect(text).toContain("24"); expect(text).toContain("Claude"); expect(text).toContain("Codex"); }
+  for (const l of LOCALES) { expect(words[l].items.length).toBe(10); expect(words[l].items.at(-1)).toContain("Codex"); }
   for (const p of [privacyZh, privacyEn, privacyJa, privacyEs, privacyKo]) expect(p.parts[0]![1].join()).toContain("Codex");
 });

@@ -1,10 +1,12 @@
 // The anonymous count: once a day at most this computer says what stats/fields.ts lists, and nothing else. It starts a
-// day after the user saw what it says, never where that did not happen, and stops at once when they say no. The app
+// day after the user said yes, never without that, and stops at once when they say no. The app
 // and the command share one file, so a computer counts once. site/privacy.ts promises all of this: change both.
 import { Database } from "bun:sqlite";
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { isatty } from "node:tty";
 import { version } from "../package.json";
 import { CHATS, checked, FAULTS, FIRST_WEEK, SINCE, STEPS, VERSION, week, type Report } from "../stats/fields.ts";
 import { choiceOf } from "./ai.ts";
@@ -71,7 +73,7 @@ export function heed(env: Env = process.env): void {
 /** Tests, CI and shikigami from its source are nobody's computer. */
 export const counts = (env: Env = process.env, execPath = process.execPath): boolean => !env.CI && !env.SHIKIGAMI_HOME && installedBinary(execPath) !== null;
 
-/** The user saw the explanation and did not mind. A day passes before anything is sent. */
+/** The user read the explanation and said yes. A day passes before anything is sent. */
 export function agree(env: Env = process.env, now = Date.now(), told = ASKED): void {
   const s = readState(env);
   // New fields wait a day like the first ones did. What was agreed to before goes on, unless its own day is not over.
@@ -168,47 +170,112 @@ export async function sendDaily(env: Env = process.env, now = Date.now(), { send
 
 // ---- telling the user ------------------------------------------------------------------------------------------
 
-/** again: for whoever takes part already and has not seen what is new. kept: how it stands until then. */
-interface Words { title: string; text: string; how: string; again: { title: string; text: string }; kept: string; on: string; waits(t: string): string; off: string; admin: string; ban: string; by: Record<Ban, string>; ask: string; next(t: string): string; none: string; usage: string; self: string; yours: string }
+/** items: everything that is reported, a line each; the last NEW are what the newest explanation adds. again: for whoever takes part
+ * already and has not answered to those. kept: how it stands until then. app/words/stats.go says the same. */
+interface Words { title: string; why: string; lead: string; items: string[]; never: string; rules: string; free: string; how: string; note: string; prompt: string; skipped: string; again: { title: string; why: string; lead: string; stop: string; rules: string; note: string }; kept: string; on: string; waits(t: string): string; off: string; admin: string; ban: string; by: Record<Ban, string>; ask: string; next(t: string): string; none: string; usage: string; self: string; yours: string }
 export const words: Record<Locale, Words> = {
   zh: {
-    title: "每天报一次匿名统计",
-    text: "我们想知道有多少台电脑在用式神。每台每天最多报一次：式神和 App 的版本、系统和芯片、界面语言、连了哪几种聊天软件、值班开没开、哪一周装的、是不是本周和本月第一次。还有设置走到了哪一步，前一天有没有发过消息、有没有写过草稿，出过哪类故障，用的是 Claude 还是 Codex。没有编号、账号、名字、聊天内容和报错原文。国家由服务器从网络地址认出来，地址不存。24 小时以后才报第一次。",
-    again: { title: "匿名统计想多报几项", text: "你已经在参加每天一次的匿名统计。这个版本想多报四项：设置走到了哪一步（装好、连上聊天软件、开了值班）；前一天有没有发过消息、有没有写过草稿；出过哪类故障；用的是 Claude 还是 Codex。只报有没有和是哪一类，不带聊天内容和报错原文。看过 24 小时以后才报新的几项，这之前照旧报原来那些。" },
-    kept: "匿名统计开着，只报原来那些。新加的几项，你看过说明以后才报",
-    how: "随时能用 shikigami stats off 关掉。看报什么：shikigami stats show",
+    title: "要不要参加匿名统计？",
+    why: "我们想知道有多少台电脑在用式神，用得顺不顺。", lead: "参加的话，每天最多报一次下面这些，只用来统计。",
+    items: [
+      "式神和 App 的版本",
+      "系统和芯片",
+      "界面语言",
+      "连了哪几种聊天软件",
+      "值班开没开",
+      "哪一周装的，是不是本周、本月第一次报",
+      "设置走到了哪一步：装好、连上聊天软件、开了值班",
+      "前一天有没有发过消息，有没有写过草稿",
+      "前一天出过哪类故障：登录过期、读不到、发不出、AI 用不了、更新失败",
+      "用的是 Claude、Codex，还是都用",
+    ],
+    never: "不收聊天内容、名字、账号、文件和报错原文。服务器用网络地址认出是哪个国家，地址不存。",
+    rules: "24 小时以后才报第一次。", free: "不参加也什么都能用，以后不再问。",
+    again: { title: "匿名统计想多报四项，可以吗？", why: "你已经在参加每天一次的匿名统计，这个版本想多报四项。", lead: "想多报的是这四项，同样只用来统计。", stop: "不参加的话，原来那些也会停。", rules: "参加的话，24 小时以后才报新的四项。没选之前只报原来那些。", note: "同意新的四项，运行 shikigami stats on。全部不参加，运行 shikigami stats off。" },
+    how: "看要发的原文：shikigami stats show。以后想改：shikigami stats on 或 shikigami stats off",
+    note: "要参加，运行 shikigami stats on。不参加，运行 shikigami stats off。没选就不发。",
+    prompt: "参加吗？输入 y 参加，直接回车不参加，30 秒没回答就跳过：", skipped: "没有回答，什么都不发",
+    kept: "匿名统计开着，只报原来那些。新加的几项，等你同意才报",
     on: "匿名统计开着，每天最多报一次", waits: (t) => "匿名统计开着，" + t + " 以后报第一次", off: "匿名统计关着，什么都不发", admin: "匿名统计已由管理员禁止", ban: "匿名统计已禁止",
-    by: { admin: "文件", file: "文件", environment: "环境变量 DO_NOT_TRACK 或 SHIKIGAMI_NO_STATS" }, ask: "还没有给你看过说明，所以什么都没发", next: (t) => "下一次在 " + t + " 以后，发到 " + ADDRESS + "：", none: "现在什么都不会发",
+    by: { admin: "文件", file: "文件", environment: "环境变量 DO_NOT_TRACK 或 SHIKIGAMI_NO_STATS" }, ask: "你还没有选，所以什么都没发", next: (t) => "下一次在 " + t + " 以后，发到 " + ADDRESS + "：", none: "现在什么都不会发",
     usage: "用法: shikigami stats [show | on | off]", self: "这是测试环境、CI 或源码运行，不计入", yours: "没有打开。要由你本人打开：在你自己的终端里运行 shikigami stats on，或者用 Mac App",
   },
   en: {
-    title: "An anonymous count, once a day",
-    text: "We would like to know how many computers use Shikigami. Each one reports once a day at most: the versions of Shikigami and its app, system and chip, language, which kinds of chat app are connected, whether on-call is on, the week it was installed in, and whether this is the first time this week and this month. Also how far the setup got, whether anything was sent and whether anything was drafted in the last day, which kinds of fault there were, and whether it uses Claude or Codex. No id, no account, no names, nothing from your chats, and not what an error said. The server tells the country from the network address and does not store the address. The first report goes out after 24 hours.",
-    again: { title: "The anonymous count would like to say a little more", text: "You already take part in the anonymous count, once a day. This version would like to add four things: how far the setup got (installed, a chat app connected, on-call switched on), whether anything was sent and whether anything was drafted in the last day, which kinds of fault there were, and whether it uses Claude or Codex. Only yes or no and the kind, nothing from your chats and not what an error said. The new ones are reported from 24 hours after you saw this. Until then it stays as it was." },
-    kept: "The anonymous count is on and reports what it did before. What is new waits until you have seen the explanation",
-    how: "Turn it off at any time: shikigami stats off. See what is reported: shikigami stats show",
+    title: "Take part in an anonymous count?",
+    why: "We would like to know how many computers use Shikigami and whether it works well there.", lead: "If you take part, this is reported once a day at most, and used for statistics only.",
+    items: [
+      "The versions of Shikigami and its app",
+      "System and chip",
+      "Language",
+      "Which kinds of chat app are connected",
+      "Whether on-call is on",
+      "The week it was installed in, and whether this is the first report this week and this month",
+      "How far the setup got: installed, a chat app connected, on-call switched on",
+      "Whether anything was sent and whether anything was drafted in the last day",
+      "Which kinds of fault there were in the last day: login expired, cannot read, cannot send, AI not available, update failed",
+      "Whether it uses Claude, Codex or both",
+    ],
+    never: "Nothing from your chats, no names, accounts or files, and not what an error said. The server tells the country from the network address and does not store the address.",
+    rules: "The first report goes out after 24 hours.", free: "Everything works without it too, and you will not be asked again.",
+    again: { title: "May the anonymous count report four more things?", why: "You already take part in the anonymous count, once a day. This version would like to report four more things.", lead: "These are the four, also for statistics only.", stop: "If you do not take part, the earlier ones stop too.", rules: "If you take part, the new ones are reported after 24 hours. Until you choose, only the earlier ones are.", note: "To agree to the four new ones, run shikigami stats on. To stop all of it, run shikigami stats off." },
+    how: "See the very text: shikigami stats show. Change it later: shikigami stats on or shikigami stats off",
+    note: "To take part, run shikigami stats on. If not, run shikigami stats off. Nothing is sent until you choose.",
+    prompt: "Take part? Type y for yes, press Return for no. Skipped after 30 seconds: ", skipped: "No answer, so nothing is sent",
+    kept: "The anonymous count is on and reports what it did before. What is new waits until you agree",
     on: "The anonymous count is on, once a day at most", waits: (t) => "The anonymous count is on. The first report goes out after " + t, off: "The anonymous count is off. Nothing is sent", admin: "The anonymous count is blocked by your administrator", ban: "The anonymous count is blocked",
-    by: { admin: "file", file: "file", environment: "the variable DO_NOT_TRACK or SHIKIGAMI_NO_STATS" }, ask: "You have not seen the explanation yet, so nothing has been sent", next: (t) => "Next, after " + t + ", to " + ADDRESS + ":", none: "Nothing will be sent now",
+    by: { admin: "file", file: "file", environment: "the variable DO_NOT_TRACK or SHIKIGAMI_NO_STATS" }, ask: "You have not chosen yet, so nothing has been sent", next: (t) => "Next, after " + t + ", to " + ADDRESS + ":", none: "Nothing will be sent now",
     usage: "Usage: shikigami stats [show | on | off]", self: "This is a test, CI or a run from source, which is not counted", yours: "Not turned on. That is for you to do: run shikigami stats on in your own terminal, or use the Mac app",
   },
   ja: {
-    title: "1 日 1 回の匿名の集計",
-    text: "式神が何台のパソコンで使われているかを知るためのものです。1 台につき 1 日 1 回まで、次の内容を送ります：式神とアプリのバージョン、OS とチップ、表示言語、接続しているチャットアプリの種類、当番がオンかどうか、インストールした週、今週と今月で最初かどうか。ほかに、設定がどこまで進んだか、直近 1 日に送信したかどうか、下書きを作ったかどうか、起きた不具合の種類、Claude と Codex のどちらを使っているか。番号、アカウント、名前、チャットの内容、エラーの文面は送りません。国はサーバーがネットワークアドレスから判断し、アドレスは保存しません。最初に送るのは 24 時間たってからです。",
-    again: { title: "匿名の集計で送る項目を増やします", text: "1 日 1 回の匿名の集計に参加中です。このバージョンでは 4 つの項目を加えます：設定がどこまで進んだか（インストール、チャットアプリの接続、当番オン）、直近 1 日に送信したかどうかと下書きを作ったかどうか、起きた不具合の種類、Claude と Codex のどちらを使っているか。送るのは有無と種類だけで、チャットの内容やエラーの文面は含みません。新しい項目を送るのは、この説明を見てから 24 時間たったあとです。それまではこれまでどおりです。" },
-    kept: "匿名の集計はオンで、これまでの項目だけを送ります。新しい項目は、説明を見たあとに送ります",
-    how: "shikigami stats off でいつでもオフにできます。送る内容の確認：shikigami stats show",
+    title: "匿名の集計に参加しますか？",
+    why: "式神が何台のパソコンで使われ、問題なく動いているかを知るためのものです。", lead: "参加すると、次の内容を 1 日 1 回まで送ります。集計にだけ使います。",
+    items: [
+      "式神とアプリのバージョン",
+      "OS とチップ",
+      "表示言語",
+      "接続しているチャットアプリの種類",
+      "当番がオンかどうか",
+      "インストールした週と、今週・今月で最初の送信かどうか",
+      "設定がどこまで進んだか：インストール、チャットアプリの接続、当番オン",
+      "直近 1 日に送信したかどうか、下書きを作ったかどうか",
+      "直近 1 日に起きた不具合の種類：ログイン切れ、読み取れない、送信できない、AI が使えない、更新の失敗",
+      "Claude と Codex のどちらを使っているか、または両方か",
+    ],
+    never: "チャットの内容、名前、アカウント、ファイル、エラーの文面は集めません。国はサーバーがネットワークアドレスから判断し、アドレスは保存しません。",
+    rules: "最初に送るのは 24 時間たってからです。", free: "参加しなくてもすべて使えます。今後は確認しません。",
+    again: { title: "匿名の集計に 4 項目を加えてもよいですか？", why: "1 日 1 回の匿名の集計に参加中です。このバージョンでは 4 項目を加えます。", lead: "加えるのは次の 4 項目です。これも集計にだけ使います。", stop: "参加しない場合は、これまでの項目も送りません。", rules: "参加した場合、新しい項目を送るのは 24 時間たってからです。選ぶまでは、これまでの項目だけを送ります。", note: "新しい 4 項目に同意する場合は shikigami stats on、すべてやめる場合は shikigami stats off を実行してください。" },
+    how: "送る内容の原文：shikigami stats show。あとから変更：shikigami stats on または shikigami stats off",
+    note: "参加する場合は shikigami stats on、参加しない場合は shikigami stats off を実行してください。選ぶまでは何も送りません。",
+    prompt: "参加しますか？ y で参加、Enter だけなら参加しません。30 秒たつと次へ進みます：", skipped: "回答がなかったため、何も送りません",
+    kept: "匿名の集計はオンで、これまでの項目だけを送ります。新しい項目は、同意したあとに送ります",
     on: "匿名の集計はオンです。1 日 1 回まで送ります", waits: (t) => "匿名の集計はオンです。最初に送るのは " + t + " 以降です", off: "匿名の集計はオフです。何も送りません", admin: "匿名の集計は管理者が禁止しています", ban: "匿名の集計は禁止されています",
-    by: { admin: "ファイル", file: "ファイル", environment: "環境変数 DO_NOT_TRACK または SHIKIGAMI_NO_STATS" }, ask: "まだ説明を表示していないため、何も送っていません", next: (t) => "次は " + t + " 以降に、" + ADDRESS + " へ送ります：", none: "今は何も送りません",
+    by: { admin: "ファイル", file: "ファイル", environment: "環境変数 DO_NOT_TRACK または SHIKIGAMI_NO_STATS" }, ask: "まだ選んでいないため、何も送っていません", next: (t) => "次は " + t + " 以降に、" + ADDRESS + " へ送ります：", none: "今は何も送りません",
     usage: "使い方: shikigami stats [show | on | off]", self: "テスト、CI、ソースからの実行は数えません", yours: "オンにしていません。本人の操作が必要です。自分のターミナルで shikigami stats on を実行するか、Mac アプリを使ってください",
   },
   es: {
-    title: "Un recuento anónimo, una vez al día",
-    text: "Queremos saber en cuántos ordenadores se usa Shikigami. Cada uno informa como mucho una vez al día de esto: las versiones de Shikigami y de su app, el sistema y el chip, el idioma, qué tipos de app de chat están conectados, si la guardia está activa, la semana en que se instaló y si es la primera vez en esta semana y en este mes. También hasta dónde llegó la configuración, si en el último día se envió algo y si se escribió algún borrador, qué tipos de fallo hubo y si usa Claude o Codex. Sin identificador, cuentas, nombres, nada de tus chats ni el texto de los errores. El servidor deduce el país de la dirección de red y no guarda la dirección. El primer informe sale pasadas 24 horas.",
-    again: { title: "El recuento anónimo quiere añadir algo", text: "Ya participas en el recuento anónimo, una vez al día. Esta versión quiere añadir cuatro cosas: hasta dónde llegó la configuración (instalado, una app de chat conectada, guardia activada), si en el último día se envió algo y si se escribió algún borrador, qué tipos de fallo hubo y si usa Claude o Codex. Solo sí o no y el tipo, sin nada de tus chats ni el texto de los errores. Lo nuevo se envía a partir de 24 horas después de que veas esto. Hasta entonces todo sigue igual." },
-    kept: "El recuento anónimo está activo y envía lo mismo que antes. Lo nuevo espera a que veas la explicación",
-    how: "Desactívalo cuando quieras: shikigami stats off. Para ver qué se envía: shikigami stats show",
+    title: "¿Quieres participar en un recuento anónimo?",
+    why: "Queremos saber en cuántos ordenadores se usa Shikigami y si funciona bien.", lead: "Si participas, se envía esto como mucho una vez al día, solo para estadísticas.",
+    items: [
+      "Las versiones de Shikigami y de su app",
+      "El sistema y el chip",
+      "El idioma",
+      "Qué tipos de app de chat están conectados",
+      "Si la guardia está activa",
+      "La semana en que se instaló y si es el primer envío de esta semana y de este mes",
+      "Hasta dónde llegó la configuración: instalado, una app de chat conectada, guardia activada",
+      "Si en el último día se envió algo y si se escribió algún borrador",
+      "Qué tipos de fallo hubo en el último día: sesión caducada, leer, enviar, IA, actualización",
+      "Si usa Claude, Codex o ambos",
+    ],
+    never: "No se recoge nada de tus chats, ni nombres, cuentas, archivos o el texto de los errores. El servidor deduce el país de la dirección de red y no guarda la dirección.",
+    rules: "El primer envío sale pasadas 24 horas.", free: "Sin participar también funciona todo, y no se te volverá a preguntar.",
+    again: { title: "¿Puede el recuento anónimo incluir cuatro cosas más?", why: "Ya participas en el recuento anónimo, una vez al día. Esta versión quiere añadir cuatro cosas.", lead: "Son estas cuatro, también solo para estadísticas.", stop: "Si no participas, tampoco se envía lo de antes.", rules: "Si participas, lo nuevo se envía pasadas 24 horas. Hasta que elijas, solo se envía lo de antes.", note: "Para aceptar lo nuevo, ejecuta shikigami stats on. Para dejarlo todo, ejecuta shikigami stats off." },
+    how: "Ver el texto exacto: shikigami stats show. Para cambiarlo: shikigami stats on o shikigami stats off",
+    note: "Para participar, ejecuta shikigami stats on. Si no, ejecuta shikigami stats off. Hasta que elijas no se envía nada.",
+    prompt: "¿Participas? Escribe s para participar; con Intro no participas. A los 30 segundos se omite: ", skipped: "Sin respuesta, así que no se envía nada",
+    kept: "El recuento anónimo está activo y envía lo mismo que antes. Lo nuevo espera a que lo aceptes",
     on: "El recuento anónimo está activo, como mucho una vez al día", waits: (t) => "El recuento anónimo está activo. El primer informe sale después del " + t, off: "El recuento anónimo está desactivado. No se envía nada", admin: "Tu administrador ha bloqueado el recuento anónimo", ban: "El recuento anónimo está bloqueado",
-    by: { admin: "archivo", file: "archivo", environment: "la variable DO_NOT_TRACK o SHIKIGAMI_NO_STATS" }, ask: "Aún no has visto la explicación, así que no se ha enviado nada", next: (t) => "El próximo, después del " + t + ", a " + ADDRESS + ":", none: "Ahora no se enviará nada",
+    by: { admin: "archivo", file: "archivo", environment: "la variable DO_NOT_TRACK o SHIKIGAMI_NO_STATS" }, ask: "Aún no has elegido, así que no se ha enviado nada", next: (t) => "El próximo, después del " + t + ", a " + ADDRESS + ":", none: "Ahora no se enviará nada",
     usage: "Uso: shikigami stats [show | on | off]", self: "Esto es una prueba, CI o una ejecución desde el código fuente, y no se cuenta", yours: "No se ha activado. Tienes que hacerlo tú: ejecuta shikigami stats on en tu propia terminal o usa la app para Mac",
   },
 };
@@ -221,24 +288,84 @@ export const inSession = (env: Env = process.env): boolean => Object.keys(env).s
 export const inPerson = (env: Env = process.env, tty = !!process.stdin.isTTY && !!process.stdout.isTTY && !!process.stderr.isTTY): boolean =>
   tty && env.TERM !== "dumb" && !inSession(env);
 
-/** For every command. Explains it once, on stderr, to a person who has no app that would. That is when the day begins. */
-export function explain(args: readonly string[], env: Env = process.env, { person = inPerson(env), app = process.platform === "darwin" && appPath(env.HOME || homedir()) !== undefined, now = Date.now(), execPath = process.execPath, admin = adminBan(env), say = (s: string) => { process.stderr.write(s + "\n"); } } = {}): void {
+export const NEW = 4;
+/** What it is about, before the choice. */
+export function explained(w: Words, again: boolean): string {
+  const { title, why, lead, rules } = again ? w.again : w;
+  return [title, why, ...(again ? [w.again.stop] : []), w.free, "", lead, ...(again ? w.items.slice(-NEW) : w.items).map((x) => "  - " + x), w.never, rules].join("\n");
+}
+
+/** Which explanation the app's window, or a terminal, has shown. One that got no answer is not shown again. */
+type Place = "app" | "terminal";
+const shownPath = (env: Env, where: Place) => join(shikigamiHome(env), "stats-asked-" + where);
+const shown = (env: Env, where: Place): number => { try { return Number(readFileSync(shownPath(env, where), "utf8")) || 0; } catch { return 0; } };
+const setShown = (env: Env, where: Place, told: number) => { mkdirSync(shikigamiHome(env), { recursive: true, mode: 0o700 }); writeFileSync(shownPath(env, where), told + "\n", { mode: 0o600 }); };
+/** Is there something that this user has to answer? Never after a no. */
+const open = (s: State | undefined, told = ASKED): boolean => !s || (s.on && s.asked < told);
+const hasApp = (env: Env) => process.platform === "darwin" && appPath(env.HOME || homedir()) !== undefined;
+
+/** For every command. Says once, on stderr, that there is a choice, to a person who has no app that would ask. It is not an answer. */
+export function explain(args: readonly string[], env: Env = process.env, { person = inPerson(env), app = hasApp(env), execPath = process.execPath, admin = adminBan(env), say = (s: string) => { process.stderr.write(s + "\n"); } } = {}): void {
   try {
     if (!counts(env, execPath)) return;
     heed(env);
     if (!person || app || banned(env, admin) || args.some((a) => a === "--json" || a.startsWith("--format") || a === "--jq")) return;
     const s = readState(env);
-    if (s && (!s.on || s.asked >= ASKED)) return;
+    if (!open(s) || shown(env, "terminal") >= ASKED) return;
     const w = words[detectLang(env as NodeJS.ProcessEnv)];
-    const { title, text } = s ? w.again : w;
-    say("\n" + title + "\n" + text + "\n" + w.how + "\n");
-    agree(env, now); // after it was shown
+    say("\n" + explained(w, !!s) + "\n" + (s ? w.again.note : w.note) + "\n");
+    setShown(env, "terminal", ASKED);
   } catch { /* no reason to fail a command, and nothing is sent */ }
 }
 
+/** Reading from a terminal in the background would stop the installer for good. */
+function foreground(): boolean {
+  try {
+    if (process.platform === "win32") return true;
+    if (process.platform === "linux") { const [, , group, , , front] = readFileSync("/proc/self/stat", "utf8").split(") ").pop()!.split(" "); return group === front; }
+    return String(spawnSync("ps", ["-o", "stat=", "-p", String(process.pid)], { encoding: "utf8", timeout: 5_000 }).stdout).includes("+");
+  } catch { return false; }
+}
+/** A line from the terminal, undefined when none came. What was typed before the question is no answer to it. On a Mac, Bun cannot read
+ * /dev/tty itself, which is all that an installer in a pipe has, so `cat` does. */
+async function line(prompt: string, say: (s: string) => void, wait = 30_000): Promise<string | undefined> {
+  const cat = process.platform === "win32" ? undefined : spawn("cat", [], { stdio: [0, "pipe", "ignore"] }), input = cat?.stdout ?? process.stdin;
+  let text = "", asked = false, done = (_: string | undefined) => {};
+  const answer = new Promise<string | undefined>((resolve) => { done = resolve; });
+  input.setEncoding("utf8");
+  input.on("data", (x) => { if (!asked) return; text += x; if (text.includes("\n")) done(text.split("\n")[0]!); });
+  input.on("end", () => done(undefined)); input.on("error", () => done(undefined)); cat?.on("error", () => done(undefined));
+  await Bun.sleep(200);
+  asked = true; say(prompt);
+  const timer = setTimeout(() => done(undefined), wait), got = await answer;
+  clearTimeout(timer); input.pause(); cat?.kill("SIGKILL");
+  if (got === undefined) say("\n");
+  return got;
+}
+const YES = /^(?:y|yes|ok|s|si|sí|是|好|可以|参加|はい|参加する)$/i;
+/** The installer's last step, where no app asks: only a person at a terminal is asked, once. Return is no. No answer within 30 seconds is
+ * none, and nothing is sent. It must never keep an installation from ending. */
+export async function askHere(env: Env = process.env, { person = inPerson(env, isatty(0) && isatty(1)) && foreground(), app = hasApp(env), now = Date.now(), execPath = process.execPath, admin = adminBan(env), say = (s: string) => { writeSync(1, s); }, read = line } = {}): Promise<void> {
+  try {
+    if (!counts(env, execPath)) return;
+    heed(env);
+    const s = readState(env);
+    if (!person || app || banned(env, admin) || !open(s) || shown(env, "terminal") >= ASKED) return;
+    const w = words[detectLang(env as NodeJS.ProcessEnv)];
+    say("\n" + explained(w, !!s) + "\n" + w.how + "\n\n");
+    const got = await read(w.prompt, say);
+    setShown(env, "terminal", ASKED);
+    if (got === undefined) { say((s ? w.kept : w.skipped) + "\n"); return; }
+    if (YES.test(got.trim())) agree(env, now); else refuse(env);
+    const v = view(env, now, admin);
+    say((v.state === "waits" ? w.waits(when(v.at!)) : v.state === "on" ? w.on : w.off) + "\n");
+  } catch { /* nothing is sent */ }
+}
+const when = (at: number) => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+
 /** For the app and for "stats": how it stands. ask: the explanation is still to be shown. again: only that of what is new, and `next` goes
- * out meanwhile, without it. like: what it would be with it. */
-export interface View { state: "ask" | "waits" | "on" | "off" | "banned"; by?: Ban; path?: string; why?: string; at?: number; next?: string; again?: true; like?: string }
+ * out meanwhile, without it. like: what it would be with it. pop: the app's window has not asked yet. */
+export interface View { state: "ask" | "waits" | "on" | "off" | "banned"; by?: Ban; path?: string; why?: string; at?: number; next?: string; again?: true; like?: string; pop?: true }
 export function view(env: Env = process.env, now = Date.now(), admin = adminBan(env), told = ASKED): View {
   const lang = detectLang(env as NodeJS.ProcessEnv), by = banned(env, admin), s = readState(env);
   const no = (b: Ban): View => { const path = b === "admin" ? admin : b === "file" ? ownBan(env) : undefined; return { state: "banned", by: b, ...(path ? { path } : {}), why: words[lang].by[b] + (path ? " " + path : "") }; };
@@ -249,31 +376,31 @@ export function view(env: Env = process.env, now = Date.now(), admin = adminBan(
   const again = s !== undefined && s.asked < told, like = again ? report(env, { ...s, asked: told }, at) : null;
   return {
     state: !s || again ? "ask" : s.before === undefined && now < s.seen + DAY ? "waits" : "on", at, ...(r ? { next: letter(r) } : {}),
-    ...(again ? { again } : {}), ...(like ? { like: letter(like) } : {}),
+    ...(again ? { again } : {}), ...(like ? { like: letter(like) } : {}), ...(open(s, told) && shown(env, "app") < told ? { pop: true as const } : {}),
   };
 }
 
 /** Which explanation the app has to show. One from before there were two says nothing, and a yes in it is a yes to the first. */
 export const EXPLAINS = "SHIKIGAMI_EXPLAINS";
-/** "shikigami stats". With --json for the app, which says "ok" and "off" for its two buttons. */
+/** "shikigami stats". With --json for the app, which says "ok" and "off" for its two buttons, and "shown" when its window was closed. */
 export function cmdStats(args: readonly string[], env: Env = process.env, { now = Date.now(), execPath = process.execPath, admin = adminBan(env), person = inPerson(env), out = (s: string) => { console.log(s); } } = {}): number {
   const json = args.includes("--json"), [what = "", ...more] = args.filter((a) => a !== "--json"), w = words[detectLang(env as NodeJS.ProcessEnv)], told = json ? Math.max(1, Math.min(ASKED, Math.floor(Number(env[EXPLAINS])) || 1)) : ASKED;
-  if (more.length || !["", "show", "on", "ok", "off"].includes(what)) { console.error(w.usage); return 2; }
+  if (more.length || !["", "show", "on", "ok", "off", ...(json ? ["shown"] : [])].includes(what)) { console.error(w.usage); return 2; }
   if (what === "off") refuse(env);
   else heed(env);
+  if (what === "shown" && !inSession(env)) setShown(env, "app", told);
   if ((what === "on" || what === "ok") && !banned(env, admin)) {
     // Yes is the user's own word: in their terminal, or in the app, which asks with --json. A session cannot say it for them,
     // least of all after they said no.
     const s = readState(env);
     if (!(s?.on && s.asked >= told) && (json ? inSession(env) : !person)) { console.error(w.yours); return 1; }
-    if (!json) out(w.title + "\n" + w.text + "\n" + w.how + "\n");
+    if (!json) out(explained(w, !!s?.on) + "\n" + w.how + "\n");
     agree(env, now, told);
   }
   const v = view(env, now, admin, told), counted = counts(env, execPath);
   if (json) { out(JSON.stringify({ ...v, counted })); return 0; }
-  const time = (at: number) => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
   if (!counted) out(w.self);
-  out(v.state === "banned" ? (v.by === "admin" ? w.admin : w.ban) + " (" + v.why + ")" : v.again ? w.kept : v.state === "ask" ? w.ask : v.state === "off" ? w.off : v.state === "waits" ? w.waits(time(v.at!)) : w.on);
-  if (what === "show") out(v.next !== undefined && (v.state !== "ask" || v.again) ? "\n" + w.next(time(v.at!)) + "\n" + v.next : v.next !== undefined ? "\n" + v.next : "\n" + w.none);
+  out(v.state === "banned" ? (v.by === "admin" ? w.admin : w.ban) + " (" + v.why + ")" : v.again ? w.kept : v.state === "ask" ? w.ask : v.state === "off" ? w.off : v.state === "waits" ? w.waits(when(v.at!)) : w.on);
+  if (what === "show") out(v.next !== undefined && (v.state !== "ask" || v.again) ? "\n" + w.next(when(v.at!)) + "\n" + v.next : v.next !== undefined ? "\n" + v.next : "\n" + w.none);
   return 0;
 }

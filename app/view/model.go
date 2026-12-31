@@ -215,6 +215,10 @@ type Model struct {
 	Counter func(word string) (desk.Stats, error)
 	Stats   *ui.Signal[desk.Stats]
 	letter  *ui.Signal[bool]
+	// asked: the window that asks about it shows. popped: it came by itself once
+	// since the app started.
+	asked  *ui.Signal[bool]
+	popped bool
 	// Reporter does the same for the problems that sessions noted (problems.go).
 	Reporter  func(words ...string) (desk.Problems, error)
 	Problems  *ui.Signal[desk.Problems]
@@ -255,7 +259,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		Appearance: ui.NewSignal(0), say: func(ui.Toast) {},
 		fars: map[string]*far{}, others: ui.NewSignalFunc([]pair.Other(nil), nil), showing: ui.NewSignal(""), meeting: ui.NewSignal(meeting{}), renaming: ui.NewSignal(renamed{}), relief: ui.NewSignal[*change](nil), changing: ui.NewSignal(""),
 		phones: ui.NewSignalFunc(pair.Status{}, nil), linking: ui.NewSignal(false), opening: ui.NewSignal(false), invited: ui.NewSignal(""),
-		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), leaving: ui.NewSignal[*planned](nil), memo: ui.NewSignalFunc(memoed{}, func(a, b memoed) bool { return reflect.DeepEqual(a, b) }), memoAsk: ui.NewSignal(""), datesOpen: ui.NewSignal(false), absent: ui.NewSignal[*absent](nil), tuning: ui.NewSignal[*desk.Chat](nil), Stats: ui.NewSignal(desk.Stats{}), Problems: ui.NewSignalFunc(desk.Problems{}, nil), reporting: ui.NewSignal(false), Browse: browse, letter: ui.NewSignal(false),
+		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), asked: ui.NewSignal(false), leaving: ui.NewSignal[*planned](nil), memo: ui.NewSignalFunc(memoed{}, func(a, b memoed) bool { return reflect.DeepEqual(a, b) }), memoAsk: ui.NewSignal(""), datesOpen: ui.NewSignal(false), absent: ui.NewSignal[*absent](nil), tuning: ui.NewSignal[*desk.Chat](nil), Stats: ui.NewSignal(desk.Stats{}), Problems: ui.NewSignalFunc(desk.Problems{}, nil), reporting: ui.NewSignal(false), Browse: browse, letter: ui.NewSignal(false),
 	}
 }
 

@@ -43,6 +43,7 @@ func (m *Model) dialogs() {
 	m.macDialogs()
 	m.stepDialog()
 	m.letterDialog()
+	m.countDialog()
 	m.newsDialog()
 	m.leaveDialog()
 	m.absentDialog()

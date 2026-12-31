@@ -2,7 +2,7 @@
 
 ## Next
 
-- **The anonymous count would like to say a little more:** how far the setup got, whether anything was sent or drafted that day, which kinds of fault there were, and Claude or Codex. Whoever takes part sees this first, and until a day after that it reports what it did before.
+- **The anonymous count asks first, in a window of its own.** It lists every item, says that everything works without it, and has two equal answers. After a no it does not ask again. Four items are new: how far the setup got, whether anything was sent or drafted that day, which kinds of fault there were, and Claude or Codex. Whoever takes part already is asked for those, and until then it reports what it did before.
 
 ## 0.35.0
 

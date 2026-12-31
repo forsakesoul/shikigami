@@ -42,25 +42,31 @@ func countedAs(t *testing.T, page string, x desk.Stats) (*bench, *fakeCount) {
 	return b, f
 }
 
-var asks = desk.Stats{State: desk.StatsAsk, Counted: true, Next: "{letter}"}
+var asks = desk.Stats{State: desk.StatsAsk, Pop: true, Counted: true, Next: "{letter}"}
 
-// The card says it all, in every language, and both answers close it for good.
-func TestCountCard(t *testing.T) {
+// The window comes once by itself, says it all in every language, and both
+// answers close it and the card for good.
+func TestCountWindow(t *testing.T) {
 	for _, tag := range words.Tags {
 		for word, press := range map[string]func(w words.Stats) string{"off": func(w words.Stats) string { return w.No }, "ok": func(w words.Stats) string { return w.Yes }} {
-			b, f := countedAs(t, pageHome, asks)
+			b, f := countedAs(t, pageMemory, asks)
 			b.speak(tag)
 			w := b.m.T.Stats
-			b.has(w.Title, w.Text, w.No, w.Yes)
+			b.has(append([]string{w.Title, w.Why, w.Free, w.Lead, w.Never, w.Rules + b.m.T.Space + w.Change, w.No, w.Yes}, w.Items...)...)
 			if len(f.told) > 0 {
 				t.Errorf("%s: shown is not answered: %q", tag, f.told)
 			}
 			b.click(w.Look)
-			b.has(w.Like, "{letter}")
-			b.click(b.m.T.Update.Close)
+			b.has("{letter}")
+			b.click(w.Hide)
 			b.click(press(w))
 			if b.tt.HasText(w.Title) || !slices.Equal(f.told, []string{word}) {
 				t.Errorf("%s: %q, still there: %v", tag, f.told, b.tt.HasText(w.Title))
+			}
+			b.m.page.Set(pageHome)
+			b.settle()
+			if b.tt.HasText(w.Title) {
+				t.Errorf("%s: the card asks after %s", tag, word)
 			}
 			if x := b.foreign(tag); tag != "zh-Hans" && len(x) > 0 {
 				t.Errorf("%s: in Chinese: %q", tag, x)
@@ -69,24 +75,77 @@ func TestCountCard(t *testing.T) {
 	}
 }
 
-// Whoever takes part already is told what is new, and that it is on.
+// Closed is not answered. The card is left, and the window does not come again.
+func TestCountClosed(t *testing.T) {
+	b, f := countedAs(t, pageHome, asks)
+	w := b.m.T.Stats
+	b.has(w.Why, w.Short)
+	b.click(b.m.T.Update.Close)
+	b.m.ReadStats() // as an answer that was on its way, which still says Pop
+	b.settle()
+	if b.tt.HasText(w.Why) || !slices.Equal(f.told, []string{"shown"}) {
+		t.Errorf("told %q", f.told)
+	}
+	b.has(w.Title, w.Short)
+	b.click(w.Open)
+	b.has(w.Why)
+	b.click(w.Yes)
+	if b.tt.HasText(w.Title) || f.told[len(f.told)-1] != "ok" {
+		t.Errorf("told %q", f.told)
+	}
+	// One that was closed earlier.
+	x := asks
+	x.Pop = false
+	b, _ = countedAs(t, pageHome, x)
+	if b.tt.HasText(w.Why) {
+		t.Error("comes again")
+	}
+	b.has(w.Short)
+}
+
+// On a new Mac it waits for the end of the first use.
+func TestCountAfterFirstUse(t *testing.T) {
+	b, f := open(t, demo.Fresh, pageHome), &fakeCount{now: asks}
+	b.m.Counter = f.say
+	w := b.m.T.Stats
+	quiet := func(at string) {
+		b.m.ReadStats()
+		b.settle()
+		if b.tt.HasText(w.Why) {
+			t.Errorf("in the way of %s", at)
+		}
+	}
+	quiet("the welcome")
+	b.click(b.m.T.First.Start)
+	b.settle()
+	for _, at := range steps {
+		b.m.step(at)()
+		b.settle()
+		quiet(at)
+	}
+	b.click(b.m.T.First.Open)
+	b.settle()
+	b.has(w.Why)
+}
+
+// Whoever takes part already is asked for what is new, and it is on meanwhile.
 func TestCountAgain(t *testing.T) {
 	for _, tag := range words.Tags {
-		x := desk.Stats{State: desk.StatsAsk, Again: true, Counted: true, At: time.Now(), Next: "{old}", Like: "{new}"}
+		x := desk.Stats{State: desk.StatsAsk, Again: true, Pop: true, Counted: true, At: time.Now(), Next: "{old}", Like: "{new}"}
 		b, f := countedAs(t, pageHome, x)
 		b.speak(tag)
 		w := b.m.T.Stats
-		b.has(w.NewTitle, w.New, w.No, w.Yes)
-		if b.tt.HasText(w.Text) {
+		b.has(append([]string{w.NewTitle, w.NewWhy, w.NewStop + b.m.T.Space + w.Free, w.NewLead, w.NewRules + b.m.T.Space + w.Change, w.No, w.Yes}, w.Items[len(w.Items)-words.NewItems:]...)...)
+		if b.tt.HasText(w.Why) || b.tt.HasText(w.Items[0]) {
 			t.Errorf("%s: asks as if for the first time", tag)
 		}
 		b.click(w.Look)
-		b.has(w.Next(x.At), "{old}", w.Like, "{new}")
-		b.click(b.m.T.Update.Close)
+		b.has("{new}")
 		b.click(w.Yes)
 		if b.tt.HasText(w.NewTitle) || !slices.Equal(f.told, []string{"ok"}) {
 			t.Errorf("%s: %q", tag, f.told)
 		}
+		x.Pop = false
 		b, f = countedAs(t, pageSettings, x)
 		b.speak(tag)
 		b.has(w.Kept)
@@ -131,7 +190,7 @@ func TestCountSetting(t *testing.T) {
 	w := b.m.T.Stats
 	b.has(w.Setting, w.On)
 	b.click(w.What)
-	b.has(w.Text, "{letter}")
+	b.has(w.Never, "{letter}")
 	b.click(b.m.T.Update.Close)
 	b.click(w.Setting)
 	b.has(w.Off)
@@ -139,7 +198,7 @@ func TestCountSetting(t *testing.T) {
 		t.Error("shows a report while it is off")
 	}
 	b.click(w.Setting) // on again, and what that means
-	b.has(w.Text, "{letter}", w.Waits(f.now.At))
+	b.has(w.Never, "{letter}", w.Waits(f.now.At))
 	if !slices.Equal(f.told, []string{"off", "on"}) {
 		t.Errorf("told %q", f.told)
 	}
