@@ -19,12 +19,13 @@ const T0 = Date.parse("2027-01-05T10:00:00Z"), HOUR = 3_600_000, DAY = 24 * HOUR
 let env: Env, admin: string, sent: { url: string; init: RequestInit }[], answer: () => Promise<{ ok: boolean }>;
 beforeEach(() => {
   const dir = tempDir("shikigami-stats-");
-  env = { HOME: dir, SHIKIGAMI_LANG: "en" }; admin = join(dir, "etc", "no-stats"); sent = []; answer = async () => ({ ok: true });
+  env = { HOME: dir, SHIKIGAMI_LANG: "en", SHIKIGAMI_APP_DIR: join(dir, "apps") }; admin = join(dir, "etc", "no-stats"); sent = []; answer = async () => ({ ok: true });
 });
 const at = { get deps() { return { execPath, admin, current, send: async (url: string, init: RequestInit) => { sent.push({ url, init }); return answer(); } }; } };
 const send = (now: number) => sendDaily(env, now, at.deps);
 const seen = (more = {}) => { const said: string[] = []; explain(["status"], env, { person: true, app: false, execPath, admin, say: (s) => said.push(s), ...more }); return said; };
 const run = (...args: string[]) => { const out: string[] = []; const code = cmdStats(args, env, { now: T0, execPath, admin, person: false, out: (s) => out.push(s) }); return { code, out: out.join("\n") }; };
+const haveApp = () => mkdirSync(join(env.SHIKIGAMI_APP_DIR!, "Shikigami.app"), { recursive: true });
 const make = (path: string) => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, ""); };
 const body = (i = 0) => String(sent[i]!.init.body);
 
@@ -165,6 +166,7 @@ test("only a person's own terminal is told of the choice; not a session, a pipe,
 });
 
 test("the app: seen without an answer is no yes, 'ok' starts the day, 'off' ends it", async () => {
+  haveApp();
   expect(JSON.parse(run("--json").out)).toMatchObject({ state: "ask", counted: true });
   expect(readState(env)).toBeUndefined();
   expect(JSON.parse(run("ok", "--json").out)).toMatchObject({ state: "waits", at: T0 + DAY });
@@ -270,8 +272,8 @@ test("every chat app is known to the server, and the explanation is there in eve
   expect(letter({ v: 1 })).toBe('{\n  "v": 1\n}');
 });
 
-/** Agreed to the first explanation, long ago or not. */
-const early = (seenAt = T0 - 9 * DAY) => { mkdirSync(dirname(statePath(env)), { recursive: true }); writeFileSync(statePath(env), JSON.stringify({ on: true, asked: 1, seen: seenAt })); };
+/** Agreed to the first explanation with the button of the app, long ago or not; without the app only a terminal had shown it. */
+const early = (seenAt = T0 - 9 * DAY, app = true) => { if (app) haveApp(); mkdirSync(dirname(statePath(env)), { recursive: true }); writeFileSync(statePath(env), JSON.stringify({ on: true, asked: 1, seen: seenAt })); };
 const NEW = ["ai", "drafted", "faults", "sent", "step"], has = (text: string) => { const r = JSON.parse(text); return [r.v, ...NEW.filter((k) => k in r)]; };
 
 test("who agreed before goes on as before, is told of what is new once, and reports it a day after the yes", async () => {
@@ -299,6 +301,30 @@ test("whose first day is not over waits for one more", async () => {
   expect(has(body())).toEqual([2, ...NEW]);
 });
 
+test("without the app nobody had said yes to the first one: it stops, and asks as if for the first time", async () => {
+  const told = () => early(T0 - 9 * DAY, false);
+  told();
+  expect(readState(env)).toBeUndefined();
+  const v = view(env, T0, admin);
+  expect([v.state, v.again]).toEqual(["ask", undefined]);
+  expect(await send(T0)).toBe(false);
+  expect([sent.length, existsSync(statePath(env))]).toEqual([0, false]);
+  haveApp(); // an app that comes later finds no yes
+  expect(view(env, T0, admin).again).toBeUndefined();
+  rmSync(env.SHIKIGAMI_APP_DIR!, { recursive: true });
+  told();
+  expect(seen().join()).toContain(explained(words.en, false));
+  for (const [typed, on] of [[undefined, undefined], ["", false], ["y", true]] as const) {
+    rmSync(join(env.HOME!, ".shikigami"), { recursive: true }); told();
+    const { said } = await asked(typed);
+    expect(said).toContain(words.en.title);
+    expect(said).not.toContain(words.en.again.title);
+    expect(readState(env)?.on).toBe(on);
+  }
+  expect([await send(T0 + DAY - 1), await send(T0 + DAY)]).toEqual([false, true]);
+  expect(has(body())).toEqual([2, ...NEW]);
+});
+
 test("no to what is new is no to all of it", async () => {
   early();
   expect(JSON.parse(run("off", "--json").out).state).toBe("off");
@@ -306,6 +332,7 @@ test("no to what is new is no to all of it", async () => {
 });
 
 test("an app that still shows the first explanation gets a yes to that one only", () => {
+  haveApp();
   const app = (what: string, explains?: string) => { const out: string[] = []; cmdStats([what, "--json"], { ...env, ...(explains ? { [EXPLAINS]: explains } : {}) }, { now: T0, execPath, admin, person: false, out: (s) => out.push(s) }); return JSON.parse(out[0]!); };
   expect(has(app("show").next)).toEqual([1]);
   expect(app("ok").state).toBe("waits");

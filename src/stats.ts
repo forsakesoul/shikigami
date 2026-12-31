@@ -34,8 +34,16 @@ export { SINCE };
 type State = { on: false; by?: "environment" } | { on: true; asked: number; seen: number; before?: number; day?: string; week?: string; month?: string; step?: Report["step"] };
 export const statePath = (env: Env = process.env): string => join(shikigamiHome(env), "stats.json");
 
+/** SHIKIGAMI_APP_DIR is where install.sh looks for it instead, for tests. */
+const hasApp = (env: Env): boolean => (env.SHIKIGAMI_APP_DIR ? existsSync(join(env.SHIKIGAMI_APP_DIR, "Shikigami.app")) : process.platform === "darwin" && appPath(env.HOME || homedir()) !== undefined);
+/** Until 0.91 a terminal that had shown the explanation counted as a yes, and that was the first one. Only the app had a button for it, so
+ * without the app nobody said yes: such a computer stops, and is asked as if for the first time. */
+const unsaid = (s: State | undefined, env: Env): boolean => s?.on === true && s.asked === 1 && !hasApp(env);
+/** Gone for good, so that an app that is installed later does not take it for a yes. */
+function forgetUnsaid(env: Env) { if (unsaid(stored(env), env)) rmSync(statePath(env), { force: true }); }
 /** undefined: the user was not asked yet. Whatever cannot be read or understood is off. */
-export function readState(env: Env = process.env): State | undefined {
+export const readState = (env: Env = process.env): State | undefined => { const s = stored(env); return unsaid(s, env) ? undefined : s; };
+function stored(env: Env): State | undefined {
   let text: string;
   try { text = readFileSync(statePath(env), "utf8"); } catch (error) { return (error as { code?: string }).code === "ENOENT" ? undefined : { on: false }; }
   try {
@@ -65,6 +73,7 @@ export function banned(env: Env = process.env, admin = adminBan(env)): Ban | und
 }
 /** The app and the services do not see the variables of a terminal. So the first command that sees one turns it off for them too. */
 export function heed(env: Env = process.env): void {
+  forgetUnsaid(env);
   if (!says(env.DO_NOT_TRACK) && !says(env.SHIKIGAMI_NO_STATS)) return;
   const s = readState(env);
   if (s?.on !== false) writeState(env, { on: false, by: "environment" });
@@ -138,7 +147,9 @@ export const letter = (r: Partial<Report>): string => JSON.stringify(r, null, 2)
 
 /** Cheap enough for every round of a service. */
 export function due(env: Env = process.env, now = Date.now(), execPath = process.execPath, admin = adminBan(env)): boolean {
-  if (!counts(env, execPath) || banned(env, admin)) return false;
+  if (!counts(env, execPath)) return false;
+  forgetUnsaid(env);
+  if (banned(env, admin)) return false;
   const s = readState(env);
   return s?.on === true && nextAt(s, now) <= now;
 }
@@ -318,7 +329,6 @@ const shown = (env: Env, where: Place): number => { try { return Number(readFile
 const setShown = (env: Env, where: Place, told: number) => { mkdirSync(shikigamiHome(env), { recursive: true, mode: 0o700 }); writeFileSync(shownPath(env, where), told + "\n", { mode: 0o600 }); };
 /** Is there something that this user has to answer? Never after a no. */
 const open = (s: State | undefined, told = ASKED): boolean => !s || (s.on && s.asked < told);
-const hasApp = (env: Env) => process.platform === "darwin" && appPath(env.HOME || homedir()) !== undefined;
 
 /** For every command. Says once, on stderr, that there is a choice, to a person who has no app that would ask. It is not an answer. */
 export function explain(args: readonly string[], env: Env = process.env, { person = inPerson(env), app = hasApp(env), execPath = process.execPath, admin = adminBan(env), say = (s: string) => { process.stderr.write(s + "\n"); } } = {}): void {
