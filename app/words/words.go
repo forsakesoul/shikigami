@@ -48,12 +48,14 @@ type Text struct {
 	Agenda    Agenda
 	Draft     Draft
 	Follow    Follow
+	Folks     Folks
 	Todos     Todos
 	Tools     Tools
 	Notify    Notify
 	Calm      Calm
 	Origin    Origin
 	Allowed   Allowed
+	Same      Same
 	InForce   InForce
 	NoMore    NoMore
 	Receive   Receive

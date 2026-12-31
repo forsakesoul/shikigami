@@ -54,13 +54,29 @@ type meeting struct {
 // renamed is the Mac that gets a name, this one with an empty id.
 type renamed struct{ id, name string }
 
-// afar: what is looked at is on another Mac, from a phone or from here. It
-// shows and does what a phone may.
+// afar: what is looked at is on another Mac, from a phone or from here. What
+// belongs to its screen, or signs in there, is left out.
 func (m *Model) afar() bool { return onPhone || m.host != nil }
 
 // narrow: what is looked at shows no more than a phone gets. Another Mac shows
 // everything, once the user allowed it over there.
 func (m *Model) narrow() bool { return onPhone || m.host != nil && !m.whole }
+
+// chatOpens: the chat can be shown on the Mac in front of the user. From another
+// one that takes an address, which not every app has.
+func (m *Model) chatOpens(app desk.App) bool {
+	return !m.afar() || !m.narrow() && slices.Contains([]desk.App{desk.Lark, desk.Slack, desk.WhatsApp}, app)
+}
+
+// here: what is looked at is on this Mac. If not it says where to press, for what
+// takes a file or the clipboard.
+func (m *Model) here() bool {
+	if m.host == nil {
+		return true
+	}
+	m.say(ui.Toast{Title: m.T.Macs.OnThat(ui.Untrack(m.name))})
+	return false
+}
 
 // root is the model of this Mac.
 func (m *Model) root() *Model {
@@ -429,7 +445,7 @@ func (m *Model) onlyThere() {
 	if m.host == nil {
 		return
 	}
-	if m.whole {
+	if m.whole { // see pair.MayDo
 		section(m.T.Macs.Elsewhere2, func() { ui.Text(m.T.Macs.Elsewhere2Sub).Style(small, s.Padding(12, 16)) })
 		return
 	}

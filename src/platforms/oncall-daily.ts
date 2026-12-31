@@ -16,7 +16,8 @@ import { finish, finished, items, lines, nameBeside, unfinish, waits, type Line 
 import { larkReader, type Reader } from "./lark/know.ts";
 import { gist, tell } from "./lark/notify.ts";
 import { all, openAsks, titles, type Ask } from "./lark/oncall-ask.ts";
-import { didBetween, type Names } from "./lark/oncall-mandate.ts";
+import { didBetween, type Did, type Names } from "./lark/oncall-mandate.ts";
+import { didSame } from "./lark/oncall-same.ts";
 import type { DailyPage, Split } from "./lark/oncall-app.ts";
 import type { Desk } from "./lark/oncall.ts";
 import { circleOf, HOME, keyOf, metIn, personOf, persons, workNames } from "./lark/people.ts";
@@ -82,7 +83,7 @@ export async function larkDay(desk: Desk, from: number, to: number, signal: Abor
 /** What the user answered themselves: not what a rule or somebody else did for them. */
 export function decisions(asks: readonly Ask[], from: number, to: number, nameOf: (owner: string) => string): Decision[] {
   return asks.flatMap((a) => {
-    if (a.decided === undefined || a.decided < from || a.decided >= to || a.by || a.via === "standing" || a.phone || (a.state !== "yes" && a.state !== "no" && a.state !== "words")) return [];
+    if (a.decided === undefined || a.decided < from || a.decided >= to || a.by || a.via === "standing" || a.via === "same" || a.phone || (a.state !== "yes" && a.state !== "no" && a.state !== "words")) return [];
     const text = clean(a.short ?? gist(a.text, 60), 80), words = a.state === "words" ? clean(a.words, 60) : "";
     return text === "" ? [] : [{ text, how: a.state, ...(words ? { words } : {}), at: a.decided, session: a.owner, name: nameOf(a.owner) }];
   });
@@ -362,8 +363,8 @@ export function dailyPage(desk: () => Desk, open: () => Ledger = () => new Ledge
       const near = (chat?: string) => { const m = chat ? whole?.matters.find((x) => x.chat === chat) : undefined; return m ? of(m) : { person: "", room: "" }; };
       const r = whole && kind !== undefined ? { ...whole, matters: whole.matters.filter(mine), decided: whole.decided.filter((x) => by(x.session)), open: whole.open.filter((x) => by(x.session) || (kind === "group" && x.chat !== undefined && its(x.chat))) } : whole;
       const live = day === today ? { decided: decisions(all(desk()), startOf(today), now(), () => "").filter((x) => by(x.session)).map((x) => ({ ...x, words: x.words ?? "", at: time(x.at) })) } : {};
-      const did = didBetween(desk(), startOf(day), startOf(after(day)) - 1).filter((d) => by(d.by)), worked = new Map(did.length > 0 ? l.work(day).map((w) => [w.id, w.name]) : []);
-      const steps = did.length === 0 ? [] : named((names) => { const who = new Map([...new Set(did.map((d) => d.by))].map((by) => [by, worked.get(by) || names(by) || ""])); return did.map((d) => ({ text: d.what, undo: d.undo, at: time(d.at), session: d.by, name: who.get(d.by)! })); });
+      const did = [...didBetween(desk(), startOf(day), startOf(after(day)) - 1), ...didSame(desk(), startOf(day), startOf(after(day)) - 1)].sort((a, b) => a.at - b.at).filter((d) => by(d.by)), worked = new Map(did.length > 0 ? l.work(day).map((w) => [w.id, w.name]) : []);
+      const steps = did.length === 0 ? [] : named((names) => { const who = new Map([...new Set(did.map((d) => d.by))].map((by) => [by, worked.get(by) || names(by) || ""])); return did.map((d: Did & { under?: string }) => ({ text: d.what, undo: d.undo, ...(d.under ? { under: d.under } : {}), at: time(d.at), session: d.by, name: who.get(d.by)! })); });
       const got = {
         steps, day, today, names: l.names(), first: l.mark("first") ?? today, days, year: reviewAt(day, today, Object.keys(days)),
         people: peopleOf(r, c, same).length, sent: kind === undefined ? c.sent : [...new Map((r?.matters ?? []).map((m) => [m.chat, m.sent])).values()].reduce((a, b) => a + b, 0), hours: kind === undefined ? c.hours : [],

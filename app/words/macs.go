@@ -31,7 +31,10 @@ type Macs struct {
 	None, NoneSub                       string
 	// Everything is what a paired Mac may be let do. AllSub is the text that the
 	// yes is about: with a wider one, pair.Everything gets a higher number.
-	AllAsk                          func(name string) string
+	AllAsk func(name string) string
+	// Prove stands in the panel of the system for Touch ID, after "Shikigami is
+	// trying to".
+	Prove                           func(name string) string
 	AllSub, AllLet, AllBack, AllOff string
 	AllOn                           func(ago string) string
 	More                            string
@@ -71,10 +74,11 @@ var macsZh = Macs{
 	Gone:         "那台已经断开了这台", GoneSub: "要再连，先在「设置 > 设备」里断开，再重新配对。",
 	Versions: "两台的版本对不上", VersionsSub: "把两台的式神都更新到最新版，就能看了。那台的值班不受影响。",
 	None: "那台还没有开始值班", NoneSub: "先到那台上把式神设置好，再回来看。",
+	Prove:  named("让「%s」在这台 Mac 上看全部、做全部"),
 	AllAsk: named("让「%s」看全部、做全部？"), AllSub: "在那台上能看到这台的全部内容，也能做你在这台上能做的一切，包括信任谁。随时可以在「设置 > 设备」里改回来。",
 	AllLet: "允许全部…", AllBack: "改回一部分", AllOff: "在这台上只能看总览、对话和日报", AllOn: named("在这台上能看全部、做全部，%s同意的"),
 	More: "去问一下", MoreSub: named("想在这里看全部、做全部，要在「%s」上点一下允许。"), MoreSent: named("到「%s」上点「允许」就行，30 分钟内有效"),
-	Elsewhere2: "要在那台上做的", Elsewhere2Sub: "信任谁、连接聊天软件、开关和删改，还要到那台上点。打开会话和聊天也是。", OnThat: named("这个要到「%s」上点"),
+	Elsewhere2: "要在那台上做的", Elsewhere2Sub: "连接软件和登录、允许别的设备、系统权限，还有打开会话、Gmail、抖音网页和文件，要到那台上做。聊天在你面前这台打开，微信、钉钉和 Telegram 的除外。", OnThat: named("这个要到「%s」上点"),
 }
 
 var macsEn = Macs{
@@ -107,10 +111,11 @@ var macsEn = Macs{
 	Gone:         "That Mac disconnected this one", GoneSub: "To connect again, disconnect it in Settings > Devices first, then pair the two anew.",
 	Versions: "The versions do not fit together", VersionsSub: "Update Shikigami on both Macs to look at it from here. On-call there goes on as before.",
 	None: "Nobody is on call there yet", NoneSub: "Set up Shikigami on that Mac first.",
+	Prove:  named("let “%s” see and do everything on this Mac"),
 	AllAsk: named("Let “%s” see and do everything?"), AllSub: "From that Mac you can then see everything on this one and do all that you can do here, including whom to trust. You can take this back at any time under Settings > Devices.",
 	AllLet: "Allow everything…", AllBack: "Allow less", AllOff: "Here it has only the Overview, Chats and Daily report", AllOn: named("Sees and does everything here, allowed %s"),
 	More: "Ask", MoreSub: named("To see and do everything from here, click Allow on “%s”."), MoreSent: named("Now click Allow on “%s”, within 30 minutes"),
-	Elsewhere2: "Done on that Mac", Elsewhere2Sub: "Whom to trust, connecting chat apps, most switches and changes, and opening sessions or chats still take a click over there.", OnThat: named("Click this on “%s” itself"),
+	Elsewhere2: "Done on that Mac", Elsewhere2Sub: "Connecting and signing in to apps, letting other devices in, system permissions, and opening sessions, Gmail, Douyin pages and files. Chats open on the Mac in front of you, except in WeChat, DingTalk and Telegram.", OnThat: named("Click this on “%s” itself"),
 }
 
 var macsJa = Macs{
@@ -143,10 +148,11 @@ var macsJa = Macs{
 	Gone:         "相手の Mac が接続を解除しました", GoneSub: "もう一度つなぐには、「設定 > デバイス」で接続を解除してから、ペアリングし直してください。",
 	Versions: "バージョンが合いません", VersionsSub: "両方の Mac の式神を更新すると表示できます。その Mac の当番はそのまま続きます。",
 	None: "その Mac ではまだ当番が始まっていません", NoneSub: "先にその Mac で式神を設定してください。",
+	Prove:  named("「%s」にこの Mac のすべてを許可"),
 	AllAsk: named("「%s」にすべて許可しますか？"), AllSub: "その Mac からこの Mac の内容をすべて見られ、信頼する人の設定を含め、ここでできることは何でもできるようになります。いつでも「設定 > デバイス」で元に戻せます。",
 	AllLet: "すべて許可…", AllBack: "一部に戻す", AllOff: "この Mac では概要、チャット、日報だけ見られます", AllOn: named("この Mac のすべてを見て操作できます。%sに許可"),
 	More: "許可を求める", MoreSub: named("ここからすべてを見て操作するには、「%s」で許可してください。"), MoreSent: named("30 分以内に「%s」で「許可」を押してください"),
-	Elsewhere2: "その Mac で行うこと", Elsewhere2Sub: "信頼する人、チャットアプリの接続、多くの設定や変更、セッションやチャットを開くことは、その Mac で行います。", OnThat: named("これは「%s」で操作してください"),
+	Elsewhere2: "その Mac で行うこと", Elsewhere2Sub: "アプリの接続とログイン、ほかのデバイスの許可、システムの権限、セッション、Gmail、Douyin のページ、ファイルを開くことは、その Mac で行います。チャットは目の前の Mac で開きます（WeChat、DingTalk、Telegram を除く）。", OnThat: named("これは「%s」で操作してください"),
 }
 
 var macsEs = Macs{
@@ -179,8 +185,9 @@ var macsEs = Macs{
 	Gone:         "Ese Mac desconectó este", GoneSub: "Para volver a conectar, desconéctalo primero en Ajustes > Dispositivos y vincula los dos de nuevo.",
 	Versions: "Las versiones no encajan", VersionsSub: "Actualiza Shikigami en los dos Mac para verlo desde aquí. La guardia de allí sigue como antes.",
 	None: "Allí todavía no hay guardia", NoneSub: "Configura primero Shikigami en ese Mac.",
+	Prove:  named("permitir que «%s» lo vea y haga todo en este Mac"),
 	AllAsk: named("¿Permitir que «%s» lo vea y haga todo?"), AllSub: "Desde ese Mac podrás ver todo lo de este y hacer todo lo que puedes hacer aquí, también decidir en quién confiar. Puedes retirarlo cuando quieras en Ajustes > Dispositivos.",
 	AllLet: "Permitir todo…", AllBack: "Permitir menos", AllOff: "Aquí solo tiene el resumen, los chats y el informe diario", AllOn: named("Aquí lo ve y hace todo, permitido %s"),
 	More: "Pedir permiso", MoreSub: named("Para verlo y hacerlo todo desde aquí, pulsa Permitir en «%s»."), MoreSent: named("Pulsa Permitir en «%s» antes de 30 minutos"),
-	Elsewhere2: "Se hace en ese Mac", Elsewhere2Sub: "En quién confiar, conectar apps de chat, la mayoría de ajustes y cambios, y abrir sesiones o chats todavía se hace allí.", OnThat: named("Esto se pulsa en «%s»"),
+	Elsewhere2: "Se hace en ese Mac", Elsewhere2Sub: "Conectar apps e iniciar sesión, dejar entrar otros dispositivos, los permisos del sistema, y abrir sesiones, Gmail, páginas de Douyin y archivos. Los chats se abren en el Mac que tienes delante, salvo los de WeChat, DingTalk y Telegram.", OnThat: named("Esto se pulsa en «%s»"),
 }

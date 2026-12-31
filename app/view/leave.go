@@ -139,7 +139,7 @@ func (m *Model) myLeave(x *desk.Away) {
 				ui.Text(mark).Style(small)
 			}
 		})
-		if x.From != "" && !m.afar() {
+		if x.From != "" && !m.narrow() {
 			button(t.Edit, nil, plain, m.planLeave).Disabled(m.locked)
 		}
 		end, name := m.T.Away.End, ""
@@ -148,7 +148,7 @@ func (m *Model) myLeave(x *desk.Away) {
 		}
 		button(end, nil, plain, func() { m.Do(desk.Action{Do: desk.EndAway, Name: name}) }).Disabled(m.locked)
 	})
-	if x.Opens != "" && !m.afar() {
+	if x.Opens != "" && !m.narrow() {
 		line()
 		m.marking(x)
 	}
