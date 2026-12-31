@@ -10,10 +10,10 @@ import (
 )
 
 var greetSaid = map[string][4]string{
-	"zh-Hans": {"新年快乐！新的一年一起多爬几座山", "新年快乐，万事如意", "祝您和您的家人新年快乐，身体健康，工作顺利，万事如意，阖家幸福，财源广进", "元旦快乐呀"},
-	"en":      {"Happy New Year! More hikes together this year", "Happy New Year, all the best", "Wishing you and your family a happy New Year, good health, joy, success and prosperity in all you do", "Happy New Year!"},
-	"ja":      {"あけましておめでとう！今年も山に行こう", "新年おめでとうございます", "あけましておめでとうございます。ご家族の皆様のご健康とご多幸を心よりお祈り申し上げます", "あけおめ、新年おめでとう"},
-	"es":      {"¡Feliz año nuevo! Este año, más montaña", "Feliz año, mucha salud", "Feliz año nuevo a ti y a tu familia, con mucha salud, alegría, prosperidad y éxito en todo", "¡Feliz año!"},
+	"zh-Hans": {"新年快乐！祝你新的一年平平安安，开开心心", "新年快乐，万事如意", "祝您和您的家人新年快乐，身体健康，工作顺利，万事如意，阖家幸福，财源广进", "元旦快乐呀"},
+	"en":      {"Happy New Year! Health and joy to you", "Happy New Year, all the best", "Wishing you and your family a happy New Year, good health, joy, success and prosperity in all you do", "Happy New Year!"},
+	"ja":      {"あけましておめでとう！今年もよろしくね", "新年おめでとうございます", "あけましておめでとうございます。ご家族の皆様のご健康とご多幸を心よりお祈り申し上げます", "あけおめ、新年おめでとう"},
+	"es":      {"¡Feliz año nuevo! Mucha salud y alegría", "Feliz año, mucha salud", "Feliz año nuevo a ti y a tu familia, con mucha salud, alegría, prosperidad y éxito en todo", "¡Feliz año!"},
 }
 var greetDraft = map[string][4]string{
 	"zh-Hans": {"新年快乐！开春先爬一座，你挑", "新年快乐，今年也请多关照", "谢谢，也祝您全家新年好", "元旦快乐，好久没见了，过几天聚"},

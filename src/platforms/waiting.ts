@@ -2,7 +2,8 @@
 // app that on-call does not read by itself is asked now and then, and only while the user has Shikigami's app in front of them.
 import { unmark } from "../mark.ts";
 import { messageTime } from "../wake.ts";
-import { greets, massy, plainOf } from "./greetings.ts";
+import { calledBy, greets, massy, plainOf, wishes } from "./greetings.ts";
+import { ownNames } from "./lark/routing.ts";
 import { mannerOf } from "./lark/manner.ts";
 import { commentOf, commentsIn, lookForComments, markComment, tidyComments } from "./moments.ts";
 import type { LarkMessage } from "./lark/chat.ts";
@@ -37,6 +38,12 @@ export function onlyThanks(type: string, text: string): boolean {
 const clauses = (text: string): string[] => text.replace(/^\s*(?:@\S+\s+)+/, "").replace(/\[[^\[\]\s]{1,12}\]/g, "").split(/[，,。.！!~～、;；\n]+/).map((x) => x.replace(/[^\p{L}\p{N}' ]/gu, "").trim()).filter(Boolean);
 const settles = (type: string, text: string): boolean => type === "text" && onlyThanks(type, text) && clauses(text).some((x) => SETTLED.test(x));
 
+/** What the two in a direct chat are called, as far as it is known. */
+function namesIn(desk: Desk, x: Heard): string[] {
+  const main = (desk as { main?: Desk }).main ?? desk, of = <T>(get: () => T): T | undefined => { try { return get(); } catch { return undefined; } };
+  return [x.name, x.who, of(() => calledBy(main)(desk.app, x.peer)) ?? "", ...(of(() => ownNames(main.wake())) ?? [])];
+}
+
 /** Notes what was said. It may come again, and in any order. */
 export function hear(desk: Desk, rows: readonly Heard[]): void {
   const now = Date.now(), byChat = new Map<string, Heard[]>();
@@ -57,7 +64,7 @@ export function hear(desk: Desk, rows: readonly Heard[]): void {
       // "Thanks" after a question does not answer the question. "It works now" does.
       if (w && open && thanks && !w.thanks && !settles(x.type, x.text)) { w = { ...w, at: x.at, seen: undefined }; continue; }
       const { mine: _, unsure: _u, wished: _w, ...said } = x;
-      w = { ...said, greets: greets(x.type, x.text) && (!open || w!.thanks || w!.greets === true), ...(w?.wished ? { wished: w.wished } : {}), text: unmark(x.text).trim().slice(0, 300), name: x.name || w?.name || "", from: open && !w!.thanks && !thanks ? w!.from : x.at, mine: w?.mine ?? 0, drop: w?.drop ?? 0, thanks };
+      w = { ...said, greets: x.scope === "person" && wishes(x.type, x.text) && greets(x.type, unmark(x.text), namesIn(desk, x)) && (!open || w!.thanks || w!.greets === true), ...(w?.wished ? { wished: w.wished } : {}), text: unmark(x.text).trim().slice(0, 300), name: x.name || w?.name || "", from: open && !w!.thanks && !thanks ? w!.from : x.at, mine: w?.mine ?? 0, drop: w?.drop ?? 0, thanks };
     }
     if (w && JSON.stringify(w) !== JSON.stringify(old)) desk.set(KEY + chat, w);
   }
@@ -82,7 +89,7 @@ export function heardIn(t: Pick<Target, "chat" | "scope" | "name">, messages: re
   return messages.flatMap((m, i): Heard[] => {
     const at = times[i]!, mine = m.sender?.id === owner;
     if (at === null || m.deleted || m.msg_type === "system" || !m.sender?.id || (!mine && (m.sender.sender_type ?? "user") !== "user") || (t.scope === "group" && !mine && m.message_id !== shown && !meant(m, owner, own))) return [];
-    return [{ chat: t.chat, scope: t.scope, name: t.name, mine, who: t.scope === "group" && !mine ? m.sender.name ?? "" : "", ...(t.scope === "person" && !mine ? { peer: m.sender.id } : {}), text: mine ? "" : m.content ?? "", ...(mine && greets(m.msg_type ?? "text", unmark(m.content ?? "")) ? { wished: true as const } : {}), type: mine ? "text" : m.msg_type ?? "text", at }];
+    return [{ chat: t.chat, scope: t.scope, name: t.name, mine, who: t.scope === "group" && !mine ? m.sender.name ?? "" : "", ...(t.scope === "person" && !mine ? { peer: m.sender.id } : {}), text: mine ? "" : m.content ?? "", ...(mine && wishes(m.msg_type ?? "text", unmark(m.content ?? "")) ? { wished: true as const } : {}), type: mine ? "text" : m.msg_type ?? "text", at }];
   });
 }
 

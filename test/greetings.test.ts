@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { answers, askAnswer, LINE_GAP_MS, LINE_HOUR, lineEnds, lineView, sendInTurn, sendLine, stopLine, answerView, UNDO_MS } from "../src/platforms/answer.ts";
-import { alike, calledBy, greetingRules, greets, massy } from "../src/platforms/greetings.ts";
+import { alike, calledBy, greetingRules, greets, massy, wishes } from "../src/platforms/greetings.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { setTrait } from "../src/platforms/lark/card.ts";
@@ -9,13 +9,19 @@ import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
 test("only good wishes are a greeting, in four languages", () => {
-  for (const x of ["新年快乐！", "元旦快乐，身体健康，万事如意[烟花]", "小满，新年好呀~", "祝您和家人春节愉快、阖家幸福", "恭喜发财，蛇年大吉", "Happy New Year! Wishing you and your family all the best", "あけましておめでとうございます。今年もよろしくお願いします", "¡Feliz año nuevo! Mucha salud"]) expect([x, greets("text", x)]).toEqual([x, true]);
-  for (const x of ["新年快乐，合同发我一下", "新年好，明天上班吗？", "春节快乐 顺便把发票寄过来", "过年期间谁值班", "好的", "Happy New Year, please send me the file", "新年快乐，3点开会", "新年快乐，老房子那边漏水漏得厉害了"]) expect([x, greets("text", x)]).toEqual([x, false]);
+  for (const x of ["新年快乐！", "元旦快乐，身体健康，万事如意[烟花]", "小满，新年好呀~", "祝您和家人春节愉快、阖家幸福", "恭喜发财，蛇年大吉", "新年快乐哥", "王总新年快乐", "老王，元旦快乐哈哈哈", "新年快樂，萬事如意", "新的一年祝你身体健康，工作顺利！", "2027 新年快乐🎉", "给您拜年了", "新年快乐，谢谢", "Happy New Year! Wishing you and your family all the best", "Hi Remy, happy new year!", "あけましておめでとうございます。今年もよろしくお願いします", "¡Feliz año nuevo! Mucha salud"]) expect([x, greets("text", x, ["林小满", "Remy"])]).toEqual([x, true]);
   expect(greets("image", "新年快乐")).toBe(false);
+});
+test("one word that is no wish keeps it out", () => {
+  for (const x of ["新年快乐 在吗", "新年快乐，有空聊聊", "新年快乐，借我点钱", "新年快乐，我离职了", "新年快乐哥，那个事咋样了", "元旦快乐 出来喝酒", "新年快乐，欠你的饭补上", "Happy New Year! are you free", "新年快乐，合同发我一下", "新年好，明天上班吗？", "春节快乐 顺便把发票寄过来", "过年期间谁值班", "好的", "Happy New Year, please send me the file", "新年快乐，3点开会", "新年快乐，老房子那边漏水漏得厉害了", "新年快乐，在", "新年快乐，你", "新年快乐，你呢", "新年快乐，小区停电", "新年快乐，找老师", "新年快乐，生病了", "新年快乐，分手了", "[红包]新年快乐", "Happy new year, all good with you", "Happy new year, call me", "Happy new year, I miss you", "あけましておめでとう、明日どう", "Feliz año, llámame"]) expect([x, greets("text", x, ["林小满", "Remy"])]).toEqual([x, false]);
+  // Sent by the user, it is a greeting all the same.
+  expect(wishes("text", "新年快乐，改天一起吃饭")).toBe(true);
 });
 test("what reads as sent to many, and two drafts that are nearly one", () => {
   expect(massy("新年快乐")).toBe(false);
   expect(massy("值此新春佳节来临之际，谨祝您和您的家人新年快乐，身体健康，工作顺利，万事如意，阖家幸福！")).toBe(true);
+  for (const x of ["辞旧迎新，岁序更替，华章日新，祝您新年快乐", "新年快乐，身体健康，工作顺利，万事如意，心想事成"]) expect([x, massy(x), greets("text", x)]).toEqual([x, true, true]);
+  expect(massy("新年快乐，身体健康，万事如意")).toBe(false);
   expect(alike("新年快乐，今年一起再爬一次山", "新年快乐！今年一起再爬一次山吧")).toBe(true);
   expect(alike("新年快乐，今年一起再爬一次山", "谢谢王老师，也祝您新的一年身体好")).toBe(false);
 });
