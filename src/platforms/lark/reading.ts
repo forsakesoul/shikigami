@@ -2,7 +2,7 @@
 import type { ChatApp } from "../../i18n.ts";
 import type { RunTrouble } from "../../run-trouble.ts";
 import { ME, traitsIn, type Trait } from "./card.ts";
-import { ASKS_A_DAY, friends, friendTrouble } from "./friends.ts";
+import { allowed, ASKS_A_DAY, friends, friendTrouble } from "./friends.ts";
 import { facts, knowStatus, learning, minutes, paused } from "./know.ts";
 import { leftIn } from "./left.ts";
 import type { Desk } from "./oncall.ts";
@@ -16,7 +16,7 @@ export interface Row {
   /** So many people the user named one by one are read, also while it is off. */ named?: number;
   state: "read" | "wait" | "done" | "off";
   /** What it waits for, or why it stands still. never: it was not switched on yet. hidden: the user does not want to see the people of that app. */
-  why?: "hidden" | "never" | "closed" | "paused" | "busy" | "records" | "unread" | "account" | "today" | RunTrouble;
+  why?: "hidden" | "never" | "closed" | "paused" | "busy" | "records" | "unread" | "account" | "today" | "spare" | RunTrouble;
   /** When it goes on. */ next?: number;
   /** How far it is, in chats or in people. */ done?: number; total?: number; of?: "chats" | "people";
   /** About how many people something is known, and when that was last looked at. */ known?: number; last?: number;
@@ -25,7 +25,8 @@ export interface Row {
   /** Whose chat the AI reads now, or which group. */ now?: string;
   /** The day of the oldest message this computer has. */ since?: string;
   /** So many more people could be read about, once the user agrees to it. */ more?: number;
-  /** Today's questions are used up: so many can be added. */ asks?: number;
+  /** So many questions can be added today: those of a day are used up, or the first pass would be over at once. */ asks?: number; /** So many could not be read, though tried again and again. */ lost?: number;
+  /** So many questions the first pass takes, if the user wants all of it at once. spare: so many percent of the AI allowance are left, and until when that counts, where the AI says so. */ first?: number; spare?: number; until?: number;
 }
 
 /** People of that app about whom something was read or said. */
@@ -48,7 +49,7 @@ function lark(main: Desk, now: number): Row {
 }
 
 function side(main: Desk, app: SideApp, now: number): Row {
-  const p = progress(main, now, app), named = friends(main).filter((f) => !f.auto && appOf(f.key) === app).length, base = { app, on: p?.on === true, ...(named > 0 ? { named } : {}), ...(p?.since ? { since: p.since } : {}), ...(p?.on && p.more ? { more: p.more } : {}) };
+  const p = progress(main, now, app), named = friends(main).filter((f) => !f.auto && appOf(f.key) === app).length, base = { app, on: p?.on === true, ...(named > 0 ? { named } : {}), ...(p?.since ? { since: p.since } : {}), ...(p?.on && p.more ? { more: p.more } : {}), ...(p?.lost ? { lost: p.lost } : {}), ...(p?.first ? { first: p.first, ...(p.more ? {} : { asks: p.first }), ...((a) => (a ? { spare: Math.round((1 - a.used) * 100), until: a.until } : {}))(allowed(now)) } : {}) };
   if (!p) return { ...base, state: "off", why: "never" };
   const read = p.learned + p.none, far = p.counted ? (p.counted[1] > 0 ? { done: p.counted[0], total: p.counted[1], of: "chats" as const, shown: p.shown } : {}) : read < p.people ? { done: read, total: p.people, of: "people" as const } : {};
   if (!p.on) return { ...base, state: "off", why: "closed", ...far };
@@ -56,7 +57,7 @@ function side(main: Desk, app: SideApp, now: number): Row {
   const trouble = friendTrouble(main);
   // Counting takes no AI.
   if (trouble && (!p.counted || p.why === "records")) return { ...base, state: "off", why: trouble, ...far };
-  if (p.why) return { ...base, state: "wait", why: p.why, ...(p.next ? { next: p.next } : {}), ...(p.why === "today" ? { asks: ASKS_A_DAY } : {}), ...far };
+  if (p.why) return { ...base, state: "wait", why: p.why, ...(p.next ? { next: p.next } : {}), ...(p.why === "today" && !p.first && !p.cap ? { asks: ASKS_A_DAY } : {}), ...far };
   if (p.counted || read < p.people) return { ...base, state: "read", ...far, ...(p.minutes ? { minutes: p.minutes } : {}), ...(p.now ? { now: p.now } : {}) };
   return { ...base, state: "done", known: p.learned, ...(p.last ? { last: p.last } : {}) };
 }

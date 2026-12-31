@@ -367,7 +367,8 @@ func (w *webbing) lister(x desk.Side, now func() desk.Side) (of func([]string, b
 	of = func(list []string, known bool) func() []string {
 		return func() (out []string) {
 			for _, what := range list {
-				if (now().Of(what).Text != "") == known {
+				// Why there is no relation yet is said as well.
+				if p := now().Of(what); (p.Text != "" || what == "relation" && p.By != "") == known {
 					out = append(out, what)
 				}
 			}

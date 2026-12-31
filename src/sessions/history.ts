@@ -385,7 +385,7 @@ export class History {
   find(ref: string): Past[] {
     const address = ref.trim().toLowerCase();
     if (/^codex-[0-9a-f]{8}$/.test(address)) {
-      const ids = this.db.query("select id from sessions where agent='codex' and entry in ('cli','archived')").all() as { id: string }[];
+      const ids = this.db.query("select id from sessions where agent='codex' and entry <> 'subagent'").all() as { id: string }[];
       return ids.filter(r => codexAddress(r.id) === address).flatMap(r => this.find(r.id));
     }
     const id = address.replace(/^(claude|codex)-(?=[0-9a-f]{8})/, "");

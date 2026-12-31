@@ -139,6 +139,12 @@ test("a time that did not work stops everybody there for an hour; a wrong passwo
   later(HOLD_MS + MIN);
   expect(await go()).toContain("The user is asked");
 });
+test("a form in a frame: chrome-use is held to the frame that the user saw", async () => {
+  at({ ...HUB, frame: "login.example.net" });
+  await go(); give(open()[0]!, "always");
+  expect(await go()).toContain("Signed in");
+  expect(calls.at(-1)!.slice(-4)).toEqual(["--origin", "https://app.example.com", "--frame", "https://login.example.net"]);
+});
 test("a wrong password ends a yes for the whole project at that site alone, and other messages end nothing", async () => {
   await go(); give(open()[0]!, "project");
   const says = (m: string) => { result = { success: false, error: 'auth login --bwu: the sign-in was not confirmed. The page says: "' + m + '". Read the page (`snapshot -i`) before running auth login again.' }; };

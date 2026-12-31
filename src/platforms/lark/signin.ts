@@ -41,7 +41,7 @@ export const siteWords: Record<Locale, { text: (s: Site, project: string, why: s
 };
 
 /** What chrome-use says about the page: the origin, that of the frame of the form, and which login it would use. Nothing secret is in it. */
-export type Page = { state: "form"; site: Site; origin: string } | { state: "in" } | { state: "several"; items: { id: string; name: string }[] } | { state: "failed"; why: string };
+export type Page = { state: "form"; site: Site; origin: string; frame?: string } | { state: "in" } | { state: "several"; items: { id: string; name: string }[] } | { state: "failed"; why: string };
 const text = (v: unknown, most: number): string => (typeof v === "string" ? v.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim().slice(0, most) : "");
 /** An origin as people know it: https goes without saying. */
 const place = (origin: unknown): string => { const o = text(origin, 300).toLowerCase(); return o.startsWith("https://") ? o.slice(8) : o; };
@@ -54,12 +54,12 @@ export async function look(run: CliRun, session: string, manager: Manager, item?
   if (Array.isArray(d.candidates)) return { state: "several", items: d.candidates.filter(isObject).map((c: Json) => ({ id: text(c.id, 100), name: text(c.name, 80) })).filter((c) => c.id !== "").slice(0, 20) };
   if (d.confirmation_required === true) return { state: "failed", why: "chrome-use asks the user first whether it may work on this site, in its side panel" };
   const site = { host: place(d.origin), ...(d.frame ? { frame: place(d.frame) } : {}), manager, item: text(d.item, 100), name: text(d.name, 80) };
-  return isSite(site) && typeof d.origin === "string" ? { state: "form", site, origin: d.origin } : { state: "failed", why: "chrome-use did not say which site this is" };
+  return isSite(site) && typeof d.origin === "string" ? { state: "form", site, origin: d.origin, ...(typeof d.frame === "string" && d.frame ? { frame: d.frame } : {}) } : { state: "failed", why: "chrome-use did not say which site this is" };
 }
 const WRONG = /passw|passcode|credential|incorrect|wrong|invalid|密码|密碼|パスワード|contraseña|clave/i;
 /** Has chrome-use sign in, only at that origin and with that login. */
-export async function enter(run: CliRun, session: string, site: Site, origin: string): Promise<{ result: Result; why?: string }> {
-  const r = await run(["--session", session, "--json", "auth", "login", FLAG[site.manager], "--item", site.item, "--origin", origin]), got = answer(r), d = got.data;
+export async function enter(run: CliRun, session: string, site: Site, origin: string, frame?: string): Promise<{ result: Result; why?: string }> {
+  const r = await run(["--session", session, "--json", "auth", "login", FLAG[site.manager], "--item", site.item, "--origin", origin, ...(frame ? ["--frame", frame] : [])]), got = answer(r), d = got.data;
   if (got.success === true && isObject(d)) {
     if (d.signedIn === true || d.alreadySignedIn === true) return { result: "in" };
     if (d.needs) return { result: "person", why: text(d.needs, 120) };
@@ -84,7 +84,7 @@ export async function signin(desk: Desk, args: string[], session: () => string, 
   if (page.state === "failed") throw Error("Not signed in: " + page.why);
   if (page.state === "in") return print("There is no sign-in form: this page is signed in already.");
   if (page.state === "several") throw Error("Not signed in: there are several logins for this site. Ask the user which one, then add --item <id>:\n" + page.items.map((x) => x.id + "  " + x.name).join("\n"));
-  const { site, origin } = page;
+  const { site, origin, frame } = page;
   const held = () => Error("Not signed in: the last time at " + site.host + " did not work, so nobody signs in there by itself until " + new Date(heldUntil(desk, site.host, now()) ?? now()).toLocaleTimeString("sv-SE").slice(0, 5) + ". Tell the user what the page shows. Do not try in another way");
   const may = await mayEnter(desk, me, project, site, around.wait, now);
   if (!may.ok) {
@@ -96,7 +96,7 @@ export async function signin(desk: Desk, args: string[], session: () => string, 
     return print("The user is asked (" + a.id + "), in the app on their Mac. Go on with other work: their answer wakes you, and then you run the same command again. It waits until they are back. Do not sign in in another way, and do not ask them for the password.");
   }
   let out: { result: Result; why?: string } = { result: "unsure" };
-  try { out = await enter(run, rest[0]!, site, origin); } finally { may.done(out.result); }
+  try { out = await enter(run, rest[0]!, site, origin, frame); } finally { may.done(out.result); }
   if (out.result === "in") return print("Signed in at " + site.host + ". The user sees this in their record. It covers what you said you need it for: what costs money, deletes, or changes a password or access is still asked about on its own.");
   if (out.result === "person") throw Error("Not signed in yet: " + site.host + " took the password and waits for the user" + (out.why ? " (" + out.why + ")" : "") + ". Tell them which site and why, with oncall ask, and leave the page open");
   throw Error("Not signed in: " + (out.why || "the site was not seen to take it") + (out.result === "wrong" ? ". The user has to agree to this login anew" : "") + ". Nobody signs in there by itself for an hour. Tell the user");

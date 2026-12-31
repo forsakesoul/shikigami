@@ -971,7 +971,9 @@ func (d *Service) apply(a desk.Action) error {
 			r.On, r.State, r.Why, r.Done, r.Total, r.Of, r.Minutes = true, "read", "", 0, 221, "chats", 5
 		})
 	case desk.LearnMore:
-		s.Net = reads(s.Net, a.App, func(r *desk.Reading) { r.State, r.Why, r.Asks, r.Next = "read", "", 0, time.Time{} })
+		s.Net = reads(s.Net, a.App, func(r *desk.Reading) {
+			r.State, r.Why, r.Asks, r.More, r.First, r.Next = "read", "", 0, 0, 0, time.Time{}
+		})
 	case desk.StopAll:
 		s.Net = reads(s.Net, a.App, closed)
 	case desk.ForgetAll:

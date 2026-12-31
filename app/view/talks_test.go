@@ -143,6 +143,51 @@ func TestSpots(t *testing.T) {
 	}
 }
 
+// Choosing an idle session keeps it in the folded group instead of shifting the list.
+func TestIdleStaysFolded(t *testing.T) {
+	b := open(t, demo.Normal, pageChats)
+	w := b.m.T.Talks
+	const idleName = "导出接口分页"
+	if b.tt.HasText(idleName) {
+		t.Fatal("idle session shown before unfolding")
+	}
+	b.click(w.Folded)
+	find := func(s string) ui.Rect {
+		t.Helper()
+		r, ok := b.tt.Find(s)
+		if !ok {
+			t.Fatalf("no %q in %q", s, b.tt.Texts())
+		}
+		return r
+	}
+	foldedBefore, rowBefore, onCallBefore := find(w.Folded), find(idleName), find(w.OnCall)
+	b.click(idleName)
+	if b.m.spotted() != "s3" {
+		t.Fatalf("spotted %q", b.m.spotted())
+	}
+	b.has(w.Empty)
+	if got := find(w.Folded); got != foldedBefore {
+		t.Errorf("folded row moved: %v -> %v", foldedBefore, got)
+	}
+	if got := find(idleName); got != rowBefore {
+		t.Errorf("idle session moved: %v -> %v", rowBefore, got)
+	}
+	if got := find(w.OnCall); got != onCallBefore {
+		t.Errorf("on-call row moved: %v -> %v", onCallBefore, got)
+	}
+	// Folding hides the row again without losing the selection.
+	b.click(w.Folded)
+	if b.m.spotted() != "s3" {
+		t.Fatalf("spotted %q after folding", b.m.spotted())
+	}
+	if got := find(idleName); got.X == rowBefore.X {
+		t.Errorf("idle session still shown in left column after folding: %v", got)
+	}
+	if got := find(w.OnCall); got.Y >= onCallBefore.Y {
+		t.Errorf("folded group did not collapse: on-call %v -> %v", onCallBefore, got)
+	}
+}
+
 // An older service knows no sessions to give a chat to.
 func TestOldServiceGivesNothing(t *testing.T) {
 	b := open(t, demo.Normal, pageChats)
