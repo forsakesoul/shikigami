@@ -90,8 +90,8 @@ func TestFirstPassShots(t *testing.T) {
 			n := *s.Net
 			n.Readings = []desk.Reading{
 				{App: desk.WeChat, On: true, State: "read", Of: "people", Done: 12, Total: 89, Minutes: 77, Lost: 2, Now: "林秋", Since: "2026-03-27"},
-				{App: desk.Slack, On: true, State: "wait", Why: "spare", Next: now.Add(52 * time.Hour), Of: "people", Done: 12, Total: 40, Since: "2026-10-02"},
-				{App: desk.Telegram, On: true, State: "read", Of: "people", Done: 5, Total: 28, Asks: 23, Since: "2026-10-02"}}
+				{App: desk.Slack, On: true, State: "wait", Why: "spare", Next: now.Add(52 * time.Hour), Of: "people", Done: 12, Total: 40, Asks: 28, First: 31, Spare: 9, Until: now.Add(52 * time.Hour), Since: "2026-10-02"},
+				{App: desk.Telegram, On: true, State: "read", Of: "people", Done: 5, Total: 28, More: 23, First: 25, Since: "2026-10-02"}}
 			s.Net = &n
 		})
 		b.settle()
