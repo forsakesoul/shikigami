@@ -126,7 +126,7 @@ up to 0.15.0 take the first one they find.
 
 ## The phone
 
-`phone` is an iPhone app with the switches, the chats and the requests of on-call. It draws the pages of
+`phone` is an app for iPhone and Android with the switches, the chats and the requests of on-call. It draws the pages of
 `view` in a narrow form and reaches the Mac through [Tailcat](https://github.com/tailscale/tailcat).
 [How pairing works](../docs/oncall.md#on-your-phone).
 
@@ -143,6 +143,20 @@ a small page, `pair/index.html` on the branch `gh-pages`, which opens the app. F
 `testflight.sh --upload` builds the app, has Apple sign it and sends it to TestFlight. After the Mac app is released,
 `phone/autorelease.sh` does that by itself with the same version, if `ASC_KEY_ID` and `ASC_ISSUER_ID` were given to
 `autorelease.sh --install` and something changed that the phone shows.
+
+Android is built from the same code. It needs the Android SDK with its NDK, and a JDK from 17 on:
+
+```sh
+cd app/phone
+go tool mygo build -platform android/arm64 -version 0.35.0   # build/android/shikigami-0.35.0.apk
+adb install -r build/android/shikigami-0.35.0.apk
+```
+
+Without `android.keystore` the apk is signed with the debug key of that computer. Android updates an app only with one
+of the same key and a higher version, so what people download needs one key for good. `android/arm64` is enough for the
+phones of the last years; without `/arm64` the apk also has the 32-bit and Intel ones and is about three times as large.
+The app does not update itself.
+
 `PAIR_REAL=1 go test ./pair` tries the tunnel over the real relays.
 
 | | |
@@ -152,11 +166,11 @@ a small page, `pair/index.html` on the branch `gh-pages`, which opens the app. F
 | `desk/demo` | the made-up service |
 | `pair` | pairing with a phone, the tunnel, and what a phone may ask for |
 | `keep` | small secrets in the keychain |
-| `phone` | the iPhone app; `phone/island` is its Dynamic Island, a widget extension in Swift that `island/build.sh` builds first |
+| `phone` | the app for iPhone and Android; `phone/island` is its Dynamic Island, a widget extension in Swift that `island/build.sh` builds first, and Android's notification in Kotlin |
 | `view` | the pages, the menu bar's panel and their state |
 | `words` | every text; a language is one value of `Text`. A test finds what one does not say, or says in Chinese |
 | `icons` | [Lucide](https://lucide.dev) 0.460.0 (ISC), and the app's fox |
-| `internal/appicon` | makes `resources/icon.png` and `icons/fox.png` from `docs/assets/shikigami.png` |
+| `internal/appicon` | makes `resources/icon.png`, `resources/android.png` and `icons/fox.png` from `docs/assets/shikigami.png` |
 
 The rules of what must be confirmed belong to the service. `Do` answers with a question instead of acting,
 and `Confirm` takes only that question's ID.
