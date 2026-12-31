@@ -22,6 +22,8 @@ export interface Thing {
   /** The last message that came for it, and how it stood before: passed on, it stands like that again. */
   got?: { id: string; waits?: "them" | "us"; asked?: string; fresh?: true };
   moved?: { from: string; at: number };
+  /** The person it was sent to, where the command named no chat. */
+  peer?: string;
 }
 /** Quiet for this long, a matter is put away. */
 const QUIET_MS = 24 * 3_600_000, /** By then a session has noted what it sent: some apps confirm a message only after a while. */ UNSURE_MS = 60_000, TITLE = 40, ASKED = 200, KEEP = 500;
@@ -52,17 +54,18 @@ function pick(state: WakeState, chat: string, owner: string, answers: string | u
   return own.find((t) => t.id === named || (answers !== undefined && t.got?.id === answers)) ?? own.filter((t) => t.waits === "us").sort((a, b) => b.at - a.at)[0] ?? own.sort((a, b) => b.at - a.at)[0];
 }
 function begin(state: WakeState, chat: string, owner: string, title: string, now: number): Thing {
-  const t: Thing = { id: randomUUID().slice(0, 8), chat, owner, title: short(title, TITLE), since: now, at: now };
+  const t: Thing = { id: "t" + randomUUID().slice(0, 7), /* never all digits: such keys would come first */ chat, owner, title: short(title, TITLE), since: now, at: now };
   state.things = { ...state.things, [t.id]: t };
   return t;
 }
 
 /** What a session sends. `work`: what it is at, for the title. */
-export interface Said { text: string; work?: string; answers?: string }
+export interface Said { text: string; work?: string; answers?: string; peer?: string }
 /** A session sent `id`, which is in `senders` already. */
 export function thingSent(state: WakeState, id: string, chat: string, owner: string, said: Said, now: number): void {
   const t = pick(state, chat, owner, said.answers, now) ?? begin(state, chat, owner, said.work || said.text, now), aim = aimOf(said.text);
   t.at = now;
+  if (said.peer !== undefined) t.peer = said.peer;
   delete t.got;
   if (aim === "asks") { t.waits = "them"; t.asked = question(said.text); }
   else if (aim === "owes") { t.waits = "us"; delete t.asked; }
@@ -104,12 +107,14 @@ export function typedThere(state: WakeState, id: string, chat: string, earlier: 
 /** Everything a session has in one chat, or in all, is another one's now. */
 export function moveThings(state: WakeState, from: string, to: string, chat: string | undefined, now: number): void {
   for (const t of Object.values(state.things ?? {})) if (same(t.owner, from) && !same(from, to) && (chat === undefined || t.chat === chat)) { t.owner = to; t.moved = { from, at: now }; }
+  for (const q of state.queue ?? []) if (same(q.owner, from) && (chat === undefined || q.chat === chat)) q.owner = to;
 }
 /** One matter goes to another session, with what was sent for it. Whose it was; undefined: there is no such matter, or it is that session's. */
 export function moveThing(state: WakeState, id: string, to: string, now = Date.now()): string | undefined {
   const t = state.things?.[id], from = t?.owner;
   if (t === undefined || from === undefined || same(from, to)) return undefined;
   t.owner = to; t.moved = { from, at: now };
+  for (const q of state.queue ?? []) if (q.thing === id) q.owner = to;
   for (const [sent, s] of Object.entries(state.senders ?? {})) if (s.thing === id) {
     s.owner = to; delete s.looked;
     // The chat itself stays with its host.
@@ -149,10 +154,11 @@ export function othersLine(app: string, rows: readonly Thing[], id: string, zh: 
 }
 
 export type Host = { session: string } | { oncall: true } | null;
-export interface ChatView { chat: string; app: string; name: string; group: boolean; host: Host; things: { id: string; title: string; session: string; waits: "them" | "us" | null; asked?: string; since: number; moved?: { from: string; at: number } }[] }
+export interface ChatView { chat: string; app: string; name: string; group: boolean; host: Host; things: { id: string; title: string; session: string; waits: "them" | "us" | null; asked?: string; since: number; moved?: { from: string; at: number } }[]; queue: { id: string; thing: string | null; session: string; text: string; after: string; since: number }[] }
 /** One chat, for the app and `list`. `host`: who has it when no session has it as a whole. */
 export function chatView(state: WakeState, app: string, chat: string, host: Host = null, now = Date.now()): ChatView {
   const here = state.watches.filter((w) => w.chat === chat && w.expires > now), whole = here.find((w) => w.sole !== undefined);
   return { chat, app, name: whole?.sole?.name ?? "", group: whole?.sole?.group === true || here.some((w) => w.p2p === false), host: whole !== undefined && whole.sole!.gone === undefined ? { session: whole.owner } : host,
-    things: thingsIn(state, chat, now).map((t) => ({ id: t.id, title: t.title, session: t.owner, waits: t.waits ?? null, ...(t.asked !== undefined ? { asked: t.asked } : {}), since: t.since, ...(t.moved !== undefined ? { moved: t.moved } : {}) })) };
+    things: thingsIn(state, chat, now).map((t) => ({ id: t.id, title: t.title, session: t.owner, waits: t.waits ?? null, ...(t.asked !== undefined ? { asked: t.asked } : {}), since: t.since, ...(t.moved !== undefined ? { moved: t.moved } : {}) })),
+    queue: (state.queue ?? []).filter((q) => q.chat === chat).map((q) => ({ id: q.id, thing: q.thing ?? null, session: q.owner, text: q.text, after: q.after, since: q.since })) };
 }

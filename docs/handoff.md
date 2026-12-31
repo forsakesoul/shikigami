@@ -29,11 +29,13 @@ shikigami lark send -- --chat-id oc_example --text "Which week does the timetabl
 - That question becomes a matter of the session that sent it. Nobody has to register anything, and the chat stays with its host.
 - An answer that quotes a message goes to the session that sent it. Without a quote it goes to the session whose question is the only open one. When several are open, when you wrote there last, or when it is something new, the host gets it. The host is told what the others wait for, with the command to [pass it on](lark.md#pass-on-one-message).
 - Only the session that a message woke, or that it was passed to, can answer that message.
+- **One matter at a time.** While another session's matter is half said in a direct chat, a new message waits its turn. The command says so. It goes out by itself once that matter is settled, or once nobody has written there for ten minutes. It passes every check once more then. If something was said meanwhile that may have to do with it, or a check stops it, it goes back to its session, which is woken. An answer to the other person never waits.
+- `--urgent '<why>'` before the `--` sends it at once, and the session that was interrupted is told why. It gets by nothing else: a pause, "show me first", a trial and the hourly limits hold.
 - While the host is running, no other session can take the chat. The host can give it away, and so can you. Only what the host itself has there goes along; the matters of other sessions stay theirs.
 - `shikigami lark list <oc_chat>` shows the host, and each matter with its session and what it waits for.
-- A matter is put away after a quiet day, when its session ends it with `unwatch <message>`, or when nobody waits in the chat any more. "I'll check" keeps it open. The question, at most 200 characters, is kept in `state.json` on this computer until then. It is in no log, no backup and no statistics.
+- A matter is put away after a quiet day, when its session ends it with `unwatch <message>`, or when nobody waits in the chat any more. "I'll check" keeps it open. The question, at most 200 characters, is kept in `state.json` on this computer until then, and a message that waits its turn until it leaves. It is in no log, no backup and no statistics.
 
-In groups, quotes, `pass` and `list` work the same way. Several people talk there at once, so a message without a quote is never taken for the answer to the only open question.
+In groups, quotes, `pass` and `list` work the same way. Several people talk there at once, so a message without a quote is never taken for the answer to the only open question, and nothing waits its turn.
 
 The host ends it with `shikigami lark unwatch oc_example`. A chat where nobody writes for seven days is free again. You can write there yourself at any time.
 

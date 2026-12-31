@@ -18,7 +18,8 @@ import {
   readState, registerWatch, removeWatch, updateState, isAuthError, type About, type Delivered, type NoteText, type Watch,
 } from "./wake.ts";
 import { settleInflight } from "./unsettled.ts";
-import { chatView, othersLine, type Said } from "./things.ts";
+import { enqueue, halfSaid, queueRound, sendsQueued, tellCut, type Turn } from "./queue.ts";
+import { chatView, othersLine, type Said, type Thing } from "./things.ts";
 import { History } from "./sessions/history.ts";
 import { goHome } from "./place.ts";
 import { acquireLock, replaceFile } from "./store.ts";
@@ -192,7 +193,7 @@ export interface WakeCli {
   /** After a send, whatever comes of the watch. */
   sent?(sent: Sent, env: NodeJS.ProcessEnv): Promise<void>;
   /** Why something may not go out now, by what the user set for the chat; undefined: it may. */
-  may?(c: { run: CliRun; kind: "send" | "reply"; args: readonly string[]; owner: string; env: NodeJS.ProcessEnv; /** The user told the session to send it now. */ now: boolean; /** Why somebody else has to be asked for something. */ need?: string }): Promise<string | undefined>;
+  may?(c: { run: CliRun; kind: "send" | "reply"; args: readonly string[]; owner: string; env: NodeJS.ProcessEnv; /** The user told the session to send it now. */ now: boolean; /** Why somebody else has to be asked for something. */ need?: string; self?: () => string[]; turn?: (to: Turn["to"]) => Promise<string | undefined> }): Promise<string | undefined>;
   /** Why no session may go into a chat that the user switched off (platforms/shut.ts); undefined: it may. */
   shut?(chat: string, env: NodeJS.ProcessEnv): string | undefined;
   /** `take`, `handoff` and `give-back`: a session has a whole chat (platforms/take.ts). */
@@ -406,6 +407,7 @@ function listWatches(json: boolean, L: WakeText, env: NodeJS.ProcessEnv, only?: 
   if (json) { console.log(JSON.stringify(watches)); return; }
   const view = only !== undefined && P.ids.chat.test(only) ? chatView(readState(env, P), P.id, only) : undefined;
   for (const t of view?.things ?? []) console.log(["\"" + t.title + "\"", "→ " + t.session, t.waits === "them" ? "waits for them" + (t.asked ? ": " + t.asked : "") : t.waits === "us" ? "waits for us" : "", t.moved ? "from " + t.moved.from : ""].filter((s) => s !== "").join("  "));
+  for (const q of view?.queue ?? []) console.log("\"" + q.text.replace(/\s+/g, " ").slice(0, 80) + "\"  → " + q.session + "  waits its turn (" + q.id + ")");
   if (watches.length + follows.length === 0) { console.log(only === undefined ? L.none : L.nobody(only)); return; }
   for (const w of watches) console.log(watchLine(w));
 }
@@ -760,6 +762,10 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
           });
           const extra = cli.round === undefined ? { errors: [], active: false, delivered: 0 }
             : await cli.round({ env, run, full, ids: own.ids, log: stamp, text, deliver, authFailed });
+          if (isChatApp(P.id) && (readState(env, P).queue?.length ?? 0) > 0) {
+            lastActive = Date.now();
+            await queueRound({ env: clean, P, run, zh: detectLang() === "zh", name: P.id, deliver, log: stamp });
+          }
           ears?.follow(readState(env, P).watches);
           record.lastPoll = Date.now();
           record.lastError = report.errors[0] ?? extra.errors[0];
@@ -833,12 +839,31 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
     } else console.log(L.autostartOff(disableAutostart(plan)));
   }
 
-  return { resolveOwner, listWatches, watchLine, readPoller, status, stop, reportPoller, ensurePoller, ensureUnderLock, runDm, serve, unwatch, watch, autostart, larkAutostartPlan };
+  /** Whether a message of a session has to wait for what another one is at in that chat, and who is told when it does not. */
+  function turn(o: Omit<Turn, "P" | "to"> & { /** Never waits: the user said so. */ free?: boolean }) {
+    const zh = detectLang() === "zh", why = o.flags.get("urgent"), sends = sendsQueued(o.env, P);
+    if (why !== undefined && (typeof why !== "string" || why.trim().length < 4)) throw new Error("shikigami " + P.id + ": " + (zh ? "--urgent 后面写清为什么等不了" : "--urgent needs the reason why it cannot wait"));
+    let cut: { chat: string; things: Thing[] } | undefined, text = "";
+    return {
+      sends, waits: false,
+      async wait(to: Turn["to"]): Promise<string | undefined> {
+        if (sends !== undefined || o.free === true) return undefined;
+        const half = await halfSaid({ ...o, P, to });
+        if (half === undefined) return undefined;
+        if (why !== undefined) { cut = half; text = to.text; return undefined; }
+        this.waits = true;
+        return enqueue({ ...o, P, to }, half, zh);
+      },
+      async sent(): Promise<void> { if (cut !== undefined) await tellCut({ zh, name: P.id, deliver: (owner, x) => runDm(owner, x, cleanEnvironment(o.env, P.id)) }, cut, o.owner, String(why).trim(), text); },
+    };
+  }
+
+  return { turn, resolveOwner, listWatches, watchLine, readPoller, status, stop, reportPoller, ensurePoller, ensureUnderLock, runDm, serve, unwatch, watch, autostart, larkAutostartPlan };
 }
 
 
 /** Flags of the shared command (`shikigami <platform> …` for platforms without their own command layer). */
-export const WAKE_SPEC = { value: ["to", "for", "as", "interval", "brief", "need", "note"], bool: ["json", "wide", "once", "now", "all"], minPos: 1, maxPos: null } as const;
+export const WAKE_SPEC = { value: ["to", "for", "as", "interval", "brief", "need", "note", "urgent"], bool: ["json", "wide", "once", "now", "all"], minPos: 1, maxPos: null } as const;
 
 /** `shikigami <platform> send|reply|watch|unwatch|list|start|serve|status|stop|autostart`, all from a WakeCli. */
 export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; flags: Map<string, string | true> }, env: NodeJS.ProcessEnv = process.env): Promise<void> {
@@ -848,7 +873,7 @@ export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; 
   const rest = parsed.positional.slice(1);
   const flag = (name: string) => { const v = parsed.flags.get(name); return typeof v === "string" ? v : undefined; };
   const allowed: Record<string, string[]> = {
-    send: ["to", "for", "wide", "once", "now", "need"], reply: ["to", "for", "once", "now", "need"], watch: ["to", "for", "as", "wide", "once"], unwatch: [], list: ["json"],
+    send: ["to", "for", "wide", "once", "now", "need", "urgent"], reply: ["to", "for", "once", "now", "need", "urgent"], watch: ["to", "for", "as", "wide", "once"], unwatch: [], list: ["json"],
     start: ["interval"], serve: ["interval", "once"], status: ["json"], stop: [], autostart: [], ...(cli.whole ? { take: ["all"], handoff: ["to", "brief", "all"], "give-back": [], pass: ["to", "note"] } : {}),
   };
   if (sub === undefined || allowed[sub] === undefined || (sub === "reply" && cli.send === undefined) || (sub === "send" && cli.send === undefined)) throw new Error(L.usage);
@@ -904,7 +929,9 @@ export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; 
     return;
   }
   if (rest.some((a) => a === "--format" || a === "--json" || a === "-q" || a === "--jq" || a.startsWith("--format=") || a.startsWith("--jq="))) throw new Error(L.ownFormat);
-  const no = await cli.may?.({ run, kind: sub as "send" | "reply", args: rest, owner, env, now: parsed.flags.has("now"), ...(typeof parsed.flags.get("need") === "string" ? { need: parsed.flags.get("need") as string } : {}) });
+  const line = W.turn({ env, run, owner, sub: sub as "send" | "reply", flags: parsed.flags, args: rest, answers: answersIn(rest), free: parsed.flags.has("now") });
+  const no = await cli.may?.({ run, kind: sub as "send" | "reply", args: rest, owner, env, now: parsed.flags.has("now"), turn: (to) => line.wait(to), ...(line.sends !== undefined ? { self: () => [line.sends!.owner.toLowerCase()] } : {}), ...(typeof parsed.flags.get("need") === "string" ? { need: parsed.flags.get("need") as string } : {}) });
+  if (line.waits) { console.log("shikigami " + P.id + ": " + no); await W.reportPoller(L, env); return; }
   if (no !== undefined) { console.error("shikigami " + P.id + ": " + no); process.exitCode = 4; return; }
   const sent = await cli.send!(run, sub as "send" | "reply", rest, env);
   if (sent === null) {
@@ -913,5 +940,6 @@ export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; 
   }
   const { direct, ...message } = sent;
   await cli.sent?.(sent, env);
-  await W.watch({ ...message, ...common, ...(isChatApp(P.id) ? { sent: true, said: { text: given(rest, "--text", "--markdown", "--content") ?? "", work: workOf(owner), answers: answersIn(rest) } } : {}) }, L, env);
+  await W.watch({ ...message, ...common, ...(isChatApp(P.id) ? { sent: true, said: { text: given(rest, "--text", "--markdown", "--content") ?? "", work: workOf(owner), answers: answersIn(rest), peer: given(rest, "--user", "--user-id", "--open-dingtalk-id") } } : {}) }, L, env);
+  await line.sent();
 }
