@@ -248,6 +248,10 @@ type Model struct {
 	Reporter  func(words ...string) (desk.Problems, error)
 	Problems  *ui.Signal[desk.Problems]
 	reporting *ui.Signal[bool]
+	// rereadAt is when reread last asked both. The clicks are what the user had
+	// them do, so that an answer from before a click does not undo it.
+	rereadAt                   time.Time
+	statsClicks, problemClicks int
 	// Checkup finds out why shikigami does not answer, and tells what it has so
 	// far; nil where there is nothing to look at. lastCheck is what it said, checking
 	// ends the one that runs, and checked is when the last one was through.
