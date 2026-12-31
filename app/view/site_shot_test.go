@@ -82,7 +82,7 @@ func TestSiteShots(t *testing.T) {
 				v.w = 690 // longer words
 			}
 			left, wide := float32(233), float32(v.w-233-20)
-			save(page(pageDaily, v.w, 1000, nil), "daily."+lang+v.end, left, 150, wide, 440)
+			save(page(pageDaily, v.w, 1000, nil), "daily."+lang+v.end, left, map[string]float32{"": 385, ".phone": 412}[v.end], wide, 440)
 			save(page(pageHome, v.w, 1000, quiet), "board."+lang+v.end, left, 150, wide, 440)
 			save(page(pageHome, v.w, 1000, back), "away."+lang+v.end, left, 266, wide, 400)
 			mem := page(pageMemory, v.w, 1000, nil)

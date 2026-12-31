@@ -108,7 +108,7 @@ test("a busy week fits, what is about a matter comes first, and secrets are not 
 test("a report made anew keeps the ID of a matter, and knows what is over", async () => {
   const word = (text: string, n: number, agent: boolean) => ({ app: "lark", chat: "oc_a", where: "Mina", direct: true, id: "om_" + n, at: T + n, who: "ou_mina", name: "Mina", text, mine: agent, agent, by: "claude-1a2b3c4d" });
   const say = (title: string, again: number | null): Answer => ({ ok: true, text: JSON.stringify({ headline: "", matters: [{ title, outcome: "", state: "open", waits: null, people: [], lines: [1, 2], again }] }) });
-  let answer = say("Slow export", null), asked = "", now = T + H;
+  let answer = say("Slow export", null), asked = "", now = T + 48 * H; // the day is over
   const d = deps({ now: () => now, gather: async () => ({ words: [word("it is slow", 1, false), word("on it", 2, true)], work: [], decided: [], open: [] }), ask: async (q) => { asked = q; return answer; } });
   const id = (await make(d, DAY, signal))!.matters[0]!.id;
   mark(l, id, true, now); now += H;

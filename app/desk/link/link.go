@@ -687,7 +687,7 @@ func (c *Client) Sessions(ctx context.Context, query string, all bool) (h desk.H
 }
 
 func (c *Client) Daily(ctx context.Context, ask desk.DailyAsk) (d desk.Daily, err error) {
-	got, err := c.call(ctx, map[string]any{"do": "daily", "day": ask.Day, "kind": ask.Kind, "key": ask.Key, "by": ask.By})
+	got, err := c.call(ctx, map[string]any{"do": "daily", "day": ask.Day, "kind": ask.Kind, "key": ask.Key, "by": ask.By, "span": ask.Span})
 	if err == nil {
 		err = json.Unmarshal(got.OK, &d)
 	}
