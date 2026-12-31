@@ -1,7 +1,7 @@
 // The state of the reading in each chat app, going on after a stop, and what the user is asked. All invented.
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { setTrait } from "../src/platforms/lark/card.ts";
-import { asked, askMore, ASKS_A_DAY, befriend } from "../src/platforms/lark/friends.ts";
+import { asked, askMore, ASKS_A_DAY, befriend, FIRST_A_DAY } from "../src/platforms/lark/friends.ts";
 import { learning, minutes, start, stop } from "../src/platforms/lark/know.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { doubts, readings, skipDoubt } from "../src/platforms/lark/reading.ts";
@@ -107,8 +107,14 @@ test("the row of a count tells how many are on the page, and the row of the AI w
   main.set("friends", { list, run: { id: "r", key: "wechat:wx_a", until: NOW + MIN, upTo: 1, mine: [], lines: 0 } });
   expect(row("wechat")).toMatchObject({ state: "read", now: "林秋", more: 12, done: 0, total: 1, of: "people" });
   main.set("friends", { list });
+  // The first pass has its own questions, once the user agreed to that. Before, it shares those of the day.
+  for (let i = 0; i < FIRST_A_DAY; i++) asked(main, NOW, false, true);
+  expect(row("wechat")).toMatchObject({ state: "wait", why: "today", next: NOW + 24 * 60 * MIN });
+  expect(row("wechat").asks).toBeUndefined();
+  put({ fast: undefined, more: undefined });
+  expect(row("wechat")).toMatchObject({ state: "read", asks: 1 });
   for (let i = 0; i < ASKS_A_DAY; i++) asked(main, NOW);
-  expect(row("wechat")).toMatchObject({ state: "wait", why: "today", asks: ASKS_A_DAY, next: NOW + 24 * 60 * MIN });
+  expect(row("wechat")).toMatchObject({ state: "wait", why: "today", asks: 1, next: NOW + 24 * 60 * MIN });
   expect(askMore(main, NOW)).toBe(true);
   expect(row("wechat")).toMatchObject({ state: "read" });
 });

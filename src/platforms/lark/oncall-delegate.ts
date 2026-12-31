@@ -47,9 +47,10 @@ export type Asked = {
 /** Who answered. A delegate under which setting: its scope and since when. */
 export type By = { who: "user" | "delegate"; id: string; name?: string; scope?: Scope; set?: number };
 
-const KEY = "delegates", WISH_MS = 3 * 86_400_000;
+export const KEY = "delegates";
+const WISH_MS = 3 * 86_400_000;
 export const MOST = 5;
-type Saved = { owner: string; list: Record<string, Setting> };
+export type Saved = { owner: string; list: Record<string, Setting> };
 const saved = (desk: Desk): Saved => {
   const s = desk.get<Saved | null>(KEY), owner = desk.plan()?.owner ?? "";
   return s && s.owner === owner ? s : { owner, list: {} };
@@ -257,7 +258,7 @@ export const saidHint: Record<Locale, string> = {
   ja: "相手が自分から承認した場合も有効です。先に確認してください：shikigami" + saidCall + "<このメッセージの id> --undo '<戻し方>' --back '<有効でないときに聞く一文>' '<行うこと>'。",
   es: "Un sí que dé por su cuenta también vale, una vez comprobado: shikigami" + saidCall + "<id de este mensaje> --undo '<cómo deshacerlo>' --back '<qué preguntarle si no vale>' '<lo que haces>'.",
 };
-const hereWords: Record<Locale, (name: string, where: string[], grave: boolean) => string> = {
+export const hereWords: Record<Locale, (name: string, where: string[], grave: boolean) => string> = {
   zh: (n, p, g) => n + (p.length > 0 ? " 能替用户定项目" + p.map((x) => "「" + x + "」").join("、") + "的事" : " 在这里能替用户定") + (g ? "，包括高风险的事" : "，高风险的除外") + "。" + saidHint.zh,
   en: (n, p, g) => n + (p.length > 0 ? " decides for the user about the project " + p.join(", ") : " decides for the user here") + (g ? ", high-risk matters included. " : ", except high-risk matters. ") + saidHint.en,
   ja: (n, p, g) => n + " さんは" + (p.length > 0 ? "プロジェクト" + p.map((x) => "「" + x + "」").join("、") + "について" : "ここで") + "ユーザーの代わりに決められます" + (g ? "（高リスクのことも含む）。" : "（高リスクのことは除く）。") + saidHint.ja,
