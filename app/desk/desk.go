@@ -518,6 +518,11 @@ type Elsewhere struct{ App, TTY string }
 
 func (e *Elsewhere) Error() string { return "open in " + e.App }
 
+// ChatPage is where a chat of another Mac opens on this one.
+type ChatPage struct{ Page string }
+
+func (c *ChatPage) Error() string { return "open here" }
+
 // Shut says that Rex did not let itself be switched to a tab, and where the user
 // finds that tab: which one from the left, in the window of this name.
 type Shut struct {

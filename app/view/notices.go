@@ -41,7 +41,9 @@ func (m *Model) noNotices() {
 func (m *Model) noticeSection() {
 	t := m.T.Notify
 	ui.Show(func() bool { return m.snap.Get().Notify != nil }, func() {
-		m.noNotices()
+		if m.host == nil {
+			m.noNotices()
+		}
 		section(t.Title, func() {
 			set := func(what, value string) { m.Do(desk.Action{Do: desk.NoticeSet, ID: what, Text: value}) }
 			kind := func(id, title, about string, is func(desk.Notify) desk.How) {
@@ -71,7 +73,9 @@ func (m *Model) noticeSection() {
 				})
 				line()
 			})
-			m.placeSettings()
+			if m.host == nil {
+				m.placeSettings()
+			}
 			ui.Show(func() bool { return !m.noLark() }, func() {
 				setting(t.Lark, t.LarkSub, func() {
 					m.toggle(t.Lark, func() bool { return m.notify().Lark }, func(on bool) { set("lark", map[bool]string{true: "on", false: "off"}[on]) })
@@ -102,6 +106,9 @@ func (m *Model) noticeSection() {
 					m.pick(t.To, hours, 84, func() string { return strconv.Itoa(m.notify().To) }, clock, func(v string) { set("to", v) })
 				})
 			})
+			if m.host != nil { // the rest is about the screen in front of the user
+				return
+			}
 			line()
 			if !m.NoIsland {
 				setting(t.Stay, t.StaySub, func() {

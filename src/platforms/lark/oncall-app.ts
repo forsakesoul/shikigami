@@ -73,7 +73,7 @@ import { plain, type Folk, type Hit } from "./oncall-menu.ts";
 import { shutOf } from "../shut.ts";
 import { pausable, perform, type Act, type Panel, type Paused } from "./oncall-controls.ts";
 import { alone, back, callOff, done, followed, give, handed, macId, NoShift, reachNow, take, took, type Cover, type Reach } from "./shift.ts";
-import { exec, jump, openChat, type Exec } from "./oncall-jump.ts";
+import { chatLink, exec, jump, openChat, type Exec } from "./oncall-jump.ts";
 import type { Target } from "./oncall-policy.ts";
 import { copy, type Locale } from "./oncall-view.ts";
 import { agent, goesOn, howIn, project, sessionFor, sessionInTerminal, sessionWith, setWish, talkOf, WISH_MAX, workCommand } from "./oncall-session.ts";
@@ -1738,7 +1738,7 @@ export class AppSession {
     return got;
   }
   /** Shows a chat or a session. A new or closed session is only opened for a program that may act. */
-  private async open(w: Wish): Promise<Asked | { app: string; tty: string } | undefined> {
+  private async open(w: Wish): Promise<Asked | { app: string; tty: string } | { page: string } | undefined> {
     const owner = (o: string) => this.live.find((s) => s.keys.includes(o.toLowerCase()) || s.id === o);
     const tabs = this.deps.tabs(), again = (o: string, n: string) => this.desk.reopen.open(o, n);
     const show = async (to: Parameters<typeof jump>[0], make: Parameters<typeof jump>[1] = async () => null) => {
@@ -1749,6 +1749,12 @@ export class AppSession {
     };
     if (w.do === "chat") {
       const address = this.desks.find((d) => d.app === w.app && d.holds(w.id))?.address(w.id);
+      // Nobody sits in front of this Mac: the other one opens it, where the app has an address for a chat.
+      if (this.far) {
+        const page = w.app === "lark" ? (/^oc_[A-Za-z0-9]{1,128}$/.test(w.id) ? "lark" + chatLink(w.id) : undefined) : address;
+        if (page === undefined) throw new Refused("readonly");
+        return { page };
+      }
       if (!(await openChat(w.app, w.id, address, async () => (await this.deps.help?.show(w.app, w.id)) ?? false, this.deps.run))) throw new Refused("gone");
       return undefined;
     }

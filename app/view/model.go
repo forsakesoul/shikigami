@@ -492,7 +492,10 @@ func (m *Model) Do(a desk.Action) {
 	go func() {
 		q, err := m.svc.Do(context.Background(), a)
 		m.post(func() {
+			var chat *desk.ChatPage
 			switch {
+			case errors.As(err, &chat):
+				openLink(chat.Page)
 			case m.wantsRex(a, err):
 			case err != nil:
 				m.fail(err)

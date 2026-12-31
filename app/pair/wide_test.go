@@ -47,17 +47,79 @@ func TestWide(t *testing.T) {
 	if !strings.Contains(on, `"far":true`) || !strings.Contains(on, `"people":true`) || strings.Contains(on, "phones") || strings.Contains(on, "notifies") || strings.Contains(on, "shares") {
 		t.Errorf("%s", on)
 	}
-	for _, no := range []string{`{"do":"find"}`, `{"id":1,"do":"act","act":{"do":"trustall"}}`, `{"id":1,"do":"join"}`, `{"id":1,"do":"phones"}`, `{"id":1,"do":"same","list":[]}`, `{"id":1,"do":"act","act":{"do":"sm-give","id":"a","text":"x"}}`, `{"id":1,"do":"notified"}`, `{"id":1,"do":"shift"}`, `{"id":1,"do":"folks"}`, `{"id":1,"do":"person","key":"k"}`, `{"id":1,"do":"what"}`, "nonsense"} {
+	for _, no := range []string{`{"do":"find"}`, `{"id":1,"do":"act","act":{"do":"connect","app":"slack"}}`, `{"id":1,"do":"act","act":{"do":"sm-give","id":"a","text":"x"}}`, `{"id":1,"do":"act","act":{"do":"trust","id":["x"]}}`, `{"id":1,"do":"join"}`, `{"id":1,"do":"phones"}`, `{"id":1,"do":"same","list":[]}`, `{"id":1,"do":"notified"}`, `{"id":1,"do":"shift"}`, `{"id":1,"do":"folks"}`, `{"id":1,"do":"person","key":"k"}`, `{"id":1,"do":"what"}`, "nonsense"} {
 		if on := wide([]byte(no)); on != nil {
 			t.Errorf("%s: %s", no, on)
 		}
 	}
-	if on := string(wide([]byte(`{"id":1,"do":"act","act":{"do":"tl-look","id":"x","text":"y"}}`))); !strings.Contains(on, "tl-look") || strings.Contains(on, "text") {
+	if on := string(wide([]byte(`{"id":1,"do":"act","act":{"do":"trust","id":"x","app":"slack","tag":"a","rule":"b","person":"c","text":"d","more":"e"},"more":"f"}`))); on != `{"act":{"do":"trust","id":"x","app":"slack","tag":"a","rule":"b","person":"c","text":"d"},"do":"act","id":1}` {
 		t.Errorf("%s", on)
 	}
 	// Said twice, both sides read the same.
 	if on := wide([]byte(`{"id":1,"do":"find","do":"join"}`)); on != nil {
 		t.Errorf("%s", on)
+	}
+}
+
+// atHome is what only the Mac itself does, and why. A new action either stands in
+// acts or gets a line here.
+var atHome = map[string]string{
+	"connect": "signs in", "begin": "signs in", "first": "signs in", "ai-login": "signs in",
+	"dy-install": "signs in", "dy-list": "signs in", "dy-connect": "signs in", "dy-signin": "signs in", "dy-check": "signs in", "dy-cancel": "signs in",
+	"me-start": "signs in to GitHub", "me-hub": "signs in to GitHub", "me-new": "signs in to GitHub", "me-connect": "signs in to GitHub",
+	"session": "opens a window there", "open": "opens a window there", "ch-usual": "opens a window there", "tr-open": "opens a window there", "bg-show": "opens a window there",
+	"rc-open": "opens a window there", "dy-open": "opens a window there", "dy-visit": "opens a window there", "me-open": "opens a window there", "ml-gmail": "opens a window there",
+	"sm-give": "takes the proof of the user in the window there",
+	"wc-take": "takes the clipboard there",
+	"bk-save": "takes a file there", "bk-open": "takes a file there", "fd-file": "takes a file there", "me-in-folder": "takes a file there", "me-in-web": "takes a file there",
+	"nt-open": "is for a notification there", "nt-yes": "is for a notification there", "nt-no": "is for a notification there", "nt-test": "is for a notification there",
+}
+
+func TestEveryAction(t *testing.T) {
+	b, err := os.ReadFile("../../src/platforms/lark/oncall-app.ts")
+	if err != nil {
+		t.Skip(err)
+	}
+	h, _ := setup(t)
+	h.kept.Phones = []Phone{{Key: "mac", Name: "Studio", Mac: true}}
+	noted := ""
+	h.Did = func(_ Phone, what string) { noted = what }
+	known := map[string]bool{}
+	for _, list := range []string{"const LOOKING = [", "const ACTING = ["} {
+		_, part, ok := strings.Cut(string(b), list)
+		part, _, end := strings.Cut(part, "]")
+		if !ok || !end {
+			t.Fatal("where are they?")
+		}
+		for i, do := range strings.Split(part, "\"") {
+			if i%2 == 0 {
+				continue
+			}
+			known[do] = true
+			if MayDo(do) == (atHome[do] != "") {
+				t.Errorf("%s: may another Mac do it?", do)
+			}
+			noted = ""
+			if on := wide([]byte(`{"id":1,"do":"act","act":{"do":"` + do + `"}}`)); on != nil {
+				h.note("mac", on)
+			}
+			if want := MayDo(do) && !looks[do]; (noted == do) != want {
+				t.Errorf("%s is written down: %q", do, noted)
+			}
+		}
+	}
+	if len(known) < 250 {
+		t.Errorf("only %d", len(known))
+	}
+	for do := range acts {
+		if !known[do] {
+			t.Errorf("%s is none", do)
+		}
+	}
+	for do := range atHome {
+		if !known[do] {
+			t.Errorf("%s is none", do)
+		}
 	}
 }
 
@@ -77,7 +139,7 @@ func TestEveryRequest(t *testing.T) {
 		"hello": "written anew", "act": "goes by the verb", "shift": "has a line of its own",
 		"folks": "for a phone, this one has the whole page", "person": "for a phone too",
 		"same": "a yes to a kind of work is given and kept on the Mac itself",
-		"join": "connecting an app is not open to another Mac yet", "phones": "the pairing is that of the Mac itself", "notified": "notifications show on the Mac itself",
+		"join": "signs in to an app", "phones": "the pairing is that of the Mac itself", "notified": "notifications show on the Mac itself",
 	}
 	n := 0
 	for _, x := range strings.Split(part, "case \"")[1:] {

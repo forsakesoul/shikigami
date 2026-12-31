@@ -101,6 +101,14 @@ test("another Mac that may do everything sees what stands here, without what bel
   expect(s.phones).toBeUndefined();
 });
 
+test("a chat that another Mac asks for is not opened here: it gets the address", async () => {
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true, far: true });
+  expect((await act("chat", { id: "oc_lin", app: "lark" })).ok).toEqual({ page: expect.stringMatching(/^lark:\/\/applink\.(larksuite\.com|feishu\.cn)\/client\/chat\/open\?openChatId=oc_lin$/) });
+  expect(await act("chat", { id: "x y", app: "lark" })).toMatchObject({ error: "readonly" });
+  expect(await act("chat", { id: "1@chatroom", app: "wechat" })).toMatchObject({ error: "readonly" });
+  expect(ran).toEqual([]);
+});
+
 test("a session in Rex is shown with Rex in front, and Rex stays where it is when it did not switch", async () => {
   ask("a1", "发布");
   let fail = "";
