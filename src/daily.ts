@@ -362,14 +362,14 @@ export interface Deps {
   /** What was said and done since then around these matters. chats: read theirs too. */
   proofs?: (open: readonly Loose[], since: number, chats: boolean, signal: AbortSignal) => Promise<Proof[]>;
 }
-/** What the user puts right: the days wait for it, however often it was tried. */
-const MENDED: ReadonlySet<Refusal> = new Set<Refusal>(["key", "net", "signin", "old", "start"]);
+/** What the user puts right, or time does, like an allowance that is used up: the days wait for it, however often it was tried. */
+export const MENDED: ReadonlySet<Refusal> = new Set<Refusal>(["key", "net", "signin", "old", "start", "quota"]);
 /** Not over yet, or tried in vain often enough. The newest first: that is what the user waits for. */
 export function due(ledger: Ledger, first: string, now: number): string | undefined {
   const today = dayAt(now);
   for (let day = after(today, -1); day >= first; day = after(day, -1)) {
     const r = ledger.report(day);
-    if (r === undefined || r.partial || (r.trouble !== undefined && r.tries < TRIES && now - r.made > HOUR)) return day;
+    if (r === undefined || r.partial || (r.trouble !== undefined && (r.tries < TRIES || MENDED.has(r.trouble)) && now - r.made > HOUR)) return day;
   }
   return undefined;
 }
