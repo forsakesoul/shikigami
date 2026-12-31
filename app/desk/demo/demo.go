@@ -817,6 +817,8 @@ func (d *Service) apply(a desk.Action) error {
 		}
 		s.Waiting = slices.DeleteFunc(slices.Clone(s.Waiting), func(w desk.Wait) bool { return w.ID == a.ID })
 		s.Waiting = append(s.Waiting, desk.Wait{ID: c.ID, App: c.App, Scope: c.Scope, Name: c.Name, Peer: c.Who, Text: spoken[d.lang][c.ID], Type: "text", At: c.Last, From: c.Last, Answer: &desk.Answer{ID: "answer-" + c.ID, State: "writing"}})
+	case desk.GreetWrite, desk.GreetSend, desk.GreetStop:
+		return d.greet(a)
 	case desk.WriteFor, desk.SendIt, desk.UndoIt:
 		i := slices.IndexFunc(s.Waiting, func(w desk.Wait) bool { return w.ID == a.ID && w.Idle == "" })
 		if i < 0 {

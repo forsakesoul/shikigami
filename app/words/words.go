@@ -68,6 +68,7 @@ type Text struct {
 	Handover  Handover
 	Decide    Decide
 	Waits     Waits
+	Greet     Greet
 	Talks     Talks
 	Prons     Pron
 	Hide      Hide
