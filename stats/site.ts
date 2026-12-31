@@ -2,7 +2,8 @@
 // refuses whatever does not pass. The visit itself is not kept, only sums of the day.
 export const VISIT = 1;
 export const SITE = "https://shikigami.leeguoo.com";
-export const PAGES = ["home"] as const, TONGUES = ["zh", "en", "ja", "es", "ko"] as const, DEVICES = ["phone", "computer"] as const;
+/** The home page, and the guides by their address (site/guide.ts). */
+export const PAGES = ["home", "group-questions", "customers-when-away", "wechat-customer-service"] as const, TONGUES = ["zh", "en", "ja", "es", "ko"] as const, DEVICES = ["phone", "computer"] as const;
 /** Where somebody came from. "self" is another page of the site, such as after a change of language. */
 export const SOURCES = ["direct", "github", "search", "x", "ai", "self", "other"] as const;
 /** The parts of the page from top to bottom, by the id they have in site/page.html. "hold" and "dawn" are gone from it: a page
@@ -43,9 +44,11 @@ export function visited(x: unknown): Visit | null {
   return Object.keys(x).length === want.length && want.every((k) => Object.hasOwn(x, k) && rules[k]((x as Record<string, unknown>)[k])) ? (x as Visit) : null;
 }
 
-/** The sums that one visit adds one to. Only three things are kept together with whether somebody wanted to install. */
+/** The sums that one visit adds one to. Only three things are kept together with whether somebody wanted to install. A guide adds only its
+ * own two, how often it was left and whether somebody wanted to install from there: every other number is about the home page. */
 export function visitSums(v: Visit): string[] {
   const three = ["source:" + v.source, "device:" + v.device, "screen:" + v.screen], wants = v.clicks.some((c) => INSTALLS.includes(c));
+  if (v.page !== "home") return ["page:" + v.page, ...(wants ? ["install+page:" + v.page] : [])];
   return ["visits", "page:" + v.page, "language:" + v.language, ...three, "time:" + v.time, ...v.clicks.map((c) => "click:" + c), ...(wants ? ["install", ...three.map((x) => "install+" + x)] : [])];
 }
 
@@ -69,6 +72,8 @@ export function summary(rows: readonly { key: string; n: number }[]) {
     clicks: CLICKS.map((name) => ({ name, visits: of("click:" + name) })).filter((c) => c.visits > 0).sort((a, b) => b.visits - a.visits),
     /** The command also stands on the first screen, so whoever pressed there has seen it as well. */
     funnel: { visits, saw: screens.reduce((a, s, i) => a + (i >= at ? s.visits : s.installs), 0), installs: of("install"), rate: rate(of("install"), visits) },
+    /** Which page led to an install. The home page is not kept a second time. */
+    pages: parts("page", PAGES).map((p) => (p.name === "home" ? { ...p, installs: of("install"), rate: rate(of("install"), p.visits) } : p)),
     sources: parts("source", SOURCES), devices: parts("device", DEVICES), screens,
     times: TIMES.map((name) => ({ name, visits: of("time:" + name) })), languages: TONGUES.map((name) => ({ name, visits: of("language:" + name) })),
   };

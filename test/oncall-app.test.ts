@@ -101,6 +101,14 @@ test("another Mac that may do everything sees what stands here, without what bel
   expect(s.phones).toBeUndefined();
 });
 
+test("a chat that another Mac asks for is not opened here: it gets the address", async () => {
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true, far: true });
+  expect((await act("chat", { id: "oc_lin", app: "lark" })).ok).toEqual({ page: expect.stringMatching(/^lark:\/\/applink\.(larksuite\.com|feishu\.cn)\/client\/chat\/open\?openChatId=oc_lin$/) });
+  expect(await act("chat", { id: "x y", app: "lark" })).toMatchObject({ error: "readonly" });
+  expect(await act("chat", { id: "1@chatroom", app: "wechat" })).toMatchObject({ error: "readonly" });
+  expect(ran).toEqual([]);
+});
+
 test("a session in Rex is shown with Rex in front, and Rex stays where it is when it did not switch", async () => {
   ask("a1", "发布");
   let fail = "";
@@ -1584,4 +1592,14 @@ test("tells the app in which chat apps learning stands still, and why", async ()
   expect(learning()).toMatchObject({ on: true, why: "paused", waits: { wechat: "paused" } });
   await act("resume");
   expect(learning()).not.toHaveProperty("why");
+});
+
+test("a phone asks for people by the page, and gets none unasked", async () => {
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, folks: true });
+  expect(s.state() as any).toMatchObject({ folks: true });
+  expect(s.state() as any).not.toHaveProperty("people");
+  expect(await send({ id: 2, do: "folks", query: "", circle: "", from: 0 })).toMatchObject({ id: 2, ok: { people: expect.any(Array), total: expect.any(Number) } });
+  expect(await send({ id: 3, do: "person", key: "nobody" })).toMatchObject({ id: 3, error: "gone" });
+  await send({ id: 4, do: "hello", protocol: PROTOCOL });
+  expect(s.state() as any).not.toHaveProperty("folks");
 });

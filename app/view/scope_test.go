@@ -25,6 +25,14 @@ func TestLetEverything(t *testing.T) {
 		if p.Status().Phones[1].All() {
 			t.Fatal("let in by closing the window")
 		}
+		p.stranger = true
+		b.click(w.AllLet + " Studio")
+		b.click(b.m.T.Allow)
+		b.settle()
+		if p.Status().Phones[1].All() {
+			t.Fatal("let in without proof")
+		}
+		p.stranger = false
 		b.click(w.AllLet + " Studio")
 		b.click(b.m.T.Allow)
 		if !p.Status().Phones[1].All() || b.tt.HasText(w.AllSub) {

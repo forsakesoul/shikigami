@@ -3,7 +3,7 @@ const GH = "https://github.com/leeguooooo/shikigami";
 type Policy = { title: string; description: string; home: string; date: string; lead: string; parts: [string, string[]][] };
 
 export const privacyZh: Policy = {
-  title: "隐私政策 · 式神", description: "式神的 iPhone、Android 和 Mac App 会碰到哪些数据、存在哪里、经过谁。", home: "回首页", date: "2026 年 12 月 31 日起生效",
+  title: "隐私政策 · 式神", description: "式神的 iPhone、Android 和 Mac App 会碰到哪些数据、存在哪里、经过谁。", home: "回首页", date: "2027 年 1 月 1 日起生效",
   lead: "式神不用注册账号，你的消息和联系人不经过我们的服务器，开发者也看不到。App 里没有广告，也不跟踪你。式神只收一份匿名统计，用来知道有多少台电脑在用。你愿意才开始，不愿意也什么都能用，随时能关。这个网站也数访问，同样不知道是谁。",
   parts: [
     ["匿名统计", [
@@ -20,6 +20,7 @@ export const privacyZh: Policy = {
     ]],
     ["手机 App", [
       "它显示你自己那台 Mac 上的内容：对话的名字和状态、会话发来的请示，还有某一天的安排：你的飞书日历、从消息里找到或你记下的日期、同事休假。Mac 日历里的安排不会传过来。除了日报、「等你回」的列表和你跟助手的对话，这些内容不存在手机上，断开就没有了。连了微信时，「等你回」里还有别人在你发的朋友圈下面的留言：谁写的、写了什么、是哪一条朋友圈。它们跟着这个列表一起加密存在手机上。",
+      "你在手机上打开「人脉」时，手机按页向 Mac 要名单，点开谁才要谁的卡片：名字、你怎么称呼、提到时用的代词、职位、团队、上级、城市、办公室、是否和你同一间、负责什么、跟你的关系、怎么认识的（可能带群名）、你给这个人记的一句话、聊得多不多、有几个共同的群、写消息的语气，还有对方说过的习惯、所在时区和哪天发现已经离职。印象、手机号、邮箱、生日、公司、头像和聊天原话不会传到手机。这些手机都不存。",
       "手机上只存连接 Mac 用的密钥、那台 Mac 的名字、你选的语言，还有最近看过的 14 份日报、「等你回」的列表和你跟助手最近的对话。密钥在 iPhone 上放在钥匙串里，在 Android 上用系统密钥库加密，不会同步到别的设备。日报、列表和对话是加密的，解除配对时删掉。",
       "Android 如果开着系统备份，可能会把 App 的文件一起备份到你的 Google 账号。里面的密钥、日报、列表和对话都是加密的，能解开它们的密钥只留在手机上。",
       "离开 App 以后，iPhone 的锁屏和灵动岛、Android 的通知会显示有几件事等你。锁屏和通知里只有件数，没有名字和内容；会话的名字只在按住灵动岛时显示。提醒过哪几件，手机上只记编号。App 没开着时，系统会隔一阵让它连一次你的 Mac 更新件数。这些由手机自己显示，不经过苹果或 Google 的推送服务器。",
@@ -49,7 +50,7 @@ export const privacyZh: Policy = {
       "断开：在 App 的「设置 &gt; 聊天软件」里断开，或者运行 <code>shikigami telegram disconnect</code>、<code>shikigami whatsapp disconnect</code>。Telegram 会删掉登录凭据并退出登录，WhatsApp 会取消关联，并删掉上面那个文件夹。连不上对方服务器时，电脑上的照样删，再到手机的设备列表里移除一次。值班自己的记录和草稿还在 <code>~/.shikigami</code>，删掉那个文件夹才没有。",
     ]],
     ["这个网站", [
-      "网站自己数访问，不用别人的统计脚本，计数不用 cookie，也不在浏览器里存东西。第一次离开首页时发一条：页面和语言，手机还是电脑，从哪类地方来（比如 GitHub、搜索），看到哪一屏，按了哪些按钮，停留时长分四档。",
+      "网站自己数访问，不用别人的统计脚本，计数不用 cookie，也不在浏览器里存东西。第一次离开首页或场景页时发一条：页面和语言，手机还是电脑，从哪类地方来（比如 GitHub、搜索），看到哪一屏，按了哪些按钮，停留时长分四档。",
       "没有编号，网络地址和完整来源网址不存。收到后只加进当天的合计，这一条本身不留。",
       "浏览器开了「不跟踪」或 GPC 就不发。",
       "从这个网站取安装脚本（install.sh 或 install.ps1）时，我们只数当天取了几次，不存网络地址，脚本本身在 GitHub 上。式神版本旧了或连不上 GitHub 时，会向这个网站问新版的内容，这个不计数，也不带你的任何信息。",
@@ -69,7 +70,7 @@ export const privacyZh: Policy = {
 };
 
 export const privacyEn: Policy = {
-  title: "Privacy policy · Shikigami", description: "What the Shikigami apps for iPhone, Android and Mac handle, where it is kept, and whom it passes through.", home: "Home", date: "In effect since December 31, 2026",
+  title: "Privacy policy · Shikigami", description: "What the Shikigami apps for iPhone, Android and Mac handle, where it is kept, and whom it passes through.", home: "Home", date: "In effect since January 1, 2027",
   lead: "Shikigami needs no account. Your messages and contacts do not pass through a server of ours, and its developer cannot see them. The apps have no ads and do not track you. All that Shikigami collects is an anonymous count, to know how many computers use it. It starts only after you said yes, everything works without it, and you can turn it off at any time. This website counts visits too, without knowing whose.",
   parts: [
     ["The anonymous count", [
@@ -85,7 +86,8 @@ export const privacyEn: Policy = {
       "The code is public: <a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">the server and the list of what may be sent</a>.",
     ]],
     ["The phone app", [
-      "It shows what is on your own Mac: the names and states of chats, requests from your sessions, and what a day holds: your Lark calendar, dates found in messages or noted by you, and colleagues on leave. Your Mac calendars are not sent to it. Except for the daily reports, the list of who waits and what you said to the assistant, none of that is stored on the phone, and it is gone once you disconnect. With WeChat connected, the list of who waits also has the comments of others below your own posts in Moments: who wrote them, what they say and the text of your post. They are kept on the phone with that list, encrypted.",
+      "It shows what is on your own Mac: the names and states of chats, requests from your sessions, and what a day holds: your Lark calendar, dates found in messages or noted by you, and colleagues on leave. Your Mac calendars are not sent to it. Except for the daily reports, the list of who waits and what you said to the assistant, none of that is stored on the phone, and it is gone once you disconnect.",
+      "When you open the people you know, the phone asks your Mac for a page of the list, and for a card only when you press it: name, nicknames, pronoun, title, team, manager, city, office, whether it is yours too, duties, your relation, how you met (which may name a group), the line you noted about them, how much you talk, how many groups you share, the tone you write in, how they want to be written to, their time zone, and the day they were found to have left the company. Impressions, phone numbers, mail addresses, birthdays, companies, pictures and lines of a chat are not sent to the phone. It stores none of this.",
       "The phone keeps only the key that connects it to your Mac, the name of that Mac, the language you chose, the 14 daily reports you looked at last, the last list of who waits for your answer, and your last conversation with the assistant. The key is in the keychain on an iPhone and encrypted with the system's keystore on Android, and is not synced to other devices. The reports, the list and the conversation are encrypted, and deleted when you unpair.",
       "If backup is on in Android, it may copy the app's files to your Google account. The key, the reports, the list and the conversation are encrypted in it, and what decrypts them stays on the phone.",
       "After you leave the app, the lock screen and the Dynamic Island of an iPhone, or a notification on Android, show how many things wait for you. The lock screen and the notification have the number only, no names and nothing of what it is about; names of sessions show only while you hold the Dynamic Island. To know what it told you of already, the phone keeps ids and nothing else. While the app is closed, the system lets it connect to your Mac now and then to bring the number up to date. The phone itself shows all this, without the push servers of Apple or Google.",
@@ -115,7 +117,7 @@ export const privacyEn: Policy = {
       "Disconnecting: under Settings &gt; Chat apps in the app, or with <code>shikigami telegram disconnect</code> and <code>shikigami whatsapp disconnect</code>. For Telegram this deletes the sign-in and signs out. For WhatsApp it unlinks the device and deletes the folder named above. If their servers cannot be reached, what is on the computer is deleted all the same, and you remove the device once more on your phone. On-call's own records and drafts stay in <code>~/.shikigami</code> until you delete that folder.",
     ]],
     ["This website", [
-      "The website counts visits itself, without anybody else's script and without cookies, and stores nothing in your browser for it. When you first leave the home page it sends one line: page and language, phone or computer, the kind of place you came from (such as GitHub or a search), how far down you got, which buttons you pressed, and one of four lengths of time.",
+      "The website counts visits itself, without anybody else's script and without cookies, and stores nothing in your browser for it. When you first leave the home page or a guide it sends one line: page and language, phone or computer, the kind of place you came from (such as GitHub or a search), how far down you got, which buttons you pressed, and one of four lengths of time.",
       "There is no number for you, and neither your network address nor the full address you came from is stored. The line is added to the sums of that day and not kept.",
       "With Do Not Track or Global Privacy Control on, nothing is sent.",
       "When an installer (install.sh or install.ps1) is fetched from this website, we only count how many times that happened on the day and store no network address. The script itself comes from GitHub. Shikigami asks this website what is new when it is behind or cannot reach GitHub. That is not counted, and it says nothing about you.",
@@ -135,7 +137,7 @@ export const privacyEn: Policy = {
 };
 
 export const privacyJa: Policy = {
-  title: "プライバシーポリシー · 式神", description: "式神の iPhone・Android・Mac アプリが扱うデータ、保存場所、経由するもの。", home: "ホーム", date: "2026 年 12 月 31 日から有効",
+  title: "プライバシーポリシー · 式神", description: "式神の iPhone・Android・Mac アプリが扱うデータ、保存場所、経由するもの。", home: "ホーム", date: "2027 年 1 月 1 日から有効",
   lead: "式神にアカウント登録は要りません。メッセージや連絡先が当方のサーバーを通ることはなく、開発者にも見えません。アプリに広告はなく、あなたを追跡しません。集めるのは、何台で使われているかを知るための匿名の集計だけです。同意したあとにだけ始まります。断ってもすべて使え、いつでもオフにできます。このサイトも訪問を数えますが、誰の訪問かは分かりません。",
   parts: [
     ["匿名の集計", [
@@ -151,7 +153,8 @@ export const privacyJa: Policy = {
       "コードは公開しています：<a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">サーバーと送信項目の一覧</a>。",
     ]],
     ["スマホのアプリ", [
-      "自分の Mac にある内容を表示します。会話の名前と状態、セッションからの依頼、そしてその日の予定（Lark のカレンダー、メッセージから見つけた日付や自分で記録した日付、同僚の休暇）です。Mac のカレンダーの予定は送りません。日報、「返信待ち」の一覧、アシスタントとの会話を除いてスマホには保存せず、接続が切れると消えます。WeChat を接続している場合、「返信待ち」には自分のモーメンツの投稿に付いたコメントも入ります。書いた人、内容、自分の投稿の文章です。この一覧と一緒に、暗号化してスマホに保存します。",
+      "自分の Mac にある内容を表示します。会話の名前と状態、セッションからの依頼、そしてその日の予定（Lark のカレンダー、メッセージから見つけた日付や自分で記録した日付、同僚の休暇）です。Mac のカレンダーの予定は送りません。日報、「返信待ち」の一覧、アシスタントとの会話を除いてスマホには保存せず、接続が切れると消えます。",
+      "「人脈」を開くと、スマホは一覧を 1 ページずつ Mac に求め、カードは押したときにその人の分だけ求めます。名前、呼び名、代名詞、役職、チーム、上司、都市、オフィス、あなたと同じオフィスか、担当、あなたとの関係、知り合ったきっかけ（グループ名を含むことがあります）、あなたが書いたひとこと、やり取りの多さ、共通のグループの数、書くときの口調、本人が伝えた連絡の希望、タイムゾーン、退職が分かった日です。印象、電話番号、メールアドレス、誕生日、会社、写真、チャットの原文はスマホに送りません。どれもスマホには保存しません。",
       "スマホに残るのは、Mac につなぐための鍵、その Mac の名前、選んだ言語、最近見た日報 14 件、最後に見た「返信待ち」の一覧、アシスタントとの最近の会話だけです。鍵は iPhone ではキーチェーンに置き、Android ではシステムのキーストアで暗号化し、ほかのデバイスには同期しません。日報、一覧、会話は暗号化し、ペアリングを解除すると削除します。",
       "Android でバックアップをオンにしていると、アプリのファイルが自分の Google アカウントにコピーされることがあります。鍵、日報、一覧、会話は暗号化されたままで、復号に使う鍵はスマホから出ません。",
       "アプリを離れると、iPhone ではロック画面と Dynamic Island に、Android では通知に、返事を待っている件数が出ます。ロック画面と通知に出るのは件数だけで、名前や内容は出ません。セッションの名前が出るのは、Dynamic Island を長押ししたときだけです。どれを知らせたかは、番号だけをスマホに残します。アプリを閉じている間も、システムがときどき Mac に接続させて件数を更新します。表示はスマホ自身が行い、Apple や Google のプッシュサーバーは通りません。",
@@ -181,7 +184,7 @@ export const privacyJa: Policy = {
       "接続の解除：アプリの「設定 &gt; チャットアプリ」か、<code>shikigami telegram disconnect</code>、<code>shikigami whatsapp disconnect</code> で行います。Telegram はログイン情報を削除してログアウトします。WhatsApp はリンクを解除し、上記のフォルダを削除します。相手のサーバーにつながらないときもコンピューター側は削除するので、スマホのデバイス一覧からも外してください。当番自身の記録と下書きは <code>~/.shikigami</code> に残り、このフォルダを削除すると消えます。",
     ]],
     ["このサイト", [
-      "このサイトは訪問を自分で数えます。他社の計測スクリプトや Cookie は使わず、そのためにブラウザへ何かを保存することもありません。トップページを最初に離れるときに 1 件だけ送ります。内容は、ページと言語、スマホかパソコンか、どんな所から来たか（GitHub や検索など）、どこまで見たか、押したボタン、4 段階の滞在時間です。",
+      "このサイトは訪問を自分で数えます。他社の計測スクリプトや Cookie は使わず、そのためにブラウザへ何かを保存することもありません。トップページやガイドを最初に離れるときに 1 件だけ送ります。内容は、ページと言語、スマホかパソコンか、どんな所から来たか（GitHub や検索など）、どこまで見たか、押したボタン、4 段階の滞在時間です。",
       "訪問者の番号はなく、ネットワークアドレスと参照元の完全な URL は保存しません。受け取ったらその日の合計に足すだけで、1 件ごとの記録は残しません。",
       "Do Not Track か Global Privacy Control がオンなら送りません。",
       "このサイトからインストール用スクリプト（install.sh または install.ps1）を取得したときは、その日の回数だけを数え、ネットワークアドレスは保存しません。スクリプト本体は GitHub にあります。式神は、版が古いときや GitHub に接続できないとき、新しい版の内容をこのサイトに問い合わせます。これは数えず、あなたの情報も送りません。",
@@ -201,7 +204,7 @@ export const privacyJa: Policy = {
 };
 
 export const privacyEs: Policy = {
-  title: "Política de privacidad · Shikigami", description: "Qué datos manejan las apps de Shikigami para iPhone, Android y Mac, dónde se guardan y por dónde pasan.", home: "Inicio", date: "En vigor desde el 31 de diciembre de 2026",
+  title: "Política de privacidad · Shikigami", description: "Qué datos manejan las apps de Shikigami para iPhone, Android y Mac, dónde se guardan y por dónde pasan.", home: "Inicio", date: "En vigor desde el 1 de enero de 2027",
   lead: "Shikigami no necesita ninguna cuenta. Tus mensajes y contactos no pasan por ningún servidor nuestro, y su desarrollador no puede verlos. Las apps no tienen anuncios y no te rastrean. Solo recogemos un recuento anónimo, para saber en cuántos ordenadores se usa. Empieza solo si aceptas, todo funciona igual si prefieres que no, y puedes desactivarlo cuando quieras. Esta web también cuenta visitas, sin saber de quién.",
   parts: [
     ["El recuento anónimo", [
@@ -217,7 +220,8 @@ export const privacyEs: Policy = {
       "El código es público: <a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">el servidor y la lista de lo que se puede enviar</a>.",
     ]],
     ["La app del teléfono", [
-      "Muestra lo que hay en tu propio Mac: los nombres y estados de los chats, las peticiones de tus sesiones y lo que hay en un día: tu calendario de Lark, las fechas encontradas en mensajes o anotadas por ti y las vacaciones de tus compañeros. Los calendarios del Mac no se envían. Salvo los informes diarios, la lista de quién espera y lo que hablaste con el asistente, nada de eso se guarda en el teléfono, y desaparece al desconectar. Con WeChat conectado, la lista de quién espera incluye también los comentarios de otros en tus publicaciones de Momentos: quién los escribió, qué dicen y el texto de tu publicación. Se guardan en el teléfono con esa lista, cifrados.",
+      "Muestra lo que hay en tu propio Mac: los nombres y estados de los chats, las peticiones de tus sesiones y lo que hay en un día: tu calendario de Lark, las fechas encontradas en mensajes o anotadas por ti y las vacaciones de tus compañeros. Los calendarios del Mac no se envían. Salvo los informes diarios, la lista de quién espera y lo que hablaste con el asistente, nada de eso se guarda en el teléfono, y desaparece al desconectar.",
+      "Cuando abres Conocidos, el teléfono pide a tu Mac una página de la lista, y una ficha solo cuando la pulsas: nombre, apodos, pronombre, cargo, equipo, responsable, ciudad, oficina, si es también la tuya, de qué se encarga, vuestra relación, cómo os conocisteis (puede incluir el nombre de un grupo), la línea que anotaste, cuánto habláis, cuántos grupos compartís, el tono con que escribes, cómo prefiere que le escriban, su zona horaria y el día en que se supo que dejó la empresa. Las impresiones, los teléfonos, los correos, los cumpleaños, las empresas, las fotos y las líneas de los chats no se envían al teléfono. No guarda nada de esto.",
       "El teléfono guarda solo la clave que lo conecta con tu Mac, el nombre de ese Mac, el idioma elegido, los 14 últimos informes diarios que viste, la última lista de quién espera tu respuesta y tu última conversación con el asistente. En un iPhone la clave está en el llavero; en Android va cifrada con el almacén de claves del sistema. No se sincroniza con otros dispositivos. Los informes, la lista y la conversación están cifrados y se borran al desvincular.",
       "Si tienes activada la copia de seguridad de Android, puede copiar los archivos de la app a tu cuenta de Google. La clave, los informes, la lista y la conversación van cifrados, y lo que los descifra no sale del teléfono.",
       "Al salir de la app, la pantalla de bloqueo y la Dynamic Island del iPhone, o una notificación en Android, muestran cuántos asuntos te esperan. En la pantalla de bloqueo y en la notificación solo está el número, sin nombres ni contenido; los nombres de las sesiones solo se ven al mantener pulsada la Dynamic Island. Para saber de qué te avisó ya, el teléfono guarda solo identificadores. Con la app cerrada, el sistema la deja conectarse a tu Mac de vez en cuando para actualizar el número. Todo esto lo muestra el propio teléfono, sin pasar por los servidores push de Apple ni de Google.",
@@ -247,7 +251,7 @@ export const privacyEs: Policy = {
       "Desconectar: en Ajustes &gt; Apps de chat, o con <code>shikigami telegram disconnect</code> y <code>shikigami whatsapp disconnect</code>. En Telegram se borra el acceso y se cierra la sesión. En WhatsApp se desvincula el dispositivo y se borra la carpeta citada. Si no se puede llegar a sus servidores, lo del ordenador se borra igualmente, y quitas el dispositivo también en el teléfono. Los registros y borradores propios de la guardia quedan en <code>~/.shikigami</code> hasta que borres esa carpeta.",
     ]],
     ["Esta web", [
-      "La web cuenta las visitas por sí misma, sin scripts de terceros ni cookies, y no guarda nada en tu navegador para ello. Cuando sales por primera vez de la página de inicio envía una sola línea: página e idioma, móvil u ordenador, de qué tipo de sitio vienes (como GitHub o un buscador), hasta dónde llegaste, qué botones pulsaste y una de cuatro duraciones.",
+      "La web cuenta las visitas por sí misma, sin scripts de terceros ni cookies, y no guarda nada en tu navegador para ello. Cuando sales por primera vez de la página de inicio o de una guía envía una sola línea: página e idioma, móvil u ordenador, de qué tipo de sitio vienes (como GitHub o un buscador), hasta dónde llegaste, qué botones pulsaste y una de cuatro duraciones.",
       "No llevas ningún número, y no se guardan ni tu dirección de red ni la dirección completa de la que vienes. La línea se suma al total del día y no se conserva.",
       "Con Do Not Track o Global Privacy Control no se envía nada.",
       "Cuando se descarga un instalador (install.sh o install.ps1) desde esta web, solo contamos cuántas veces ocurrió ese día y no guardamos la dirección de red. El script en sí está en GitHub. Si Shikigami está atrasado o no llega a GitHub, pregunta a esta web qué hay de nuevo. Eso no se cuenta y no dice nada de ti.",
@@ -268,7 +272,7 @@ export const privacyEs: Policy = {
 
 /** In every language of the app. tongues: the links to the others. */
 export const privacyKo: Policy = {
-  title: "개인정보 처리방침 · 시키가미", description: "시키가미의 iPhone, Android, Mac 앱이 어떤 데이터를 다루고, 어디에 보관하며, 어디를 거치는지.", home: "홈으로", date: "2026년 12월 31일부터 적용",
+  title: "개인정보 처리방침 · 시키가미", description: "시키가미의 iPhone, Android, Mac 앱이 어떤 데이터를 다루고, 어디에 보관하며, 어디를 거치는지.", home: "홈으로", date: "2027년 1월 1일부터 적용",
   lead: "시키가미는 계정이 필요 없습니다. 메시지와 연락처는 저희 서버를 거치지 않으며 개발자는 볼 수 없습니다. 앱에는 광고가 없고 사용자를 추적하지 않습니다. 시키가미가 모으는 것은 몇 대의 컴퓨터에서 쓰이는지 알기 위한 익명 집계뿐입니다. 동의한 뒤에만 시작하고, 거절해도 모든 기능을 쓸 수 있으며, 언제든 끌 수 있습니다. 이 웹사이트도 누구인지 모르는 채로 방문 수를 셉니다.",
   parts: [
     ["익명 집계", [
@@ -284,7 +288,8 @@ export const privacyKo: Policy = {
       "코드는 공개되어 있습니다: <a href=\"https://github.com/leeguooooo/shikigami/blob/main/stats\">서버와 보낼 수 있는 항목의 목록</a>.",
     ]],
     ["휴대폰 앱", [
-      "내 Mac에 있는 내용, 곧 대화의 이름과 상태, 세션이 보낸 요청, 그리고 하루 일정(Lark 캘린더, 메시지에서 찾았거나 직접 적어 둔 날짜, 동료의 휴가)을 보여 줍니다. Mac 캘린더의 일정은 보내지 않습니다. 일일 보고서, 답장 대기 목록, 어시스턴트와 나눈 대화를 빼면 휴대폰에 저장하지 않으며, 연결을 끊으면 사라집니다. WeChat을 연결하면 답장을 기다리는 사람 목록에 내 모멘트 게시물에 달린 다른 사람의 댓글도 들어갑니다. 쓴 사람, 내용, 내 게시물의 글입니다. 이 목록과 함께 암호화하여 휴대폰에 저장합니다.",
+      "내 Mac에 있는 내용, 곧 대화의 이름과 상태, 세션이 보낸 요청, 그리고 하루 일정(Lark 캘린더, 메시지에서 찾았거나 직접 적어 둔 날짜, 동료의 휴가)을 보여 줍니다. Mac 캘린더의 일정은 보내지 않습니다. 일일 보고서, 답장 대기 목록, 어시스턴트와 나눈 대화를 빼면 휴대폰에 저장하지 않으며, 연결을 끊으면 사라집니다.",
+      "휴대폰에서 아는 사람 목록을 열면 목록을 한 페이지씩 Mac에 요청하고, 카드는 누른 사람 것만 요청합니다. 이름, 부르는 이름, 대명사, 직함, 팀, 상사, 도시, 사무실, 나와 같은 사무실인지, 맡은 일, 나와의 관계, 알게 된 계기(그룹 이름이 들어갈 수 있음), 내가 적어 둔 한 줄, 얼마나 자주 이야기하는지, 함께 있는 그룹 수, 메시지를 쓰는 말투, 본인이 밝힌 연락 방식, 시간대, 퇴사한 것을 알게 된 날입니다. 인상, 전화번호, 메일 주소, 생일, 회사, 사진, 대화 원문은 휴대폰으로 보내지 않습니다. 휴대폰에는 아무것도 저장하지 않습니다.",
       "휴대폰에는 Mac에 연결하는 키, 그 Mac의 이름, 고른 언어, 최근에 본 일일 보고서 14개, 마지막으로 본 답장 대기 목록, 어시스턴트와 나눈 최근 대화만 보관합니다. 키는 iPhone에서는 키체인에 있고 Android에서는 시스템 키 저장소로 암호화되며, 다른 기기와 동기화되지 않습니다. 보고서, 목록, 대화는 암호화되며 페어링을 해제하면 지워집니다.",
       "Android에서 백업을 켜 두었다면 앱의 파일이 내 Google 계정에 복사될 수 있습니다. 키, 보고서, 목록, 대화는 암호화된 상태이며, 이를 푸는 키는 휴대폰 밖으로 나가지 않습니다.",
       "앱을 벗어나면 iPhone의 잠금 화면과 Dynamic Island, Android의 알림에 나를 기다리는 일이 몇 건인지 표시됩니다. 잠금 화면과 알림에는 건수만 있고 이름이나 내용은 없습니다. 세션 이름은 Dynamic Island를 길게 누를 때만 보입니다. 무엇을 알렸는지는 번호만 휴대폰에 남깁니다. 앱이 닫혀 있을 때도 시스템이 가끔 Mac에 연결하게 해 건수를 새로 고칩니다. 모두 휴대폰이 직접 표시하며 Apple이나 Google의 푸시 서버를 거치지 않습니다.",
@@ -314,7 +319,7 @@ export const privacyKo: Policy = {
       "연결 해제: 앱의 Settings &gt; Chat apps, 또는 <code>shikigami telegram disconnect</code>와 <code>shikigami whatsapp disconnect</code>. Telegram은 로그인 정보를 지우고 로그아웃합니다. WhatsApp은 기기 연결을 해제하고 위의 폴더를 지웁니다. 서버에 연결할 수 없어도 컴퓨터에 있는 것은 지우므로, 휴대폰의 기기 목록에서도 없애 주세요. 당번 자체의 기록과 초안은 <code>~/.shikigami</code>에 남으며, 그 폴더를 지우면 사라집니다.",
     ]],
     ["이 웹사이트", [
-      "웹사이트는 방문 수를 스스로 셉니다. 다른 회사의 스크립트나 쿠키를 쓰지 않고, 이를 위해 브라우저에 아무것도 저장하지 않습니다. 첫 화면을 처음 떠날 때 한 줄을 보냅니다. 페이지와 언어, 휴대폰인지 컴퓨터인지, 어떤 곳에서 왔는지(GitHub이나 검색 등), 어디까지 봤는지, 누른 버튼, 네 단계로 나눈 머문 시간입니다.",
+      "웹사이트는 방문 수를 스스로 셉니다. 다른 회사의 스크립트나 쿠키를 쓰지 않고, 이를 위해 브라우저에 아무것도 저장하지 않습니다. 첫 화면이나 안내 글을 처음 떠날 때 한 줄을 보냅니다. 페이지와 언어, 휴대폰인지 컴퓨터인지, 어떤 곳에서 왔는지(GitHub이나 검색 등), 어디까지 봤는지, 누른 버튼, 네 단계로 나눈 머문 시간입니다.",
       "방문자 번호는 없으며, 네트워크 주소와 들어온 곳의 전체 주소는 저장하지 않습니다. 받은 줄은 그날의 합계에 더할 뿐 남기지 않습니다.",
       "Do Not Track이나 Global Privacy Control이 켜져 있으면 아무것도 보내지 않습니다.",
       "이 웹사이트에서 설치 스크립트(install.sh 또는 install.ps1)를 받으면 그날 받은 횟수만 세고 네트워크 주소는 저장하지 않습니다. 스크립트 자체는 GitHub에 있습니다. Shikigami는 버전이 오래되었거나 GitHub에 연결할 수 없을 때 이 웹사이트에 새 버전의 내용을 물어봅니다. 이 요청은 세지 않으며 사용자에 대한 정보도 담지 않습니다.",

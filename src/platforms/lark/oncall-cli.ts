@@ -36,6 +36,7 @@ import { choiceFrom, lacks, whole } from "../../choices.ts";
 import { keepPlace } from "../../place.ts";
 import { SET_UP_IN, standsIn } from "./service-place.ts";
 import { asksFirst, projectOf } from "../../sessions/history.ts";
+import { never, proposal, samesFor, underSame } from "./oncall-same.ts";
 import { covers, end, FREE, given, HOURS, isFree, note as noteStep, steps } from "./oncall-mandate.ts";
 import { phone } from "./oncall-phone.ts";
 import { byMessage, followup } from "./followup.ts";
@@ -412,18 +413,26 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   if (op === "know") return know(desk, rest);
   if (op === "memory") return memory(desk, rest, desk, session);
   if (op === "ask") {
-    const usage = "ask --checked <where you looked, what you found> --advise <what you would do> [--short <the same in one sentence, at most " + MAX_SHORT + " characters>] [--read-only] [--blocked] [--single] [--changes] [--final <what cannot be undone> --no-other-way <what you looked at instead, and why it does not do>] [--chat <id of the group it is about> [--reply-to <om_…>]] [--project <name>] [--user] [--background <why it comes up> --option <…> --option <…> --recommend <A-D> --otherwise <what happens without an answer>] <text> [<session>], or without hurry: ask --no-hurry --checked <…> --advise <…> <question> [<session>], taken back with ask --drop <id>, or for a kind of work: ask --for <hours, at most " + HOURS + "> [--with <session,session>] <scope>";
+    const usage = "ask --checked <where you looked, what you found> --advise <what you would do> [--short <the same in one sentence, at most " + MAX_SHORT + " characters>] [--read-only] [--blocked] [--single] [--changes] [--final <what cannot be undone> --no-other-way <what you looked at instead, and why it does not do>] [--chat <id of the group it is about> [--reply-to <om_…>]] [--project <name>] [--user] [--background <why it comes up> --option <…> --option <…> --recommend <A-D> --otherwise <what happens without an answer>] <text> [<session>], or without hurry: ask --no-hurry --checked <…> --advise <…> <question> [<session>], taken back with ask --drop <id>, or for a kind of work: ask --for <hours, at most " + HOURS + "> [--with <session,session>] <scope>, or by a yes that the user gave for the same work: ask --under <id> --undo <how to take it back> [--project <name>] <what you do now>. With --same <the kind of work> the user can say yes to that for the day as well";
     if (rest[0] === "--drop") {
       if (rest.length !== 2 || !session) throw Error(usage);
       if (!drop(desk, rest[1]!, session())) throw Error("No open question of this session without hurry has that id. See oncall asked");
       return console.log("Taken back (" + rest[1] + "): the user no longer sees it.");
     }
     const left = [...rest], value = (flag: string) => { const i = left.indexOf(flag); return i < 0 ? undefined : (left.splice(i, 2)[1] ?? ""); };
+    const same = value("--same"), by = value("--under"), undo = value("--undo"), outside = left.includes("--outside");
+    if (outside) left.splice(left.indexOf("--outside"), 1);
     const hours = value("--for"), others = value("--with"), final = value("--final"), noWay = value("--no-other-way"), chat = value("--chat"), under = value("--reply-to"), project = value("--project"), background = value("--background"), recommend = value("--recommend"), otherwise = value("--otherwise"), checked = value("--checked")?.trim(), advise = value("--advise")?.trim(), options: string[] = [], short = value("--short")?.replace(/\s+/g, " ").trim(), flag = (x: string) => rest.includes(x);
     for (let o = value("--option"); o !== undefined; o = value("--option")) options.push(o);
     const parts = { background, options, recommend, otherwise }, some = (background ?? recommend ?? otherwise) !== undefined || options.length > 0, missing = lacks(parts);
     const plain = left.filter((x) => !["--read-only", "--blocked", "--single", "--changes", "--user", "--no-hurry"].includes(x));
     if (plain.length < 1 || plain.length > 2 || plain.some((x) => /^--[a-z-]+$/.test(x)) || !session) throw Error(usage);
+    if (by !== undefined) {
+      if (same !== undefined || outside || plain.length !== 1 || left.length !== 1 || [hours, others, final, noWay, chat, under, background, recommend, otherwise, checked, advise, short].some((x) => x !== undefined)) throw Error(usage);
+      const done = await underSame(desk, session(), project ?? projectOf(process.cwd()).name, by, plain[0]!, undo ?? "");
+      return console.log("Agreed (" + done.id + "): on " + new Date(done.agreed).toLocaleString("sv-SE").slice(0, 16) + " the user agreed to this kind of work in this project, until " + new Date(done.until).toLocaleString("sv-SE").slice(0, 16) + ". It is noted for them, with your undo. Do this one thing now, and only if it is clearly inside the scope below; in doubt do not, and ask with --outside. It lifts no check of your host.\n" + done.text);
+    }
+    if (undo !== undefined || (same !== undefined && ((hours ?? final ?? chat) !== undefined || flag("--no-hurry") || flag("--blocked") || flag("--read-only") || plain.length > 1))) throw Error(usage);
     if (hours !== undefined ? !(Number(hours) > 0 && Number(hours) <= HOURS) || plain.length > 1 || left.length > 1 : others !== undefined) throw Error(usage);
     if (short !== undefined && (short === "" || short.length > MAX_SHORT || hours !== undefined)) throw Error(usage);
     if (final !== undefined && (!final.trim() || final.length > 300 || hours !== undefined)) throw Error(usage);
@@ -449,13 +458,16 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
       const a = await ask(desk, owner, plain[0]!, undefined, undefined, { calm: true, ...work });
       return console.log("Noted (" + a.id + "). It is on the user's list after what is urgent, and nothing rings. The answer wakes " + a.owner + "; until then do nothing that depends on it, and do not ask again. If it is settled another way: oncall ask --drop " + a.id + ".");
     }
-    const about = { ...work, ...(short !== undefined ? { short } : {}), ...(final !== undefined ? { final: final.trim(), noWay: noWay!.trim() } : {}), readOnly: flag("--read-only"), blocked: flag("--blocked"), relayed: plain[1] !== undefined, ...(some ? { choice: choiceFrom(parts) } : {}) };
+    const about = { ...work, ...(short !== undefined ? { short } : {}), ...(final !== undefined ? { final: final.trim(), noWay: noWay!.trim() } : {}), readOnly: flag("--read-only"), blocked: flag("--blocked"), relayed: plain[1] !== undefined, ...(some ? { choice: choiceFrom(parts) } : {}), ...(same !== undefined ? { same: proposal(project ?? projectOf(process.cwd()).name, same) } : {}) };
     // The project is the repository this runs in, unless the session names another one.
     const place = { ...(chat ? { chat } : {}), ...(under ? { under } : {}), project: project ?? projectOf(process.cwd()).name };
     const side = hours === undefined && !flag("--user") ? sideGoes(desk, place, plain[0]!, about) : undefined;
     const other = hours === undefined && !flag("--user") && (side ? "to" in side : !!desk.plan() && "to" in goesTo(desk, place, plain[0]!, about));
     const why = instead(desk, owner, plain[0]!, { other, readOnly: flag("--read-only"), changes: flag("--changes"), single: flag("--single"), blocked: flag("--blocked"), final: final !== undefined, mandate: hours !== undefined });
     if (why) throw Error(why);
+    // What the user agreed to for this kind of work already is not asked again.
+    const had = other || outside || hours !== undefined || final !== undefined || flag("--blocked") || flag("--read-only") || never(plain[0] ?? "") ? [] : samesFor(desk, place.project);
+    if (had.length > 0) throw Error("Not asked yet. For this project the user agreed to:\n" + had.map((s) => "- " + s.id + ", until " + new Date(s.until).toLocaleString("sv-SE").slice(0, 16) + ": " + s.text).join("\n") + "\nIf this is clearly inside one of them and can be undone: oncall ask --under <id> --undo '<how to take it back>' '<what you do now, and why>'. If not, or in doubt, send the same again with --outside.");
     // What the host stopped, what cannot be undone, what only reads and a mandate have rules of their own.
     if (!other && hours === undefined && final === undefined && !flag("--blocked") && !flag("--read-only")) await first();
     if (other && !some) throw Error("Not sent. A colleague decides this, and they do not know what you know. Ask again with --background '<why it comes up now>' --option '<…>' --option '<…>' (2 to 4) --recommend <A-D> --otherwise '<what happens without an answer>'. The text itself is the question, in one sentence.");

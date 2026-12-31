@@ -50,6 +50,17 @@ function plainRunner(bin: string, env: NodeJS.ProcessEnv, ms: number): CliRun {
 }
 const listPath = (env: Env) => join(cacheDir(env), "tools-list.json");
 const usePath = (env: Env): string | null => Bun.which("use", { PATH: toolEnv(env).PATH });
+/** The lines of an upgrade that are about this tool. use ends badly also when something else it looked at was not clear. */
+const ownRows = (out: Obj | null, id: string) => list(out?.items).filter((x) => str(x.name) === id || str(x.name).startsWith(id + "@"));
+const short = (x: Obj) => ["failed", "pending", "unverified"].includes(str(x.status)) || (x.status === "manual" && ["cli", "app"].includes(str(x.channel)));
+/** Whether the tool itself is as new as it can be. */
+export const renewed = (out: Obj | null, id: string): boolean => { const own = ownRows(out, id); return own.some((x) => ["updated", "current", "completed"].includes(str(x.status))) && !own.some(short); };
+/** What use says went wrong, for the user to read: one short line. */
+export function whyNot(out: Obj | null, id: string): string {
+  const own = ownRows(out, id), all = own.some(short) ? own.filter(short) : own.length > 0 ? own : list(out?.items);
+  return str(all.find((x) => str(x.reason) !== "")?.reason).replace(/\s+/g, " ").trim().slice(0, 200);
+}
+
 export interface ToolDeps {
   /** use, or null where it is not installed. The time is how long it may take. */
   use: (ms: number) => CliRun | null;
@@ -185,7 +196,7 @@ export class Tools {
   private job: Job | undefined;
   private tried: Try | undefined;
   /** list: no list of tools could be had. Others name the job that did not work, with the tool. */
-  private trouble: { what: "list" | Job["doing"]; id?: string } | undefined;
+  private trouble: { what: "list" | Job["doing"]; id?: string; said?: string } | undefined;
   /** Whether anything here says what is installed: false while only the list that came along shows. */
   private known = false;
   changed: () => void = () => {};
@@ -361,7 +372,7 @@ export class Tools {
   /** One at a time. While something else installs it waits, and says so. */
   private async work(job: Job, args: string[]): Promise<void> {
     this.job = job; this.trouble = undefined; this.changed();
-    let ok = false;
+    let ok = false, why = "";
     try {
       // use brings what the family needs. One without a list is too old for --agents and uninstall as well.
       const able = this.deps.use(1) !== null && (await this.say(["catalog", "--help"], 15_000)).code === 0;
@@ -369,7 +380,11 @@ export class Tools {
         const until = this.deps.now() + PATIENCE_MS;
         for (;;) {
           const { code, out } = await this.say(args, 9 * 60_000);
-          if (code !== BUSY || this.deps.now() >= until) { ok = code === 0 && out !== null; break; }
+          if (code !== BUSY || this.deps.now() >= until) {
+            ok = out !== null && (code === 0 || (job.doing === "upgrade" && renewed(out, job.id)));
+            if (!ok) why = whyNot(out, job.id);
+            break;
+          }
           job.waits = true; this.changed();
           await this.deps.wait(AGAIN_MS);
         }
@@ -384,7 +399,7 @@ export class Tools {
       if (job.doing === "remove" ? there : !there) ok = false;
     } catch { ok = false; }
     this.keep();
-    if (!ok) this.trouble = { what: job.doing, id: job.id };
+    if (!ok) this.trouble = { what: job.doing, id: job.id, ...(why ? { said: why } : {}) };
     if (this.job === job) this.job = undefined;
     this.changed();
   }

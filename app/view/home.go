@@ -46,7 +46,9 @@ func (m *Model) home() {
 		m.board()
 		m.where(partSwitches, m.switches)
 		m.stuck()
-		m.onlyThere()
+		if m.narrow() {
+			m.onlyThere()
+		}
 	})
 }
 
@@ -359,6 +361,11 @@ func (m *Model) ask(a desk.Ask) {
 		}
 		answers()
 	})
+	if m.canShare(a) { // below, as a narrow window has no room beside them
+		ui.Row().Style(s.Justify(s.End), s.Padding(0, 16, 12, 16)).Children(func() {
+			button(t.Same.Give, nil, plain, func() { m.shareThis(a) }).Disabled(m.locked)
+		})
+	}
 }
 
 // stuck is the chats that stopped by themselves.
@@ -400,7 +407,7 @@ func (m *Model) stuck() {
 func (m *Model) fix(c desk.Chat, k look) {
 	if c.Reason == desk.ReasonOffline {
 		button(m.T.Reopen, icons.RotateCcw, k, func() { m.Do(desk.Action{Do: desk.Reopen, ID: c.ID, App: c.App, Name: c.Name}) }).Disabled(m.locked)
-	} else if m.afar() { // the Mac cannot show the chat here
+	} else if !m.chatOpens(c.App) { // the Mac cannot show the chat here
 		button(m.T.Resume, nil, k, m.about(c, desk.Cover)).Disabled(m.locked)
 	} else {
 		button(m.T.OpenChat[c.App], icons.ExternalLink, k, func() { m.Do(desk.Action{Do: desk.OpenChat, ID: c.ID, App: c.App}) })

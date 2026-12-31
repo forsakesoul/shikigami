@@ -14,7 +14,7 @@ import (
 // the graph stays empty.
 func (m *Model) strangers() bool {
 	x := m.snap.Get()
-	return !m.afar() && x.Net != nil && !x.Learning.On && !m.appless() && !slices.ContainsFunc(x.Net.Readings, func(r desk.Reading) bool { return r.On })
+	return !m.narrow() && x.Net != nil && !x.Learning.On && !m.appless() && !slices.ContainsFunc(x.Net.Readings, func(r desk.Reading) bool { return r.On })
 }
 
 // meet offers to get to know the people, where they are missed: above the page
