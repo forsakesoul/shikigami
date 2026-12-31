@@ -311,12 +311,17 @@ export class Desk {
   /** Drafts that were not sent, and what the user answered. */
   trials: Trials;
   protected account?: { owner: string; at: number };
+  /** Was that so less than a minute ago? */
+  protected lately(): boolean {
+    const last = this.account, age = now() - (last?.at ?? 0);
+    return last !== undefined && last.owner === this.plan()?.owner && age >= 0 && age < ACCOUNT_MS;
+  }
   /** Is the user of the plan logged in? For reading only, and remembered for a minute: whatever sends asks api.identity() itself. */
-  protected signedIn(): boolean {
-    const owner = this.plan()?.owner, last = this.account, age = now() - (last?.at ?? 0);
-    if (last !== undefined && last.owner === owner && age >= 0 && age < ACCOUNT_MS) return true;
+  protected signedIn(who = () => this.api.identity()): boolean {
+    if (this.lately()) return true;
+    const owner = this.plan()?.owner;
     this.account = undefined;
-    if (this.api.identity() !== owner) return false;
+    if (who() !== owner) return false;
     this.account = { owner, at: now() };
     return true;
   }
@@ -561,7 +566,7 @@ export class Desk {
     });
     if (!pending.length) return s;
     try {
-      if (this.plan()?.owner !== this.api.identity()) return s;
+      if (this.plan()?.owner !== (await this.api.signedInAs())) return s;
     } catch {
       return s;
     }

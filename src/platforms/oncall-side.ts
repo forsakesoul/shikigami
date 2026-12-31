@@ -76,6 +76,8 @@ export abstract class TalkApi implements DeskApi {
 
   /** The account that is signed in. Quick: the whole service waits for it. */
   abstract identity(): string;
+  /** The same, without holding up the rest where a program has to be asked. */
+  async signedInAs(): Promise<string> { return this.identity(); }
   abstract resolve(scope: Target["scope"], name: string): Promise<Target>;
   abstract recent(scope: Target["scope"]): Promise<Target[]>;
   abstract search(scope: Target["scope"], query: string): Promise<Hit[]>;

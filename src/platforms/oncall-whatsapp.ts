@@ -20,6 +20,7 @@ import { listenWhatsapp } from "./whatsapp/listen.ts";
 import type { Turn } from "./whatsapp/pace.ts";
 import { put, take } from "./whatsapp/send.ts";
 import { account, childEnv, isObject, linkedOnce, parseWacli, storeDir, wacliPath, wacliRunner } from "./whatsapp/wacli.ts";
+import { answered, LOOK_MS } from "./look.ts";
 import type { ChatError, CliResult, CliRun } from "./types.ts";
 import { heardIn } from "./waiting.ts";
 
@@ -43,10 +44,12 @@ export class WhatsappApi extends TalkApi {
   protected override groups = true;
   override book: Book = "chats";
   /** The owner is the linked account. */
-  constructor(private run: CliRun, /** Who is linked, read on this computer. */ private who: () => CliResult, now?: () => number, private sleep: (ms: number) => Promise<void> = Bun.sleep) { super(now); }
+  constructor(private run: CliRun, /** Who is linked, read on this computer. */ private who: () => CliResult, now?: () => number, private sleep: (ms: number) => Promise<void> = Bun.sleep, /** The same as who, while everything else goes on. */ private look: () => Promise<CliResult> = async () => who()) { super(now); }
 
-  identity(): string {
-    const r = account(parseWacli(this.who()));
+  identity(): string { return this.linked(this.who()); }
+  override async signedInAs(): Promise<string> { return this.linked(answered(await this.look(), "wacli", "whatsapp")); }
+  private linked(got: CliResult): string {
+    const r = account(parseWacli(got));
     if (!r.ok) throw trouble(r.error);
     // Without the number of the device, which changes with every link.
     const me = r.value?.replace(/:\d+(?=@)/, "");
@@ -167,7 +170,7 @@ export function whatsappDesk(env: NodeJS.ProcessEnv = process.env): WhatsappDesk
     const r = spawnSync(b, ["--store", storeDir(env), "--json", "--read-only", "auth", "status"], { env: childEnv(b, env), encoding: "utf8", timeout: 5_000 });
     return { code: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
   };
-  return new WhatsappDesk(new WhatsappApi(run, who), undefined, (_owner, ring) => listenWhatsapp({ bin: bin() ?? "wacli", env, ring, log: (line) => console.error(line) }));
+  return new WhatsappDesk(new WhatsappApi(run, who, undefined, undefined, async () => { const b = bin(); return b === null ? none : wacliRunner(b, env, LOOK_MS)(["auth", "status"]); }), undefined, (_owner, ring) => listenWhatsapp({ bin: bin() ?? "wacli", env, ring, log: (line) => console.error(line) }));
 }
 
 /** shikigami whatsapp oncall … */

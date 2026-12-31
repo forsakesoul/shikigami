@@ -16,6 +16,8 @@ import { projectOf, type Doing } from "../../sessions/history.ts";
 import { ocsHome } from "../../store.ts";
 import { meets, OUR_APP } from "../../signed-parent.ts";
 import { selfCommand } from "../../idle.ts";
+import { forgetShell } from "../../shell-env.ts";
+import { cliRunner } from "../run.ts";
 import { hangs, pollerPath, readState, removeWatch } from "../../wake.ts";
 import { nextTime, Unclear } from "../../when.ts";
 import { chatPlatform } from "../index.ts";
@@ -74,9 +76,9 @@ import { groupLimit, isLimit, setGroupLimit, usedUp } from "./wechat-limit.ts";
 import { MANNERS, mannerOf, setManner, type Manner } from "./manner.ts";
 import { facesDir, facesOf, lookAtFaces, type Want } from "./faces.ts";
 import { choose } from "./notify.ts";
-import { Recommended } from "../../recommended.ts";
+import { ASK_COMMAND, Recommended, type Programs } from "../../recommended.ts";
 import { outcomes, type Outcome } from "../../plugins.ts";
-import { AI_NAME, choiceOf, choose as chooseAi, findAis, firstOf, programOf, type FoundAi } from "../../ai.ts";
+import { AI_NAME, choiceOf, choose as chooseAi, firstOf, programOf, type FoundAi } from "../../ai.ts";
 import { spent } from "../../ai-use.ts";
 import { smallOf } from "../../confined.ts";
 import { LEVELS, levelOf, setLevel } from "../../triage.ts";
@@ -111,7 +113,8 @@ const ACTING = ["pause", "resume", "all", "unall", "trial", "live", "cover", "ho
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
   "fd-cover", "fd-uncover", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
   "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-heard", "all-learn", "all-stop", "all-forget", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "bk-back", "bk-save", "bk-open", "pa-on", "pa-off", "wx-seen", "tr-open", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "tk-say", "tk-pick", "tk-yes", "tk-no", "tk-undo"] as const;
-type Standings = { app: string; state: string; how?: string }[];
+type Standing = { app: string; state: string; how?: string };
+type Standings = Standing[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
 type Wish = { do: Verb; id: string; app: Desk["app"]; tag: string; rule: string; person: string };
@@ -250,14 +253,14 @@ export interface Deps {
   dates?: DatesPage;
   todos?: TodosPage;
   /** Where every chat app stands; asks their programs. */
-  apps?: () => Promise<Standings>;
+  apps?: (told: (s: Standing) => void) => Promise<Standings>;
   daily?: DailyPage;
   memory?: MemoryPage;
   backup?: Backups;
   /** Not where something is only tried out. */
   tools?: Toolbox;
-  /** The AIs on this computer. */
-  ais?: () => FoundAi[];
+  /** What the programs on this computer say. May take long. */
+  ask?: () => Promise<Programs>;
   /** What is recommended with Shikigami: src/recommended.ts. */
   extras?: Pick<Recommended, "look" | "view" | "install" | "no">;
   /** What became of plugin runs: src/plugins.ts. */
@@ -306,7 +309,8 @@ export class AppSession {
   /** Why connecting Lark did not work, in the words of its set-up. */
   private unlinked = "";
   async lookAtApps(): Promise<void> {
-    if (this.deps.apps) this.standing = await this.deps.apps().catch(() => this.standing);
+    // One that takes long keeps nothing back about the others.
+    if (this.deps.apps) this.standing = await this.deps.apps((s) => { this.standing = [...this.standing.filter((x) => x.app !== s.app), s]; }).catch(() => this.standing);
     if (await this.deps.mayAct()) this.startWithDrafts();
   }
   /** Connected, and yet it cannot be read for a while: nobody is answered there. A lost sign-in has a state of its own. */
@@ -321,7 +325,7 @@ export class AppSession {
   private apps() {
     const fault = this.fault();
     return CHAT_APPS.filter((app) => this.knows.includes(app)).map((app) => {
-      const connected = this.desks.some((d) => d.app === app), x = this.standing.find((s) => s.app === app), how = (app === "lark" && !connected && this.unlinked) || x?.how;
+      const connected = this.desks.some((d) => d.app === app), x = this.standing.find((s) => s.app === app) ?? this.desk.get<Standing | null>("standing:" + app), how = (app === "lark" && !connected && this.unlinked) || x?.how;
       return { app, connected, ...this.sideTrouble(app) ?? { state: app === "lark" && connected ? (fault === "lark" ? "signin" : "ready") : x?.state ?? (connected ? "ready" : "unclear"), ...(how ? { how } : {}) } };
     });
   }
@@ -334,7 +338,7 @@ export class AppSession {
     if (!this.desk.isSetUp()) throw new Refused("failed", "On-call could not be set up");
     this.desk.set("begun", this.deps.now());
     // An app from before it had that step shows the chat apps for it.
-    this.deps.extras?.look(this.lang());
+    await this.lookAround();
     this.desk.set("first-use", this.deps.extras?.view(this.lang()).items.length ? "extras" : "app");
     await this.lookAtApps();
     this.changed();
@@ -710,14 +714,14 @@ export class AppSession {
       if (verb === "tr-open") return this.confirmFolder();
       if (verb === "wx-seen") { this.desk.set(WECHAT_NEWS, this.deps.now()); this.changed(); return undefined; }
       if (verb === "pa-on" || verb === "pa-off") { changePuts(process.env, (s) => { s.on = verb === "pa-on"; }); ensureKeeper(); this.changed(); return undefined; }
-      if (verb === "ai-look") { this.lookAtAis(); if (this.ais?.find((x) => x.id === choiceOf(process.env)?.id)?.ready) await this.aiWorks(); this.changed(); return undefined; }
+      if (verb === "ai-look") { await this.lookAtAis(); if (this.ais?.find((x) => x.id === choiceOf(process.env)?.id)?.ready) await this.aiWorks(); this.changed(); return undefined; }
       if (verb === "ai-set") return this.useAi(wish.id, text(a.text));
       if (verb === "ai-small") return this.saveUp(text(a.text));
       if (verb === "ai-sort") { const to = LEVELS.find((l) => l === text(a.text)); if (!to) throw new Refused("unknown"); setLevel(process.env, to); this.changed(); return undefined; }
       if (verb === "ai-login") return this.signInToAi(wish.id);
       if (verb.startsWith("rc-")) {
         if (!this.deps.extras || !this.withPeople) throw new Refused("unknown");
-        if (verb === "rc-look") this.deps.extras.look(this.lang());
+        if (verb === "rc-look") await this.lookAround();
         else if (verb === "rc-no") this.deps.extras.no();
         else if (verb === "rc-open") await this.openRex();
         else if (!this.deps.extras.install(text(a.text).split(" "))) throw new Refused("gone");
@@ -808,10 +812,14 @@ export class AppSession {
     return undefined;
   }
   private ais?: FoundAi[];
-  lookAtAis(): void { this.ais = this.deps.ais?.(); }
+  private programs?: Programs;
+  private finds?: Promise<void>;
+  lookAtAis(): Promise<void> { return (this.finds ??= (async () => { try { this.programs = await this.deps.ask?.(); this.ais = this.programs?.ais; } catch { /* as before */ } finally { this.finds = undefined; } })()); }
+  /** The AIs, and what is recommended here. */
+  async lookAround(): Promise<void> { await this.lookAtAis(); if (this.programs || !this.deps.ask) this.deps.extras?.look(this.lang(), this.programs); }
   /** Something was installed. The first AI is looked at, so that the user can sign in to it. */
   extrasChanged(): void {
-    if (this.ais?.length === 0 && (this.deps.extras?.view(this.lang()).items as { id: string; state: string }[] | undefined)?.some((x) => (x.id === "codex" || x.id === "claude") && x.state === "here")) this.lookAtAis();
+    if (this.ais?.length === 0 && (this.deps.extras?.view(this.lang()).items as { id: string; state: string }[] | undefined)?.some((x) => (x.id === "codex" || x.id === "claude") && x.state === "here")) void this.lookAtAis().then(() => this.changed());
     this.changed();
   }
   /** The Skills that can give the voice, without their texts. Not looked for at every state, which is asked for all the time. */
@@ -862,7 +870,7 @@ export class AppSession {
   }
   /** The user names the AI. What rested because of the other one goes on. */
   private async useAi(id: string, model: string): Promise<undefined> {
-    this.lookAtAis();
+    await this.lookAtAis();
     const to = this.ais?.find((x) => x.id === id && x.ready);
     if (!to || (to.models && !to.models.includes(model))) throw new Refused("gone");
     chooseAi(process.env, { id: to.id, ...(to.models ? { model } : {}) });
@@ -1705,8 +1713,16 @@ export function testHome(env: NodeJS.ProcessEnv = process.env, mine = userInfo()
   return used.every((u) => own.every((o) => u !== o && !u.startsWith(o + "/")));
 }
 
+/** Asks them in a process of its own, so that one that hangs holds up nothing here. */
+async function askApart(): Promise<Programs> {
+  const [bin, ...self] = selfCommand(), r = await cliRunner(bin!, process.env, 45_000)([...self, ASK_COMMAND]);
+  forgetShell(); // what the user sets there may be new, too
+  if (r.code !== 0) throw Error("The programs could not be asked");
+  return JSON.parse(r.stdout) as Programs;
+}
+
 /** `shikigami oncall app` */
-export async function app(make: () => Desk, accounts?: Accounts, round?: MailRound, dates?: DatesPage, daily?: (desk: Desk) => DailyPage, apps?: (desk: Desk) => Promise<Standings>, tools?: (desk: Desk) => Toolbox, join?: (desk: Desk) => Record<string, Joining>, wecom?: Accounts, help?: (desk: Desk) => Helping, front?: Accounts, todos?: TodosPage, memory?: (desk: Desk) => MemoryPage, backup?: (desk: Desk) => Backups): Promise<void> {
+export async function app(make: () => Desk, accounts?: Accounts, round?: MailRound, dates?: DatesPage, daily?: (desk: Desk) => DailyPage, apps?: (desk: Desk, told: (s: Standing) => void) => Promise<Standings>, tools?: (desk: Desk) => Toolbox, join?: (desk: Desk) => Record<string, Joining>, wecom?: Accounts, help?: (desk: Desk) => Helping, front?: Accounts, todos?: TodosPage, memory?: (desk: Desk) => MemoryPage, backup?: (desk: Desk) => Backups): Promise<void> {
   const parent = process.ppid, trying = testHome();
   // Started by our signed app, or working on a home made for tests. Anything else, also a build of the app signed
   // for this Mac only, may look and not touch.
@@ -1720,8 +1736,8 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   const desk = make(), box = trying ? undefined : tools?.(desk), s = new AppSession(desk, {
     ...(box ? { tools: box } : {}), ...(extras ? { extras } : {}), outcomes, ...(join && !trying ? { join: join(desk) } : {}), ...(help && !trying ? { help: help(desk) } : {}),
     now: Date.now, mayAct, run: sys.run, running: () => receiverRunning(), touched: () => { if (!trying) touchBar(); }, ...(trying ? { prepare: async () => desk.prepare() } : {}), tabs: () => readTabs(process.env),
-    hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts, wecom, front, round, dates, todos, daily: daily?.(desk), memory: memory?.(desk), backup: backup?.(desk), ...(apps ? { apps: () => apps(desk) } : {}),
-    doing: (owner) => mine().history.doing(owner), names: () => mine().tabs(), blocked: () => mine().blocked(), awaits: () => mine().awaits(), ais: () => findAis(process.env),
+    hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts, wecom, front, round, dates, todos, daily: daily?.(desk), memory: memory?.(desk), backup: backup?.(desk), ...(apps ? { apps: (told: (s: Standing) => void) => apps(desk, told) } : {}),
+    doing: (owner) => mine().history.doing(owner), names: () => mine().tabs(), blocked: () => mine().blocked(), awaits: () => mine().awaits(), ask: askApart,
   });
   let before = "", greeted = false, looking: Promise<void> | undefined;
   /** What it finds goes out with the next push. */
@@ -1758,9 +1774,9 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
       if (!("ok" in answer) || !line.includes('"hello"')) return;
       if (greeted) return push();
       greeted = true;
-      await Promise.race([Promise.all([s.lookAtSessions(), s.lookAtNames().catch(() => {}), s.lookAtApps()]), Bun.sleep(5_000)]);
-      s.lookAtAis();
-      extras?.look(localeOf(desk.get("locale")));
+      const apps = s.lookAtApps(), around = s.lookAround();
+      await Promise.race([Promise.all([s.lookAtSessions(), s.lookAtNames().catch(() => {}), Promise.race([apps, Bun.sleep(1_500)])]), Bun.sleep(5_000)]);
+      for (const later of [apps, around]) void later.then(push, () => {});
       try { s.state(); } catch { /* push() tells */ } // which sessions there are to look at
       const told = s.lookAtDoings();
       await Promise.race([told, Bun.sleep(1_500)]);
