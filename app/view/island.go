@@ -73,6 +73,9 @@ type Setting struct {
 	Notch [2]float32
 	// Bar is the height of the menu bar, 0 where none shows.
 	Bar float32
+	// Side is where it is along the top edge. At a side it hangs below the menu
+	// bar, also when it is open, and has no notch.
+	Side Side
 }
 
 func (n Setting) notched() bool { return n.Notch[0] > 0 }
@@ -214,6 +217,14 @@ func (x *Island) place() {
 	if now.Hidden || now.hush() {
 		x.over = false
 		x.rest()
+	}
+}
+
+// Moved looks again where it belongs, after that was changed.
+func (x *Island) Moved() {
+	if x.c != nil {
+		x.place()
+		x.look()
 	}
 }
 
@@ -556,9 +567,24 @@ func (x *Island) wide() float32 {
 // head is the height of a card's first line, which is beside the notch.
 func (x *Island) head() float32 { return max(x.set.Get().Notch[1], 36) }
 
+// left is where in the window it begins. At a side of the screen it grows away
+// from that.
+func (x *Island) left(w float32) float32 {
+	switch x.set.Get().Side {
+	case Left:
+		return inset
+	case Right:
+		return IslandWidth - inset - w
+	}
+	return (IslandWidth - w) / 2
+}
+
 // drop is how far below the edge it hangs: a mark without a notch leaves the
 // menu bar alone.
 func (x *Island) drop() float32 {
+	if n := x.set.Get(); n.Side != Middle && !n.Slim && x.stage.Get() != mark {
+		return n.Bar
+	}
 	if n := x.set.Get(); x.stage.Get() == mark && !n.notched() && !n.Slim {
 		if x.strip() {
 			return n.Bar
@@ -584,7 +610,7 @@ func (x *Island) parts() []ui.Rect {
 	if h == 0 {
 		return nil
 	}
-	return []ui.Rect{{X: (IslandWidth - w) / 2, Y: x.drop(), W: w, H: h}}
+	return []ui.Rect{{X: x.left(w), Y: x.drop(), W: w, H: h}}
 }
 
 // View is the window.
@@ -645,9 +671,10 @@ func (x *Island) body() {
 	h := ui.Spring(func() float32 { _, h := x.size(); return h }, grow)
 	y := ui.Spring(x.drop, grow)
 	ui.WatchFunc(x.parts, func(l, _ []ui.Rect) { x.Region(l) }, slices.Equal)
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Start)).Children(func() {
 		ui.Box().Style(s.Position(s.Relative), s.NoShrink(true), s.Dynamic(func() s.Attr {
-			return s.Of(s.Width(max(0, w.Get())+2*flare), s.Height(max(0, y.Get()+h.Get())))
+			w := max(0, w.Get())
+			return s.Of(s.Width(w+2*flare), s.Height(max(0, y.Get()+h.Get())), s.Margin(0, 0, 0, x.left(w)-flare))
 		})).Draw(func(p *ui.Painter, r ui.Rect) {
 			top := y.Get()
 			r.Y, r.H = r.Y+top, r.H-top
@@ -666,8 +693,11 @@ func (x *Island) body() {
 				ui.Show(func() bool { return x.stage.Get() == mark }, x.mark)
 				ui.Show(func() bool { return x.stage.Get() >= peek }, func() {
 					var in ui.Element
-					// In the middle while the island grows to both sides.
-					ui.Column().Ref(&in).Style(s.Position(s.Absolute), s.Top(0), s.Left(s.Percent(50)), s.Dynamic(func() s.Attr { w := x.wide(); return s.Of(s.Width(w), s.Margin(0, 0, 0, -w/2)) }), comes).Children(x.card)
+					// It stays in its place while the island grows to one side or both.
+					ui.Column().Ref(&in).Style(s.Position(s.Absolute), s.Top(0), s.Dynamic(func() s.Attr {
+						w, from := x.wide(), map[Side]float32{Left: 0, Middle: 0.5, Right: 1}[x.set.Get().Side]
+						return s.Of(s.Width(w), s.Left(s.Percent(100*from)), s.Margin(0, 0, 0, -w*from))
+					}), comes).Children(x.card)
 					size := in.Size()
 					ui.Watch(func() float32 { return size.Get().Height }, func(v, _ float32) {
 						if v > 0 {
