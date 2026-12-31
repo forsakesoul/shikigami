@@ -53,7 +53,7 @@ import { bothIn, isSides, listed, pickOf, question, settle, type Both } from "..
 import { chatView } from "../../things.ts";
 import { taskSession } from "../../sessions/task.ts";
 import { liveAddresses } from "../../wake-cli.ts";
-import { circleOf } from "./people.ts";
+import { circleOf, placedAtWork } from "./people.ts";
 import { like } from "../named.ts";
 import { job, jobPrompt, keep, type Job } from "../job.ts";
 import { change as changeTalk, entries as talkEntries, MAX_SAID, press, say as sayTo, talkView, type Part as TalkPart, type Press } from "../talk.ts";
@@ -684,7 +684,7 @@ export class AppSession {
   /** Who comments on Douyin is not somebody the user knows. Of them only those are here whom the user moved or set something for;
    * who is noted or linked comes with a name of their own. */
   private known(): Contact[] {
-    const moved = this.desk.get<object | null>("circles") ?? {}, marks = shownMarks()?.people ?? {};
+    const moved = { ...this.desk.get<object | null>("circles"), ...placedAtWork(this.desk) }, marks = shownMarks()?.people ?? {};
     return [...this.contacts().map((c) => ({ key: keyOf(c.app, c.id), app: c.app, name: c.name })), ...this.fans().filter((f) => Object.hasOwn(moved, f.key) || Object.hasOwn(marks, f.key))];
   }
   private everybody() { return peopleView(this.desk, this.known(), this.deps.now(), this.locale).people as Shown[]; }

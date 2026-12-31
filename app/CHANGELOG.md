@@ -1,5 +1,11 @@
 # Shikigami for Mac
 
+## 0.44.0
+
+- **One group on the People page.** Pick it at the top, or click its purple name in the graph, and the graph and the list keep only the people you know there. The search finds groups by name too. Names of Lark groups appear once on-call has read the group again (#760).
+- **Unsorted** has a place of its own at the top of People while there is anybody. Clients on WeChat, Telegram or WhatsApp can go with work, one by one or several at once. That is for this page only: your chats with them stay private, and no session for work sees them (#760).
+- **A search in the graph** lays out those who match anew, also the ones that were not drawn. "N more people" now counts only the circle you look at (#760).
+
 ## 0.43.0
 
 - **Another of your Macs may do everything on this one,** once you allow it here and confirm with Touch ID or the password of this Mac: a new Mac when you connect it, one connected before under Settings > Devices, or when it asks. Each row there says what that Mac may do and since when, and takes it back, which ends its connection at once. A yes in Lark stays for what a phone may do, since a session could send it in your name. What another Mac changes here is written down on this Mac: which one, when and which step, without any content.
