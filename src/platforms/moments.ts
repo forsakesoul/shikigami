@@ -24,7 +24,7 @@ export async function lookForComments(desk: Desk, now: number): Promise<void> {
 /** Those that wait, as rows of the list. */
 export const commentsIn = (desk: Desk, now: number): Waiting[] => kept(desk).filter((c) => !c.done && now - c.at <= KEEP_MS).map((c) => {
   const idle = c.drop ? "dropped" : onlyThanks("text", c.text) ? "thanks" : undefined;
-  return { id: c.id, app: desk.app, ...(desk.label ? { account: desk.label } : {}), scope: "person", name: c.name, who: "", peer: c.who, text: c.text, type: "text", at: c.at, from: c.at, ...(idle ? { idle } : {}), moment: { post: c.said, mine: c.mine === true, send: desk.api.remark !== undefined } } satisfies Waiting;
+  return { id: c.id, app: desk.app, ...(desk.label ? { account: desk.label } : {}), scope: "person", name: c.name, who: "", peer: c.who, text: c.text, type: "text", at: c.at, from: c.at, ...(idle ? { idle } : {}), moment: { post: c.said, mine: c.mine === true, send: desk.api.answerComment !== undefined } } satisfies Waiting;
 });
 export function markComment(desk: Desk, id: string, how: { drop: boolean } | { done: true }): boolean {
   const c = commentOf(desk, id);

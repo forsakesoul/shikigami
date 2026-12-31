@@ -2,8 +2,7 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { join } from "node:path";
 import { answers, answerView, askAnswer, dropAnswer, goAnswer, pressAnswer, UNDO_MS } from "../src/platforms/answer.ts";
-import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
-import { AppSession } from "../src/platforms/lark/oncall-app.ts";
+import { type DeskApi, OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { WechatApi, WechatDesk } from "../src/platforms/oncall-wechat.ts";
 import { dropWaiting, lookForWaiting, tidyWaiting, undropWaiting, waitingView, wantWaiting } from "../src/platforms/waiting.ts";
@@ -97,7 +96,7 @@ test("the AI gets the comment only when asked, with the post and how the user wr
 test("once it can be sent: only after a press, gone when sent, and never twice when that is not certain", async () => {
   const out: string[][] = [];
   let how: "sent" | "failed" | "unsure" | "throws" = "failed";
-  d.api.remark = async (c, text, key) => { out.push([c.post, c.comment, text, key]); if (how === "throws") throw Error("timeout"); return how; };
+  (d.api as DeskApi).answerComment = async (c, text, key) => { out.push([c.post, c.comment, text, key]); if (how === "throws") throw Error("timeout"); return how; };
   await look(); await written();
   expect(view()[0]!.moment!.send).toBe(true);
   const press = async () => { const x = pressAnswer(d, id(1), "The harbour", Date.now()); if (!x) return false; setSystemTime(Date.now() + UNDO_MS); goAnswer(d, id(1), x, Date.now()); await answers(d); return true; };

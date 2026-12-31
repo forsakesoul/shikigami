@@ -28,7 +28,7 @@ export type DeskApi = Omit<OncallApi, "bin" | "run"> & {
   /** What is taken in the calendar of somebody, as far as they let the user see it. Left out where the app has none; Lark's is in free.ts. */ taken?(who: string, name: string, from: number, to: number): Promise<Block[]>;
   /** Reads who wrote since then, for the list of those who wait (../waiting.ts). */ glance?(from: number): Promise<void>;
   /** What others wrote since then below the user's own posts. Undefined: the app's program does not tell the comments apart. */ comments?(from: number, known: ReadonlySet<string>): Promise<Comment[] | undefined>;
-  /** Answers one of them, once and for good: "failed" only where it is certain that nothing went out. Left out while the app's program cannot do it. */ remark?(c: Comment, text: string, id: string): Promise<"sent" | "failed" | "unsure">;
+  /** Answers one of them, once and for good: "failed" only where it is certain that nothing went out. Left out while the app's program cannot do it. */ answerComment?(c: Comment, text: string, id: string): Promise<"sent" | "failed" | "unsure">;
   /** The last messages of a chat, read beside the answers. */ past?(chat: string, n: number): Promise<LarkMessage[]>;
   /** What was written in a direct chat, or in a group, since then. */ since?(chat: string, from: number, peer?: string): Promise<{ messages: LarkMessage[] }>; inGroup?(chat: string, from: number): Promise<LarkMessage[]> };
 

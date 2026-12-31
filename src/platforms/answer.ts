@@ -61,7 +61,7 @@ export function showAnswer(desk: Desk, t: Target, upTo: string, draft: string, n
 /** The user pressed Send. The id of what goes out in ten seconds. */
 export function pressAnswer(desk: Desk, chat: string, text: string, now: number): string | undefined {
   const a = get(desk, chat, now);
-  if (a?.comment && (!desk.api.remark || a.trouble === "unsure")) return undefined;
+  if (a?.comment && (!desk.api.answerComment || a.trouble === "unsure")) return undefined;
   // Without a message that was read there is nothing to compare the chat with.
   return a?.upTo && text && !shutFor(desk, chat) && change(desk, chat, a.id, ["draft"], now, { state: "sending", text, trouble: undefined }) ? a.id : undefined;
 }
@@ -111,7 +111,7 @@ export async function answers(desk: Desk): Promise<void> {
     } else if (a.state === "go") {
       if (!put("go", { state: "out" })) return;
       if (a.comment !== undefined) {
-        const how = desk.get("paused") ? "paused" : !c || !desk.api.remark || desk.api.owner !== desk.plan().owner ? "failed" : await desk.api.remark(c, a.text!, a.id).catch(() => "unsure" as const);
+        const how = desk.get("paused") ? "paused" : !c || !desk.api.answerComment || desk.api.owner !== desk.plan().owner ? "failed" : await desk.api.answerComment(c, a.text!, a.id).catch(() => "unsure" as const);
         if (how !== "sent") { put("out", { state: "draft", trouble: how }); return; }
         markComment(desk, a.comment, { done: true });
         desk.db.run("delete from local where k=?", [KEY + chat]);

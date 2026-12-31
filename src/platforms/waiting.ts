@@ -90,8 +90,10 @@ export function wantWaiting(main: Desk, now: number): void { if (now - (main.get
 /** One look at the apps that are due. */
 export async function lookForWaiting(main: Desk, now = Date.now()): Promise<void> {
   if (now - (main.get<number>(WANTED) ?? 0) > WANTED_MS) return;
-  await Promise.all([main, ...main.others].map(async (d) => {
-    if (d.plan()) await lookForComments(d, now).catch(() => {}); // without them the rest is as ever
+  const all = [main, ...main.others];
+  // Beside the chats, which wait for nothing here.
+  const comments = all.map(async (d) => { if (d.plan()) await lookForComments(d, now).catch(() => {}); });
+  await Promise.all(all.map(async (d) => {
     const p = d.plan() as ReturnType<Desk["plan"]> | undefined, last = d.get<number>(LOOKED) ?? 0;
     if (!p || !d.api.glance || now - Math.max(last, d.get<number>(TRIED) ?? 0) < everyMs(d.app)) return;
     // Under "cover all" its own rounds bring everything; only what was there before is asked for, once. In WeChat they do not
@@ -105,6 +107,7 @@ export async function lookForWaiting(main: Desk, now = Date.now()): Promise<void
       d.set(LOOKED, now);
     } catch { /* what is known stays, and it is tried again */ }
   }));
+  await Promise.all(comments);
 }
 export async function followWaiting(main: Desk): Promise<void> {
   for (let tidied = 0; !main.stopping; await Bun.sleep(5_000)) {
