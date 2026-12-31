@@ -26,6 +26,8 @@ type Agenda struct {
 	Theirs, Untitled, Taken string
 	// Else are the questions on other days.
 	Else string
+	// Nothing is a day without anything.
+	Nothing string
 	// Why says why the calendar was not read; Unseen why that of a colleague is
 	// not there, and Blank that nothing stands in it.
 	Why    map[string]string
@@ -78,7 +80,7 @@ var agendaZh = Agenda{
 	Ask: func(n string) string { return "问" + n }, Asked: func(n string) string { return "问过" + n + "了" }, By: func(n string) string { return n + "发起" }, Away: func(n string) string { return n + " 休假" },
 	Weekday: weekday("zh-Hans"), Span: span("zh-Hans"),
 	Then: "到点先看聊天，对方已经说了就不再问，把结果记在这里", Repeats: "改时间会连后面每一次一起改", NoMore: "以后都不问",
-	Theirs: "要改时间，去原来的日历里改", Colon: "：", Untitled: "没写标题", Taken: "忙", Else: "别的日子要问的",
+	Theirs: "要改时间，去原来的日历里改", Colon: "：", Untitled: "没写标题", Taken: "忙", Else: "别的日子要问的", Nothing: "这天没有安排",
 	Why:    map[string]string{"signin": "飞书登录过期了，你自己的日程这次没读到。重新登录后会显示", "scope": "飞书登录没有日历权限，看不到你自己的日程", "failed": "你自己的日程刚才没读到，过一会儿再试"},
 	Unread: map[string]string{"google": "绑到飞书的 Google 日历读不到，这里没有它们的日程", "exchange": "绑到飞书的 Exchange 日历读不到，这里没有它们的日程", "some": "你有的日历刚才没读到，这里可能不全"},
 	Unseen: map[string]string{"left": "已经离职", "hidden": "对方没有对你开放日历", "scope": "飞书登录没有日历权限", "signin": "登录过期了，没读到", "none": "这个软件没有日历可看", "failed": "刚才没读到"},
@@ -92,7 +94,7 @@ var agendaEn = Agenda{
 	Ask: func(n string) string { return "Ask " + n }, Asked: func(n string) string { return "Asked " + n }, By: func(n string) string { return "by " + n }, Away: func(n string) string { return n + " on leave" },
 	Weekday: weekday("en"), Span: span("en"),
 	Then: "It looks at the chat first, does not ask if they have said it already, and notes the outcome here", Repeats: "Another time counts for all later ones too", NoMore: "Never ask again",
-	Theirs: "To change it, use the calendar it is in", Colon: ": ", Untitled: "No title", Taken: "Busy", Else: "To ask on other days",
+	Theirs: "To change it, use the calendar it is in", Colon: ": ", Untitled: "No title", Taken: "Busy", Else: "To ask on other days", Nothing: "Nothing on this day",
 	Why:    map[string]string{"signin": "Lark has signed you out, so your own calendar was not read. It shows once you sign in again", "scope": "Your Lark login may not read calendars, so your own is not here", "failed": "Your own calendar could not be read just now; it tries again in a while"},
 	Unread: map[string]string{"google": "Lark does not give out the Google calendars linked to it, so what is in them is not here", "exchange": "Lark does not give out the Exchange calendars linked to it, so what is in them is not here", "some": "Some of your calendars could not be read just now, so something may be missing here"},
 	Unseen: map[string]string{"left": "Has left the company", "hidden": "Their calendar is not open to you", "scope": "Your Lark login may not read calendars", "signin": "Signed out, so it was not read", "none": "That app has no calendar to look at", "failed": "Could not be read just now"},
@@ -106,7 +108,7 @@ var agendaJa = Agenda{
 	Ask: func(n string) string { return n + "に確認" }, Asked: func(n string) string { return n + "に確認済み" }, By: func(n string) string { return n + "が主催" }, Away: func(n string) string { return n + " 休暇" },
 	Weekday: weekday("ja"), Span: span("ja"),
 	Then: "時間になったら先に会話を確認し、すでに返事があれば聞きません。結果はここに残します", Repeats: "時刻を変えると、以降の回もすべて変わります", NoMore: "今後は聞かない",
-	Theirs: "変更は元のカレンダーで行ってください", Colon: "：", Untitled: "タイトルなし", Taken: "予定あり", Else: "ほかの日に聞くこと",
+	Theirs: "変更は元のカレンダーで行ってください", Colon: "：", Untitled: "タイトルなし", Taken: "予定あり", Else: "ほかの日に聞くこと", Nothing: "この日の予定はありません",
 	Why:    map[string]string{"signin": "Lark のログインが切れているため、自分の予定を読めませんでした。再ログインすると表示されます", "scope": "Lark のログインにカレンダーの権限がないため、自分の予定は表示できません", "failed": "自分の予定を読めませんでした。しばらくして再試行します"},
 	Unread: map[string]string{"google": "Lark に連携した Google カレンダーは読み取れないため、その予定はここに出ません", "exchange": "Lark に連携した Exchange カレンダーは読み取れないため、その予定はここに出ません", "some": "読めなかったカレンダーがあるため、抜けている予定があるかもしれません"},
 	Unseen: map[string]string{"left": "退職しています", "hidden": "カレンダーが公開されていません", "scope": "Lark のログインにカレンダーの権限がありません", "signin": "ログインが切れていて読めませんでした", "none": "このアプリには見られるカレンダーがありません", "failed": "読めませんでした"},
@@ -120,7 +122,7 @@ var agendaEs = Agenda{
 	Ask: func(n string) string { return "Preguntar a " + n }, Asked: func(n string) string { return "Preguntado: " + n }, By: func(n string) string { return "de " + n }, Away: func(n string) string { return n + ", de vacaciones" },
 	Weekday: weekday("es"), Span: span("es"),
 	Then: "Mira antes el chat, no pregunta si ya lo han dicho y deja aquí el resultado", Repeats: "Cambiar la hora vale también para las siguientes", NoMore: "No preguntar más",
-	Theirs: "Para cambiarlo, usa el calendario donde está", Colon: ": ", Untitled: "Sin título", Taken: "Ocupado", Else: "Preguntas de otros días",
+	Theirs: "Para cambiarlo, usa el calendario donde está", Colon: ": ", Untitled: "Sin título", Taken: "Ocupado", Else: "Preguntas de otros días", Nothing: "Nada este día",
 	Why:    map[string]string{"signin": "Lark cerró tu sesión y no se leyó tu calendario. Aparecerá cuando vuelvas a entrar", "scope": "Tu sesión de Lark no puede leer calendarios, así que el tuyo no está aquí", "failed": "No se pudo leer tu calendario; lo intentará de nuevo en un rato"},
 	Unread: map[string]string{"google": "Lark no deja leer los calendarios de Google vinculados, así que lo que hay en ellos no está aquí", "exchange": "Lark no deja leer los calendarios de Exchange vinculados, así que lo que hay en ellos no está aquí", "some": "Algunos de tus calendarios no se pudieron leer ahora; puede que falte algo aquí"},
 	Unseen: map[string]string{"left": "Ya no está en la empresa", "hidden": "No te deja ver su calendario", "scope": "Tu sesión de Lark no puede leer calendarios", "signin": "Sesión cerrada, no se leyó", "none": "Esa aplicación no tiene calendario que ver", "failed": "No se pudo leer ahora"},

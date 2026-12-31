@@ -36,7 +36,8 @@ func (m *Model) home() {
 		m.waitLine()
 		m.forYou()
 		if m.afar() { // it has no page of dates
-			m.follows(m.T.Follow.Title, func(desk.Follow) bool { return true })
+			m.dayList()
+			m.follows(m.T.Agenda.Else, m.elsewhere)
 		}
 		m.loosened()
 		m.away()

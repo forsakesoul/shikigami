@@ -108,7 +108,9 @@ func (m *Model) readAgenda(keep []string) {
 	first, n := m.daysNow()
 	c := m.agenda.Peek()
 	ask := desk.AgendaAsk{From: first, Days: n, Keep: keep}
-	if c.Day {
+	if m.afar() {
+		// Colleagues are for the page of dates.
+	} else if c.Day {
 		ask.With = []string{"*"}
 	} else if c.With.ID != "" {
 		ask.With = []string{c.With.ID}
