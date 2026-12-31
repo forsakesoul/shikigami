@@ -221,6 +221,7 @@ func TestAppleOnlyWhenAgreed(t *testing.T) {
 	}
 	b.click(w.End)
 	b.click("设置")
+	b.click(b.m.T.Shelves.Names["general"])
 	b.has(w.HowIs["apple"])
 	b.click(w.How)
 	if kept {
@@ -318,6 +319,7 @@ func TestNoEar(t *testing.T) {
 		t.Error("a microphone without an ear")
 	}
 	b.click("设置")
+	b.click(b.m.T.Shelves.Names["general"])
 	if b.tt.HasText(b.m.T.Assist.Aloud.Section) {
 		t.Error("settings of nothing")
 	}
@@ -328,6 +330,7 @@ func TestVoices(t *testing.T) {
 	w, kept := b.m.T.Assist.Aloud, ""
 	b.m.KeepAloud = func(voice string, _ bool) { kept = voice }
 	b.click("设置")
+	b.click(b.m.T.Shelves.Names["general"])
 	b.click(w.Voice)
 	b.click("Tingting")
 	b.click(w.Try)

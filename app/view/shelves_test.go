@@ -374,6 +374,9 @@ func TestWaysBeginWithAGroup(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, x := range waysIn(string(src)) {
+			if slices.ContainsFunc([]string{"辅助功能", "Accessibility", "アクセシビリティ", "Accesibilidad"}, func(own string) bool { return strings.HasPrefix(x, own) }) {
+				continue // the settings of the iPhone
+			}
 			n++
 			if !slices.ContainsFunc(words.Tags, func(tag string) bool {
 				for _, name := range words.For(tag).Shelves.Names {
