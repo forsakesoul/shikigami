@@ -112,8 +112,10 @@ Rex 免费，是 Superlogical 做的，不是我们的，要 Apple 芯片和 mac
 macOS 和 Linux 用安装脚本。它从 [GitHub Releases](https://github.com/leeguooooo/shikigami/releases) 下载与当前架构匹配的二进制，验证 SHA-256，并在命令名可用时创建 `shiki` 别名。
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh
+curl -fsSL https://shikigami.leeguoo.com/install.sh | sh
 ```
+
+这个网址打不开时，用 GitHub 上的同一个脚本：`curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh`
 
 在 Mac 上还会装好 [Mac App](../app/README.md) 并打开，点「开始」，剩下的跟着窗口走。不想要 App 就设 `SHIKIGAMI_INSTALL_APP=0`。也可以只装 App，命令行程序由它来装。
 
@@ -122,8 +124,10 @@ curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.s
 Windows x64 用户在 PowerShell 中安装，完成后重新打开终端。
 
 ```powershell
-irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | iex
+irm https://shikigami.leeguoo.com/install.ps1 | iex
 ```
+
+这个网址打不开时，用 GitHub 上的同一个脚本：`irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | iex`
 
 **习惯用 [Homebrew](https://brew.sh) 的**，也可以用它装。Linux 运行 `brew install leeguooooo/tap/shikigami`。Mac 上运行下面这条，会装好命令行和 App：
 

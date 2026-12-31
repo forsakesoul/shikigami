@@ -4,6 +4,10 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "A daily report you can read from top to bottom": { zh: "日报能从头读到尾了", ja: "日報を上から順に読めるようになりました", es: "Un informe diario que se lee de arriba abajo", ko: "처음부터 끝까지 읽히는 일일 보고" },
+  "The assistant answers questions": { zh: "助手能答问题了", ja: "アシスタントが質問に答えます", es: "El asistente responde preguntas", ko: "어시스턴트가 질문에 답합니다" },
+  "Sessions that wait for you are listed": { zh: "停下来等你的会话会列出来", ja: "あなたを待っているセッションが並びます", es: "Se listan las sesiones que te esperan", ko: "나를 기다리는 세션이 목록에 나옵니다" },
+  "The installer has an address of its own": { zh: "安装脚本有了自己的地址", ja: "インストーラーに専用のアドレスができました", es: "El instalador tiene su propia dirección", ko: "설치 스크립트에 자체 주소가 생겼습니다" },
   "Dates is a calendar, by week or by day": { zh: "日程能按周、按天看了", ja: "日程を週や日で見られるようになりました", es: "Fechas es un calendario, por semana o por día", ko: "일정을 주 단위, 일 단위로 봅니다" },
   "The installer comes first": { zh: "安装改成先推荐脚本", ja: "インストールはスクリプトを先に案内", es: "El instalador va primero", ko: "설치 스크립트를 먼저 안내합니다" },
   "Updates through Homebrew no longer stand still": { zh: "通过 Homebrew 更新不再卡住", ja: "Homebrew 経由の更新が止まらなくなりました", es: "Las actualizaciones por Homebrew ya no se quedan paradas", ko: "Homebrew를 통한 업데이트가 더는 멈추지 않습니다" },
@@ -54,6 +58,18 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "A daily report you can read from top to bottom": {
+    ko: "나를 기다리는 일이 맨 위에 있고, 그 아래는 프로젝트별로 나뉩니다. 일마다 한 문장으로 무엇이 달라졌고 어디까지 왔는지 씁니다.\n\n- 세션이 매 차례 끝에 남긴 말과, 이 Mac의 저장소에 있는 그날의 내 커밋, 병합, 태그를 사용합니다. 네트워크로 가져오지 않습니다.\n- 상태는 하나만 씁니다. 병합은 출시로 치지 않습니다.\n- 최근 7일이나 지난 어느 주든 한 주로 볼 수 있습니다.\n- 텍스트로 복사할 때 보안 취약점에 관한 항목은 빼고 몇 개인지 알려 줍니다. 전달하기 전에 한 번 더 확인하세요.\n\n최근 7일은 백그라운드에서 한 번 다시 씁니다. 바쁜 날은 약 11만 토큰(이전 6.3만)을 씁니다. 실제 휴대폰에서는 아직 열어 보지 않았습니다.",
+  },
+  "The assistant answers questions": {
+    ko: "사람, 그룹, 앱을 맡고 있는지, 일이 어디까지 왔는지, 오늘·어제·이번 주에 무엇을 했는지, 누구인지, 시키가미를 어떻게 쓰는지 물어볼 수 있습니다. 첫 문장이 답입니다. 맡지 않은 채팅 옆에는 맡기는 버튼이 있습니다.\n\n- 이름이 정확하지 않아도 찾습니다.\n- 찾지 못하면 그렇다고 말하고 어디를 찾았는지 알려 줍니다.\n- 일의 진행 상황과 사용법은 AI가 한두 문장으로 쓰고 출처를 아래에 보여 줍니다. 이 AI는 글만 돌려주며 아무 동작도 할 수 없습니다.\n\n실제 Telegram, Slack, WhatsApp 계정과 실제 iPhone에서는 아직 시험하지 않았습니다.",
+  },
+  "Sessions that wait for you are listed": {
+    ko: "차례를 마치고 내 답이 필요하다고 한 세션이 앱과 `shikigami lark oncall board`에 필요한 내용과 함께 나옵니다. 그 탭에 글을 쓰면 사라집니다.\n\nClaude Code 상태 표시줄은 그 세션이 맡은 채팅만 이름으로 최대 세 개 보여 주고, 클릭하면 열립니다. WeChat, DingTalk, Telegram은 앱만 앞으로 나옵니다. claude-statusbar 다음 버전이 필요합니다. Rex에서 실제로 클릭해 보지는 않았습니다.",
+  },
+  "The installer has an address of its own": {
+    ko: "`curl -fsSL https://shikigami.leeguoo.com/install.sh | sh`이며, Windows는 같은 곳의 `install.ps1`입니다. GitHub의 같은 파일로 연결되고 기존 주소도 계속 작동합니다. 웹사이트는 하루에 몇 번 받았는지만 세고 누가 받았는지는 기록하지 않습니다.",
+  },
   "Dates is a calendar, by week or by day": {
     ko: "Mac 앱의 일정 페이지(Dates)가 달력이 되어 한 주 또는 하루를 보여 줍니다. Lark에 있는 내 캘린더, 시키가미가 대신 물어볼 일과 그 결과, 메시지에서 찾은 날짜, 휴가 중인 사람이 함께 나옵니다.\n\n- 시간을 정해 물어볼 일은 여우가 붙은 점선 상자입니다. 클릭하면 누구에게 무엇을 왜 묻는지 보이고, 시간을 바꾸거나 반복되는 일을 한 번만 건너뛸 수 있습니다. 끌어서 옮기고 되돌릴 수도 있습니다.\n- 동료의 바쁜 시간을 다섯 명까지 옆에 볼 수 있습니다(Lark, DingTalk).\n- Lark가 없어도 Lark 캘린더와 동료 일정 외에는 모두 보입니다.\n- Lark에 연결한 Google, Exchange 캘린더는 읽을 수 없으며, 있으면 페이지에 표시합니다.\n\n캘린더 일정은 보기만 되고 내용은 저장하지 않습니다.",
   },

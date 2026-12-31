@@ -1,5 +1,12 @@
 # Shikigami for Mac
 
+## 0.35.0
+
+- **The daily report reads from top to bottom.** What waits for you comes first, then each project with one full sentence for each matter and how far it got. A week can be shown too. The last seven days are written anew once.
+- **The assistant answers questions:** whether somebody is covered, how far something is, what was done on a day, who somebody is, and how to use Shikigami. "Cover it" stands beside a chat that is not covered.
+- **Sessions that said they wait for you** are listed under what waits for you, with what they need.
+- Needs shikigami 0.91.0.
+
 ## 0.34.0
 
 - **Dates is a calendar now,** by week or by day. It has your own calendars in Lark, what Shikigami will ask for you and how it ended, dates found in messages, and who is on leave. Without Lark, all but the calendar is there.

@@ -260,11 +260,18 @@ func (m *Model) part(p desk.Outcome, shut func() bool, press func(do desk.Verb, 
 		}
 		return ""
 	}
-	card := func(fn func()) { ui.Column().Style(card).Children(fn) }
+	card := boxed
 	switch p.Kind {
 	case "waiting":
 		if p.Total == 0 {
+			if p.Name != "" {
+				say(t.NoneWait(p.Name))
+				return
+			}
 			say(m.T.Waits.None)
+			if len(p.Apps) > 0 {
+				ui.Text(m.appNames(p.Apps)).Style(small)
+			}
 			return
 		}
 		say(m.T.Waits.Many(p.Total))
@@ -283,12 +290,7 @@ func (m *Model) part(p desk.Outcome, shut func() bool, press func(do desk.Verb, 
 		}
 		if p.Total > 0 {
 			say(t.CoveredN(p.Total))
-			card(func() {
-				for i, x := range p.Things {
-					between(func() bool { return i == 0 })
-					ui.Row().Style(row).Children(func() { m.oneOf(x, "") })
-				}
-			})
+			m.whoms(p.Things)
 			m.moreOf(p, m.toAll)
 		} else if len(p.Apps) == 0 {
 			say(t.None)
@@ -337,12 +339,13 @@ func (m *Model) part(p desk.Outcome, shut func() bool, press func(do desk.Verb, 
 		})
 	case "pick":
 		say(t.Which(p.Name))
+		note := func(x desk.Whom) string { return map[string]string{"covered": t.IsOn, "off": t.IsOff}[x.Is] }
 		card(func() {
 			for i, x := range p.Things {
 				between(func() bool { return i == 0 })
 				if p.State != "open" {
 					ui.Row().Style(row).Children(func() {
-						m.oneOf(x, "")
+						m.oneOf(x, note(x))
 						if p.Pick == i+1 {
 							ui.Icon(icons.Check).Style(s.Width(16), s.Height(16), s.TextColor(green), s.NoShrink(true))
 						}
@@ -351,7 +354,7 @@ func (m *Model) part(p desk.Outcome, shut func() bool, press func(do desk.Verb, 
 				}
 				ui.ButtonBase().Label(fmt.Sprint(i+1, " ", x.Name)).Disabled(shut).OnClick(func() { press(desk.SayPick, strconv.Itoa(i+1)) }).
 					Style(row, s.Width(s.Fill), s.Justify(s.Start), s.Hover(s.Background(s.Palette.SurfaceHover))).Children(func() {
-					m.oneOf(x, "")
+					m.oneOf(x, note(x))
 					ui.Icon(icons.ChevronRight).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
 				})
 			}
@@ -369,6 +372,8 @@ func (m *Model) part(p desk.Outcome, shut func() bool, press func(do desk.Verb, 
 		say(t.Page)
 	case "later":
 		say(t.Later)
+	case "state", "app", "person", "day", "due", "matter", "help", "which", "missing":
+		m.replied(p, shut, press)
 	default: // unclear, and what a newer shikigami says
 		if p.Why == "" {
 			say(t.Unclear)

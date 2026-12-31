@@ -3,6 +3,7 @@ import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { count, counts, source, time, type Page } from "../site/count.ts";
+import website from "../site/worker.ts";
 import { CLICKS, DAILY, SCREENS, SITE, summary, TOTALS, visited, type Visit } from "../stats/site.ts";
 import server, { type Env } from "../stats/worker.ts";
 
@@ -130,6 +131,53 @@ test("the numbers for the owner: who is left on each part, what is pressed, and 
   expect(s.clicks[0]).toEqual({ name: "faq", visits: 2 });
   expect(s.sources.find((x) => x.name === "x")).toEqual({ name: "x", visits: 2, installs: 1, rate: 0.5 });
   expect(s.devices).toEqual([{ name: "phone", visits: 1, installs: 1, rate: 1 }, { name: "computer", visits: 3, installs: 1, rate: 1 / 3 }]);
-  expect(db.query(DAILY).all(today, today)).toEqual([{ day: today, visits: 4, installs: 2 }]);
+  expect(db.query(DAILY).all(today, today)).toEqual([{ day: today, visits: 4, installs: 2, sh: 0, ps1: 0 }]);
   expect(summary([]).funnel).toEqual({ visits: 0, saw: 0, installs: 0, rate: 0 });
+});
+
+const fetchScript = async (path: string, agent = "curl/8.7.1", method = "GET", over: object = env) => {
+  const work: Promise<unknown>[] = [];
+  const r = await website.fetch(new Request(SITE + path, { method, headers: { "user-agent": agent, "cf-connecting-ip": "203.0.113.7" } }), { ASSETS: { fetch: async () => new Response("page") }, ...over }, { waitUntil: (p) => { work.push(p); } });
+  await Promise.all(work);
+  return [r.status, r.headers.get("location")];
+};
+const GITHUB = "https://raw.githubusercontent.com/leeguooooo/shikigami/main";
+
+test("the installers lead to GitHub, and each fetch is one more for the day", async () => {
+  expect(await fetchScript("/install.sh")).toEqual([302, GITHUB + "/install.sh"]);
+  expect(await fetchScript("/install.sh?x=1", "Wget/1.24")).toEqual([302, GITHUB + "/install.sh"]);
+  expect(await fetchScript("/install.ps1", "Mozilla/5.0 (Windows NT; Windows NT 10.0; en-US) WindowsPowerShell/5.1.22621")).toEqual([302, GITHUB + "/install.ps1"]);
+  expect(JSON.parse(kept()[0]!.n)).toEqual({ "fetch:sh": 2, "fetch:ps1": 1 });
+  expect(JSON.stringify(kept())).not.toMatch(/203\.0|curl|Wget/);
+  const today = new Date().toISOString().slice(0, 10);
+  expect(db.query(DAILY).all(today, today)).toEqual([{ day: today, visits: 0, installs: 0, sh: 2, ps1: 1 }]); // a day without a visit
+  await send(good);
+  const s = summary(db.query(TOTALS).all(today, today) as { key: string; n: number }[]);
+  expect([s.fetched, s.visits]).toEqual([{ sh: 2, ps1: 1 }, 1]);
+});
+
+test("programs that only look are led there too and not counted", async () => {
+  for (const agent of ["Googlebot/2.1", "Slackbot-LinkExpanding 1.0", "facebookexternalhit/1.1", "bingbot/2.0"]) expect((await fetchScript("/install.sh", agent))[0]).toBe(302);
+  expect((await fetchScript("/install.sh", "curl/8.7.1", "HEAD"))[0]).toBe(302);
+  open = false;
+  expect((await fetchScript("/install.sh"))[0]).toBe(302);
+  expect(kept()).toEqual([]);
+});
+
+test("the installers work when the counting does not", async () => {
+  const broken = { DB: { prepare: () => { throw Error("down"); } }, LIMIT: { limit: async () => { throw Error("down"); } } };
+  for (const over of [{}, broken, { ...broken, LIMIT: env.LIMIT }]) expect(await fetchScript("/install.sh", undefined, undefined, over)).toEqual([302, GITHUB + "/install.sh"]);
+  let done = false;
+  const slow = { ...env, LIMIT: { limit: () => new Promise<never>(() => {}) } }; // never answers
+  void Promise.resolve(website.fetch(new Request(SITE + "/install.sh"), { ASSETS: { fetch: async () => new Response("") }, ...slow })).then(() => { done = true; });
+  await Bun.sleep(10);
+  expect(done).toBe(true);
+});
+
+test("the website runs its script for the installers and names the same addresses as the documents", () => {
+  const config = read("site/wrangler.toml");
+  for (const path of ["/install.sh", "/install.ps1"]) {
+    expect(config).toContain('"' + path + '"');
+    for (const name of ["README.md", "README.zh-CN.md", "docs/guide.md", "docs/guide.zh-CN.md", "site/page.html", "site/build.ts"]) for (const from of [SITE, GITHUB]) expect(read(name)).toContain(from + path);
+  }
 });

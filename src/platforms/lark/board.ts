@@ -84,7 +84,15 @@ export interface Seen {
   /** The name of a chat. */
   chat: (id: string) => string;
   blocked: { id: string; title: string; text: string; at: number }[];
+  /** Sessions that said they wait for the user, by address. */
+  awaits?: Seen["blocked"];
 }
+/** Without those that asked properly or have it on the board: that is listed already. */
+export const unasked = (desk: Desk, awaits: Seen["blocked"]): Seen["blocked"] => {
+  if (awaits.length === 0) return awaits;
+  const listed = [...openAsks(desk).map((a) => a.owner), ...items(desk).filter((x) => x.waits === "me").map((x) => x.owner)];
+  return awaits.filter((a) => !listed.some((o) => sameWho(o, a.id)));
+};
 /** All of it, whatever waits longest first. */
 export function lines(desk: Desk, seen: Seen, at = Date.now(), lang: Locale = detectLang()): Line[] {
   const l = localeWords[lang], live = seen.state.watches.filter((w) => w.expires > at);
@@ -105,14 +113,15 @@ export function lines(desk: Desk, seen: Seen, at = Date.now(), lang: Locale = de
   for (const a of openAsks(desk)) if (!a.left && !a.phone && !a.reply && !own.some((x) => x.waits === "me" && sameWho(x.owner, a.owner)))
     out.push({ id: "", own: false, what: clean((a.text.split("\n")[0] ?? ""), 120), owner: a.owner, waits: "me", since: a.at, at: a.at });
   for (const b of seen.blocked) if (!own.some((x) => x.waits === "me" && sameWho(x.owner, b.id))) out.push({ id: "", own: false, what: l.stopped(clean(b.text, 120)), owner: "claude-" + b.id.slice(0, 8), waits: "me", since: b.at, at: b.at });
+  for (const a of unasked(desk, seen.awaits ?? [])) out.push({ id: "", own: false, what: l.awaits(clean(a.text, 120)), owner: a.id, waits: "me", since: a.at, at: a.at });
   return out.sort((a, b) => Number(a.waits === undefined) - Number(b.waits === undefined) || a.since - b.since);
 }
 
-const localeWords: Record<Locale, { reply: (n: string) => string; stopped: (t: string) => string; none: string; me: string; waits: (n: string) => string; busy: string; next: string; answered: string; ago: (ms: number) => string; done: string; noted: string }> = {
-  zh: { reply: (n) => "等「" + n + "」回复", stopped: (t) => "被 Claude Code 拦下，要你在它的标签里说一句：" + t, none: "手上没有没完的事。", me: "你", waits: (n) => "在等 " + n, busy: "在做", next: "下一步：", answered: "对方已经回了", ago: (ms) => span(ms, " 天", " 小时", " 分钟"), done: "已划掉", noted: "已记下" },
-  en: { reply: (n) => "An answer from " + n, stopped: (t) => "Claude Code did not let it, and it needs your word in its tab: " + t, none: "Nothing is open.", me: "you", waits: (n) => "waits for " + n, busy: "in work", next: "next: ", answered: "they have answered", ago: (ms) => span(ms, " d", " h", " min"), done: "Done", noted: "Noted" },
-  ja: { reply: (n) => "「" + n + "」の返事", stopped: (t) => "Claude Code に止められました。タブでひとこと必要です: " + t, none: "未完了のものはありません。", me: "あなた", waits: (n) => n + " 待ち", busy: "作業中", next: "次: ", answered: "返事が来ています", ago: (ms) => span(ms, " 日", " 時間", " 分"), done: "完了にしました", noted: "記録しました" },
-  es: { reply: (n) => "Una respuesta de " + n, stopped: (t) => "Claude Code no se lo permitió y necesita tu palabra en su pestaña: " + t, none: "No hay nada pendiente.", me: "ti", waits: (n) => "espera a " + n, busy: "en curso", next: "después: ", answered: "ya han respondido", ago: (ms) => span(ms, " d", " h", " min"), done: "Hecho", noted: "Anotado" },
+const localeWords: Record<Locale, { reply: (n: string) => string; stopped: (t: string) => string; awaits: (t: string) => string; none: string; me: string; waits: (n: string) => string; busy: string; next: string; answered: string; ago: (ms: number) => string; done: string; noted: string }> = {
+  zh: { reply: (n) => "等「" + n + "」回复", stopped: (t) => "被 Claude Code 拦下，要你在它的标签里说一句：" + t, awaits: (t) => "停在它的标签里等你：" + t, none: "手上没有没完的事。", me: "你", waits: (n) => "在等 " + n, busy: "在做", next: "下一步：", answered: "对方已经回了", ago: (ms) => span(ms, " 天", " 小时", " 分钟"), done: "已划掉", noted: "已记下" },
+  en: { reply: (n) => "An answer from " + n, stopped: (t) => "Claude Code did not let it, and it needs your word in its tab: " + t, awaits: (t) => "Waits for you in its tab: " + t, none: "Nothing is open.", me: "you", waits: (n) => "waits for " + n, busy: "in work", next: "next: ", answered: "they have answered", ago: (ms) => span(ms, " d", " h", " min"), done: "Done", noted: "Noted" },
+  ja: { reply: (n) => "「" + n + "」の返事", stopped: (t) => "Claude Code に止められました。タブでひとこと必要です: " + t, awaits: (t) => "タブであなたを待っています: " + t, none: "未完了のものはありません。", me: "あなた", waits: (n) => n + " 待ち", busy: "作業中", next: "次: ", answered: "返事が来ています", ago: (ms) => span(ms, " 日", " 時間", " 分"), done: "完了にしました", noted: "記録しました" },
+  es: { reply: (n) => "Una respuesta de " + n, stopped: (t) => "Claude Code no se lo permitió y necesita tu palabra en su pestaña: " + t, awaits: (t) => "Te espera en su pestaña: " + t, none: "No hay nada pendiente.", me: "ti", waits: (n) => "espera a " + n, busy: "en curso", next: "después: ", answered: "ya han respondido", ago: (ms) => span(ms, " d", " h", " min"), done: "Hecho", noted: "Anotado" },
 };
 function span(ms: number, d: string, h: string, m: string): string {
   const min = Math.max(0, Math.floor(ms / 60_000));
@@ -155,9 +164,9 @@ export async function board(desk: Desk, args: string[], session?: (explicit?: st
   for (const x of (await desk.details(desk.status())).coverage.separate) if (x.name) names.set(x.chat, x.name);
   await s.tabs();
   const title = (owner: string) => { try { return s.history.doing(owner)?.title ?? ""; } catch { return ""; } };
-  let blocked: Seen["blocked"] = [];
-  try { blocked = s.blocked(); } catch { /* which run cannot be told */ }
-  const all = lines(desk, { state: waits(desk), chat: (c) => names.get(c) || nameBeside(desk, c), blocked }, at);
+  let blocked: Seen["blocked"] = [], awaits: Seen["blocked"] = [];
+  try { blocked = s.blocked(); awaits = await s.awaits(); } catch { /* which run cannot be told */ }
+  const all = lines(desk, { state: waits(desk), chat: (c) => names.get(c) || nameBeside(desk, c), blocked, awaits }, at);
   if (json) { console.log(JSON.stringify(all.map((x) => ({ ...x, session: title(x.owner), since: new Date(x.since).toISOString(), at: new Date(x.at).toISOString(), ...(x.answered ? { answered: new Date(x.answered).toISOString() } : {}) })))); return; }
   if (all.length === 0) { console.log(l.none); return; }
   const line = (x: Line) => "  " + (x.id || "·   ") + "  " + [x.what, x.waits === undefined ? l.busy : l.waits(x.waits === "me" ? l.me : x.waits), l.ago(at - x.since), x.answered && l.answered, [title(x.owner), x.owner].filter(Boolean).join(" "), x.next && l.next + x.next].filter(Boolean).join(" · ");

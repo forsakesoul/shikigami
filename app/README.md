@@ -46,7 +46,7 @@ There is a trial for Windows 10 and 11 (x64). It shows on-call, your chats and y
 It is not signed, so it cannot change on-call: for that, send yourself `Shikigami` in Lark. It has no island at the top
 of the screen, no calendar and no updates of its own: for a new version, download it again.
 
-1. Install the `shikigami` command in PowerShell: `irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | iex`
+1. Install the `shikigami` command in PowerShell: `irm https://shikigami.leeguoo.com/install.ps1 | iex`
 2. Take `shikigami-…-windows-x64-trial.zip` and the `.sha256` next to it from the newest
    [release named `app-v…`](https://github.com/leeguooooo/shikigami/releases?q=app-v) that has them.
 3. Compare the two. This prints `True` when the download is whole and is the file of that release:

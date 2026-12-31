@@ -13,17 +13,24 @@ import (
 // waiting is how many things wait for the user's word.
 func (m *Model) waiting() int {
 	x := m.snap.Get()
-	return len(due(x.Asks)) + len(x.Blocked)
+	return len(due(x.Asks)) + len(x.Blocked) + len(x.Awaits)
 }
 
 // halted is a session that the AI's own check stopped. It is answered in its
 // tab and nowhere else: this must not become a way around that check.
-func (m *Model) halted(b desk.Halted) {
+func (m *Model) halted(b desk.Halted) { m.inTab(icons.Hand, m.T.Board.Stopped(b.Name), b) }
+
+// awaiting is a session that ended its turn and said what it needs.
+func (m *Model) awaiting(b desk.Halted) {
+	m.inTab(icons.SquareTerminal, m.T.Board.Asks(b.Name), b)
+}
+
+func (m *Model) inTab(icon *ui.SVG, title string, b desk.Halted) {
 	ui.Row().Style(row).Children(func() {
-		glyph(icons.Hand, toneWait, 32)
+		glyph(icon, toneWait, 32)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 			ui.Row().Style(s.Gap(6)).Children(func() {
-				ui.Text(m.T.Board.Stopped(b.Name)).Style(strong, oneLine)
+				ui.Text(title).Style(strong, oneLine)
 				ui.Text(m.ago(b.At)).Style(small, s.NoWrap(true), s.NoShrink(true))
 			})
 			ui.Text(b.Text).Style(small, s.MaxLines(2))

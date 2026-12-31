@@ -1,6 +1,11 @@
-// Runs for "/" only: Chinese is there, the others under /en/, /ja/, /es/ and /ko/. Whoever reads no Chinese goes to their own, unless
+// Two things. /install.sh and /install.ps1 lead to the scripts on GitHub, and how often each was fetched is counted.
+// And "/": Chinese is there, the others under /en/, /ja/, /es/ and /ko/. Whoever reads no Chinese goes to their own, unless
 // they chose. A crawler sends no Accept-Language and gets the page at the address it asked for, so every language stays findable.
-type Env = { ASSETS: { fetch(request: Request): Promise<Response> } };
+import { INSTALLERS, INSTALLER_BOT } from "../stats/site.ts";
+import { statement, type Env as Stats } from "../stats/worker.ts";
+
+type Env = { ASSETS: { fetch(request: Request): Promise<Response> } } & Partial<Stats>;
+type Context = { waitUntil(work: Promise<unknown>): void };
 export type Lang = "zh" | "en" | "ja" | "es" | "ko";
 
 /** What was picked with the link in the header, or else what the browser likes best of the five. Undefined: it does not say. */
@@ -16,9 +21,25 @@ export function wanted(cookie: string | null, accept: string | null): Lang | und
   return (tags.find((x) => /^(?:zh|en|ja|es|ko)(?:-|$)/.test(x.tag))?.tag.slice(0, 2) ?? "en") as Lang;
 }
 
+const SCRIPTS = "https://raw.githubusercontent.com/leeguooooo/shikigami/main";
+/** One more for the day. The address is only compared in the memory of Cloudflare's rate limiter, as in ../stats/worker.ts. */
+async function fetched(what: string, request: Request, env: Env): Promise<void> {
+  try {
+    if (request.method !== "GET" || INSTALLER_BOT.test(request.headers.get("User-Agent") ?? "")) return;
+    if (!(await env.LIMIT!.limit({ key: "install " + (request.headers.get("CF-Connecting-IP") ?? "") })).success) return;
+    await env.DB!.prepare(statement([what], "site")).bind(new Date().toISOString().slice(0, 10), '$."' + what + '"').run();
+  } catch { /* the script matters, the number does not */ }
+}
+
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url), from = request.headers.get("Referer");
+  async fetch(request: Request, env: Env, ctx?: Context): Promise<Response> {
+    const url = new URL(request.url), script = Object.hasOwn(INSTALLERS, url.pathname) ? INSTALLERS[url.pathname] : undefined;
+    if (script !== undefined) {
+      const counted = fetched(script, request, env); // nobody waits for it
+      ctx?.waitUntil(counted);
+      return new Response(null, { status: 302, headers: { Location: SCRIPTS + url.pathname, "Cache-Control": "no-store" } });
+    }
+    const from = request.headers.get("Referer");
     // From a page of this site it was the link to Chinese, also where scripts and cookies are off.
     const here = from !== null && URL.canParse(from) && new URL(from).origin === url.origin;
     const vary = "Accept-Language, Cookie, Referer";
