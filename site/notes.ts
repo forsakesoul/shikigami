@@ -9,6 +9,7 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
   "Each chat can have its own way of writing": { zh: "每个聊天可以有自己的说话方式", ja: "チャットごとに書き方を決められます", es: "Cada chat puede tener su forma de escribir", ko: "대화마다 쓰는 방식을 따로 둘 수 있습니다" },
   "On-call no longer needs a tab": { zh: "值班不再占一个标签", ja: "当番にタブが要らなくなりました", es: "La guardia ya no necesita una pestaña", ko: "당번에 탭이 필요 없습니다" },
   "A session waiting in a group no longer keeps on-call out": { zh: "会话在群里等回复时，值班照样接别的事", ja: "グループで返事を待つ間も、当番がほかの話に答えます", es: "Una sesión que espera en un grupo ya no aparta a la guardia", ko: "세션이 그룹에서 답을 기다려도 당번이 다른 이야기에 답합니다" },
+  "When reading stands still, it starts again by itself": { zh: "读消息停住了，会自己重新开始", ja: "読み取りが止まっても、自動で再開します", es: "Si la lectura se para, vuelve a empezar sola", ko: "읽기가 멈추면 스스로 다시 시작합니다" },
   "Dates says what is missing in Lark": { zh: "缺日历权限时，日程会说清楚", ja: "カレンダーの権限がないときは、そう表示します", es: "Fechas dice qué falta en Lark", ko: "Lark 캘린더 권한이 없으면 알려 줍니다" },
   "Who answers in each chat, and what became of it": { zh: "每个聊天谁在回、回了没有", ja: "どのチャットに誰が返信し、どうなったか", es: "Quién responde en cada chat y qué pasó", ko: "대화마다 누가 답하고 어떻게 되었는지" },
   "People: everybody you talked with, and how far the reading is": { zh: "人脉：聊过的人都在，读到哪了看得见", ja: "人脈：話した人は全員、進み具合も見えます", es: "Personas: todos con los que hablaste, y por dónde va la lectura", ko: "인맥: 대화한 사람 모두, 그리고 진행 상황" },
@@ -85,6 +86,9 @@ export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
   },
   "A session waiting in a group no longer keeps on-call out": {
     ko: "전에는 세션이 맡긴 그룹에 한 번 쓰고 답을 기다리면 당번이 하루 동안 그 그룹을 그대로 두었습니다. 이제 나머지 이야기에는 답합니다.\n\n- 세션의 메시지를 인용한 것, 그 주제 안의 글, 질문받은 사람이 10분 안에 이어 쓴 글은 세션에 갑니다.\n- 다른 새 이야기는 당번이 답합니다. 먼저 세션이 맡은 일을 확인하고 그 일이면 넘깁니다.\n- 둘 다 답하는 일은 없습니다.\n\n어느 일에 관한 글인지는 AI가 판단합니다. 실제 그룹에서는 아직 시험하지 않았습니다.",
+  },
+  "When reading stands still, it starts again by itself": {
+    ko: "세션을 위해 메시지를 읽는 프로그램이 몇 분씩 멈추어도 아무도 모를 때가 있었습니다. 이제 1분 동안 멈추면 스스로 다시 시작하고 어느 단계에서 멈췄는지 기록합니다. 2분 넘게 끊겼다면 메시지가 늦게 왔다고 세션에 알려, 누가 이미 답했는지 먼저 보게 합니다.\n\n멈추는 원인은 아직 모릅니다. 이제 로그에 위치가 남습니다. 접어 둔 세션의 대기 탭도 하나만 남습니다.",
   },
   "Dates says what is missing in Lark": {
     ko: "Lark 로그인에 캘린더 권한이 없을 때 로그아웃되었다고 잘못 나오던 것을 고쳤습니다. 이제 이유를 알려 주고, 캘린더 권한만 요청하는 버튼이 있습니다. 동의하면 바로 다시 읽습니다.",
