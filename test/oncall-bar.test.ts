@@ -62,7 +62,8 @@ test("each session gets the chats it has in hand, by name, with links that say n
   expect(own["claude-b"]!.more).toBe(1);
   expect(own["claude-b"]!.list[0]!.name).toHaveLength(24);
   expect(own["claude-b"]!.list[0]!.name).not.toContain("\x1b");
-  expect(JSON.stringify(b)).not.toContain("oc_");
+  // The tokens are random and may have these letters by chance.
+  expect(JSON.stringify(b).replace(/\?t=[\w-]+/g, "")).not.toContain("oc_");
   // Whoever does not ask gets no names, as before.
   expect(JSON.stringify(bar(desk, true))).not.toMatch(/小林|联调|chats/);
   expect(bar(desk, false, true)!.chats!["claude-a"]!.list[0]!.open).toBeNull();
