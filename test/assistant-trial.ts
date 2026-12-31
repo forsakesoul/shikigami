@@ -62,14 +62,19 @@ ledger.close();
 const s = new AppSession(desk, { now: Date.now, mayAct: async () => true, run: async () => "", running: () => true, touched: () => {}, tabs: () => ({}), hasRex: () => false, sessions: () => { throw Error("none"); } });
 const a = new Answers(desk, s, ask, Date.now, () => sources(desk, env)), took: number[] = [];
 spent = { in: 0, out: 0 };
-for (const [lang, act, topic, said] of [
+let sofar = { ...spent };
+for (const [lang, act, about, said] of [
   ["zh", "matter", "登录改造", "登录改造到哪了"], ["en", "matter", "invoice redesign", "How far is the invoice redesign?"], ["ja", "matter", "予約画面", "予約画面の件、どこまで進んだ？"], ["zh", "matter", "登录改造", "登录改造花了多少钱"],
-  ["zh", "help", "接管 Telegram 群", "怎么接管一个 Telegram 群"], ["zh", "help", "暂停后的消息", "暂停以后别人发消息会怎样"], ["en", "help", "check drafts before sending", "Can I get my drafts checked before they go out?"], ["ja", "help", "connect phone", "スマホでも使えますか"], ["es", "help", "undo sent message", "¿Puedo deshacer un mensaje enviado?"], ["zh", "help", "天气", "明天会下雨吗"],
+  ["zh", "help", "", "怎么接管一个 Telegram 群"], ["zh", "help", "", "暂停以后别人发消息会怎样"], ["en", "help", "", "Can I get my drafts checked before they go out?"], ["ja", "help", "", "スマホでも使えますか"], ["es", "help", "", "¿Puedo deshacer un mensaje enviado?"], ["zh", "help", "", "明天会下雨吗"],
 ] as const) {
   desk.set("locale", lang);
+  // What to look up in the manual is the AI's own first answer.
+  const first = act === "help" ? await ask(question(said, [], 0), SCHEMA, signal) : undefined, w = first?.ok ? readWants(first.text, [said])?.do[0] : undefined, topic = about || (w && "who" in w ? w.who ?? "" : "");
+  spent = { ...sofar };
   const began = Date.now(), parts = await a.to({ act, who: topic }, said);
+  sofar = { ...spent };
   took.push(Date.now() - began);
-  console.log(said + " → " + JSON.stringify(parts));
+  console.log(said + (act === "help" ? " (" + topic + ")" : "") + " → " + JSON.stringify(parts));
 }
 console.log(JSON.stringify({ who, answers: sum(took) }));
 if (details) writeFileSync(details, JSON.stringify(rows, null, 1));
