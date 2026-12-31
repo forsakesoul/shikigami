@@ -384,7 +384,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   if (op === "answer") return answer(desk, rest, detectLang(), { person: ownTerminal(session), running: receiverRunning(), ask: (q) => prompt(q), say: (x) => console.log(x) });
   if (!desk.plan() && IN_AN_APP.has(op)) return elsewhere(desk, args, detectLang(), session);
   if (op === "apps") return console.log(JSON.stringify(await standings(desk)));
-  if (op === "note") return note(desk, rest);
+  if (op === "note") return note(desk, rest, session);
   if (op === "voice") return chatVoice(desk, rest, session);
   if (op === "trusted") return trusted(desk, rest);
   if (op === "asked") return asked(desk, rest);

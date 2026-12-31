@@ -3,6 +3,7 @@ import { hourlyMost, mannerOf } from "./manner.ts";
 import type { Desk } from "./oncall.ts";
 import type { Locale } from "../../i18n.ts";
 import { ownTerminal } from "./own-terminal.ts";
+import { setRule } from "./set-by.ts";
 
 const HOUR = 3_600_000;
 
@@ -10,6 +11,7 @@ export function groupLimit(desk: Desk, chat: string): number {
   return desk.get<number | null>("send-limit:" + chat) ?? hourlyMost(mannerOf(desk, chat));
 }
 
+export const ownLimit = (desk: Desk, chat: string): number | null => desk.get<number | null>("send-limit:" + chat) ?? null;
 /** Null: the default. */
 export const setGroupLimit = (desk: Desk, chat: string, to: number | null): void => desk.set("send-limit:" + chat, to);
 /** As the user writes it, 1 to 60. */
@@ -18,7 +20,8 @@ export const isLimit = (value: string): boolean => /^(?:[1-9]|[1-5][0-9]|60)$/.t
 export function changeLimit(desk: Desk, chat: string, value: string, session?: (explicit?: string) => string) {
   if (!ownTerminal(session)) throw Error("Only the user can change this limit in their own terminal");
   if (value !== "default" && !isLimit(value)) throw Error("Choose 1-60 or default");
-  setGroupLimit(desk, chat, value === "default" ? null : Number(value));
+  const now = value === "default" ? null : Number(value);
+  setRule({ rule: "limit", chat, was: ownLimit(desk, chat), now, by: { by: "user" }, set: () => setGroupLimit(desk, chat, now) });
 }
 
 export const limitRisk: Record<Locale, string> = {

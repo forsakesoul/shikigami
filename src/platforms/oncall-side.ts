@@ -423,7 +423,7 @@ export async function talkOncall(desk: TalkDesk | null, missing: string, args: s
   process.umask(0o077);
   if (desk === null) throw Error(missing);
   const [op, ...rest] = args;
-  if (op === "note") return note(desk, rest);
+  if (op === "note") return note(desk, rest, session);
   if (op === "voice") return chatVoice(desk, rest, session);
   if (op === "trusted") return trusted(desk, rest);
   if (op === "away") { desk.ready(); return away(new Desk(), rest, receiverRunning, session, Date.now(), desk); }

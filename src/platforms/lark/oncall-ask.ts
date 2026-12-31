@@ -20,6 +20,8 @@ import { active, digest, end, freeWords, grant, isFree, isStop, mandateWords, se
 import { History } from "../../sessions/history.ts";
 
 import { workWords } from "./ask-less.ts";
+import { tellLooser } from "./rule-news.ts";
+import { isHere, ruleNow } from "./rule-now.ts";
 export { asleep, tell };
 export type Ask = {
   id: string;
@@ -586,6 +588,7 @@ export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
   const over = (a: Ask) => (a.phone ? at > a.phone.until : away && !a.leave ? false : at - Math.max(a.at, a.again ?? 0, a.later ?? 0, a.leave ? 0 : ended) > (a.calm ? CALM_MS : OPEN_MS));
   for (const a of open) if (!a.to && over(a)) decide(desk, a.id, "expired", undefined, undefined, at);
   release(desk, at);
+  if (up) await tellLooser(desk, lang(desk), (rule, chat) => (isHere(rule) ? ruleNow(desk, rule, chat) : undefined)).catch(() => {}); // next look
   if (up) await sendLate(desk, at).catch(() => {}); // next look
   if (up) await sendPool(desk, at).catch(() => {});
   if (up) await askAgain(desk, at).catch(() => {});

@@ -9,7 +9,8 @@ import { control, digest, heldBy, reserveReply, restsUntil, settleReply } from "
 // core command layer (../cli.ts); what it needs from there comes in as PartyCore.
 import { deniesAi } from "../../../mark.ts";
 import { isChinese } from "../../../chinese.ts";
-import { isMarked, larkOut, setChatMark } from "../mark.ts";
+import { chatMark, isMarked, larkOut, setChatMark } from "../mark.ts";
+import { lessMarked, moreSent, setRule, setter } from "../set-by.ts";
 import { readTrusted, trusts, type Trusted } from "../trust.ts";
 import { absentAll, awayAll, behindAll, caution, nearOf } from "../know.ts";
 import { strands, strandText } from "../left.ts";
@@ -147,26 +148,29 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
         for (const x of kept) console.log(new Date(x.at).toLocaleString() + "  " + x.id + "  " + x.text.replace(/\s+/g, " ").slice(0, 300));
         return;
       }
-      if (mode === "off") { setTrusted(chat, false, env); console.log(L.partyTrustOff(chat)); return; }
+      const by = setter(() => core.resolveOwner(undefined)), was = m.trusted !== undefined;
+      if (mode === "off") { setRule({ rule: "trust", chat, was, now: false, by, set: () => { setTrusted(chat, false, env); } }, env); console.log(L.partyTrustOff(chat)); return; }
       const name = m.title ?? chat;
       const typed = (core.confirm ?? ((q: string) => terminalConfirm(q, env)))(L.partyTrustPrompt(name, m.owner));
       if (typed === null) { console.error(L.partyTrustNeedsTty(chat)); process.exitCode = 4; return; }
       if (typed.trim() !== name && typed.trim() !== chat) { console.error(L.partyTrustMismatch); process.exitCode = 4; return; }
-      setTrusted(chat, true, env);
+      setRule({ rule: "trust", chat, was, now: true, by: { by: "user" }, set: () => { setTrusted(chat, true, env); } }, env);
       console.log(L.partyTrustOn(chat, m.owner));
       return;
     }
     if (action === "acks") {
       // Also for a chat that is only watched: no membership needed.
       if (rest.length !== 3 || !["wake", "skip"].includes(rest[2]!)) throw new Error(L.usage);
-      setAcks(chat, rest[2] === "skip", env);
+      setRule({ rule: "acks", chat, was: party(readState(env)).quietAcks?.includes(chat) === true, now: rest[2] === "skip", by: setter(() => core.resolveOwner(undefined)), set: () => { setAcks(chat, rest[2] === "skip", env); } }, env);
       console.log(L.partyAcksSet(chat, rest[2] === "skip"));
       return;
     }
     if (action === "results") {
       const n = rest[2] === "now" ? null : Number(rest[2]);
       if (rest.length !== 3 || (n !== null && (!Number.isInteger(n) || n < 1 || n > MAX_HOLD))) throw new Error(L.usage);
-      if (!setHold(chat, n, env)) { console.error(L.partyNotMember(chat)); process.exitCode = 1; return; }
+      let there = party(readState(env)).members.some((x) => x.chat === chat);
+      if (there) setRule({ rule: "results", chat, was: party(readState(env)).holds?.[chat] ?? null, now: n, by: setter(() => core.resolveOwner(undefined)), set: () => { there = setHold(chat, n, env); } }, env);
+      if (!there) { console.error(L.partyNotMember(chat)); process.exitCode = 1; return; }
       console.log(L.partyResultsSet(chat, n));
       return;
     }
@@ -174,7 +178,12 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
       const m = party(readState(env)).members.find((x) => x.chat === chat);
       if (action === "rules" ? rest.length !== 2 : rest.length !== 3 || !["on", "off", "default"].includes(rest[2]!)) throw new Error(L.usage);
       if (m === undefined) { console.error(L.partyNotMember(chat)); process.exitCode = 1; return; }
-      if (action === "label") { setChatMark(chat, rest[2] === "default" ? null : rest[2] === "on", env); console.log(L.partyLabelSet(chat, isMarked({ chat }, env))); return; }
+      if (action === "label") {
+        const to = rest[2] === "default" ? null : rest[2] === "on";
+        setRule({ rule: "mark", chat, was: chatMark(chat, env), now: to, by: setter(() => core.resolveOwner(undefined)), set: () => { setChatMark(chat, to, env); }, effect: () => isMarked({ chat }, env), more: lessMarked }, env);
+        console.log(L.partyLabelSet(chat, isMarked({ chat }, env)));
+        return;
+      }
       const T = partyNoteText(lang);
       console.log([...guidance({ ...m, label: isMarked({ chat }, env) }, { ...T, silent: voiced(T.silent, voiceOf(env)) }, "<om_id>", "<om_id>", true), ...(m.all === true && T.quiet !== undefined ? [T.quiet] : [])].join("\n"));
       return;
@@ -185,7 +194,8 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
       const m = party(readState(env)).members.find((x) => x.chat === chat);
       if (m === undefined) { console.error(L.partyNotMember(chat)); process.exitCode = 1; return; }
       if (!hourlyGuard(m)) { console.error(L.partyLimitHourly); process.exitCode = 1; return; }
-      setLimit(chat, n, env);
+      const most = () => party(readState(env)).members.find((x) => x.chat === chat)?.limit ?? null;
+      setRule({ rule: "limit", chat, was: m.limit ?? null, now: n, by: setter(() => core.resolveOwner(undefined)), set: () => { setLimit(chat, n, env); }, effect: most, more: moreSent }, env);
       console.log(L.partyLimitSet(chat, n));
       return;
     }
