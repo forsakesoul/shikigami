@@ -3,6 +3,8 @@
 ## 0.42.0
 
 - **When something does not work,** the app and the phone say why in small print below. If no answer came, they say that it may or may not have been done, no longer that nothing changed. Choosing whom somebody reports to tells apart nobody found, no permission and an error, and also finds colleagues who are not on the page yet. The last errors are kept in `~/.shikigami/oncall/app.log`, without names or chats, and `shikigami doctor` lists when and at what (#727).
+- **When Lark cannot be reached,** the Overview says so and offers Try again, no longer to sign in. Signing in asks only for what chats need; the calendar has its own button on the Dates page (#724).
+- Needs shikigami 0.98.0.
 
 ## 0.41.0
 
