@@ -5,7 +5,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { openSync, readFileSync, statSync, writeFileSync, unlinkSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
-import { begin, dmCommand, end, type Carried } from "./deliver.ts";
+import { begin, dmCommand, endSoon, type Carried } from "./deliver.ts";
 import { spawnDetached } from "./detach.ts";
 import { selfCommand } from "./idle.ts";
 import { program } from "./brew.ts";
@@ -674,18 +674,18 @@ async function ensurePollerLocked(interval: number, env: NodeJS.ProcessEnv, serv
 function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = false, late?: (code: number | null) => void, own = false, about?: Carried): Promise<Delivered> {
   const level = later && canHoldBack(env) ? ["--as-result"] : [];
   thaw(owner, env);
-  const ticket = begin(env, P.id, owner, about);
   return new Promise((resolve) => {
     let done = false;
     const child = spawn("ocs", dmCommand(owner, text, own ? undefined : P.id, level), { env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    const ticket = begin(env, P.id, owner, about); // it starts meanwhile
     let out = "";
     child.stdout.on("data", (c: Buffer) => { out += c.toString("utf8"); });
     child.stderr.on("data", (c: Buffer) => { out += c.toString("utf8"); });
-    const timer = setTimeout(() => { if (!done) { done = true; end(env, ticket, owner, out, "timeout"); resolve("timeout"); } }, 90_000);
-    child.on("error", () => { if (!done) { done = true; clearTimeout(timer); end(env, ticket, owner, null, null); resolve(null); } });
+    const timer = setTimeout(() => { if (!done) { done = true; endSoon(env, ticket, owner, out, "timeout"); resolve("timeout"); } }, 90_000);
+    child.on("error", () => { if (!done) { done = true; clearTimeout(timer); endSoon(env, ticket, owner, null, null); resolve(null); } });
     child.on("close", async (code) => {
       // Killed from outside it says nothing, and then nobody knows.
-      if (done) { if (code !== null) try { end(env, ticket, owner, out, code); late?.(code); } catch (error) { stamp("late answer of ocs: " + String(error)); } return; }
+      if (done) { if (code !== null) try { endSoon(env, ticket, owner, out, code); late?.(code); } catch (error) { stamp("late answer of ocs: " + String(error)); } return; }
       done = true;
       clearTimeout(timer);
       if (!cli.privateReceipts && out.trim() !== "") stamp("dm " + owner + ": " + out.trim().split("\n").join(" | ").slice(0, 400));
@@ -699,7 +699,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
       if (wake === "parked" && !willHear(env, owner)) stamp("dm " + owner + ": no live session; the message is parked, not seen (shikigami " + P.id + " status)");
       if (kept === "held") stamp("dm " + owner + ": held, it waits for the user to approve it in that session (shikigami " + P.id + " status)");
       const went = kept ?? (code === 0 && wake === "deferred" ? "deferred" : code);
-      end(env, ticket, owner, out, went);
+      endSoon(env, ticket, owner, out, went);
       resolve(went);
     });
   });

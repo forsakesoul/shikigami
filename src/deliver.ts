@@ -46,13 +46,13 @@ function open<T>(env: Env, work: (db: Database) => T): T | undefined {
   } catch { return undefined; } finally { try { db?.close(); } catch { /* nothing to keep */ } }
 }
 
-/** Right before ocs is called. One that ocs never stored and that goes out again stays the same line. */
+/** When ocs is called: until it answers nobody knows. One that ocs never stored and that goes out again stays the same line. */
 export function begin(env: Env, app: string, owner: string, about: Carried = {}, now = Date.now()): Ticket {
   const ids = JSON.stringify(about.ids ?? []);
   return open(env, (db) => {
     const old = ids === "[]" ? null : db.query("select id from deliveries where state='waiting' and channel is null and app=? and owner=? and ids=?").get(app, owner, ids) as { id: number } | null;
-    if (old) { db.query("update deliveries set tries=tries+1, at=?, changed=? where id=?").run(now, now, old.id); return old.id; }
-    return Number(db.query("insert into deliveries(app,chat,ids,owner,sent,at,state,changed,tries) values(?,?,?,?,?,?,'waiting',?,1)").run(app, about.chat ?? null, ids, owner, about.sent ?? null, now, now).lastInsertRowid);
+    if (old) { db.query("update deliveries set tries=tries+1, state='unknown', at=?, changed=? where id=?").run(now, now, old.id); return old.id; }
+    return Number(db.query("insert into deliveries(app,chat,ids,owner,sent,at,state,changed,tries) values(?,?,?,?,?,?,'unknown',?,1)").run(app, about.chat ?? null, ids, owner, about.sent ?? null, now, now).lastInsertRowid);
   });
 }
 
@@ -83,6 +83,16 @@ export function end(env: Env, ticket: Ticket, owner: string, out: string | null,
     const { channel, seq } = answer(out ?? "");
     db.query("update deliveries set state=?, changed=?, channel=coalesce(?,channel), seq=coalesce(?,seq) where id=? and state!='read'").run(stateOf(env, owner, out, code), now, channel ?? null, seq ?? null, ticket);
   });
+}
+
+const later = new Set<() => void>();
+process.on("exit", () => { for (const f of later) f(); });
+/** end(), but only once whoever waits for the answer has noted it. In between, a poller that is killed takes a message for
+ * one that is still on its way, and what comes after it in the chat waits a minute and a half (test/windows/wake.ts). */
+export function endSoon(...what: Parameters<typeof end>): void {
+  const work = () => { if (later.delete(work)) end(...what); };
+  later.add(work);
+  setTimeout(work, 0);
 }
 
 /** as: who sends it. Without one it comes from the session that runs this, and a reply reaches that one. */

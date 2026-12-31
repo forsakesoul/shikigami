@@ -3,7 +3,7 @@ import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
-import { begin, deliveries, deliveriesPath, dm, dmNow, end, stateOf, track, type State } from "../src/deliver.ts";
+import { begin, deliveries, deliveriesPath, dm, dmNow, end, endSoon, stateOf, track, type State } from "../src/deliver.ts";
 import { chatPlatform } from "../src/platforms/index.ts";
 import { wakeCommands, type WakeCli } from "../src/wake-cli.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -170,6 +170,23 @@ test("a file that cannot be read stops neither the others nor the round", () => 
   expect(() => track(broken, NOW, 0)).not.toThrow();
 });
 
+test("whoever waits for ocs notes its answer before the line is written, and one cut off in between is not known", async () => {
+  const t = begin(env, "lark", ID, { ids: ["om_1"] }, NOW);
+  expect(states()).toEqual(["unknown"]);
+  const noted: State[][] = [], waits = new Promise<void>((resolve) => { resolve(); endSoon(env, t, ID, said("accepted"), 0, NOW); }).then(() => {}).then(() => { noted.push(states()); });
+  await waits;
+  expect(noted).toEqual([["unknown"]]);
+  await Bun.sleep(20);
+  expect(states()).toEqual(["handed"]);
+  begin(env, "lark", ID, { ids: ["om_2"] }, NOW);
+  track(env, NOW + 20 * MIN, 0);
+  expect(states()).toEqual(["handed", "unknown"]);
+  // A command that ends at once still writes it down.
+  const code = "import { begin, endSoon } from " + JSON.stringify(join(import.meta.dir, "..", "src", "deliver.ts")) + "; const t = begin(process.env, 'lark', 'x', {}); endSoon(process.env, t, 'x', null, 0); process.exit(0);";
+  Bun.spawnSync([process.execPath, "-e", code], { env: { ...env, NODE_ENV: "test" } });
+  expect(states()).toEqual(["handed", "unknown", "handed"]);
+});
+
 const path = process.env.PATH;
 afterEach(() => { process.env.PATH = path; });
 test.skipIf(process.platform === "win32")("what the poller hands over is a line too, whether ocs takes it or not", async () => {
@@ -180,8 +197,10 @@ test.skipIf(process.platform === "win32")("what the poller hands over is a line 
   const W = wakeCommands({ platform: chatPlatform("slack") } as WakeCli), about = { chat: "C1", ids: ["1.2"], sent: 7 };
   writeFileSync(join(dir, "down"), "");
   expect(await W.runDm(ID, "hello", env, false, undefined, false, about)).toBe(1);
+  await Bun.sleep(20);
   expect(all()).toMatchObject([{ state: "waiting", channel: null }]);
   Bun.spawnSync(["rm", join(dir, "down")]);
   expect(await W.runDm(ID, "hello", env, false, undefined, false, about)).toBe(0);
+  await Bun.sleep(20);
   expect(all()).toMatchObject([{ app: "slack", chat: "C1", ids: ["1.2"], sent: 7, state: "handed", tries: 2, channel: CH, seq: 4 }]);
 });
