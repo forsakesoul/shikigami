@@ -174,8 +174,10 @@ export function stopLine(main: Desk, now: number, trouble?: Trouble): number {
 }
 /** left: how many still go out. by: about when the last one does. soon: until then all of them can be taken back. */
 export function lineView(main: Desk, now: number): { left: number; by: number; soon?: number } | undefined {
-  const line = main.get<Line | null>(LINE), each = [main, ...main.others].map((d) => ({ d, n: lined(d, now).length })), left = each.reduce((s, x) => s + x.n, 0);
-  if (!line || left === 0) return undefined;
+  const line = main.get<Line | null>(LINE);
+  if (!line) return undefined;
+  const each = [main, ...main.others].map((d) => ({ d, n: lined(d, now).length })), left = each.reduce((s, x) => s + x.n, 0);
+  if (left === 0) return undefined;
   const by = Math.max(...each.filter((x) => x.n > 0).map(({ d, n }) => {
     const sent = [...sentOf(d, now)].sort((a, b) => a - b);
     let at = Math.max(now, line.start);
