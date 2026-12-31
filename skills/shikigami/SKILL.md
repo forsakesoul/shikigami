@@ -465,7 +465,7 @@ shikigami oncall ask --final '<what cannot be undone>' --no-other-way '<what you
 - `party trust` removes the limits in a group. Only the user turns it on, in their own terminal.
 - Topics with a session of their own (`shikigami lark topic`): only that session is woken there and answers there. You have one? Run
   `topic stuck|ask|done <om_id> -- '…'` when you are stuck, when the user has to decide, and when it is settled; these reach the session that sees to the
-  whole. Everything else is a `topic note`, which wakes nobody. Something must not be stopped or deleted, such as a program kept as evidence:
+  whole. Everything else is a `topic note`, which wakes nobody; whoever takes the topic over reads the newest ones first. Something must not be stopped or deleted, such as a program kept as evidence:
   `topic keep <om_id> -- '<what, and why>'`. Never touch what is on such a list, however harmless it looks. A wake also names the other topics of the group: if
   what you change has to do with one, ask its session first with `ocs dm`. You gave them away? `topic list <oc_chat>` shows who has what and what they put down; do not
   answer there yourself. Refused with exit 4 because the topic is another session's: tell that one with `ocs dm`. `open` posts a real message: exit 4

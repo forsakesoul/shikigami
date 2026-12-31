@@ -542,7 +542,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
   }
   if (sub === "topic") {
     const [word, id, ...words] = rest, outside = larkEnvironment(env), given = [...parsed.flags.keys()], me = whoAmI(env);
-    const deps: TopicDeps = { env, run, lang, T: H, me, live: () => liveAddresses(env), deliver: (owner, text, later) => W.runDm(owner, text, outside, later), spawn: (title, task) => taskSession(title, task, process.cwd(), toolPath(env)), say: (x) => console.log(x),
+    const deps: TopicDeps = { env, run, lang, T: H, me, live: () => liveAddresses(env), deliver: (owner, text, later) => (me.length > 0 ? W.runDm(owner, text, toolPath(env), later, undefined, true) : W.runDm(owner, text, outside, later)), spawn: (title, task) => taskSession(title, task, process.cwd(), toolPath(env)), say: (x) => console.log(x),
       tell: (text, title) => tell(new Desk(), text, { tier: "fault", title, open: { page: "chats" } }),
       tenant: async (chat) => { const self = (await selfIds(run)).user; return (await groupUsers(run, chat, { ...L, ...partyMessages(lang) })).find((u) => u.id === self)?.tenant ?? null; },
       post: async () => undefined };
