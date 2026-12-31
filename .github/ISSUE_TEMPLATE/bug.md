@@ -13,3 +13,6 @@ labels: bug
 **Which chat app? 哪个聊天软件？**
 
 **Versions. 版本** (`shikigami --version`, the app's version in Settings, your system)
+
+<!-- Often we repair a report within hours. Tick this if you want to write the pull request, and we leave it to you. 我们修得很快，想自己提 PR 就勾上，我们不动。 -->
+- [ ] I want to fix this myself 我想自己来修

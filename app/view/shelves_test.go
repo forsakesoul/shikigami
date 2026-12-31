@@ -361,7 +361,7 @@ func TestWaysBeginWithAGroup(t *testing.T) {
 	files, _ := filepath.Glob("../words/*.go")
 	for _, root := range []string{"../../src", "../../docs", "../../site", "../../README.md", "../../README.zh-CN.md", "../README.md"} {
 		_ = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-			if err == nil && !d.IsDir() && slices.Contains([]string{".ts", ".md"}, filepath.Ext(path)) && !strings.Contains(path, "/releases/") {
+			if err == nil && !d.IsDir() && slices.Contains([]string{".ts", ".md"}, filepath.Ext(path)) && !strings.Contains(filepath.ToSlash(path), "/releases/") {
 				files = append(files, path)
 			}
 			return nil

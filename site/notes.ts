@@ -4,6 +4,13 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "Memory is a map": { zh: "记忆变成一张图", ja: "記憶が 1 枚の図になりました", es: "La memoria es un mapa", ko: "기억이 한 장의 지도가 되었습니다" },
+  "Shikigami gets to know the people in your chats within a day": { zh: "聊天里的人，一天左右就能认完", ja: "チャットの相手を 1 日ほどで覚えます", es: "Conoce a la gente de tus chats en un día", ko: "채팅 속 사람들을 하루 만에 익힙니다" },
+  "Somebody you chose can say go by themselves": { zh: "你指定的人说一句「可以」，事情就能接着做", ja: "任せた人の「いいよ」で進みます", es: "Quien tú elijas puede dar el visto bueno", ko: "맡긴 사람이 먼저 '해도 된다'고 하면 진행합니다" },
+  "New Year greetings, answered together": { zh: "过年的祝福，一起回", ja: "新年の挨拶にまとめて返信", es: "Las felicitaciones de Año Nuevo, juntas", ko: "새해 인사에 한꺼번에 답하기" },
+  "Talk with the assistant on an iPhone": { zh: "在 iPhone 上跟助手说话", ja: "iPhone でアシスタントと話す", es: "Habla con el asistente en el iPhone", ko: "iPhone에서 어시스턴트와 대화하기" },
+  "Comments below your WeChat Moments": { zh: "朋友圈下面的留言，也能帮你回", ja: "モーメンツのコメントにも返信", es: "Los comentarios en tus Momentos de WeChat", ko: "WeChat 모멘트의 댓글" },
+  "One group at a time on the People page": { zh: "人脉可以只看一个群", ja: "人脈をグループごとに見る", es: "Personas, un grupo cada vez", ko: "인맥을 그룹별로 보기" },
   "Your other Mac works like the one in front of you": { zh: "看另一台 Mac，和坐在它前面一样", ja: "もう 1 台の Mac も、目の前にあるように使えます", es: "Tu otro Mac, como si lo tuvieras delante", ko: "다른 Mac도 앞에 앉은 것처럼" },
   "Only what goes with what you connected shows": { zh: "没连接的功能不再显示", ja: "つないだものに関係する機能だけを表示", es: "Solo se ve lo que va con lo que conectaste", ko: "연결한 것과 관련된 기능만 보입니다" },
   "Say yes to a kind of work, not each time": { zh: "同类的事，今天同意一次就行", ja: "同じ種類の作業は、一度の許可でまとめて", es: "Un sí para un tipo de trabajo, no cada vez", ko: "같은 종류의 일은 한 번만 허락" },
@@ -102,6 +109,27 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "Memory is a map": {
+    ko: "기억을 열면 가운데에 한 가지가 있습니다. 일, 사람, 단어, 세션, 메모, 날짜 중 하나입니다. 둘레에는 그것과 이어진 것이, 더 바깥에는 거기서 떠오르는 것이 흐리게 놓입니다. 가리키면 왜 이어졌는지 나오고, 누르면 가운데로 옵니다. Esc로 한 걸음 돌아갑니다. 목록도 그대로 있습니다. 휴대폰에는 지도가 없습니다.",
+  },
+  "Shikigami gets to know the people in your chats within a day": {
+    ko: "WeChat 같은 채팅 앱에서 자주 이야기한 사람부터 하루쯤이면 처음 읽기가 끝납니다. 그룹도 읽고, 긴 대화는 예전부터 최근까지 나누어 읽습니다. 카드가 비어 있으면 이유를 알려 줍니다. Claude 사용량이 90%가 되면 기다립니다. 전부터 쓰던 분은 인맥의 읽기에서 버튼을 한 번 누르면 나머지도 읽습니다. 휴대폰에만 있는 대화는 볼 수 없습니다. 실제 대화로 처음부터 끝까지는 아직 해 보지 않았습니다.",
+  },
+  "Somebody you chose can say go by themselves": {
+    ko: "내가 고른 사람이 그룹에서 먼저 '배포해도 된다'고 하면, 세션이 다시 묻지 않고 진행합니다. 맡긴 범위에서 한 번만 인정하고, 농담이나 질문, 전해 들은 말은 인정하지 않습니다. 운영 배포, 지출, 삭제, 권한은 따로 스위치를 켜야 합니다. 아침에 개요에서 무엇을 했는지, 누가 언제 동의했는지, 되돌리는 방법을 볼 수 있습니다. 실제 계정으로는 아직 시험하지 않았습니다.",
+  },
+  "New Year greetings, answered together": {
+    ko: "축하 인사만 있는 개인 대화가 '답장 대기' 맨 위에 한 묶음으로 모입니다. 버튼 하나로 사람마다 관계와 호칭에 맞는 초안을 쓰고, 고른 것을 한 번에 보냅니다. 앱마다 한 시간에 최대 20건씩, 22:00까지 보냅니다. 질문이나 용건이 있는 인사는 보통 목록에 남습니다. 실제 대화에서는 아직 보내 보지 않았습니다.",
+  },
+  "Talk with the assistant on an iPhone": {
+    ko: "마이크를 누르고 말한 뒤 잠깐 멈추면 전송되고, 답을 읽어 줍니다. 말을 시작하면 읽기를 멈춥니다. iOS의 음성 인식과 목소리를 쓰므로 키나 비용이 없고, 소리는 저장하거나 Mac으로 보내지 않습니다. Android와 Mac 앱에는 없으며, 실제 iPhone에서는 아직 시험하지 않았습니다.",
+  },
+  "Comments below your WeChat Moments": {
+    ko: "내 게시물에 달린 댓글도 '답장 대기'에 나오고, AI가 그 사람에게 쓰는 말투로 초안을 씁니다. wechat-use 1.19.57 이상이면 바로 보낼 수 있고, 10초 안에 취소할 수 있습니다. 글자만, 내 게시물에만 답합니다.",
+  },
+  "One group at a time on the People page": {
+    ko: "인맥 위쪽에서 그룹을 고르거나 관계도의 그룹 이름을 누르면 그곳에서 아는 사람만 남습니다. 아직 나누지 않은 사람은 '미분류'에서 볼 수 있습니다. WeChat, Telegram, WhatsApp의 고객을 일로 옮길 수 있으며, 이 페이지의 표시만 바뀝니다. 아이디어를 준 PointMountain 님, 고맙습니다.",
+  },
   "Your other Mac works like the one in front of you": {
     ko: "지금까지 연결한 Mac에서는 휴대폰과 비슷한 정도만 보였습니다. 보고 싶은 Mac에서 한 번 허용하고 Touch ID나 암호로 확인하면, 다른 Mac에서 모든 페이지가 사진과 함께 보입니다. 세션, 인맥, 할 일, 일정, 기억, 도구, 메일, 설정이 모두 있습니다.\n\n- 신뢰할 사람, 스위치, 규칙, 할 일, 일정처럼 그 Mac 앞에서 할 수 있는 일도 할 수 있습니다.\n- 앱 로그인, 다른 기기 허용, macOS 권한은 그 Mac에서 해야 하며, 앱이 알려 줍니다.\n- 설정의 기기 화면에서 각 Mac이 할 수 있는 일을 보고 언제든 거둘 수 있습니다. 다른 Mac이 바꾼 것은 그 Mac에 기록됩니다.\n\n두 Mac 모두 이 버전이 필요합니다. 한 대에서 두 개를 띄워 확인했고, 실제 두 대 사이에서는 아직 시험하지 않았습니다.",
   },
