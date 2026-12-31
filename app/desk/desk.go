@@ -225,6 +225,8 @@ type Thread struct {
 	Waits bool
 	// Denied is what it says it wants to do, when the AI's own check stopped it.
 	Denied string
+	// Asks is what it said it needs from the user when it ended its turn.
+	Asks string
 	// Background: its turn is over, and a command of it still runs.
 	Background bool
 	// Listening: it is put away, and a message opens it. The service calls such
@@ -441,9 +443,12 @@ type Snapshot struct {
 	// chats or done. Empty for everybody who did not start in this app.
 	First string
 
-	Asks     []Ask
-	Runs     []PluginRun // agreed to in the last day; none on a phone
-	Blocked  []Halted
+	Asks    []Ask
+	Runs    []PluginRun // agreed to in the last day; none on a phone
+	Blocked []Halted
+	// Awaits are open sessions that said they wait for the user, with what they
+	// need. They go away once the user writes in their tab.
+	Awaits   []Halted
 	Board    []Pending
 	Chats    []Chat
 	Contacts []Contact

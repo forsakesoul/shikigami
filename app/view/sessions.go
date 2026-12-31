@@ -1,6 +1,7 @@
 package view
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"time"
@@ -215,7 +216,7 @@ func (m *Model) sessions() {
 
 // threadKey changes with what a row shows.
 func threadKey(x desk.Thread) string {
-	return fmt.Sprint(x.ID, x.Name, x.State, x.In, x.Chat, x.Last.Unix(), x.Pinned, x.Missing, x.Background, x.Listening, x.Denied)
+	return fmt.Sprint(x.ID, x.Name, x.State, x.In, x.Chat, x.Last.Unix(), x.Pinned, x.Missing, x.Background, x.Listening, x.Denied, x.Asks)
 }
 
 func (m *Model) thread(x desk.Thread) {
@@ -264,8 +265,8 @@ func (m *Model) thread(x desk.Thread) {
 				}
 				return dotted(parts...)
 			}).Style(small, oneLine)
-			if x.Denied != "" {
-				ui.Text(x.Denied).Style(small, s.MaxLines(2), s.TextColor(amber))
+			if said := cmp.Or(x.Denied, x.Asks); said != "" {
+				ui.Text(said).Style(small, s.MaxLines(2), s.TextColor(amber))
 			}
 		})
 		pin, pinned := t.Pin, desk.Pin

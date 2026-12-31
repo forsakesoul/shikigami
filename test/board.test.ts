@@ -53,3 +53,10 @@ test("the ID of a chat is kept as it is, and only an ID is taken", () => {
 test("secrets are not kept", () => {
   expect(JSON.stringify(put(desk, undefined, { what: "用 ghp_" + "a1B2".repeat(9) + " 登录", owner: "" }))).not.toContain("a1B2a1B2");
 });
+test("a session that said it waits for the user is listed once: not when its request or its own item is there", () => {
+  const awaits = [{ id: "claude-cccccccc", title: "分页", text: "选一种分页", at: T - 20 * MIN }];
+  expect(lines(desk, { ...seen([]), awaits }, T)).toMatchObject([{ waits: "me", owner: "claude-cccccccc" }]);
+  expect(lines(desk, { ...seen([]), awaits }, T)[0]!.what).toContain("选一种分页");
+  put(desk, undefined, { what: "分页选哪种", owner: "claude-cccccccc", waits: "me" }, T);
+  expect(lines(desk, { ...seen([]), awaits }, T)).toMatchObject([{ own: true, what: "分页选哪种" }]);
+});

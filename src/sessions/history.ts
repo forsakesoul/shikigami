@@ -478,6 +478,12 @@ export class History {
     return { text: redact(d.said).text, at: d.at };
   }
 
+  /** What a session waits for the user with, by the last line of its turn. */
+  awaits(id: string, now = Date.now()): { text: string; at: number } | undefined {
+    const s = this.doing(id, now, true)?.stood;
+    return s?.state === "needs-user" && s.text !== "" ? { text: s.text, at: s.at } : undefined;
+  }
+
   /** When the user last typed something in it, in ms; 0 when the end of its transcript does not tell. */
   typedAt(id: string, now = Date.now()): number { return this.doing(id, now) === undefined ? 0 : this.ends.get(id)?.got.now?.prompt?.at ?? 0; }
 
