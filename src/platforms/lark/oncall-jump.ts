@@ -45,9 +45,13 @@ export const exec: Exec = async (...command) => {
     if (command[0] === "rex") return await rex(command.slice(1));
     if (command[0] === "ocs" && command[1] === "dm") thaw(command[command.indexOf("--") + 1] ?? "");
     // Bun gives a program the settings this one was started with, not those it has now, unless they are named.
-    const p = Bun.spawn(command, { env: process.env, stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 10_000 });
-    const out = await new Response(p.stdout).text();
-    return (await p.exited) === 0 ? out : null;
+    const p = Bun.spawn(command, { env: process.env, stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 10_000, killSignal: "SIGKILL" });
+    // What the program started may keep the output open long after it has ended itself: that is not waited for.
+    let out = "";
+    const words = new TextDecoder(), read = (async () => { for await (const chunk of p.stdout) out += words.decode(chunk, { stream: true }); })().catch(() => {});
+    const code = await p.exited;
+    await Promise.race([read, Bun.sleep(500)]);
+    return code === 0 ? out : null;
   } catch { return null; }
 };
 
