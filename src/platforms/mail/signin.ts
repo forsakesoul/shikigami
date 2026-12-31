@@ -10,7 +10,7 @@ import type { Locale } from "../../i18n.ts";
 import { programPath } from "../../program-path.ts";
 import { byUse } from "../../recommended.ts";
 import { toolDeps } from "../../tools.ts";
-import { findNotes } from "../lark/memory.ts";
+import { findNotes } from "../../notes-dir.ts";
 import type { Step } from "../step.ts";
 import { isObject, line, mailCliPath, type Json } from "./chat.ts";
 import { mailWords, providerName } from "./signin-words.ts";
