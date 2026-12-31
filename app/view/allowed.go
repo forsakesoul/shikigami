@@ -33,6 +33,12 @@ func (m *Model) allows(x desk.Allowed) (title, about string) {
 		return t.Reads, t.ReadsSub
 	case "same":
 		return m.T.Same.Row, dotted(x.To, x.Text)
+	case "site":
+		if x.Text == "" {
+			return m.T.SignIn.RowAll, dotted(x.To, m.T.SignIn.RowAllSub)
+		}
+		host, name, _ := strings.Cut(x.Text, " · ")
+		return m.T.SignIn.Row(host), dotted(x.To, name)
 	case "note":
 		return t.Note(x.Text), t.NoteTo(x.To)
 	}

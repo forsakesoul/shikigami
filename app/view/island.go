@@ -987,6 +987,10 @@ func (x *Island) askCard(a desk.Ask) {
 					Style(s.Width(40), s.Height(34), s.Radius(10), s.Background(islandButton), s.Hover(s.Background(islandButtonOver))).Disabled(x.stuck)
 			}
 			big(t.Refuse, plain, func() { x.act(desk.Action{Do: desk.Refuse, ID: a.ID}, func() { x.next(a.ID) }) }).Disabled(x.stuck)
+			if a.Site.Host != "" { // agreed to in the window, with Touch ID
+				big(t.AgreeDots, primary, func() { x.rest(); x.Open(pageHome, a.ID) }).Disabled(x.stuck)
+				return
+			}
 			// At once only where the service allows it and all of it shows.
 			once := func() bool { return a.Once && !cut.Get() }
 			big(func() string {

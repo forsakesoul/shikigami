@@ -131,6 +131,10 @@ func main() {
 			a.link.Prove = func(project, work string) error {
 				return prove(words.For(mygo.App.Locale()).Same.Prove(project, work))
 			}
+			a.link.Grants = &keep.Grants{Store: keep.Secret("sites"), Now: time.Now}
+			a.link.ProveSite = func(at desk.LoginAsk, choice string) error {
+				return prove(words.For(mygo.App.Locale()).SignIn.Prove(at.Host, at.Project, choice))
+			}
 			a.host.Prove = func(name string) error {
 				return prove(words.For(mygo.App.Locale()).Macs.Prove(name))
 			}
