@@ -1,5 +1,6 @@
 <p align="center">
-  <a href="https://shikigami.leeguoo.com/"><img src="docs/assets/handoff.png" width="100%" alt="从朝阳到星夜，一根红线连接手中的纸飞机与式神狐狸"></a>
+  <a href="https://shikigami.leeguoo.com/"><img src="docs/assets/asleep.zh-CN.webp" width="100%" alt="示意动画：凌晨 2:47 你睡着了，小林问登录是不是挂了，式神用你的账号要 request ID；小林再问今晚能不能发版，它停下等你；早上你看到替你回了 1 条，1 件等你定"></a><br>
+  <sub>你睡着时它替你回，要不要发版等你醒来定。示意动画，对话是编的。</sub>
 </p>
 
 <h1 align="center">Shikigami · 式神</h1>
@@ -135,6 +136,13 @@ curl -fsSL https://shikigami.leeguoo.com/install.sh | sh
 <summary><strong>它会不会乱发？</strong></summary>
 
 新接的聊天软件先是试写，只给你看草稿。真发以后，消息就以你的名义发出去，所以先拿一个测试聊天试，或者[用另一个账号演练](docs/oncall.zh-CN.md#用另一个账号演练)。随时能[暂停、取消、全部停掉](docs/guide.zh-CN.md#控制与安全)。现在还是开发预览版。
+
+</details>
+
+<details>
+<summary><strong>同事会知道是 AI 么？</strong></summary>
+
+你来定。默认不标，消息看起来就是你发的。想标明，就在「设置 > AI 替我发的消息」里打开，前面会加上「[AI 代发]」，也能按人、按聊天单独设。有人认真问是不是 AI 在回，它不会否认，留给你自己答。[哪些会标，哪些标不了](docs/oncall.zh-CN.md#替你发的消息要不要标明是-ai)
 
 </details>
 

@@ -1,5 +1,6 @@
 <p align="center">
-  <a href="https://shikigami.leeguoo.com/en/"><img src="docs/assets/handoff.png" width="100%" alt="A paper plane passes from a human hand at sunrise to a fox spirit under the stars"></a>
+  <a href="https://shikigami.leeguoo.com/en/"><img src="docs/assets/asleep.en.webp" width="100%" alt="Illustration: at 2:47 AM you are asleep and Sam asks whether login is down. Shikigami asks for the request ID from your account. Sam asks whether to ship tonight, and it stops and waits for you. In the morning you see 1 reply sent and 1 decision that is yours"></a><br>
+  <sub>It answers while you sleep, and the release waits until you are up. An illustration with a made-up chat.</sub>
 </p>
 
 <h1 align="center">Shikigami · 式神</h1>
@@ -135,6 +136,13 @@ Records stay on your computer. What it answers goes to the AI you chose. Once a 
 <summary><strong>Will it send something I do not want?</strong></summary>
 
 A chat app that you connect starts on trial and only shows drafts. Once it answers for real, messages go out under your name, so begin with one test chat or a [two-account drill](docs/oncall.md#rehearse-with-a-second-account). You can [pause, cancel and stop everything](docs/guide.md#controls-and-safety) at any time. This is still a developer preview.
+
+</details>
+
+<details>
+<summary><strong>Will my colleagues know that it is an AI?</strong></summary>
+
+That is up to you. By default there is no mark, and a message looks like one of yours. To say so, choose the mark under **Settings > Messages an AI sends for me**: messages then start with "[sent by AI]". You can also set it for one person or one chat. When somebody seriously asks whether an AI is writing, it does not deny it and leaves the answer to you. [What is marked and what cannot be](docs/oncall.md#say-that-an-ai-wrote-it)
 
 </details>
 
