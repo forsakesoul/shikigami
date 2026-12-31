@@ -85,6 +85,7 @@ type Text struct {
 	Backup    Backup
 	Learn     Learn
 	Problems  Problems
+	Made      Made
 	Stuck     Stuck
 	Heard     Heard
 	Permits   Permits
