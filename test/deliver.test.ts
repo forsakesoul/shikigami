@@ -136,6 +136,40 @@ test("it looks once a minute, and makes no file where nothing was sent", () => {
   expect(states()).toEqual(["handed"]);
 });
 
+const wakeOf = (seq: number, channel = CH) => ({ type: "user", message: { role: "user", content: "[ocs wake] lark mentioned you in #" + channel + " (seq " + seq + ")" } });
+const handed = (owner: string, seq: number, at: number) => { const t = begin(env, "lark", owner, {}, at); end(env, t, owner, said("accepted", seq), 0, at); };
+
+test("a record is read again only when it or a line for it has changed, and for an hour", () => {
+  const read: string[] = [], reader = (path: string) => { read.push(path); return readFileSync(path, "utf8").split("\n"); }, look = (at: number) => { track(env, at, 0, reader); return read.splice(0).length; };
+  heard(wakeOf(9));
+  handed(ID, 4, NOW);
+  expect([look(NOW + MIN), look(NOW + 2 * MIN), look(NOW + 3 * MIN)]).toEqual([1, 0, 0]);
+  // Its wake was in the record already when ocs answered.
+  handed(ID, 9, NOW + 4 * MIN);
+  expect([look(NOW + 5 * MIN), look(NOW + 6 * MIN)]).toEqual([1, 0]);
+  expect(states()).toEqual(["handed", "read"]);
+  heard(wakeOf(9), { type: "assistant" });
+  expect(look(NOW + 59 * MIN)).toBe(1);
+  heard(wakeOf(9), wakeOf(4), { type: "assistant" });
+  expect(look(NOW + 61 * MIN)).toBe(0);
+  expect(states()).toEqual(["handed", "read"]);
+});
+
+test("a file that cannot be read stops neither the others nor the round", () => {
+  const other = "claude-0badbeef", theirs = join(env.CLAUDE_CONFIG_DIR!, "projects", "p", "0badbeef-0000-4000-8000-000000000000.jsonl");
+  heard(wakeOf(4)); writeFileSync(theirs, JSON.stringify(wakeOf(5)) + "\n");
+  handed(ID, 4, NOW); handed(other, 5, NOW);
+  const t = begin(env, "lark", "pi-1", {}, NOW); end(env, t, "pi-1", said("deferred", 6), "deferred", NOW);
+  const refuse = (path: string) => { if (path === theirs) return readFileSync(path, "utf8").split("\n"); throw Object.assign(Error("not permitted"), { code: "EACCES" }); };
+  track(env, NOW + MIN, 0, refuse);
+  expect(states()).toEqual(["handed", "read", "waiting"]);
+  track(env, NOW + 2 * MIN, 0); // it can be read again
+  expect(states()).toEqual(["read", "read", "waiting"]);
+  // Nothing at all works: still no error.
+  const broken = Object.defineProperty({ ...env }, "SHIKIGAMI_HOME", { get() { throw Error("no"); } });
+  expect(() => track(broken, NOW, 0)).not.toThrow();
+});
+
 const path = process.env.PATH;
 afterEach(() => { process.env.PATH = path; });
 test.skipIf(process.platform === "win32")("what the poller hands over is a line too, whether ocs takes it or not", async () => {

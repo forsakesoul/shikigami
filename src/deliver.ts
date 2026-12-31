@@ -26,7 +26,7 @@ export interface Carried { chat?: string; ids?: readonly string[]; sent?: number
 export interface Delivery { id: number; app: string; chat: string | null; ids: string[]; owner: string; sent: number | null; at: number; state: State; changed: number; tries: number; channel: string | null; seq: number | null }
 export type Ticket = number | undefined;
 
-const KEEP_MS = 7 * 86_400_000, WATCH_MS = 86_400_000, LOOK_MS = 60_000, NEVER_MS = 10 * 60_000, LOCKED_MS = 300, TAIL = 2 * 1024 * 1024;
+const KEEP_MS = 7 * 86_400_000, WATCH_MS = 86_400_000, LOOK_MS = 60_000, /** Who has not read it an hour after it was handed over is not looked at any more. */ READ_MS = 60 * 60_000, NEVER_MS = 10 * 60_000, LOCKED_MS = 300, TAIL = 2 * 1024 * 1024;
 export const deliveriesPath = (env: Env = process.env): string => join(shikigamiHome(env), "deliveries.db");
 
 /** Never throws, and never holds anybody up for long. */
@@ -123,31 +123,45 @@ function recordOf(owner: string, env: Env): string | null {
 const given = (line: string): boolean => line.includes('"role":"user"') ? !line.includes('"tool_result"') : line.includes('"queued_command"');
 
 const looked = new Map<string, number>();
-/** Where those are now that were not at the end of their way. Asked for in every round, done once a minute. */
-export function track(env: Env = process.env, now = Date.now(), every = LOOK_MS): void {
+/** How a session's record was when it was last read, and when that was. */
+const records = new Map<string, { size: number; mtime: number; at: number }>();
+/** Where those are now that were not at the end of their way. Asked for in every round, done once a minute. Whatever goes
+ * wrong here is no reason for a round to fail. */
+export function track(env: Env = process.env, now = Date.now(), every = LOOK_MS, read: (path: string, bytes: number) => string[] = readRecordTail): void {
+  try { look(env, now, every, read); } catch { /* in a minute again */ }
+}
+function look(env: Env, now: number, every: number, read: (path: string, bytes: number) => string[]): void {
   const key = deliveriesPath(env), before = looked.get(key);
   if (before !== undefined && now - before < every && now >= before) return;
   looked.set(key, now);
-  try { statSync(key); } catch { return; } // nothing was ever sent
+  if (statSync(key, { throwIfNoEntry: false }) === undefined) return; // nothing was ever sent
   const live = open(env, (db) => {
     db.query("delete from deliveries where at<?").run(now - KEEP_MS);
     // ocs never had it, and nobody tried again.
     db.query("update deliveries set state='nobody', changed=? where state='waiting' and channel is null and at<?").run(now, now - NEVER_MS);
-    return rows(db, "state in ('waiting','handed','held','unknown') and channel is not null and at>=?", now - WATCH_MS);
+    return rows(db, "channel is not null and (state='handed' and changed>=? or state in ('waiting','held','unknown') and at>=?)", now - READ_MS, now - WATCH_MS);
   }) ?? [];
-  const changed: [State, number][] = [], channels = new Map<string, string[]>(), records = new Map<string, string[]>();
-  for (const r of live) {
-    let lines = channels.get(r.channel!), record = records.get(r.owner);
-    if (record === undefined) {
-      const path = recordOf(r.owner, env);
-      records.set(r.owner, record = path === null ? [] : readRecordTail(path, TAIL).filter((l) => l.includes("[ocs ") && given(l)));
+  const changed = new Map<number, State>(), owners = Map.groupBy(live.filter((r) => now - r.changed <= READ_MS), (r) => r.owner);
+  for (const [owner, list] of owners) try {
+    const path = recordOf(owner, env);
+    if (path === null) continue;
+    // A record that is as it was says nothing new, except of a line that was not complete when it was read.
+    const { size, mtimeMs: mtime } = statSync(path), had = records.get(path);
+    if (had !== undefined && had.size === size && had.mtime === mtime && list.every((r) => r.changed < had.at)) continue;
+    const lines = read(path, TAIL).filter((l) => l.includes("[ocs ") && given(l));
+    records.set(path, { size, mtime, at: now });
+    for (const r of list) {
+      const mark = new RegExp("#" + r.channel!.replace(/[.]/g, "\\.") + "[^#\n]{0,20}[(（]seq " + r.seq + "[,)，）]");
+      if (lines.some((l) => mark.test(l))) changed.set(r.id, "read");
     }
-    const mark = new RegExp("#" + r.channel!.replace(/[.]/g, "\\.") + "[^#\n]{0,20}[(（]seq " + r.seq + "[,)，）]");
-    if (record.some((l) => mark.test(l))) { changed.push(["read", r.id]); continue; }
-    if (r.state === "handed") continue;
-    if (lines === undefined) channels.set(r.channel!, lines = readRecordTail(join(ocsHome(env), "channels", r.channel! + ".jsonl"), TAIL));
-    const fate = lastReceipt(lines, r.seq!), next: State | undefined = fate === "in" ? "handed" : fate === "out" ? "nobody" : fate;
-    if (next !== undefined && next !== r.state) changed.push([next, r.id]);
-  }
-  if (changed.length > 0) open(env, (db) => { const q = db.query("update deliveries set state=?, changed=? where id=? and state!='read'"); db.transaction(() => { for (const [state, id] of changed) q.run(state, now, id); })(); });
+  } catch { /* gone, or not ours to read: the others still count */ }
+  for (const [channel, list] of Map.groupBy(live.filter((r) => r.state !== "handed" && !changed.has(r.id)), (r) => r.channel!)) try {
+    const lines = read(join(ocsHome(env), "channels", channel + ".jsonl"), TAIL);
+    for (const r of list) {
+      const fate = lastReceipt(lines, r.seq!), next: State | undefined = fate === "in" ? "handed" : fate === "out" ? "nobody" : fate;
+      if (next !== undefined && next !== r.state) changed.set(r.id, next);
+    }
+  } catch { /* the same */ }
+  for (const [path, x] of records) if (now - x.at > WATCH_MS) records.delete(path);
+  if (changed.size > 0) open(env, (db) => { const q = db.query("update deliveries set state=?, changed=? where id=? and state!='read'"); db.transaction(() => { for (const [id, state] of changed) q.run(state, now, id); })(); });
 }
