@@ -253,8 +253,8 @@ export class Sessions {
   /** Which of these ended their turn with [ocs-status: needs-user], with nothing said to them since. One that another session
    * opened counts after ten minutes: until then that session may answer it. Codex does not say whether it works, but then its
    * last words are no status. */
-  private async awaiting(live: Running[]): Promise<Map<string, { text: string; at: number }>> {
-    const now = this.deps.now(), out = new Map<string, { text: string; at: number }>();
+  private async awaiting(live: Running[]): Promise<Map<string, { text: string; at: number; picks?: string[] }>> {
+    const now = this.deps.now(), out = new Map<string, { text: string; at: number; picks?: string[] }>();
     for (const l of live) {
       const a = l.busy || l.waits || this.stopped(l) ? undefined : this.history.awaits(l.id, now);
       if (a) out.set(l.id, a);
@@ -268,7 +268,7 @@ export class Sessions {
     return out;
   }
   /** The open sessions that said they wait for the user, also those put away. */
-  async awaits(): Promise<{ id: string; title: string; text: string; at: number }[]> {
+  async awaits(): Promise<{ id: string; title: string; text: string; at: number; picks?: string[] }[]> {
     return [...await this.awaiting(running(this.deps))].flatMap(([id, a]) => { const p = this.history.find(id)[0]; return p ? [{ id: addressOf(p), title: p.title, ...a }] : []; });
   }
 
