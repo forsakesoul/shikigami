@@ -6,6 +6,7 @@ import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, realpathSyn
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
+import { dmNow } from "./deliver.ts";
 import { promptLocale, type Locale } from "./i18n.ts";
 import { pluginWords, type PluginWords } from "./plugin-words.ts";
 import { selfCommand, selfTyped, shellWord } from "./idle.ts";
@@ -268,7 +269,7 @@ async function notify(env: Env, id: string, lang: Locale): Promise<Notice> {
   if (!claim) return readRun(env, id)?.notify ?? "none";
   const w = pluginWords[promptLocale(lang)];
   const text = w.notice(claim.id, claim.title, claim.result!.failed, selfTyped() + " plugin runs " + claim.id);
-  const r = spawnSync("ocs", ["dm", "--json", "--as", "shikigami", "--", claim.owner, text], { env: clear, encoding: "utf8", timeout: DM_MS, windowsHide: true });
+  const r = dmNow((command, args) => spawnSync(command, args, { env: clear, encoding: "utf8", timeout: DM_MS, windowsHide: true }), claim.owner, text, { env: clear });
   // The values of `ocs dm --json`: accepted, deferred, parked, skipped, failed, unknown.
   const wake = r.status === 0 ? dmWake(r.stdout ?? "") : null;
   const got: Notice = wake === "accepted" || wake === "deferred" ? "told" : wake === "parked" ? (willHear(env, claim.owner) ? "told" : "pending") : "unknown";

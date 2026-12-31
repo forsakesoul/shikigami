@@ -1,6 +1,7 @@
 // `shikigami oncall app`: the desktop app's side of on-call (docs/oncall.md, "The Mac app"). The app starts it as
 // a child and talks over the pipe, one JSON per line. What a switch does, and what has to be confirmed first, is
 // decided by perform(), as on the on-call tab. The app only gets a question and hands its ID back.
+import { dm } from "../../deliver.ts";
 import type { Step } from "../step.ts";
 import { chooseVoice, chosenPath, dropVoice, fileStamp, voiceCandidates, voiceOf, type Candidate, skillsStamp } from "../../voice.ts";
 import { createHash, randomUUID } from "node:crypto";
@@ -1242,7 +1243,7 @@ export class AppSession {
     const got = letter.length === 1 ? pickOf(id, LETTERS.indexOf(letter)) : undefined, x = got && this.sides().find((x) => x.app === got.app && x.chat === got.chat);
     if (!got || !x) throw new Refused("gone");
     if (got.pick === "session") await this.give("mv-host", { do: "mv-host", id: x.chat, app: x.app, tag: "", rule: "", person: "" }, this.addressIn(x.owner));
-    await settle(this.desk, x.desk, x, got.pick, (owner, text) => this.deps.run("ocs", "dm", "--json", "--as", "shikigami", "--", owner, text), this.locale ?? localeOf(this.desk.get("locale")), this.deps.now());
+    await settle(this.desk, x.desk, x, got.pick, (owner, text) => dm(this.deps.run, owner, text), this.locale ?? localeOf(this.desk.get("locale")), this.deps.now());
     this.done();
     return undefined;
   }
@@ -2050,7 +2051,7 @@ export class AppSession {
   }
   /** Hands a job to a session that runs. False when it did not get there. */
   async hire(j: Job, owner: string): Promise<boolean> {
-    if (!reaches(await this.deps.run("ocs", "dm", "--json", "--as", "shikigami", "--", owner, this.jobText(j, false)), owner)) return false;
+    if (!reaches(await dm(this.deps.run, owner, this.jobText(j, false), { about: { chat: j.chat } }), owner)) return false;
     keep(this.desk, { ...j, owner, given: this.deps.now() });
     return true;
   }

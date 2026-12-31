@@ -1,3 +1,4 @@
+import { dm } from "../../deliver.ts";
 import { withGroupLimit } from "./wechat-limit.ts";
 import { mannerOf } from "./manner.ts";
 // The agent session for a covered chat: opened in Rex when one person or group is handed over, so it can deal with
@@ -323,7 +324,7 @@ export async function wakeSession(desk: Desk, chat: string, name: string, why: "
     }
     return fitted;
   });
-  const out = await desk.exec("ocs", "dm", "--json", "--as", desk.app, "--", address, fitted);
+  const out = await dm(desk.exec, address, fitted, { as: desk.app });
   return reaches(out, address);
 }
 

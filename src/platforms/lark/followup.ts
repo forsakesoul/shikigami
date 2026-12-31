@@ -1,3 +1,4 @@
+import { dm } from "../../deliver.ts";
 import { conversationBrief } from "../../conversation-brief.ts";
 // Follow-ups: the user says once "ask Lin tomorrow at nine whether it is done". When the time comes the on-call
 // service looks at the chat first, asks only if there is still something to ask, and wakes the session that noted it
@@ -753,7 +754,7 @@ async function listen(main: Desk, desk: Desk, f: Followup, at: number): Promise<
 }
 
 async function wake(desk: Desk, owner: string, text: string): Promise<boolean> {
-  const out = await desk.exec("ocs", "dm", "--json", "--as", "shikigami", "--", owner, text);
+  const out = await dm(desk.exec, owner, text);
   return reaches(out, owner);
 }
 async function answered(main: Desk, desk: Desk, f: Followup, answers: LarkMessage[], at: number): Promise<void> {

@@ -1,3 +1,4 @@
+import { dm } from "../../deliver.ts";
 import { conversationBrief } from "../../conversation-brief.ts";
 import { ME } from "./card.ts";
 import { APPS, CHAT_APPS, detectLang, localeOf, promptLocale, type ChatApp } from "../../i18n.ts";
@@ -772,7 +773,7 @@ export class Desk {
     if (paused) { const { [chat]: _, ...targets } = paused.targets; this.set("paused", { ...paused, targets, groups: (paused.groups ?? []).filter((g) => g.chat !== chat) }); }
     this.endWatches(chat);
     const lang = localeOf(this.get("locale")), note = shutNote(APPS[this.app][lang], t.name || chat, chat, promptLocale(lang) === "zh");
-    for (const owner of there) void this.exec("ocs", "dm", "--json", "--as", this.app, "--", owner, note).catch(() => null);
+    for (const owner of there) void dm(this.exec, owner, note, { as: this.app }).catch(() => null);
   }
   /** Takes shut() back: the chat goes on by the rules it had, also with what came in meanwhile. What was being written then is
    * written anew. False: something else was done with the chat since. */
@@ -792,7 +793,7 @@ export class Desk {
     }).immediate();
     if (this.activeService) this.announce(next);
     const lang = localeOf(this.get("locale")), note = openNote(APPS[this.app][lang], off.name || chat, chat, promptLocale(lang) === "zh");
-    for (const owner of was.there) void this.exec("ocs", "dm", "--json", "--as", this.app, "--", owner, note).catch(() => null);
+    for (const owner of was.there) void dm(this.exec, owner, note, { as: this.app }).catch(() => null);
     return true;
   }
   /** Nobody waits for an answer there any more. */

@@ -303,6 +303,8 @@ watched messages are told once an hour, and polling resumes by itself after `lar
 interval, last error), `poller.log`. `OCS_LARK_CLI` overrides the lark-cli path; otherwise PATH,
 `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin` are searched.
 
+`~/.shikigami/deliveries.db` has a line for every message that Shikigami handed to a session, from all chat apps and on-call: the app, chat and message IDs, the session's address, when, and what became of it (waiting, handed over, read by the session, held for your approval, nobody there, unknown). It does not have the text. Whether the session read it is looked for during the first hour. Lines go after seven days, only your user can read the file, and a message goes out even when the file cannot be written. So far it is only a record: `state.json` still decides what is sent again.
+
 ## Rex session and tab names
 
 When a session in the Rex terminal follows a chat, its Rex tab takes the group's name, or the other person's name in a direct chat. A session with a single tab takes the name too. A session with several tabs is treated as one project and keeps its own name, so you can keep a project's chats together as tabs. This happens on `lark watch`, `send`, `reply`, `party new` and `party join`. With several chats, the latest one wins. With `--to`, another session follows the chat, so nothing is renamed. Without Rex nothing happens.

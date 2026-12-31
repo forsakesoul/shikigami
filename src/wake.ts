@@ -1,3 +1,4 @@
+import { track, type Carried } from "./deliver.ts";
 import { conversationBrief } from "./conversation-brief.ts";
 // Message wake: wake the agent that sent a chat message when someone answers it (docs/lark.md, docs/platforms.md).
 //
@@ -790,7 +791,7 @@ export interface PollDeps {
   /** Runs `ocs dm --as <platform> -- <owner> <text>`; null = it never started (retryable). `later`: a busy session gets it
    * when its turn ends, together with what else waits. */
   /** `late`: what ocs answered after the timeout, if this process still hears it. */
-  deliver: (owner: string, text: string, later?: boolean, late?: (code: number | null) => void) => Promise<Delivered>;
+  deliver: (owner: string, text: string, later?: boolean, late?: (code: number | null) => void, about?: Carried) => Promise<Delivered>;
   /** Whose a message of a direct chat is that answers `typed`, a message sent from the user's account without a session on
    * record. null: an agent sent that after all, or nobody can tell. */
   topic?: (message: Message, typed: Message, follower: string, chat: string) => Promise<Topic | null>;
@@ -886,7 +887,7 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
     if (code !== null && code !== 1) {
       if (updateState(env, platform, (state) => arrived(state, id, now()))) deps.log("wake for " + id + " had no answer in time: it had arrived (dm exit " + String(code) + ")");
     } else if (updateState(env, platform, (state) => again(state, message, watch, inThread))) deps.log("wake for " + id + " had no answer in time: nothing was stored, it goes out again");
-  });
+  }, { chat: watch.chat, ids: [id], sent: messageTime(message) ?? undefined });
   const retry = code === null || code === 1, open = code === "timeout";
   const gaveUp = updateState(env, platform, (state) => {
     if (open) unclear(state, [id], watch.owner, now(), watch.id);
@@ -994,6 +995,7 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
   });
   if (pruned > 0) deps.log("expired " + pruned + " watch(es)");
   if (deps.full !== false) report.delivered += settleUnclear(env, deps.log, platform, now()) + settleHeld(env, deps.log, platform, now());
+  if (deps.full !== false) track(env, now());
   if (deps.full !== false) await closedRound(deps, () => readState(env, platform), (change) => updateState(env, platform, change), platform);
   let snapshot = readState(env, platform);
   report.watches = snapshot.watches.length;
