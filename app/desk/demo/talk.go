@@ -1,6 +1,7 @@
 package demo
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 	"strings"
@@ -40,7 +41,10 @@ func (d *Service) talk(a desk.Action) error {
 		return d.apply(do)
 	case a.Do == desk.SayNo && p.State == "open":
 		p.State = "no"
-	case a.Do == desk.SayYes && p.State == "open" && p.Kind == "ask":
+	case a.Do == desk.SayYes && p.State == "open" && p.Kind == "state" && p.Is == "off":
+		p.State = "yes"
+		list[i].Parts = append(list[i].Parts, desk.Outcome{Kind: "ask", Act: "cover", Things: p.Things, State: "open"})
+	case a.Do == desk.SayYes && p.State == "open":
 		p.State = "yes"
 		list[i].Parts = append(list[i].Parts, d.did(p.Act, p.Things[0]))
 	case a.Do == desk.SayPick && p.State == "open" && p.Kind == "pick":
@@ -101,6 +105,13 @@ func (d *Service) answer(said string) desk.Outcome {
 			continue
 		}
 		x := desk.Whom{ID: c.ID, App: c.App, Name: c.Name}
+		if strings.HasSuffix(said, "?") || strings.HasSuffix(said, "？") || strings.HasSuffix(said, "么") || strings.HasSuffix(said, "吗") {
+			p := desk.Outcome{Kind: "state", Things: []desk.Whom{x}, Is: string(c.State)}
+			if c.State == "" || c.State == desk.Off || c.State == desk.Held {
+				p.Is, p.Act, p.State = cmp.Or(p.Is, "off"), "cover", "open"
+			}
+			return p
+		}
 		switch c.State {
 		case desk.Covered, desk.Stuck, desk.Yours:
 			if strings.HasPrefix(said, words.For(d.lang).Cover) {
