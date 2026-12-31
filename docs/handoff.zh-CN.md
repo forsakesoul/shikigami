@@ -50,6 +50,21 @@ shikigami lark send -- --chat-id oc_example --text "课表从第几周开始？"
 - `shikigami lark list <oc_chat>` 列出谁在接待，几件事各归谁、在等什么。
 - 一件事安静一天、会话用 `unwatch <消息>` 结束它、或者聊天里没有会话在等了，就收起。「我查一下」算还没办完。问的那句最多留 200 字，只在这台电脑的 `state.json` 里，收起时删掉。排队的消息也在那里，发出或退回后删掉。都不进日志、备份和统计。
 
+飞书群里可以一件事开一个话题，交给一个会话：
+
+```sh
+shikigami lark topic open oc_example --to claude-1a2b3c4d --title "台灯页面" -- "台灯页面打开很慢，在这里说"   # 新开话题，这句就是第一条消息
+shikigami lark topic open oc_example om_example --spawn --brief notes.md                                  # 已有的话题，交给新开的会话
+```
+
+- 话题里的消息只叫醒负责它的会话，也只有它在里面回。接管这个群的会话和值班都不管这个话题。你自己随时可以说话。
+- 第一条是真发到群里的，「先给我看」、暂停、限额和 AI 标记照样有效。
+- 话题一直跟到收尾，安静多久都不会漏。
+- 会话说卡住、要你定或办完了，会叫醒交出话题的会话；其他进展只记下，用 `topic list` 查。
+- 会话关掉约三分钟后，新消息转给接管这个群的会话，没有就转给交出话题的会话，并写明是哪件事。重新打开后话题还归原来的会话。谁都不在时消息留着，通知你一次。
+
+别的聊天软件暂时不支持。细节见 [One topic, one session](party.md#one-topic-one-session)（英文）。
+
 群里引用、`pass` 和 `list` 一样能用。群里几个人同时说话，没引用的消息不会当成那件事的回答，发消息也不排队。
 
 接待办完了运行 `shikigami lark unwatch oc_example`。七天没人说话，这个私聊就不再归任何会话。你自己随时可以在里面说话。

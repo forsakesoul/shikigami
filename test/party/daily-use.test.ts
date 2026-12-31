@@ -17,30 +17,30 @@ const said = (n: number, content: string, over: object = {}) => ({ message_id: "
   sender: { id: OWEN, name: "owen", sender_type: "user" }, ...over }) as unknown as LarkMessage;
 const toMe = { mentions: [{ id: ME, name: "leo" }] };
 
-function group(join: object = {}) {
+function group(join: object = {}, code = 0) {
   const env = { OCS_HOME: tempDir("daily-") }, chat: LarkMessage[] = [], woken: string[] = [];
   let clock = T0;
   const run: LarkRun = async (args) => ({ code: 0, stdout: JSON.stringify({ ok: true, data: args[1] === "reactions" ? { items: [] } : { messages: chat } }), stderr: "" });
   joinParty({ chat: CHAT, owner: OWNER, cursor: 0, tenant: null, ...join }, env, clock);
-  return { env, chat, woken, round: async (ms = 0) => { clock += ms; return pollParty({ env, run, now: () => clock, log: () => {}, text: partyNoteText("en"), selfUser: ME, settleMs: 8_000, digestMs: 180_000, deliver: async (_o, text) => { woken.push(text); return 0; } }); }, at: () => clock };
+  return { env, chat, woken, round: async (ms = 0) => { clock += ms; return pollParty({ env, run, now: () => clock, log: () => {}, text: partyNoteText("en"), selfUser: ME, settleMs: 8_000, digestMs: 180_000, deliver: async (_o, text) => { woken.push(text); return code; } }); }, at: () => clock };
 }
 
 test("#142: an answer in the topic, on another message of the wake, or still on its way brings no reminder", async () => {
-  const topic = group();
+  const topic = group({}, 3);
   topic.chat.push(said(1, "@leo look", toMe));
   await topic.round();
   (topic.chat[0] as { thread_replies?: unknown }).thread_replies = [{ message_id: "om_under1", sender: { id: ME } }];
   await topic.round(61_000);
   expect(topic.woken).toHaveLength(1);
 
-  const other = group();
+  const other = group({}, 3);
   other.chat.push(said(1, "@leo look", toMe), said(2, "@leo and this", toMe));
   await other.round();
   noteReaction(CHAT, "om_msg1", "OK", other.env, other.at());
   await other.round(61_000);
   expect(other.woken).toHaveLength(1);
 
-  const sending = group();
+  const sending = group({}, 3);
   sending.chat.push(said(1, "@leo look", toMe));
   await sending.round();
   updateState(sending.env, (s) => { party(s).pending[CHAT] = sending.at() + 60_000; });

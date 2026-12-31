@@ -1,7 +1,7 @@
 // No reminder once somebody else has answered or the session has chosen silence (#128); a wake says when a message was sent (#129).
 import { expect, test } from "bun:test";
 import { partyNoteText } from "../../src/platforms/lark/party/cli.ts";
-import { joinParty, noteRefused, party, pollParty, type PartyPollDeps } from "../../src/platforms/lark/party/party.ts";
+import { joinParty, party, pollParty, type PartyPollDeps } from "../../src/platforms/lark/party/party.ts";
 import type { LarkMessage, LarkRun } from "../../src/platforms/lark/chat.ts";
 import { readState } from "../../src/wake.ts";
 import { autoCleanupTempDirs, tempDir } from "../tmp";
@@ -21,7 +21,7 @@ function group(over: Partial<PartyPollDeps> = {}, all = true) {
     return { code: 0, stdout: JSON.stringify({ ok: true, data }), stderr: "" };
   };
   joinParty({ chat: CHAT, owner: OWNER, cursor: 0, tenant: null, all }, env, clock);
-  const deps: PartyPollDeps = { env, run, now: () => clock, log: () => {}, text: partyNoteText("en"), selfUser: ME, deliver: async (_o, text) => { woken.push(text); return 0; }, ...over };
+  const deps: PartyPollDeps = { env, run, now: () => clock, log: () => {}, text: partyNoteText("en"), selfUser: ME, deliver: async (_o, text) => { woken.push(text); return 3; }, ...over };
   return { env, chat, woken, reactions, asked, at: () => clock, round: async (ms = 0) => { clock += ms; return pollParty(deps); } };
 }
 
@@ -61,36 +61,14 @@ test("an answer to our question that asks nothing brings no reminder, one that a
   }
 });
 
-test("a session whose turn has ended since chose silence; one at work, or whose words were refused, is reminded", async () => {
-  for (const [rests, refused, reminded] of [[true, false, false], [false, false, true], [true, true, true]] as const) {
-    let ended: number | null = null;
-    const g = group({ rested: () => ended });
+test("a session that is seen to have read it and ended its turn chose silence (#190)", async () => {
+  for (const read of [true, false]) {
+    const g = group({ turnOver: (owner, id) => read && owner === OWNER && id === "om_msg1" });
     g.chat.push(said(1, "@leo look at the server", toMe));
     await g.round();
-    if (rests) ended = g.at() + 20_000;
-    if (refused) noteRefused(CHAT, g.env);
     await g.round(61_000);
-    expect(g.woken.some((t) => t.includes("over a minute ago"))).toBe(reminded);
+    expect(g.woken.some((t) => t.includes("over a minute ago"))).toBe(!read);
   }
-});
-
-test("at work on something else since the turn that read it ended: no reminder, unless its words were refused (#190)", async () => {
-  for (const refused of [false, true]) {
-    const g = group({ rested: () => null, turnOver: (owner, id) => owner === OWNER && id === "om_msg1" });
-    g.chat.push(said(1, "@leo look at the server", toMe));
-    await g.round();
-    if (refused) noteRefused(CHAT, g.env);
-    await g.round(61_000);
-    expect(g.woken.some((t) => t.includes("over a minute ago"))).toBe(refused);
-  }
-});
-
-test("rest that began before the wake says nothing about it", async () => {
-  const g = group({ rested: () => 1_000 });
-  g.chat.push(said(1, "@leo look at the server", toMe));
-  await g.round();
-  await g.round(61_000);
-  expect(g.woken).toHaveLength(2);
 });
 
 test("a wake says when each message was sent, and that an old one may be done", async () => {

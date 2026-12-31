@@ -52,11 +52,13 @@ test("replies in a topic that concerns the user wake once, with the topic named;
 
 test("an answer in the topic under a message is an answer to it: no reminder", async () => {
   const g = group(), asked = g.post(OWEN, "@me 看下", { mentions: [{ id: ME, name: "me" }] });
+  g.codes.push(3);
   await g.poll();
   g.reply(asked, ME, "在看");
   await g.poll();
   await g.poll();
   expect(g.woken).toHaveLength(1);
+  g.codes.push(3); // not certain that it arrived
   g.post(OWEN, "@me 这个呢", { mentions: [{ id: ME, name: "me" }] });
   for (let i = 0; i < 4; i++) await g.poll();
   expect(g.woken).toHaveLength(3); // the wake and one reminder

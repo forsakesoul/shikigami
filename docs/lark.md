@@ -209,7 +209,8 @@ The guide is in [handoff.md](handoff.md) ([简体中文](handoff.zh-CN.md)). How
 ## Agent party
 
 `shikigami lark party` turns a Lark group into a place where colleagues and their agents work one issue
-together, and covers standing support groups (`--all --keep`). See [party.md](./party.md).
+together, and covers standing support groups (`--all --keep`). See [party.md](./party.md). `shikigami lark topic` gives one topic of a group to one session: see
+[One topic, one session](./party.md#one-topic-one-session).
 
 ## Why polling, not events
 

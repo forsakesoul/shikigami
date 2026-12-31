@@ -251,6 +251,21 @@ export interface HandoffDeps {
   sleep?: (ms: number) => Promise<void>;
 }
 
+/** Opens a session with this first task and waits until it runs. */
+export async function openSession(deps: Pick<HandoffDeps, "spawn" | "live" | "sleep" | "say"> & { T: Pick<typeof en, "notSpawned" | "spawned"> }, title: string, task: string): Promise<{ owner: string; live: ReadonlyMap<string, string> | null }> {
+  const { T } = deps, opened = await deps.spawn(title, task);
+  if ("error" in opened) throw new Error(T.notSpawned(opened.error));
+  let owner: string | undefined, live: ReadonlyMap<string, string> | null = null;
+  for (const until = Date.now() + SPAWN_WAIT_MS; owner === undefined && Date.now() < until;) {
+    live = await deps.live();
+    owner = live?.get(opened.address.toLowerCase());
+    if (owner === undefined) await (deps.sleep ?? Bun.sleep)(2000);
+  }
+  if (owner === undefined) throw new Error(T.notSpawned(opened.address));
+  deps.say(T.spawned(owner));
+  return { owner, live };
+}
+
 /** `to` undefined: open a new session. Throws when nothing was changed. */
 export async function handoff(what: string, to: string | undefined, brief: string | undefined, deps: HandoffDeps): Promise<string> {
   const { env, T } = deps, early = deps.shut?.(what, what); // by its id, before Lark is asked
@@ -267,15 +282,7 @@ export async function handoff(what: string, to: string | undefined, brief: strin
     if (!owner) throw new Error(T.gone(to));
   } else {
     // The new session only waits until it is running and the chat is its: until then the old one still has it.
-    const opened = await deps.spawn(T.tab(name), T.wait(name));
-    if ("error" in opened) throw new Error(T.notSpawned(opened.error));
-    for (const until = Date.now() + SPAWN_WAIT_MS; owner === undefined && Date.now() < until;) {
-      live = await deps.live();
-      owner = live?.get(opened.address.toLowerCase());
-      if (owner === undefined) await (deps.sleep ?? Bun.sleep)(2000);
-    }
-    if (owner === undefined) throw new Error(T.notSpawned(opened.address));
-    deps.say(T.spawned(owner));
+    ({ owner, live } = await openSession(deps, T.tab(name), T.wait(name)));
   }
   const mine = deps.me.includes(owner.toLowerCase()), reportTo = mine ? undefined : deps.me[0];
   const how = beside(env, { chat, person: direct.peer }, inChinese(T.data)), known = briefing(env, chat, brief, T, how);

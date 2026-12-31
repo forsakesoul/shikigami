@@ -2,7 +2,7 @@
 import { beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { restedSince, thaw, who, WHO_MS } from "../src/live.ts";
+import { thaw, who, WHO_MS } from "../src/live.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -89,14 +89,6 @@ test("a shared answer that cannot be read is asked for again, and a failed quest
   writeFileSync(join(env.OCS_HOME!, "flat"), "");
   env = { ...env, OCS_HOME: join(env.OCS_HOME!, "flat") };
   expect((await look())!.entries).toHaveLength(1);
-});
-
-test("a turn that is over is rest, also while a command it left in the background runs (#190)", () => {
-  const at = (status: string) => { session(process.pid, "aaaa0001-x", { status, statusUpdatedAt: T }); return restedSince("claude-aaaa0001", env); };
-  expect(at("idle")).toBe(T);
-  expect(at("shell")).toBe(T);
-  expect(at("busy")).toBeNull();
-  expect(at("waiting")).toBeNull();
 });
 
 test("Codex task addresses and process IDs work on fresh and cached rosters", async () => {

@@ -340,7 +340,7 @@ export function moveSenders(state: WakeState, chat: string | undefined, from: st
 /** Every live address → its session id; null when it could not be read. */
 export type Roster = ReadonlyMap<string, string> | null;
 /** Not on the roster, and of a kind that would be. */
-const missing = (owner: string, live: Roster): boolean => { const k = owner.toLowerCase(); return live !== null && !k.includes("@") && !["agy", "cursor"].includes(k) && !live.has(k); };
+export const missing = (owner: string, live: Roster): boolean => { const k = owner.toLowerCase(); return live !== null && !k.includes("@") && !["agy", "cursor"].includes(k) && !live.has(k); };
 export const sameSession = (a: string, b: string, live: Roster): boolean => a.toLowerCase() === b.toLowerCase() || (live?.get(a.toLowerCase()) !== undefined && live.get(a.toLowerCase()) === live.get(b.toLowerCase()));
 /** Is the session that sent a message still there? "hold": it was missed for the first time, so look again before somebody else is woken. */
 export function whereIs(env: NodeJS.ProcessEnv, claim: Claim, live: Roster, now: number, platform: ChatPlatform = defaultChatPlatform()): "here" | "gone" | "hold" {
@@ -1426,7 +1426,7 @@ export function registerWatch(input: RegisterInput, env: NodeJS.ProcessEnv, now 
     const existing = state.watches.find((w) => w.id === input.id), known = state.senders?.[input.id];
     if (input.sent === true) noteSender(state, input.id, { owner: input.owner, chat: input.chat, ...(input.once === true ? { once: true as const } : {}) }, now);
     if (input.sent === true && input.said !== undefined) thingSent(state, input.id, input.chat, input.owner, input.said, now);
-    if (input.sent !== true && known !== undefined && known.got !== true) { known.owner = input.owner; delete known.over; }
+    if (input.sent !== true && known !== undefined && known.got !== true && state.things?.[known.thing ?? ""]?.topic === undefined) { known.owner = input.owner; delete known.over; }
     const watch: Watch = {
       id: input.id, chat: input.chat, as: input.as, owner: whole !== undefined && input.said === undefined ? whole.owner : input.owner, created: existing?.created ?? now,
       expires: now + input.ttlMs, position: input.position ?? existing?.position ?? null,
@@ -1455,7 +1455,7 @@ export function removeWatch(id: string, env: NodeJS.ProcessEnv, platform: ChatPl
     state.watches = state.watches.filter((w) => w.id !== id);
     if (open) sent.over = true;
     // The session says that this is settled.
-    if (sent?.thing !== undefined) delete state.things?.[sent.thing];
+    if (sent?.thing !== undefined && state.things?.[sent.thing]?.topic === undefined) delete state.things?.[sent.thing];
     return open || state.watches.length !== before;
   });
 }
