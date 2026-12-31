@@ -270,7 +270,7 @@ func (w *webbing) side(id string, now func() desk.Side) {
 					to, label := desk.Fans, t.ToFans
 					if c == desk.Fans {
 						to, label = desk.Life, t.ToLife
-					} else if !ui.Untrack(w.fans) {
+					} else if !ui.Untrack(func() bool { return w.fans() || len(w.site().Accounts) > 0 }) {
 						return
 					}
 					button(label, nil, bare, func() { w.note(desk.Action{Do: desk.NoteMove, ID: x.Key, Tag: string(to)}) }).Disabled(w.locked)

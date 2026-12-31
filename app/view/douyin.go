@@ -1,6 +1,7 @@
 package view
 
 import (
+	"cmp"
 	"math"
 	"slices"
 	"strings"
@@ -68,10 +69,9 @@ func (m *Model) siteCovers() string {
 	return m.T.Douyin.Covers(on, open)
 }
 
-// fans tells that there is a circle of them: an account on Douyin, or somebody
-// put there by hand.
+// fans tells that somebody is in the circle of them. Who only comments is not.
 func (m *Model) fans() bool {
-	return len(m.site().Accounts) > 0 || slices.ContainsFunc(m.web().People, func(k desk.Known) bool { return k.In(desk.Fans) })
+	return slices.ContainsFunc(m.web().People, func(k desk.Known) bool { return k.In(desk.Fans) })
 }
 
 func (m *Model) press(v desk.Verb, id, name string) func() {
@@ -164,12 +164,6 @@ func (m *Model) fanfare() {
 				}
 				return dotted(t.Fresh(x.Fresh), t.Regular(x.Regular), some(x.Back, t.Back), some(x.Quiet, t.Quiet))
 			}).Style(small)
-			ui.Show(func() bool { return len(now().Topics) > 0 }, func() {
-				ui.Row().Style(s.Gap(6), s.Wrap(true), s.Margin(2, 0, 0, 0)).Children(func() {
-					ui.Text(t.Topics).Style(small, s.NoWrap(true))
-					ui.For(func() []desk.Topic { return now().Topics }, func(x desk.Topic) desk.Topic { return x }, func(x desk.Topic) { pill(t.Topic(x.Text, x.N), toneQuiet) })
-				})
-			})
 		})
 	})
 }
@@ -378,7 +372,7 @@ func (m *Model) comment(c desk.Comment) {
 		}
 	})
 	ui.Row().Style(row, s.Align(s.Start)).Children(func() {
-		m.portrait(ui.Untrack(func() string { return m.fan(c.From) }), c.From, false, 32)
+		m.portrait(ui.Untrack(func() string { return cmp.Or(c.Who, m.fan(c.From)) }), c.From, false, 32)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
 			ui.Row().Style(s.Gap(6)).Children(func() {
 				ui.Text(c.From).Style(strong, oneLine)

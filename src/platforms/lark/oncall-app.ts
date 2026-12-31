@@ -122,7 +122,7 @@ type Wish = { do: Verb; id: string; app: Desk["app"]; tag: string; rule: string;
 /** The Douyin accounts, for the app's page of them. oncall-cli.ts hands them in: a platform does not know another one. */
 export interface Accounts {
   view(): object | undefined;
-  /** Those who come often, for the page of people. */
+  /** Those who come often: for their pictures, and for those of them whom the user took into the page of people. */
   fans?(): Contact[];
   /** Carries out a wish, or says what to ask first. What takes long goes on after the answer. */
   act(verb: string, id: string, text: string, changed: () => void): Promise<"gone" | "failed" | undefined | { name: string; detail?: string; do: () => Promise<"gone" | "failed" | undefined> }>;
@@ -528,7 +528,13 @@ export class AppSession {
   }
   private wake(): ReturnType<typeof readState> { return this.read ? (this.read.wake ??= readState()) : readState(); }
   private tabs(): Tabs { return this.read ? (this.read.tabs ??= this.deps.tabs()) : this.deps.tabs(); }
-  private known(): Contact[] { return [...this.contacts().map((c) => ({ key: keyOf(c.app, c.id), app: c.app, name: c.name })), ...(this.deps.accounts?.fans?.() ?? [])]; }
+  /** Who comments on Douyin is not somebody the user knows. Of them only those are here whom the user moved or set something for;
+   * who is noted or linked comes with a name of their own. */
+  private known(): Contact[] {
+    const moved = this.desk.get<object | null>("circles") ?? {}, marks = shownMarks()?.people ?? {};
+    return [...this.contacts().map((c) => ({ key: keyOf(c.app, c.id), app: c.app, name: c.name })), ...this.fans().filter((f) => Object.hasOwn(moved, f.key) || Object.hasOwn(marks, f.key))];
+  }
+  private fans(): Contact[] { return this.deps.accounts?.fans?.() ?? []; }
   /** Which session is at which chat, and with whom. No messages and no words from them. */
   private web() {
     const now = this.deps.now(), state = this.wake(), tabs = this.tabs(), members = this.desk.party?.members() ?? [];
@@ -562,10 +568,10 @@ export class AppSession {
   /** Looks for a few pictures, for the app's own window only. */
   async lookAtFaces(): Promise<void> {
     if (!this.withPeople || !this.desk.isSetUp() || !(await this.deps.mayAct())) return;
-    const known = this.known(), url = new Map(known.flatMap((c) => (c.face ? [[c.key, c.face] as const] : [])));
+    const known = this.known(), fans = this.fans(), url = new Map(fans.flatMap((c) => (c.face ? [[c.key, c.face] as const] : [])));
     const seen = peopleView(this.desk, known, this.deps.now(), this.locale).people as { accounts: { key: string; name: string }[] }[];
     // Those the user talks to come first, as they are sorted.
-    const want: Want[] = seen.flatMap((p) => p.accounts).filter((a) => appOf(a.key) === "lark" || appOf(a.key) === "wechat" || url.has(a.key)).map((a) => ({ key: a.key, name: a.name, ...(url.has(a.key) ? { url: url.get(a.key)! } : {}) }));
+    const want: Want[] = [...new Map([...seen.flatMap((p) => p.accounts), ...fans].map((a) => [a.key, a])).values()].filter((a) => appOf(a.key) === "lark" || appOf(a.key) === "wechat" || url.has(a.key)).map((a) => ({ key: a.key, name: a.name, ...(url.has(a.key) ? { url: url.get(a.key)! } : {}) }));
     const tabs = this.deps.tabs(), wechats = this.desks.filter((d) => d.app === "wechat" && d.api.pictures), groups = (this.desks.flatMap((d) => this.chats(d, tabs)) as { id: string; scope: string }[]).filter((c) => c.scope === "group").map((c) => c.id);
     for (const m of this.web().matters) if (m.group) groups.push(m.chat);
     for (const a of sessionAsks(this.desk)) if (a.message_for && a.message_for.title === undefined && !this.peerOf(a.message_for.chat)) groups.push(a.message_for.chat);

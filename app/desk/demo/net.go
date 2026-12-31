@@ -77,7 +77,6 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 		met(of(3, 70, at("lark", "o2", n["o2"], read("team", w["t1"]))), 2),
 		met(of(3, 80, at("lark", "o3", n["o3"], read("title", w["design"]))), 2),
 		met(of(3, 90, at("lark", "o4", n["o4"])), 1),
-		met(of(3, 95, at("douyin", "douyin:v3", n["v3"])), 1),
 	}, Asks: []desk.Alike{{A: "o2", B: "wechat:o8", Name: n["o2"], Other: n["o2"]}}}
 	guess := func(to, name string) desk.Part { return desk.Part{What: "boss", Text: name, To: to, By: "title"} }
 	for i := range x.People {

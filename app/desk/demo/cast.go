@@ -6,8 +6,6 @@ type names map[string]string
 // cast is everybody and everything in the made-up data, in each language.
 var cast = map[string]names{
 	"zh-Hans": {
-		"q1":  "花盆要多大",
-		"q2":  "求歌名",
 		"o1":  "苏木",
 		"o2":  "纪南风",
 		"o3":  "Mira Okafor",
@@ -78,8 +76,6 @@ var cast = map[string]names{
 		"r4":  "是店里放的，我也没记住歌名",
 	},
 	"en": {
-		"q1":  "How big a pot",
-		"q2":  "Name of the song",
 		"o1":  "Priya Raman",
 		"o2":  "Jonas Weber",
 		"o3":  "Mira Okafor",
@@ -150,8 +146,6 @@ var cast = map[string]names{
 		"r4":  "It was playing in the shop and I did not catch the title",
 	},
 	"ja": {
-		"q1":  "鉢の大きさ",
-		"q2":  "曲の名前",
 		"o1":  "桐谷 蓮",
 		"o2":  "真壁 ひなた",
 		"o3":  "Mira Okafor",
@@ -222,8 +216,6 @@ var cast = map[string]names{
 		"r4":  "お店で流れていた曲で、曲名は分かりません",
 	},
 	"es": {
-		"q1":  "Tamaño de la maceta",
-		"q2":  "Nombre de la canción",
 		"o1":  "Lucía Ferrer",
 		"o2":  "Mateo Rivas",
 		"o3":  "Mira Okafor",
