@@ -10,9 +10,12 @@ export async function taskSession(title: string, task: string, dir: string, env:
     const address = await sessions.begin(title, task, dir);
     if (address !== null) return { address };
   }
-  // Only ocs learns the address of a new one of Codex. It knows Rex, tmux, Terminal and iTerm.
-  const via = ai === "codex" && place === "iTerm" && existsSync("/Applications/iTerm.app") ? ["--via", "iterm"] : [];
-  const r = spawnSync("ocs", ["spawn", dir, ...(ai ? ["--host", ai] : []), ...via, "--no-report", "--json", "--title", title, "--", task], { env, encoding: "utf8", timeout: 60_000 });
+  // Only ocs learns the address of a new one of Codex. It knows Rex, tmux, Terminal, iTerm and, from 0.9.63 on, Ghostty.
+  const via = ai === "codex" && place === "iTerm" && existsSync("/Applications/iTerm.app") ? ["--via", "iterm"] : ai === "codex" && place === "Ghostty" ? ["--via", "ghostty"] : [];
+  const spawn = (via: string[]) => spawnSync("ocs", ["spawn", dir, ...(ai ? ["--host", ai] : []), ...via, "--no-report", "--json", "--title", title, "--", task], { env, encoding: "utf8", timeout: 60_000 });
+  let r = spawn(via);
+  // An older ocs, or an older Ghostty: it says so before it opens anything, and picks a terminal itself then.
+  if (via[1] === "ghostty" && r.status !== 0 && /--via ghostty/.test(r.stderr ?? "")) r = spawn([]);
   try {
     const out = JSON.parse((r.stdout ?? "").trim().split("\n").at(-1) ?? "") as { address?: unknown; started?: unknown };
     if (typeof out.address === "string" && out.started !== false) return { address: out.address };
