@@ -44,7 +44,7 @@ export function counts({ location, navigator: n }: Page): boolean {
     && n.doNotTrack !== "1" && n.globalPrivacyControl !== true && typeof n.sendBeacon === "function";
 }
 
-export function count(w: Page): void {
+export function count(w: Page, name: Visit["page"] = "home"): void {
   try {
     if (!counts(w)) return;
     const { document: d } = w, clicks = new Set<string>();
@@ -68,7 +68,7 @@ export function count(w: Page): void {
       sent = true;
       look();
       const visit = {
-        v: VISIT, page: "home", language: d.documentElement.lang.slice(0, 2), device: w.matchMedia("(pointer: coarse)").matches && w.innerWidth <= 820 ? "phone" : "computer",
+        v: VISIT, page: name, language: d.documentElement.lang.slice(0, 2), device: w.matchMedia("(pointer: coarse)").matches && w.innerWidth <= 820 ? "phone" : "computer",
         source: source(d.referrer), screen: SCREENS[lowest]!, clicks: [...clicks], time: time(w.performance.now() - from),
       };
       try { w.navigator.sendBeacon!(TO, JSON.stringify(visit)); } catch { /* blocked: then it is not counted */ }

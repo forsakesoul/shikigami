@@ -50,7 +50,7 @@ export const privacyZh: Policy = {
       "断开：在 App 的「设置 &gt; 聊天软件」里断开，或者运行 <code>shikigami telegram disconnect</code>、<code>shikigami whatsapp disconnect</code>。Telegram 会删掉登录凭据并退出登录，WhatsApp 会取消关联，并删掉上面那个文件夹。连不上对方服务器时，电脑上的照样删，再到手机的设备列表里移除一次。值班自己的记录和草稿还在 <code>~/.shikigami</code>，删掉那个文件夹才没有。",
     ]],
     ["这个网站", [
-      "网站自己数访问，不用别人的统计脚本，计数不用 cookie，也不在浏览器里存东西。第一次离开首页时发一条：页面和语言，手机还是电脑，从哪类地方来（比如 GitHub、搜索），看到哪一屏，按了哪些按钮，停留时长分四档。",
+      "网站自己数访问，不用别人的统计脚本，计数不用 cookie，也不在浏览器里存东西。第一次离开首页或场景页时发一条：页面和语言，手机还是电脑，从哪类地方来（比如 GitHub、搜索），看到哪一屏，按了哪些按钮，停留时长分四档。",
       "没有编号，网络地址和完整来源网址不存。收到后只加进当天的合计，这一条本身不留。",
       "浏览器开了「不跟踪」或 GPC 就不发。",
       "从这个网站取安装脚本（install.sh 或 install.ps1）时，我们只数当天取了几次，不存网络地址，脚本本身在 GitHub 上。式神版本旧了或连不上 GitHub 时，会向这个网站问新版的内容，这个不计数，也不带你的任何信息。",
@@ -117,7 +117,7 @@ export const privacyEn: Policy = {
       "Disconnecting: under Settings &gt; Chat apps in the app, or with <code>shikigami telegram disconnect</code> and <code>shikigami whatsapp disconnect</code>. For Telegram this deletes the sign-in and signs out. For WhatsApp it unlinks the device and deletes the folder named above. If their servers cannot be reached, what is on the computer is deleted all the same, and you remove the device once more on your phone. On-call's own records and drafts stay in <code>~/.shikigami</code> until you delete that folder.",
     ]],
     ["This website", [
-      "The website counts visits itself, without anybody else's script and without cookies, and stores nothing in your browser for it. When you first leave the home page it sends one line: page and language, phone or computer, the kind of place you came from (such as GitHub or a search), how far down you got, which buttons you pressed, and one of four lengths of time.",
+      "The website counts visits itself, without anybody else's script and without cookies, and stores nothing in your browser for it. When you first leave the home page or a guide it sends one line: page and language, phone or computer, the kind of place you came from (such as GitHub or a search), how far down you got, which buttons you pressed, and one of four lengths of time.",
       "There is no number for you, and neither your network address nor the full address you came from is stored. The line is added to the sums of that day and not kept.",
       "With Do Not Track or Global Privacy Control on, nothing is sent.",
       "When an installer (install.sh or install.ps1) is fetched from this website, we only count how many times that happened on the day and store no network address. The script itself comes from GitHub. Shikigami asks this website what is new when it is behind or cannot reach GitHub. That is not counted, and it says nothing about you.",
@@ -184,7 +184,7 @@ export const privacyJa: Policy = {
       "接続の解除：アプリの「設定 &gt; チャットアプリ」か、<code>shikigami telegram disconnect</code>、<code>shikigami whatsapp disconnect</code> で行います。Telegram はログイン情報を削除してログアウトします。WhatsApp はリンクを解除し、上記のフォルダを削除します。相手のサーバーにつながらないときもコンピューター側は削除するので、スマホのデバイス一覧からも外してください。当番自身の記録と下書きは <code>~/.shikigami</code> に残り、このフォルダを削除すると消えます。",
     ]],
     ["このサイト", [
-      "このサイトは訪問を自分で数えます。他社の計測スクリプトや Cookie は使わず、そのためにブラウザへ何かを保存することもありません。トップページを最初に離れるときに 1 件だけ送ります。内容は、ページと言語、スマホかパソコンか、どんな所から来たか（GitHub や検索など）、どこまで見たか、押したボタン、4 段階の滞在時間です。",
+      "このサイトは訪問を自分で数えます。他社の計測スクリプトや Cookie は使わず、そのためにブラウザへ何かを保存することもありません。トップページやガイドを最初に離れるときに 1 件だけ送ります。内容は、ページと言語、スマホかパソコンか、どんな所から来たか（GitHub や検索など）、どこまで見たか、押したボタン、4 段階の滞在時間です。",
       "訪問者の番号はなく、ネットワークアドレスと参照元の完全な URL は保存しません。受け取ったらその日の合計に足すだけで、1 件ごとの記録は残しません。",
       "Do Not Track か Global Privacy Control がオンなら送りません。",
       "このサイトからインストール用スクリプト（install.sh または install.ps1）を取得したときは、その日の回数だけを数え、ネットワークアドレスは保存しません。スクリプト本体は GitHub にあります。式神は、版が古いときや GitHub に接続できないとき、新しい版の内容をこのサイトに問い合わせます。これは数えず、あなたの情報も送りません。",
@@ -251,7 +251,7 @@ export const privacyEs: Policy = {
       "Desconectar: en Ajustes &gt; Apps de chat, o con <code>shikigami telegram disconnect</code> y <code>shikigami whatsapp disconnect</code>. En Telegram se borra el acceso y se cierra la sesión. En WhatsApp se desvincula el dispositivo y se borra la carpeta citada. Si no se puede llegar a sus servidores, lo del ordenador se borra igualmente, y quitas el dispositivo también en el teléfono. Los registros y borradores propios de la guardia quedan en <code>~/.shikigami</code> hasta que borres esa carpeta.",
     ]],
     ["Esta web", [
-      "La web cuenta las visitas por sí misma, sin scripts de terceros ni cookies, y no guarda nada en tu navegador para ello. Cuando sales por primera vez de la página de inicio envía una sola línea: página e idioma, móvil u ordenador, de qué tipo de sitio vienes (como GitHub o un buscador), hasta dónde llegaste, qué botones pulsaste y una de cuatro duraciones.",
+      "La web cuenta las visitas por sí misma, sin scripts de terceros ni cookies, y no guarda nada en tu navegador para ello. Cuando sales por primera vez de la página de inicio o de una guía envía una sola línea: página e idioma, móvil u ordenador, de qué tipo de sitio vienes (como GitHub o un buscador), hasta dónde llegaste, qué botones pulsaste y una de cuatro duraciones.",
       "No llevas ningún número, y no se guardan ni tu dirección de red ni la dirección completa de la que vienes. La línea se suma al total del día y no se conserva.",
       "Con Do Not Track o Global Privacy Control no se envía nada.",
       "Cuando se descarga un instalador (install.sh o install.ps1) desde esta web, solo contamos cuántas veces ocurrió ese día y no guardamos la dirección de red. El script en sí está en GitHub. Si Shikigami está atrasado o no llega a GitHub, pregunta a esta web qué hay de nuevo. Eso no se cuenta y no dice nada de ti.",
@@ -319,7 +319,7 @@ export const privacyKo: Policy = {
       "연결 해제: 앱의 Settings &gt; Chat apps, 또는 <code>shikigami telegram disconnect</code>와 <code>shikigami whatsapp disconnect</code>. Telegram은 로그인 정보를 지우고 로그아웃합니다. WhatsApp은 기기 연결을 해제하고 위의 폴더를 지웁니다. 서버에 연결할 수 없어도 컴퓨터에 있는 것은 지우므로, 휴대폰의 기기 목록에서도 없애 주세요. 당번 자체의 기록과 초안은 <code>~/.shikigami</code>에 남으며, 그 폴더를 지우면 사라집니다.",
     ]],
     ["이 웹사이트", [
-      "웹사이트는 방문 수를 스스로 셉니다. 다른 회사의 스크립트나 쿠키를 쓰지 않고, 이를 위해 브라우저에 아무것도 저장하지 않습니다. 첫 화면을 처음 떠날 때 한 줄을 보냅니다. 페이지와 언어, 휴대폰인지 컴퓨터인지, 어떤 곳에서 왔는지(GitHub이나 검색 등), 어디까지 봤는지, 누른 버튼, 네 단계로 나눈 머문 시간입니다.",
+      "웹사이트는 방문 수를 스스로 셉니다. 다른 회사의 스크립트나 쿠키를 쓰지 않고, 이를 위해 브라우저에 아무것도 저장하지 않습니다. 첫 화면이나 안내 글을 처음 떠날 때 한 줄을 보냅니다. 페이지와 언어, 휴대폰인지 컴퓨터인지, 어떤 곳에서 왔는지(GitHub이나 검색 등), 어디까지 봤는지, 누른 버튼, 네 단계로 나눈 머문 시간입니다.",
       "방문자 번호는 없으며, 네트워크 주소와 들어온 곳의 전체 주소는 저장하지 않습니다. 받은 줄은 그날의 합계에 더할 뿐 남기지 않습니다.",
       "Do Not Track이나 Global Privacy Control이 켜져 있으면 아무것도 보내지 않습니다.",
       "이 웹사이트에서 설치 스크립트(install.sh 또는 install.ps1)를 받으면 그날 받은 횟수만 세고 네트워크 주소는 저장하지 않습니다. 스크립트 자체는 GitHub에 있습니다. Shikigami는 버전이 오래되었거나 GitHub에 연결할 수 없을 때 이 웹사이트에 새 버전의 내용을 물어봅니다. 이 요청은 세지 않으며 사용자에 대한 정보도 담지 않습니다.",
