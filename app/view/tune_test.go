@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/desk/demo"
 	"github.com/leeguooooo/shikigami/app/words"
@@ -120,7 +122,7 @@ func TestTuneLess(t *testing.T) {
 	}
 	b.click(b.m.T.Net.Close)
 	x := b.m.snap.Peek()
-	x.Marks = nil
+	x.Marks, x.Usual = nil, nil
 	b.m.snap.Set(x)
 	b.with("c1", func(c *desk.Chat) { c.Level, c.Levels = "", nil })
 	b.click(b.m.T.More + " " + b.m.chatOf("c1").Name)
@@ -205,5 +207,110 @@ func TestTuneShots(t *testing.T) {
 				shoot(t, dir+"/tune-"+tag+"-"+name+"-"+id+".png", b.tt.Image())
 			}
 		}
+	}
+}
+
+// How the user writes in one chat: seen, written, taken back, and none of it
+// where messages carry the AI mark.
+func TestSpeak(t *testing.T) {
+	for _, small := range []bool{false, true} {
+		b := (*bench)(nil)
+		if small {
+			b = phone(t, demo.Normal, pageChats, "zh-Hans", Remote{})
+			b.m.chatTab.Set(1)
+			b.settle()
+		} else {
+			b = open(t, demo.Normal, pageChats)
+		}
+		w, usual := b.m.T.Tune.Speak, *b.m.snap.Peek().Usual
+		b.tune("c7")
+		b.has(w.Item, w.SubUsual)
+		b.click(w.Item)
+		b.has(w.Gets, w.Usual, usual, w.Wants[1], w.None)
+		if b.tt.HasExactText(b.m.T.Tune.Always) || b.tt.HasText(w.Before) || b.tt.HasText(w.Back) {
+			t.Errorf("%q", b.tt.Texts())
+		}
+		b.click(w.Write) // begins with the usual one
+		b.click(w.Save)
+		if v := b.m.chatOf("c7").Voice; v == nil || v.Text != usual {
+			t.Fatalf("%+v", v)
+		}
+		b.with("c7", func(c *desk.Chat) { c.Voice = &desk.ChatVoice{Text: "很短", Before: "更短"} })
+		b.has(w.This[1], "很短")
+		if b.tt.HasText(usual) {
+			t.Error("the usual way is still there")
+		}
+		b.click(w.Before)
+		if v := b.m.chatOf("c7").Voice; v.Text != "更短" || v.Before != usual {
+			t.Fatalf("%+v", v)
+		}
+		b.click(w.Back)
+		if v := b.m.chatOf("c7").Voice; v.Text != "" || v.Before != "更短" {
+			t.Fatalf("%+v", v)
+		}
+		b.has(w.Usual, usual, w.Before)
+		b.with("c7", func(c *desk.Chat) { c.Marked = true })
+		b.has(w.Marked, w.Wants[1])
+		if b.tt.HasText(w.Write) || b.tt.HasText(usual) {
+			t.Errorf("%q", b.tt.Texts())
+		}
+		b.click(w.Return)
+		b.has(b.m.T.Tune.Always, w.SubMarked)
+	}
+}
+
+// An older shikigami does not know of it.
+func TestSpeakUnknown(t *testing.T) {
+	b := open(t, demo.Normal, pageChats)
+	x := b.m.snap.Peek()
+	x.Usual = nil
+	b.m.snap.Set(x)
+	b.tune("c7")
+	if b.tt.HasText(b.m.T.Tune.Speak.Item) {
+		t.Errorf("%q", b.tt.Texts())
+	}
+}
+
+// TestSpeakShots draws it when SHOTS names a folder.
+func TestSpeakShots(t *testing.T) {
+	dir := os.Getenv("SHOTS")
+	if dir == "" {
+		t.Skip("SHOTS is not set")
+	}
+	own := map[string]string{
+		"zh-Hans": "一条不超过 15 个字，说不完就分两三条\n不用句号，答应的事只回「行」\n几点集合 → 七点半 / 桥头见",
+		"en":      "Under eight words. More to say: a second line.\nNo full stops.\nWhen do we meet → half seven / at the bridge",
+		"ja":      "一文は短く、句点なし\n何時集合？ → 7 時半 / 橋のところで",
+		"es":      "Menos de ocho palabras, sin punto final\n¿A qué hora? → siete y media / en el puente",
+	}
+	wants := map[string]string{"zh-Hans": "开玩笑可以接一句，别聊装备价格", "en": "Joke back, but no talk about prices", "ja": "冗談には一言返す。値段の話はしない", "es": "Sigue las bromas, sin hablar de precios"}
+	play := func(b *bench, name string) {
+		w, tag := b.m.T.Tune.Speak, b.m.T.Locale
+		b.tune("c7")
+		shoot(t, dir+"/speak-1-"+name+".png", b.tt.Image())
+		b.click(w.Item)
+		text := wants[tag]
+		b.with("c7", func(c *desk.Chat) { c.Wish = &text })
+		shoot(t, dir+"/speak-2-"+name+".png", b.tt.Image())
+		b.with("c7", func(c *desk.Chat) { c.Voice = &desk.ChatVoice{Text: own[tag], Before: "x"} })
+		shoot(t, dir+"/speak-3-"+name+".png", b.tt.Image())
+		b.click(w.Edit + " " + w.This[1])
+		shoot(t, dir+"/speak-4-"+name+".png", b.tt.Image())
+	}
+	for _, dark := range []bool{false, true} {
+		b := open(t, demo.Normal, pageChats)
+		b.tt = ui.NewTester(b.m.Main, 1080, 760)
+		b.tt.SetDark(dark)
+		b.settle()
+		play(b, map[bool]string{false: "mac", true: "mac-dark"}[dark])
+	}
+	for _, tag := range words.Tags {
+		t.Run(tag, func(t *testing.T) {
+			b := phone(t, demo.Normal, pageChats, tag, Remote{})
+			b.m.chatTab.Set(1)
+			b.settle()
+			play(b, "phone-"+tag)
+			phoneOff()
+		})
 	}
 }
