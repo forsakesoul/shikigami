@@ -138,7 +138,7 @@ class SealPlugin : MyGoPlugin {
             prompt.build().authenticate(BiometricPrompt.CryptoObject(pen), CancellationSignal(), ctx.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) {
                     try {
-                        val with = r.cryptoObject.signature
+                        val with = r.cryptoObject?.signature ?: throw IllegalStateException("no signature")
                         with.update(text)
                         done(with.sign(), null)
                     } catch (e: Exception) {
