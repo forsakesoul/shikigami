@@ -7,7 +7,7 @@ import { away } from "./lark/away.ts";
 import { free, hereNow } from "./lark/free.ts";
 import { setup } from "./lark/oncall-setup.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { invoke } from "../invoke.ts";
 import { lately } from "../lately.ts";
@@ -125,7 +125,10 @@ export class WechatApi implements DeskApi {
     this.pin = account;
     this.base = base ?? cliRunner(bin, process.env, 120_000);
     this.quick = base ?? cliRunner(bin, process.env, LOOK_MS);
+    this.patient = base ?? cliRunner(bin, process.env, 6.5 * 60_000);
   }
+  /** For what WeChat takes minutes over. */
+  private patient: CliRun;
   /** Which account wechat-use is told to work in. "" while there is only one. */
   pin: string;
   /** The bundle id of its copy of WeChat, unless that is the first copy. */
@@ -265,6 +268,21 @@ export class WechatApi implements DeskApi {
     const said = await this.rows("sns-feed", "-n", "200").then((all) => new Map(all.filter((x) => x.wxid === this.owner).map((x) => [word(x.id), word(x.content_text) || word(x.title)])), () => new Map<string, string>());
     const names = await this.remarks([...new Set(out.map((c) => c.who))]).catch(() => new Map<string, string>());
     return out.map((c) => ({ ...c, name: names.get(c.who) ?? c.name, said: (said.get(c.post) ?? "").slice(0, 300) }));
+  }
+  async answersComments(): Promise<boolean> { return this.atLeast("1.19.57"); }
+  /** Below the user's own post, to somebody else's comment. wechat-use keeps the request by its id, and one that went out or may
+   *  have is never sent again. */
+  async answerComment(c: Comment, text: string, key: string): Promise<"sent" | "failed" | "gone" | "unsupported" | "unsure"> {
+    let said: string;
+    try { this.check(c.who); if (!(await this.answersComments())) return "unsupported"; said = outgoing(text, { chat: c.who, person: "wechat:" + c.who, approved: false }); } catch { return "failed"; }
+    // Other words after a refusal are another request.
+    const h = createHash("sha256").update(key + "\n" + said).digest("hex"), id = [h.slice(0, 8), h.slice(8, 12), "4" + h.slice(13, 16), "8" + h.slice(17, 20), h.slice(20, 32)].join("-");
+    const go = async () => answerOf(await as(this.patient, this.pin)(["sns-comment", c.post, "--reply-to=" + c.comment, "--text=" + said, "--request-id", id, "--json"]), id);
+    const first = await go();
+    if (first !== "unknown") return first;
+    // It has the request, so this only looks whether the comment is there by now.
+    await Bun.sleep(this.pause * 10);
+    return (await go().catch(() => "unsure" as const)) === "sent" ? "sent" : "unsure";
   }
   /** How many are in a group. */
   async size(chat: string): Promise<number> { return (await this.rows("members", this.raw(chat))).length; }
@@ -527,6 +545,18 @@ export class WechatApi implements DeskApi {
   async self(): Promise<never> { throw Error("Not available in WeChat"); }
 }
 
+/** What became of an answer to a comment. unknown: wechat-use took the request and cannot say. Whatever is not clear is unsure. */
+function answerOf(r: { code: number | null; stdout: string }, id: string): "sent" | "failed" | "gone" | "unsupported" | "unknown" | "unsure" {
+  let out: unknown;
+  try { out = JSON.parse(r.stdout); } catch { return r.code === 2 && r.stdout.trim() === "" ? "failed" : "unsure"; } // 2 without a word: it did not take the options
+  if (!isObject(out) || (out.request_id !== undefined && out.request_id !== id)) return "unsure";
+  if (out.state === "sent" && r.code === 0) return "sent";
+  if (out.state === "unknown" && r.code === 3) return "unknown";
+  if (out.state === undefined && out.ok === false && r.code !== null && out.exit_code === r.code) return "failed"; // no longer allowed to run
+  if (out.state !== "not_sent" || r.code !== 2) return "unsure";
+  const why = String(out.reason);
+  return why === "sns_action_unsupported" ? "unsupported" : ["sns_post_not_found", "sns_post_not_yours", "sns_comment_not_found", "sns_comment_is_yours"].includes(why) ? "gone" : "failed";
+}
 /** A text without what WeChat may change about it. */
 const print = (text: string): string => String(Bun.hash(text.replace(/\s+/g, "")));
 
