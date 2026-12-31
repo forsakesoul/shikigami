@@ -199,11 +199,11 @@ const writtenAt = (m: LarkMessage): number => {
   const exact = (m as { time?: unknown }).time, minute = larkTime(m.create_time);
   return Math.min(now(), typeof exact === "number" ? exact + 999 : minute === null || minute === undefined ? now() : minute + 59_999);
 };
-/** How often a refused reply is tried again, and for how long. */
 /** So long a message that may have gone out is looked for in the chat before the user is asked, and so often after that. */
 const UNSURE_MS = 2 * 60_000, LOOK_AGAIN_MS = 60_000;
 /** It may have gone out, and the user was asked. */
 const unsure = (r: State): boolean => r.status === "review" && r.why === "sent" && r.pending !== undefined && now() - r.at < AGAIN_FOR_MS;
+/** How often a refused reply is tried again, and for how long. */
 const AGAIN_MS = 15_000, AGAIN_FOR_MS = 30 * 60_000;
 /** With the AI allowance used up, the same message is tried again this often, as long as an answer would not come late. A new one is tried at once. */
 const QUOTA_MS = 10 * 60_000, QUOTA_SAID_MS = 86_400_000;
