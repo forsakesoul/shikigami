@@ -31,6 +31,7 @@ import { backgroundName } from "./background-name.ts";
 import { APPS, detectLang, isChatApp } from "./i18n.ts";
 import { noOcs, wholeLine } from "./i18n-wake.ts";
 import { outageRound } from "./outage.ts";
+import { gapOf, LateNote, leave, leftBy, Progress, watchOver, type At } from "./stall.ts";
 import { autostartPlan, autostartState, disableAutostart, enableAutostart, type AutostartPlan, type AutostartService } from "./lan-autostart.ts";
 import { pollerService, type PollerService } from "./poller-service.ts";
 import { claudeContext, claudeMemory } from "./claude-context.ts";
@@ -41,6 +42,8 @@ const OWNER_RE = /^[A-Za-z0-9][A-Za-z0-9._@-]{0,200}$/;
 const DURATION_RE = /^(\d{1,4})(m|h|d)$/;
 const UNIT = { m: 60_000, h: 3_600_000, d: 86_400_000 } as const;
 const IDLE_EXIT_MS = 30 * 60_000;
+/** A little more than the longest limit of a platform's own program, of `ocs dm`, and of what waited to be sent. */
+const CALL_MS = 130_000, DELIVER_MS = 100_000, QUEUE_MS = 5 * 60_000;
 /** Grown this much since its first model call, status suggests a fresh session for the group: every wake re-reads the
  * whole context, and a fresh session starts again near where this one started (#13). */
 const CONTEXT_WARN_TOKENS = 100_000;
@@ -222,7 +225,7 @@ export const answersIn = (args: readonly string[]): string | undefined => given(
 
 export interface Sent { id: string; chat: string; as: Identity; position: number | null; thread: string | null; match?: Record<string, string>; about?: About; /** Known to be a chat of two. */ direct?: true }
 
-export interface PollerRecord { pid: number; interval: number; started: number; lastPoll?: number; lastError?: string; code?: string;
+export interface PollerRecord extends At { pid: number; interval: number; started: number; lastPoll?: number; lastError?: string; code?: string;
   /** Since when no call to the platform has worked. */
   failing?: number }
 
@@ -373,7 +376,7 @@ export function whoAmI(env: NodeJS.ProcessEnv): string[] {
 let waits: boolean | undefined;
 /** Can this ocs hold a message back until a busy session's turn ends (0.9.53)? Asked once per process: an older one would refuse the flag. */
 function canHoldBack(env: NodeJS.ProcessEnv): boolean {
-  return waits ??= (spawnSync("ocs", ["dm", "--help"], { env, encoding: "utf8", timeout: 10_000, windowsHide: true }).stdout ?? "").includes("--as-result");
+  return waits ??= (spawnSync("ocs", ["dm", "--help"], { env, encoding: "utf8", timeout: 10_000, killSignal: "SIGKILL", windowsHide: true }).stdout ?? "").includes("--as-result");
 }
 
 /** The ocs-facing wake commands of one platform. */
@@ -535,6 +538,11 @@ function loginService(env: NodeJS.ProcessEnv): { service: PollerService; plan: A
   if (state !== "on") return null;
   const service = pollerService(plan, process.platform, process.getuid());
   return service === null ? null : { service, plan };
+}
+
+/** What the login service says about how the last one ended. */
+function lastEnd(env: NodeJS.ProcessEnv): string {
+  try { const how = loginService(env)?.service.ended?.(); return how ? " (" + how + ")" : ""; } catch { return ""; }
 }
 
 function isLegacyOf(plan: AutostartPlan & { kind: "file" }): boolean {
@@ -702,13 +710,16 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
     }
     if (!once) goHome();
     const clean = larkEnvironment(env);
-    const record: PollerRecord = { pid: process.pid, interval, started: Date.now(), code: codeStamp() };
+    const before = once ? undefined : leftBy(pollerPath(env));
+    const record: PollerRecord = { pid: process.pid, interval, started: Date.now(), code: codeStamp(), ...(before?.lastPoll !== undefined ? { lastPoll: before.lastPoll } : {}) };
+    const progress = new Progress(record, () => writePoller(record, env)), late = new LateNote(detectLang());
     // Told of before this one was started: it has to work first.
     const cutOff = readState(env, P).outage;
     if (cutOff) record.failing = cutOff.since;
     const call = cli.runner(bin, clean);
     const run: CliRun = async (args) => {
-      const r = await call(args);
+      // Which command, without what it is about.
+      const r = await progress.during(P.id + " " + args.slice(0, 2).filter((a, i) => (i === 0 ? /^[a-z][a-z-]*$/ : /^\+[a-z-]+$/).test(a)).join(" "), CALL_MS, () => call(args));
       // Which accounts there are is known without WeChat.
       if (r.code !== 0 && cli.excused?.(r)) { if (readState(env, P).outage === undefined) delete record.failing; }
       else if (r.code !== 0) record.failing ??= Date.now(); else if (args[0] !== "accounts") delete record.failing;
@@ -717,13 +728,27 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
     writePoller(record, env);
     let stopping = false;
     let wake: (() => void) | null = null;
-    const onSignal = () => { stopping = true; wake?.(); };
+    // launchd kills what has not ended after five seconds. In the middle of a round it says what it was at and goes.
+    const onSignal = () => {
+      stopping = true;
+      if (wake !== null) return wake();
+      setTimeout(() => { stamp("told to stop, and the round is not over: " + (record.at ?? "start")); quit(0); }, 3_500).unref?.();
+    };
+    const quit = (code: number) => { leave(pollerPath(env), record.lastPoll); unlock(); stamp("poller stopped"); process.exit(code); };
     process.on("SIGTERM", onSignal);
     process.on("SIGINT", onSignal);
     stamp("poller started (pid " + process.pid + ", every " + interval + "s)");
+    if (before !== undefined) stamp("the poller before this one (pid " + before.pid + ") did not end by itself: last full round " + (before.lastPoll === undefined ? "none" : new Date(before.lastPoll).toISOString()) + ", it was at: " + (before.at ?? "not noted") + (before.since === undefined ? "" : " since " + new Date(before.since).toISOString()) + lastEnd(env));
+    const over = once ? () => {} : watchOver(progress, (what) => {
+      stamp("stands still at: " + what + ". Starting again");
+      // The login service starts what ends with an error. Without one, another has to be started from here.
+      const owned = loginService(env)?.service.pid() === process.pid;
+      if (!owned) { const [command, ...args] = selfCommand(); setTimeout(() => quit(1), 200); spawnDetached("/bin/sh", ["-c", 'sleep 2; exec "$@"', "sh", command!, ...args, P.id, "start", "--interval", String(interval)], { cwd: homedir(), env: clean, stdio: "ignore" }).unref(); return; }
+      quit(1);
+    });
     let open = settleInflight(env, stamp, P);
     let own = knownIds({}, await cli.selfIds(run));
-    const deliver = inOrder((owner, text, later, late?: (code: number | null) => void) => runDm(owner, text, clean, later, late));
+    const deliver = inOrder((owner, text, later, answer?: (code: number | null) => void) => progress.during("handing a message to ocs", DELIVER_MS, () => runDm(owner, late.add(owner, text), clean, later, answer)));
     const authFailed = async (owners: Iterable<string>, error: ChatError) => {
       const notify = updateState(env, P, (state) => {
         if (state.authNotified !== 0 && Date.now() - state.authNotified < 3_600_000) return false;
@@ -751,6 +776,8 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
       while (!stopping) {
         const began = Date.now();
         rang = false;
+        progress.step("reading the chats");
+        late.after(gapOf(record.lastPoll, began));
         let errors: string[] = [];
         const full = began - fullAt >= FULL_MS;
         if (full) { fullAt = began; try { open = settleInflight(env, stamp, P, open); } catch { /* the next full round */ } }
@@ -768,11 +795,12 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
               for (const owner of owners) if (owner !== ONCALL) await runDm(owner, L.authFailed(error.type + (error.subtype ? "/" + error.subtype : "")), clean);
             },
           });
+          progress.step("the groups and what belongs to this app");
           const extra = cli.round === undefined ? { errors: [], active: false, delivered: 0 }
             : await cli.round({ env, run, full, ids: own.ids, log: stamp, text, deliver, authFailed });
           if (isChatApp(P.id) && (readState(env, P).queue?.length ?? 0) > 0) {
             lastActive = Date.now();
-            await queueRound({ env: clean, P, run, zh: detectLang() === "zh", name: P.id, deliver, log: stamp });
+            await progress.during("sending what waited", QUEUE_MS, () => queueRound({ env: clean, P, run, zh: detectLang() === "zh", name: P.id, deliver, log: stamp }));
           }
           ears?.follow(readState(env, P).watches);
           record.lastPoll = Date.now();
@@ -785,7 +813,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
           record.lastError = error instanceof Error ? error.message : String(error);
           stamp("round failed: " + record.lastError);
         }
-        writePoller(record, env);
+        progress.step("what follows a round");
         if (isChatApp(P.id)) await outageRound({ env, P, name: APPS[P.id][detectLang()], failing: record.failing, why: record.lastError, deliver }).catch((e) => stamp("outage: " + String(e)));
         if (once || stopping) break;
         if (Date.now() - lastActive > IDLE_EXIT_MS) { stamp("nothing to watch for 30 min; exiting (shikigami " + P.id + " send/watch starts it again)"); break; }
@@ -809,14 +837,17 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
         held = limited(errors);
         if (rang && !held) continue;
         await new Promise<void>((resolve) => {
-          const timer = setTimeout(resolve, pause(interval === cli.interval && cli.steady !== true ? pace(interval, Date.now() - heard) : interval, Date.now() - began, errors));
+          const ms = pause(interval === cli.interval && cli.steady !== true ? pace(interval, Date.now() - heard) : interval, Date.now() - began, errors);
+          progress.rest(ms);
+          const timer = setTimeout(resolve, ms);
           wake = () => { clearTimeout(timer); resolve(); };
         });
         wake = null;
       }
     } finally {
+      over();
       await ears?.stop();
-      try { if (readPoller(env)?.pid === process.pid || JSON.parse(readFileSync(pollerPath(env), "utf8")).pid === process.pid) unlinkSync(pollerPath(env)); } catch { /* gone */ }
+      try { if (readPoller(env)?.pid === process.pid || JSON.parse(readFileSync(pollerPath(env), "utf8")).pid === process.pid) leave(pollerPath(env), record.lastPoll); } catch { /* gone */ }
       unlock();
       stamp("poller stopped");
     }
