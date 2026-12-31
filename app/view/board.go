@@ -106,7 +106,7 @@ func (m *Model) board() {
 		return t.More(len(of()) - len(shown()))
 	}
 	key := func(x desk.Pending) string {
-		return fmt.Sprint(x.ID, x.What, x.Session, x.Waits, x.Since.Unix(), x.Next, x.Answered)
+		return fmt.Sprint(x.ID, x.What, x.Session, x.Waits, x.Since.Unix(), x.Next, x.Answered, x.For, x.Ready)
 	}
 	ui.Show(func() bool { return len(of()) > 0 }, func() {
 		section(t.Title, func() {
@@ -128,6 +128,8 @@ func (m *Model) pending(x desk.Pending) {
 	t := m.T.Board
 	icon, look := icons.Hourglass, toneQuiet
 	switch {
+	case x.Ready:
+		icon, look = icons.Send, toneWait
 	case x.Answered:
 		icon, look = icons.MessageCircle, toneGood
 	case x.Waits == "me":

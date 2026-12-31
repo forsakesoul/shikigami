@@ -2047,7 +2047,7 @@ export class AppSession {
   /** What is open, without what waits for the user: that is above it already. */
   private board() {
     const all = lines(this.desk, { state: waits(this.desk), chat: (c) => { const n = this.chatName(c); return n === c ? "" : n; }, blocked: [] }, this.deps.now(), this.locale ?? localeOf(this.desk.get("locale"))).filter((x) => x.waits !== "me" || (x.own && x.ask === undefined));
-    return all.slice(0, 40).map((x) => ({ ...(x.own ? { id: x.id } : {}), what: x.what, session: x.owner, from: x.owner ? this.sessionName(x.owner) : "", ...(x.waits ? { waits: x.waits } : {}), since: iso(x.since), ...(x.next ? { next: x.next } : {}), ...(x.answered ? { answered: true } : {}) }));
+    return all.slice(0, 40).map((x) => ({ ...(x.own ? { id: x.id } : {}), what: x.what, session: x.owner, from: x.owner ? this.sessionName(x.owner) : "", ...(x.waits ? { waits: x.waits } : {}), since: iso(x.since), ...(x.next ? { next: x.next } : {}), ...(x.answered ? { answered: true } : {}), ...(x.back ? { for: x.back.to, ...(x.back.ready ? { ready: true } : {}) } : {}) }));
   }
   /** Everything that goes to the app, without the ids of programs where somebody reads it. */
   shown<T extends object>(m: T): T { return forApp(this.desk, m, this.locale ?? localeOf(this.desk.get("locale")), (o) => this.sessionName(o)); }

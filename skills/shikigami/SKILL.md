@@ -348,6 +348,9 @@ shikigami oncall wait done <id>              # as soon as it is
 shikigami oncall wait take <id>              # go on with one that a closed session left
 ```
 
+- **Somebody waits for you:** they asked for something or reported a problem, and you said "not now", "noted" or "being fixed". Note it right then:
+  `shikigami oncall wait '<what>' --from '<name>' --chat <id> --under <their message ID> [--when '#12']`. With `--when` you are woken once that issue is closed
+  and released; without it run `wait ready <id>` when it is done. Tell them under their message, then `wait done <id> --sent <your message ID>`.
 - `--for me` is the user. They press a choice, and that wakes you with the step you noted. Do not ask again: the same matter is not put to them twice.
 - With `--recommend` and `--undo`, and Free hand on, you are woken after 30 minutes without an answer to go ahead with what you advised.
   Only say `--undo` where it really can be undone. If they choose otherwise later, undo it first and then change.

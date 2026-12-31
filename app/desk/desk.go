@@ -502,6 +502,10 @@ type Pending struct {
 	Next  string
 	// Answered: they have written since.
 	Answered bool
+	// For is who waits for this from the user's side. Ready: it is done, and
+	// they have not been told.
+	For   string
+	Ready bool
 }
 
 // Mail is a mail that a session waits for: an answer to one, or with New any

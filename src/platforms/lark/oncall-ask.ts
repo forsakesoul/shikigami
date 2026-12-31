@@ -25,7 +25,7 @@ import { inboundWords, letIn } from "./inbound.ts";
 import { workWords } from "./ask-less.ts";
 import { tellLooser } from "./rule-news.ts";
 import { isHere, ruleNow } from "./rule-now.ts";
-import { ahead, bringBack, picked, waitNote, type Wait } from "./wait.ts";
+import { ahead, bringBack, picked, tellBack, waitNote, type Wait } from "./wait.ts";
 import { items, put } from "./board.ts";
 export { asleep, tell };
 export type Ask = {
@@ -630,6 +630,7 @@ export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
   release(desk, at);
   if (up) await ahead(desk, at).catch(() => {}); // next look
   if (up) await bringBack(desk, at).catch(() => {});
+  if (up) await tellBack(desk, at).catch(() => {});
   if (up) await tellLooser(desk, lang(desk), (rule, chat) => (isHere(rule) ? ruleNow(desk, rule, chat) : undefined)).catch(() => {}); // next look
   if (up) await sendLate(desk, at).catch(() => {}); // next look
   if (up) await sendPool(desk, at).catch(() => {});

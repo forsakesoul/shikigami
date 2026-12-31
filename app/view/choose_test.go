@@ -72,12 +72,12 @@ func TestChooseIsland(t *testing.T) {
 	b.x.show(full)
 	b.settle()
 	b.has("这周的邮件标题用哪一句")
+	if dir := os.Getenv("SHOTS"); dir != "" {
+		shoot(t, dir+"/choose-island.png", b.tt.Image())
+	}
 	b.click("A. 本周更新")
 	if len(x.did) != 1 || x.did[0].Do != desk.Reply || x.did[0].Text != "A" {
 		t.Fatalf("%+v", x.did)
-	}
-	if dir := os.Getenv("SHOTS"); dir != "" {
-		shoot(t, dir+"/choose-island.png", b.tt.Image())
 	}
 }
 
@@ -92,6 +92,27 @@ func TestBoardOnOthers(t *testing.T) {
 	}
 	b.click(b.m.T.Board.OnOthers(2))
 	b.has("对字段", "问排期")
+}
+
+// What is done and nobody told them about stays in sight.
+func TestBoardUntold(t *testing.T) {
+	b := open(t, demo.Normal, pageHome)
+	b.alter(func(x *desk.Snapshot) {
+		x.Board = []desk.Pending{{ID: "1", What: "导出支持 CSV", From: "导出接口", For: "林知夏", Ready: true}, {ID: "2", What: "加一列备注", For: "陈安"}}
+	})
+	b.has("导出支持 CSV", "加一列备注")
+	w := b.m.T.Board
+	if got := w.Waits(b.m.snap.Peek().Board[0]); got != w.Untold("林知夏") {
+		t.Error(got)
+	}
+	b.click(w.Tick + " 导出支持 CSV")
+	if dir := os.Getenv("SHOTS"); dir != "" {
+		b.alter(func(x *desk.Snapshot) {
+			x.Asks, x.Blocked = nil, nil
+			x.Board = []desk.Pending{{ID: "1", What: "导出支持 CSV", From: "导出接口", For: "林知夏", Ready: true, Since: time.Now()}, {ID: "2", What: "加一列备注", For: "陈安", Since: time.Now()}, {ID: "3", What: "对字段", Waits: "周屿"}}
+		})
+		shoot(t, dir+"/board-untold.png", b.tt.Image())
+	}
 }
 
 func TestChooseShots(t *testing.T) {
