@@ -3,6 +3,7 @@ package view
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -109,11 +110,11 @@ func (m *Model) settled(d desk.Settled) {
 	}
 	// The time of the day, as this is read hours later.
 	clock := func(at time.Time) string {
-		if x := m.clock(at); x == at.Local().Format("15:04") {
-			return x
-		} else {
-			return x + " " + at.Local().Format("15:04")
+		day, hour := m.clock(at), at.Local().Format("15:04")
+		if day == hour {
+			return hour
 		}
+		return day + " " + hour
 	}
 	ui.Row().Style(row).Children(func() {
 		glyph(icon, look, 32)
