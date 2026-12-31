@@ -52,13 +52,19 @@ func TestCountWindow(t *testing.T) {
 			b, f := countedAs(t, pageMemory, asks)
 			b.speak(tag)
 			w := b.m.T.Stats
-			b.has(append([]string{w.Title, w.Why, w.Free, w.Lead, w.Never, w.Rules + b.m.T.Space + w.Change, w.No, w.Yes}, w.Items...)...)
+			b.has(w.Title, w.Why, w.Free, w.Rules+b.m.T.Space+w.Change, w.No, w.Yes)
+			for _, p := range w.Points {
+				b.has(p.Title, p.Text)
+			}
+			b.click(w.All)
+			b.has(w.Items...)
 			if len(f.told) > 0 {
 				t.Errorf("%s: shown is not answered: %q", tag, f.told)
 			}
 			b.click(w.Look)
 			b.has("{letter}")
 			b.click(w.Hide)
+			b.click(w.Fold)
 			b.click(press(w))
 			if b.tt.HasText(w.Title) || !slices.Equal(f.told, []string{word}) {
 				t.Errorf("%s: %q, still there: %v", tag, f.told, b.tt.HasText(w.Title))
@@ -135,7 +141,12 @@ func TestCountAgain(t *testing.T) {
 		b, f := countedAs(t, pageHome, x)
 		b.speak(tag)
 		w := b.m.T.Stats
-		b.has(append([]string{w.NewTitle, w.NewWhy, w.NewStop + b.m.T.Space + w.Free, w.NewLead, w.NewRules + b.m.T.Space + w.Change, w.No, w.Yes}, w.Items[len(w.Items)-words.NewItems:]...)...)
+		b.has(w.NewTitle, w.NewWhy, w.NewFree, w.NewRules+b.m.T.Space+w.Change, w.No, w.Yes, w.Points[0].Title)
+		for _, p := range w.NewPoints {
+			b.has(p.Title, p.Text)
+		}
+		b.click(w.NewAll)
+		b.has(w.Items[len(w.Items)-words.NewItems:]...)
 		if b.tt.HasText(w.Why) || b.tt.HasText(w.Items[0]) {
 			t.Errorf("%s: asks as if for the first time", tag)
 		}
@@ -190,7 +201,7 @@ func TestCountSetting(t *testing.T) {
 	w := b.m.T.Stats
 	b.has(w.Setting, w.On)
 	b.click(w.What)
-	b.has(w.Never, "{letter}")
+	b.has(w.Rules, "{letter}")
 	b.click(b.m.T.Update.Close)
 	b.click(w.Setting)
 	b.has(w.Off)
@@ -198,7 +209,7 @@ func TestCountSetting(t *testing.T) {
 		t.Error("shows a report while it is off")
 	}
 	b.click(w.Setting) // on again, and what that means
-	b.has(w.Never, "{letter}", w.Waits(f.now.At))
+	b.has(w.Rules, "{letter}", w.Waits(f.now.At))
 	if !slices.Equal(f.told, []string{"off", "on"}) {
 		t.Errorf("told %q", f.told)
 	}

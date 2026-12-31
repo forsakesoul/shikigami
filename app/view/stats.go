@@ -61,53 +61,62 @@ func (m *Model) countDialog() {
 	t := m.T.Stats
 	ui.Dialog(m.asked, func(panel ui.Element) {
 		x := ui.Untrack(m.Stats.Get)
-		title, why, free, lead, items, rules, letter := t.Title, t.Why, t.Free, t.Lead, t.Items, t.Rules, x.Next
+		title, why, free, points, items, all, rules, letter := t.Title, t.Why, t.Free, t.Points, t.Items, t.All, t.Rules, x.Next
+		pictures := []*ui.SVG{icons.ShieldCheck, icons.Monitor, icons.Gauge}
 		if x.Again {
-			title, why, free, lead, rules, letter = t.NewTitle, t.NewWhy, t.NewStop+m.T.Space+t.Free, t.NewLead, t.NewRules, x.Like
+			title, why, free, all, rules, letter = t.NewTitle, t.NewWhy, t.NewFree, t.NewAll, t.NewRules, x.Like
+			points = append(points[:1:1], t.NewPoints...)
 			items = items[len(items)-words.NewItems:]
+			pictures[2] = icons.CirclePause
 		}
-		panel.Label(title).Style(s.Width(560), s.Padding(22, 24), s.Gap(12), s.Radius(14))
+		panel.Label(title).Style(s.Width(480), s.Padding(20, 24), s.Gap(8), s.Radius(14))
 		ui.Row().Style(s.Align(s.Start), s.Gap(12)).Children(func() {
 			ui.Text(title).Style(s.FontSize(16), s.FontWeight(s.Semibold), s.LineHeight(1.45), s.Grow(1), s.Basis(0), s.MinWidth(0))
 			iconButton(icons.X, m.T.Update.Close, m.CloseCount)
 		})
-		// Title and answers stay in sight in the smallest window. In one of the
-		// usual size nothing has to be scrolled.
+		// Title and answers stay in sight, also in the smallest window.
 		room := ui.Current().Size()
-		ui.ScrollView().Style(s.Dynamic(func() s.Attr { return s.MaxHeight(max(120, room.Get().Height-190)) })).Children(func() {
-			ui.Column().Style(s.Gap(12)).Children(func() {
-				ui.Text(why).Style(normal)
-				ui.Text(free).Style(strong)
-				ui.Text(lead).Style(normal)
-				open := ui.NewSignal(false)
-				ui.Column().Style(s.Padding(10, 14), s.Radius(10), s.Background(quiet)).Children(func() {
-					ui.DynamicOn(open.Get, func(open bool) {
-						if open {
-							ui.Text(letter).Style(s.Font("monospace"), s.FontSize(12), s.LineHeight(1.5)).Selectable()
-							return
-						}
-						ui.Column().Style(s.Gap(4)).Children(func() {
+		ui.ScrollView().Style(s.Dynamic(func() s.Attr { return s.MaxHeight(max(120, room.Get().Height-180)) }), s.Margin(0, -12), s.Padding(0, 12)).Children(func() {
+			ui.Column().Style(s.Gap(14)).Children(func() {
+				ui.Column().Children(func() {
+					ui.Text(why).Style(normal)
+					ui.Text(free).Style(strong)
+				})
+				for i, p := range points {
+					look := toneAccent
+					if i == 0 {
+						look = toneGood
+					}
+					ui.Row().Style(s.Gap(12), s.Align(s.Start)).Children(func() {
+						glyph(pictures[i], look, 30)
+						ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0)).Children(func() {
+							ui.Text(p.Title).Style(strong)
+							ui.Text(p.Text).Style(small)
+						})
+					})
+				}
+				ui.Column().Style(s.Gap(8), s.Padding(0, 0, 0, 42), s.Align(s.Stretch)).Children(func() {
+					open, raw := ui.NewSignal(false), ui.NewSignal(false)
+					unfold(open, all, t.Fold)
+					ui.Show(open.Get, func() {
+						ui.Column().Style(s.Padding(10, 14), s.Gap(4), s.Radius(10), s.Background(quiet)).Children(func() {
 							for _, x := range items {
 								ui.Row().Style(s.Gap(8), s.Align(s.Start)).Children(func() {
-									ui.Text("·").Style(normal, s.TextColor(s.Palette.TextMuted))
-									ui.Text(x).Style(normal, s.Grow(1), s.Basis(0), s.MinWidth(0))
+									ui.Text("·").Style(small)
+									ui.Text(x).Style(small, s.TextColor(s.Palette.Text), s.Grow(1), s.Basis(0), s.MinWidth(0))
 								})
 							}
+							if letter == "" {
+								return
+							}
+							unfold(raw, t.Look, t.Hide)
+							ui.Show(raw.Get, func() {
+								ui.Text(letter).Style(s.Font("monospace"), s.FontSize(12), s.LineHeight(1.5)).Selectable()
+							})
 						})
 					})
 				})
-				if letter != "" {
-					ui.Row().Children(func() {
-						button(func() string {
-							if open.Get() {
-								return t.Hide
-							}
-							return t.Look
-						}, nil, bare, func() { open.Set(!open.Peek()) }).Style(s.Margin(-6, 0, -6, -12))
-					})
-				}
-				ui.Text(t.Never).Style(normal)
-				ui.Text(rules + m.T.Space + t.Change).Style(normal)
+				ui.Text(rules + m.T.Space + t.Change).Style(small)
 			})
 		})
 		ui.Row().Style(s.Gap(10), s.Margin(6, 0, 0, 0)).Children(func() {
@@ -125,6 +134,18 @@ func (m *Model) countDialog() {
 		if was && !open && m.Stats.Peek().State == desk.StatsAsk {
 			m.tellStats("shown", nil)
 		}
+	})
+}
+
+// unfold is the button that shows more, and less again.
+func unfold(open *ui.Signal[bool], more, less string) {
+	ui.Row().Children(func() {
+		button(func() string {
+			if open.Get() {
+				return less
+			}
+			return more
+		}, nil, bare, func() { open.Set(!open.Peek()) }).Style(s.TextColor(accent), s.Height(24), s.Padding(0), s.Hover(s.TextColor(accent)))
 	})
 }
 
@@ -218,7 +239,7 @@ func (m *Model) letterDialog() {
 		x := ui.Untrack(m.Stats.Get)
 		panel.Label(t.Setting).Style(s.Width(480), s.Padding(24), s.Gap(10), s.Radius(14))
 		ui.Text(t.Setting).Style(heading)
-		ui.Text(t.Never).Style(small)
+		ui.Text(t.Rules).Style(small)
 		letter := func(about, text string) {
 			if text == "" {
 				return

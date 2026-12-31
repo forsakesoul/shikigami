@@ -98,6 +98,7 @@ var (
 	Sun               = lucide("sun")
 	Moon              = lucide("moon")
 	Monitor           = lucide("monitor")
+	Gauge             = lucide("gauge")
 	RotateCcw         = lucide("rotate-ccw")
 	CirclePause       = lucide("circle-pause")
 	Mail              = lucide("mail")

@@ -193,7 +193,7 @@ test("the installer asks: only a yes is one, Return is no for good, and no answe
   for (const [typed, state] of [["y", "waits"], [" YES ", "waits"], ["是", "waits"], ["", "off"], ["n", "off"], ["what", "off"], [undefined, "ask"]] as const) {
     rmSync(join(env.HOME!, ".shikigami"), { recursive: true, force: true });
     const { said } = await asked(typed);
-    for (const x of [words.en.title, words.en.free, ...words.en.items, words.en.never]) expect(said).toContain(x);
+    for (const x of [words.en.title, words.en.free, ...words.en.items, ...words.en.never]) expect(said).toContain(x);
     expect(view(env, T0, admin).state).toBe(state);
     expect((await asked("y")).reads).toBe(0); // once, whatever came of it
     expect(seen()).toEqual([]);
@@ -213,7 +213,7 @@ test("the installer does not ask a session, a script, where the app asks, or whe
 test("the installer asks who takes part for what is new alone; no ends all of it, no answer changes nothing", async () => {
   early();
   const { said } = await asked(undefined);
-  for (const x of [words.en.again.title, words.en.again.stop, ...words.en.items.slice(-ADDED)]) expect(said).toContain(x);
+  for (const x of [words.en.again.title, words.en.again.free, ...words.en.items.slice(-ADDED)]) expect(said).toContain(x);
   expect(said).not.toContain(words.en.items[0]!);
   expect(readState(env)).toMatchObject({ on: true, asked: 1 });
   rmSync(join(env.HOME!, ".shikigami", "stats-asked-terminal"));
@@ -235,7 +235,7 @@ test("the app's window: once until it is closed, not after an answer, and a sess
 
 test("the app says the same as the terminal, in every language", () => {
   const go = readFileSync(join(import.meta.dir, "..", "app", "words", "stats.go"), "utf8");
-  for (const l of LOCALES) { const w = words[l], { note: _, ...again } = w.again; for (const x of [w.title, w.why, w.lead, ...w.items, w.never, w.rules, w.free, ...Object.values(again)]) expect(go).toContain(JSON.stringify(x)); }
+  for (const l of LOCALES) { const w = words[l], { note: _, ...again } = w.again; for (const x of [w.title, w.why, ...w.items, ...w.never, w.rules, w.free, ...Object.values(again)]) expect(go).toContain(JSON.stringify(x)); }
   expect(go).toContain("const NewItems = " + ADDED);
 });
 

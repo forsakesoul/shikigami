@@ -170,13 +170,13 @@ export async function sendDaily(env: Env = process.env, now = Date.now(), { send
 
 // ---- telling the user ------------------------------------------------------------------------------------------
 
-/** items: everything that is reported, a line each; the last NEW are what the newest explanation adds. again: for whoever takes part
- * already and has not answered to those. kept: how it stands until then. app/words/stats.go says the same. */
-interface Words { title: string; why: string; lead: string; items: string[]; never: string; rules: string; free: string; how: string; note: string; prompt: string; skipped: string; again: { title: string; why: string; lead: string; stop: string; rules: string; note: string }; kept: string; on: string; waits(t: string): string; off: string; admin: string; ban: string; by: Record<Ban, string>; ask: string; next(t: string): string; none: string; usage: string; self: string; yours: string }
+/** items: everything that is reported, a line each; the last NEW are what the newest explanation adds. again: for whoever agreed
+ * before and has not answered to those. kept: how it stands until then. app/words/stats.go says the same. */
+interface Words { title: string; why: string; free: string; never: [string, string]; list: string; items: string[]; rules: string; how: string; note: string; prompt: string; skipped: string; again: { title: string; why: string; free: string; rules: string; note: string }; kept: string; on: string; waits(t: string): string; off: string; admin: string; ban: string; by: Record<Ban, string>; ask: string; next(t: string): string; none: string; usage: string; self: string; yours: string }
 export const words: Record<Locale, Words> = {
   zh: {
-    title: "要不要参加匿名统计？",
-    why: "我们想知道有多少台电脑在用式神，用得顺不顺。", lead: "参加的话，每天最多报一次下面这些，只用来统计。",
+    title: "我们想统计这些数据，你愿意吗？", why: "想知道有多少台电脑在用式神，用得顺不顺。", free: "不愿意也什么都能用，以后不再问。",
+    never: ["不收聊天内容","名字、账号、文件和报错原文也不收"], list: "要统计的是这些：",
     items: [
       "式神和 App 的版本",
       "系统和芯片",
@@ -189,20 +189,24 @@ export const words: Record<Locale, Words> = {
       "前一天出过哪类故障：登录过期、读不到、发不出、AI 用不了、更新失败",
       "用的是 Claude、Codex，还是都用",
     ],
-    never: "不收聊天内容、名字、账号、文件和报错原文。服务器用网络地址认出是哪个国家，地址不存。",
-    rules: "24 小时以后才报第一次。", free: "不参加也什么都能用，以后不再问。",
-    again: { title: "匿名统计想多报四项，可以吗？", why: "你已经在参加每天一次的匿名统计，这个版本想多报四项。", lead: "想多报的是这四项，同样只用来统计。", stop: "不参加的话，原来那些也会停。", rules: "参加的话，24 小时以后才报新的四项。没选之前只报原来那些。", note: "同意新的四项，运行 shikigami stats on。全部不参加，运行 shikigami stats off。" },
+    rules: "每天最多报一次，只用来统计。愿意的话，24 小时以后才报第一次。服务器用网络地址认出是哪个国家，地址不存。",
+    again: {
+      title: "我们想多统计四项数据，你愿意吗？", why: "你之前同意过每天报一次匿名统计。",
+      free: "不愿意的话，原来那些也会停，功能照样都能用，以后不再问。",
+      rules: "只用来统计。愿意的话，24 小时以后才报新的四项。服务器用网络地址认出是哪个国家，地址不存。",
+      note: "愿意的话，运行 shikigami stats on。不愿意，运行 shikigami stats off，原来那些也会停。",
+    },
     how: "看要发的原文：shikigami stats show。以后想改：shikigami stats on 或 shikigami stats off",
-    note: "要参加，运行 shikigami stats on。不参加，运行 shikigami stats off。没选就不发。",
-    prompt: "参加吗？输入 y 参加，直接回车不参加，30 秒没回答就跳过：", skipped: "没有回答，什么都不发",
+    note: "愿意的话，运行 shikigami stats on。不愿意，运行 shikigami stats off。没选就不发。",
+    prompt: "你愿意吗？输入 y 是愿意，直接回车是不愿意，30 秒没回答就跳过：", skipped: "没有回答，什么都不发",
     kept: "匿名统计开着，只报原来那些。新加的几项，等你同意才报",
     on: "匿名统计开着，每天最多报一次", waits: (t) => "匿名统计开着，" + t + " 以后报第一次", off: "匿名统计关着，什么都不发", admin: "匿名统计已由管理员禁止", ban: "匿名统计已禁止",
     by: { admin: "文件", file: "文件", environment: "环境变量 DO_NOT_TRACK 或 SHIKIGAMI_NO_STATS" }, ask: "你还没有选，所以什么都没发", next: (t) => "下一次在 " + t + " 以后，发到 " + ADDRESS + "：", none: "现在什么都不会发",
     usage: "用法: shikigami stats [show | on | off]", self: "这是测试环境、CI 或源码运行，不计入", yours: "没有打开。要由你本人打开：在你自己的终端里运行 shikigami stats on，或者用 Mac App",
   },
   en: {
-    title: "Take part in an anonymous count?",
-    why: "We would like to know how many computers use Shikigami and whether it works well there.", lead: "If you take part, this is reported once a day at most, and used for statistics only.",
+    title: "May we count these things?", why: "We would like to know how many computers use Shikigami and whether it runs well there.", free: "If you would rather not, everything still works and we will not ask again.",
+    never: ["Nothing from your chats","No names, accounts, files or error messages either"], list: "This is what we would count:",
     items: [
       "The versions of Shikigami and its app",
       "System and chip",
@@ -215,20 +219,24 @@ export const words: Record<Locale, Words> = {
       "Which kinds of fault there were in the last day: login expired, cannot read, cannot send, AI not available, update failed",
       "Whether it uses Claude, Codex or both",
     ],
-    never: "Nothing from your chats, no names, accounts or files, and not what an error said. The server tells the country from the network address and does not store the address.",
-    rules: "The first report goes out after 24 hours.", free: "Everything works without it too, and you will not be asked again.",
-    again: { title: "May the anonymous count report four more things?", why: "You already take part in the anonymous count, once a day. This version would like to report four more things.", lead: "These are the four, also for statistics only.", stop: "If you do not take part, the earlier ones stop too.", rules: "If you take part, the new ones are reported after 24 hours. Until you choose, only the earlier ones are.", note: "To agree to the four new ones, run shikigami stats on. To stop all of it, run shikigami stats off." },
+    rules: "Once a day at most, for statistics only. If you are fine with it, the first report goes out after 24 hours. The server tells the country from the network address and does not store the address.",
+    again: {
+      title: "May we count four more things?", why: "You agreed to an anonymous count once a day.",
+      free: "If you would rather not, that one stops too. Everything still works, and we will not ask again.",
+      rules: "For statistics only. If you are fine with it, the four new ones are reported after 24 hours. The server tells the country from the network address and does not store the address.",
+      note: "If you are fine with it, run shikigami stats on. If not, run shikigami stats off, and the earlier ones stop too.",
+    },
     how: "See the very text: shikigami stats show. Change it later: shikigami stats on or shikigami stats off",
-    note: "To take part, run shikigami stats on. If not, run shikigami stats off. Nothing is sent until you choose.",
-    prompt: "Take part? Type y for yes, press Return for no. Skipped after 30 seconds: ", skipped: "No answer, so nothing is sent",
+    note: "If you are fine with it, run shikigami stats on. If not, run shikigami stats off. Nothing is sent until you choose.",
+    prompt: "Is that fine with you? Type y for yes, press Return for no. Skipped after 30 seconds: ", skipped: "No answer, so nothing is sent",
     kept: "The anonymous count is on and reports what it did before. What is new waits until you agree",
     on: "The anonymous count is on, once a day at most", waits: (t) => "The anonymous count is on. The first report goes out after " + t, off: "The anonymous count is off. Nothing is sent", admin: "The anonymous count is blocked by your administrator", ban: "The anonymous count is blocked",
     by: { admin: "file", file: "file", environment: "the variable DO_NOT_TRACK or SHIKIGAMI_NO_STATS" }, ask: "You have not chosen yet, so nothing has been sent", next: (t) => "Next, after " + t + ", to " + ADDRESS + ":", none: "Nothing will be sent now",
     usage: "Usage: shikigami stats [show | on | off]", self: "This is a test, CI or a run from source, which is not counted", yours: "Not turned on. That is for you to do: run shikigami stats on in your own terminal, or use the Mac app",
   },
   ja: {
-    title: "匿名の集計に参加しますか？",
-    why: "式神が何台のパソコンで使われ、問題なく動いているかを知るためのものです。", lead: "参加すると、次の内容を 1 日 1 回まで送ります。集計にだけ使います。",
+    title: "次のデータを集計してもよいですか？", why: "式神が何台のパソコンで使われ、問題なく動いているかを知るためです。", free: "断ってもすべて使えます。今後は確認しません。",
+    never: ["チャットの内容は集めません","名前、アカウント、ファイル、エラーの文面も集めません"], list: "集計するのは次の項目です：",
     items: [
       "式神とアプリのバージョン",
       "OS とチップ",
@@ -241,20 +249,24 @@ export const words: Record<Locale, Words> = {
       "直近 1 日に起きた不具合の種類：ログイン切れ、読み取れない、送信できない、AI が使えない、更新の失敗",
       "Claude と Codex のどちらを使っているか、または両方か",
     ],
-    never: "チャットの内容、名前、アカウント、ファイル、エラーの文面は集めません。国はサーバーがネットワークアドレスから判断し、アドレスは保存しません。",
-    rules: "最初に送るのは 24 時間たってからです。", free: "参加しなくてもすべて使えます。今後は確認しません。",
-    again: { title: "匿名の集計に 4 項目を加えてもよいですか？", why: "1 日 1 回の匿名の集計に参加中です。このバージョンでは 4 項目を加えます。", lead: "加えるのは次の 4 項目です。これも集計にだけ使います。", stop: "参加しない場合は、これまでの項目も送りません。", rules: "参加した場合、新しい項目を送るのは 24 時間たってからです。選ぶまでは、これまでの項目だけを送ります。", note: "新しい 4 項目に同意する場合は shikigami stats on、すべてやめる場合は shikigami stats off を実行してください。" },
+    rules: "1 日 1 回まで、集計にだけ使います。同意した場合、最初に送るのは 24 時間後です。国はサーバーがネットワークアドレスから判断し、アドレスは保存しません。",
+    again: {
+      title: "あと 4 項目、集計してもよいですか？", why: "1 日 1 回の匿名の集計には、以前に同意しています。",
+      free: "断った場合は、これまでの項目も送りません。それでもすべて使え、今後は確認しません。",
+      rules: "集計にだけ使います。同意した場合、新しい 4 項目を送るのは 24 時間後です。国はサーバーがネットワークアドレスから判断し、アドレスは保存しません。",
+      note: "かまわない場合は shikigami stats on、断る場合は shikigami stats off を実行してください。断ると、これまでの項目も止まります。",
+    },
     how: "送る内容の原文：shikigami stats show。あとから変更：shikigami stats on または shikigami stats off",
-    note: "参加する場合は shikigami stats on、参加しない場合は shikigami stats off を実行してください。選ぶまでは何も送りません。",
-    prompt: "参加しますか？ y で参加、Enter だけなら参加しません。30 秒たつと次へ進みます：", skipped: "回答がなかったため、何も送りません",
+    note: "かまわない場合は shikigami stats on、断る場合は shikigami stats off を実行してください。選ぶまでは何も送りません。",
+    prompt: "集計してもよいですか？ よければ y、Enter だけなら断ります。30 秒たつと次へ進みます：", skipped: "回答がなかったため、何も送りません",
     kept: "匿名の集計はオンで、これまでの項目だけを送ります。新しい項目は、同意したあとに送ります",
     on: "匿名の集計はオンです。1 日 1 回まで送ります", waits: (t) => "匿名の集計はオンです。最初に送るのは " + t + " 以降です", off: "匿名の集計はオフです。何も送りません", admin: "匿名の集計は管理者が禁止しています", ban: "匿名の集計は禁止されています",
     by: { admin: "ファイル", file: "ファイル", environment: "環境変数 DO_NOT_TRACK または SHIKIGAMI_NO_STATS" }, ask: "まだ選んでいないため、何も送っていません", next: (t) => "次は " + t + " 以降に、" + ADDRESS + " へ送ります：", none: "今は何も送りません",
     usage: "使い方: shikigami stats [show | on | off]", self: "テスト、CI、ソースからの実行は数えません", yours: "オンにしていません。本人の操作が必要です。自分のターミナルで shikigami stats on を実行するか、Mac アプリを使ってください",
   },
   es: {
-    title: "¿Quieres participar en un recuento anónimo?",
-    why: "Queremos saber en cuántos ordenadores se usa Shikigami y si funciona bien.", lead: "Si participas, se envía esto como mucho una vez al día, solo para estadísticas.",
+    title: "¿Te parece bien que contemos estos datos?", why: "Queremos saber en cuántos ordenadores se usa Shikigami y si funciona bien.", free: "Si prefieres que no, todo sigue funcionando y no te lo volveremos a preguntar.",
+    never: ["Nada de tus chats","Tampoco nombres, cuentas, archivos ni el texto de los errores"], list: "Esto es lo que contaríamos:",
     items: [
       "Las versiones de Shikigami y de su app",
       "El sistema y el chip",
@@ -267,12 +279,16 @@ export const words: Record<Locale, Words> = {
       "Qué tipos de fallo hubo en el último día: sesión caducada, leer, enviar, IA, actualización",
       "Si usa Claude, Codex o ambos",
     ],
-    never: "No se recoge nada de tus chats, ni nombres, cuentas, archivos o el texto de los errores. El servidor deduce el país de la dirección de red y no guarda la dirección.",
-    rules: "El primer envío sale pasadas 24 horas.", free: "Sin participar también funciona todo, y no se te volverá a preguntar.",
-    again: { title: "¿Puede el recuento anónimo incluir cuatro cosas más?", why: "Ya participas en el recuento anónimo, una vez al día. Esta versión quiere añadir cuatro cosas.", lead: "Son estas cuatro, también solo para estadísticas.", stop: "Si no participas, tampoco se envía lo de antes.", rules: "Si participas, lo nuevo se envía pasadas 24 horas. Hasta que elijas, solo se envía lo de antes.", note: "Para aceptar lo nuevo, ejecuta shikigami stats on. Para dejarlo todo, ejecuta shikigami stats off." },
+    rules: "Como mucho una vez al día, solo para estadísticas. Si te parece bien, el primer envío sale pasadas 24 horas. El servidor deduce el país de la dirección de red y no guarda la dirección.",
+    again: {
+      title: "¿Te parece bien que contemos cuatro datos más?", why: "Ya aceptaste un recuento anónimo, una vez al día.",
+      free: "Si prefieres que no, ese también se detiene. Todo sigue funcionando y no te lo volveremos a preguntar.",
+      rules: "Solo para estadísticas. Si te parece bien, los cuatro datos nuevos se envían pasadas 24 horas. El servidor deduce el país de la dirección de red y no guarda la dirección.",
+      note: "Si te parece bien, ejecuta shikigami stats on. Si no, ejecuta shikigami stats off, y lo de antes también se detiene.",
+    },
     how: "Ver el texto exacto: shikigami stats show. Para cambiarlo: shikigami stats on o shikigami stats off",
-    note: "Para participar, ejecuta shikigami stats on. Si no, ejecuta shikigami stats off. Hasta que elijas no se envía nada.",
-    prompt: "¿Participas? Escribe s para participar; con Intro no participas. A los 30 segundos se omite: ", skipped: "Sin respuesta, así que no se envía nada",
+    note: "Si te parece bien, ejecuta shikigami stats on. Si no, ejecuta shikigami stats off. Hasta que elijas no se envía nada.",
+    prompt: "¿Te parece bien? Escribe s para sí; con Intro es que no. A los 30 segundos se omite: ", skipped: "Sin respuesta, así que no se envía nada",
     kept: "El recuento anónimo está activo y envía lo mismo que antes. Lo nuevo espera a que lo aceptes",
     on: "El recuento anónimo está activo, como mucho una vez al día", waits: (t) => "El recuento anónimo está activo. El primer informe sale después del " + t, off: "El recuento anónimo está desactivado. No se envía nada", admin: "Tu administrador ha bloqueado el recuento anónimo", ban: "El recuento anónimo está bloqueado",
     by: { admin: "archivo", file: "archivo", environment: "la variable DO_NOT_TRACK o SHIKIGAMI_NO_STATS" }, ask: "Aún no has elegido, así que no se ha enviado nada", next: (t) => "El próximo, después del " + t + ", a " + ADDRESS + ":", none: "Ahora no se enviará nada",
@@ -291,8 +307,8 @@ export const inPerson = (env: Env = process.env, tty = !!process.stdin.isTTY && 
 export const NEW = 4;
 /** What it is about, before the choice. */
 export function explained(w: Words, again: boolean): string {
-  const { title, why, lead, rules } = again ? w.again : w;
-  return [title, why, ...(again ? [w.again.stop] : []), w.free, "", lead, ...(again ? w.items.slice(-NEW) : w.items).map((x) => "  - " + x), w.never, rules].join("\n");
+  const { title, why, free, rules } = again ? w.again : w;
+  return [title, why, free, "", w.never[0], w.never[1], "", w.list, ...(again ? w.items.slice(-NEW) : w.items).map((x) => "  - " + x), "", rules].join("\n");
 }
 
 /** Which explanation the app's window, or a terminal, has shown. One that got no answer is not shown again. */
@@ -342,7 +358,7 @@ async function line(prompt: string, say: (s: string) => void, wait = 30_000): Pr
   if (got === undefined) say("\n");
   return got;
 }
-const YES = /^(?:y|yes|ok|s|si|sí|是|好|可以|参加|はい|参加する)$/i;
+const YES = /^(?:y|yes|ok|s|si|sí|是|好|可以|愿意|はい)$/i;
 /** The installer's last step, where no app asks: only a person at a terminal is asked, once. Return is no. No answer within 30 seconds is
  * none, and nothing is sent. It must never keep an installation from ending. */
 export async function askHere(env: Env = process.env, { person = inPerson(env, isatty(0) && isatty(1)) && foreground(), app = hasApp(env), now = Date.now(), execPath = process.execPath, admin = adminBan(env), say = (s: string) => { writeSync(1, s); }, read = line } = {}): Promise<void> {

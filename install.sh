@@ -128,7 +128,7 @@ case "$upgrading:$PATH:" in 1:*|*":$dest:"*) ;; *)
     "ターミナルで shikigami を使うには、次を一度実行してから新しいターミナルを開いてください:" "Para usar shikigami en una terminal, ejecuta esto una vez y abre otra:"
   echo "  echo 'export PATH=\"$dest:\$PATH\"' >> ~/$rc" ;;
 esac
-# Last: whether to take part in the anonymous count, where there is no app that asks. Only a person at a terminal is
+# Last: whether the user is fine with the anonymous count, where there is no app that asks. Only a person at a terminal is
 # asked, for 30 seconds at most, and no answer is no. A session, CI and an update in the background are not.
 if [ -z "${CI:-}" ] && (: </dev/tty) 2>/dev/null; then
   "$dest/shikigami" stats ask </dev/tty >/dev/tty 2>/dev/null || :

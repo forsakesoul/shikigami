@@ -20,7 +20,7 @@ type Stats struct {
 	// At is when Next goes out, which is the report letter for letter.
 	At   time.Time `json:"-"`
 	Next string
-	// Again: the user takes part, and what this version adds is still to be
+	// Again: the user agreed before, and what this version adds is still to be
 	// explained. Next goes out meanwhile without it, Like is the one with it.
 	Again bool
 	Like  string

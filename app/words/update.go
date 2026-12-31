@@ -198,7 +198,7 @@ var updateZh = Update{
 	Fresh: "更新好了", What: "这一版多了什么", See: "查看", This: "这一版",
 	Brew: "换过去", BrewSub: "这台 Mac 装了 Homebrew，可以改由它更新式神和 App。设置和接管范围不变，值班会重启一次。", Brewing: "正在换到 Homebrew…", Brewed: "换好了，以后由 Homebrew 更新", BrewFailed: "没换成，还是照原来的方式更新，不影响使用",
 	News: map[string]string{
-		"next":   "settings: 匿名统计先问你要不要参加，报什么逐项列出来，不参加也什么都能用",
+		"next":   "settings: 匿名统计先问你愿不愿意，要报什么逐项列出来，不愿意也什么都能用",
 		"0.35.0": "daily: 日报能从头读到尾：每件事一句完整的话，写明到哪一步了，也能看一周\nassist: 助手能答问题了：某个人、群或软件接管没有，某件事到哪了，昨天办了什么，某人是谁，怎么用式神\nhome: 停下来等你的会话会列出来，写明等什么",
 		"0.34.0": "dates: 日程可以按周、按天看：你的飞书日程、式神到点要问的事、消息里约好的时间、谁在休假，都在里面\ndates: 式神到点要问的事，拖一下就能改时间，也能撤销\ndates: 连了飞书或钉钉的，可以在旁边看最多 5 位同事的忙闲",
 		"0.33.2": "settings: 点「安装」时 Homebrew 卡住，会改用安装脚本装上",
@@ -270,7 +270,7 @@ var updateJa = Update{
 	Fresh: "更新しました", What: "この版で増えたこと", See: "見る", This: "この版",
 	Brew: "切り替える", BrewSub: "この Mac には Homebrew があります。式神とアプリの更新を任せられます。設定と対応範囲はそのままで、当番が一度だけ再起動します。", Brewing: "Homebrew に切り替えています…", Brewed: "切り替えました。これからは Homebrew が更新します", BrewFailed: "切り替えられませんでした。更新は今までどおり続きます",
 	News: map[string]string{
-		"next":   "settings: 匿名の集計は、送る項目を並べて先に確認します。参加しなくてもすべて使えます",
+		"next":   "settings: 匿名の集計は、送る項目を並べて先に確認します。断ってもすべて使えます",
 		"0.35.0": "daily: 日報を上から順に読めます。1 件を 1 文で、どこまで進んだかも書きます。1 週間でも見られます\nassist: アシスタントに聞けることが増えました。人やグループへの対応、件の進み具合、昨日したこと、この人は誰か、式神の使い方\nhome: あなたを待って止まっているセッションが、必要な内容とともに並びます",
 		"0.34.0": "dates: 予定を週・日で表示。自分の Lark カレンダー、式神が聞くこと、メッセージの予定、休暇中の人がまとまっています\ndates: 式神が聞く時刻は、ドラッグで変更でき、元に戻せます\ndates: Lark か DingTalk がつながっていれば、同僚の空き状況を 5 人まで並べて見られます",
 		"0.33.2": "settings: インストール中に Homebrew が止まったら、インストーラーに切り替えます",
@@ -342,7 +342,7 @@ var updateEs = Update{
 	Fresh: "Actualizada", What: "Qué trae esta versión", See: "Ver", This: "Esta versión",
 	Brew: "Cambiar", BrewSub: "Este Mac tiene Homebrew, que puede mantener al día Shikigami y la app. Los ajustes y los chats cubiertos no cambian; la guardia se reinicia una vez.", Brewing: "Cambiando a Homebrew…", Brewed: "Ahora Homebrew se encarga de actualizar", BrewFailed: "No se pudo cambiar. Las actualizaciones siguen como antes",
 	News: map[string]string{
-		"next":   "settings: El recuento anónimo pregunta antes y enumera cada dato. Sin participar también funciona todo",
+		"next":   "settings: El recuento anónimo pregunta antes y enumera cada dato. Todo funciona igual si prefieres que no",
 		"0.35.0": "daily: El informe se lee de arriba abajo: una frase completa por asunto y hasta dónde llegó. También por semana\nassist: Pregunta al asistente por una persona, un grupo o una aplicación, cómo va un asunto, qué se hizo ayer, quién es alguien o cómo se usa Shikigami\nhome: Se listan las sesiones paradas que te esperan, con lo que necesitan",
 		"0.34.0": "dates: Tu semana y tu día en un solo sitio: tu calendario de Lark, lo que Shikigami preguntará por ti, las fechas de los mensajes y quién está de vacaciones\ndates: Arrastra una pregunta a otra hora; se puede deshacer\ndates: Hasta cinco compañeros junto a tu horario, si Lark o DingTalk dicen cuándo están ocupados",
 		"0.33.2": "settings: Si Homebrew se queda parado al instalar, sigue el instalador",
