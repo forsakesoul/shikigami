@@ -56,6 +56,7 @@ export async function look(run: CliRun, session: string, manager: Manager, item?
   const site = { host: place(d.origin), ...(d.frame ? { frame: place(d.frame) } : {}), manager, item: text(d.item, 100), name: text(d.name, 80) };
   return isSite(site) && typeof d.origin === "string" ? { state: "form", site, origin: d.origin } : { state: "failed", why: "chrome-use did not say which site this is" };
 }
+const WRONG = /passw|passcode|credential|incorrect|wrong|invalid|密码|密碼|パスワード|contraseña|clave/i;
 /** Has chrome-use sign in, only at that origin and with that login. */
 export async function enter(run: CliRun, session: string, site: Site, origin: string): Promise<{ result: Result; why?: string }> {
   const r = await run(["--session", session, "--json", "auth", "login", FLAG[site.manager], "--item", site.item, "--origin", origin]), got = answer(r), d = got.data;
@@ -63,8 +64,9 @@ export async function enter(run: CliRun, session: string, site: Site, origin: st
     if (d.signedIn === true || d.alreadySignedIn === true) return { result: "in" };
     if (d.needs) return { result: "person", why: text(d.needs, 120) };
   }
-  const why = text(got.error, 300);
-  return { result: /the page says/i.test(why) ? "wrong" : "unsure", ...(why ? { why } : {}) };
+  // "Try again later" is no wrong password: the user's yes stays then. What chrome-use advises after it is not for now.
+  const all = text(got.error, 600), says = /the page says: "([^"]*)"/i.exec(all)?.[1] ?? "", why = all.replace(/ ?(Nothing is reported as|Read the page \().*$/s, "").replace(/[.\s]+$/, "").slice(0, 300);
+  return { result: WRONG.test(says) ? "wrong" : "unsure", ...(why ? { why } : {}) };
 }
 
 const sameDay = (a: number, b: number): boolean => new Date(a).toDateString() === new Date(b).toDateString();

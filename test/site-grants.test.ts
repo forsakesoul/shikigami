@@ -132,12 +132,29 @@ test("a time that did not work stops everybody there for an hour; a wrong passwo
   expect(heldUntil(desk, HUB.host)).toBe(entries(desk)[0]!.at + HOLD_MS);
   expect(kept).toHaveLength(1);
   later(HOLD_MS + MIN);
-  result = { success: false, error: "auth login --bwu: the sign-in was not confirmed: the page says: wrong password" };
+  result = { success: false, error: "auth login --bwu: the sign-in was not confirmed: the sign-in form is still on the page (https://x/login) 12s after it was submitted, so the site did not sign in. The page says: \"Wrong password\". Nothing is reported as signed in without seeing it. Read the page (`snapshot -i`) before running auth login again." };
   await expect(go()).rejects.toThrow("agree to this login anew");
   await app.look();
   expect(kept).toEqual([]);
   later(HOLD_MS + MIN);
   expect(await go()).toContain("The user is asked");
+});
+test("a wrong password ends a yes for the whole project at that site alone, and other messages end nothing", async () => {
+  await go(); give(open()[0]!, "project");
+  const says = (m: string) => { result = { success: false, error: 'auth login --bwu: the sign-in was not confirmed. The page says: "' + m + '". Read the page (`snapshot -i`) before running auth login again.' }; };
+  says("Too many requests, try again later");
+  await expect(go()).rejects.toThrow('try again later". Nobody signs in there by itself for an hour');
+  await app.look(); later(HOLD_MS + MIN);
+  says("用户名或密码错误");
+  await expect(go()).rejects.toThrow("agree to this login anew");
+  await app.look(); later(HOLD_MS + MIN);
+  result = { success: true, data: { signedIn: true } };
+  at(OTHER); expect(await go()).toContain("Signed in");
+  at(HUB); expect(await go()).toContain("The user is asked");
+  give(open()[0]!, "once");
+  expect(await go()).toContain("Signed in");
+  await app.look();
+  expect(await go()).toContain("Signed in"); // it worked, so the whole project covers it again
 });
 test("where the site waits for a person nothing is held, and the session tells the user", async () => {
   await go(); give(open()[0]!, "always");

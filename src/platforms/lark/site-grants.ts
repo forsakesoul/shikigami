@@ -42,8 +42,10 @@ const key = (desk: Desk, project: string): string => projectKey(projectOf(desk, 
 /** The one that covers this. What is about money needs a yes each time, whatever is in the list. */
 export function covering(list: readonly Grant[], desk: Desk, project: string, site: Site, at: number): Grant | undefined {
   if (guarded(site) || projectKey(project) === "") return undefined;
+  // After a wrong password the yes for the whole project leaves this site out until they agree again: more tries could lock the account.
+  const last = entries(desk).findLast((e) => e.host === site.host && e.manager === site.manager && e.result !== "unsure");
   const mine = list.filter((g) => holds(g, at) && key(desk, g.project) === key(desk, project));
-  return mine.find((g) => g.site && sameSite(g.site, site)) ?? mine.find((g) => g.site === undefined);
+  return mine.find((g) => g.site && sameSite(g.site, site)) ?? mine.find((g) => g.site === undefined && !(last?.result === "wrong" && last.at >= g.at));
 }
 
 const ended = (desk: Desk): string[] => desk.get<string[] | null>(ENDED) ?? [];
@@ -143,7 +145,7 @@ export class Sites {
     if (result === "in") { this.list = this.list!.map((g) => (g.id === t.grant ? { ...g, last: now } : g)); if (!t.grant!.startsWith("once:")) this.deps.say({ event: "site", used: t.grant, when: now }); return; }
     if (result === "person") return;
     this.desk.set(HELD + host, now + HOLD_MS);
-    // With a wrong password no yes is left for this login. That for a whole project stays, without this site for an hour.
+    // With a wrong password no yes is left for this login. That for a whole project stays, without this site: see covering.
     if (result === "wrong") { const drop = this.list!.filter((g) => g.site && sameSite(g.site, t.site)).map((g) => g.id); if (drop.length > 0) { this.list = this.list!.filter((g) => !drop.includes(g.id)); this.deps.say({ event: "site", drop }); } }
   }
 }
