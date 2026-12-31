@@ -1,7 +1,7 @@
 // Platform registry: the only place core code learns which platforms exist (docs/platforms.md).
 import type { Config } from "../policy.ts";
 import type { Locale } from "../i18n.ts";
-import type { ChatPlatform, TaskPlatform } from "./types.ts";
+import type { ChatPlatform, CliRun, TaskPlatform } from "./types.ts";
 import { LARK_CHAT } from "./lark/chat.ts";
 import { User as LarkTasks, LARK_CHAT_RE } from "./lark/tasks.ts";
 import { DINGTALK_CHAT, DINGTALK_CHAT_RE } from "./dingtalk/chat.ts";
@@ -107,6 +107,18 @@ const DIRECT_ONCALL: Record<Locale, string> = {
 };
 /** How `shikigami plugin run` asks the user for their yes (src/plugins.ts): over Lark on-call. */
 export const pluginConsent = async () => (await import("./lark/plugin-consent.ts")).pluginConsent();
+
+/** `shikigami who <name>`: whom a session is about to write to. */
+export const who = async (args: readonly string[], lang: Locale): Promise<number> => {
+  const [{ cmdWho }, { whoAmI }] = await Promise.all([import("./who.ts"), import("../wake-cli.ts")]);
+  return cmdWho(args, lang, chatPlatform, () => whoAmI(process.env));
+};
+
+/** What `--check` finds out beside Lark, where nothing goes out: the text, and what is noted about whoever it goes to. */
+export async function wouldGo(platform: ChatPlatform, run: CliRun, kind: "send" | "reply", args: readonly string[], me: readonly string[], env: NodeJS.ProcessEnv, lang: Locale): Promise<{ text: string; about: string[] }> {
+  const [{ goesTo }, { recipientLines }] = await Promise.all([import("./oncall-gate.ts"), import("./who.ts")]), to = await goesTo(platform.id as Parameters<typeof goesTo>[0], run, kind, args);
+  return { text: to.text, about: recipientLines(env, platform, to, me, lang) };
+}
 
 /** How `shikigami open` gets to the session of a covered chat by the chat's name (src/cli.ts). */
 export const openChat = async (...a: Parameters<typeof import("./oncall-open.ts").openChat>) => (await import("./oncall-open.ts")).openChat(...a);

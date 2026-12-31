@@ -110,6 +110,12 @@ export function turnOver(owner: string, id: string, env: NodeJS.ProcessEnv = pro
   return false;
 }
 
+/** The end of the record of an address's Claude session. */
+export function claudeRecord(owner: string, env: NodeJS.ProcessEnv = process.env, home: string = homedir()): string[] {
+  const path = transcript(owner.replace(/^claude-/, ""), env, home);
+  return path === null ? [] : readRecordTail(path);
+}
+
 function transcript(shortId: string, env: NodeJS.ProcessEnv, home: string): string | null {
   if (!/^[0-9a-f]{8}$/.test(shortId)) return null;
   const override = env[CLAUDE_PROJECTS_DIR_ENV];
