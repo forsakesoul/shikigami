@@ -1,12 +1,13 @@
 package view
 
 import (
+	"slices"
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/icons"
 )
 
@@ -91,25 +92,44 @@ func (m *Model) panelBody(open func()) {
 			b.Style(s.Width(s.Fill), s.Height(34)).Disabled(m.locked)
 		})
 	})
-	ui.Show(func() bool { return len(due(m.snap.Get().Asks)) > 0 }, func() {
+	ui.Show(func() bool { return m.waiting() > 0 }, func() {
 		line()
 		ui.Column().Style(s.Padding(10, 8), s.Gap(2)).Children(func() {
 			ui.Box().Style(s.Padding(0, 8, 4, 8)).Children(func() { caption(t.ForYou) })
-			ui.For(func() []desk.Ask { a := due(m.snap.Get().Asks); return a[:min(3, len(a))] }, func(a desk.Ask) string { return a.ID }, func(a desk.Ask) {
-				first, _, _ := strings.Cut(a.Text, "\n")
-				ui.ButtonBase().Label(a.From+" "+first).Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10), s.Padding(8), s.Radius(8),
+			ui.For(m.firstWaiting, func(w waitLine) string { return w.key + w.text }, func(w waitLine) {
+				ui.ButtonBase().Label(w.from+" "+w.text).Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10), s.Padding(8), s.Radius(8),
 					s.Hover(s.Background(quiet)), s.FocusVisible(s.Background(quiet))).
 					OnClick(func() { m.Go(pageHome); open() }).Children(func() {
 					ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 						ui.Row().Style(s.Gap(6)).Children(func() {
-							ui.Text(a.From).Style(strong, oneLine)
-							ui.Text(m.ago(a.At)).Style(small, s.NoWrap(true))
+							ui.Text(w.from).Style(strong, oneLine)
+							ui.Text(m.ago(w.at)).Style(small, s.NoWrap(true))
 						})
-						ui.Text(first).Style(small, oneLine)
+						ui.Text(w.text).Style(small, oneLine)
 					})
 					ui.Icon(icons.ChevronRight).Style(s.Width(15), s.Height(15), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
 				})
 			})
 		})
 	})
+}
+
+// waitLine is a line of what waits for the user.
+type waitLine struct {
+	key, from, text string
+	at              time.Time
+}
+
+// firstWaiting is the first three of what m.waiting counts, in the order of the
+// Overview.
+func (m *Model) firstWaiting() (out []waitLine) {
+	x := m.snap.Get()
+	first := func(text string) string { l, _, _ := strings.Cut(text, "\n"); return l }
+	for _, b := range slices.Concat(x.Blocked, x.Awaits) {
+		out = append(out, waitLine{b.ID, b.Name, first(b.Text), b.At})
+	}
+	for _, a := range due(x.Asks) {
+		out = append(out, waitLine{a.ID, a.From, first(a.Text), a.At})
+	}
+	return out[:min(3, len(out))]
 }

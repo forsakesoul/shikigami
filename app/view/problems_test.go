@@ -46,7 +46,7 @@ func noted() desk.Problems {
 
 func reportsOn(t *testing.T, page string, x desk.Problems) (*bench, *fakeReports) {
 	b, f := open(t, demo.Normal, page), &fakeReports{now: x}
-	b.tt = ui.NewTester(b.m.Main, 1080, 3200) // the settings are long
+	b.tt = ui.NewTester(b.m.Main, 1080, 3600) // the settings are long
 	b.m.Reporter = f.say
 	b.m.ReadProblems()
 	b.settle()

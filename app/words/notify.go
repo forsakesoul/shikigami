@@ -15,6 +15,8 @@ type Notify struct {
 	Away                  func(app string) string
 	AwaySub               string
 	Stay, StaySub, OpenIt string
+	// Steady: the island is there also while nothing waits.
+	Steady, SteadySub string
 	// Yes and No are the buttons on a notification.
 	Yes, No string
 }
@@ -30,8 +32,9 @@ var notifyZh = Notify{
 	Try: "试一下", TrySub: "看看通知能不能弹出来", TryIt: "发一条试试", Tried: "发出去了，看屏幕顶上",
 	Denied: "macOS 没让式神弹通知", DeniedSub: "要你定的事只能发到飞书。去系统设置里允许，马上就好", DeniedIsland: "要你定的事先显示在屏幕顶上的岛上。去系统设置里允许，就能弹出来",
 	Away: func(app string) string { return "人不在时发到我的" + app }, AwaySub: "离开 Mac，或者 5 分钟没理，要你定的和出事的发到你和自己的聊天，Slack 在那里回就算数。微信（文件传输助手）、钉钉和 Telegram（收藏夹）的提醒发到那里，去 App 里答。微信的那条手机不一定会响，微信掉线时也发不出去。撤不回的事只能在 App 里点",
-	Allow: "去允许",
-	Stay:  "一直留在屏幕上", StaySub: "macOS 默认几秒后把通知收进通知中心。把提醒样式改成「持续」，就会留到你处理", OpenIt: "打开系统设置",
+	Allow:  "去允许",
+	Steady: "平时也显示", SteadySub: "没有事等你时，屏幕顶上也留一个小标。鼠标移上去看今天回了多少、谁在等你",
+	Stay: "一直留在屏幕上", StaySub: "macOS 默认几秒后把通知收进通知中心。把提醒样式改成「持续」，就会留到你处理", OpenIt: "打开系统设置",
 	Yes: "同意", No: "不同意",
 }
 
@@ -46,8 +49,9 @@ var notifyEn = Notify{
 	Try: "Try it", TrySub: "See whether notifications come up", TryIt: "Send one", Tried: "Sent. Look at the top of the screen",
 	Denied: "macOS does not show Shikigami’s notifications", DeniedSub: "Decisions can only reach you in Lark. Allow notifications in System Settings", DeniedIsland: "Decisions come on the island at the top of the screen for now. Allow notifications in System Settings",
 	Away: func(app string) string { return "Use my " + app + " when I am away" }, AwaySub: "Decisions and faults go to your chat with yourself, when you left the Mac or did not react for 5 minutes. In Slack you can answer there. WeChat (File Transfer), DingTalk and Telegram (Saved Messages) only tell you: answer in the app. For WeChat your phone may not ring, and nothing goes out while it is signed out. What cannot be undone is only decided in the app",
-	Allow: "Allow…",
-	Stay:  "Keep them on the screen", StaySub: "macOS moves them to Notification Center after a few seconds. With the alert style Persistent they stay until you act", OpenIt: "Open System Settings",
+	Allow:  "Allow…",
+	Steady: "Always show the island", SteadySub: "A small mark stays at the top of the screen while nothing waits. Point at it to see what was sent today and who waits for you",
+	Stay: "Keep them on the screen", StaySub: "macOS moves them to Notification Center after a few seconds. With the alert style Persistent they stay until you act", OpenIt: "Open System Settings",
 	Yes: "Agree", No: "Refuse",
 }
 
@@ -62,8 +66,9 @@ var notifyJa = Notify{
 	Try: "試す", TrySub: "通知が表示されるか確かめます", TryIt: "1 件送る", Tried: "送りました。画面の上を見てください",
 	Denied: "macOS が式神の通知を許可していません", DeniedSub: "判断してほしいことは Lark にしか届きません。システム設定で許可してください", DeniedIsland: "判断してほしいことは、今は画面上部の島に表示します。システム設定で許可してください",
 	Away: func(app string) string { return "離席中は自分の" + app + "に送る" }, AwaySub: "Mac を離れているとき、または 5 分反応がないとき、判断と問題を自分とのチャットに送ります。Slack ではそこで答えられます。WeChat（ファイル転送）、DingTalk、Telegram（保存したメッセージ）は知らせるだけなので、アプリで答えてください。WeChat ではスマホが鳴らないことがあり、ログアウト中は送れません。取り消せないことはアプリでだけ決められます",
-	Allow: "許可する…",
-	Stay:  "画面に残す", StaySub: "macOS は数秒後に通知を通知センターへ移します。通知スタイルを「持続的」にすると、対応するまで残ります", OpenIt: "システム設定を開く",
+	Allow:  "許可する…",
+	Steady: "いつも表示する", SteadySub: "待っている用件がないときも、画面上部に小さな印を残します。ポインタを合わせると、今日の返信数と返信待ちが見えます",
+	Stay: "画面に残す", StaySub: "macOS は数秒後に通知を通知センターへ移します。通知スタイルを「持続的」にすると、対応するまで残ります", OpenIt: "システム設定を開く",
 	Yes: "承認", No: "却下",
 }
 
@@ -78,7 +83,8 @@ var notifyEs = Notify{
 	Try: "Probar", TrySub: "Comprueba si aparecen las notificaciones", TryIt: "Enviar una", Tried: "Enviada. Mira arriba en la pantalla",
 	Denied: "macOS no muestra las notificaciones de Shikigami", DeniedSub: "Las decisiones solo te llegan por Lark. Permítelas en Ajustes del Sistema", DeniedIsland: "Por ahora las decisiones salen en la isla, arriba en la pantalla. Permite las notificaciones en Ajustes del Sistema",
 	Away: func(app string) string { return "Usar mi " + app + " si no estoy" }, AwaySub: "Las decisiones y los fallos van a tu chat contigo mismo si dejaste el Mac o no reaccionas en 5 minutos. En Slack puedes contestar allí. WeChat (transferencia de archivos), DingTalk y Telegram (Mensajes guardados) solo avisan: contesta en la app. Con WeChat puede que el móvil no suene, y nada sale si está sin sesión. Lo que no se puede deshacer solo se decide en la app",
-	Allow: "Permitir…",
-	Stay:  "Dejarlas en pantalla", StaySub: "macOS las pasa al centro de notificaciones a los pocos segundos. Con el estilo Permanente se quedan hasta que actúes", OpenIt: "Abrir Ajustes",
+	Allow:  "Permitir…",
+	Steady: "Mostrar siempre la isla", SteadySub: "Una pequeña marca queda arriba aunque nada espere. Pasa el puntero para ver lo enviado hoy y quién te espera",
+	Stay: "Dejarlas en pantalla", StaySub: "macOS las pasa al centro de notificaciones a los pocos segundos. Con el estilo Permanente se quedan hasta que actúes", OpenIt: "Abrir Ajustes",
 	Yes: "Aceptar", No: "Rechazar",
 }
