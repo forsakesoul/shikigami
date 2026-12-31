@@ -12,6 +12,7 @@ import { progress } from "./lark/sweep.ts";
 import type { Paused } from "./lark/oncall-controls.ts";
 import type { Standing } from "./oncall-apps.ts";
 import { connectHelp } from "./oncall-any.ts";
+import { rexServer, type RexServer } from "./rex-server.ts";
 
 /** How each chat app is signed in to again. For WeChat there is no command. */
 const SIGN_IN: Record<Exclude<ChatApp, "wechat">, string> = { lark: "lark-cli auth login", dingtalk: "shikigami dingtalk connect", slack: "shikigami slack connect", telegram: "shikigami telegram connect", whatsapp: "shikigami whatsapp connect" };
@@ -24,27 +25,32 @@ const words: Record<Locale, {
   run: string; ago: (s: number) => string; never: string; up: (when: string) => string; down: string; still: (when: string) => string; itself: string; starting: string; learning: (apps: string) => string;
   ready: string; signin: string; wechat: string; unclear: string; later: string; approval: string; unused: string; paused: string; nobody: string; trial: string;
   ai: (name: string) => string; noAi: string; getAi: string; gone: string; aiSignin: string; key: string; asleep: string; last: (why: string) => string; fine: string;
+  rex: (version: string, since: string) => string; rexOwn: string; rexOther: (name: string) => string; rexSilent: string;
 }> = {
   en: { run: "Run: ", ago: (s) => (s < 120 ? s + " s ago" : s < 7200 ? Math.round(s / 60) + " min ago" : Math.round(s / 3600) + " h ago"), never: "never",
     up: (w) => "On-call is running, last look for messages " + w, down: "On-call is not running, so nobody is answered", still: (w) => "On-call is running but gets nowhere, last look for messages " + w, itself: "It starts itself again after ten minutes without progress", starting: "On-call has just started and is looking for messages for the first time", learning: (a) => "Reading chats to know people is paused as well: " + a,
     ready: "signed in", signin: "not signed in, or not any more", wechat: "Open the WeChat that on-call works with and sign in", unclear: "gives no answer just now", later: "Try again in a few minutes", approval: "waits for an admin to approve it", unused: "signed in, on-call does not use it", paused: "paused", nobody: "covers no chat", trial: "drafts only, nothing is sent",
-    ai: (n) => "AI: " + n, noAi: "No AI that can write replies", getAi: "Install Claude Code or Codex and sign in to it", gone: "not found on this computer", aiSignin: "not signed in", key: "has no key: the variable that its settings name is not set", asleep: "is not running, or has no model", last: (w) => "The latest reply: " + w, fine: "Nothing found that keeps on-call from answering." },
+    ai: (n) => "AI: " + n, noAi: "No AI that can write replies", getAi: "Install Claude Code or Codex and sign in to it", gone: "not found on this computer", aiSignin: "not signed in", key: "has no key: the variable that its settings name is not set", asleep: "is not running, or has no model", last: (w) => "The latest reply: " + w, fine: "Nothing found that keeps on-call from answering.",
+    rex: (v, s) => "Rex: server " + v + ", running since " + s, rexOwn: "macOS counts it as its own program", rexOther: (n) => "macOS counts it and what runs in it as part of " + n, rexSilent: "Rex: the server does not answer" },
   zh: { run: "运行：", ago: (s) => (s < 120 ? s + " 秒前" : s < 7200 ? Math.round(s / 60) + " 分钟前" : Math.round(s / 3600) + " 小时前"), never: "从来没有",
     up: (w) => "值班在运行，上次查消息：" + w, down: "值班没有在运行，现在不会替你回", still: (w) => "值班开着，但读消息卡住了，上次查消息：" + w, itself: "十分钟没有进展，它会自己重启", starting: "值班刚启动，正在第一次查消息", learning: (a) => "梳理也跟着暂停了：" + a,
     ready: "已登录", signin: "没有登录，或者登录过期了", wechat: "打开值班用的那个微信并登录", unclear: "现在问不到状态", later: "过几分钟再试", approval: "在等管理员批准", unused: "已登录，值班没有用它", paused: "已暂停", nobody: "没有接管任何聊天", trial: "只试写，不发出去",
-    ai: (n) => "AI：" + n, noAi: "没有能写回复的 AI", getAi: "装好 Claude Code 或 Codex 并登录", gone: "这台电脑上没找到", aiSignin: "没有登录", key: "缺 key，它的设置里写的那个变量没有值", asleep: "没有在运行，或者没有模型", last: (w) => "最近一次写回复：" + w, fine: "没有发现会让值班不回的问题。" },
+    ai: (n) => "AI：" + n, noAi: "没有能写回复的 AI", getAi: "装好 Claude Code 或 Codex 并登录", gone: "这台电脑上没找到", aiSignin: "没有登录", key: "缺 key，它的设置里写的那个变量没有值", asleep: "没有在运行，或者没有模型", last: (w) => "最近一次写回复：" + w, fine: "没有发现会让值班不回的问题。",
+    rex: (v, s) => "Rex：server " + v + "，从 " + s + " 开始运行", rexOwn: "macOS 把它算在自己名下", rexOther: (n) => "macOS 把它和里面的程序算在 " + n + " 名下", rexSilent: "Rex：server 没有响应" },
   ja: { run: "実行: ", ago: (s) => (s < 120 ? s + " 秒前" : s < 7200 ? Math.round(s / 60) + " 分前" : Math.round(s / 3600) + " 時間前"), never: "なし",
     up: (w) => "当番は動いています。最後の確認: " + w, down: "当番が動いていないため、返信は行われません", still: (w) => "当番は動いていますが、読み取りが止まっています。最後の確認: " + w, itself: "10 分間進まなければ自動で再起動します", starting: "当番は起動したばかりで、最初の確認をしています", learning: (a) => "読み取りも一時停止中です: " + a,
     ready: "ログイン済み", signin: "ログインしていないか、期限が切れています", wechat: "当番が使う WeChat を開いてログインしてください", unclear: "今は状態を確認できません", later: "数分後にもう一度試してください", approval: "管理者の承認待ちです", unused: "ログイン済みですが、当番では使っていません", paused: "一時停止中", nobody: "担当しているチャットがありません", trial: "下書きだけで、送信しません",
-    ai: (n) => "AI: " + n, noAi: "返信を書ける AI がありません", getAi: "Claude Code か Codex を入れてログインしてください", gone: "このパソコンに見つかりません", aiSignin: "ログインしていません", key: "キーがありません。設定で指定された変数が空です", asleep: "動いていないか、モデルがありません", last: (w) => "最近の返信: " + w, fine: "当番の返信を妨げる問題は見つかりませんでした。" },
+    ai: (n) => "AI: " + n, noAi: "返信を書ける AI がありません", getAi: "Claude Code か Codex を入れてログインしてください", gone: "このパソコンに見つかりません", aiSignin: "ログインしていません", key: "キーがありません。設定で指定された変数が空です", asleep: "動いていないか、モデルがありません", last: (w) => "最近の返信: " + w, fine: "当番の返信を妨げる問題は見つかりませんでした。",
+    rex: (v, s) => "Rex: サーバー " + v + "、起動 " + s, rexOwn: "macOS では独立したプログラムとして扱われています", rexOther: (n) => "macOS では中のプログラムも含めて " + n + " の一部として扱われています", rexSilent: "Rex: サーバーが応答しません" },
   es: { run: "Ejecuta: ", ago: (s) => "hace " + (s < 120 ? s + " s" : s < 7200 ? Math.round(s / 60) + " min" : Math.round(s / 3600) + " h"), never: "nunca",
     up: (w) => "La guardia está en marcha, última consulta de mensajes: " + w, down: "La guardia no está en marcha, así que no se responde a nadie", still: (w) => "La guardia está en marcha pero no avanza, última consulta de mensajes: " + w, itself: "Se reinicia sola tras diez minutos sin avanzar", starting: "La guardia acaba de arrancar y hace su primera consulta", learning: (a) => "La lectura también está en pausa: " + a,
     ready: "sesión iniciada", signin: "sin sesión, o ya caducó", wechat: "Abre el WeChat que usa la guardia e inicia sesión", unclear: "no responde ahora mismo", later: "Prueba otra vez en unos minutos", approval: "espera la aprobación de un administrador", unused: "sesión iniciada, la guardia no la usa", paused: "en pausa", nobody: "no cubre ningún chat", trial: "solo borradores, no se envía nada",
-    ai: (n) => "IA: " + n, noAi: "No hay ninguna IA que pueda escribir respuestas", getAi: "Instala Claude Code o Codex e inicia sesión", gone: "no está en este ordenador", aiSignin: "sin sesión iniciada", key: "no tiene clave: la variable que indican sus ajustes está vacía", asleep: "no está en marcha o no tiene modelo", last: (w) => "La última respuesta: " + w, fine: "No se ha encontrado nada que impida responder a la guardia." },
+    ai: (n) => "IA: " + n, noAi: "No hay ninguna IA que pueda escribir respuestas", getAi: "Instala Claude Code o Codex e inicia sesión", gone: "no está en este ordenador", aiSignin: "sin sesión iniciada", key: "no tiene clave: la variable que indican sus ajustes está vacía", asleep: "no está en marcha o no tiene modelo", last: (w) => "La última respuesta: " + w, fine: "No se ha encontrado nada que impida responder a la guardia.",
+    rex: (v, s) => "Rex: servidor " + v + ", en marcha desde " + s, rexOwn: "macOS lo trata como un programa propio", rexOther: (n) => "macOS lo trata, con lo que corre en él, como parte de " + n, rexSilent: "Rex: el servidor no responde" },
 };
 
 type Line = { mark: "✓" | "✗" | "·"; text: string; /** A command. */ run?: string; /** What to do where there is none. */ how?: string };
-export interface Seen { running: boolean; apps: readonly ({ app: string; connected: boolean; unclear?: boolean } & Standing)[]; ais: readonly FoundAi[]; now?: number; os?: string }
+export interface Seen { running: boolean; apps: readonly ({ app: string; connected: boolean; unclear?: boolean } & Standing)[]; ais: readonly FoundAi[]; rex?: RexServer | "silent"; now?: number; os?: string }
 
 function aiLine(ais: readonly FoundAi[], l: Locale, env: NodeJS.ProcessEnv, windows: boolean): Line {
   const w = words[l], id = choiceOf(env)?.id ?? firstOf(ais)?.id ?? ais[0]?.id, ai = ais.find((x) => x.id === id);
@@ -85,6 +91,9 @@ export function checkup(main: Desk, seen: Seen, l: Locale, env: NodeJS.ProcessEn
   const stuck = [main, ...main.others].flatMap((d) => d.rooms()).filter((r) => r.status === "review" && now - r.at < DAY).sort((a, b) => b.at - a.at)[0];
   const why = troubleIn({ trouble: stuck?.why });
   if (why && why !== "failed") out.push({ mark: "✗", text: w.last(troubleText[l][why]) });
+  // Says nothing about on-call itself: for reports of a slow or stuck Mac (#643).
+  if (seen.rex === "silent") out.push({ mark: "·", text: w.rexSilent });
+  else if (seen.rex) out.push({ mark: seen.rex.owner === null ? "✓" : "·", text: w.rex(seen.rex.version, new Date(seen.rex.since).toLocaleString("sv-SE").slice(0, 16)) + sep + (seen.rex.owner === null ? w.rexOwn : w.rexOther(seen.rex.owner)) });
   const ok = !none && out.every((x) => x.mark !== "✗");
   return { ok, text: ["shikigami " + version + " · " + (seen.os ?? process.platform + " " + process.arch),
     ...out.flatMap((x) => [x.mark + " " + x.text, ...(x.run ? ["  " + w.run + x.run] : x.how ? ["  " + x.how] : [])]),
@@ -101,7 +110,7 @@ export async function runs(main: Desk, running: () => boolean, sleep: (ms: numbe
 }
 export async function doctor(l: Locale): Promise<boolean> {
   const [{ Desk, receiverRunning }, { standings, withApps }] = await Promise.all([import("./lark/oncall.ts"), import("./oncall-apps.ts")]);
-  const main = withApps(new Desk()), { text, ok } = checkup(main, { running: await runs(main, receiverRunning), apps: await standings(main), ais: findAis(process.env) }, l);
+  const main = withApps(new Desk()), { text, ok } = checkup(main, { running: await runs(main, receiverRunning), apps: await standings(main), ais: findAis(process.env), rex: await rexServer() }, l);
   console.log(text);
   return ok;
 }
