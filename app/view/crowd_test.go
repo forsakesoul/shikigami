@@ -3,6 +3,7 @@ package view
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -205,4 +206,43 @@ func TestAfter(t *testing.T) {
 			t.Errorf("%q: placed anew all but %d times", circle, kept)
 		}
 	}
+}
+
+// SHOTS=dir draws it, to look at: opened, after one more was counted, with
+// somebody chosen, and an empty private life.
+func TestCrowdShots(t *testing.T) {
+	dir := os.Getenv("SHOTS")
+	if dir == "" {
+		t.Skip("SHOTS is not set")
+	}
+	b := open(t, demo.Normal, pageHome)
+	b.tt = ui.NewTester(b.m.Main, 1320, 860)
+	b.crowd(180, 40)
+	b.m.Go(pagePeople)
+	b.settle()
+	draw := func(name string) {
+		b.settle()
+		b.tt.Advance(time.Second)
+		shoot(t, filepath.Join(dir, "crowd-"+name+".png"), b.tt.Image())
+	}
+	draw("open")
+	b.again(func(l []desk.Known) []desk.Known {
+		k := l[45]
+		k.ID, k.Name, k.Accounts = "wechat:new", "新来的", nil
+		k.Sides = []desk.Side{{Circle: desk.Unsorted, App: "wechat", Key: k.ID}}
+		return append(l, k)
+	})
+	draw("one-more")
+	b.click("编造2")
+	draw("chosen")
+	b.alter(func(s *desk.Snapshot) { s.Net = &desk.Net{Readings: s.Net.Readings, Counted: s.Net.Counted} })
+	b.newcomers(5)
+	b.again(func(l []desk.Known) []desk.Known {
+		for i := range 3 {
+			l[i].Could = true
+		}
+		return l
+	})
+	b.click(b.m.T.Net.Life)
+	draw("empty")
 }

@@ -2,6 +2,7 @@ package view
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -128,27 +129,40 @@ func TestNobodyInPrivateLife(t *testing.T) {
 func TestPutIn(t *testing.T) {
 	b := tall(t)
 	w := b.m.T
-	b.alter(func(s *desk.Snapshot) { s.Net = &desk.Net{Readings: s.Net.Readings, Counted: s.Net.Counted} })
-	b.newcomers(5)
+	var keys []string
+	for _, k := range b.m.web().People {
+		for _, x := range k.Sides {
+			if x.Circle == desk.Life && x.App != "lark" {
+				keys = append(keys, x.Key)
+			}
+		}
+	}
+	b.m.note(desk.Action{Do: desk.NoteMove, ID: strings.Join(keys, ","), Tag: string(desk.Unsorted)})
+	b.settle()
+	b.click(w.Net.Life)
+	b.has(w.Hide.NoLife)
+	if b.tt.HasExactText(w.Hide.PutIn(0)) {
+		t.Error("a step for nobody")
+	}
+	could := map[string]bool{}
 	b.alter(func(s *desk.Snapshot) {
 		n := *s.Net
 		n.People = slices.Clone(n.People)
-		for i := range 3 {
-			n.People[i].Could = true
+		for i, k := range n.People {
+			if len(could) < 2 && slices.ContainsFunc(k.Sides, func(x desk.Side) bool { return slices.Contains(keys, x.Key) }) {
+				n.People[i].Could, could[k.ID] = true, true
+			}
 		}
 		s.Net = &n
 	})
-	b.click(w.Net.Life)
-	b.click(w.Hide.PutIn(3))
-	in := 0
+	b.click(w.Hide.PutIn(2))
 	for _, k := range b.m.web().People {
-		if k.In(desk.Life) {
-			in++
+		if k.In(desk.Life) != could[k.ID] {
+			t.Error(k.ID, k.In(desk.Life))
 		}
 	}
-	if in != 3 || b.tt.HasExactText(w.Hide.NoLife) {
-		t.Error(in, b.tt.Texts())
-	}
+	b.click(w.Undo)
+	b.has(w.Hide.NoLife)
 }
 
 // What is not known of somebody is one line, until it is opened.
