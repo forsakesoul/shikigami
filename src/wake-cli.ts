@@ -5,6 +5,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { openSync, readFileSync, statSync, writeFileSync, unlinkSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
+import { begin, dmCommand, end, type Carried } from "./deliver.ts";
 import { spawnDetached } from "./detach.ts";
 import { selfCommand } from "./idle.ts";
 import { program } from "./brew.ts";
@@ -331,10 +332,10 @@ export function knownIds(known: Ids, told: Ids): { ids: Ids; again: number } {
 }
 
 /** One delivery at a time per receiver, so its messages keep their order; receivers do not wait for each other. */
-export function inOrder<T, L = never>(deliver: (owner: string, text: string, later?: boolean, late?: L) => Promise<T>): (owner: string, text: string, later?: boolean, late?: L) => Promise<T> {
+export function inOrder<T, L = never>(deliver: (owner: string, text: string, later?: boolean, late?: L, about?: Carried) => Promise<T>): (owner: string, text: string, later?: boolean, late?: L, about?: Carried) => Promise<T> {
   const last = new Map<string, Promise<unknown>>();
-  return (owner, text, later, late) => {
-    const next = (last.get(owner) ?? Promise.resolve()).then(() => deliver(owner, text, later, late));
+  return (owner, text, later, late, about) => {
+    const next = (last.get(owner) ?? Promise.resolve()).then(() => deliver(owner, text, later, late, about));
     const settled = next.catch(() => {});
     last.set(owner, settled);
     void settled.then(() => { if (last.get(owner) === settled) last.delete(owner); });
@@ -670,20 +671,21 @@ async function ensurePollerLocked(interval: number, env: NodeJS.ProcessEnv, serv
 /** `later`: not urgent, so a session at work gets it when its turn ends (ocs waits two minutes at most and joins what waits).
  * `own`: it comes from the session that runs this, with its own environment, and a reply reaches that one. Without it nobody reads replies.
  * `ocs dm --json`; a wake parked for lack of a live session is recorded for `shikigami lark status` (exit 0 alone does not say it). */
-function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = false, late?: (code: number | null) => void, own = false): Promise<Delivered> {
-  const command = "ocs", args: string[] = [], level = later && canHoldBack(env) ? ["--as-result"] : [];
+function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = false, late?: (code: number | null) => void, own = false, about?: Carried): Promise<Delivered> {
+  const level = later && canHoldBack(env) ? ["--as-result"] : [];
   thaw(owner, env);
+  const ticket = begin(env, P.id, owner, about);
   return new Promise((resolve) => {
     let done = false;
-    const child = spawn(command!, [...args, "dm", "--json", ...(own ? [] : ["--as", P.id]), ...level, "--", owner, text], { env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    const child = spawn("ocs", dmCommand(owner, text, own ? undefined : P.id, level), { env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
     let out = "";
     child.stdout.on("data", (c: Buffer) => { out += c.toString("utf8"); });
     child.stderr.on("data", (c: Buffer) => { out += c.toString("utf8"); });
-    const timer = setTimeout(() => { if (!done) { done = true; resolve("timeout"); } }, 90_000);
-    child.on("error", () => { if (!done) { done = true; clearTimeout(timer); resolve(null); } });
+    const timer = setTimeout(() => { if (!done) { done = true; end(env, ticket, owner, out, "timeout"); resolve("timeout"); } }, 90_000);
+    child.on("error", () => { if (!done) { done = true; clearTimeout(timer); end(env, ticket, owner, null, null); resolve(null); } });
     child.on("close", async (code) => {
       // Killed from outside it says nothing, and then nobody knows.
-      if (done) { if (code !== null) try { late?.(code); } catch (error) { stamp("late answer of ocs: " + String(error)); } return; }
+      if (done) { if (code !== null) try { end(env, ticket, owner, out, code); late?.(code); } catch (error) { stamp("late answer of ocs: " + String(error)); } return; }
       done = true;
       clearTimeout(timer);
       if (!cli.privateReceipts && out.trim() !== "") stamp("dm " + owner + ": " + out.trim().split("\n").join(" | ").slice(0, 400));
@@ -696,7 +698,9 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
       try { noteWake(env, owner, wake === "parked" && willHear(env, owner) ? "accepted" : wake, Date.now(), P); } catch { /* status only */ }
       if (wake === "parked" && !willHear(env, owner)) stamp("dm " + owner + ": no live session; the message is parked, not seen (shikigami " + P.id + " status)");
       if (kept === "held") stamp("dm " + owner + ": held, it waits for the user to approve it in that session (shikigami " + P.id + " status)");
-      resolve(kept ?? (code === 0 && wake === "deferred" ? "deferred" : code));
+      const went = kept ?? (code === 0 && wake === "deferred" ? "deferred" : code);
+      end(env, ticket, owner, out, went);
+      resolve(went);
     });
   });
 }
@@ -760,7 +764,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
     });
     let open = settleInflight(env, stamp, P);
     let own = knownIds({}, await cli.selfIds(run));
-    const deliver = inOrder((owner, text, later, answer?: (code: number | null) => void) => progress.during("handing a message to ocs", DELIVER_MS, () => runDm(owner, late.add(owner, text), clean, later, answer)));
+    const deliver = inOrder((owner, text, later, answer?: (code: number | null) => void, about?: Carried) => progress.during("handing a message to ocs", DELIVER_MS, () => runDm(owner, late.add(owner, text), clean, later, answer, false, about)));
     const authFailed = async (owners: Iterable<string>, error: ChatError) => {
       const notify = updateState(env, P, (state) => {
         if (state.authNotified !== 0 && Date.now() - state.authNotified < 3_600_000) return false;

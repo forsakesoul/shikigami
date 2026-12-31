@@ -1,3 +1,4 @@
+import type { Carried } from "../../../deliver.ts";
 import { conversationBrief } from "../../../conversation-brief.ts";
 import { investigationHint } from "../investigation.ts";
 import { isAck } from "../../acks.ts";
@@ -473,7 +474,7 @@ export interface PartyPollDeps {
   activity?: Activity;
   env: NodeJS.ProcessEnv;
   run: LarkRun;
-  deliver: (owner: string, text: string, later?: boolean) => Promise<Delivered>;
+  deliver: (owner: string, text: string, later?: boolean, late?: (code: number | null) => void, about?: Carried) => Promise<Delivered>;
   /** Wakes the session that sent the quoted message, when it is not the one that follows the group. */
   toSender?: (message: LarkMessage, claim: Claim, inThread: boolean, report: PartyReport, history: readonly LarkMessage[]) => Promise<"done" | "retry">;
   roster?: PollDeps["roster"];
@@ -885,7 +886,7 @@ async function pollAsks(deps: PartyPollDeps, self: string, report: PartyReport):
     });
     if (!go) return;
     markOut(env, LARK_CHAT, [key], ask.owner, note, ask.id, now());
-    const code = await deps.deliver(ask.owner, note);
+    const code = await deps.deliver(ask.owner, note, undefined, undefined, { chat: ask.chat, ids: [ask.id] });
     const retry = code === null || code === 1;
     const done = updateState(env, (state) => {
       if (code === "timeout") unclear(state, [key], ask.owner, now());
@@ -1014,7 +1015,7 @@ export async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], membe
   const note = withHabits(own, (habits) => partyBatchNote(items, { ...member, label }, { ...text, habits }, brief, people, kept && items.every((x) => x.kind === "message")));
   // A long batch leaves older messages out of the note, never the last.
   markOut(deps.env, LARK_CHAT, keys, member.owner, note, String(items.at(-1)!.message.message_id), deps.now());
-  const code = await deps.deliver(member.owner, note, kept);
+  const code = await deps.deliver(member.owner, note, kept, undefined, { chat: member.chat, ids: items.map((x) => String(x.message.message_id)), sent: Math.min(...items.map((x) => larkTime(x.message.create_time) ?? deps.now())) });
   const retry = code === null || code === 1;
   const gaveUp = updateState(deps.env, (state) => {
     if (code === "timeout") unclear(state, keys, member.owner, deps.now());

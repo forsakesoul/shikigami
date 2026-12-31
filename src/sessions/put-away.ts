@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { dm } from "../deliver.ts";
 import { spawnDetached } from "../detach.ts";
 import { CHAT_APPS, detectLang, promptLocale, type Locale } from "../i18n.ts";
 import { selfCommand } from "../idle.ts";
@@ -444,8 +445,8 @@ export function keepDeps(env: NodeJS.ProcessEnv): KeepDeps {
     // 1 is normal, 2 a warning, 4 critical. What cannot be read counts as normal.
     tight: () => { try { return Number(Bun.spawnSync(["/usr/sbin/sysctl", "-n", "kern.memorystatus_vm_pressure_level"], { stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 2_000 }).stdout.toString()) > 1; } catch { return false; } },
     dm: async (owner, text) => {
-      const p = Bun.spawn(["ocs", "dm", "--json", "--as", "shikigami", "--", owner, text], { env: clean, stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 60_000 });
-      const wake = dmWake(await new Response(p.stdout).text());
+      const run = (...command: string[]) => new Response(Bun.spawn(command, { env: clean, stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 60_000 }).stdout).text();
+      const wake = dmWake(await dm(run, owner, text, { env: clean }) ?? "");
       return wake === "accepted" || wake === "deferred";
     },
     tell: async (put, title, text) => {

@@ -21,7 +21,7 @@ export interface Kept { at: number; owner: string; chat: string; watch: string; 
 /** A session that holds what is sent to it. */
 export interface Holds { since: number; last: number; count: number }
 
-function lastReceipt(lines: readonly string[], seq: number): Fate | undefined {
+export function lastReceipt(lines: readonly string[], seq: number): Fate | undefined {
   for (const line of [...lines].reverse()) {
     if (!line.includes('"receipt"')) continue;
     try { const r = JSON.parse(line) as { type?: unknown; seq?: unknown; status?: unknown }; if (r.type === "receipt" && r.seq === seq) return FATE[String(r.status)]; } catch { /* cut */ }

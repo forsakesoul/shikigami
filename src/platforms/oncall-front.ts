@@ -1,5 +1,6 @@
 // The front desk beside on-call: the service listens for the bot and has drafts written, and the app shows them. Only the
 // user sends. Which chat app it is on is settled here and nowhere in front/.
+import { dm } from "../deliver.ts";
 import { asking, type Asker } from "../confined.ts";
 import type { Channel } from "../front/channel.ts";
 import { ChannelError } from "../front/channel.ts";
@@ -62,7 +63,7 @@ export function followFront(main: Desk, d = new FrontDesk(), ask: Asker = asking
   const ready = async (id: string) => { const c = channelOf(d.env, fetchImpl); if (c) await d.auto(c, id); };
   void (async () => {
     while (!main.stopping) {
-      try { if (readBot(d.env)) await caseRound(d, h, library, async (to, text) => (await main.exec("ocs", "dm", "--json", "--as", "shikigami", "--", to, text)) !== null, over.signal, ready); } catch { /* the next round */ }
+      try { if (readBot(d.env)) await caseRound(d, h, library, async (to, text) => (await dm(main.exec, to, text)) !== null, over.signal, ready); } catch { /* the next round */ }
       await Bun.sleep(CASES_MS);
     }
   })();

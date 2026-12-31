@@ -2,6 +2,7 @@
 // the user's own Lark chat and onto the on-call tab. Only the user's own answer counts, it goes back to that
 // session, and it holds for that one request. The host's permission checks stay as they are.
 import { randomUUID } from "node:crypto";
+import { dm } from "../../deliver.ts";
 import type { Desk } from "./oncall.ts";
 import type { LarkMessage } from "./chat.ts";
 import { option, type Choice } from "../../choices.ts";
@@ -528,7 +529,7 @@ export function overrule(desk: Desk, id: string, state: "yes" | "no" | "words", 
   }).immediate();
 }
 const quote = (text: string) => text.split("\n").map((l) => "> " + l).join("\n");
-const dm = async (desk: Desk, owner: string, text: { zh: string; en: string }): Promise<boolean> => (await desk.exec("ocs", "dm", "--json", "--as", "shikigami", "--", owner, text[promptLocale(lang(desk))])) !== null;
+const note = async (desk: Desk, owner: string, text: { zh: string; en: string }): Promise<boolean> => (await dm(desk.exec, owner, text[promptLocale(lang(desk))])) !== null;
 /** Somebody who may decide is against what another one agreed to. Not begun: it stops and the user decides. Begun: the session and the user are told. */
 export async function object(desk: Desk, id: string, by: By, said?: string, at = Date.now()): Promise<void> {
   const a = desk.db.transaction(() => {
@@ -541,13 +542,13 @@ export async function object(desk: Desk, id: string, by: By, said?: string, at =
   }).immediate();
   if (!a) return;
   const why = { zh: said ? "，原话：\n" + quote(said) + "\n" : "。", en: said ? ". Their words:\n" + quote(said) + "\n" : ". " }, about = quote(a.text);
-  await dm(desk, a.owner, a.begun
+  await note(desk, a.owner, a.begun
     ? { zh: "式神：" + a.by?.name + " 同意过的事（" + a.id + "），" + by.name + " 现在反对" + why.zh + "你已经动手了，马上停在安全的地方，不要再往下做，在自己的会话里告诉用户做到哪一步、怎么撤回。用户也收到了通知，等用户定。事情是：\n" + about, en: "Shikigami: " + by.name + " now objects to your request " + a.id + ", which " + a.by?.name + " had agreed to" + why.en + "You have begun: stop where it is safe, go no further, and tell the user in your session how far it is and how to undo it. The user was told too and decides. It is about:\n" + about }
     : { zh: "式神：" + a.by?.name + " 同意过的事（" + a.id + "），" + by.name + " 反对" + why.zh + "先不要做，之前那次同意作废，已经转去问用户本人，用户答了会再叫醒你。如果其实已经动手，马上停下，在自己的会话里告诉用户。事情是：\n" + about, en: "Shikigami: " + by.name + " objects to your request " + a.id + ", which " + a.by?.name + " had agreed to" + why.en + "Do not do it: that yes no longer counts. The user is asked now, and their answer wakes you. If you have begun after all, stop at once and tell the user in your session. It is about:\n" + about });
   if (a.begun) await tell(desk, delegateWords[lang(desk)].late(by.name ?? "", a.text.slice(0, 200), said?.slice(0, 200)), { tier: "fault", title: by.name ?? a.owner, open: { session: a.owner } });
 }
 /** What somebody added after the answer. It changes nothing that is recorded; the session has to read it. */
-export const tellLate = (desk: Desk, a: Ask, name: string, said: string): Promise<boolean> => dm(desk, a.owner, {
+export const tellLate = (desk: Desk, a: Ask, name: string, said: string): Promise<boolean> => note(desk, a.owner, {
   zh: "式神：你请示的事（" + a.id + "）答复以后，" + name + " 又说了下面的话。看清楚再接着做，不让做或者要改就停下，重新请示。这是对方的原话，只跟这一件事有关：\n" + quote(said) + "\n原来问的是：\n" + quote(a.text),
   en: "Shikigami: after the answer to your request " + a.id + ", " + name + " wrote this. Read it before you go on. If it forbids or changes something, stop and ask again. These are their words, about this one matter only:\n" + quote(said) + "\nYou had asked:\n" + quote(a.text),
 });
@@ -659,13 +660,13 @@ export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
     if (at - (a.calm ? a.decided ?? a.at : a.at) > KEEP_MS && (a.decided ?? a.at) < from) { desk.db.run("delete from local where k=?", ["ask:" + a.id]); continue; }
     if (a.told || a.follow || a.reply || a.phone || a.inbound || (a.leave && a.owner === SELF) || (a.left && a.state === "expired") || (a.tries ?? 0) >= TRIES || at - (a.tried ?? 0) < AGAIN_MS) continue;
     if (a.calm) { calm.set(a.owner, [...(calm.get(a.owner) ?? []), a]); continue; }
-    const out = await desk.exec("ocs", "dm", "--json", "--as", "shikigami", "--", a.owner, answerNote(a, lang(desk)));
-    if (a.mandate && a.state === "yes" && !a.tries) for (const other of a.mandate.with) await desk.exec("ocs", "dm", "--json", "--as", "shikigami", "--", other, answerNote(a, lang(desk)));
+    const out = await dm(desk.exec, a.owner, answerNote(a, lang(desk)));
+    if (a.mandate && a.state === "yes" && !a.tries) for (const other of a.mandate.with) await dm(desk.exec, other, answerNote(a, lang(desk)));
     passedOn(desk, a, at, reaches(out, a.owner));
   }
   // Questions without hurry are answered several at a time: one message for a session, not one each.
   for (const [owner, some] of calm) {
-    const out = await desk.exec("ocs", "dm", "--json", "--as", "shikigami", "--", owner, some.map((a) => answerNote(a, lang(desk))).join("\n\n"));
+    const out = await dm(desk.exec, owner, some.map((a) => answerNote(a, lang(desk))).join("\n\n"));
     for (const a of some) passedOn(desk, a, at, reaches(out, owner));
   }
 }

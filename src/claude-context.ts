@@ -69,7 +69,7 @@ export function claudeContextTokens(shortId: string, env: NodeJS.ProcessEnv = pr
 /** Now and at the session's first model call. A fresh session already starts large (instructions, skills, MCP
  * tools), so the growth since then, not the size, says whether a fresh one would be cheaper. */
 export function claudeContext(shortId: string, env: NodeJS.ProcessEnv = process.env, home: string = homedir()): { now: number; start: number | null } | null {
-  const path = transcript(shortId, env, home);
+  const path = claudeTranscript(shortId, env, home);
   if (path === null) return null;
   const now = lastContextTokens(readRecordTail(path, TAIL_BYTES));
   return now === null ? null : { now, start: firstContextTokens(readRecordHead(path)) };
@@ -78,7 +78,7 @@ export function claudeContext(shortId: string, env: NodeJS.ProcessEnv = process.
 /** Whether an address's Claude session still has what it was told: its context's size and when it was last compacted.
  * The size alone does not say: right after a compaction the last model call is still the one before it. */
 export function claudeMemory(owner: string, env: NodeJS.ProcessEnv = process.env, home: string = homedir()): Context | null {
-  const path = transcript(owner.replace(/^claude-/, ""), env, home);
+  const path = claudeTranscript(owner.replace(/^claude-/, ""), env, home);
   if (path === null) return null;
   const lines = readRecordTail(path);
   const timeOf = (line: string): number => { try { return Date.parse(String((JSON.parse(line) as { timestamp?: unknown }).timestamp)); } catch { return NaN; } };
@@ -94,7 +94,7 @@ export function claudeMemory(owner: string, env: NodeJS.ProcessEnv = process.env
 /** Whether the turn in which an address's Claude session read the message with this id is over, whatever it does since.
  * False also when that cannot be told. */
 export function turnOver(owner: string, id: string, env: NodeJS.ProcessEnv = process.env, home: string = homedir()): boolean {
-  const path = transcript(owner.replace(/^claude-/, ""), env, home);
+  const path = claudeTranscript(owner.replace(/^claude-/, ""), env, home);
   if (path === null) return false;
   let read = false;
   for (const line of readRecordTail(path)) {
@@ -112,11 +112,11 @@ export function turnOver(owner: string, id: string, env: NodeJS.ProcessEnv = pro
 
 /** The end of the record of an address's Claude session. */
 export function claudeRecord(owner: string, env: NodeJS.ProcessEnv = process.env, home: string = homedir()): string[] {
-  const path = transcript(owner.replace(/^claude-/, ""), env, home);
+  const path = claudeTranscript(owner.replace(/^claude-/, ""), env, home);
   return path === null ? [] : readRecordTail(path);
 }
 
-function transcript(shortId: string, env: NodeJS.ProcessEnv, home: string): string | null {
+export function claudeTranscript(shortId: string, env: NodeJS.ProcessEnv, home: string = homedir()): string | null {
   if (!/^[0-9a-f]{8}$/.test(shortId)) return null;
   const override = env[CLAUDE_PROJECTS_DIR_ENV];
   const config = env.CLAUDE_CONFIG_DIR;
