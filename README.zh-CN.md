@@ -96,7 +96,7 @@ curl -fsSL https://shikigami.leeguoo.com/install.sh | sh
   </tr>
   <tr>
     <td width="50%" valign="top"><strong>待办和进度</strong><br>等你定的、在办的、别人回了的，都在一处<br><br><img src="site/assets/board.zh.webp" width="100%" alt="总览：在办的三件事，各自到了哪一步"></td>
-    <td width="50%" valign="top"><strong>日报</strong><br>它今天替你办了什么，发了多少条<br><br><img src="site/assets/daily.zh.webp" width="100%" alt="日报页：一天的摘要和数字"></td>
+    <td width="50%" valign="top"><strong>日报</strong><br>一天或一周做成了哪些事，每件一句话<br><br><img src="site/assets/daily.zh.webp" width="100%" alt="日报页：按项目写当天做成的事"></td>
   </tr>
 </table>
 

@@ -96,7 +96,7 @@ If that address does not answer, the same script is on GitHub: `curl -fsSL https
   </tr>
   <tr>
     <td width="50%" valign="top"><strong>Matters in hand</strong><br>What waits for you and what is in work<br><br><img src="site/assets/board.en.webp" width="100%" alt="Overview with three matters and how far each one is"></td>
-    <td width="50%" valign="top"><strong>Daily report</strong><br>What it did for you and how much it sent<br><br><img src="site/assets/daily.en.webp" width="100%" alt="Daily report: the summary and numbers of one day"></td>
+    <td width="50%" valign="top"><strong>Daily report</strong><br>What got done, each in a sentence, for a day or a week<br><br><img src="site/assets/daily.en.webp" width="100%" alt="Daily report: what was done on a day, by project"></td>
   </tr>
 </table>
 

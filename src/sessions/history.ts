@@ -188,6 +188,17 @@ function lastPermission(path: string): unknown {
   } finally { closeSync(fd); }
 }
 
+/** Where in a transcript a time begins, or a little before: lines are in the order they were written. */
+function seek(fd: number, size: number, from: number): number {
+  const part = Buffer.alloc(1024 * 1024);
+  let lo = 0, hi = size;
+  while (hi - lo > part.length) {
+    const mid = Math.floor((lo + hi) / 2), n = readSync(fd, part, 0, part.length, mid), at = Date.parse(/"timestamp":"(20[^"]{10,30})"/.exec(part.toString("latin1", 0, n))?.[1] ?? "");
+    if (at < from) lo = mid; else hi = mid;
+  }
+  return lo;
+}
+
 /** A transcript of which something was not read yet. */
 export type Stale = { id: string; agent: Agent; path: string; size: number; mtime: number; row?: Row };
 
@@ -468,6 +479,30 @@ export class History {
       }
     } catch { /* deleted: what is known */ }
     return had?.list ?? [];
+  }
+
+  /** What a session said at the end of each of its turns in a time, oldest first. Of a long transcript only that part is read. */
+  turns(id: string, from: number, to: number): Stood[] {
+    const p = this.find(id)[0], path = p && this.path(p.id), out: Stood[] = [];
+    if (!p || !path) return out;
+    try {
+      const { size, mtimeMs } = statSync(path);
+      if (mtimeMs < from) return out;
+      const fd = openSync(path, "r"), folder = basename(dirname(path));
+      try {
+        for (const { line } of lines(fd, seek(fd, size, from), size)) {
+          if (!line.includes(p.agent === "claude" ? '"stop_reason":"end_turn"' : '"phase":"final_answer"')) continue;
+          const got: Found = { typed: 0, replies: 0, text: [] };
+          if (p.agent === "claude") claudeLine(line, got, folder); else codexLine(line, got);
+          const at = got.last ?? 0, said = got.text.join("\n").replace(/```[\s\S]*?(?:```|$)/g, " ").replace(/^\[ocs-status:.*$/gm, "");
+          if (at >= to) break;
+          // What it gives as the reason of its status is the whole of it in a few words.
+          const text = [got.stood?.text, said].map((x) => flat(x ?? "")).filter(Boolean).join(" / ");
+          if (at >= from && text !== "") out.push({ state: got.stood?.state ?? "", text: redact(text).text, at });
+        }
+      } finally { closeSync(fd); }
+    } catch { /* deleted: what was read */ }
+    return out;
   }
 
   /** What a session that is at rest wants to do and may not: only the user's own words in its tab let it go on. One that

@@ -2,6 +2,8 @@ package view
 
 import (
 	"context"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -10,23 +12,24 @@ import (
 
 	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/desk/demo"
+	"github.com/leeguooooo/shikigami/app/words"
 )
 
 func TestDaily(t *testing.T) {
 	b := open(t, demo.Normal, pageDaily)
-	b.has("等你的", "星图 v1.8.2 发到生产", "starmap", "ledger", "tide-app", "你定的", "会话自己做的", "生活")
-	if b.tt.HasText("八月流水少的 3 笔查清了") || b.tt.HasText("你说「蓝色」") {
+	// All of it is there to read, each once and with one word on how it stands.
+	missing := "八月流水少的 3 笔查清了：2 笔是漏推，已经补上，1 笔要供应商给单号"
+	b.has("等你的", "星图 v1.8.2 发到生产", "starmap", "ledger", "tide-app", "你定的", "会话自己做的", "生活", missing, "等 供应商对接", "导出接口每页从 200 条改成 50 条，大表不再超时，已上测试")
+	if b.tt.HasText("你说「蓝色」") {
 		t.Error("unfolded from the start")
 	}
-	b.click("ledger")
-	b.has("八月流水少的 3 笔查清了", "等 供应商对接")
 	b.click("你定的")
 	b.has("你说「蓝色」 · 11:30 · 登录页改造")
-	b.click("八月流水少的 3 笔查清了")
+	b.click(missing)
 	if s := strings.Join(b.tt.Texts(), "\n"); !strings.Contains(s, "会话「对账脚本」办的 · 替你发了 6 条") || !strings.Contains(s, "打开飞书") {
 		t.Errorf("not unfolded: %q", s)
 	}
-	b.click("八月流水少的 3 笔查清了")
+	b.click(missing)
 	if b.tt.HasText("打开飞书") {
 		t.Error("not folded again")
 	}
@@ -74,9 +77,73 @@ func TestDailyBefore(t *testing.T) {
 
 func TestDailyAsText(t *testing.T) {
 	b := open(t, demo.Normal, pageDaily)
-	s := b.m.asText(b.m.day.Peek().Daily)
-	if !strings.Contains(s, "林知夏 · 八月流水少的 3 笔查清了") || strings.Contains(s, "爬山") || strings.Contains(s, "小满") {
+	x := b.m.day.Peek()
+	s := b.m.asText(x)
+	if !strings.Contains(s, "\nledger\n1. 八月流水少的 3 笔查清了") || strings.Contains(s, "北门") || strings.Contains(s, "小满") {
 		t.Error(s)
+	}
+	// It is for others to read, so what is about a hole stays here.
+	x.Matters = slices.Clone(x.Matters)
+	x.Matters[0].Guarded = true
+	if y := b.m.asText(x); strings.Contains(y, x.Matters[0].Outcome) || !b.tt.HasText(b.m.sentence(x.Matters[0])) {
+		t.Error(y)
+	}
+}
+
+// Seven days are one text with each matter once, and what each day said of it
+// is where it is from. A day is a click away again.
+func TestDailyWeek(t *testing.T) {
+	b := open(t, demo.Normal, pageDaily)
+	w := b.m.T.Daily
+	b.click(w.Spans[1])
+	x := b.m.day.Peek()
+	if x.Span != "week" || !x.Recent || x.To != x.Today || len(x.Matters) == 0 {
+		t.Fatalf("%+v", x)
+	}
+	seen := map[string]bool{}
+	for _, k := range x.Matters {
+		if seen[k.Title] {
+			t.Error("twice: " + k.Title)
+		}
+		seen[k.Title] = true
+	}
+	i := slices.IndexFunc(x.Matters, func(k desk.Handled) bool { return len(k.Told) > 1 && !k.Life && !waitsMe(k) })
+	if i < 0 {
+		t.Fatal("nothing over several days")
+	}
+	b.click(b.m.sentence(x.Matters[i]))
+	b.has(words.DateOf("zh-Hans", dateOf(x.Matters[i].Told[0].Day)) + "  " + x.Matters[i].Told[0].Text)
+	if s := b.m.asText(x); !strings.Contains(strings.SplitN(s, "\n", 2)[0], w.WeekTitle) {
+		t.Error(s)
+	}
+	b.m.readWeek("2020-01-06")
+	b.settle()
+	b.has(w.QuietWeek)
+	b.click(w.Spans[0])
+	if x := b.m.day.Peek(); x.Span != "" || x.Recent {
+		t.Errorf("%+v", x)
+	}
+}
+
+// One status and no more, the one that counts by now.
+func TestSentence(t *testing.T) {
+	b := open(t, demo.Normal, pageDaily)
+	w := b.m.T.Daily
+	ended := desk.Fate{Ended: time.Date(2026, 12, 28, 9, 0, 0, 0, time.Local)}
+	for _, c := range []struct {
+		k          desk.Handled
+		text, left string
+	}{
+		{desk.Handled{Whole: true, Outcome: "导出快了一倍。", Stage: "live", State: "done"}, "导出快了一倍，已上线", ""},
+		{desk.Handled{Whole: true, Outcome: "导出已上线，真实回调还没验证", Stage: "live", State: "open"}, "导出已上线，真实回调还没验证", ""},
+		{desk.Handled{Whole: true, Outcome: "导出改好了", Stage: "branch", State: "waits", Waits: "me"}, "导出改好了", w.WaitsYou},
+		{desk.Handled{Whole: true, Outcome: "导出改好了", Stage: "branch", State: "done", Fate: ended}, "导出改好了", b.m.endedOn(ended)},
+		{desk.Handled{Whole: true, Outcome: "导出改了一半", State: "open"}, "导出改了一半", w.Going},
+		{desk.Handled{Title: "导出", Outcome: "改好了", State: "done"}, "导出 · 改好了", ""},
+	} {
+		if text, left := b.m.sentence(c.k), b.m.left(c.k); text != c.text || left != c.left {
+			t.Errorf("%q %q", text, left)
+		}
 	}
 }
 
@@ -87,7 +154,7 @@ func TestDailyBy(t *testing.T) {
 	w := b.m.T.Daily
 	b.click(w.Splits[1])
 	b.has("林知夏", "顾北辰", w.Rest[1])
-	if b.tt.HasText("ledger") {
+	if b.tt.Click(w.ReportOf("ledger")) == nil {
 		t.Error("still by project")
 	}
 	b.m.day.Set(dayView{})
@@ -96,13 +163,11 @@ func TestDailyBy(t *testing.T) {
 	if x := b.m.day.Peek(); x.Split != "person" {
 		t.Errorf("by %q again", x.Split)
 	}
-	b.click("顾北辰")
 	b.click(w.ReportOf("顾北辰"))
 	x := b.m.day.Peek()
 	if len(x.Matters) != 2 || len(x.Days) != 5 || x.Kind != "person" {
 		t.Fatalf("%d matters, days %v", len(x.Matters), x.Days)
 	}
-	b.has(w.OnlyDays, w.Done)
 	b.click(w.Before)
 	if y := b.m.day.Peek(); y.Day >= x.Day || y.Of != x.Of || len(y.Matters) == 0 {
 		t.Errorf("before %s: %s %+v", x.Day, y.Day, y.Of)
@@ -115,23 +180,34 @@ func TestDailyBy(t *testing.T) {
 	}
 }
 
-func TestBunches(t *testing.T) {
+func TestBlocks(t *testing.T) {
 	var all []desk.Handled
-	add := func(project string, k desk.Handled) { k.Project = project; all = append(all, k) }
-	for range 3 {
-		add("many", desk.Handled{State: "done", Chat: "a", Person: "p", Name: "Ann", Sent: 5})
+	add := func(n int, k desk.Handled) {
+		for range n {
+			all = append(all, k)
+		}
 	}
-	add("waits", desk.Handled{State: "waits", Waits: "me", Person: "p", Room: "g", Where: "Team", Chat: "g", Sent: 2})
-	add("", desk.Handled{State: "open"})
-	list, rest := bunches(all, "project")
-	if len(list) != 2 || list[0].Name != "waits" || list[0].mine != 1 || list[1].done != 3 || rest.open != 1 {
-		t.Errorf("%+v %+v", list, rest)
+	add(1, desk.Handled{Project: "small", Topic: "x"})
+	add(1, desk.Handled{Project: "big-dir", Topic: "one"})
+	add(2, desk.Handled{Project: "big-dir", Topic: "two"})
+	add(3, desk.Handled{Project: "big-dir", Topic: "three", Person: "p", Name: "Ann"})
+	add(2, desk.Handled{Topic: "Trip"})
+	add(1, desk.Handled{Topic: "alone", Room: "g", Where: "Team"})
+	list := blocks(all, "project", "Other", map[string]string{"big-dir": "Big"})
+	var got []string
+	for _, b := range list {
+		for _, p := range b.parts {
+			got = append(got, fmt.Sprintf("%s/%s %d", b.Name, p.topic, len(p.list)))
+		}
 	}
-	// A chat counts once, and what went to a group is not said to have gone to the person.
-	if list, _ = bunches(all, "person"); len(list) != 1 || list[0].Name != "Ann" || list[0].sent != 5 || len(list[0].list) != 4 {
+	// The largest first, a heading takes two, and what is left comes last.
+	if s := strings.Join(got, ", "); s != "Big/three 3, Big/two 2, Big/Other 1, Trip/ 2, small/ 1, Other/ 1" {
+		t.Error(s)
+	}
+	if list = blocks(all, "person", "Other", nil); len(list) != 2 || list[0].Name != "Ann" || list[0].n != 3 || list[1].n != 7 {
 		t.Errorf("%+v", list)
 	}
-	if list, rest = bunches(all, "group"); len(list) != 1 || list[0].Name != "Team" || list[0].sent != 2 || len(rest.list) != 4 {
+	if list = blocks(all, "group", "Other", nil); len(list) != 2 || list[0].Name != "Team" {
 		t.Errorf("%+v", list)
 	}
 }
@@ -164,8 +240,6 @@ func TestDailyEnds(t *testing.T) {
 		} else {
 			b = open(t, demo.Normal, pageDaily)
 		}
-		b.click("ledger")
-		b.click("tide-app")
 		w := b.m.T.Daily
 		text := func() string { return strings.Join(b.tt.Texts(), "\n") }
 		find := func(title string) desk.Handled {
@@ -180,11 +254,12 @@ func TestDailyEnds(t *testing.T) {
 		if k := find("图片压缩选型"); k.Ended.IsZero() || !strings.Contains(text(), b.m.endedOn(k.Fate)) {
 			t.Errorf("does not say when it ended: %q", text())
 		}
-		b.click(w.Finish + " 第 3 笔流水的单号")
+		number := find("第 3 笔流水的单号").Outcome
+		b.click(number)
+		b.click(w.Finish)
 		if k := find("第 3 笔流水的单号"); k.State != "done" || k.EndedBy != "user" || strings.Contains(text(), "等 供应商对接") {
 			t.Fatalf("still open: %+v %q", k, text())
 		}
-		b.click("第 3 笔流水的单号")
 		if !strings.Contains(text(), w.Basis("你标的")) {
 			t.Errorf("does not say why: %q", text())
 		}
@@ -204,11 +279,10 @@ func TestDailyQuiet(t *testing.T) {
 			b.settle()
 		}
 	}
-	b.click("ledger")
 	if s := strings.Join(b.tt.Texts(), "\n"); !strings.Contains(s, b.m.T.Daily.NoNews) || strings.Contains(s, "等 供应商对接") {
 		t.Errorf("%q", s)
 	}
-	if s := b.m.asText(b.m.day.Peek().Daily); !strings.Contains(s, b.m.T.Daily.NoNews) {
+	if s := b.m.asText(b.m.day.Peek()); !strings.Contains(s, b.m.T.Daily.NoNews) {
 		t.Error(s)
 	}
 }
@@ -227,11 +301,10 @@ func TestDailyWithoutTheMac(t *testing.T) {
 	b.d.Show(demo.Failed)
 	b.m.day.Set(dayView{}) // started anew
 	b.settle()
-	b.click("ledger")
-	if b.tt.HasText(b.m.T.Daily.ReportOf("ledger")) { // the phone kept whole days only
+	if b.tt.Click(b.m.T.Daily.ReportOf("ledger")) == nil { // the phone kept whole days only
 		t.Error("offers what it cannot show")
 	}
-	if x := b.m.day.Peek(); !x.Old || !b.tt.HasText("八月流水少的 3 笔查清了") || !b.tt.HasText(b.m.T.Daily.Old) {
+	if x := b.m.day.Peek(); !x.Old || !b.tt.HasText("月报的截止时间推到周三") || !b.tt.HasText(b.m.T.Daily.Old) {
 		t.Fatalf("%q", b.tt.Texts())
 	}
 	b.m.readDay("2020-01-01")
