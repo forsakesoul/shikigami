@@ -54,6 +54,8 @@ jobs:
         with: { go-version-file: windows/service/go.mod, cache: false }
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: ./test/windows/build.ps1 -To out -Next 99.0.0
+      - run: bun build --compile test/windows/fake-wacli.ts --outfile out/doubles/wacli.exe
+      - run: bun test/windows/whatsapp.ts out
       - run: bun test/windows/oncall.ts out 99.0.0
       - run: bun test/windows/wake.ts out
       - run: bun test/windows/replies.ts out
