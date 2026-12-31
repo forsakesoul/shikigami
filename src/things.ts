@@ -24,18 +24,51 @@ export interface Thing {
   moved?: { from: string; at: number };
   /** The person it was sent to, where the command named no chat. */
   peer?: string;
+  /** It is a topic of a group (Lark), given to its session until somebody ends it (platforms/lark/party/topics.ts). */
+  topic?: Topic;
+}
+export interface Topic {
+  /** The message it was opened with. */
+  root: string;
+  thread?: string;
+  /** How far it was read, and when it was last looked at. */
+  pos: number; looked: number;
+  /** The session that gave it away and hears how it goes. */
+  by?: string;
+  /** The group's name and the user's organisation, for a group that no session follows. */
+  group?: string; tenant: string | null;
+  /** Looks in a row without these sessions. */
+  missed?: Record<string, number>;
+  /** Its session is closed: since when. */
+  gone?: number;
+  /** The last wake, until somebody writes there or the session is seen to have read it. */
+  open?: { ids: string[]; from: number; pos: number; at: number; to: string; sure?: true };
+  /** What nobody could be woken for, and the user was told of. */
+  told?: string;
+  /** The last message of a wake that was repeated: once is enough. */
+  again?: string;
+  log?: { at: number; kind: "done" | "stuck" | "ask" | "note"; text: string }[];
+  over?: number;
 }
 /** Quiet for this long, a matter is put away. */
-const QUIET_MS = 24 * 3_600_000, /** By then a session has noted what it sent: some apps confirm a message only after a while. */ UNSURE_MS = 60_000, TITLE = 40, ASKED = 200, KEEP = 500;
+const QUIET_MS = 24 * 3_600_000, /** By then a session has noted what it sent: some apps confirm a message only after a while. */ UNSURE_MS = 60_000, TITLE = 40, ASKED = 200, KEEP = 500, OVER_MS = 7 * 24 * 3_600_000;
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const short = (text: string, most: number): string => { const all = [...unmark(text).replace(/\s+/g, " ").trim()]; return all.length <= most ? all.join("") : all.slice(0, most - 1).join("") + "…"; };
 /** The first sentence that asks something, else the beginning. */
 const question = (text: string): string => short(unmark(text).split(/(?<=[?？。！!\n])/).find((s) => /[?？]/.test(s)) ?? text, ASKED);
 
+export type TopicThing = Thing & { topic: Topic };
+/** The topics that are with a session, however quiet. */
+export const topicsOn = (state: WakeState, chat?: string): TopicThing[] =>
+  Object.values(state.things ?? {}).filter((t): t is TopicThing => t.topic !== undefined && t.topic.over === undefined && (chat === undefined || t.chat === chat));
+/** The one that a message belongs to, by its topic or because it opened that. */
+export const topicOn = (state: WakeState, chat: string, at: { thread?: unknown; ids?: ReadonlyArray<string | null | undefined> }): TopicThing | undefined =>
+  topicsOn(state, chat).find((t) => (typeof at.thread === "string" && t.topic.thread === at.thread) || at.ids?.includes(t.topic.root) === true);
+
 /** The open matters of a chat, the oldest first. */
 export const thingsIn = (state: WakeState, chat: string, now = Date.now()): Thing[] =>
-  Object.values(state.things ?? {}).filter((t) => t.chat === chat && now - t.at < QUIET_MS).sort((a, b) => a.since - b.since);
+  Object.values(state.things ?? {}).filter((t) => t.chat === chat && (t.topic !== undefined ? t.topic.over === undefined : now - t.at < QUIET_MS)).sort((a, b) => a.since - b.since);
 
 /** Puts away what is over. With no session waiting in the chat any more, the poller would not come by to do it. */
 export function tidyThings(state: WakeState, now: number): void {
@@ -45,16 +78,25 @@ export function tidyThings(state: WakeState, now: number): void {
   }
   if (state.things === undefined) return;
   const read = new Set(state.watches.map((w) => w.chat));
-  state.things = Object.fromEntries(Object.entries(state.things).filter(([, t]) => now - t.at < QUIET_MS && read.has(t.chat)).slice(-KEEP));
+  const all = Object.entries(state.things), topics = all.filter(([, t]) => t.topic !== undefined && (t.topic.over === undefined || now - t.topic.over < OVER_MS));
+  state.things = Object.fromEntries([...topics, ...all.filter(([, t]) => t.topic === undefined && now - t.at < QUIET_MS && read.has(t.chat)).slice(-KEEP)]);
 }
 
-/** Which matter of a session a message belongs to: the one it answers, else the one that waits for us, else the last. */
+/** Which matter of a session a message belongs to: the one it answers, else the one that waits for us, else the last. Topics have their own messages. */
 function pick(state: WakeState, chat: string, owner: string, answers: string | undefined, now: number): Thing | undefined {
-  const own = thingsIn(state, chat, now).filter((t) => same(t.owner, owner)), named = answers === undefined ? undefined : state.senders?.[answers]?.thing;
+  const own = thingsIn(state, chat, now).filter((t) => t.topic === undefined && same(t.owner, owner)), named = answers === undefined ? undefined : state.senders?.[answers]?.thing;
   return own.find((t) => t.id === named || (answers !== undefined && t.got?.id === answers)) ?? own.filter((t) => t.waits === "us").sort((a, b) => b.at - a.at)[0] ?? own.sort((a, b) => b.at - a.at)[0];
 }
 function begin(state: WakeState, chat: string, owner: string, title: string, now: number): Thing {
   const t: Thing = { id: "t" + randomUUID().slice(0, 7), /* never all digits: such keys would come first */ chat, owner, title: short(title, TITLE), since: now, at: now };
+  state.things = { ...state.things, [t.id]: t };
+  return t;
+}
+
+/** A topic is with `owner` from here on. `had`: the same one, with another session before. */
+export function topicBegins(state: WakeState, had: TopicThing | undefined, x: { chat: string; owner: string; title: string } & Pick<Topic, "root" | "thread" | "pos" | "by" | "group" | "tenant">, now: number): TopicThing {
+  const { chat, owner, title, ...topic } = x, from = had !== undefined && !same(had.owner, owner) ? had.owner : undefined;
+  const t: TopicThing = { ...(had ?? begin(state, chat, owner, title, now)), owner, title: short(title, TITLE), at: now, ...(from !== undefined ? { moved: { from, at: now } } : {}), topic: { ...topic, looked: 0, ...(had?.topic.log !== undefined ? { log: had.topic.log } : {}) } };
   state.things = { ...state.things, [t.id]: t };
   return t;
 }
@@ -107,6 +149,7 @@ export function typedThere(state: WakeState, id: string, chat: string, earlier: 
 /** Everything a session has in one chat, or in all, is another one's now. */
 export function moveThings(state: WakeState, from: string, to: string, chat: string | undefined, now: number): void {
   for (const t of Object.values(state.things ?? {})) if (same(t.owner, from) && !same(from, to) && (chat === undefined || t.chat === chat)) { t.owner = to; t.moved = { from, at: now }; }
+  for (const t of topicsOn(state, chat)) if (t.topic.by !== undefined && same(t.topic.by, from)) t.topic.by = to;
   for (const q of state.queue ?? []) if (same(q.owner, from) && (chat === undefined || q.chat === chat)) q.owner = to;
 }
 /** One matter goes to another session, with what was sent for it. Whose it was; undefined: there is no such matter, or it is that session's. */
@@ -114,6 +157,7 @@ export function moveThing(state: WakeState, id: string, to: string, now = Date.n
   const t = state.things?.[id], from = t?.owner;
   if (t === undefined || from === undefined || same(from, to)) return undefined;
   t.owner = to; t.moved = { from, at: now };
+  if (t.topic !== undefined) { delete t.topic.gone; delete t.topic.missed; }
   for (const q of state.queue ?? []) if (q.thing === id) q.owner = to;
   for (const [sent, s] of Object.entries(state.senders ?? {})) if (s.thing === id) {
     s.owner = to; delete s.looked;
@@ -132,7 +176,7 @@ export function answering(state: WakeState, id: string | undefined, now = Date.n
   return owner !== undefined && state.watches.some((w) => w.sole?.gone !== undefined && same(w.owner, owner) && (w.replies.includes(id) || state.watches.some((x) => x.chat === w.chat && x.replies.includes(id)))) ? undefined : owner;
 }
 export function dropThings(state: WakeState, chat: string, owners?: readonly string[]): void {
-  for (const t of Object.values(state.things ?? {})) if (t.chat === chat && (owners === undefined || owners.some((o) => same(t.owner, o)))) delete state.things![t.id];
+  for (const t of Object.values(state.things ?? {})) if (t.topic === undefined && t.chat === chat && (owners === undefined || owners.some((o) => same(t.owner, o)))) delete state.things![t.id];
 }
 
 /** The one matter that waits for them, by its last message. Undefined with none or several, or when the last word there was not a session's: it may answer that. */

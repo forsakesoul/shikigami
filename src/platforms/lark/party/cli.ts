@@ -22,6 +22,7 @@ import { outOfScale } from "../../length.ts";
 import { closeSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { LOCALES, type Locale } from "../../../i18n.ts";
 import { reportMessages } from "../../../report.ts";
+import { topicsOn } from "../../../things.ts";
 import { larkMessages } from "../i18n.ts";
 import { autostartState, disableAutostart, enableAutostart, type AutostartPlan } from "../../../lan-autostart.ts";
 import { pollerLogPath, readState, updateState } from "../../../wake.ts";
@@ -29,7 +30,7 @@ import { CHAT_ID_RE, LARK_EMOJI_TYPES, MESSAGE_ID_RE, larkCliPath, larkEmojiType
 import { MAX_HOLD } from "./results.ts";
 import { partyMessages, partyUse, type PartyMessages } from "./i18n.ts";
 import {
-  looping, firstStop, ASK_PENDING, LOOP_LIMIT, MAX_LIMIT, sendLimit, setLimit, reactAs, unmarkDroppedAsk, beginSend, commitmentHits, selfNameHits, endSend, joinParty, leaveParty, party, partyGroupName, partyTitle, recordPromise, resumeParty, sendCount, setTrusted, withMentions, hourlyGuard,
+  looping, firstStop, ASK_PENDING, LOOP_LIMIT, MAX_LIMIT, sendLimit, setLimit, reactAs, unmarkDroppedAsk, beginSend, groupFor, commitmentHits, selfNameHits, endSend, joinParty, leaveParty, party, partyGroupName, partyTitle, recordPromise, resumeParty, sendCount, setTrusted, withMentions, hourlyGuard,
   guidance, meantBy, noteReaction, setAcks, setHold,
   type GroupUser, type PartyMember, type PartyNoteText,
 } from "./party.ts";
@@ -57,6 +58,8 @@ export interface PartyCore {
   dropHeld?: (chat: string) => void;
   /** Sending has stopped in a group: tell the user. */
   stopped?: (m: { chat: string; title: string; why: "loop" | "limit" | "row" }) => Promise<void>;
+  /** The first message of a topic (`topic open`): it needs no session that follows the group, and its id is wanted. */
+  opens?: (id: string) => void;
   /** This session has read the chat. */
   read?: (chat: string) => void;
   /** End a pause that the user set, if they said so in this session; false: still paused. */
@@ -327,8 +330,7 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
     if (!MESSAGE_ID_RE.test(id)) throw new Error(L.badMessageId(id));
     if (!LARK_EMOJI_TYPES.has(emoji)) throw new Error(L.badReaction(emoji, larkEmojiTypeLike(emoji)));
     const state = readState(env);
-    const member = party(state).members.find((m) => m.chat === chat);
-    if (member === undefined) throw new Error(L.partyNotMember(chat));
+    if (groupFor(state, chat) === undefined) throw new Error(L.partyNotMember(chat));
     const quiet = away(state, chat, me, L);
     if (quiet !== undefined) throw Error(quiet);
     const found = parseLarkJson(await run(["im", "+messages-mget", "--as", "user", "--message-ids", id, "--format", "json"]));
@@ -348,7 +350,7 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
 
   // send
   if (rest.length < 3) throw new Error(L.usage);
-  if (!party(readState(env)).members.some((m) => m.chat === chat)) throw new Error(L.partyNotMember(chat));
+  if (core.opens === undefined && groupFor(readState(env), chat) === undefined) throw new Error(L.partyNotMember(chat));
   const replyTo = flag("reply-to");
   if (replyTo !== undefined && !MESSAGE_ID_RE.test(replyTo)) throw new Error(L.badMessageId(replyTo));
   if (parsed.flags.has("topic") && replyTo === undefined) throw new Error(L.usage);
@@ -445,7 +447,7 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
   const scale = parsed.flags.has("long") ? null : outOfScale(body, (await recentLookup).others);
   if (scale !== null) refusals.push(L.partyTooLong(scale.chars, scale.usual));
   if (parsed.flags.has("check")) {
-    const p = party(readState(env)), m = p.members.find((x) => x.chat === chat)!;
+    const p = party(readState(env)), m = groupFor(readState(env), chat)!;
     if (refusals.length > 0) { console.error(refusals.join("\n")); process.exitCode = 4; }
     console.log(L.partyChecked(refusals.length === 0));
     if (!trusted && sendLimit(m) !== Infinity) console.log(L.partyLoopLeft(sendCount(p, m), sendLimit(m), hourlyGuard(m)));
@@ -455,7 +457,7 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
   let agreedTo = approvedReply;
   if (care.review || upward || shown) {
     if (core.hold === undefined) throw new Error(L.partyHoldOff);
-    const held = await core.hold({ chat, title: party(readState(env)).members.find((m) => m.chat === chat)?.title ?? chat, text: body });
+    const held = await core.hold({ chat, title: groupFor(readState(env), chat)?.title ?? chat, text: body });
     if (!held.go) { console.error(L.partyHeld(held.id, upward ? "up" : shown ? "tag" : "chat")); process.exitCode = 4; return; }
     agreedTo = true;
   }
@@ -465,7 +467,7 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
   let by = "";
   try { by = core.resolveOwner(undefined); } catch { /* not in a session: one reply per message */ }
   if(replyTo&&!reserveReply(env,chat,me,replyTo,by,soon))throw Error(L.partyClaimed(replyTo, readState(env).handled.find((k) => k.startsWith("answered:" + replyTo + "@"))?.split("@")[1]));
-  const member = party(readState(env)).members.find((m) => m.chat === chat);
+  const member = groupFor(readState(env), chat);
   const budget = beginSend(chat, env);
   // After beginSend: from there on the group cannot move, so no draft of an old session slips out.
   const now = budget.ok ? core.moved?.(chat, replyTo) : undefined;
@@ -524,12 +526,14 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
     if (approvedReply) updateState(env, (state) => { const p = party(state); p.approved = p.approved.filter((x) => x !== replyTo); });
     console.log(ext !== null ? L.partySentExt(id, ext)
       : L.partySent(id, converted.mentioned.map((u) => u.name).join(", ")));
-    if (!trusted && sendLimit(member) !== Infinity) console.log(L.partyLoopLeft(sendCount(party(readState(env)), member!), sendLimit(member), hourlyGuard(member)));
+    core.opens?.(id);
+    if (!trusted && member !== undefined && sendLimit(member) !== Infinity) console.log(L.partyLoopLeft(sendCount(party(readState(env)), member), sendLimit(member), hourlyGuard(member)));
     const { mine, total } = await recentLookup;
     await afterAcknowledgment(body, env);
     if (total >= 10 && (mine + 1) * 3 >= total) console.log(L.partyShare(mine + 1, total + 1));
     if (parsed.flags.has("ask")) {
-      const owner = party(readState(env)).members.find((m) => m.chat === chat)?.owner;
+      // In a topic the answer is for the session of the topic.
+      const owner = (inTopic ? topicsOn(readState(env), chat).find((t) => t.owner === by)?.owner : undefined) ?? groupFor(readState(env), chat)?.owner;
       if (owner !== undefined) {
         const evicted = updateState(env, (state) => {
           const p = party(state);
@@ -705,7 +709,7 @@ function endSendRecordMine(id: string, chat: string, env: NodeJS.ProcessEnv): vo
   void chat;
 }
 
-async function groupUsers(run: LarkRun, chat: string, L: Text): Promise<Array<GroupUser & { tenant: string | null }>> {
+export async function groupUsers(run: LarkRun, chat: string, L: Text): Promise<Array<GroupUser & { tenant: string | null }>> {
   const users: Array<GroupUser & { tenant: string | null }> = [];
   let token = "";
   for (let page = 0; page < 10; page++) {
@@ -792,16 +796,18 @@ export function memberLine(m: PartyMember, sends: number, L: PartyMessages, prom
 }
 
 /** After party new/join: keep a --keep membership's poller alive across logins, flag duplicate watches. */
-function afterJoin(member: PartyMember, L: Text, env: NodeJS.ProcessEnv, core: PartyCore): void {
-  if (member.keep === true) {
-    const plan = core.autostartPlan();
-    if (plan === null) console.error(L.autostartUnsupported);
-    else if (autostartState(plan) !== "on") {
-      mkdirSync(larkDir(env), { recursive: true, mode: 0o700 });
-      closeSync(openSync(pollerLogPath(env), "a", 0o600)); // launchd would create it world-readable
-      console.error(L.autostartOn(enableAutostart(plan)));
-    }
+/** The poller starts again after a restart of the computer. */
+export function autostarts(L: Pick<Text, "autostartUnsupported" | "autostartOn">, env: NodeJS.ProcessEnv, core: Pick<PartyCore, "autostartPlan">): void {
+  const plan = core.autostartPlan();
+  if (plan === null) console.error(L.autostartUnsupported);
+  else if (autostartState(plan) !== "on") {
+    mkdirSync(larkDir(env), { recursive: true, mode: 0o700 });
+    closeSync(openSync(pollerLogPath(env), "a", 0o600)); // launchd would create it world-readable
+    console.error(L.autostartOn(enableAutostart(plan)));
   }
+}
+function afterJoin(member: PartyMember, L: Text, env: NodeJS.ProcessEnv, core: PartyCore): void {
+  if (member.keep === true) autostarts(L, env, core);
   {
     // A matching Party delivery takes priority over ordinary watches.
     const dupes = readState(env).watches.filter((w) => w.chat === member.chat && w.expires > Date.now()).map((w) => w.id);
@@ -809,9 +815,9 @@ function afterJoin(member: PartyMember, L: Text, env: NodeJS.ProcessEnv, core: P
   }
 }
 
-/** The login item exists only while a --keep membership does. */
+/** The login item exists only while a --keep membership or a topic with a session does. */
 function dropAutostartIfUnused(L: Text, env: NodeJS.ProcessEnv, core: PartyCore): void {
-  if (party(readState(env)).members.some((m) => m.keep === true)) return;
+  if (party(readState(env)).members.some((m) => m.keep === true) || topicsOn(readState(env)).length > 0) return;
   const plan = core.autostartPlan();
   if (plan === null || autostartState(plan) === "off") return;
   console.error(L.autostartOff(disableAutostart(plan)));

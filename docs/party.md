@@ -89,7 +89,7 @@ shikigami lark party join oc_… --to claude-… --all --keep           # standi
 - **Show me first.** With this button on the group's row of the on-call tab, or **Careful** under **How to reply…** in the app, every message of the session waits for your yes, in Lark and on the tab. A yes covers exactly that text, once, for a day. **Send directly** switches it off. It needs on-call to be running; without it nothing goes out. Both rules bind `party send`, not other tools that can use your Lark login.
 - After the announcement is written, a notice is sent to the group and pinned.
 - A membership ends after 7 days without a wake or a send, or with `party leave`. `--keep` stays until `party leave`; `--mention-only` wakes on an @-mention or a reply to one of your messages, also one from before joining. Somebody the session just @-mentioned or quoted may also go on without a quote: for ten minutes that wakes it too, until somebody else joins in or you write there yourself. What is quoted from or put to others does not count, nor a mere "ok". `--words shop,1a2b3c4` (with either mode) also wakes on messages that contain one of these words: a project's name, a branch, a commit id. Upper and lower case count the same, and a Latin word has to stand alone. `join` never writes to the group (no rename, announcement or notice), so it is safe in a team chat you did not create. A plain rejoin by the same session preserves settings and the read position. 
-- **Topics.** Replies in a topic (thread) are read every half minute. When the topic hangs under your message or one that mentions you, or you wrote in it, every reply wakes the session. In other topics, only an @-mention, a reply to you or `--all` does. A quiet topic is followed for three days. What was there before the first look does not wake. `party read` shows the replies under their message, and `party read <oc_chat> <om_id>` shows one topic. A `--reply-to` a message of a topic goes into that topic, and `--topic` opens one under a message of the group. On-call's own automatic answers do not cover topics.
+- **Topics.** Replies in a topic (thread) are read every half minute. When the topic hangs under your message or one that mentions you, or you wrote in it, every reply wakes the session. In other topics, only an @-mention, a reply to you or `--all` does. A quiet topic is followed for three days. What was there before the first look does not wake. `party read` shows the replies under their message, and `party read <oc_chat> <om_id>` shows one topic. A `--reply-to` a message of a topic goes into that topic, and `--topic` opens one under a message of the group. A topic can have [a session of its own](#one-topic-one-session). On-call's own automatic answers do not cover topics.
 
 ## Standing support group (`--all --keep`)
 
@@ -207,6 +207,26 @@ carries out an `--ask` you approved. A group marked with an earlier version stay
 
 A thumbs-up to `--ask` covers the action described in that question. For an actual change, record the requester, owner, original message link and approved scope in the team's existing tracker. Use a Lark task if that is where the team tracks work. Link the result (PR, deployment or configuration version) and note what was verified. Reuse an existing record for the same request. Keep the record within the original audience and permissions. Ordinary questions need no extra record. A thumbs-down stops the proposed action. This is guidance in the wake message. Shikigami does not create a task automatically.
 
+
+## One topic, one session
+
+A group often works on several things at once. Give each one a topic, and each topic a session. The session that follows the group is then not woken by all of it:
+
+```sh
+shikigami lark topic open oc_example --to claude-1a2b3c4d --title "Lamp page" -- "The lamp page is slow, more here"   # a new topic; the text is its first message
+shikigami lark topic open oc_example om_example --spawn --brief notes.md                                        # a topic that is there, to a new session
+shikigami lark topic list oc_example                                                                            # who has which, and what they put down
+```
+
+- **Only its session is woken** by what is written in the topic, and only that one writes there. The group's session, other sessions that wait for a message there and on-call leave it alone. A command of another session that would answer there is refused with 4 and says whose topic it is; you can write there yourself at any time. A message that was [passed](lark.md#pass-on-one-message) to a session by hand can be answered by that one.
+- **The first message is a real message**: the style check, **Show me first**, a pause, the limits and the AI mark apply. If it waits for your yes, no topic begins yet; the session runs the same command again after the yes. If the message went out and the session could not be opened, the command says so and how to go on without sending it again.
+- **The rules of the group hold in the topic too**, and a group that no session follows counts as a standing group there.
+- **It is followed until it ends**, however quiet it is and however many newer topics there are. It is read every half minute.
+- **Reports.** The session of the topic runs `topic stuck`, `topic ask` or `topic done <om_id> -- "…"`. These wake the session that gave the topic away, or else the one that follows the group; if neither runs, you are told on the Mac. `topic note` wakes nobody and is kept for `topic list`. After `done` the topic is one of the group's like any other.
+- **When its session is closed.** After about three minutes without it, new messages go to the group's session, or else to the one that gave the topic away, with the name of the matter and whose it was. If the session is opened again before that, it simply goes on; if later, the topic is its again. What it was woken for but had not answered goes along too. When nobody is there, the messages wait and you are told once. On-call does not read topics, so it does not answer there.
+- **Who may give it to another session**: its session, the one that gave it away, the group's session, or you. Once its session is closed, any.
+
+The title, the first 40 characters of the first message if none is given, and the last 50 reports of at most 500 characters are kept in `state.json` on this computer, for seven days after the end. This is for Lark only so far. The other chat apps say that it is not supported.
 
 ## Transferring a group
 

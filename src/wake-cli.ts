@@ -863,6 +863,12 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
 
 
 /** Flags of the shared command (`shikigami <platform> …` for platforms without their own command layer). */
+const NO_TOPICS: Record<ReturnType<typeof detectLang>, string> = {
+  en: "not supported here. Topics of a group can be given to sessions only in Lark so far",
+  zh: "暂不支持。目前只有飞书群里的话题能分给会话",
+  ja: "未対応です。グループのトピックをセッションに任せられるのは、今のところ Lark だけです",
+  es: "no se admite. Por ahora solo los temas de un grupo de Lark se pueden dar a sesiones",
+};
 export const WAKE_SPEC = { value: ["to", "for", "as", "interval", "brief", "need", "note", "urgent"], bool: ["json", "wide", "once", "now", "all"], minPos: 1, maxPos: null } as const;
 
 /** `shikigami <platform> send|reply|watch|unwatch|list|start|serve|status|stop|autostart`, all from a WakeCli. */
@@ -876,6 +882,7 @@ export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; 
     send: ["to", "for", "wide", "once", "now", "need", "urgent"], reply: ["to", "for", "once", "now", "need", "urgent"], watch: ["to", "for", "as", "wide", "once"], unwatch: [], list: ["json"],
     start: ["interval"], serve: ["interval", "once"], status: ["json"], stop: [], autostart: [], ...(cli.whole ? { take: ["all"], handoff: ["to", "brief", "all"], "give-back": [], pass: ["to", "note"] } : {}),
   };
+  if (sub === "topic") throw new Error("shikigami " + P.id + ": " + NO_TOPICS[detectLang()]);
   if (sub === undefined || allowed[sub] === undefined || (sub === "reply" && cli.send === undefined) || (sub === "send" && cli.send === undefined)) throw new Error(L.usage);
   for (const key of parsed.flags.keys()) if (!allowed[sub]!.includes(key)) throw new Error(L.usage);
   if (process.platform === "win32" && !isChatApp(P.id) && !["list", "status", "unwatch"].includes(sub)) throw new Error(L.windows);

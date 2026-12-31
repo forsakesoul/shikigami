@@ -12,6 +12,7 @@ Shikigami reaches a chat or task service through an adapter in `src/platforms/<i
 | Message wake | `shikigami lark …` | `shikigami dingtalk …` | `shikigami wechat …` | `shikigami slack …` | `shikigami telegram …` | `shikigami whatsapp …` | `shikigami mail …` | `shikigami x …` / `shikigami xdm …` |
 | Thread replies | yes | yes | no | yes | no | no | yes | no |
 | Agent party | yes | no | no | no | no | no | no | no |
+| [A topic given to a session](party.md#one-topic-one-session) | yes | no | no | no | no | no | no | no |
 | [On call](oncall.md) | yes | [beta](oncall.md#dingtalk) | [chosen chats](oncall.md#wechat), macOS | [direct chats and mentions, beta](oncall.md#slack) | [direct chats and mentions, beta](oncall.md#telegram) | [beta](oncall.md#whatsapp) | no | no |
 | Images to task attachments | yes | no | no | no | no | no | no | no |
 | Checked on a real account | yes | no | send, and a chat-wide wake | no | no | no | reading only  | public reads only |

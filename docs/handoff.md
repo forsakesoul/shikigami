@@ -35,6 +35,8 @@ shikigami lark send -- --chat-id oc_example --text "Which week does the timetabl
 - `shikigami lark list <oc_chat>` shows the host, and each matter with its session and what it waits for.
 - A matter is put away after a quiet day, when its session ends it with `unwatch <message>`, or when nobody waits in the chat any more. "I'll check" keeps it open. The question, at most 200 characters, is kept in `state.json` on this computer until then, and a message that waits its turn until it leaves. It is in no log, no backup and no statistics.
 
+In a Lark group, a matter can have a topic and a session of its own: see [One topic, one session](party.md#one-topic-one-session).
+
 In groups, quotes, `pass` and `list` work the same way. Several people talk there at once, so a message without a quote is never taken for the answer to the only open question, and nothing waits its turn.
 
 The host ends it with `shikigami lark unwatch oc_example`. A chat where nobody writes for seven days is free again. You can write there yourself at any time.
