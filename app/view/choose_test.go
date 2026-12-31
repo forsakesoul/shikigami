@@ -94,6 +94,43 @@ func TestBoardOnOthers(t *testing.T) {
 	b.has("对字段", "问排期")
 }
 
+// A code shows with the time it is good for, and goes by itself.
+func TestChooseCode(t *testing.T) {
+	b := open(t, demo.Normal, pageHome)
+	with := func(change func(*desk.Ask)) {
+		b.alter(func(x *desk.Snapshot) {
+			chooses(0)(x)
+			a := &x.Asks[0]
+			a.Question, a.Next, a.Picks, a.Best = "绑定测试手机", "等扫码", "我在，现在生成\n先不用", 0
+			change(a)
+		})
+	}
+	w := b.m.T.Board
+	with(func(*desk.Ask) {})
+	b.has("我在，现在生成", "先不用")
+	with(func(a *desk.Ask) { a.Making = true })
+	b.has(w.Making)
+	if b.tt.HasText("我在，现在生成") {
+		t.Error("it can be asked for twice")
+	}
+	now := b.m.now.Peek()
+	with(func(a *desk.Ask) { a.CodeText, a.CodeTill = "4471-XYZ", now.Add(5*time.Minute) })
+	b.has("4471-XYZ", w.Till(5), w.CopyCode)
+	with(func(a *desk.Ask) {
+		a.CodeText, a.CodeQR, a.CodeTill = "https://example.com/pair/4471", true, now.Add(5*time.Minute)
+	})
+	b.has("QR")
+	if dir := os.Getenv("SHOTS"); dir != "" {
+		shoot(t, dir+"/choose-code.png", b.tt.Image())
+	}
+	b.m.now.Set(now.Add(6 * time.Minute))
+	b.settle()
+	b.has("我在，现在生成")
+	if b.tt.HasText(w.CopyCode) {
+		t.Error("still there when its time is over")
+	}
+}
+
 // What is done and nobody told them about stays in sight.
 func TestBoardUntold(t *testing.T) {
 	b := open(t, demo.Normal, pageHome)
@@ -112,6 +149,19 @@ func TestBoardUntold(t *testing.T) {
 			x.Board = []desk.Pending{{ID: "1", What: "导出支持 CSV", From: "导出接口", For: "林知夏", Ready: true, Since: time.Now()}, {ID: "2", What: "加一列备注", For: "陈安", Since: time.Now()}, {ID: "3", What: "对字段", Waits: "周屿"}}
 		})
 		shoot(t, dir+"/board-untold.png", b.tt.Image())
+	}
+}
+
+// What somebody promised shows once its time has come.
+func TestBoardLate(t *testing.T) {
+	b := open(t, demo.Normal, pageHome)
+	now := b.m.now.Peek()
+	b.alter(func(x *desk.Snapshot) {
+		x.Board = []desk.Pending{{ID: "1", What: "给接口文档", Waits: "林知夏", From: "接口周会", Due: now.Add(-time.Hour)}, {ID: "2", What: "定排期", Waits: "陈安", From: "接口周会", Due: now.Add(time.Hour)}}
+	})
+	b.has("给接口文档", b.m.T.Board.OnOthers(1))
+	if b.tt.HasText("定排期") {
+		t.Error("shown before its time")
 	}
 }
 

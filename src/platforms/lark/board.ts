@@ -13,7 +13,9 @@ import { ONCALL, type Thing } from "../../things.ts";
 import { unanswered } from "../../unanswered.ts";
 
 /** `waits`: "me" for the user, else the name of a person or a session; none while it is being worked on. */
-export type Item = { id: string; what: string; owner: string; waits?: string; since: number; next?: string; chat?: string; at: number; /** The request to the user that it stands for (wait.ts). */ ask?: string; /** The project it was noted in. */ dir?: string; /** Somebody waits for this from us. */ back?: Back };
+export type Item = { id: string; what: string; owner: string; waits?: string; since: number; next?: string; chat?: string; at: number; /** The request to the user that it stands for (wait.ts). */ ask?: string; /** The project it was noted in. */ dir?: string; /** Somebody waits for this from us. */ back?: Back; /** The session was told so often to ask again (wait-nudge.ts). */ nudged?: { n: number; at: number }; /** Not noted by a session (wait-seen.ts). */ seen?: Promised };
+/** What somebody said they would do. ref: the name of it where it was read. told: the user was reminded of it, for this `due`. */
+export type Promised = { ref: string; key?: string; due?: number; source: string; quote?: string; told?: true };
 /** to: who is told once it is done. under: their message. when: the issue on GitHub that says when, as owner/repo#1.
  * ready: it is done, and nobody has told them. off: the issue was closed without being done. woken: the session heard of either. */
 export type Back = { to: string; under?: string; when?: string; ready?: number; off?: number; woken?: number; tries?: number };
@@ -23,12 +25,12 @@ export type Line = Item & { own: boolean; answered?: number; /** Of a chat that 
 /** The same session, by its ID or by an address made of the start of it. */
 export const sameWho = (a: string, b: string) => { const id = (s: string) => s.toLowerCase().replace(/^(claude|codex)-/, "").slice(0, 8); return id(a) === id(b); };
 const SEEN = "awaits-seen", KEY = "board:", OVER = "board-over:", USED = "board-used", KEPT_MS = 30 * 24 * 60 * 60_000, MOST = 200, SETTLE_MS = 10 * 60_000;
-const clean = (s: string, n: number) => [...redact(s.replace(/\s+/g, " ").trim()).text].slice(0, n).join("");
+export const clean = (s: string, n: number) => [...redact(s.replace(/\s+/g, " ").trim()).text].slice(0, n).join("");
 
 export const items = (desk: Desk): Item[] =>
   (desk.db.query("select v from local where k glob 'board:*' and v!='null' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Item);
 
-export type Change = { what?: string; owner?: string; waits?: string | null; next?: string | null; chat?: string | null; ask?: string; dir?: string; back?: Back };
+export type Change = { what?: string; owner?: string; waits?: string | null; next?: string | null; chat?: string | null; ask?: string; dir?: string; back?: Back; nudged?: Item["nudged"]; seen?: Promised };
 /** Adds one, or changes the one with this ID. How long it waits counts from when it began to wait for this one. */
 export function put(desk: Desk, id: string | undefined, c: Change, at = Date.now()): Item {
   return desk.db.transaction(() => {
@@ -45,7 +47,7 @@ export function put(desk: Desk, id: string | undefined, c: Change, at = Date.now
     const used = new Set([...(desk.get<string[]>(USED) ?? []), ...all.map((x) => x.id), ...finished(desk).map((x) => x.id)]);
     while (fresh === undefined || (!old && used.has(fresh))) fresh = randomBytes(2).toString("hex");
     if (!old) desk.set(USED, [...used, fresh].slice(-30_000));
-    const item: Item = { id: fresh, what, owner: c.owner || old?.owner || "", ...(waits ? { waits } : {}), since: old && old.waits === waits ? old.since : at, ...(next ? { next } : {}), ...(chat ? { chat } : {}), at, ...(c.ask ?? old?.ask ? { ask: c.ask ?? old?.ask } : {}), ...(c.dir ?? old?.dir ? { dir: c.dir ?? old?.dir } : {}), ...(c.back ?? old?.back ? { back: c.back ?? old?.back } : {}) };
+    const item: Item = { id: fresh, what, owner: c.owner || old?.owner || "", ...(waits ? { waits } : {}), since: old && old.waits === waits ? old.since : at, ...(next ? { next } : {}), ...(chat ? { chat } : {}), at, ...(c.ask ?? old?.ask ? { ask: c.ask ?? old?.ask } : {}), ...(c.dir ?? old?.dir ? { dir: c.dir ?? old?.dir } : {}), ...(c.back ?? old?.back ? { back: c.back ?? old?.back } : {}), ...(c.nudged ? { nudged: c.nudged } : old?.nudged && old.waits === waits ? { nudged: old.nudged } : {}), ...(c.seen ?? old?.seen ? { seen: c.seen ?? old?.seen } : {}) };
     desk.set(KEY + item.id, item);
     return item;
   }).immediate();
