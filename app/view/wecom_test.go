@@ -10,7 +10,7 @@ import (
 )
 
 func TestWeCom(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setLinks)
 	w := b.m.T.WeCom
 	b.has(w.Name+b.m.T.Apps.Beta, w.RowOff)
 	b.click(w.See + " " + w.Name)
@@ -79,7 +79,7 @@ func TestWeComShots(t *testing.T) {
 
 // An older shikigami does not know it: nothing of it shows.
 func TestWeComUnknown(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setLinks)
 	b.alter(func(s *desk.Snapshot) { s.WeCom = nil })
 	b.settle()
 	for _, s := range b.tt.Texts() {

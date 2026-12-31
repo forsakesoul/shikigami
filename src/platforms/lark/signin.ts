@@ -49,6 +49,8 @@ export async function look(run: CliRun, session: string, manager: Manager, item?
   const r = await run(["--session", session, "--json", "auth", "login", FLAG[manager], "--check", ...(item ? ["--item", item] : [])]);
   if (r.code === 127) return { state: "failed", why: "chrome-use is not installed" };
   const got = answer(r), d = got.data;
+  // Before 1.7.13 it does not know --check, refuses it and has not touched the page.
+  if (got.success !== true && text(got.error, 300).includes("'--check'")) return { state: "failed", why: "chrome-use on this Mac is too old for this. Tell the user: update it on the Tools page of Shikigami, then this works. Everything else they agree to does not need it" };
   if (got.success !== true || !isObject(d)) return { state: "failed", why: text(got.error, 300) || "chrome-use cannot look at the sign-in page. It may need an update" };
   if (d.alreadySignedIn === true) return { state: "in" };
   if (Array.isArray(d.candidates)) return { state: "several", items: d.candidates.filter(isObject).map((c: Json) => ({ id: text(c.id, 100), name: text(c.name, 80) })).filter((c) => c.id !== "").slice(0, 20) };

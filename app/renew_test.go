@@ -87,8 +87,8 @@ func TestUnsaid(t *testing.T) {
 		version string
 		seen    bool
 		lines   string
-	}{{"9.0.0", false, "0 1"}, {"9.0.0", true, "0 1"}, {"9.0.0", false, ""}, {"9.1.0", true, "1"}, {"9.1.0", false, ""}} {
-		_, lines, said := unsaid(file, c.version, false)
+	}{{"9.0.0", false, "9.0.0:0 9.0.0:1"}, {"9.0.0", true, "9.0.0:0 9.0.0:1"}, {"9.0.0", false, ""}, {"9.1.0", true, "9.1.0:1"}, {"9.1.0", false, ""}} {
+		_, lines, said := unsaid(file, "", c.version, false)
 		if lines != c.lines {
 			t.Errorf("%s: %q", c.version, lines)
 		}
@@ -98,9 +98,39 @@ func TestUnsaid(t *testing.T) {
 	}
 	file = filepath.Join(t.TempDir(), "news.json")
 	for _, first := range []bool{true, false} {
-		if _, lines, _ := unsaid(file, "9.0.0", first); lines != "" {
+		if _, lines, _ := unsaid(file, "", "9.0.0", first); lines != "" {
 			t.Error("told somebody new:", lines)
 		}
+	}
+}
+
+// Whoever skipped versions is told of all of them, the newest first, until it
+// was seen, also when the app starts again before that.
+func TestUnsaidOfAll(t *testing.T) {
+	news := words.For("en").Update.News
+	for v, x := range map[string]string{"9.0.0": "home: A", "9.1.0": "home: B", "9.2.0": "home: C\nD", "9.3.0": "home: E"} {
+		news[v] = x
+		defer delete(news, v)
+	}
+	dir := t.TempDir()
+	file, version := filepath.Join(dir, "news.json"), filepath.Join(dir, "version")
+	if was := noteVersion(version, "9.0.0"); was != "" {
+		t.Error(was)
+	}
+	const all = "9.2.0:0 9.2.0:1 9.1.0:0"
+	var said func()
+	for range 2 {
+		var lines string
+		if _, lines, said = unsaid(file, noteVersion(version, "9.2.0"), "9.2.0", false); lines != all {
+			t.Errorf("%q", lines)
+		}
+	}
+	said()
+	if _, lines, _ := unsaid(file, noteVersion(version, "9.2.0"), "9.2.0", false); lines != "" {
+		t.Error("said again:", lines)
+	}
+	if _, lines, _ := unsaid(file, noteVersion(version, "9.1.0"), "9.1.0", false); lines != "" {
+		t.Error("put back to the one before:", lines)
 	}
 }
 

@@ -114,6 +114,9 @@ type Chat struct {
 	// Share is how much of what was said in this group today an AI wrote for the
 	// user, nil where nobody counted.
 	Share *Share
+	// Spare tells whether the second AI may write here, "on" or "off"; empty
+	// where there is none.
+	Spare string
 	Last  time.Time
 	// Until is when a chat that is Yours goes on by itself.
 	Until time.Time
@@ -464,6 +467,10 @@ type PutAway struct {
 	Minutes int
 }
 
+// Awake: On keeps the Mac from sleeping by itself while it is plugged in. Ask:
+// the user was not asked yet.
+type Awake struct{ On, Ask bool }
+
 // Halted is an open session that the AI's own check stopped. Only what the user
 // says in its tab lets it go on.
 type Halted struct {
@@ -471,6 +478,9 @@ type Halted struct {
 	// Text is what the session says it wants to do.
 	Text string
 	At   time.Time
+	// Can: it can be answered from here. Picks are its choices, a line each.
+	Can   bool
+	Picks string
 }
 
 // Pending is something that is not finished: who has it and whom it waits for.
@@ -622,9 +632,15 @@ type Update struct {
 	Latest  string
 	Checked time.Time
 	Failed  bool // several times in a row
+	// News is the main thing in each version after the installed one, the newest
+	// first, in the user's language.
+	News []Brought
 	// Late is said once, on the overview: it is far behind, or cannot look.
 	Late *Late
 }
+
+// Brought is what one version of shikigami brings. Day is when it came out.
+type Brought struct{ Version, Day, Text string }
 
 // Late is in the user's language already. Can: the button for it helps.
 type Late struct {
@@ -708,6 +724,8 @@ type Snapshot struct {
 	// WeChatNews: the user connected WeChat and was not told yet what it
 	// announced about automatic replies.
 	WeChatNews bool
+	// Awake is whether the Mac may fall asleep while on-call answers. Nil: not told, or no Mac.
+	Awake *Awake
 	// Folder is set while the folder for sessions of chats is not confirmed yet:
 	// "needed" when the next one would wait for that, else "open".
 	Folder string
@@ -1161,6 +1179,9 @@ const (
 	WeChatSeen Verb = "wx-seen"
 	// LateSeen says that the user read that shikigami is behind.
 	LateSeen Verb = "up-seen"
+	// StayAwake keeps the Mac from sleeping while it is plugged in.
+	StayAwake Verb = "wk-on"
+	MaySleep  Verb = "wk-off"
 	// TryOne has a first draft written that is only shown, TryNext one for
 	// another message.
 	TryOne  Verb = "tr-one"
@@ -1175,6 +1196,8 @@ const (
 	Tick Verb = "bd-done"
 	// SeenWait takes a session that waits off the list, until it stops anew.
 	SeenWait Verb = "aw-seen"
+	// SayWait answers it: Text goes to the session, Tag is when it asked.
+	SayWait Verb = "aw-say"
 	// MarkDone says that something in a daily report is over, MarkOpen that it
 	// is not, whatever was found.
 	MarkDone Verb = "dd-done"

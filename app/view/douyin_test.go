@@ -200,12 +200,12 @@ func TestDouyinHidden(t *testing.T) {
 	if shown(b) {
 		t.Error("on the overview of somebody without an account")
 	}
-	b.m.Go(pageSettings)
+	b.turn(setLinks)
 	b.settle()
 	b.click(b.m.T.Douyin.See + " " + b.m.T.Douyin.Name) // offered there to those who read Chinese
 	b.has(b.m.T.Douyin.None)
 	b.speak("en")
-	b.m.Go(pageSettings)
+	b.turn(setLinks)
 	b.settle()
 	if shown(b) {
 		t.Error("a page for nobody")

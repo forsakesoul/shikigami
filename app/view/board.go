@@ -2,6 +2,8 @@ package view
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -21,8 +23,37 @@ func (m *Model) waiting() int {
 func (m *Model) halted(b desk.Halted) { m.inTab(icons.Hand, m.T.Board.Stopped(b.Name), b, false) }
 
 // awaiting is a session that ended its turn and said what it needs.
+// Its choices are buttons, and anything else can be written.
 func (m *Model) awaiting(b desk.Halted) {
-	m.inTab(icons.SquareTerminal, m.T.Board.Asks(b.Name), b, true)
+	if !b.Can {
+		m.inTab(icons.SquareTerminal, m.T.Board.Asks(b.Name), b, true)
+		return
+	}
+	t := m.T.Board
+	say := func(text string) {
+		if text = strings.TrimSpace(text); text != "" {
+			m.Do(desk.Action{Do: desk.SayWait, ID: b.ID, Name: b.Name, Tag: strconv.FormatInt(b.At.UnixMilli(), 10), Text: text})
+		}
+	}
+	ui.Column().Children(func() {
+		m.inTab(icons.SquareTerminal, t.Asks(b.Name), b, true)
+		ui.Column().Style(s.Padding(0, 16, 12, 60), s.Gap(8)).Children(func() {
+			if b.Picks != "" {
+				ui.Column().Style(s.Gap(6), s.Align(s.Start)).Children(func() {
+					for _, p := range strings.Split(b.Picks, "\n") {
+						button(p, nil, plain, func() { say(p) }).Style(s.MaxWidth(s.Percent(100))).Disabled(m.locked)
+					}
+				})
+			}
+			draft := m.answer("tab:" + b.ID)
+			ui.Row().Style(s.Gap(8), s.Align(s.End)).Children(func() {
+				ui.TextArea(draft).Lines(1, 5).Placeholder(t.Answer).Label(t.Answer+" "+b.Name).
+					Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.FontSize(13))
+				button(t.Send, icons.Send, plain, func() { say(draft.Peek()) }).Label(t.Send + " " + b.Name).
+					Disabled(func() bool { return m.locked.Get() || strings.TrimSpace(draft.Get()) == "" })
+			})
+		})
+	})
 }
 
 func (m *Model) inTab(icon *ui.SVG, title string, b desk.Halted, over bool) {
@@ -38,7 +69,9 @@ func (m *Model) inTab(icon *ui.SVG, title string, b desk.Halted, over bool) {
 		if over {
 			button(m.T.Board.Seen, nil, plain, func() { m.Do(desk.Action{Do: desk.SeenWait, ID: b.ID, Name: b.Name}) }).Label(m.T.Board.Seen + " " + b.Name).Disabled(m.locked)
 		}
-		button(m.T.GoTo, nil, primary, func() { m.Do(desk.Action{Do: desk.Open, ID: b.ID, Name: b.Name}) }).Label(m.T.GoTo + " " + b.Name)
+		if !onPhone { // its tab is on the Mac
+			button(m.T.GoTo, nil, primary, func() { m.Do(desk.Action{Do: desk.Open, ID: b.ID, Name: b.Name}) }).Label(m.T.GoTo + " " + b.Name)
+		}
 	})
 }
 

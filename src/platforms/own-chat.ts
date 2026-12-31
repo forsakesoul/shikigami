@@ -12,7 +12,7 @@ import { all, decide, marks, noticeText, openAsks, proposeLeave, save, type Ask 
 import { isGrave } from "./lark/oncall-delegate.ts";
 import { welcome } from "./lark/leave-back.ts";
 import { endOwn, leaveNow, ownSaid, planAlone, setText, ten, words as leaveWords, type Said } from "./lark/own-leave.ts";
-import { amend, asleep, awayOn, choice, notices, toSelf } from "./lark/notify.ts";
+import { amend, asleep, awayOn, choice, notices, pastLark, toSelf, type Notice } from "./lark/notify.ts";
 import { withoutIds } from "./lark/no-ids.ts";
 import type { Desk } from "./lark/oncall.ts";
 import { wroteHere } from "./oncall-gate.ts";
@@ -101,7 +101,9 @@ const sift = (d: Desk, said: OwnWord[]): OwnWord[] => said.filter((m) => unmark(
 const lang = (main: Desk): Locale => localeOf(main.get("locale"));
 /** One look of the service. */
 export async function ownRound(main: Desk, at = Date.now()): Promise<void> {
-  if (main.plan() || !main.isSetUp() || main.others.length === 0) return;
+  if (!main.isSetUp() || main.others.length === 0) return;
+  // Lark has its own way. Only what broke and did not get through there, perhaps because Lark itself is signed out, goes here.
+  if (main.plan()) { if (awayOn(main) && !asleep(at, main)) await faults(main, at, pastLark); return; }
   await hear(main, at).catch(() => {}); // next look
   await leaveTold(main, at).catch(() => {});
   if (!awayOn(main) || asleep(at, main)) return;
@@ -216,8 +218,8 @@ async function hear(main: Desk, at: number): Promise<void> {
 }
 
 /** What broke and nobody saw at the Mac. Once each. */
-async function faults(main: Desk, at: number): Promise<void> {
-  const some = notices(main).filter((n) => n.tier === "fault" && !n.over && !n.seen && !n.larked && at - n.at < OLD_MS && (n.tries ?? 0) < TRIES && at - (n.tried ?? 0) >= AGAIN_MS);
+async function faults(main: Desk, at: number, which: (n: Notice) => boolean = () => true): Promise<void> {
+  const some = notices(main).filter((n) => n.tier === "fault" && which(n) && !n.over && !n.seen && !n.larked && at - n.at < OLD_MS && (n.tries ?? 0) < TRIES && at - (n.tried ?? 0) >= AGAIN_MS);
   if (some.length === 0 || choice(main).fault === "off") return;
   const here = await main.present().catch(() => false);
   for (const n of some) {

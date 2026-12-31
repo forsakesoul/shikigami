@@ -8,6 +8,12 @@ Include the platform, Bun and OCS versions, steps to reproduce, expected result 
 
 **Protect private data.** Keep real chat messages, tokens, account IDs, SQLite files and migration exports out of issues, patches and test fixtures. The one database in `test/fixtures/legacy/` is synthetic, written by an older build against test doubles. Report sensitive issues privately to the maintainer before publishing details.
 
+### Fix it yourself
+
+Most issues are worked on within hours. If you want to write the pull request, tick **I want to fix this myself** in the issue, or comment `/take` on any open one. It gets the label `taken` and stays yours for 5 hours, and longer while a pull request that mentions it is open, a draft too. Without one we then do it ourselves. `/drop` gives it back.
+
+Maintainers and their agents: look for the label and for a comment that says so, before you start and again before you open a pull request. Leave a `taken` issue alone, unless it is urgent, and then ask there first.
+
 ### Reports from agents
 
 An agent that meets a problem with Shikigami notes it at once and goes on with its work: an error, a wrong result, a detour, a missing feature, an unclear text. The skill asks for it, and so does a failed command (at most once an hour).

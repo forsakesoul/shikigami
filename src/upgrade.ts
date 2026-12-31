@@ -12,13 +12,14 @@ import { detectLang, type Locale } from "./i18n.ts";
 import { brewed, CASK, findBrew, FORMULA, hasCask, hasFormula, installWith, MOVED_FROM, offered, refreshTap, runBrew, upgradeFormula, type Brewed } from "./brew.ts";
 import { appPath } from "./mac-app.ts";
 import { makeCopy } from "./backup.ts";
-import { alone, autoUpdates, chooseAuto, noteFound, shikigamiHome, type Env } from "./update-state.ts";
+import { alone, autoUpdates, chooseAuto, noteFound, shikigamiHome, steadyUpdates, type Env, type How } from "./update-state.ts";
+import { published } from "./published.ts";
 import { ask, brings } from "./whats-new.ts";
 
 interface Words {
   unchecked(why: string): string; current(v: string): string; source: string; serve: string; failed(exit: string): string; other(bin: string, got: string): string; done(v: string): string;
   later(v: string): string; pinned: string; tap: string; brewFailed(v: string): string; unlinked(v: string): string; noBrew: string; already: string; moved(v: string): string; older(have: string, tap: string): string; kept(why: string): string; app: string;
-  busy: string; still: string; on: string; off: string; first: string; help: string; gone(v: string): string; usage: string; days(n: number): string; all: string;
+  busy: string; still: string; on: string; off: string; first: string; steady: string; help: string; gone(v: string): string; usage: string; days(n: number): string; all: string;
 }
 const words: Record<Locale, Words> = {
   en: {
@@ -27,7 +28,7 @@ const words: Record<Locale, Words> = {
     unchecked: (why) => "could not check the latest release (" + why + ")", current: (v) => v + " is up to date", source: "running from source; update it with git pull",
     serve: "a running shikigami serve switches to the new version once no task is running", failed: (exit) => "upgrade failed (installer exit " + exit + "); the installed binary is unchanged",
     other: (bin, got) => "installer finished but " + bin + " reports " + (got || "nothing"), done: (v) => "upgraded to " + v,
-    busy: "another update is running; waiting for it", still: "another update is still running; try again later", on: "updates itself from now on", first: "updates itself from now on, as one of the first", help: "Computers install a new version by themselves one after the other, within three hours. --auto first: this one does not wait.", gone: (v) => v + " was taken back; nothing was changed", off: "does not update itself any more; run shikigami upgrade when you want a new version", days: (n) => "(" + n + (n === 1 ? " day" : " days") + " behind)", all: "all changes", usage: "usage: shikigami upgrade [--check | --json | --auto on|off|first | --brew]",
+    busy: "another update is running; waiting for it", still: "another update is still running; try again later", on: "updates itself from now on", first: "updates itself from now on, as one of the first", steady: "updates itself from now on, with versions that have been out for three days. A repair of something serious comes at once", help: "Computers install a new version by themselves one after the other, within three hours. --auto first: this one does not wait. --auto steady: only versions that have been out for three days and were not taken back, and at once what repairs something serious. --auto on: back to normal.", gone: (v) => v + " was taken back; nothing was changed", off: "does not update itself any more; run shikigami upgrade when you want a new version", days: (n) => "(" + n + (n === 1 ? " day" : " days") + " behind)", all: "all changes", usage: "usage: shikigami upgrade [--check | --json | --auto on|off|steady|first | --brew]",
   },
   zh: {
     later: (v) => "Homebrew 那边还没有 " + v + "，过会儿再试", pinned: "Homebrew 里固定了这个版本（brew pin），不更新", tap: "没能更新 Homebrew 里的 leeguooooo/tap", brewFailed: (v) => "Homebrew 没装上 " + v + "，现在的版本照常能用", unlinked: (v) => "Homebrew 没装上 " + v + "，shikigami 命令也不见了。请运行：brew link shikigami",
@@ -35,7 +36,7 @@ const words: Record<Locale, Words> = {
     unchecked: (why) => "查不到最新版本（" + why + "）", current: (v) => v + " 已是最新", source: "现在是从源码运行，用 git pull 更新",
     serve: "正在运行的 shikigami serve 会在没有任务时换到新版本", failed: (exit) => "升级失败（安装脚本退出码 " + exit + "），原来的程序没动",
     other: (bin, got) => "安装脚本跑完了，但 " + bin + " 报的版本是 " + (got || "空的"), done: (v) => "已升级到 " + v,
-    busy: "已经有一个更新在进行，等它完成", still: "另一个更新还没完成，过会儿再试", on: "以后会自动更新", first: "以后会自动更新，新版一出就装", help: "新版发布后，各台电脑在三小时内错开自动安装。--auto first：这台不等，先装。", gone: (v) => v + " 已经撤回，什么都没动", off: "以后不自动更新了，想更新时运行 shikigami upgrade", days: (n) => "（落后 " + n + " 天）", all: "全部改动", usage: "用法: shikigami upgrade [--check | --json | --auto on|off|first | --brew]",
+    busy: "已经有一个更新在进行，等它完成", still: "另一个更新还没完成，过会儿再试", on: "以后会自动更新", first: "以后会自动更新，新版一出就装", steady: "以后会自动更新，只装发布满 3 天的版本。严重问题的修复不等，马上装", help: "新版发布后，各台电脑在三小时内错开自动安装。--auto first：这台不等，先装。--auto steady：发布满 3 天没撤回的才装，严重问题的修复马上装。--auto on：改回平常的方式。", gone: (v) => v + " 已经撤回，什么都没动", off: "以后不自动更新了，想更新时运行 shikigami upgrade", days: (n) => "（落后 " + n + " 天）", all: "全部改动", usage: "用法: shikigami upgrade [--check | --json | --auto on|off|steady|first | --brew]",
   },
   ja: {
     later: (v) => v + " はまだ Homebrew にありません。後でもう一度試します", pinned: "Homebrew でこの版が固定されています（brew pin）。更新しません", tap: "Homebrew の leeguooooo/tap を取得できませんでした", brewFailed: (v) => "Homebrew で " + v + " を入れられませんでした。今の版はそのまま使えます", unlinked: (v) => "Homebrew で " + v + " を入れられず、shikigami コマンドもなくなりました。実行してください: brew link shikigami",
@@ -43,7 +44,7 @@ const words: Record<Locale, Words> = {
     unchecked: (why) => "最新リリースを確認できませんでした（" + why + "）", current: (v) => v + " は最新です", source: "ソースから実行中です。git pull で更新してください",
     serve: "動作中の shikigami serve は、実行中のタスクがなくなった時点で新しい版に切り替わります", failed: (exit) => "アップグレードに失敗しました（インストーラーの終了コード " + exit + "）。元のバイナリはそのままです",
     other: (bin, got) => "インストーラーは完了しましたが、" + bin + " のバージョンは " + (got || "不明") + " です", done: (v) => v + " にアップグレードしました",
-    busy: "別の更新が進行中です。完了を待っています", still: "別の更新がまだ終わっていません。後でもう一度お試しください", on: "今後は自動で更新します", first: "今後は自動で更新し、新しい版が出たらすぐに入れます", help: "新しい版は、パソコンごとに時間をずらして 3 時間以内に自動で入ります。--auto first: このパソコンは待たずに入れます。", gone: (v) => v + " は取り下げられました。何も変更していません", off: "今後は自動で更新しません。更新するときは shikigami upgrade を実行してください", days: (n) => "（" + n + " 日遅れ）", all: "すべての変更", usage: "使い方: shikigami upgrade [--check | --json | --auto on|off|first | --brew]",
+    busy: "別の更新が進行中です。完了を待っています", still: "別の更新がまだ終わっていません。後でもう一度お試しください", on: "今後は自動で更新します", first: "今後は自動で更新し、新しい版が出たらすぐに入れます", steady: "今後は自動で更新し、公開から 3 日たった版だけを入れます。重大な問題の修正はすぐに入れます", help: "新しい版は、パソコンごとに時間をずらして 3 時間以内に自動で入ります。--auto first: このパソコンは待たずに入れます。--auto steady: 公開から 3 日たち、取り下げられていない版だけを入れます。重大な問題の修正はすぐに入れます。--auto on: 通常に戻します。", gone: (v) => v + " は取り下げられました。何も変更していません", off: "今後は自動で更新しません。更新するときは shikigami upgrade を実行してください", days: (n) => "（" + n + " 日遅れ）", all: "すべての変更", usage: "使い方: shikigami upgrade [--check | --json | --auto on|off|steady|first | --brew]",
   },
   es: {
     later: (v) => "la " + v + " aún no está en Homebrew; se intentará más tarde", pinned: "Homebrew mantiene fija esta versión (brew pin); no se actualiza", tap: "no se pudo actualizar leeguooooo/tap de Homebrew", brewFailed: (v) => "Homebrew no pudo instalar la " + v + "; la versión instalada sigue funcionando", unlinked: (v) => "Homebrew no pudo instalar la " + v + " y ahora falta el comando shikigami. Ejecuta: brew link shikigami",
@@ -51,7 +52,7 @@ const words: Record<Locale, Words> = {
     unchecked: (why) => "no se pudo consultar la última versión (" + why + ")", current: (v) => v + " está al día", source: "se ejecuta desde el código fuente; actualízalo con git pull",
     serve: "un shikigami serve en marcha pasa a la versión nueva cuando no haya tareas en curso", failed: (exit) => "falló la actualización (salida del instalador: " + exit + "); el programa instalado no cambió",
     other: (bin, got) => "el instalador terminó, pero " + bin + " indica " + (got || "nada"), done: (v) => "actualizado a " + v,
-    busy: "ya hay otra actualización en marcha; esperando a que termine", still: "la otra actualización aún no ha terminado; inténtalo más tarde", on: "a partir de ahora se actualiza por su cuenta", first: "a partir de ahora se actualiza por su cuenta, entre los primeros", help: "Los ordenadores instalan solos una versión nueva, uno tras otro, en un plazo de tres horas. --auto first: este no espera.", gone: (v) => "la " + v + " se retiró; no se cambió nada", off: "ya no se actualiza por su cuenta; ejecuta shikigami upgrade cuando quieras una versión nueva", days: (n) => "(" + n + (n === 1 ? " día" : " días") + " de retraso)", all: "todos los cambios", usage: "uso: shikigami upgrade [--check | --json | --auto on|off|first | --brew]",
+    busy: "ya hay otra actualización en marcha; esperando a que termine", still: "la otra actualización aún no ha terminado; inténtalo más tarde", on: "a partir de ahora se actualiza por su cuenta", first: "a partir de ahora se actualiza por su cuenta, entre los primeros", steady: "a partir de ahora se actualiza por su cuenta, con versiones publicadas hace tres días. Lo que arregla algo grave llega enseguida", help: "Los ordenadores instalan solos una versión nueva, uno tras otro, en un plazo de tres horas. --auto first: este no espera. --auto steady: solo versiones publicadas hace tres días y no retiradas, y enseguida lo que arregla algo grave. --auto on: vuelve a lo normal.", gone: (v) => "la " + v + " se retiró; no se cambió nada", off: "ya no se actualiza por su cuenta; ejecuta shikigami upgrade cuando quieras una versión nueva", days: (n) => "(" + n + (n === 1 ? " día" : " días") + " de retraso)", all: "todos los cambios", usage: "uso: shikigami upgrade [--check | --json | --auto on|off|steady|first | --brew]",
   },
 };
 
@@ -119,7 +120,7 @@ export function installedBinary(execPath = process.execPath): string | null {
   return /^bun(\.exe)?$/i.test(basename(p)) ? null : p;
 }
 
-export interface UpgradeDeps { env?: Env; execPath?: string; log?: (s: string) => void; err?: (s: string) => void; lang?: Locale; /** How long to wait for another update. */ wait?: number; /** How long Homebrew may take for an upgrade. */ patience?: number }
+export interface UpgradeDeps { env?: Env; /** This version instead of the newest one. */ to?: string; execPath?: string; log?: (s: string) => void; err?: (s: string) => void; lang?: Locale; /** How long to wait for another update. */ wait?: number; /** How long Homebrew may take for an upgrade. */ patience?: number }
 
 /** The version that the program on disk says, "" when it says none. */
 export function versionOf(bin: string, env: Env): string {
@@ -130,11 +131,11 @@ export function versionOf(bin: string, env: Env): string {
 /** `shikigami upgrade --help`. */
 export const upgradeHelp = (lang: Locale = detectLang()): string => words[lang].usage + "\n" + words[lang].help;
 
-/** `shikigami upgrade --auto on|off`, the same switch as in the app's settings. */
+/** `shikigami upgrade --auto on|off|steady|first`, the same switch as in the app's settings. */
 export function cmdAuto(value: string | undefined, deps: UpgradeDeps = {}): number {
   const w = words[deps.lang ?? detectLang()];
-  if (value !== "on" && value !== "off" && value !== "first") { (deps.err ?? console.error)(w.usage); return 1; }
-  chooseAuto(value !== "off", deps.env, value === "first");
+  if (value !== "on" && value !== "off" && value !== "first" && value !== "steady") { (deps.err ?? console.error)(w.usage); return 1; }
+  chooseAuto(value satisfies How, deps.env);
   (deps.log ?? console.log)(NAME + " " + w[value]);
   return 0;
 }
@@ -149,20 +150,20 @@ export async function cmdUpgrade(current: string, flags: { check: boolean; json:
   const env = deps.env ?? process.env, w = words[deps.lang ?? detectLang()];
   const log = deps.log ?? ((s) => process.stdout.write(s + "\n"));
   const err = deps.err ?? ((s) => process.stderr.write(s + "\n"));
-  const latest = await fetchLatest(env);
+  const latest = deps.to ? { tag: "v" + deps.to } : await fetchLatest(env);
   const latestV = "tag" in latest ? latest.tag.replace(/^v/, "") : null;
-  if (latestV) noteFound(env, { checked_at: Math.floor(Date.now() / 1000), latest: latestV });
+  if (latestV && !deps.to) noteFound(env, { checked_at: Math.floor(Date.now() / 1000), latest: latestV });
   const cur = parseVersion(current), lat = latestV ? parseVersion(latestV) : null;
   const behind = !!(cur && lat && compareVersions(cur, lat) < 0);
   const lang = deps.lang ?? detectLang(), said = behind && (flags.json || flags.check) ? brings((await ask(env)) ?? { versions: {} }, current, latestV!) : undefined;
   if (flags.json) {
-    log(JSON.stringify({ name: NAME, current, latest: latestV, update_available: behind, ...(said ? { days_behind: said.days, brings: said.titles.map((x) => x[lang]), news: said.news.map((x) => ({ version: x.version, text: x.line[lang] })) } : {}), auto: autoUpdates(env), skills: skillPlaces(env).filter((p) => p.state !== "missing").map((p) => ({ channel: p.state === "yours" ? "own" : "installer", path: p.path, update: p.state === "yours" ? "" : "shikigami skill install" })), ...("error" in latest ? { error: latest.error } : {}) }, null, 2));
+    log(JSON.stringify({ name: NAME, current, latest: latestV, update_available: behind, ...(said ? { days_behind: said.days, brings: said.titles.map((x) => x[lang]), versions: said.all.map((x) => ({ version: x.version, day: x.day, title: x.title[lang] })), news: said.news.map((x) => ({ version: x.version, text: x.line[lang] })) } : {}), auto: autoUpdates(env), steady: steadyUpdates(env), skills: skillPlaces(env).filter((p) => p.state !== "missing").map((p) => ({ channel: p.state === "yours" ? "own" : "installer", path: p.path, update: p.state === "yours" ? "" : "shikigami skill install" })), ...("error" in latest ? { error: latest.error } : {}) }, null, 2));
     return "error" in latest ? 2 : 0;
   }
   if ("error" in latest) { err(NAME + ": " + w.unchecked(latest.error)); return 2; }
   if (flags.check) {
     log(behind ? `${NAME} ${current} -> ${latestV}` + (said!.days > 0 ? " " + w.days(said!.days) : "") : NAME + " " + w.current(current));
-    for (const x of said?.titles ?? []) log("- " + x[lang]);
+    for (const x of said?.all ?? []) log("- " + x.version + "  " + x.title[lang]);
     if (behind) log(w.all + ": " + CHANGES);
     return 0;
   }
@@ -181,8 +182,8 @@ export async function cmdUpgrade(current: string, flags: { check: boolean; json:
     if (there && compareVersions(there, lat!) >= 0) { log(NAME + " " + w.done(there.join("."))); return 0; }
     // A release can be taken back while it is fetched. That is no failure: the next look finds the one before it.
     const failed = async (say: () => void): Promise<number> => {
-      const again = await fetchLatest(env), v = "tag" in again ? parseVersion(again.tag) : null;
-      if (v && compareVersions(v, lat!) < 0) { err(NAME + ": " + w.gone(latestV!)); return OTHER_RUNS; }
+      const list = deps.to ? await published(env) : null, again = list ? null : await fetchLatest(env), v = again && "tag" in again ? parseVersion(again.tag) : null;
+      if (Array.isArray(list) ? !list.some((x) => x.version === deps.to) : v && compareVersions(v, lat!) < 0) { err(NAME + ": " + w.gone(latestV!)); return OTHER_RUNS; }
       say();
       return 2;
     };

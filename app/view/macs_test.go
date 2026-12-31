@@ -131,6 +131,7 @@ func TestOneMac(t *testing.T) {
 		t.Errorf("a choice of one: %q", b.tt.Texts())
 	}
 	b.click("设置")
+	b.click(b.m.T.Shelves.Names[setDevices])
 	b.has("连接另一台 Mac")
 	b.has("Phone")
 	if b.tt.HasText("Laptop") {
@@ -211,7 +212,7 @@ func TestTwoOnDuty(t *testing.T) {
 
 func TestDevices(t *testing.T) {
 	b, x := several(t, demo.Normal, "zh-Hans", demo.Paused, demo.Failed)
-	b.click("设置")
+	b.turn(setDevices)
 	b.has("Studio")
 	b.has("Office")
 	if b.tt.HasText("again a") {
@@ -242,7 +243,7 @@ func TestConnectAMac(t *testing.T) {
 	t.Cleanup(func() { readCopy = was })
 	readCopy = func() string { return aLink }
 	b, x := several(t, demo.Normal, "zh-Hans")
-	b.click("设置")
+	b.turn(setDevices)
 	b.click("粘贴链接")
 	b.has("123 456")
 	b.click("取消")

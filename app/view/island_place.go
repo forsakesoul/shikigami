@@ -56,58 +56,87 @@ func (p IslandPlace) WindowLeft(left, width float64) int {
 	return int(left) + sideGap - inset
 }
 
+// placesIsland: there is an island whose place can be chosen.
+func (m *Model) placesIsland() bool {
+	n := m.notify()
+	return m.PlaceIsland != nil && !m.NoIsland && m.host == nil && (n.Decide == desk.OnIsland || n.Fault == desk.OnIsland || n.Steady)
+}
+
+// severalScreens: with one display there is nothing to choose, but a choice made
+// before can be taken back.
+func (m *Model) severalScreens() bool {
+	return len(m.Screens.Get()) > 1 || m.IslandAt.Get().Screen != ""
+}
+
+// knowsIsland: a shikigami that does not know Steady tells nothing of the day
+// either.
+func (m *Model) knowsIsland() bool { return !m.NoIsland && m.snap.Get().Pulse != nil }
+
+func (m *Model) islandPage() {
+	t := m.T.Notify
+	plate(func() {
+		ui.Show(m.knowsIsland, func() {
+			m.item("steady", func() {
+				setting(t.Steady, t.SteadySub, func() {
+					m.toggle(t.Steady, func() bool { return m.notify().Steady }, func(on bool) {
+						m.Do(desk.Action{Do: desk.NoticeSet, ID: "steady", Text: onOff(on)})
+					})
+				})
+			})
+			line()
+		})
+		m.placeSettings()
+		seamless()
+	})
+}
+
 // placeSettings are the lines about where the island is.
 func (m *Model) placeSettings() {
-	if m.PlaceIsland == nil || m.NoIsland || m.host != nil {
-		return
-	}
 	t := m.T.Notify
-	used := func() bool {
-		n := m.notify()
-		return n.Decide == desk.OnIsland || n.Fault == desk.OnIsland || n.Steady
-	}
-	ui.Show(used, func() {
+	ui.Show(m.placesIsland, func() {
 		sides := []Side{Left, Middle, Right}
-		setting(t.Place, func() string {
-			if m.IslandAt.Get().Side == Right {
-				return t.PlaceRight
-			}
-			return t.PlaceSub
-		}, func() {
-			v := ui.NewSignal(slices.Index(sides, ui.Untrack(m.IslandAt.Get).Side))
-			ui.Segmented(v, t.Sides[0], t.Sides[1], t.Sides[2]).Label(t.Place).OnChange(func() {
-				now := m.IslandAt.Peek()
-				now.Side = sides[max(v.Peek(), 0)]
-				m.placeIsland(now)
+		m.item("place", func() {
+			setting(t.Place, func() string {
+				if m.IslandAt.Get().Side == Right {
+					return t.PlaceRight
+				}
+				return t.PlaceSub
+			}, func() {
+				v := ui.NewSignal(slices.Index(sides, ui.Untrack(m.IslandAt.Get).Side))
+				ui.Segmented(v, t.Sides[0], t.Sides[1], t.Sides[2]).Label(t.Place).OnChange(func() {
+					now := m.IslandAt.Peek()
+					now.Side = sides[max(v.Peek(), 0)]
+					m.placeIsland(now)
+				})
 			})
 		})
 		line()
-		// With one display there is nothing to choose, but a choice made before
-		// can be taken back.
-		ui.Show(func() bool { return len(m.Screens.Get()) > 1 || m.IslandAt.Get().Screen != "" }, func() {
-			setting(t.Screen, func() string {
-				if at := m.IslandAt.Get(); at.Screen != "" && at.On(m.Screens.Get()) < 0 {
-					return t.ScreenGone
-				}
-				return t.ScreenSub
-			}, func() {
-				ui.DynamicOn(func() string {
-					key := m.IslandAt.Get().Screen
-					for _, x := range m.Screens.Get() {
-						key += "\n" + x.ID + "\t" + x.Name
+		ui.Show(m.severalScreens, func() {
+			m.item("screen", func() {
+				setting(t.Screen, func() string {
+					if at := m.IslandAt.Get(); at.Screen != "" && at.On(m.Screens.Get()) < 0 {
+						return t.ScreenGone
 					}
-					return key
-				}, func(string) {
-					ids, names := m.screenNames()
-					at := ui.Untrack(m.IslandAt.Get)
-					v := ui.NewSignal(at.Screen)
-					ui.SelectNamed(v, ids, func(id string) string { return names[id] }).Label(t.Screen).Style(s.Width(190)).OnChange(func() {
-						now := m.IslandAt.Peek()
-						now.Screen, now.Name = v.Peek(), ""
-						if now.Screen != "" {
-							now.Name = names[now.Screen]
+					return t.ScreenSub
+				}, func() {
+					ui.DynamicOn(func() string {
+						key := m.IslandAt.Get().Screen
+						for _, x := range m.Screens.Get() {
+							key += "\n" + x.ID + "\t" + x.Name
 						}
-						m.placeIsland(now)
+						return key
+					}, func(string) {
+						ids, names := m.screenNames()
+						at := ui.Untrack(m.IslandAt.Get)
+						v := ui.NewSignal(at.Screen)
+						ui.SelectNamed(v, ids, func(id string) string { return names[id] }).Label(t.Screen).Style(s.Width(190)).OnChange(func() {
+							now := m.IslandAt.Peek()
+							now.Screen, now.Name = v.Peek(), ""
+							if now.Screen != "" {
+								now.Name = names[now.Screen]
+							}
+							m.placeIsland(now)
+						})
 					})
 				})
 			})

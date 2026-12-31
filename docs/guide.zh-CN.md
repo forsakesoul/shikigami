@@ -135,7 +135,7 @@ irm https://shikigami.leeguoo.com/install.ps1 | iex
 brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
 ```
 
-然后打开「式神」，点「开始」。第一次安装可能卡住不动，也不报错，[怎么办、以后怎么更新](oncall.zh-CN.md#用-homebrew-安装)见这里。用别的办法装的，以后也能换到 Homebrew：在「设置」的「更新」里点「换过去」，设置和接管范围不变。
+然后打开「式神」，点「开始」。第一次安装可能卡住不动，也不报错，[怎么办、以后怎么更新](oncall.zh-CN.md#用-homebrew-安装)见这里。用别的办法装的，以后也能换到 Homebrew：在「设置 > 通用」的「更新」里点「换过去」，设置和接管范围不变。
 
 关掉的 Claude Code 或 Codex 会话想接着做，看[找回会话](sessions.zh-CN.md)。
 
@@ -144,7 +144,7 @@ brew install --adopt leeguooooo/tap/shikigami leeguooooo/tap/shikigami-app
 
 Mac 上的[值班服务](oncall.zh-CN.md#安装)从 v0.4.0 起支持群代理掉线后由全局值班接手。配置好 OCS、飞书 CLI 和任意一个 AI（Codex、Claude Code、OpenCode、Pi 或本机模型）后，在可信的 Git 项目目录里运行 `shikigami oncall install`，在 Windows 上不必在项目目录里。不用飞书的，改为运行 `shikigami oncall prepare`。给自己发「式神」打开菜单，选定范围后才开始代答。
 
-式神会自己更新。只要你在用它，或者它有服务在运行，大约每小时查一次，有新版就挑没在写稿、没在发消息的时候装上。各台电脑在发版后三小时内错开安装，万一版本有问题还来得及撤回。正在运行的服务会一起换新，接管范围不变。不想要就运行 `shikigami upgrade --auto off`，或者在 Mac App 的设置里关掉，两处是同一个开关。`shikigami upgrade` 马上更新，`--check` 只查不改，会写明落后几天、新版多了什么。关掉了自动更新、被 Homebrew 固定了版本或一直装不上时，会话里会说一次新版多了什么；落后超过 7 天，值班服务和 App 也各说一次。GitHub 连不上时，改向 shikigami.leeguoo.com 问最新版本号；连续两天都问不到，也会告诉你。CI 里、设了 `SHIKIGAMI_NO_UPDATE_CHECK=1`、从源码运行时都不会自动更新。0.2.0 之前的版本没有 `upgrade`，需要重跑一次安装脚本。你装的其他工具可以交给 [use 管理器](https://github.com/leeguooooo/plugins/blob/main/docs/use-manager.md)更新。
+式神会自己更新。只要你在用它，或者它有服务在运行，大约每小时查一次，有新版就挑没在写稿、没在发消息的时候装上。各台电脑在发版后三小时内错开安装，万一版本有问题还来得及撤回。正在运行的服务会一起换新，接管范围不变。不想要就运行 `shikigami upgrade --auto off`，或者在 Mac App 的设置里关掉，两处是同一个开关。想稳一点，运行 `shikigami upgrade --auto steady`，或者在 App 的「设置 > 通用 > 什么时候更新」里选「稳一点」：只装发布满 3 天、没有撤回的版本，严重问题的修复不等，马上装。`--auto on` 改回来。用 Homebrew 装的命令行只能装到最新版，所以选了「稳一点」会等最新版满 3 天，一直等不到的话，落后 7 天就更新。App 装好新版后会趁你不用时自己重开，不想要就关掉「装好后自动重开」。`shikigami upgrade` 马上更新，`--check` 只查不改，会写明落后几天、新版多了什么。关掉了自动更新、被 Homebrew 固定了版本或一直装不上时，会话里会说一次新版多了什么；落后超过 7 天，值班服务和 App 也各说一次。GitHub 连不上时，改向 shikigami.leeguoo.com 问最新版本号；连续两天都问不到，也会告诉你。CI 里、设了 `SHIKIGAMI_NO_UPDATE_CHECK=1`、从源码运行时都不会自动更新。0.2.0 之前的版本没有 `upgrade`，需要重跑一次安装脚本。你装的其他工具可以交给 [use 管理器](https://github.com/leeguooooo/plugins/blob/main/docs/use-manager.md)更新。
 
 之前使用 `ocs lark` 的用户请先阅读[轮询服务迁移指南](lark.md#migrate-from-ocs-lark)。保留原来的状态目录，避免同时运行两个轮询进程。
 

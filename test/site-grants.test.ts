@@ -198,8 +198,11 @@ test("what the browser says is not believed blindly, and the question is there i
   for (const data of [{}, { item: "a", name: "n", origin: "https://x y" }, { item: "a", name: "n", origin: "ftp://a.com" }, { name: "n", origin: "https://a.com" }]) { page = { success: true, data }; await expect(go()).rejects.toThrow("did not say which site"); }
   page = { success: true, data: { confirmation_required: true, site: "a.com" } };
   await expect(go()).rejects.toThrow("side panel");
-  page = { success: false, error: "unknown flag --check" };
-  await expect(go()).rejects.toThrow("unknown flag");
+  // What 1.7.12 says to a flag it does not know.
+  page = { success: false, error: "auth login --bwu takes no credential name ('--check'): the account comes from your Bitwarden vault for the current page" };
+  await expect(go()).rejects.toThrow("too old");
+  page = { success: false, error: "no page is open" };
+  await expect(go()).rejects.toThrow("no page is open");
   await expect(signin(desk, ["tab1"], () => ONE, { run })).rejects.toThrow("--why");
   for (const l of LOCALES) expect(siteWords[l].text({ ...HUB, frame: "login.example.net" }, "Atlas", "why")).toMatch(/app\.example\.com[\s\S]*login\.example\.net[\s\S]*Atlas[\s\S]*Example[\s\S]*why/);
 });

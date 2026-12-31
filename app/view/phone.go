@@ -250,7 +250,9 @@ func (m *Model) macSection() {
 		return // there is none
 	}
 	section(t.MacSection, func() {
-		setting(m.remote.Mac(), t.UnpairSub, func() { button(t.Unpair, nil, danger, m.unpair) })
+		m.item("pair", func() {
+			setting(m.remote.Mac(), t.UnpairSub, func() { button(t.Unpair, nil, danger, m.unpair) })
+		})
 	})
 }
 

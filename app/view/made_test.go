@@ -15,7 +15,7 @@ import (
 
 // unrolled shows the settings down to their end without scrolling.
 func unrolled(t *testing.T) *bench {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setAbout)
 	b.tt.Close()
 	b.tt = ui.NewTester(b.m.Main, 1080, 9000)
 	b.settle()
@@ -77,6 +77,7 @@ func TestMadeWithOldService(t *testing.T) {
 func TestMadeWithEverywhere(t *testing.T) {
 	for _, tag := range words.Tags {
 		b := phone(t, demo.Normal, pageSettings, tag, Remote{})
+		b.click(b.m.T.Shelves.Names[setAbout])
 		b.click(b.m.T.Made.Title)
 		b.has("lark-cli")
 		if b.tt.HasText(b.m.T.Made.OpenTools) {

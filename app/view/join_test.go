@@ -19,7 +19,7 @@ func TestSlack(t *testing.T) {
 	old, given := clip, ""
 	clip = func(text string) { given = text; copy(text) }
 	t.Cleanup(func() { clip = old })
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setLinks)
 	a, w := b.m.T.Apps, b.m.T.Apps.Steps
 	b.has(b.m.T.Net.Apps["slack"]+a.Beta, a.SlackOff)
 	b.click(a.Connect + " Slack")
@@ -75,7 +75,7 @@ func TestOpens(t *testing.T) {
 // An app with a name that this one does not know is not made up, and one whose
 // events do not come says so.
 func TestSlackStates(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setLinks)
 	a := b.m.T.Apps
 	set := func(c desk.Connection) {
 		b.alter(func(s *desk.Snapshot) { s.Apps = []desk.Connection{s.Apps[0], c} })
@@ -102,7 +102,7 @@ func (noJoin) Join(_ context.Context, _ desk.App, field, key string) (desk.Joine
 
 // Whatever goes wrong, the key is not in what is said.
 func TestSlackFails(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setLinks)
 	b.m.svc = noJoin{b.m.svc}
 	b.click(b.m.T.Apps.Connect + " Slack")
 	if err := b.tt.Click("Key"); err != nil {
@@ -144,7 +144,7 @@ func TestStepShots(t *testing.T) {
 	}
 	for lang, steps := range all {
 		for name, step := range steps {
-			b := open(t, demo.Normal, pageSettings)
+			b := within(t, demo.Normal, setLinks)
 			b.speak(lang)
 			b.tt.Resize(1080, 800)
 			b.m.svc = oneStep{b.m.svc, step}
