@@ -234,8 +234,35 @@ func (w *webbing) about(now func() desk.Known) {
 	list := func() []desk.Number {
 		return slices.DeleteFunc(slices.Clone(now().Own), func(x desk.Number) bool { return x.Old || x.What == "habit" })
 	}
-	ui.Show(func() bool { return len(list()) > 0 }, func() {
+	clock := func() string {
+		at, ok := there(now(), w.now.Get())
+		if !ok {
+			return ""
+		}
+		if at.Format(time.DateOnly) != w.now.Get().Local().Format(time.DateOnly) {
+			return w.T.Dates.Day(at) + " " + at.Format("15:04")
+		}
+		return at.Format("15:04")
+	}
+	ui.Show(func() bool { return len(list()) > 0 || clock() != "" }, func() {
 		head(w.T.Recall.About)
+		ui.Show(func() bool { return clock() != "" }, func() {
+			ui.Row().Style(s.Gap(6), s.Padding(4, 0)).Children(func() {
+				ui.Text(w.T.Recall.There).Style(s.FontSize(13), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted), s.Width(partWide), s.NoShrink(true))
+				ui.Text(func() string {
+					k, city, guess := now(), "", ""
+					for _, x := range k.Sides {
+						if city == "" {
+							city = x.Of("city").Text
+						}
+					}
+					if k.ZoneGuess {
+						guess = w.T.Recall.Likely
+					}
+					return dotted(clock(), strings.TrimSpace(guess+" "+city))
+				}).Style(s.FontSize(13), s.LineHeight(1.5), digits)
+			})
+		})
 		ui.For(list, func(x desk.Number) string { return fmt.Sprint(x) }, func(x desk.Number) {
 			w.given("own", x, w.T.Recall.Likely, ui.Untrack(now).Own)
 		})
@@ -409,4 +436,42 @@ func (m *Model) sayOf(x desk.Number) string {
 		}
 	}
 	return x.Text
+}
+
+// there is what the clock of somebody shows at that time. False: their city is
+// not known, or the clock shows the same as here.
+func there(k desk.Known, at time.Time) (time.Time, bool) {
+	if k.Zone == "" {
+		return at, false
+	}
+	zone, err := time.LoadLocation(k.Zone)
+	if err != nil {
+		return at, false
+	}
+	x := at.In(zone)
+	_, a := x.Zone()
+	_, b := at.Local().Zone()
+	return x, a != b
+}
+
+// night says that a question goes out while it is night for them.
+func (m *Model) night(f desk.Follow) string {
+	x := m.snap.Get()
+	if x.Net == nil || f.Who == "" {
+		return ""
+	}
+	for _, k := range x.Net.People {
+		if k.Side(f.Who).Key == "" {
+			continue
+		}
+		at, ok := there(k, f.Due)
+		if !ok || at.Hour() >= 8 && at.Hour() < 22 {
+			return ""
+		}
+		if k.ZoneGuess {
+			return dotted(m.T.Recall.Night(at.Format("15:04")), m.T.Recall.Likely)
+		}
+		return m.T.Recall.Night(at.Format("15:04"))
+	}
+	return ""
 }

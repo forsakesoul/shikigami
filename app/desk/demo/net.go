@@ -66,7 +66,7 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 			said("call", w["call"]), desk.Part{What: "mention", Text: w["mention"], By: "read", Also: []string{w["nick2"]}}, read("pron", "she")),
 			at("wechat", "wechat:p1w", n["c1"], is("friend", w["friend"]), said("met", w["met"]), said("about", w["about"]))), w["d1"], true),
 		of(1, 3, at("lark", "p2", n["c4"], said("title", w["head"]), said("city", w["c1"]), said("office", w["o1"]), said("tone", "brief"), said("pron", "he"), said("care", "ask"))),
-		of(1, 5, at("lark", "p3", n["c5"], said("tone", "polite"), said("care", "show"))),
+		of(1, 5, at("lark", "p3", n["c5"], said("city", abroad[lang]), said("tone", "polite"), said("care", "show"))),
 		duty(of(1, 9, at("lark", "p4", n["c9"], read("title", w["frontend"]), said("team", w["t2"]), boss("p7", n["p7"]), read("city", w["c2"]), said("near", "no"))), w["d2"], false),
 		of(2, 20, at("lark", "p5", n["p5"], said("title", w["ops"]), said("team", w["t2"]), boss("p7", n["p7"]), said("city", w["c2"]))),
 		of(2, 30, at("wechat", "wechat:p6", n["c6"], is("family", w["sis"]), said("city", w["c2"]), read("tone", "casual"))),
@@ -78,6 +78,7 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 		met(of(3, 80, at("lark", "o3", n["o3"], read("title", w["design"]))), 2),
 		met(of(3, 90, at("lark", "o4", n["o4"])), 1),
 	}, Asks: []desk.Alike{{A: "o2", B: "wechat:o8", Name: n["o2"], Other: n["o2"]}}}
+	x.People[2].Zone = "Europe/Stockholm"
 	guess := func(to, name string) desk.Part { return desk.Part{What: "boss", Text: name, To: to, By: "title"} }
 	for i := range x.People {
 		k := &x.People[i]
@@ -436,3 +437,6 @@ func find(list []desk.Worker, id string) string {
 	}
 	return ""
 }
+
+// abroad is the city of the one whose clock shows another time.
+var abroad = map[string]string{"zh-Hans": "斯德哥尔摩", "en": "Stockholm", "ja": "ストックホルム", "es": "Estocolmo"}

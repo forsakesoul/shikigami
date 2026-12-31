@@ -96,6 +96,8 @@ The tab shows the running version, whether on-call works, what it covers, which 
 
 On-call that ran in a tab moves to the background by itself about a minute after the app is there, once no reply is being written or sent, and the old tab closes. The login item stays as it is. macOS then counts what on-call reads as the app's: it may ask once more, in the name of Shikigami, for a folder such as Documents. While nobody answers, on-call can stand still. After about four minutes it then goes back to how it ran before, and you are told: press **Allow** in that window, then **Try again** under **Waiting for you** on the Overview. Without that it is tried again after an hour, then after six, then once a day. After an update of the app on-call starts again, also in a quiet moment.
 
+On-call itself does not work in Documents, Desktop or Downloads, as macOS would ask about them again after every update. Set up in a project there, it stands in your home folder, and the sessions it opens still start in the project. An on-call from before moves by itself with the next update.
+
 The buttons at the top cover all chats, pause everything, resume, or let you pick a recent person or group. Anything that starts replies in a new place asks you to confirm first.
 
 Each chat has its own state:
@@ -484,7 +486,9 @@ After some months a name alone often says little. Open somebody under **People**
 - **Company**: only for people who are not colleagues in Lark. After a change, click it for the earlier ones and their dates.
 - **Prefers**: how they want to be reached, such as "Write, no voice messages" or "Reads no messages at night". It stands under **How you talk**, with the app and the day it was said. Click it for their words, to change or to delete it. Sessions see it before they write to that person, like the tone. The AI can only choose from eight fixed habits, so no words out of a chat are passed to a session. Your own can say anything.
 
-You can fill in all three under **More**. The AI never changes what you wrote, and what you delete does not come back. Chats that were read once more for impressions are not read again for these.
+**Time there**: where the city of somebody is known and their clock differs from yours, the card shows what time it is for them. It comes from a table of cities, without AI. A country with several time zones, such as the USA, or accounts with cities that do not agree show nothing. When a follow-up falls between 22:00 and 8:00 for them, you are told as it is noted and in **Dates**. The time is never changed by itself.
+
+You can fill in birthday, company and habits under **More**. The AI never changes what you wrote, and what you delete does not come back. Chats that were read once more for impressions are not read again for these.
 
 No session gets an impression, a birthday or a company, and none is in a draft, on the phone, in statistics or in a log. A session gets a number in one case only: you typed the request in Claude Code yourself, and it runs `shikigami who <name> --contact`. Sessions woken by a message and other agents get none, and are not told whether there is one.
 

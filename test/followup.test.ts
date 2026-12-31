@@ -10,6 +10,8 @@ import { perform, type Act, type Panel, type Paused } from "../src/platforms/lar
 import { follow, type Target } from "../src/platforms/lark/oncall-policy.ts";
 import { screen } from "../src/platforms/lark/oncall-screen.ts";
 import { setReview, setRule, setTag } from "../src/platforms/lark/know.ts";
+import { setTrait } from "../src/platforms/lark/card.ts";
+import { move as moveCircle } from "../src/platforms/lark/people.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { textHash } from "../src/platforms/lark/sent-log.ts";
 import { control } from "../src/platforms/lark/routing.ts";
@@ -405,6 +407,24 @@ test("the tab lists them, moves and cancels", async () => {
   await expect(perform(desk, { do: "follow", what: "move", id: "2", when: "soon" }, undefined, NOON)).rejects.toThrow();
   await perform(desk, acts("cancel")[0]!, undefined, NOON);
   expect(view().text).not.toContain("login fix");
+});
+
+test("night where they are: a remark, and the time stays. A session hears it of people at work only", async () => {
+  setTrait(desk, "ou_lin", "Lin", "city", "伦敦", NOON);
+  // 9:00 here, in whatever zone the test runs, unless that is London's.
+  const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(t(24, 9)), dark = (Number(clock.slice(0, 2)) >= 22 || Number(clock.slice(0, 2)) < 8) && clock !== "09:00";
+  const got = await byMessage(desk, follow("式神 明早九点问下小林好了没")!, "zh", NOON);
+  expect(got.includes("对方那边是夜里 " + clock)).toBe(dark);
+  expect(get().due).toBe(t(24, 9));
+  const out: string[] = [], log = console.log;
+  console.log = (x: string) => { out.push(x); };
+  try {
+    await followup(desk, ["move", "1", "tomorrow 9:10am"], () => true, (x) => x ?? S, NOON);
+    expect(out[0]!.includes("Tell the user; the time stays")).toBe(dark);
+    moveCircle(desk, "ou_lin", "life");
+    await followup(desk, ["move", "1", "tomorrow 9:20am"], () => true, (x) => x ?? S, NOON);
+    expect(out[1]).not.toContain("the time stays");
+  } finally { console.log = log; }
 });
 
 test("the command for sessions: clear when on-call is missing, no guessing", async () => {

@@ -3,7 +3,7 @@
 // minutes that way. The poller goes home at the start; on call keeps its project and moves when it is gone.
 import { statSync } from "node:fs";
 import { homedir } from "node:os";
-import { projectOf } from "./sessions/history.ts";
+import { asksFirst, projectOf } from "./sessions/history.ts";
 
 const inode = (dir: string) => { try { const s = statSync(dir); return s.dev + ":" + s.ino; } catch { return undefined; } };
 const go = (...dirs: string[]) => {
@@ -14,11 +14,12 @@ const go = (...dirs: string[]) => {
 /** Away from whatever directory the command was typed in. */
 export function goHome(): void { go(homedir(), "/"); }
 
-/** Stay in this directory while it is there; when it was deleted, or deleted and made again, go to the new one, its repository or home.
+/** Stay in this directory while it is there, unless macOS would ask the user about it; when it was deleted, or deleted and made again, go to the new one, its repository or home.
  * Returns the look at it, which a test calls itself. */
 export function keepPlace(everyMs = 5_000): () => void {
   let dir: string;
   try { dir = process.cwd(); } catch { goHome(); dir = process.cwd(); }
+  if (asksFirst(dir)) { goHome(); dir = process.cwd(); }
   const main = projectOf(dir).dir;
   let was = inode(dir);
   const look = () => {

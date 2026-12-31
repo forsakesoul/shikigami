@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -474,19 +475,44 @@ func TestFromItem(t *testing.T) {
 	item := func(first string) []byte {
 		return fmt.Appendf(nil, `{"ProgramArguments":[%q,"lark","oncall","tab"],"WorkingDirectory":"/","EnvironmentVariables":{"PATH":"/a:/b","SHIKIGAMI_HOME":"/h"},"KeepAlive":true}`, first)
 	}
-	if _, ok := fromItem(item(bin), "/z"); ok {
+	if _, ok := fromItem(item(bin), "/z", "/Users/ann"); ok {
 		t.Error("a program that is not there")
 	}
 	_ = os.WriteFile(bin, nil, 0o700)
 	t.Setenv("SHIKIGAMI_HOME", "")
-	how, ok := fromItem(item(bin), "/z")
+	how, ok := fromItem(item(bin), "/z", "/Users/ann")
 	all := strings.Join(how.Env, "\n")
 	if !ok || len(how.Args) != 1 || how.Dir != "/" || !strings.Contains(all, "PATH=/a:/b:/z") || !strings.HasSuffix(all, "SHIKIGAMI_HOME=/h") {
 		t.Errorf("%+v", how)
 	}
 	t.Setenv("SHIKIGAMI_HOME", "/mine")
-	if how, _ = fromItem(item(bin), "/z"); strings.Contains(strings.Join(how.Env, "\n"), "=/h") {
+	if how, _ = fromItem(item(bin), "/z", "/Users/ann"); strings.Contains(strings.Join(how.Env, "\n"), "=/h") {
 		t.Error("the home set by hand lost")
+	}
+}
+
+// macOS would ask the user, in the name of the app, when it only looked there.
+func TestFromItemInDocuments(t *testing.T) {
+	bin, home := filepath.Join(t.TempDir(), "shikigami"), t.TempDir()
+	_ = os.WriteFile(bin, nil, 0o700)
+	at := func(dir string) string {
+		_ = os.MkdirAll(dir, 0o700)
+		how, ok := fromItem(fmt.Appendf(nil, `{"ProgramArguments":[%q,"lark"],"WorkingDirectory":%q}`, bin, dir), "/z", home)
+		if !ok {
+			t.Fatal("not found")
+		}
+		return how.Dir
+	}
+	docs, code := filepath.Join(home, "Documents/shop"), filepath.Join(home, "code/Documents")
+	want := home
+	if runtime.GOOS != "darwin" {
+		want = docs
+	}
+	if got := at(docs); got != want {
+		t.Error(got)
+	}
+	if got := at(code); got != code {
+		t.Error(got)
 	}
 }
 

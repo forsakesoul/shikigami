@@ -4,6 +4,10 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "Birthday, company and how somebody wants to be written to": { zh: "生日、公司，和对方希望怎么联系", ja: "誕生日、会社、連絡のしかたの希望", es: "Cumpleaños, empresa y cómo quiere que le escriban", ko: "생일, 회사, 원하는 연락 방식" },
+  "Bring in what your other AIs remember": { zh: "把别的 AI 记住的收进来", ja: "ほかの AI が覚えていることを取り込む", es: "Trae lo que recuerdan tus otras IA", ko: "다른 AI가 기억하는 것 가져오기" },
+  "Pictures in DingTalk, and a day on your phone": { zh: "钉钉能看图了，手机能按天看", ja: "DingTalk の画像と、スマホの 1 日表示", es: "Imágenes en DingTalk y el día en el móvil", ko: "DingTalk 사진 보기, 휴대폰의 하루 보기" },
+  "Smaller changes in 0.95": { zh: "0.95 的其他变化", ja: "0.95 のそのほかの変更", es: "Otros cambios de la 0.95", ko: "0.95의 그 밖의 변경" },
   "Impressions bring a person back to mind": { zh: "印象：看一眼就想起这个人", ja: "印象：その人を思い出す手がかり", es: "Impresiones que te recuerdan a cada persona", ko: "인상: 그 사람을 떠올리게 하는 것들" },
   "See what you allowed, and who set each rule": { zh: "你答应过什么、规则是谁定的，都看得到", ja: "許可したことと、規則を決めた人が見えます", es: "Mira qué permitiste y quién puso cada regla", ko: "무엇을 허용했고 누가 규칙을 정했는지 보입니다" },
   "A date takes one sentence": { zh: "写一句话就能建日程", ja: "1 文で予定を作れます", es: "Una cita con una sola frase", ko: "한 문장으로 일정 만들기" },
@@ -81,6 +85,18 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "Birthday, company and how somebody wants to be written to": {
+    ko: "상대가 대화에서 직접 말한 것이 카드에 나옵니다. 누르면 원문과 날짜가 보입니다.\n\n- **원하는 연락 방식**: \"음성 말고 글로\" 같은 바람을 세션이 그 사람에게 쓰기 전에 알게 되고, 초안도 따릅니다. AI는 정해진 여덟 가지 중에서만 고를 수 있어, 대화에 끼워 넣은 말이 세션에 대한 지시가 되지 않습니다. 직접 쓰는 내용에는 제한이 없습니다.\n- **생일**은 일정의 그날에도 나옵니다. 축하 메시지를 자동으로 보내지는 않습니다.\n- **회사**는 이전 회사까지 볼 수 있습니다. Lark 동료는 제외합니다.\n- **그곳의 현재 시각**은 상대의 도시를 알고 시차가 있을 때 나옵니다. 후속 연락이 상대의 밤에 걸리면 알려 주고, 시간은 바꾸지 않습니다.\n- 직접 쓰고, 바꾸고, 지우고, 되돌릴 수 있습니다. 생일과 회사는 세션, 초안, 휴대폰으로 가지 않습니다.\n\n예전 대화를 하루 최대 8개씩 읽으며 채웁니다. 지어낸 대화로만 시험했습니다.",
+  },
+  "Bring in what your other AIs remember": {
+    ko: "기억 화면의 \"가져오기\"로 이 컴퓨터의 Claude Code와 Codex가 기억하는 것, CLAUDE.md와 AGENTS.md의 내용을 모읍니다. Markdown 폴더, ChatGPT나 Claude의 내보내기 파일, 붙여 넣은 글도 더할 수 있습니다.\n\n- 먼저 무엇이 얼마나 있는지만 보여 주고, 고르기 전에는 읽지 않습니다.\n- 프로젝트별로 정리하고 같은 내용은 하나로 합칩니다. 이미 있는 것은 뺍니다.\n- 비밀번호, 신분증과 카드 번호, 주소는 가져오지 않습니다.\n- 한 번에 가져온 것은 한 번에 되돌릴 수 있고, 그 뒤 고친 것은 남습니다.\n\nAI 없이 이 컴퓨터의 규칙으로만 동작합니다. ChatGPT와 Claude의 실제 내보내기 파일로는 아직 시험하지 않았습니다.",
+  },
+  "Pictures in DingTalk, and a day on your phone": {
+    ko: "- **DingTalk**: 당번이 답을 쓸 때 그 대화의 사진을 봅니다. 한 번에 최대 4장, 장당 4 MB까지이고 Claude와 Codex에서 됩니다. 만들어 준 @Dr-wgy 님, 고맙습니다.\n- **휴대폰**의 개요에서 물어볼 일을 하루씩 한 줄로 봅니다. 누르면 시간을 바꾸거나, 건너뛰거나, 취소할 수 있습니다. 캘린더와 일정은 Mac에만 나옵니다.\n\n실제 휴대폰에서는 아직 시험하지 않았습니다.",
+  },
+  "Smaller changes in 0.95": {
+    ko: "- 나를 기다리는 세션을 확인 버튼으로 접어 둘 수 있고, 다시 멈추면 또 알려 줍니다. Rex가 탭을 바꾸지 못하면 어느 창의 몇 번째 탭인지 알려 줍니다.\n- herdr 0.9.1 이상에서 도는 세션을 열면 해당 창으로 갑니다.\n- 메일 화면 아래에서 메일함 연결을 끊을 수 있습니다. QQ, 163, 126, iCloud는 chrome-use가 내 Chrome에서 인증 코드 페이지까지 안내합니다. 로그인과 코드 생성은 직접 합니다. 실제 계정으로는 시험하지 않았습니다.\n- DingTalk 기업용 AntDing만 있는 컴퓨터에서도 열립니다. 대화를 넘기지 못했다는 옛 오류가 더는 남지 않습니다. 고쳐 준 @wangjs-jacky 님, 고맙습니다.\n- 업데이트할 때마다 macOS가 폴더 접근을 다시 묻지 않습니다. 명령줄에도 앱과 같은 정식 서명이 붙고, 당번은 문서, 데스크탑, 다운로드 폴더에서 돌지 않습니다. macOS가 마지막으로 한 번 더 물을 수 있습니다. Homebrew로 설치했다면 서명은 아직 전과 같습니다. 두 원인을 모두 찾아 준 @PointMountain 님, 고맙습니다.",
+  },
   "Impressions bring a person back to mind": {
     ko: "사람 카드는 누구인지 알려 주는 한두 문장으로 시작합니다. 그 아래에 \"등산에서 당신이 물병을 떨어뜨렸다\"처럼 대화에 나온 구체적인 일이 원문과 함께 있습니다.\n\n- 직접 추가하고, 바꾸고, 지우고, 되돌릴 수 있습니다. 내가 쓴 것은 그대로 남고 지운 것은 돌아오지 않습니다.\n- 이름이 생각나지 않으면 기억나는 일로 검색하세요.\n- 상대가 자기 것이라고 알려 준 전화번호와 메일 주소를 복사할 수 있습니다. 세션은 내가 직접 입력해 요청했을 때만 받습니다.\n- 건강, 돈, 주소, 신념, 다툼, 사람에 대한 평가는 기록하지 않습니다. 인상은 세션, 초안, 휴대폰으로 가지 않습니다.\n\n예전 대화는 하루 최대 8개씩 다시 읽으므로 며칠 걸립니다. 지어낸 대화로만 시험했습니다.",
   },
