@@ -1,5 +1,9 @@
 # Shikigami for Mac
 
+## 0.39.0
+
+- **Birthday, company and how somebody wants to be written to,** as they said it themselves in a chat. Birthdays also stand in Dates. "Write, no voice messages" is shown to sessions before they write to that person, with the day it was said, and you can change or delete it. Every one of them can be filled in by hand.
+
 ## 0.38.0
 
 - **The graph of people no longer holds up the window.** With hundreds of people it is laid out in the background, also while you drag the window larger, and pictures are read there too. With 700 people opening it held everything up for half a second.

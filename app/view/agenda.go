@@ -263,6 +263,22 @@ func (m *Model) laid(first time.Time, n int, x desk.Agenda) (timed []piece, whol
 	for _, l := range leaves {
 		lay(band{title: t.Away(l.Name), look: toneWait}, l.Day, l.Last)
 	}
+	if net := m.snap.Get().Net; net != nil {
+		for _, k := range net.People {
+			for _, o := range k.Own {
+				month, date := monthDay(o.Text)
+				if o.What != "birthday" || !o.Sure || month == 0 {
+					continue
+				}
+				for i := range n {
+					if d := first.AddDate(0, 0, i); int(d.Month()) == month && d.Day() == date {
+						on := d.Format(time.DateOnly)
+						lay(band{title: m.T.Recall.Birthday(k.Name), look: toneAccent}, on, on)
+					}
+				}
+			}
+		}
+	}
 	plans := x.Plans
 	if x.Plans == nil {
 		for _, p := range m.dates().Made {
@@ -565,6 +581,15 @@ func (m *Model) agendaKey() string {
 	out := fmt.Sprint(x.Follow == nil, x.Absent, m.dates().Made, m.dates().Gone)
 	if x.Away != nil {
 		out += fmt.Sprint(x.Away.On, x.Away.From, x.Away.To)
+	}
+	if x.Net != nil {
+		for _, k := range x.Net.People {
+			for _, o := range k.Own {
+				if o.What == "birthday" && o.Sure {
+					out += k.Name + o.Text
+				}
+			}
+		}
 	}
 	for _, f := range x.Follow {
 		f.Times = nil

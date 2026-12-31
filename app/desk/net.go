@@ -139,6 +139,9 @@ type Known struct {
 	Moments []Impression
 	// Contacts are phone numbers and mail addresses, the newest first.
 	Contacts []Number
+	// Own is what they said about themselves: a birthday, a company, and habits,
+	// how they want to be written to.
+	Own []Number
 	// Seldom: never talked with alone, and only now and then in a group. They
 	// are in the list, and not in the graph.
 	Seldom bool
@@ -171,7 +174,7 @@ type Quoted struct {
 
 // Number is a phone number or a mail address. Old: they gave another one since.
 type Number struct {
-	ID, What, Text string // What is phone or email
+	ID, What, Text string // What is phone or email; in Own birthday (MM-DD, or a lunar day in words), company or habit
 	Sure           bool
 	By             string // own, maybe or said (by the user)
 	App            string

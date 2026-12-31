@@ -175,35 +175,7 @@ func (w *webbing) reach(now func() desk.Known) {
 	ui.Show(func() bool { return len(current()) > 0 }, func() {
 		head(t.Reach)
 		ui.For(current, func(x desk.Number) string { return fmt.Sprint(x) }, func(x desk.Number) {
-			chip := ""
-			if !x.Sure {
-				chip = t.Maybe
-			}
-			w.opens("contact|"+x.ID, t.Whats[x.What]+" "+x.Text, func() {
-				ui.Text(t.Whats[x.What]).Style(s.FontSize(13), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted), s.Width(partWide), s.NoShrink(true))
-				unsure(x.Text, chip)
-			}, func() {
-				w.quotes(x.Quote)
-				from := w.where(x.App, x.Where, x.Group, x.At)
-				if x.By == "said" {
-					from = dotted(t.Own, x.At.Local().Format("2006-01-02"))
-				}
-				ui.Text(from).Style(small)
-				for _, y := range ui.Untrack(now).Contacts {
-					if y.Old && y.What == x.What {
-						ui.Text(dotted(t.Before, y.Text, y.At.Local().Format("2006-01-02"))).Style(small, digits).Selectable()
-					}
-				}
-				w.field(t.Change, "", x.Text, func(v string) { w.set(x.ID, "contact", v) })
-				ui.Row().Style(s.Gap(6), s.Wrap(true)).Children(func() {
-					no := t.Delete
-					if !x.Sure {
-						no = t.IsNot
-						option(t.Is, t.Is+" "+x.Text, false, func() { w.set(x.ID, "contact", x.Text) }).Disabled(w.locked)
-					}
-					option(no, no+" "+x.Text, false, func() { w.set(x.ID, "contact", "") }).Disabled(w.locked)
-				})
-			}, func() {
+			w.given("contact", x, t.Maybe, ui.Untrack(now).Contacts, func() {
 				button(t.Copy, nil, bare, func() {
 					mygo.Clipboard.WriteText(x.Text)
 					w.say(ui.Toast{Title: w.T.Copied})
@@ -213,13 +185,81 @@ func (w *webbing) reach(now func() desk.Known) {
 	})
 }
 
-// addReach is where a number is written down by hand.
+// given is one thing somebody said of themselves: a click shows in which words
+// and when, and lets it be changed. all has the earlier ones, too.
+func (w *webbing) given(tag string, x desk.Number, guess string, all []desk.Number, beside ...func()) {
+	t, text := w.T.Recall, w.sayOf(x)
+	if x.Sure {
+		guess = ""
+	}
+	from := w.where(x.App, x.Where, x.Group, x.At)
+	if x.By == "said" {
+		from = dotted(t.Own, x.At.Local().Format("2006-01-02"))
+	}
+	w.opens(tag+"|"+x.ID, t.Whats[x.What]+" "+text, func() {
+		ui.Text(t.Whats[x.What]).Style(s.FontSize(13), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted), s.Width(partWide), s.NoShrink(true))
+		if x.What != "habit" {
+			unsure(text, guess)
+			return
+		}
+		// Sessions go by it, so it says at once where it is from.
+		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+			ui.Text(text).Style(s.FontSize(13), s.LineHeight(1.5))
+			ui.Text(from).Style(s.FontSize(11.5), s.LineHeight(1.45), s.TextColor(s.Palette.TextMuted))
+		})
+	}, func() {
+		w.quotes(x.Quote)
+		if x.What != "habit" {
+			ui.Text(from).Style(small)
+		}
+		for _, y := range all {
+			if y.Old && y.What == x.What {
+				ui.Text(dotted(t.Before, y.Text, y.At.Local().Format("2006-01-02"))).Style(small, digits).Selectable()
+			}
+		}
+		w.field(t.Change, "", text, func(v string) { w.set(x.ID, tag, v) })
+		ui.Row().Style(s.Gap(6), s.Wrap(true)).Children(func() {
+			no := t.Delete
+			if !x.Sure {
+				no = t.IsNot
+				option(t.Is, t.Is+" "+text, false, func() { w.set(x.ID, tag, x.Text) }).Disabled(w.locked)
+			}
+			option(no, no+" "+text, false, func() { w.set(x.ID, tag, "") }).Disabled(w.locked)
+		})
+	}, beside...)
+}
+
+// about is a birthday and a company, as far as they are known.
+func (w *webbing) about(now func() desk.Known) {
+	list := func() []desk.Number {
+		return slices.DeleteFunc(slices.Clone(now().Own), func(x desk.Number) bool { return x.Old || x.What == "habit" })
+	}
+	ui.Show(func() bool { return len(list()) > 0 }, func() {
+		head(w.T.Recall.About)
+		ui.For(list, func(x desk.Number) string { return fmt.Sprint(x) }, func(x desk.Number) {
+			w.given("own", x, w.T.Recall.Likely, ui.Untrack(now).Own)
+		})
+	})
+}
+
+// habits are how somebody wants to be written to in one app.
+func (w *webbing) habits(id, app string) func() []desk.Number {
+	return func() []desk.Number {
+		return slices.DeleteFunc(slices.Clone(w.person(id).Own), func(x desk.Number) bool { return x.What != "habit" || x.App != app })
+	}
+}
+
+// addReach is where a number, a birthday and the like are written down by hand.
 func (w *webbing) addReach(now func() desk.Known) {
 	t := w.T.Recall
-	ui.Text(t.Reach).Style(small, s.Margin(10, 0, 0, 0))
-	for _, what := range []string{"phone", "email"} {
+	ui.Text(dotted(t.Reach, t.About)).Style(small, s.Margin(10, 0, 0, 0))
+	whats := []string{"phone", "email", "birthday", "company", "habit"}
+	if slices.ContainsFunc(ui.Untrack(now).Sides, func(x desk.Side) bool { return x.App == "lark" }) {
+		whats = slices.Delete(whats, 3, 4) // a colleague
+	}
+	for _, what := range whats {
 		ui.Box().Style(s.Margin(4, 0, 0, 0)).Children(func() {
-			w.field(t.Reach+" "+t.Whats[what], t.Whats[what], "", func(v string) { w.set(ui.Untrack(now).Accounts[0].Key, what, v) })
+			w.field(t.Reach+" "+t.Whats[what], dotted(t.Whats[what], t.Hints[what]), "", func(v string) { w.set(ui.Untrack(now).Accounts[0].Key, what, v) })
 		})
 	}
 }
@@ -350,4 +390,23 @@ func brought(k desk.Known, q string) string {
 func (m *Model) recalls(q string) bool {
 	n := m.snap.Peek().Net
 	return n != nil && slices.ContainsFunc(n.People, func(k desk.Known) bool { return brought(k, q) != "" })
+}
+
+// monthDay is the day of a birthday; none for one of the lunar calendar, which
+// is another day every year.
+func monthDay(text string) (month, day int) {
+	if _, err := fmt.Sscanf(text, "%d-%d", &month, &day); err != nil || month < 1 || month > 12 {
+		return 0, 0
+	}
+	return month, day
+}
+
+// sayOf writes out what somebody said of themselves.
+func (m *Model) sayOf(x desk.Number) string {
+	if x.What == "birthday" {
+		if month, day := monthDay(x.Text); month > 0 {
+			return m.T.Recall.Day(month, day)
+		}
+	}
+	return x.Text
 }

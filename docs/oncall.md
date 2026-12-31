@@ -478,7 +478,15 @@ After some months a name alone often says little. Open somebody under **People**
 
 **Contact** has the phone number and mail address they gave in a chat, with **Copy**. It counts as certain when they said it is theirs ("my number is …"), or sent just that when you asked for it. A number sent in a direct chat without a word on whose it is says **Maybe**, and you say whether it is. An earlier number shows when you open the row. From groups only what somebody plainly calls their own is taken. No AI is asked for numbers, and only chats that are read anyway are looked at.
 
-No session gets an impression, and none is in a draft, on the phone, in statistics or in a log. A session gets a number in one case only: you typed the request in Claude Code yourself, and it runs `shikigami who <name> --contact`. Sessions woken by a message and other agents get none, and are not told whether there is one.
+**Birthday, company and habits** come out of chats too, by the same question as impressions, and only from what somebody says about themselves.
+
+- **Birthday**: they gave the date, or said "it is my birthday today". Where you wished them well and they thanked you, it says **Probably**. Only month and day are kept, never the year. A day of the lunar calendar is kept in their words. A certain one stands in **Dates** on that day; lunar and probable ones do not. No wishes are sent by themselves.
+- **Company**: only for people who are not colleagues in Lark. After a change, click it for the earlier ones and their dates.
+- **Prefers**: how they want to be reached, such as "Write, no voice messages" or "Reads no messages at night". It stands under **How you talk**, with the app and the day it was said. Click it for their words, to change or to delete it. Sessions see it before they write to that person, like the tone. The AI can only choose from eight fixed habits, so no words out of a chat are passed to a session. Your own can say anything.
+
+You can fill in all three under **More**. The AI never changes what you wrote, and what you delete does not come back. Chats that were read once more for impressions are not read again for these.
+
+No session gets an impression, a birthday or a company, and none is in a draft, on the phone, in statistics or in a log. A session gets a number in one case only: you typed the request in Claude Code yourself, and it runs `shikigami who <name> --contact`. Sessions woken by a message and other agents get none, and are not told whether there is one.
 
 ### People you only hear about
 

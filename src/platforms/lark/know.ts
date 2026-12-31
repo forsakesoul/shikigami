@@ -18,6 +18,7 @@ import { unknownPlace, WHATS, applyAbout, cardLine, cardOf, everybody, fetched, 
 import { heardPronouns, onlyOne, pronounOf, pronounPrompt, pronouns, PRONOUNS, setPronoun } from "./pronoun.ts";
 import { takeContacts } from "./contact.ts";
 import { GIST_FORM, MOMENTS_FORM, momentsPart, takeMoments } from "./impression.ts";
+import { takeOwn, wishLines, wishPrompt } from "./own.ts";
 import { appNamed, appOf, APPS, circleOf, FORGOT, HOME, keyOf, link, type AppName, meeting, nameKey, ownAccounts, personOf, persons, setApart, unlink } from "./people.ts";
 import { AREAS, LONGEST, PARTS, areaName, areasIn, areaOf, clean, corrected, covers, fit, inArea, key, named, phrase, projectKey, rejects, samePlace, sameText, single, surely, undoes, type Duty, type Part } from "./duty.ts";
 import { awayAt, leaves, namedAway, untilText, type Leave } from "./away.ts";
@@ -230,7 +231,7 @@ export function stop(desk: Desk): void {
 export function forget(desk: Desk): void {
   stop(desk);
   stopGroupStudy(desk); forgetLines(desk.db);
-  desk.db.run("delete from local where k glob 'talk-wechat~*' or k glob 'fact:*' or k glob 'learned:*' or k glob 'trait:*' or k glob 'person:*' or k glob 'apart:*' or k glob 'pron:*' or k glob 'contact:*' or k glob 'impress:*' or k glob 'impress-gone:*' or k glob 'gist:*' or k glob 'met:*' or k glob 'heard:*' or k glob 'sweep:*' or k in ('circles','unlinked','left','heirless','heard-no','talk'," + APPS.map((a) => "'talk-" + a + "',").join("") + "'know','projects','tidy','book','cards','past','friends','sweep','doubts-no') or k glob 'groups-*'");
+  desk.db.run("delete from local where k glob 'talk-wechat~*' or k glob 'fact:*' or k glob 'learned:*' or k glob 'trait:*' or k glob 'person:*' or k glob 'apart:*' or k glob 'pron:*' or k glob 'contact:*' or k glob 'own:*' or k glob 'impress:*' or k glob 'impress-gone:*' or k glob 'gist:*' or k glob 'met:*' or k glob 'heard:*' or k glob 'sweep:*' or k in ('circles','unlinked','left','heirless','heard-no','talk'," + APPS.map((a) => "'talk-" + a + "',").join("") + "'know','projects','tidy','book','cards','past','friends','sweep','doubts-no') or k glob 'groups-*'");
   desk.set(FORGOT, Date.now());
   forgetFaces(desk);
 }
@@ -360,7 +361,7 @@ const heardLinesOf = (run: Pick<NonNullable<Learning["run"]>, "job" | "people" |
   run.lines.map((l) => ({ id: l.id ?? "", at: l.at, ...(l.id && l.by && !l.mine ? { by: l.by } : {}), byName: Object.values(run.people).find((p) => p.who === l.by)?.name ?? "", mine: l.mine, text: l.text ?? "", app: "lark", chat: run.job.chat, where: run.job.name }));
 /** Take in what one reading found. Anything that does not point to real lines is dropped. */
 export function apply(desk: Desk, run: NonNullable<Learning["run"]>, out: unknown): void {
-  const o = (out ?? {}) as { facts?: unknown; again?: unknown; over?: unknown; same?: unknown; about?: unknown; heard?: unknown; moments?: unknown; gist?: unknown };
+  const o = (out ?? {}) as { facts?: unknown; again?: unknown; over?: unknown; same?: unknown; about?: unknown; heard?: unknown; moments?: unknown; gist?: unknown; own?: unknown };
   const arr = (x: unknown) => (Array.isArray(x) ? x : []) as Record<string, unknown>[];
   const beside = aside(run.job.chat);
   const proof = (x: unknown) => [...new Set((Array.isArray(x) ? x : []) as unknown[])].flatMap((n) => { const l = typeof n === "number" ? run.lines[n - 1] : undefined; return l && !(beside && l.mine && !l.typed) ? [l] : []; });
@@ -375,7 +376,11 @@ export function apply(desk: Desk, run: NonNullable<Learning["run"]>, out: unknow
   const support = (f: Fact, p: { at: number }[]) => keep(desk, { ...f, last: Math.max(f.last, newest(p)), seen: f.seen + (daysIn(p).some((d) => !daysOf(f).includes(d)) ? 1 : 0), days: union(daysOf(f), daysIn(p), DAYS), chats: union(f.chats, [run.job.chat], 5), chat: run.job.name || f.chat });
   if (run.past !== true && !beside) { const lines = heardLinesOf(run); takeHeard(desk, o.heard, (n) => lines[n - 1], lines); }
   desk.db.transaction(() => {
-    if (!beside) for (const [k, p] of Object.entries(run.people)) if (p.who !== ME) takeMoments(desk, { key: p.who, name: p.name }, arr(o.moments).filter((x) => x?.who === k), run.job.direct ? o.gist : undefined, run.lines.map((l, i) => ({ id: l.id ?? run.job.chat + "|" + l.at + "|" + i, at: l.at, by: l.mine ? ME : l.by ?? "", mine: l.mine === true, ...(l.mine && !l.typed ? { agent: true as const } : {}), text: l.text ?? "" })), { name: run.job.name, ...(run.job.direct ? {} : { group: true as const }) });
+    if (!beside) for (const [k, p] of Object.entries(run.people)) if (p.who !== ME) {
+      const lines = run.lines.map((l, i) => ({ id: l.id ?? run.job.chat + "|" + l.at + "|" + i, at: l.at, by: l.mine ? ME : l.by ?? "", mine: l.mine === true, ...(l.mine && !l.typed ? { agent: true as const } : {}), text: l.text ?? "" })), where = { name: run.job.name, ...(run.job.direct ? {} : { group: true as const }) }, them = { key: p.who, name: p.name };
+      takeMoments(desk, them, arr(o.moments).filter((x) => x?.who === k), run.job.direct ? o.gist : undefined, lines, where);
+      takeOwn(desk, them, arr(o.own).filter((x) => x?.who === k), lines, where);
+    }
     if (!beside) applyAbout(desk, { ...Object.fromEntries(Object.entries(run.others ?? {}).map(([k, p]) => [k, { ...p, elsewhere: true as const }])), ...run.people }, arr(o.about), proof, run.past === true, new Map([...known, ...traitsIn(desk.db)].filter((f) => f.who !== ME).map((f) => [f.who, f.name])));
     for (const x of arr(o.again)) {
       const f = known.find((k) => k.id === x.id && here.has(k.who)), p = proof(x.proof);
@@ -780,6 +785,7 @@ export function background(desk: Desk, writers: ReadonlySet<string>, now = Date.
     (Object.keys(means).length === 0 ? "" : "Whom nicknames in these messages mean: " + JSON.stringify(means) + ". ") +
     (Object.keys(speak).length === 0 ? "" : "What the owner calls these people when speaking about them to others; never write it to them: " + JSON.stringify(speak) + ". ") +
     (people.length === 0 ? "" : "The people here: " + JSON.stringify(people) + '. "probably" marks what was only read out of chats. In one office people talk in person: propose no call. Where they are not in one place, or it does not say, propose no visit and no meeting in person. Do not recite this. ') +
+    wishPrompt(desk.db, [...writers].filter((w) => w !== ME)) +
     (maybe.length === 0 ? "" : "Read out of chats more than once, not confirmed by the owner, so only probable: " + JSON.stringify(maybe) + ". Never state these as facts or name somebody on their account alone. ") +
     (out.length === 0 ? "" : "Confirmed by the owner, who does what and how the owner writes: " + JSON.stringify(out) + HOW);
 }
@@ -890,6 +896,7 @@ export function whoLines(env: NodeJS.ProcessEnv, writers: readonly string[], tol
       const l = off.get(who), kl = "away:" + who + ":" + l?.to;
       if (l && !told.includes(kl)) { lines.push(l.name.slice(0, 30) + " · " + untilText(l, lang)); tells.push(kl); }
     }
+    for (const who of [...new Set(writers)].slice(0, 3)) if (who !== ME) { const w = wishLines(db, who, told, lang); lines.push(...w.lines); tells.push(...w.tells); }
     if (!traits.some((t) => t.who !== ME)) return { lines, tells }; // nobody asked for any of this
     for (const who of [...new Set(writers)].slice(0, 3)) {
       const { tone, ...rest } = called(without(cardOf(traits, who, now), gone), list, traits, now), c: Card = voiced || tone === undefined ? rest : { ...rest, tone }, tags = tagsOf(list, who, now), line = cardLine(c, tags, lang);

@@ -118,6 +118,7 @@ func (w *webbing) card(id string) {
 	things := w.matters(id)
 	w.recall(now)
 	w.reach(now)
+	w.about(now)
 	w.unsettled(things)
 	w.loose(now)
 	ui.For(func() []string { return sideKeys(now()) }, func(k string) string { return k }, func(k string) { w.side(id, func() desk.Side { return now().Side(k) }) })
@@ -328,8 +329,10 @@ func (w *webbing) side(id string, now func() desk.Side) {
 				})
 			})
 		})
-		ui.Show(func() bool { return len(of(talk, true)()) > 0 }, func() { head(t.HowTo) })
+		wishes := w.habits(id, x.App)
+		ui.Show(func() bool { return len(of(talk, true)()) > 0 || len(wishes()) > 0 }, func() { head(t.HowTo) })
 		rows(of(talk, true))
+		ui.For(wishes, func(x desk.Number) string { return fmt.Sprint(x) }, func(x desk.Number) { w.given("own", x, "", nil) })
 	})
 }
 
