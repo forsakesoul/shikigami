@@ -40,6 +40,7 @@ func (m *Model) Main() {
 // open them too.
 func (m *Model) dialogs() {
 	m.asking()
+	m.shareDialog()
 	m.choosing()
 	m.packed()
 	m.rexDialog()

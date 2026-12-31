@@ -121,6 +121,7 @@ func main() {
 			go a.link.Tell()
 		}
 		a.link.Pairing = a.pairing()
+		a.link.Passes = &keep.Passes{Store: keep.Secret("agreed"), Now: time.Now}
 		a.notices()
 		if runtime.GOOS == "darwin" {
 			a.permits()

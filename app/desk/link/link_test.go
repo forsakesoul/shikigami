@@ -141,6 +141,12 @@ func fake(kind string) {
 			switch m.Act["do"] {
 			case "all":
 				say(`{"id":%d,"ask":{"question":"q-7","name":"的确是它","detail":"全文"}}`, m.ID)
+			case "sm-give":
+				if m.Act["text"] == "delete" {
+					say(`{"id":%d,"error":"never"}`, m.ID)
+				} else {
+					say(`{"id":%d,"ok":{"id":"new","project":"x","text":%q,"at":"2027-01-01T09:00:00Z","until":%q}}`, m.ID, m.Act["text"], m.Act["until"])
+				}
 			case "close":
 				say(`{"id":%d,"ask":{"question":"q-8","name":"会话","why":"working"}}`, m.ID)
 			case "open":
@@ -188,6 +194,11 @@ func fake(kind string) {
 				say(`{"id":%d,"ok":{}}`, m.ID)
 			} else {
 				say(`{"id":%d,"error":"expired","message":""}`, m.ID)
+			}
+		case "same":
+			say(`{"id":%d,"ok":{}}`, m.ID)
+			if strings.Contains(in.Text(), `{"id":"old","project":"x","text":"y","at":1,"until":2}`) {
+				say(`{"event":"same","drop":["old"]}`)
 			}
 		case "notified":
 			say(`{"id":%d,"ok":{}}`, m.ID)

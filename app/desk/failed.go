@@ -132,7 +132,7 @@ func ReasonOf(err error) string {
 	if err == nil || errors.As(err, &fault) || errors.As(err, &moved) || errors.As(err, &unclear) || errors.Is(err, context.Canceled) {
 		return ""
 	}
-	for _, known := range []error{ErrExpired, ErrReadOnly, ErrBlocked, ErrGone, ErrUnsure, ErrNoRex, ErrPassword, ErrFile, ErrNewer, ErrKept, ErrHalfway} {
+	for _, known := range []error{ErrExpired, ErrReadOnly, ErrBlocked, ErrGone, ErrUnsure, ErrNoRex, ErrNever, ErrPassword, ErrFile, ErrNewer, ErrKept, ErrHalfway} {
 		if errors.Is(err, known) {
 			return ""
 		}

@@ -65,6 +65,9 @@ type verdict struct {
 // verbs are the actions a phone may ask for. Left out is what shows something
 // on the Mac alone, and what is set up once: whom to trust, and reading the
 // chats.
+// kinds are of desk.Allowed.
+var kinds = map[string]bool{"same": true, "mandate": true, "reads": true, "note": true, "inbound": true}
+
 var verbs = map[string]bool{
 	"pause": true, "resume": true, "all": true, "unall": true, "trial": true, "live": true,
 	"cover": true, "hold": true, "off": true, "admit": true, "leave": true, "review": true, "direct": true, "limit": true, "level": true, "ch-voice": true, "ch-wish": true, "ch-learn": true,
@@ -165,12 +168,18 @@ func sift(line []byte) (on, answer []byte) {
 	case "act":
 		// The mark of one chat, not that of everybody.
 		mark := m.Act.Do == "pp-mark" && m.Act.Tag == "chats"
-		if !verbs[m.Act.Do] && !mark {
+		// What the user allowed can be taken back from anywhere. A yes to a kind
+		// of work is given in the window of the Mac alone.
+		back := m.Act.Do == "pm-end" && kinds[m.Act.Tag]
+		if !verbs[m.Act.Do] && !mark && !back {
 			return refuse("readonly")
 		}
 		act := map[string]string{"do": m.Act.Do, "id": m.Act.ID, "app": m.Act.App}
 		if mark {
 			act["tag"], act["text"] = "chats", m.Act.Text
+		}
+		if back {
+			act["tag"] = m.Act.Tag
 		}
 		if m.Act.Do == "mv-now" || m.Act.Do == "mv-no" {
 			act["tag"] = m.Act.Tag // a chat, or a matter in one

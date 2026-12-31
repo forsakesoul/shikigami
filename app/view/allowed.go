@@ -31,6 +31,8 @@ func (m *Model) allows(x desk.Allowed) (title, about string) {
 		return t.Mandate, x.Text
 	case "reads":
 		return t.Reads, t.ReadsSub
+	case "same":
+		return m.T.Same.Row, dotted(x.To, x.Text)
 	case "note":
 		return t.Note(x.Text), t.NoteTo(x.To)
 	}

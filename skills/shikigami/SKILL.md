@@ -376,7 +376,9 @@ shikigami oncall ask --read-only '<…>'                                    # it
 shikigami oncall ask --blocked '<…>'                                      # your host's permission check stopped it: the user sees why you ask
 shikigami oncall job <id> [--done|--needs '<one sentence>']                # what the user gave you in the app's assistant and agreed to there, for that one time; then how it went
 shikigami oncall asked <id>                                               # the recorded answer
-shikigami oncall asked --others [<words>]                                # what the user agreed to in any session, and for whom. Seeing a yes is not having one: it holds only for the session named there. Ask again, and say what they agreed to before
+shikigami oncall asked --others [<words>]                                # what the user agreed to in any session, and for whom. Seeing a yes is not having one: it holds only for the session named there, unless --under below applies. Ask again, and say what they agreed to before
+shikigami oncall ask --same '<the kind of work>' '<…>'                      # you or others will do the like again in this project: in the app the user can agree to that too, until a time. Say only what is in it, never deleting, spending, access or keys
+shikigami oncall ask --under <id> --undo '<how to take it back>' '<what you do now, and why>'   # go by such a yes; plain ask names the ids. Only for what is clearly inside it. In doubt ask with --outside
 ```
 
 - `--checked` and `--advise` belong to every request to the user, also with `--no-hurry`, `--single` or `--user`, though the short examples

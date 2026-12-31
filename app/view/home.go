@@ -353,6 +353,11 @@ func (m *Model) ask(a desk.Ask) {
 		}
 		answers()
 	})
+	if m.canShare(a) { // below, as a narrow window has no room beside them
+		ui.Row().Style(s.Justify(s.End), s.Padding(0, 16, 12, 16)).Children(func() {
+			button(t.Same.Give, nil, plain, func() { m.shareThis(a) }).Disabled(m.locked)
+		})
+	}
 }
 
 // stuck is the chats that stopped by themselves.

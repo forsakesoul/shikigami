@@ -1,0 +1,74 @@
+package link
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"time"
+
+	"github.com/leeguooooo/shikigami/app/desk"
+)
+
+// Passes are kept by the app; see desk.Pass.
+type Passes interface {
+	List() ([]desk.Pass, error)
+	Keep(desk.Pass) error
+	Drop(ids []string) error
+}
+
+// tellPasses says to the service what the user agreed to. Without a word it
+// takes it that nothing is.
+func (c *Client) tellPasses() {
+	if c.Passes == nil {
+		return
+	}
+	c.passing.Lock() // so that what is said last is what is so
+	defer c.passing.Unlock()
+	list, err := c.Passes.List()
+	if err != nil {
+		return
+	}
+	c.mu.Lock()
+	p := c.proc
+	c.mu.Unlock()
+	if p == nil {
+		return // the next one is told when it starts
+	}
+	type pass struct {
+		ID      string `json:"id"`
+		Project string `json:"project"`
+		Text    string `json:"text"`
+		At      int64  `json:"at"`
+		Until   int64  `json:"until"`
+	}
+	out := []pass{}
+	for _, x := range list {
+		out = append(out, pass{x.ID, x.Project, x.Text, x.At.UnixMilli(), x.Until.UnixMilli()})
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), greetWithin)
+	defer cancel()
+	_, _ = p.call(ctx, map[string]any{"do": "same", "list": out}) // one from before this refuses, and shares nothing
+}
+
+// Share says yes to a request, and to the same kind of work until then.
+func (c *Client) Share(ctx context.Context, id, text string, until time.Time) error {
+	if c.Passes == nil {
+		return desk.ErrReadOnly
+	}
+	got, err := c.call(ctx, map[string]any{"do": "act", "act": map[string]any{"do": desk.AgreeSame, "id": id, "text": text, "until": until.UTC().Format(time.RFC3339Nano)}})
+	if err != nil {
+		return err
+	}
+	var x desk.Pass
+	if err := json.Unmarshal(got.OK, &x); err != nil {
+		return err
+	}
+	if x.ID == "" {
+		return errors.New("no answer to a yes")
+	}
+	if err := c.Passes.Keep(x); err != nil {
+		return err
+	}
+	c.tellPasses()
+	return nil
+}

@@ -54,6 +54,7 @@ type Text struct {
 	Calm      Calm
 	Origin    Origin
 	Allowed   Allowed
+	Same      Same
 	InForce   InForce
 	NoMore    NoMore
 	Receive   Receive
