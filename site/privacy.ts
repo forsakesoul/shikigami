@@ -61,7 +61,7 @@ export const privacyZh: Policy = {
       "撤回同意：在 iOS「设置」里可以关掉相机和本地网络权限，在 Android 的应用设置里可以关掉相机和通知权限。",
     ]],
     ["其他", [
-      "如果你在 iOS 里打开了「与 App 开发者共享」，苹果会把崩溃报告给开发者，里面没有你的消息。Android App 不发崩溃报告。",
+      "如果你在 iOS 里打开了「与 App 开发者共享」，苹果会把崩溃报告给开发者，里面没有你的消息。Android App 不发崩溃报告。用 TestFlight 装的，苹果还会把使用次数、崩溃和你主动发的反馈给开发者。反馈里有你写的话、截图和设备型号，填了邮箱也会带上。截图里可能有聊天内容，发之前看一眼。",
       "式神是工作用的工具，不面向儿童。政策有改动会更新这一页，历史版本在 GitHub 上看得到。",
       `有问题请到 <a href="${GH}/issues">GitHub</a> 上提。那里是公开的，别贴聊天内容。`,
     ]],
@@ -127,7 +127,7 @@ export const privacyEn: Policy = {
       "To withdraw a permission, turn off the camera or the local network for Shikigami in iOS Settings, or the camera and notifications in the app's settings on Android.",
     ]],
     ["Other", [
-      "If you turned on “Share With App Developers” in iOS, Apple passes crash reports to the developer. They do not contain your messages. The Android app sends no crash reports.",
+      "If you turned on “Share With App Developers” in iOS, Apple passes crash reports to the developer. They do not contain your messages. The Android app sends no crash reports. If you installed the app with TestFlight, Apple also gives the developer the number of sessions, crashes and the feedback you choose to send: your words, the screenshot, the device, and your email address if you enter it. A screenshot may show your chats, so look at it first.",
       "Shikigami is a tool for work and is not meant for children. Changes to this policy appear on this page, and earlier versions can be seen on GitHub.",
       `Questions: <a href="${GH}/issues">GitHub</a>. It is public, so please do not post what is in your chats.`,
     ]],
@@ -193,7 +193,7 @@ export const privacyJa: Policy = {
       "許可の取り消し：iOS の「設定」でカメラとローカルネットワークを、Android のアプリ設定でカメラと通知をオフにできます。",
     ]],
     ["その他", [
-      "iOS で「App デベロッパと共有」をオンにしていると、Apple がクラッシュレポートを開発者に渡します。メッセージは含みません。Android アプリはクラッシュレポートを送りません。",
+      "iOS で「App デベロッパと共有」をオンにしていると、Apple がクラッシュレポートを開発者に渡します。メッセージは含みません。Android アプリはクラッシュレポートを送りません。TestFlight で入れた場合は、使用回数、クラッシュ、自分で送ったフィードバックも Apple から開発者に渡ります。フィードバックには、書いた文章、スクリーンショット、機種と、入力した場合はメールアドレスが含まれます。スクリーンショットにチャットが写っていないか、送る前に確かめてください。",
       "式神は仕事のための道具で、子ども向けではありません。方針を変えるときはこのページを更新します。以前の版は GitHub で見られます。",
       `お問い合わせは <a href="${GH}/issues">GitHub</a> へ。公開の場所なので、チャットの内容は書かないでください。`,
     ]],
@@ -259,7 +259,7 @@ export const privacyEs: Policy = {
       "Para retirar un permiso, desactiva la cámara o la red local para Shikigami en los Ajustes de iOS, o la cámara y las notificaciones en los ajustes de la app en Android.",
     ]],
     ["Otros", [
-      "Si activaste en iOS compartir datos con los desarrolladores de apps, Apple entrega los informes de fallos al desarrollador. No contienen tus mensajes. La app para Android no envía informes de fallos.",
+      "Si activaste en iOS compartir datos con los desarrolladores de apps, Apple entrega los informes de fallos al desarrollador. No contienen tus mensajes. La app para Android no envía informes de fallos. Si instalaste la app con TestFlight, Apple también entrega al desarrollador el número de sesiones, los fallos y los comentarios que decidas enviar: tu texto, la captura, el dispositivo y tu correo si lo escribes. Una captura puede mostrar tus chats: mírala antes de enviarla.",
       "Shikigami es una herramienta de trabajo y no está pensada para niños. Los cambios de esta política aparecen en esta página, y las versiones anteriores se pueden ver en GitHub.",
       `Preguntas: <a href="${GH}/issues">GitHub</a>. Es público, así que no pegues el contenido de tus chats.`,
     ]],
@@ -326,7 +326,7 @@ export const privacyKo: Policy = {
       "권한을 거두려면 iOS 설정에서 시키가미의 카메라나 로컬 네트워크 권한을 끄고, Android에서는 앱 설정에서 카메라와 알림 권한을 끕니다.",
     ]],
     ["기타", [
-      "iOS에서 앱 개발자와 공유를 켜 두었다면 Apple이 충돌 보고서를 개발자에게 전달합니다. 메시지는 들어 있지 않습니다. Android 앱은 오류 보고서를 보내지 않습니다.",
+      "iOS에서 앱 개발자와 공유를 켜 두었다면 Apple이 충돌 보고서를 개발자에게 전달합니다. 메시지는 들어 있지 않습니다. Android 앱은 오류 보고서를 보내지 않습니다. TestFlight로 설치했다면 Apple이 사용 횟수, 충돌, 직접 보낸 피드백도 개발자에게 전달합니다. 피드백에는 쓴 글, 스크린샷, 기기 종류가 들어가고, 이메일 주소를 입력했다면 그것도 들어갑니다. 스크린샷에 대화가 보일 수 있으니 보내기 전에 확인하세요.",
       "시키가미는 업무용 도구이며 어린이를 대상으로 하지 않습니다. 이 방침이 바뀌면 이 페이지를 고치며, 이전 버전은 GitHub에서 볼 수 있습니다.",
       `문의는 <a href="${GH}/issues">GitHub</a>에 남겨 주세요. 공개된 곳이니 대화 내용은 붙이지 마세요.`,
     ]],

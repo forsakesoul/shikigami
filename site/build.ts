@@ -7,6 +7,7 @@ import { ko } from "./words-ko.ts";
 import { changelogFeed, changelogPage, changelogTitle, latest, releases } from "./changelog.ts";
 import { versions as brought } from "./latest.ts";
 import { helpEn, helpEs, helpJa, helpKo, helpPage, helpZh, type Help } from "./help.ts";
+import { withLink } from "./testflight.ts";
 import { privacyEn, privacyEs, privacyJa, privacyKo, privacyPage, privacyZh } from "./privacy.ts";
 
 const here = import.meta.dir, dist = here + "/dist", BASE = "https://shikigami.leeguoo.com/";
@@ -21,6 +22,9 @@ const all = [zh, en, ja, es, ko], glyphs = (of: (typeof zh)[]) => [...new Set(as
 const cuts = { "display.txt": glyphs([zh, en, es]), "display.ja.txt": glyphs([ja]), "display.ko.txt": glyphs([ko]) };
 if (process.argv.includes("--glyphs")) { for (const [name, text] of Object.entries(cuts)) await Bun.write(`${here}/assets/${name}`, text); process.exit(0); }
 for (const [name, text] of Object.entries(cuts)) if ((await read("assets/" + name)) !== text) throw new Error("headings changed: run sh site/font.sh, see there");
+
+const beta = (await read("../app/words/testflight.txt")).trim();
+for (const w of all) Object.assign(w, withLink(w, beta));
 
 const versions = await releases(here + "/..");
 await rm(dist, { recursive: true, force: true });
