@@ -70,6 +70,10 @@ func main() {
 	m := view.NewModel(svc, t, mygo.RunOnMain)
 	m.Demo = made != ""
 	if dir, err := mygo.App.Path(mygo.PathUserData); err == nil {
+		if made == "" {
+			client.Log = &link.Log{Path: filepath.Join(dir, "app.log")}
+			m.Wrong = client.Log.App
+		}
 		m.Kept = &keep.Days{Path: filepath.Join(dir, "days"), Key: keep.Secret("days")}
 		m.KeptWaits = &keep.Waits{Path: filepath.Join(dir, "waits"), Key: keep.Secret("waits")}
 		m.KeptTalk = &keep.Talk{Path: filepath.Join(dir, "talk"), Key: keep.Secret("talk")}

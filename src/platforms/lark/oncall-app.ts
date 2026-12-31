@@ -23,7 +23,10 @@ import { cliRunner } from "../run.ts";
 import { withHabits, handedTo, hangs, pollerPath, readState, removeWatch } from "../../wake.ts";
 import { nextTime, Unclear } from "../../when.ts";
 import { draft } from "../../draft.ts";
-import { larkCalendar } from "./calendar.ts";
+import { larkCalendar, why } from "./calendar.ts";
+import { AppTrouble } from "../app-trouble.ts";
+import { redact } from "../../report.ts";
+import { knownNames, withoutNames } from "../../report-names.ts";
 import { chatPlatform } from "../index.ts";
 import { home, receiverRunning, type Desk } from "./oncall.ts";
 import { CHAT_APPS, chatApp, detectLang, localeOf, type ChatApp } from "../../i18n.ts";
@@ -147,7 +150,27 @@ const voiced = (v: ChatVoice | undefined, here: boolean) => {
   const lines = v.text.split("\n"), own = here || !v.learnt ? lines : lines.filter((l) => !l.includes(" → ")), hidden = lines.length - own.length;
   return { voice: { text: own.join("\n"), before: here || !v.learnt || !v.before.includes(" → ") ? v.before : "", at: new Date(v.at).toISOString(), ...(hidden ? { hidden } : {}), ...(v.learnt?.at === v.at ? { learnt: v.learnt.n } : {}) } };
 };
-class Refused extends Error { constructor(public code: Code, message: string = code, public at?: Spot) { super(message); } }
+/** maybe: it was begun, and may have been done all the same. */
+class Refused extends Error { constructor(public code: Code, message: string = code, public at?: Spot, public maybe = false) { super(message); } }
+/** Failed, with what the program or the chat app said. */
+const because = (e: unknown): Refused => (e instanceof Refused ? e : new Refused("failed", e instanceof Error ? e.message : String(e)));
+/** No answer came: whether it was done is not known. lark-cli that was stopped ends with "exit null". */
+const NO_ANSWER = /time[ds]?[ -]?out|exit null|ECONNRESET|EPIPE|socket hang up|connection (?:reset|closed)|\baborted\b/i;
+/** redact() breaks each @ with one, for GitHub. Here nobody is notified. */
+const ZERO_WIDTH = String.fromCharCode(0x200b);
+/** What the user reads under the app's own words, and the same for its log on this computer: without names, and without what was asked for. */
+export function reasonOf(message: string, asked: unknown, names: () => readonly string[] = knownNames): { message: string; note: string } {
+  const given: string[] = [], walk = (x: unknown): void => { if (typeof x === "string") given.push(x); else if (x !== null && typeof x === "object") Object.values(x).forEach(walk); };
+  const m = (asked ?? {}) as Record<string, unknown>, act = (m.act ?? {}) as Record<string, unknown>;
+  walk(Object.fromEntries(Object.entries(m).filter(([k]) => k !== "do" && k !== "id" && k !== "act" && k !== "step")));
+  walk(Object.fromEntries(Object.entries(act).filter(([k]) => k !== "do")));
+  // A form with several fields sends them as lines.
+  const open = (typeof m.key === "string" ? m.key.split("\n") : []).map((x) => x.trim()).filter((x) => x.length > 2).reduce((s, x) => s.replaceAll(x, "[secret]"), message);
+  const clean = (s: string) => redact(s).text.replaceAll(ZERO_WIDTH, "").slice(0, 2_000);
+  let note = open;
+  for (const g of given.sort((a, b) => b.length - a.length)) if ([...g.trim()].length > 1) note = note.replaceAll(g.trim(), "[…]");
+  return { message: clean(open), note: clean(withoutNames(note, names()).text) };
+}
 
 /** When the user was told what WeChat announced on December 3, 2026 about automatic replies. Those who had connected it before are told once. */
 const WECHAT_NEWS = "wechat-news";
@@ -489,11 +512,12 @@ export class AppSession {
   }
   /** Answers one line. Never throws. */
   async handle(line: string): Promise<object> {
-    let id: unknown = null;
+    let id: unknown = null, asked: unknown;
     try {
       if (line.length > LINE_MAX) throw new Refused("unknown", "Too long");
       const m = JSON.parse(line) as Record<string, unknown>;
       if (typeof m !== "object" || m === null) throw new Refused("unknown");
+      asked = m;
       id = typeof m.id === "number" || typeof m.id === "string" ? m.id : null;
       switch (m.do) {
         case "hello": this.withPeople = m.people === true; return { id, ok: await this.hello(m.protocol, m.locale, m.apps, m.cards) };
@@ -551,7 +575,10 @@ export class AppSession {
     } catch (error) {
       const known = error instanceof Refused ? error.code : error instanceof Trouble ? (error.code === "args" ? "failed" : error.code) : error instanceof SyntaxError ? "unknown" : "failed";
       const at = this.withPeople && (error instanceof Refused || error instanceof Trouble) ? error.at : undefined;
-      return { id, error: known, ...(at ? { at } : {}), message: error instanceof Error && !(error instanceof SyntaxError) ? error.message.slice(0, 200) : "" }; // a syntax error quotes the line, which may hold a key
+      const said = error instanceof Error && !(error instanceof SyntaxError) ? error.message : ""; // a syntax error quotes the line, which may hold a key
+      const maybe = (error instanceof Refused && error.maybe) || NO_ANSWER.test(said) ? { maybe: true } : {};
+      if (known !== "failed" || said === "" || said === known) return { id, error: known, ...(at ? { at } : {}), ...maybe, message: said.slice(0, 200) };
+      return { id, error: known, ...(at ? { at } : {}), ...maybe, ...reasonOf(said, asked) };
     }
   }
 
@@ -586,13 +613,13 @@ export class AppSession {
     // Most steps change nothing yet, and somebody scanning a code must not wait for whatever else is under way.
     if (m.step === "connect") {
       let got: Step;
-      try { got = await to.connect(text(m.key, 2_000), text(m.field, 20), l); } catch { throw new Refused("failed"); }
+      try { got = await to.connect(text(m.key, 2_000), text(m.field, 20), l); } catch (e) { throw because(e); }
       if (got.done) await this.inTurn(async () => { await this.lookAtApps(); this.changed(); });
       return got;
     }
     return this.inTurn(async () => {
       let got: object;
-      try { got = await to.disconnect(l); } catch { throw new Refused("failed"); }
+      try { got = await to.disconnect(l); } catch (e) { throw because(e); }
       await this.lookAtApps();
       this.changed();
       return got;
@@ -802,7 +829,7 @@ export class AppSession {
     let chat = id, peer: string | undefined;
     if (on && (id.startsWith("@") || app !== "wechat")) {
       const had = app === "wechat" ? undefined : [...Object.values((side!.plan() as { targets: Record<string, Target> } | undefined)?.targets ?? {}), ...side!.rooms().map((r) => r.target)].find(is) ?? seen;
-      try { ({ chat, peer } = had ?? (await side!.api.resolve("person", name))); } catch { throw new Refused("failed"); }
+      try { ({ chat, peer } = had ?? (await side!.api.resolve("person", name))); } catch (e) { throw because(e); }
       if (!id.startsWith("@") && (peer ?? chat) !== id) throw new Refused("failed"); // somebody else of that name
     }
     if (chat.endsWith("@chatroom")) throw new Refused("gone");
@@ -818,7 +845,7 @@ export class AppSession {
       await this.allowed();
       const member = this.desk.party?.members().find((x) => x.chat === chat);
       if (member) { if (!this.desk.party!.transfer(chat, member.owner, to)) throw new Refused("gone"); }
-      else if (m.group || (await this.deps.run(...(selfCommand() as [string, ...string[]]), "lark", "handoff", chat, "--to", to)) === null) throw new Refused("failed");
+      else if (m.group || (await this.deps.run(...(selfCommand() as [string, ...string[]]), "lark", "handoff", chat, "--to", to)) === null) throw new Refused("failed", undefined, undefined, true); // stopped after ten seconds, or refused
       this.changed();
     }, s.name + (s.project ? " · " + s.project : ""));
   }
@@ -1042,7 +1069,7 @@ export class AppSession {
       if (verb === "bk-save" || verb === "bk-open") {
         const b = this.withPeople ? this.deps.backup : undefined, path = text(a.id, 2_000), password = text(a.text, 1_000);
         if (!b || !path) throw new Refused("unknown");
-        const why = (e: unknown) => { const w = /^backup file: (\w+)/.exec(e instanceof Error ? e.message : "")?.[1]; return new Refused(w === "password" ? "password" : w === "format" ? "file" : w === "newer" ? "newer" : "failed"); };
+        const why = (e: unknown) => { const w = /^backup file: (\w+)/.exec(e instanceof Error ? e.message : "")?.[1]; return new Refused(w === "password" ? "password" : w === "format" ? "file" : w === "newer" ? "newer" : "failed", w ? undefined : e instanceof Error ? e.message : undefined); };
         if (verb === "bk-save") { try { await b.save(path, password); } catch (e) { throw why(e); } return undefined; }
         let got: ReturnType<Backups["open"]>;
         try { got = b.open(path, password, this.lang()); } catch (e) { throw why(e); }
@@ -1060,7 +1087,7 @@ export class AppSession {
         if (!b || !c) throw new Refused("gone");
         return this.wonder(new Date(c.at).toLocaleString("sv").slice(5, 16), "", async () => {
           await this.allowed();
-          try { b.back(c.id); this.deps.daily?.renew?.(); this.deps.memory?.renew?.(); } catch (e) { console.error(String(e).slice(0, 200)); throw new Refused(/backup: gone/.test(String(e)) ? "gone" : "failed"); }
+          try { b.back(c.id); this.deps.daily?.renew?.(); this.deps.memory?.renew?.(); } catch (e) { console.error(String(e).slice(0, 200)); throw /backup: gone/.test(String(e)) ? new Refused("gone") : because(e); }
           this.done();
         });
       }
@@ -1113,7 +1140,7 @@ export class AppSession {
       if (verb.startsWith("fd-")) return !this.withPeople ? Promise.reject(new Refused("unknown")) : this.account(this.deps.front, verb, wish.id, text(a.text, 4_000));
       if (verb.startsWith("wc-")) return !this.withPeople ? Promise.reject(new Refused("unknown")) : this.account(this.deps.wecom, verb, wish.id, "");
       if (verb === "mailstart") {
-        if ((await this.deps.run(...(selfCommand() as [string, ...string[]]), "mail", "start")) === null) throw new Refused("failed");
+        if ((await this.deps.run(...(selfCommand() as [string, ...string[]]), "mail", "start")) === null) throw new Refused("failed", undefined, undefined, true);
         this.changed();
         return undefined;
       }
@@ -1790,7 +1817,9 @@ export class AppSession {
       return got;
     }));
     const items = all.flatMap((r, i) => (r.status === "fulfilled" ? r.value.filter((f) => f.peer !== desks[i]!.plan().owner) : []));
-    if (all.every((r) => r.status === "rejected")) return { items: [], in: "failed" };
+    // Why it cannot be searched: without the permission, signed out, or what the app said.
+    const no = all.every((r) => r.status === "rejected") ? (all[0] as PromiseRejectedResult).reason : undefined;
+    if (no !== undefined) return { items: [], in: "failed", why: no instanceof AppTrouble && no.login ? "signin" : why(no).why, say: reasonOf(no instanceof Error ? no.message : String(no), {}, () => []).message };
     const gone = app === "lark" ? leftIn(this.desk.db) : new Map(), last = (f: Folk) => Number(gone.has(f.peer));
     const out = items.sort((a, b) => last(a) - last(b)).slice(0, SHOWN).map((f) => ({ key: keyOf(app, f.peer), name: f.name, app, ...(f.team ? { team: f.team } : {}), ...(f.match ? { match: f.match } : {}), ...(f.chat === "" ? { never: true } : {}) }));
     for (const x of out) { this.met.delete(x.key); this.met.set(x.key, x.name); }
@@ -2105,7 +2134,7 @@ export class AppSession {
   private async needs(d: Desk, chat: string): Promise<undefined> {
     const x = this.withPeople ? this.listed((e, c) => e === d && c === chat)[0] : undefined;
     if (!x) throw new Refused("gone");
-    if (!(await missedOne(d, x.target, this.deps.now()).catch(() => { throw new Refused("failed"); }))) throw new Refused("gone");
+    if (!(await missedOne(d, x.target, this.deps.now()).catch((e) => { throw because(e); }))) throw new Refused("gone");
     return this.onWait("wt-write", d, chat, "");
   }
   /** What the user does with a chat that waits for them. */

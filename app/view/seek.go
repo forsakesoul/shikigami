@@ -2,6 +2,7 @@ package view
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -68,9 +69,10 @@ func (f *folk) key(name string) string {
 // sought is what the apps answered to a name.
 type sought struct {
 	query string
-	found []desk.Found        // also by another name
-	in    map[desk.App]string // as in desk.Folk
-	left  int                 // that have not answered
+	found []desk.Found           // also by another name
+	in    map[desk.App]string    // as in desk.Folk
+	lacks map[desk.App]desk.Folk // those that could not be asked
+	left  int                    // that have not answered
 }
 
 func (x sought) has(key string) bool {
@@ -103,11 +105,15 @@ func (m *Model) lookFor(query func() string, skip func(q string) bool, apps []de
 					}
 					if err != nil { // a service from before this
 						got = desk.Folk{}
+						var failed *desk.Failed
+						if errors.As(err, &failed) && failed.Code != "unknown" {
+							got = desk.Folk{In: "failed", Say: m.why(err)}
+						}
 					}
 					was := now.Peek()
-					x := sought{q, slices.Concat(was.found, got.Items), map[desk.App]string{app: got.In}, was.left - 1}
+					x := sought{q, slices.Concat(was.found, got.Items), map[desk.App]string{app: got.In}, map[desk.App]desk.Folk{app: got}, was.left - 1}
 					for k, v := range was.in {
-						x.in[k] = v
+						x.in[k], x.lacks[k] = v, was.lacks[k]
 					}
 					for _, p := range got.Items {
 						each(p)
@@ -135,6 +141,30 @@ func (m *Model) nowhere(x sought, apps []desk.App) string {
 	return t.NotFound(x.query, strings.Join(places, t.And))
 }
 
+// unsearched are the apps that could not be searched, each with why.
+func (m *Model) unsearched(x sought, apps []desk.App) (out []string) {
+	t := m.T.Seek
+	for _, app := range apps {
+		switch in, ok := x.in[app]; {
+		case in == "failed" && x.lacks[app].Why == "scope":
+			out = append(out, t.Denied(m.appName(app)))
+		case in == "failed" && x.lacks[app].Why == "signin":
+			out = append(out, t.SignedOut(m.appName(app)))
+		case in == "failed":
+			text := t.Failed(m.appName(app))
+			if say := desk.Plain(x.lacks[app].Say); say != "" {
+				text += "\n" + say
+			}
+			out = append(out, text)
+		case in == "chats":
+			out = append(out, t.OnlyChats(m.appName(app)))
+		case ok && in == "" && app == desk.Lark:
+			out = append(out, t.NoLark)
+		}
+	}
+	return out
+}
+
 // directories are the apps to look for people in.
 func (m *Model) directories() []desk.App {
 	return slices.DeleteFunc(m.searched(), func(a desk.App) bool {
@@ -152,21 +182,7 @@ func (m *Model) whoField(who *ui.Signal[string], f *folk, apps []desk.App, fixed
 		f.add(p.Key, p.Name, p.Team, m.appName(p.App))
 	})
 	// Not only when there is nobody: an app that cannot be asked is said too.
-	missing := func() []string {
-		var out []string
-		x := now.Get()
-		for _, app := range apps {
-			switch in, ok := x.in[app]; {
-			case in == "failed":
-				out = append(out, t.Failed(m.appName(app)))
-			case in == "chats":
-				out = append(out, t.OnlyChats(m.appName(app)))
-			case ok && in == "" && app == desk.Lark:
-				out = append(out, t.NoLark)
-			}
-		}
-		return out
-	}
+	missing := func() []string { return m.unsearched(now.Get(), apps) }
 	of := func() []string {
 		f.grown.Get()
 		q, x := strings.TrimSpace(cb.Filter()), now.Get()

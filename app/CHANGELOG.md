@@ -1,5 +1,9 @@
 # Shikigami for Mac
 
+## 0.42.0
+
+- **When something does not work,** the app and the phone say why in small print below. If no answer came, they say that it may or may not have been done, no longer that nothing changed. Choosing whom somebody reports to tells apart nobody found, no permission and an error, and also finds colleagues who are not on the page yet. The last errors are kept in `~/.shikigami/oncall/app.log`, without names or chats, and `shikigami doctor` lists when and at what (#727).
+
 ## 0.41.0
 
 - **The island beside the middle, or on a screen without a notch,** is a small capsule below the menu bar with the fox and what goes on, no longer a thin black line. An open card floats there too. The settings say Top left, Top center and Top right. On a second display whose menu bar the system does not count, it no longer covers that bar (#717).

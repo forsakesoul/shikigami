@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { AppSession, PROTOCOL, testHome, type Deps } from "../src/platforms/lark/oncall-app.ts";
+import { AppSession, PROTOCOL, reasonOf, testHome, type Deps } from "../src/platforms/lark/oncall-app.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { dayKey } from "../src/platforms/lark/away.ts";
 import { clockText, note, words } from "../src/platforms/lark/followup.ts";
@@ -1399,6 +1399,17 @@ test("who connected WeChat before is told once what it announced, and who connec
   expect(desk.get<number | null>("wechat-news")).toBe(now);
 });
 
+test("why something failed is told without keys, and for the log without names", async () => {
+  const told = reasonOf("Lark refused 小林 the matter 周报 with k-secret-1 and token=abcdef from " + homedir() + "/x @小林", { do: "join", key: "id-7\nk-secret-1", act: { do: "pp-set", text: "周报" } }, () => ["小林"]);
+  expect(told.message).toBe("Lark refused 小林 the matter 周报 with [secret] and token=[redacted] from ~/x @小林");
+  expect(told.note).not.toMatch(/小林|周报|k-secret|abcdef/);
+  const fails = async (e: Error) => { s = new AppSession(desk, { ...deps, sessions: () => { throw e; } }); await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true }); return send({ id: 1, do: "sessions", query: "" }); };
+  expect(await fails(Error("database is locked"))).toMatchObject({ error: "failed", message: "database is locked", note: "database is locked" });
+  expect(await fails(Error("database is locked"))).not.toHaveProperty("maybe");
+  // Without an answer nobody knows whether it was done.
+  expect(await fails(Error("lark-cli: exit null"))).toMatchObject({ error: "failed", maybe: true });
+});
+
 test("the directory finds who the user never wrote with, by department, and is no error without Lark", async () => {
   await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
   const calls: string[][] = [];
@@ -1429,7 +1440,12 @@ test("the directory finds who the user never wrote with, by department, and is n
   expect((await act("pp-set", { id: "ou_nobody", tag: "title", text: "会计" })).error).toBeDefined();
 
   down = true;
-  expect(await folk("顾")).toEqual({ items: [], in: "failed" });
+  // Signed out, without the permission, or something else: each is said.
+  expect(await folk("顾")).toEqual({ items: [], in: "failed", why: "signin", say: "not signed in" });
+  desk.api.get = async () => { throw Error("missing required scope(s): contact:user:search"); };
+  expect(await folk("顾")).toMatchObject({ in: "failed", why: "scope" });
+  desk.api.get = async () => { throw Error("internal error 2200 at https://example.com/a?b=c"); };
+  expect(await folk("顾")).toEqual({ items: [], in: "failed", why: "failed", say: "internal error 2200 at [url]" });
   // A phone cannot look.
   await send({ id: 1, do: "hello", protocol: PROTOCOL });
   expect(await send({ id: 1, do: "folk", app: "lark", query: "温" })).toMatchObject({ error: "unknown" });

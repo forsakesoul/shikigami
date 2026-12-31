@@ -154,6 +154,14 @@ func fake(kind string) {
 					say(`{"id":%d,"ok":{"app":"iTerm","tty":"ttys001"}}`, m.ID)
 				}
 			case "hold":
+				switch m.Act["id"] {
+				case "why":
+					say(`{"id":%d,"error":"failed","message":"小林: disk full","note":"disk full"}`, m.ID)
+					continue
+				case "maybe":
+					say(`{"id":%d,"error":"failed","message":"timed out","maybe":true}`, m.ID)
+					continue
+				}
 				say(`{"id":%d,"error":"%s","message":""}`, m.ID, m.Act["id"])
 			case "nt-open":
 				say(`{"id":%d,"ok":{"page":"home","ask":%q}}`, m.ID, m.Act["id"])
