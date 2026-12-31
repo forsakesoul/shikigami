@@ -22,10 +22,11 @@ const SHOWN = "site-shown", ENDED = "site-ended", TRY = "site-try:", HELD = "sit
 export const HOLD_MS = 3_600_000, IDLE_MS = 90 * 86_400_000, WAIT_MS = 8_000, ONCE_MS = 30 * 60_000, RUN_MS = 5 * 60_000;
 
 /** Money and passwords: asked about each time. No list is complete, and the question says so. */
-const MONEY = /(?:^|[.-])(?:[a-z]*bank(?:ing|en|of[a-z]*)?|banco[a-z]*|banque[a-z]*|cuentas?|pay(?:pal|pay|oneer|ments?)?|[a-z]*pay|checkout|billing|wallets?|brokers?(?:age)?|securities|trading|invest(?:ing|ments?)?|crypto|stripe|alipay|tenpay|unionpay|95516|wise|revolut|venmo|klarna|adyen|coinbase|binance|kraken|okx|bybit|robinhood|fidelity|schwab|vanguard|futu(?:nn|hk)?|tigerbrokers|cmbchina|icbc|ccb|boc|abchina|bankcomm|spdb|citic(?:bank)?|smbc(?:-card)?|mufg|mizuho[a-z]*|rakuten-(?:sec|card|bank)|sbisec|netbk|monex|hsbc|citi|chase|wellsfargo|santander|bbva|caixabank|bitwarden|vaultwarden|vault|1password|lastpass|dashlane|keeper(?:security)?|keepersecurity|nordpass|proton-?pass|keytomo)(?=[.-]|$)/i;
+const MONEY = /(?:^|[/.-])(?:[a-z]*bank(?:ing|en|of[a-z]*)?|banco[a-z]*|banque[a-z]*|cuentas?|pay(?:pal|pay|oneer|ments?)?|[a-z]*pay|checkout|billing|wallets?|brokers?(?:age)?|securities|trading|invest(?:ing|ments?)?|crypto|stripe|alipay|tenpay|unionpay|95516|wise|revolut|venmo|klarna|adyen|coinbase|binance|kraken|okx|bybit|robinhood|fidelity|schwab|vanguard|futu(?:nn|hk)?|tigerbrokers|cmbchina|icbc|ccb|boc|abchina|bankcomm|spdb|citic(?:bank)?|smbc(?:-card)?|mufg|mizuho[a-z]*|rakuten-(?:sec|card|bank)|sbisec|netbk|monex|hsbc|citi|chase|wellsfargo|santander|bbva|caixabank|bitwarden|vaultwarden|vault|1password|lastpass|dashlane|keeper(?:security)?|keepersecurity|nordpass|proton-?pass|keytomo)(?=[.-]|$)/i;
 export const guarded = (s: Pick<Site, "host" | "frame">): boolean => MONEY.test(s.host) || (s.frame !== undefined && MONEY.test(s.frame));
 
-const HOST = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?::\d{1,5})?$/;
+/** With its port, and marked where it is not encrypted: that is another place. */
+const HOST = /^(?=.{1,260}$)(?:http:\/\/)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?::\d{1,5})?$/;
 export const isSite = (x: unknown): x is Site => {
   const s = x as Site;
   return typeof s === "object" && s !== null && typeof s.host === "string" && HOST.test(s.host) && (s.frame === undefined || (typeof s.frame === "string" && HOST.test(s.frame))) && (s.manager === "bitwarden" || s.manager === "1password") && typeof s.item === "string" && s.item !== "" && s.item.length <= 100 && typeof s.name === "string" && s.name.length <= 80;

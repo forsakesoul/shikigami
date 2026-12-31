@@ -21,7 +21,7 @@ const tick = async (ms: number) => { later(ms); await app.look(); };
 const run: CliRun = async (args) => { calls.push([...args]); return { code: 0, stdout: JSON.stringify(args.includes("--check") ? page : result), stderr: "" }; };
 const go = async (o: { me?: string; project?: string } = {}) => { out = []; await signin(desk, ["tab1", "--why", "to read the build log", "--project", o.project ?? "Atlas"], () => o.me ?? ONE, { run, now: Date.now, wait: tick, print: (s) => out.push(s), manager: "bitwarden" }); return out.join("\n"); };
 const open = () => (desk.db.query("select v from local where k glob 'ask:*' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Ask).filter((a) => a.state === "open");
-const at = (s: Site) => { page = { success: true, data: { host: s.host, ...(s.frame ? { frame: s.frame } : {}), item: s.item, name: s.name, origin: "https://" + s.host } }; };
+const at = (s: Site) => { const web = (h: string) => (h.startsWith("http://") ? h : "https://" + h); page = { success: true, data: { host: "whatever", ...(s.frame ? { frame: web(s.frame) } : {}), item: s.item, name: s.name, origin: web(s.host) } }; };
 const give = (a: Ask, choice: Choice, seen: Partial<{ project: string; site: Site; request: string }> = {}) => { const g = app.give(a.id, { project: a.site!.project, site: a.site!.at, request: a.text, ...seen }, (x) => x.text, choice, Date.now() + 60 * MIN); if (typeof g === "object") { kept.push(g); told(); } return g; };
 beforeEach(() => {
   setSystemTime(new Date(2026, 11, 30, 10));
@@ -49,7 +49,7 @@ test("the first time the user is asked; one yes is good for every session of the
   expect(entries(desk)).toMatchObject([{ host: "app.example.com", project: "Atlas", owner: ONE, result: "in" }, { owner: TWO }]);
   expect(JSON.stringify(entries(desk))).not.toContain("Example"); // not even which account
   // Not for another project, another host of the same site, another login, or a form in another frame.
-  for (const [s, project] of [[HUB, "Nimbus"], [{ ...HUB, host: "example.com" }, "Atlas"], [{ ...HUB, host: "x.app.example.com" }, "Atlas"], [{ ...HUB, item: "id-9" }, "Atlas"], [{ ...HUB, frame: "login.example.net" }, "Atlas"]] as const) { at(s); expect(await go({ project })).toContain("The user is asked"); }
+  for (const [s, project] of [[HUB, "Nimbus"], [{ ...HUB, host: "example.com" }, "Atlas"], [{ ...HUB, host: "x.app.example.com" }, "Atlas"], [{ ...HUB, host: "app.example.com:8443" }, "Atlas"], [{ ...HUB, host: "http://app.example.com" }, "Atlas"], [{ ...HUB, item: "id-9" }, "Atlas"], [{ ...HUB, frame: "login.example.net" }, "Atlas"]] as const) { at(s); expect(await go({ project })).toContain("The user is asked"); }
 });
 test("a yes comes from the app's window alone: not from a chat, a file, or a request that was changed", async () => {
   await go();
@@ -97,7 +97,7 @@ test("for a whole project: new sites are in it, with a line in the report the fi
   expect(await go()).toContain("The user is asked");
 });
 test("which sites are about money or passwords", () => {
-  for (const host of ["www.paypal.com", "bank.example.com", "deutsche-bank.de", "onlinebanking.example.com", "netbanking.example.in", "checkout.example.com", "dashboard.stripe.com", "www.alipay.com", "pay.weixin.qq.com", "vault.bitwarden.com", "my.1password.com", "www.cmbchina.com", "www.rakuten-sec.co.jp", "www.paypay.ne.jp", "app.wise.com"]) expect([host, guarded({ host })]).toEqual([host, true]);
+  for (const host of ["www.paypal.com", "bank.example.com", "deutsche-bank.de", "onlinebanking.example.com", "netbanking.example.in", "checkout.example.com", "dashboard.stripe.com", "www.alipay.com", "pay.weixin.qq.com", "vault.bitwarden.com", "my.1password.com", "www.cmbchina.com", "www.rakuten-sec.co.jp", "www.paypay.ne.jp", "app.wise.com", "http://paypal.com", "bank.example.com:8443"]) expect([host, guarded({ host })]).toEqual([host, true]);
   for (const host of ["github.com", "jira.example.com", "www.notion.so", "gitlab.example.com", "paper.example.com", "app.linear.app"]) expect([host, guarded({ host })]).toEqual([host, false]);
   expect(guarded({ host: "shop.example.com", frame: "www.paypal.com" })).toBe(true);
   for (const host of ["", "a b.com", "https://x.com", "x.com/path", "-a.com", "bücher.example"]) expect(isSite({ ...HUB, host })).toBe(false);
@@ -172,7 +172,9 @@ test("what the browser says is not believed blindly, and the question is there i
   await expect(go()).rejects.toThrow("a  Work\nb  Private");
   page = { success: true, data: { alreadySignedIn: true } };
   expect(await go()).toContain("signed in already");
-  for (const data of [{}, { host: "x y", item: "a", name: "n", origin: "https://x" }, { host: "a.com", name: "n", origin: "https://a.com" }]) { page = { success: true, data }; await expect(go()).rejects.toThrow("did not say which site"); }
+  for (const data of [{}, { item: "a", name: "n", origin: "https://x y" }, { item: "a", name: "n", origin: "ftp://a.com" }, { name: "n", origin: "https://a.com" }]) { page = { success: true, data }; await expect(go()).rejects.toThrow("did not say which site"); }
+  page = { success: true, data: { confirmation_required: true, site: "a.com" } };
+  await expect(go()).rejects.toThrow("side panel");
   page = { success: false, error: "unknown flag --check" };
   await expect(go()).rejects.toThrow("unknown flag");
   await expect(signin(desk, ["tab1"], () => ONE, { run })).rejects.toThrow("--why");

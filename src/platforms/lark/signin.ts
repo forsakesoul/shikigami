@@ -40,9 +40,11 @@ export const siteWords: Record<Locale, { text: (s: Site, project: string, why: s
   },
 };
 
-/** What chrome-use says about the page: the host, the frame of the form, and which login it would use. Nothing secret is in it. */
+/** What chrome-use says about the page: the origin, that of the frame of the form, and which login it would use. Nothing secret is in it. */
 export type Page = { state: "form"; site: Site; origin: string } | { state: "in" } | { state: "several"; items: { id: string; name: string }[] } | { state: "failed"; why: string };
 const text = (v: unknown, most: number): string => (typeof v === "string" ? v.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim().slice(0, most) : "");
+/** An origin as people know it: https goes without saying. */
+const place = (origin: unknown): string => { const o = text(origin, 300).toLowerCase(); return o.startsWith("https://") ? o.slice(8) : o; };
 export async function look(run: CliRun, session: string, manager: Manager, item?: string): Promise<Page> {
   const r = await run(["--session", session, "--json", "auth", "login", FLAG[manager], "--check", ...(item ? ["--item", item] : [])]);
   if (r.code === 127) return { state: "failed", why: "chrome-use is not installed" };
@@ -50,7 +52,8 @@ export async function look(run: CliRun, session: string, manager: Manager, item?
   if (got.success !== true || !isObject(d)) return { state: "failed", why: text(got.error, 300) || "chrome-use cannot look at the sign-in page. It may need an update" };
   if (d.alreadySignedIn === true) return { state: "in" };
   if (Array.isArray(d.candidates)) return { state: "several", items: d.candidates.filter(isObject).map((c: Json) => ({ id: text(c.id, 100), name: text(c.name, 80) })).filter((c) => c.id !== "").slice(0, 20) };
-  const site = { host: text(d.host, 260).toLowerCase(), ...(d.frame ? { frame: text(d.frame, 260).toLowerCase() } : {}), manager, item: text(d.item, 100), name: text(d.name, 80) };
+  if (d.confirmation_required === true) return { state: "failed", why: "chrome-use asks the user first whether it may work on this site, in its side panel" };
+  const site = { host: place(d.origin), ...(d.frame ? { frame: place(d.frame) } : {}), manager, item: text(d.item, 100), name: text(d.name, 80) };
   return isSite(site) && typeof d.origin === "string" ? { state: "form", site, origin: d.origin } : { state: "failed", why: "chrome-use did not say which site this is" };
 }
 /** Has chrome-use sign in, only at that origin and with that login. */
