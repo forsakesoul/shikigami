@@ -42,16 +42,17 @@ fi
 "$tools/aapt2" dump badging "$apk" >"$work/about"
 grep -q "^package: name='com.leeguooooo.shikigami.phone' .*versionName='$version'" "$work/about" || { echo "not version $version of the app: $apk" >&2; exit 1; }
 
-out=$PWD/app/phone/build/release
-mkdir -p "$out"
 # What mygo signed with the debug key of this computer is signed anew.
 "$tools/apksigner" sign --ks "$ANDROID_KEYSTORE" --ks-key-alias "$ANDROID_KEY_ALIAS" --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
-  --v4-signing-enabled false --out "$out/$name" "$apk"
-"$tools/zipalign" -c -P 16 4 "$out/$name"
+  --v4-signing-enabled false --out "$work/$name" "$apk"
+"$tools/zipalign" -c -P 16 4 "$work/$name"
 signer() { "$tools/apksigner" verify --print-certs "$1" >"$work/certs" && sed -n 's/.*certificate SHA-256 digest: //p' "$work/certs"; }
-key=$(signer "$out/$name")
+key=$(signer "$work/$name")
 [ -n "$key" ] || { echo "not signed: $name" >&2; exit 1; }
 ! grep -q 'CN=Android Debug' "$work/certs" || { echo "that is a debug key" >&2; exit 1; }
+out=$PWD/app/phone/build/release
+mkdir -p "$out"
+mv "$work/$name" "$out/"
 (cd "$out" && shasum -a 256 "$name" >"$name.sha256" && cat "$name.sha256")
 echo "signed with $key"
 if [ "$publish" != --publish ]; then
