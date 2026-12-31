@@ -94,6 +94,7 @@ var en = Text{
 	Calendars: calendarsEn,
 	Away:      awayEn, Handover: handoverEn, Decide: decideEn, Waits: waitsEn, Prons: pronEn,
 	Heard: heardEn,
+	Stuck: stuckEn,
 	Calm:  calmEn, WxNews: weChatEn, Folder: folderEn, Island: islandEn,
 	Daily:  dailyEn,
 	Year:   yearEn,

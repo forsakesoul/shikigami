@@ -96,6 +96,11 @@ func main() {
 		svc = a.link
 	}
 	a.m = view.NewModel(svc, t, mygo.RunOnMain)
+	if *made {
+		a.m.Checkup = a.demo.Checkup
+	} else {
+		a.m.Checkup = a.link.Checkup
+	}
 	if !*made && !quietly {
 		name, _ := os.Hostname()
 		a.host = pair.NewHost(strings.TrimSuffix(name, ".local"), keep.Secret("phones"), link.Open)

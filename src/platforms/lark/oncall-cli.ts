@@ -47,7 +47,7 @@ import { bar, linksWork, openLink, removeLinks, serviceLabel, servicePlist, touc
 import { endTask, installTask, removeTask, serviceRecord, startTask, taskOn } from "./oncall-task.ts";
 import { hasSystemd, installUnit, lingers, removeUnit, startUnit, stopUnit, systemdWords, unitState, unitText } from "./oncall-systemd.ts";
 import type { PartyActions } from "./oncall-absent.ts";
-import { followApps, helping, standings, withApps } from "../oncall-apps.ts";
+import { asks, followApps, helping, standings, withApps } from "../oncall-apps.ts";
 import { backupPage, followBackup, stoppedThere } from "../oncall-backup.ts";
 import { joining } from "../oncall-join.ts";
 import { answer, connected, connectHelp, elsewhere, idleText, othersStatus, switchCommand, switchOf } from "../oncall-any.ts";
@@ -162,7 +162,8 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     else console.log(JSON.stringify(shown));
     return;
   }
-  if (args[0] === "app") return app(() => withApps(new Desk(undefined, undefined, party), undefined, true), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), (desk, told) => standings(desk, undefined, told), (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage(), helping, frontPage(), todosPage(), (desk) => memoryPage(() => desk), (desk) => backupPage(() => desk));
+  const skip = args[0] === "app" && args[1] === "skip" /* a word: an older one ends at a flag that it does not know */ ? (args[2] ?? "").split(",") : [];
+  if (args[0] === "app") return app((at) => withApps(new Desk(undefined, undefined, party), undefined, true, at, skip), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), (desk, told) => standings(desk, asks(skip), told), (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage(), helping, frontPage(), todosPage(), (desk) => memoryPage(() => desk), (desk) => backupPage(() => desk), skip);
   if (args[0] === "recall") { process.exitCode = recallCommand(args.slice(1), detectLang(), () => withApps(new Desk(undefined, undefined, party))); return; }
   const desk = withApps(new Desk(undefined, undefined, party));
   const moved = args[0] === "serve" ? await rexInstead(desk) : null;

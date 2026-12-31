@@ -835,8 +835,8 @@ test("every step that the app can ask for is known here", async () => {
   const dir = join(import.meta.dir, "../app/desk"), files = readdirSync(dir).filter((f) => f.endsWith(".go"));
   const verbs = files.flatMap((f) => [...readFileSync(join(dir, f), "utf8").matchAll(/\bVerb\s*=\s*"([^"]+)"/g)].map((m) => m[1]!)), { can } = (await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true })).ok;
   expect(verbs).toContain("dt-place");
-  // The app renews an old service by itself.
-  expect(verbs.filter((v) => v !== "renew" && !can.includes(v))).toEqual([]);
+  // The app renews an old service by itself, and starts it without an app that holds it up.
+  expect(verbs.filter((v) => !["renew", "skip", "unskip"].includes(v) && !can.includes(v))).toEqual([]);
 });
 
 test("the mark on what an AI sends: for all, a person and a group, each taken back by its ID", async () => {

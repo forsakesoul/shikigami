@@ -81,6 +81,7 @@ var ja = Text{
 	Calendars: calendarsJa,
 	Away:      awayJa, Handover: handoverJa, Decide: decideJa, Waits: waitsJa, Prons: pronJa,
 	Heard: heardJa,
+	Stuck: stuckJa,
 	Calm:  calmJa, WxNews: weChatJa, Folder: folderJa, Island: islandJa,
 	Daily:  dailyJa,
 	Year:   yearJa,

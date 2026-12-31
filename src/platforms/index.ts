@@ -38,6 +38,9 @@ export async function backup(args: string[], lang: Locale): Promise<number> {
 /** `shikigami doctor` where the task worker is not set up: why on-call does not answer. True when nothing keeps it from that. */
 export const onCallDoctor = async (lang: Locale): Promise<boolean> => (await import("./oncall-doctor.ts")).doctor(lang);
 
+/** What the Mac app shows while on-call does not answer it. */
+export const onCallCheckup = async (): Promise<never> => (await import("./oncall-checkup.ts")).cmdCheckup();
+
 export type PlatformId = "lark" | "dingtalk" | "wechat" | "slack" | "telegram" | "whatsapp" | "mail" | "x" | "xdm";
 
 /** `platform` in config.json; Lark when absent (configurations written before there was a choice). */

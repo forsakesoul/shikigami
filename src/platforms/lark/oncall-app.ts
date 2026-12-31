@@ -4,7 +4,7 @@
 import type { Step } from "../step.ts";
 import { chooseVoice, chosenPath, dropVoice, fileStamp, voiceCandidates, voiceOf, type Candidate, skillsStamp } from "../../voice.ts";
 import { createHash, randomUUID } from "node:crypto";
-import { chmodSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { cpus, homedir, loadavg, userInfo } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -254,6 +254,8 @@ export interface Deps {
   round?: MailRound;
   dates?: DatesPage;
   todos?: TodosPage;
+  /** Chat apps that the user has the App do without for now. */
+  skipped?: readonly string[];
   /** Where every chat app stands; asks their programs. */
   apps?: (told: (s: Standing) => void) => Promise<Standings>;
   daily?: DailyPage;
@@ -327,6 +329,7 @@ export class AppSession {
   private apps() {
     const fault = this.fault();
     return CHAT_APPS.filter((app) => this.knows.includes(app)).map((app) => {
+      if (this.deps.skipped?.includes(app)) return { app, connected: false, state: "skipped" };
       const connected = this.desks.some((d) => d.app === app), x = this.standing.find((s) => s.app === app) ?? this.desk.get<Standing | null>("standing:" + app), how = (app === "lark" && !connected && this.unlinked) || x?.how;
       return { app, connected, ...this.sideTrouble(app) ?? { state: app === "lark" && connected ? (fault === "lark" ? "signin" : "ready") : x?.state ?? (connected ? "ready" : "unclear"), ...(how ? { how } : {}) } };
     });
@@ -1759,15 +1762,17 @@ export function testHome(env: NodeJS.ProcessEnv = process.env, mine = userInfo()
 }
 
 /** Asks them in a process of its own, so that one that hangs holds up nothing here. */
-async function askApart(): Promise<Programs> {
-  const [bin, ...self] = selfCommand(), r = await cliRunner(bin!, process.env, 45_000)([...self, ASK_COMMAND]);
+export async function askApart(ms = 45_000): Promise<Programs> {
+  const [bin, ...self] = selfCommand(), r = await cliRunner(bin!, process.env, ms)([...self, ASK_COMMAND]);
   forgetShell(); // what the user sets there may be new, too
   if (r.code !== 0) throw Error("The programs could not be asked");
   return JSON.parse(r.stdout) as Programs;
 }
 
 /** `shikigami oncall app` */
-export async function app(make: () => Desk, accounts?: Accounts, round?: MailRound, dates?: DatesPage, daily?: (desk: Desk) => DailyPage, apps?: (desk: Desk, told: (s: Standing) => void) => Promise<Standings>, tools?: (desk: Desk) => Toolbox, join?: (desk: Desk) => Record<string, Joining>, wecom?: Accounts, help?: (desk: Desk) => Helping, front?: Accounts, todos?: TodosPage, memory?: (desk: Desk) => MemoryPage, backup?: (desk: Desk) => Backups): Promise<void> {
+export async function app(make: (at: (step: string) => void) => Desk, accounts?: Accounts, round?: MailRound, dates?: DatesPage, daily?: (desk: Desk) => DailyPage, apps?: (desk: Desk, told: (s: Standing) => void) => Promise<Standings>, tools?: (desk: Desk) => Toolbox, join?: (desk: Desk) => Record<string, Joining>, wecom?: Accounts, help?: (desk: Desk) => Helping, front?: Accounts, todos?: TodosPage, memory?: (desk: Desk) => MemoryPage, backup?: (desk: Desk) => Backups, skip: readonly string[] = []): Promise<void> {
+  // Said before each thing that is opened, and written at once: whoever waits for an answer knows then where this stands still.
+  const at = (step: string) => { writeSync(1, JSON.stringify({ event: "step", step }) + "\n"); };
   const parent = process.ppid, trying = testHome();
   // Started by our signed app, or working on a home made for tests. Anything else, also a build of the app signed
   // for this Mac only, may look and not touch.
@@ -1778,11 +1783,14 @@ export async function app(make: () => Desk, accounts?: Accounts, round?: MailRou
   let past: Sessions | undefined, names: Sessions | undefined;
   const mine = () => (names ??= new Sessions(sys));
   const extras = trying ? undefined : new Recommended();
-  const desk = make(), box = trying ? undefined : tools?.(desk), s = new AppSession(desk, {
+  at("data");
+  const desk = make(at);
+  at("ready");
+  const box = trying ? undefined : tools?.(desk), s = new AppSession(desk, {
     ...(box ? { tools: box } : {}), ...(extras ? { extras } : {}), outcomes, ...(join && !trying ? { join: join(desk) } : {}), ...(help && !trying ? { help: help(desk) } : {}),
     now: Date.now, mayAct, run: sys.run, running: () => receiverRunning(), touched: () => { if (!trying) touchBar(); }, ...(trying ? { prepare: async () => desk.prepare() } : {}), tabs: () => readTabs(process.env),
     hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts, wecom, front, round, dates, todos, daily: daily?.(desk), memory: memory?.(desk), backup: backup?.(desk), ...(apps ? { apps: (told: (s: Standing) => void) => apps(desk, told) } : {}),
-    doing: (owner) => mine().history.doing(owner), names: () => mine().tabs(), blocked: () => mine().blocked(), awaits: () => mine().awaits(), ask: askApart,
+    doing: (owner) => mine().history.doing(owner), names: () => mine().tabs(), blocked: () => mine().blocked(), awaits: () => mine().awaits(), ask: () => askApart(), skipped: skip,
   });
   let before = "", greeted = false, looking: Promise<void> | undefined;
   /** What it finds goes out with the next push. */
