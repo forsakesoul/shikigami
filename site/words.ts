@@ -106,7 +106,7 @@ export const zh = {
 
   connectH: "用哪个<br>就连哪个", connectP: "飞书、微信、钉钉、Slack、Telegram、WhatsApp，连上一个就能开始，没有飞书也行。代答、请示和日报都能用。微信账号有被处置的风险，连之前先看<a href='#faq'>常见问题</a>。",
   connect: [
-    ["照着窗口点", "在「设置」的「聊天软件」里连。微信要先用 Telegram 申请激活码，再装一个专用微信并登录，窗口会带着你做。WhatsApp 用手机扫码，Telegram 一步步带你走完。Slack 发一条复制好的命令，点确认，再复制验证码。"],
+    ["照着窗口点", "在「设置 &gt; 连接」里连。微信要先用 Telegram 申请激活码，再装一个专用微信并登录，窗口会带着你做。WhatsApp 用手机扫码，Telegram 一步步带你走完。Slack 发一条复制好的命令，点确认，再复制验证码。"],
     ["先看草稿", "刚连上只写草稿，不发出去。看几条觉得行，再点「正式代答」。"],
     ["掉线看得见", "哪个软件掉线了，点开菜单栏图标就写着，旁边的按钮带你重新登录。"],
   ],
@@ -166,7 +166,7 @@ export const zh = {
     ["账号会被封吗？", "有可能。据报道，微信安全中心 2026 年 12 月 3 日公告把自动回复、账号多开、模拟按键和自动化脚本列为外挂，按轻重处置账号。式神代答和它要用的专用微信都在这个范围里，重要的微信号别用。只写草稿、自己发，风险会小一些，但专用微信还在用，不等于没有风险。WhatsApp 和 Telegram 也可能限制账号：WhatsApp 不允许非官方客户端，Telegram 的条款限制 AI 使用它的数据。先从一个你能随时看着的聊天开始。要接客户的，别用个人微信，看<a href='https://shikigami.leeguoo.com/guide/wechat-customer-service/'>私域客服怎么用 AI</a>。"],
   ],
 
-  foot: [["GitHub", GH], ["值班说明", doc("oncall.zh-CN.md")], ["配置", doc("configuration.zh-CN.md")], ["版本", `${GH}/releases`], ["隐私政策", "https://shikigami.leeguoo.com/privacy/"], ["参与开发", `${GH}/blob/main/CONTRIBUTING.zh-CN.md`]],
+  foot: [["GitHub", GH], ["值班说明", doc("oncall.zh-CN.md")], ["配置", doc("configuration.zh-CN.md")], ["版本", `${GH}/releases`], ["隐私政策", "https://shikigami.leeguoo.com/privacy/"], ["参与开发", `${GH}/blob/main/CONTRIBUTING.zh-CN.md`], ["赞助", `${GH}/blob/main/README.zh-CN.md#赞助`]],
   bye: "消息以你的名义发出去。先从一个聊天开始。",
 };
 
@@ -274,7 +274,7 @@ export const en: typeof zh = {
 
   connectH: "Connect the one<br>you use", connectP: "Lark, WeChat, DingTalk, Slack, Telegram or WhatsApp: one is enough to begin, and it need not be Lark. Answering, decisions and the daily report work with any of them. WeChat may penalise the account: read the <a href='#faq'>questions below</a> before you connect it.",
   connect: [
-    ["The window leads you", "Connect under Settings, Chat apps. For WeChat, ask for an activation code in Telegram, then install a second WeChat and sign in there: a window leads you. For WhatsApp, scan a code. Telegram takes you through it step by step. For Slack, send a command that is copied for you, confirm, and copy the code."],
+    ["The window leads you", "Connect under Settings &gt; Connections. For WeChat, ask for an activation code in Telegram, then install a second WeChat and sign in there: a window leads you. For WhatsApp, scan a code. Telegram takes you through it step by step. For Slack, send a command that is copied for you, confirm, and copy the code."],
     ["Drafts first", "A new connection only writes drafts and sends none. When you like what you read, let it answer for real."],
     ["You see who dropped out", "If an app is signed out, the menu bar icon says which one, with a button that signs you in again."],
   ],
@@ -334,6 +334,6 @@ export const en: typeof zh = {
     ["Can my account be restricted?", "Yes, it can. According to press reports, WeChat announced on December 3, 2026 that automatic replies, running several WeChats, simulated key presses and automation scripts count as banned tools, and that accounts are penalised by how serious it is. Shikigami's replies and the second WeChat it needs both fall under that, so do not use a WeChat account that matters to you. Having it write drafts only and sending them yourself lowers the risk, but the second WeChat still runs, so some risk stays. WhatsApp and Telegram may restrict accounts too: WhatsApp does not allow unofficial programs, and Telegram's terms limit AI on its data. Start with one chat you can keep an eye on."],
   ],
 
-  foot: [["GitHub", GH], ["On-call guide", doc("oncall.md")], ["Configuration", doc("configuration.md")], ["Releases", `${GH}/releases`], ["Privacy", "https://shikigami.leeguoo.com/en/privacy/"], ["Contributing", `${GH}/blob/main/CONTRIBUTING.md`]],
+  foot: [["GitHub", GH], ["On-call guide", doc("oncall.md")], ["Configuration", doc("configuration.md")], ["Releases", `${GH}/releases`], ["Privacy", "https://shikigami.leeguoo.com/en/privacy/"], ["Contributing", `${GH}/blob/main/CONTRIBUTING.md`], ["Sponsor", `${GH}/blob/main/README.md#support`]],
   bye: "Messages go out under your name. Start with one chat.",
 };

@@ -16,7 +16,8 @@ type report struct {
 	matters  [10][3]string
 	headline string
 	// yes and which are what the user decided, blue what they said to which.
-	yes, which, blue, live string
+	// late is what they never answered.
+	yes, which, blue, live, late string
 	// alone is what a session did without asking, and how to undo it.
 	alone [2][2]string
 }
@@ -36,7 +37,7 @@ var reports = map[string]report{
 			{"周末爬山的集合时间", "", "周六 8 点在北门集合"},
 		},
 		headline: "登录改造上线了，对账还差 1 笔在等供应商给单号",
-		yes:      "把登录改造发到生产", which: "新首页用哪张配图", blue: "蓝色", live: "星图 v1.8.2 发到生产",
+		yes:      "把登录改造发到生产", which: "新首页用哪张配图", blue: "蓝色", live: "星图 v1.8.2 发到生产", late: "删掉三个月前的测试数据吗",
 		alone: [2][2]string{{"把旧的导出任务停掉", "在任务列表里点恢复"}, {"测试环境换成新配置", "换回昨天的那份备份"}},
 	},
 	"en": {
@@ -53,7 +54,7 @@ var reports = map[string]report{
 			{"Where to meet for the hike", "", "Saturday at 8, north gate"},
 		},
 		headline: "The new sign-in is live; one payment waits for the supplier",
-		yes:      "Release the new sign-in to production", which: "Which picture for the home page", blue: "the blue one", live: "Release Starmap v1.8.2 to production",
+		yes:      "Release the new sign-in to production", which: "Which picture for the home page", blue: "the blue one", live: "Release Starmap v1.8.2 to production", late: "Delete test data older than three months?",
 		alone: [2][2]string{{"Paused the old export job", "Resume it in the job list"}, {"Gave the test environment the new settings", "Put back yesterday's copy"}},
 	},
 	"ja": {
@@ -70,7 +71,7 @@ var reports = map[string]report{
 			{"週末ハイキングの集合", "", "土曜 8 時に北門集合"},
 		},
 		headline: "新しいログイン画面を公開。入金 1 件は取引先の返事待ち",
-		yes:      "新しいログイン画面を本番へ出す", which: "トップページの画像はどちらか", blue: "青いほう", live: "スターマップ v1.8.2 を本番へ出す",
+		yes:      "新しいログイン画面を本番へ出す", which: "トップページの画像はどちらか", blue: "青いほう", live: "スターマップ v1.8.2 を本番へ出す", late: "3 か月より古いテストデータを削除するか",
 		alone: [2][2]string{{"古いエクスポート処理を停止", "ジョブ一覧で再開"}, {"テスト環境を新しい設定に変更", "昨日のバックアップに戻す"}},
 	},
 	"es": {
@@ -87,7 +88,7 @@ var reports = map[string]report{
 			{"Punto de encuentro de la excursión", "", "Sábado a las 8, puerta norte"},
 		},
 		headline: "El nuevo acceso está en marcha; un pago espera al proveedor",
-		yes:      "Publicar el nuevo acceso en producción", which: "Qué imagen va en la portada", blue: "la azul", live: "Publicar Starmap v1.8.2 en producción",
+		yes:      "Publicar el nuevo acceso en producción", which: "Qué imagen va en la portada", blue: "la azul", live: "Publicar Starmap v1.8.2 en producción", late: "¿Borrar los datos de prueba de hace más de tres meses?",
 		alone: [2][2]string{{"Pausó la exportación antigua", "Reanudarla en la lista de tareas"}, {"Puso la configuración nueva en el entorno de pruebas", "Volver a la copia de ayer"}},
 	},
 }
@@ -129,7 +130,7 @@ func (d *Service) Daily(ctx context.Context, ask desk.DailyAsk) (desk.Daily, err
 		x.Sent += k.Sent
 	}
 	if ask.Kind != "project" || ask.Key != "starmap" { // the one that all of it is of
-		x.Open, x.Decided, x.Steps = nil, nil, nil
+		x.Open, x.Decided, x.Lapsed, x.Steps = nil, nil, nil, nil
 	}
 	return x, nil
 }
@@ -165,7 +166,7 @@ func (d *Service) week(day string) (desk.Daily, error) {
 		}
 	}
 	if len(x.Matters) == 0 {
-		x.Open, x.Decided = nil, nil
+		x.Open, x.Decided, x.Lapsed = nil, nil, nil
 	} else {
 		x.Headline = reports[d.lang].headline
 	}
@@ -262,6 +263,7 @@ func (d *Service) daily(day string) (desk.Daily, error) {
 		x.Headline = r.headline
 		x.Steps = []desk.Alone{{Text: r.alone[0][0], Undo: r.alone[0][1], At: clock(14, 5), Session: "s4", Name: c["s4"]}, {Text: r.alone[1][0], Undo: r.alone[1][1], At: clock(16, 40), Session: "s4", Name: c["s4"]}}
 		x.Open = []desk.Unfinished{{Text: r.live, Waits: "me", Session: "s2", Name: c["s2"], Project: "starmap", Since: clock(17, 0)}}
+		x.Lapsed = []desk.Lapsed{{Text: r.late, At: clock(10, 0), Session: "s2", Name: c["s2"]}}
 		x.Decided = []desk.Decided{{Text: r.yes, How: "yes", At: clock(15, 2), Session: "s4", Name: c["s4"]}, {Text: r.which, How: "words", Words: r.blue, At: clock(11, 30), Session: "s4", Name: c["s4"]}}
 	}
 	for _, h := range x.Hours {

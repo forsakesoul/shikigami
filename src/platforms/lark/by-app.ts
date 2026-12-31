@@ -9,6 +9,7 @@ import { working } from "../../auto-update.ts";
 import { localeOf, type Locale } from "../../i18n.ts";
 import { appPath } from "../../mac-app.ts";
 import { starter } from "../../own-process.ts";
+import { present } from "../../presence.ts";
 import { clear, tell } from "./notify.ts";
 import type { Desk } from "./oncall.ts";
 
@@ -31,16 +32,31 @@ export function launcher(app = appPath()): string | null {
   return read.can ? join(app, "Contents", "MacOS", "Shikigami") : null;
 }
 
-const real = { now: Date.now as () => number, launcher: () => launcher(), stamp, busy: () => working() };
+let seen: { at: number; there: boolean } | undefined;
+/** Somebody is at this Mac. Looked up twice a minute at most. */
+function there(now = Date.now()): boolean {
+  if (seen && now >= seen.at && now - seen.at < 30_000) return seen.there;
+  const look = (...args: string[]) => { const r = spawnSync("/usr/sbin/ioreg", args, { encoding: "utf8", timeout: 5_000, maxBuffer: 1 << 26 }); return r.status === 0 ? r.stdout : null; };
+  seen = { at: now, there: present(look("-c", "IOHIDSystem", "-r", "-d", "1"), look("-n", "Root", "-d", "1", "-a"), process.getuid?.()) };
+  return seen.there;
+}
+const real = { now: Date.now as () => number, launcher: () => launcher(), stamp, busy: () => working(), there: () => there() };
 export type AppDeps = typeof real;
 
 /** On-call stood still with the app: when, 0 once the user wants another try, and how many times. */
 export type Held = { at: number; n: number };
-/** The app's program, unless on-call did not come up or stood still with it a while ago. */
+/** On-call has worked with the app here, so macOS has its answers. */
+export const worksByApp = (desk: Notes): boolean => desk.get<boolean>("appWorks") ?? (desk.get("by") === "app" && !!desk.get("round"));
+/** For the one who looks after on-call, while it runs. */
+export function noteByApp(desk: Notes): void { if (desk.get("by") === "app" && desk.get("round") && desk.get("appWorks") !== true) desk.set("appWorks", true); }
+/** The app's program, unless on-call did not come up or stood still with it a while ago. Until it has worked once, macOS may
+ * ask something, so on-call changes over only while somebody is there to answer. */
 export function usableApp(desk: Notes, d: AppDeps = real): string | null {
   const held = desk.get<Held>("appStuck");
   if (held && d.now() - held.at < WAITS[Math.min(held.n, WAITS.length) - 1]!) return null;
-  return d.now() - (desk.get<number>("appFailed") ?? 0) < AGAIN ? null : d.launcher();
+  if (d.now() - (desk.get<number>("appFailed") ?? 0) < AGAIN) return null;
+  const app = d.launcher();
+  return app === null || worksByApp(desk) || d.there() ? app : null;
 }
 
 /** Starts on-call through the app. Null when that is not possible here. */
@@ -90,6 +106,7 @@ export function watchHeld(desk: Notes, looks = LOOKS): (up: boolean) => boolean 
 export function holdApp(desk: Notes, now = Date.now()): void {
   desk.set("appStuck", { at: now, n: (desk.get<Held>("appStuck")?.n ?? 0) + 1 } satisfies Held);
   desk.set("by", null);
+  desk.set("appWorks", false);
 }
 /** Since when the user has to allow something, for the app to show. */
 export function heldSince(desk: Notes): number | undefined {

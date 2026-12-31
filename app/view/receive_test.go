@@ -11,7 +11,7 @@ import (
 
 // The settings say what is read from login on, and X, which only had commands.
 func TestReceive(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setLogin)
 	b.tt = ui.NewTester(b.m.Main, 1080, 4200)
 	b.settle()
 	w := b.m.T.Receive
@@ -32,7 +32,9 @@ func TestReceive(t *testing.T) {
 		return s
 	})
 	b.settle()
-	b.has(w.Stale, w.Failed, w.XNew) // that one among the connections
+	b.has(w.Stale, w.Failed)
+	b.turn(setLinks)
+	b.has(w.XNew)
 }
 
 func TestHooks(t *testing.T) {

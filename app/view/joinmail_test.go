@@ -49,7 +49,7 @@ func TestMailWatchEnds(t *testing.T) {
 	t.Cleanup(func() { watchFor = old })
 	var pages []string
 	copy, _ := pasteboard(t, &pages)
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setLinks)
 	b.m.svc = oneStep{b.m.svc, desk.Joined{Next: "code", Text: "a code", Ask: []desk.Blank{{Label: "Code", Secret: true, Like: "[a-z]{16}"}}, Link: &desk.Link{URL: "https://example.com/", Label: "to the page"}}}
 	b.m.connect(desk.Slack)
 	b.settle()
@@ -98,7 +98,7 @@ func (s nextStep) Join(ctx context.Context, app desk.App, field, key string) (de
 func TestMailPageByService(t *testing.T) {
 	var pages, asked []string
 	copy, _ := pasteboard(t, &pages)
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setLinks)
 	b.m.svc = nextStep{oneStep{b.m.svc, desk.Joined{Next: "code", Text: "a code", Ask: []desk.Blank{{Label: "Code", Secret: true, Like: "[a-z]{16}"}}, Link: &desk.Link{URL: "https://example.com/", Label: "to the page", Next: "page"}}}, &asked}
 	b.m.connect(desk.Slack)
 	b.settle()

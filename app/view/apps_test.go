@@ -20,12 +20,18 @@ func TestNoLark(t *testing.T) {
 	w := b.m.T
 	for page, no := range map[string][]string{
 		pageHome:     {w.AllLark, w.FaultTitle},
-		pageSettings: {w.TrustAll, w.GraveToo, w.Notify.Lark},
+		setTrust:     {w.TrustAll},
+		setDelegates: {w.GraveToo},
+		setNotices:   {w.Notify.Lark},
 		pageDaily:    {w.Daily.Failed, w.Apps.GoConnect},
 		pagePeople:   {w.Apps.Who},
 	} {
-		b.m.Go(page)
-		b.settle()
+		if shelfOf(page).id != "" {
+			b.turn(page)
+		} else {
+			b.m.Go(page)
+			b.settle()
+		}
 		for _, x := range no {
 			if b.tt.HasText(x) {
 				t.Errorf("%s shows %q", page, x)
@@ -33,7 +39,7 @@ func TestNoLark(t *testing.T) {
 		}
 	}
 	// Somebody can decide for the user in any app; the setting says in which.
-	b.m.Go(pageSettings)
+	b.turn(setDelegates)
 	b.settle()
 	b.has(w.DelegateSection, w.Net.Apps["wechat"]+" · "+w.ScopeName("project", "Atlas"))
 	b.m.Go(pagePeople)
@@ -58,11 +64,12 @@ func TestNoLark(t *testing.T) {
 	b.settle()
 	b.has(w.Apps.Who)
 	b.click(w.Apps.GoConnect)
-	b.has(w.Apps.Title, w.Apps.LarkOff)
+	b.has(w.Fit.Lead, w.Apps.LarkOff)
 	if b.tt.HasText(w.Apps.LearnOnly) || b.tt.HasExactText(w.KeepLearning) {
 		t.Error("a setting for what is not connected")
 	}
 	b.click(w.Apps.Connect + " " + w.Net.Apps["lark"])
+	b.turn(setTrust)
 	b.has(w.TrustAll)
 	b.m.Go(pageHome)
 	b.settle()
@@ -72,9 +79,17 @@ func TestNoLark(t *testing.T) {
 // Whoever has Lark sees one section more. An older service sends none of it,
 // and everything is as before.
 func TestAppSection(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setLinks)
 	w := b.m.T
-	b.has(w.Apps.Title, w.TrustAll, w.DelegateSection, w.Notify.Lark)
+	all := func() {
+		t.Helper()
+		for page, text := range map[string]string{setTrust: w.TrustAll, setAI: w.DelegateSection, setNotices: w.Notify.Lark} {
+			b.turn(page)
+			b.has(text)
+		}
+	}
+	all()
+	b.turn(setLinks)
 	if b.tt.HasText(w.Apps.LearnOnly) {
 		t.Error("says that Lark is missing")
 	}
@@ -83,12 +98,12 @@ func TestAppSection(t *testing.T) {
 	if b.tt.HasText(w.Apps.DingTalkOff) {
 		t.Error("shows apps that it knows nothing of")
 	}
-	b.has(w.TrustAll, w.DelegateSection, w.Notify.Lark)
+	all()
 }
 
 // DingTalk speaks for itself: no word and no button of Lark's.
 func TestDingTalkRow(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setLinks)
 	w := b.m.T
 	b.has(w.Net.Apps["dingtalk"]+w.Apps.Beta, w.Apps.DingTalkOff)
 	set := func(c desk.Connection) {
@@ -131,10 +146,10 @@ func TestAppShots(t *testing.T) {
 		dark             bool
 	}{
 		{"nolark-home", "zh-Hans", pageHome, demo.NoLark, false}, {"nolark-chats", "zh-Hans", pageChats, demo.NoLark, false}, {"nolark-daily", "zh-Hans", pageDaily, demo.NoLark, false},
-		{"nolark-people", "zh-Hans", pagePeople, demo.NoLark, false}, {"nolark-settings", "zh-Hans", pageSettings, demo.NoLark, false}, {"nolark-settings-dark", "zh-Hans", pageSettings, demo.NoLark, true},
-		{"nolark-settings-es", "es", pageSettings, demo.NoLark, false}, {"nolark-settings-ja", "ja", pageSettings, demo.NoLark, false}, {"lark-settings", "zh-Hans", pageSettings, demo.Normal, false}, {"empty-settings", "en", pageSettings, demo.Empty, false},
+		{"nolark-people", "zh-Hans", pagePeople, demo.NoLark, false}, {"nolark-settings", "zh-Hans", setLinks, demo.NoLark, false}, {"nolark-settings-dark", "zh-Hans", setLinks, demo.NoLark, true},
+		{"nolark-settings-es", "es", setLinks, demo.NoLark, false}, {"nolark-settings-ja", "ja", setLinks, demo.NoLark, false}, {"lark-settings", "zh-Hans", setLinks, demo.Normal, false}, {"empty-settings", "en", setLinks, demo.Empty, false},
 	} {
-		b := open(t, x.scene, x.page)
+		b := within(t, x.scene, x.page)
 		b.d.Speak(x.lang)
 		b.m.Speak(words.For(x.lang))
 		b.settle()
@@ -148,7 +163,7 @@ func TestAppShots(t *testing.T) {
 
 // The apps come in the order of the language, and one that nobody ranked last.
 func TestAppOrder(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setLinks)
 	for tag, want := range map[string]string{"zh-Hans": "lark wechat dingtalk slack telegram whatsapp new", "en": "slack telegram whatsapp lark wechat dingtalk new", "ja": "slack telegram whatsapp lark wechat dingtalk new", "es": "slack telegram whatsapp lark wechat dingtalk new"} {
 		b.speak(tag)
 		b.alter(func(x *desk.Snapshot) {
@@ -167,7 +182,7 @@ func TestAppOrder(t *testing.T) {
 // WeChat that is closed is not ticked off, and every state has a button that
 // leads on.
 func TestWeChatRow(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setLinks)
 	w := b.m.T.Apps
 	name := b.m.T.Net.Apps["wechat"]
 	for _, x := range []struct {
@@ -216,7 +231,7 @@ func TestWeChatRow(t *testing.T) {
 // Lark is connected in a window too, and signed in to again. The page to agree
 // on is there as a link and as a code at once.
 func TestLarkRow(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setLinks)
 	w := b.m.T
 	name := w.Net.Apps["lark"]
 	opened := ""

@@ -88,7 +88,7 @@ export interface Seen {
   state: Waits;
   /** The name of a chat. */
   chat: (id: string) => string;
-  blocked: { id: string; title: string; text: string; at: number }[];
+  blocked: { id: string; title: string; text: string; at: number; picks?: string[] }[];
   /** Sessions that said they wait for the user, by address. */
   awaits?: Seen["blocked"];
 }

@@ -298,6 +298,7 @@ func TestAppleOnlyWhenAgreed(t *testing.T) {
 	}
 	b.click(w.End)
 	b.click("设置")
+	b.click(b.m.T.Shelves.Names["general"])
 	b.has(w.HowIs["apple"])
 	b.click(w.How)
 	if kept {
@@ -395,6 +396,7 @@ func TestNoEar(t *testing.T) {
 		t.Error("a microphone without an ear")
 	}
 	b.click("设置")
+	b.click(b.m.T.Shelves.Names["general"])
 	if b.tt.HasText(b.m.T.Assist.Aloud.Section) {
 		t.Error("settings of nothing")
 	}
@@ -405,6 +407,7 @@ func TestVoices(t *testing.T) {
 	w, kept := b.m.T.Assist.Aloud, ""
 	b.m.KeepAloud = func(voice string, _ bool) { kept = voice }
 	b.click("设置")
+	b.click(b.m.T.Shelves.Names["general"])
 	b.click(w.Voice)
 	b.click("Tingting")
 	b.click(w.Try)
@@ -437,6 +440,23 @@ func TestOutLoud(t *testing.T) {
 			}
 		}
 		phoneOff()
+	}
+}
+
+// Its settings are under General, and the search finds them.
+func TestAloudSettings(t *testing.T) {
+	b, _ := talking(t, "zh-Hans", "phone")
+	defer phoneOff()
+	b.m.Go(pageSettings)
+	b.settle()
+	b.click(b.m.T.Shelves.Names["general"])
+	b.has(b.m.T.Assist.Aloud.Section, b.m.T.Assist.Aloud.Voice)
+	found := false
+	for _, k := range b.m.knobs(b.m.T) {
+		found = found || k.id == "aloud"
+	}
+	if !found {
+		t.Error("the search does not know it")
 	}
 }
 
@@ -479,6 +499,7 @@ func TestAloudShots(t *testing.T) {
 			b.settle()
 			shot("denied")
 			b.m.Go(pageSettings)
+			b.m.enter(setGeneral)
 			b.settle()
 			shot("settings")
 			if tag != "zh-Hans" {

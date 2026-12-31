@@ -150,8 +150,8 @@ type trouble struct {
 	do  desk.Action
 	// lead is the app whose own window leads through signing in, instead of do.
 	lead desk.App
-	// page is where the step is taken, instead of do.
-	page string
+	// set is the setting where the step is taken, instead of do.
+	set string
 }
 
 // larkAway is what the service says where Lark does not answer, such as without
@@ -263,9 +263,9 @@ func (m *Model) Mend(open func()) {
 		m.connect(x.lead)
 		return
 	}
-	if x.page != "" {
+	if x.set != "" {
 		open()
-		m.Go(x.page)
+		m.toSetting(x.set)
 		return
 	}
 	m.take(x.do, open)

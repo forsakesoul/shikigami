@@ -17,6 +17,7 @@ import { appropriateLanguage } from "./oncall-policy.ts";
 import { candidates, directory, menu, pollMenu, searched, type Book, type Folk, type Hit } from "./oncall-menu.ts";
 import { liveSessions, remind, workOf, type PartyActions } from "./oncall-absent.ts";
 import { reopener } from "./reopen.ts";
+import { awakeRound, gapRound } from "../awake.ts";
 import { exec, type Exec } from "./oncall-jump.ts";
 import { atMac } from "../../presence.ts";
 import { wakeSession, type Line } from "./oncall-session.ts";
@@ -207,7 +208,6 @@ const UNSURE_MS = 2 * 60_000, LOOK_AGAIN_MS = 60_000;
 const unsure = (r: State): boolean => r.status === "review" && r.why === "sent" && r.pending !== undefined && now() - r.at < AGAIN_FOR_MS;
 /** How often a refused reply is tried again, and for how long. */
 const AGAIN_MS = 15_000, AGAIN_FOR_MS = 30 * 60_000;
-/** With the AI allowance used up, the same message is tried again this often, as long as an answer would not come late. A new one is tried at once. */
 /** Chats that the second AI stays out of (ai-spare.ts). */
 export const FIRST_AI = "first-ai:";
 const SPARE: Record<Locale, Record<"spare" | "first", (first: string, now: string) => { title: string; body: string }>> = {
@@ -216,6 +216,7 @@ const SPARE: Record<Locale, Record<"spare" | "first", (first: string, now: strin
   ja: { spare: (f, n) => ({ title: "いまは " + n + " が返信を書いています", body: f + " の利用枠を使い切りました。回復したら " + f + " に戻ります。" }), first: (f) => ({ title: f + " がまた返信を書いています", body: "利用枠が回復しました。" }) },
   es: { spare: (f, n) => ({ title: "Por ahora " + n + " escribe las respuestas", body: "Se agotó tu cupo de " + f + ". Cuando vuelva, seguirá " + f + "." }), first: (f) => ({ title: f + " vuelve a escribir las respuestas", body: "Tu cupo ha vuelto." }) },
 };
+/** With the AI allowance used up, the same message is tried again this often, as long as an answer would not come late. A new one is tried at once. */
 const QUOTA_MS = 10 * 60_000, QUOTA_SAID_MS = 86_400_000;
 /** Messages before the new ones that a first draft gets to see. */
 const EARLIER = 10, EARLIER_MS = 7 * 86_400_000;
@@ -2621,6 +2622,7 @@ export class Desk {
     this.event("", "online");
     clear(this, UNINSTALLED);
     const bar = watchBar(this), changed = watchProgram(), arrived = rexArrived(this);
+    const awake = awakeRound();
     let cut = 0;
     const monitor = async () => {
       while (!this.stopping) {
@@ -2654,6 +2656,8 @@ export class Desk {
           const late = overdue(version, localeOf(this.get("locale")));
           if (late) await tell(this, late.title + "\n" + late.text, { tier: "fyi", title: late.title, body: late.text });
           await sayHeld(this);
+          awake(this);
+          await gapRound(this, now(), localeOf(this.get("locale")));
           await carry(this);
         } catch { /* the next look */ }
         this.db.run("delete from events where at<?", [now() - 7 * 86400000]);

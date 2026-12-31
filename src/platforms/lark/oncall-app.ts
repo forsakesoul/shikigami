@@ -44,6 +44,7 @@ import { answerAsking, askingChats, dropAsking } from "./asked-of-me.ts";
 import { Works } from "../oncall-works.ts";
 import { askTry, endTry, startTry, tryNow, tryView } from "../try-one.ts";
 import { answersNow, answerView, askAnswer, dropAnswer, goAnswer, lineView, pressAnswer, sendLine, shutFor, stopLine, UNDO_MS, undoAnswer } from "../answer.ts";
+import { awakeView, keepAwake } from "../awake.ts";
 import { calledBy } from "../greetings.ts";
 import { dropWaiting, waitingView, waitOf, wantWaiting } from "../waiting.ts";
 import { LastSaid, type Wanted } from "../last-said.ts";
@@ -61,6 +62,7 @@ import { change as changeTalk, entries as talkEntries, MAX_SAID, press, say as s
 import { LETTERS } from "../../choices.ts";
 import { Phones, sessionAsks } from "./oncall-phone.ts";
 import { oldAi } from "../../ai-old.ts";
+import { answerTab, MAX_ANSWER } from "./answer-tab.ts";
 import { finish, lines, seenAwaits, unasked, waits, type Seen } from "./board.ts";
 import { doubts, readings } from "./reading.ts";
 import { cancel, clockText, everyText, type Followed, halted, move, otherTimes, skip, words as followWords } from "./followup.ts";
@@ -157,6 +159,7 @@ const voiced = (v: ChatVoice | undefined, here: boolean) => {
   return { voice: { text: own.join("\n"), before: here || !v.learnt || !v.before.includes(" → ") ? v.before : "", at: new Date(v.at).toISOString(), ...(hidden ? { hidden } : {}), ...(v.learnt?.at === v.at ? { learnt: v.learnt.n } : {}) } };
 };
 /** maybe: it was begun, and may have been done all the same. */
+const NOT_THERE: Record<Locale, string> = { zh: "没送到那个会话。请到它的标签里回答", en: "It did not reach the session. Answer in its tab", ja: "セッションに届きませんでした。タブで答えてください", es: "No llegó a la sesión. Responde en su pestaña" };
 class Refused extends Error { constructor(public code: Code, message: string = code, public at?: Spot, public maybe = false) { super(message); } }
 /** Failed, with what the program or the chat app said. */
 const because = (e: unknown): Refused => (e instanceof Refused ? e : new Refused("failed", e instanceof Error ? e.message : String(e)));
@@ -186,7 +189,9 @@ const ASIDE = "aside", CAN_ASIDE = ["mail", "douyin", "wecom", "front"];
 const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["mv-host", "mv-thing", "mv-now", "mv-no", "pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "unhold", "off", "admit", "leave", "review", "direct", "limit", "level", "ch-voice", "ch-wish", "ch-back", "ch-keep", "ch-plain", "pm-end", "sm-give", "pl-drop", "unexcept", "ch-usual", "ch-learn", "reopen", "agree", "agree-once", "refuse", "later", "reply",
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-calm", "ml-cut", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "fu-move", "fu-skip", "fu-cancel", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow", "dt-new",
+  "wk-on", "wk-off",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
+  "aw-say",
   "fd-cover", "fd-uncover", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
   "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-hide", "cn-aside", "pp-heard", "pp-skip", "pp-again", "in-auto", "in-hook", "in-x", "all-learn", "all-stop", "all-forget", "all-again", "all-more", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "mm-word", "mm-drop", "mm-keep", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-spare", "ch-spare", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "bk-back", "bk-save", "bk-open", "pa-on", "pa-off", "wx-seen", "up-seen", "tr-open", "tr-one", "tr-next", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "aw-seen", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "wt-need", "gr-write", "gr-send", "gr-stop", "tk-say", "tk-hear", "tk-pick", "tk-yes", "tk-no", "tk-undo", "tk-again", "tk-work", "bg-show", "bg-again", "mw-look", "me-look", "me-start", "me-update", "me-open", "me-sync", "me-hub", "me-new", "me-connect", "me-stop", "me-calm", "me-in-look", "me-in-shut", "me-in-back", "me-in-from", "me-in-folder", "me-in-web", "me-in-paste", "me-in-read", "me-in-open", "me-in-all", "me-in-group", "me-in-one", "me-in-pick", "me-in-take", "me-in-undo"] as const;
 type Standing = { app: string; state: string; how?: string };
@@ -1053,6 +1058,7 @@ export class AppSession {
     if (verb.startsWith("nt-")) return this.allowed().then(() => this.notified(verb, wish.id, text(a.text)));
     // The same for a mail: it is looked for in the mailbox first.
     if (verb === "ml-work" || verb === "ml-open" || verb === "ml-gmail") return this.allowed().then(() => this.goThrough(verb, text(a.id, 2_000)));
+    if (verb === "aw-say") return this.allowed().then(() => this.answerThere(wish.id, Number(wish.tag), text(a.text, MAX_ANSWER).trim()));
     if (verb === "td-open") return this.allowed().then(() => this.todo(verb, wish.id, ""));
     if (verb.startsWith("tk-")) return this.allowed().then(() => this.talk(verb, wish.id, text(a.text, MAX_SAID).trim()));
     if (verb === "mw-look") return this.allowed().then(() => { void this.deps.works?.look().then(() => this.changed()); return undefined; });
@@ -1092,6 +1098,7 @@ export class AppSession {
       if (verb === "bg-show") return this.watch();
       if (verb === "bg-again") { tryAppAgain(this.desk); this.changed(); return undefined; }
       if (verb === "up-seen") { readLate(version); this.changed(); return undefined; }
+      if (verb === "wk-on" || verb === "wk-off") { keepAwake(this.desk, verb === "wk-on"); this.changed(); return undefined; }
       if (verb === "wx-seen") { this.desk.set(WECHAT_NEWS, this.deps.now()); this.changed(); return undefined; }
       if (verb === "pa-on" || verb === "pa-off") { changePuts(process.env, (s) => { s.on = verb === "pa-on"; }); ensureKeeper(); this.changed(); return undefined; }
       if (verb === "ai-look") { await this.lookAtAis(); if (this.ais?.find((x) => x.id === choiceOf(process.env)?.id)?.ready) await this.aiWorks(); this.changed(); return undefined; }
@@ -1364,6 +1371,19 @@ export class AppSession {
     if (said === "") throw new Refused("unknown");
     if (!sessionAsks(this.desk).some((x) => x.id === id && x.calm) || !decide(this.desk, id, "words", "tab", said, this.deps.now())) throw new Refused("gone", "Already answered");
     this.done();
+  }
+  private answering = new Set<string>();
+  /** What the user says to a session that stopped for them, from here or their phone. It may take a while, so the switches do not wait. */
+  private async answerThere(id: string, at: number, said: string): Promise<undefined> {
+    if (said === "" || !this.deps.awaits) throw new Refused("unknown");
+    if (this.answering.has(id)) throw new Refused("gone", "Already answered");
+    this.answering.add(id);
+    try {
+      const lang = this.lang(), sent = await answerTab(this.desk, this.deps.run, this.deps.awaits, { id, at, words: said, via: this.withPeople ? "app" : "phone", lang, time: this.deps.now() });
+      if (sent === "gone") throw new Refused("gone", "It goes on already, or stopped with something else");
+      if (sent === "nobody") throw new Refused("failed", NOT_THERE[lang]);
+      if (sent === "unknown") throw new Refused("failed", "", undefined, true);
+    } finally { this.answering.delete(id); this.changed(); }
   }
   /** The one yes to a request that shows whole and has no risk. That it is one is not the app's word. */
   private async agreeOnce(id: string): Promise<undefined> {
@@ -2325,9 +2345,10 @@ export class AppSession {
       delegates: this.deciders().flatMap((d) => settings(d).map((x) => ({ ...this.decides(d, x), grave: x.grave === true, at: iso(x.at), ...(x.by ? { by: this.sessionName(x.by) } : {}) }))),
       ...this.leave(), ...(this.withPeople ? { handover: handoverView(this.desk, this.deps.now()) } : {}), decide: [...s.asking, ...this.sides().map((x) => question(x, this.sessionName(this.addressIn(x.owner)), this.locale ?? localeOf(this.desk.get("locale"))))].map((x) => ({ ...x, at: iso(x.at) })), waiting: this.waiting(k?.tags.people ?? []), ...this.line(),
       suggested: this.deciders().flatMap((d) => wishes(d, this.deps.now()).map((x) => ({ ...this.decides(d, x), from: this.sessionName(x.by) }))),
+      ...(this.withPeople && process.platform === "darwin" ? { awake: awakeView(this.desk) } : {}),
       ...(this.withPeople && this.notices ? { notify: this.notices.view() } : {}),
       ...(this.withPeople ? { pulse: this.pulse() } : {}),
-      ...(this.withPeople ? { blocked: this.blocked.map((b) => ({ id: b.id, name: b.title, text: b.text, at: iso(b.at) })), awaits: unasked(this.desk, this.awaits).map((a) => ({ id: a.id, name: a.title, text: a.text, at: iso(a.at) })), board: this.board() } : {}),
+      ...(this.withPeople || this.withFolks ? { blocked: this.blocked.map((b) => ({ id: b.id, name: b.title, text: b.text, at: iso(b.at) })), awaits: unasked(this.desk, this.awaits).map((a) => ({ id: a.id, name: a.title, text: a.text, at: iso(a.at), ...(this.deps.awaits ? { can: true } : {}), ...(a.picks ? { picks: a.picks.join("\n") } : {}) })) } : {}), ...(this.withPeople ? { board: this.board() } : {}),
       ...(this.withPeople && this.ai() ? { ai: this.ai() } : {}), ...(this.withPeople && this.deps.backup ? { backup: this.deps.backup.view(this.locale ?? localeOf(lark.get("locale"))) } : {}), ...(this.withPeople ? { voice: this.voice() } : {}), ...(this.withPeople && this.deps.tools ? { tools: this.deps.tools.view(this.locale ?? localeOf(lark.get("locale"))) } : {}), ...(this.withPeople && this.deps.extras ? { extras: this.deps.extras.view(this.lang()) } : {}),
       ...(this.deps.works ? { made: this.deps.works.view(this.aiInUse()) } : {}), ...(marks ? { marks: { on: marks.on } } : {}), usual: this.usual(), ...(this.inFront ? { update: updateView(version, this.locale ?? localeOf(lark.get("locale"))) } : {}),
       ...(this.withPeople && this.deps.notes?.view() ? { notes: this.deps.notes.view() } : {}),
@@ -2357,7 +2378,7 @@ export class AppSession {
   }
   private async lookAtTabs(): Promise<void> {
     if (this.withPeople) await this.deps.names?.().catch(() => {});
-    if (this.withPeople) try { this.blocked = this.deps.blocked?.() ?? []; this.awaits = await this.deps.awaits?.() ?? []; } catch { /* as before */ }
+    if (this.withPeople || this.withFolks) try { this.blocked = this.deps.blocked?.() ?? []; this.awaits = await this.deps.awaits?.() ?? []; } catch { /* as before */ }
     await this.lookAtDoings();
   }
   /** Names cost a request to Lark each. */
