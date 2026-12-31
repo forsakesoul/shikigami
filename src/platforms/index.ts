@@ -17,7 +17,8 @@ import { X_CHAT } from "./x/chat.ts";
 /** The program WhatsApp is read with, for src/recommended.ts. */
 export { install as installWacli, cannot as noWacli, usable as usableWacli } from "./whatsapp/install.ts";
 
-export { aimOf, asks, nods } from "./said.ts";
+export { aimOf, asks, isQuestion, nods } from "./said.ts";
+export { isAck, saysNothing } from "./acks.ts";
 
 /** What a session is told of the people whom a message names, for a chat app that the people page knows: who is on leave, and how to speak of them. */
 export async function spokenOf(platform: string, env: NodeJS.ProcessEnv) {

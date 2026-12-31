@@ -1,7 +1,7 @@
 // "Fixed", "deployed, tests pass": news that asks nothing. Where the user wants it (`party results <chat> <minutes>`) such replies
 // are collected for some minutes and wake the session once. Every part of the message has to be known as a result or as "got it";
 // whatever is not known goes out at once.
-import { isAck } from "./acks.ts";
+import { isAck } from "../../acks.ts";
 import { asks, TROUBLE } from "../../urgent.ts";
 
 /** The longest that a result can be kept, in minutes. */
@@ -19,10 +19,6 @@ const DOUBT = /[不没未无别勿误漏丢错你您要需得先再只仅还又�
 const DOUBT_LATIN = /n['’]t\b|\b(?:but|not|no|never|except|however|although|though|should|may|maybe|might|probably|seems?|looks|think|guess|hope|need|needs|want|must|wait|if|unless|until|when|once|after|before|will|would|going|to be|be|can|could|soon|tomorrow|later|almost|nearly|partly|half|some|still|only|you|your|try|tried|rolled|revert\w*|instead|wrong|let|get|pero|aún|todavía|casi|falta|si|cuando|quizás?|creo|debería|salvo|excepto|tu|solo|hay que|mañana|luego|después|puedes?)\b/iu;
 /** Where to find it: a link, a version, a pull request. */
 const PLACE = /^(?:(?:版本|version|commit|pr|mr)\s*[:：]?\s*#?[\w.\-]+|#\d+|v\d[\w.\-]*|<url>)$/i;
-const QUESTION = /[?？¿]|[吗么呢]\s*[。.!！~～]*$|谁|怎么|为什么|为啥|哪[个里些]|多少|几点|什么|是不是|有没有|能不能|能否|可不可以|是否|か[。\s]*$/u;
-
-/** A message of ours that wants to know something. The answer is waited for, whatever it says. */
-export const isQuestion = (text: string): boolean => QUESTION.test(text);
 
 /** Nothing but the news that something is done or works. */
 export function isResult(text: string): boolean {
