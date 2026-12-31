@@ -338,6 +338,21 @@ shikigami oncall board set <id> --waits '<name>'   # an empty value removes one
 shikigami oncall board done <id>             # as soon as it is
 ```
 
+**Whenever you wait for somebody, note it at once with `wait`**, instead of keeping it in your own context or in a timer:
+
+```sh
+shikigami oncall wait '<one sentence they understand without you>' --for me --option '<…>' --option '<…>' --recommend A --undo '<how to take that back>' --then '<what you do after the answer>'
+shikigami oncall wait '<what>' --for '<name>' [--chat <id>] --then '<…>'
+shikigami oncall wait                        # yours, and what closed sessions of this project left
+shikigami oncall wait done <id>              # as soon as it is
+shikigami oncall wait take <id>              # go on with one that a closed session left
+```
+
+- `--for me` is the user. They press a choice, and that wakes you with the step you noted. Do not ask again: the same matter is not put to them twice.
+- With `--recommend` and `--undo`, and Free hand on, you are woken after 30 minutes without an answer to go ahead with what you advised.
+  Only say `--undo` where it really can be undone. If they choose otherwise later, undo it first and then change.
+- It is no approval. Deleting data, spending, access, keys, and a step that your host stopped still go through `oncall ask`.
+- Set no timer to look whether they answered. After a compaction you get your list again. End your turn when nothing else is left to do.
 - Messages you watch, open requests and sessions that Claude Code stopped are in it by themselves. Add one of
   those only if it may take longer than you watch for the answer (24 hours unless you said more).
 - A question of yours that nobody answered is in it too, and after four hours a command of yours says so once. Do not ask

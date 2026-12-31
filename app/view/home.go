@@ -189,7 +189,7 @@ func due(asks []desk.Ask) []desk.Ask {
 func (m *Model) forYou() {
 	t := m.T
 	of := func() []desk.Ask {
-		return slices.DeleteFunc(slices.Clone(m.snap.Get().Asks), func(a desk.Ask) bool { return a.Calm })
+		return slices.DeleteFunc(slices.Clone(m.snap.Get().Asks), func(a desk.Ask) bool { return a.Calm && a.Question == "" })
 	}
 	stopped := func() []desk.Halted { return m.snap.Get().Blocked }
 	awaits := func() []desk.Halted { return m.snap.Get().Awaits }
@@ -209,8 +209,12 @@ func (m *Model) forYou() {
 				between(func() bool { l := awaits(); return len(stopped()) == 0 && (len(l) == 0 || l[0].ID == b.ID) })
 				m.awaiting(b)
 			})
-			ui.For(of, func(a desk.Ask) string { return fmt.Sprint(a.ID, a.Later.Unix(), a.CanLater, a.WaitsFor) }, func(a desk.Ask) {
+			ui.For(of, func(a desk.Ask) string { return fmt.Sprint(a.ID, a.Later.Unix(), a.CanLater, a.WaitsFor, a.Took) }, func(a desk.Ask) {
 				between(func() bool { l := of(); return len(stopped())+len(awaits()) == 0 && (len(l) == 0 || l[0].ID == a.ID) })
+				if a.Question != "" {
+					m.decision(a)
+					return
+				}
 				m.ask(a)
 				if a.Who != "" && !m.narrow() {
 					m.writtenBy(a)
@@ -259,7 +263,7 @@ func (m *Model) outcome(r desk.PluginRun) {
 func (m *Model) whenFree() {
 	t := m.T.Calm
 	of := func() []desk.Ask {
-		return slices.DeleteFunc(slices.Clone(m.snap.Get().Asks), func(a desk.Ask) bool { return !a.Calm })
+		return slices.DeleteFunc(slices.Clone(m.snap.Get().Asks), func(a desk.Ask) bool { return !a.Calm || a.Question != "" })
 	}
 	written := func() (out []desk.Action) {
 		for _, a := range of() {

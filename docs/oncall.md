@@ -647,6 +647,21 @@ shikigami oncall board set 0b1e --waits me   # now it waits for you
 shikigami oncall board done 0b1e
 ```
 
+**A session that waits for somebody notes it with one command: whom, for what, and what it does after the answer.**
+
+```sh
+shikigami oncall wait 'Which subject for the mail' --for me --option 'This week' --option 'See you Friday' --recommend B --undo 'put the old subject back' --then 'write it into the draft'
+shikigami oncall wait 'Check the fields' --for Nora --chat oc_xxx --then 'change the script'
+shikigami oncall wait                        # what this session waits for
+shikigami oncall wait done 0b1e
+```
+
+- What waits for you is one sentence with choices to press, on the Overview of the Mac and the phone. You can also write a sentence, or answer "A" in the chat. That wakes the session and reminds it of the step it noted.
+- The same matter does not come to you twice. The session is told that it waits already, or what you answered.
+- **With Free hand on**, a session that gave its advice and how to undo it goes ahead with that when nobody answered for 30 minutes. Nothing rings and no message is sent. The card then says so, and **Change** lets you choose something else: the session undoes it first. Without Free hand, without a way back, or where the words read like deleting data, spending or giving access, it waits for you for as long as it takes. Whether it can be undone is what the session says; Shikigami can only go by the words.
+- After Claude Code compacted the context of a session, Shikigami tells it once more what it has not finished. When a session is closed, a new one in the same project sees what it left with `oncall wait`, takes it over with `oncall wait take <id>`, and gets the answers from then on.
+- What waits for others is one line on the Overview until you open it.
+
 - **You fill in nothing.** Sessions write it. What Shikigami sees itself is there on its own and goes away on its own: a message nobody answered, a request that waits for you, a session that was stopped.
 - **A question that nobody answered** stands there with its words. In a direct chat of Lark it stays for a week, in the other apps and in groups for as long as a session waits for the answer, which is a day unless it said more. After four hours the session is told once, when it next runs a command of its own accord. Nobody is woken for it, and nothing is sent to anybody. Whether to ask again is up to you: "ask Nora again tomorrow at nine" notes a [follow-up](#follow-ups-ask-somebody-later).
 - What a session wrote, the session ticks off; you can too, with ✓ in the app. One that waits for a person, with `--chat`, says when they have answered there, as long as a session waits for an answer in that chat.
