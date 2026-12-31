@@ -28,15 +28,17 @@ export function newEnough(version: string): boolean {
 }
 /** The version a program says it is; empty when it does not run. */
 export function versionOf(bin: string, env: Env = process.env): string {
-  const r = spawnSync(bin, ["version"], { env: childEnv(bin, env), encoding: "utf8", timeout: 15_000 });
+  const r = spawnSync(bin, ["version"], { windowsHide: true, env: childEnv(bin, env), encoding: "utf8", timeout: 15_000 });
   return r.status === 0 ? r.stdout.trim() : "";
 }
+
+const paths = (env: Env) => (env.PATH ?? (process.platform === "win32" ? env.Path : undefined) ?? "").split(delimiter);
 
 /** The one Shikigami downloaded comes first: its version is known. */
 export function wacliPath(env: Env = process.env): string | null {
   const explicit = env.OCS_WACLI_CLI;
   if (explicit) return existsSync(explicit) ? explicit : null;
-  const dirs = [ownDir(env), ...(env.PATH ?? "").split(delimiter), join(env.HOME || homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"];
+  const dirs = [ownDir(env), ...paths(env), join(env.HOME || homedir(), ".local", "bin"), ...(process.platform === "win32" ? [] : ["/opt/homebrew/bin", "/usr/local/bin"])];
   return dirs.filter((d) => d !== "").map((d) => join(d, programName())).find((p) => existsSync(p)) ?? null;
 }
 const mark = (env: Env): string => join(storeDir(env), "shikigami-linked");
@@ -47,7 +49,10 @@ export const linkedOnce = (env: Env = process.env): boolean => existsSync(mark(e
 export function childEnv(bin: string, env: Env): Env {
   const out: Env = {};
   for (const [k, v] of Object.entries(env)) if (!/^WACLI_/i.test(k)) out[k] = v;
-  const dirs = [...(env.PATH ?? "").split(delimiter), dirname(bin), "/usr/bin", "/bin"];
+  const dirs = [...paths(env), dirname(bin)];
+  if (process.platform === "win32") {
+    for (const k of Object.keys(out)) if (/^path$/i.test(k)) delete out[k];
+  } else dirs.push("/usr/bin", "/bin");
   // The name under "Linked devices" on the phone.
   return { ...out, PATH: [...new Set(dirs.filter((d) => d !== ""))].join(delimiter), WACLI_DEVICE_LABEL: "Shikigami", WACLI_DEVICE_PLATFORM: "DESKTOP" };
 }

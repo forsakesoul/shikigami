@@ -5,6 +5,7 @@ import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { split } from "../../sessions/windows.ts";
 import type { Watch } from "../../wake.ts";
 import { ANY, type TalkEars } from "../../wake-cli.ts";
 import { WHATSAPP_CHAT_RE } from "./chat.ts";
@@ -27,11 +28,25 @@ const note = (env: NodeJS.ProcessEnv) => join(storeDir(env), "..", "listener.jso
 export const leaving = (env: NodeJS.ProcessEnv): string => join(storeDir(env), "..", "leaving");
 /** Ends the connection, whoever holds it here. It is not opened again while `leaving` is there. */
 export function endListener(env: NodeJS.ProcessEnv, deps = system): void {
-  try { const n = JSON.parse(readFileSync(note(env), "utf8")) as { pid: number }; if (n.pid > 1 && deps.alive(n.pid) && ours(deps.command(n.pid), env)) deps.end(n.pid); } catch { /* none */ }
+  try { const n = JSON.parse(readFileSync(note(env), "utf8")) as { pid: number }; if (Number.isSafeInteger(n.pid) && n.pid > 1 && deps.alive(n.pid) && ours(deps.command(n.pid), env)) deps.end(n.pid); } catch { /* none */ }
 }
-const system = { alive: (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } }, command: (pid: number) => spawnSync("/bin/ps", ["-ww", "-p", String(pid), "-o", "command="], { encoding: "utf8" }).stdout ?? "", end: (pid: number) => { process.kill(pid, "SIGTERM"); } };
+const system = {
+  alive: (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } },
+  command(pid: number): string {
+    if (process.platform !== "win32") return spawnSync("/bin/ps", ["-ww", "-p", String(pid), "-o", "command="], { encoding: "utf8" }).stdout ?? "";
+    if (!Number.isSafeInteger(pid) || pid <= 1) return "";
+    const query = `[Console]::OutputEncoding=[Text.Encoding]::UTF8;(Get-CimInstance Win32_Process -Filter "ProcessId=${pid}").CommandLine`;
+    return spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", query], { encoding: "utf8", windowsHide: true, timeout: 10_000 }).stdout?.trim() ?? "";
+  },
+  end: (pid: number) => { process.kill(pid, "SIGTERM"); },
+};
 /** With this very store and no other. */
-const ours = (line: string, env: NodeJS.ProcessEnv): boolean => line.includes("--store " + storeDir(env) + " ") && line.includes(" sync --follow");
+function ours(line: string, env: NodeJS.ProcessEnv): boolean {
+  if (process.platform !== "win32") return line.includes("--store " + storeDir(env) + " ") && line.includes(" sync --follow");
+  const [exe, flag, store, events, sync, follow] = split(line);
+  return /(?:^|[\\/])wacli\.exe$/i.test(exe ?? "") && flag === "--store" && store === storeDir(env) &&
+    events === "--events" && sync === "sync" && follow === "--follow";
+}
 
 /** One that was left behind by a Shikigami that is gone keeps the store for itself. Only that one is ended, never another wacli. */
 export function endOrphan(env: NodeJS.ProcessEnv, deps = system): boolean {
@@ -69,7 +84,7 @@ export function listenWhatsapp(c: { bin: string; env: NodeJS.ProcessEnv; log: (l
     const store = storeDir(c.env);
     mkdirSync(store, { recursive: true, mode: 0o700 });
     why = "";
-    const me = start(c.bin, syncArgs(store, url), { env: childEnv(c.bin, c.env), stdio: ["ignore", "ignore", "pipe"] });
+    const me = start(c.bin, syncArgs(store, url), { windowsHide: true, env: childEnv(c.bin, c.env), stdio: ["ignore", "ignore", "pipe"] });
     child = me;
     const from = now();
     let rest = "", ended = false;
