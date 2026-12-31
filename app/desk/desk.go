@@ -111,6 +111,10 @@ type Chat struct {
 	Until time.Time
 	// Who is the key of the other person, as in Net.
 	Who string
+	// About and Head tell two of one name apart: the department of a person, or
+	// what a group is for, and the key of who owns it. Empty where the apps did
+	// not say, and on a phone.
+	About, Head string
 	// Mark is on or off where the chat has its own setting for Marks.
 	Mark string
 	// Marked: what an AI sends there carries the mark, by whichever setting. It

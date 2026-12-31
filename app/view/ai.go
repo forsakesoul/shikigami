@@ -20,6 +20,9 @@ func (m *Model) ai(text string) string {
 	if x := m.snap.Get().AI; x != nil {
 		name = x.Name
 	}
+	if x := m.snap.Get().AI; x != nil && x.Old != nil {
+		text = strings.ReplaceAll(text, "{OLD}", m.T.AI.Old(x.Old.Version, x.Old.Least))
+	}
 	return words.Named(text, name)
 }
 

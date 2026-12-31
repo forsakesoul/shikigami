@@ -55,6 +55,7 @@ import { job, jobPrompt, keep, type Job } from "../job.ts";
 import { change as changeTalk, entries as talkEntries, MAX_SAID, press, say as sayTo, talkView, type Part as TalkPart, type Press } from "../talk.ts";
 import { LETTERS } from "../../choices.ts";
 import { Phones, sessionAsks } from "./oncall-phone.ts";
+import { oldAi } from "../../ai-old.ts";
 import { finish, lines, seenAwaits, unasked, waits, type Seen } from "./board.ts";
 import { doubts, readings, skipDoubt } from "./reading.ts";
 import { cancel, clockText, everyText, type Followed, halted, move, otherTimes, skip, words as followWords } from "./followup.ts";
@@ -64,7 +65,7 @@ import { forApp, hasId, unnamed } from "./no-ids.ts";
 import { serviceLabel, showOnCall, touchBar } from "./oncall-bar.ts";
 import { heldSince, tryAppAgain } from "./by-app.ts";
 import { schtasks, taskName } from "./oncall-task.ts";
-import type { Folk, Hit } from "./oncall-menu.ts";
+import { plain, type Folk, type Hit } from "./oncall-menu.ts";
 import { shutOf } from "../shut.ts";
 import { pausable, perform, type Act, type Panel, type Paused } from "./oncall-controls.ts";
 import { alone, back, callOff, done, followed, give, handed, macId, NoShift, reachNow, take, took, type Cover, type Reach } from "./shift.ts";
@@ -1183,8 +1184,8 @@ export class AppSession {
   /** Which AI there is, and which one gets the next text. */
   private ai() {
     if (!this.ais) return undefined;
-    const had = choiceOf(process.env), on = had ?? firstOf(this.ais), small = on ? smallOf(on.id, process.env)?.name ?? "" : "", saves = had?.full !== true;
-    return { on: on?.id ?? "", name: on ? AI_NAME[on.id] : "", model: on?.model ?? "", chosen: had?.by === "user", found: this.ais, small, saves,
+    const had = choiceOf(process.env), on = had ?? firstOf(this.ais), small = on ? smallOf(on.id, process.env)?.name ?? "" : "", saves = had?.full !== true, old = oldAi();
+    return { on: on?.id ?? "", name: on ? AI_NAME[on.id] : "", model: on?.model ?? "", chosen: had?.by === "user", ...(old && old.id === on?.id ? { old: { version: old.version, least: old.least ?? "" } } : {}), found: this.ais, small, saves,
       sort: levelOf(process.env), spent: spent(process.env) };
   }
   /** Whether the small model sorts and finds, or the user's own does that too. */
@@ -1537,7 +1538,7 @@ export class AppSession {
   private target(d: Desk, chat: string): Target | undefined {
     const p = d.plan();
     return p?.exceptions?.[chat] ?? p?.targets[chat] ?? this.roomsOf(d).find((r) => r.target.chat === chat)?.target
-      ?? d.get<Paused | null>("paused")?.targets[chat] ?? [...this.found].flatMap(([k, f]) => (k.startsWith(d.ref + " ") ? f.items : [])).find((t) => t.chat === chat);
+      ?? d.get<Paused | null>("paused")?.targets[chat] ?? [...this.found].flatMap(([k, f]) => (k.startsWith(d.ref + " ") ? f.items : [])).filter((t) => t.chat === chat).map(plain)[0];
   }
   private member(d: Desk, chat: string) { const x = this.statusOf(d).coverage.separate.find((x) => (x.party || x.by !== undefined) && x.chat === chat); return x && { ...x, owner: x.owner ?? x.by }; }
   private nameOf(d: Desk, chat: string): string { return this.target(d, chat)?.name || this.member(d, chat)?.name || this.names.get(chat) || (d === this.desk ? chat : unnamed(d.app, (this.target(d, chat) ?? this.member(d, chat))?.scope !== "person", this.lang())); }
@@ -1808,6 +1809,20 @@ export class AppSession {
       return { id: t.chat, name: t.name, app: d.app, state: on && !p.excluded.includes(t.chat) && !taken.has(t.chat) ? "covered" : "off" };
     });
   }
+  /** What the lists of chats said of them, to tell two of one name apart: the department, or what a group is for and who owns it. */
+  private about = new Map<string, { about?: string; head?: string }>();
+  private tell(app: Desk["app"], items: Hit[]): void {
+    let news = false;
+    for (const t of items) {
+      if (!t.about && !t.head) continue;
+      const x = { ...(t.about ? { about: t.about } : {}), ...(t.head ? { head: keyOf(app, t.head) } : {}) }, had = this.about.get(t.chat);
+      if (had?.about === x.about && had?.head === x.head) continue;
+      this.about.set(t.chat, x);
+      news = true;
+    }
+    for (const k of [...this.about.keys()].slice(0, -2_000)) this.about.delete(k);
+    if (news) this.changed(); // the ones in the list already have theirs too
+  }
   private async findIn(d: Desk, scope: Target["scope"], query: string) {
     const app = d.app, key = d.ref + " " + scope, now = this.deps.now(), wanted = query.trim().toLowerCase(), old = this.found.get(key);
     if (old === undefined || now - old.at > FOUND_MS) {
@@ -1829,6 +1844,7 @@ export class AppSession {
         for (const [x, y] of this.found) if (x.split(" ").length > 2 && now - y.at > 10 * FOUND_MS) this.found.delete(x);
       }
     }
+    if (this.withPeople) this.tell(app, [...f?.items ?? [], ...(f as { beside?: Hit[] } | undefined)?.beside ?? [], ...wide ?? []]);
     const p = d.plan(), wake = d.wake(), all = p.allSince > 0 && (app === "lark" || scope === "person");
     const free = (t: Target) => binding(wake, t.chat) === undefined && p.targets[t.chat] === undefined && !p.excluded.includes(t.chat);
     const listed = new Set(wide?.some((t) => t.match) ? (this.chats(d, this.deps.tabs()) as { id: string }[]).map((c) => c.id) : []);
@@ -1846,7 +1862,7 @@ export class AppSession {
     }
     // Who left the company comes last.
     const gone = app === "lark" ? leftIn(d.db) : new Map(), last = (t: Target) => Number(gone.has(t.peer ?? ""));
-    return hits().sort((a, b) => last(a) - last(b)).slice(0, SHOWN).map((t) => ({ id: t.chat, name: t.name, ...(t.match ? { match: t.match, query: wanted } : {}), app, ...(d.label ? { account: d.label } : {}), scope, ...(this.withPeople && t.peer ? { who: keyOf(app, t.peer) } : {}), state: all ? "covered" : "off", trusted: d.trustOf(t.chat).on }));
+    return hits().sort((a, b) => last(a) - last(b)).slice(0, SHOWN).map((t) => ({ id: t.chat, name: t.name, ...(t.match ? { match: t.match, query: wanted } : {}), app, ...(d.label ? { account: d.label } : {}), scope, ...(this.withPeople && t.peer ? { who: keyOf(app, t.peer) } : {}), ...this.about.get(t.chat), state: all ? "covered" : "off", trusted: d.trustOf(t.chat).on }));
   }
 
   // ---- what the app shows ----
@@ -1909,7 +1925,7 @@ export class AppSession {
       const most = this.hourly(d, chat, followed, followed || r?.why === "limit"), why = state === "stuck" ? { reason: r?.why ?? (r?.status === "unread" ? "unread" : "run") } : {};
       const levels = this.levels(scope === "person" ? "person" : "group", followed), manner = mannerOf(d, chat);
       const end = state === "covered" || state === "stuck" ? ends.get(chat) : undefined;
-      out.set(chat, { id: chat, name: this.names.get(chat) || name || (d === this.desk ? chat : unnamed(d.app, scope !== "person", this.lang())), app: d.app, ...(d.label ? { account: d.label } : {}), scope: scope === "person" ? "person" : "group", state, ...why, ...(this.withPeople && scope === "person" ? { who: this.whoIn(d, chat) } : {}), trusted: d.trustOf(chat).on, ...(own === undefined ? {} : { mark: own ? "on" : "off" }), ...(marks && isMarked({ chat, person: scope === "person" ? this.whoIn(d, chat) : undefined }) ? { marked: true } : {}), ...voiced(voices[chat], this.withPeople), ...(learning(chat) ? { learn: learning(chat) } : {}), ...(followed ? (this.withPeople && d === this.desk ? { follow: this.followed(chat) } : {}) : { wish: d.get<string | null>("note:" + chat) ?? "" }), ...this.setBy(d, chat, setBy), level: levels.includes(manner) ? manner : "normal", levels, review: manner === "careful", ...(most ? { limit: { most: most.most ?? 0, ...(most.until === undefined ? {} : { until: clockMinute(most.until) }), ...(followed && d === this.desk ? { free: true } : {}) } } : {}), last: iso(r?.at), session: this.chatSession(d, chat), ...ended(end), ...this.hosted(d, chat, scope !== "person", end), ...more });
+      out.set(chat, { id: chat, name: this.names.get(chat) || name || (d === this.desk ? chat : unnamed(d.app, scope !== "person", this.lang())), app: d.app, ...(d.label ? { account: d.label } : {}), scope: scope === "person" ? "person" : "group", state, ...why, ...(this.withPeople && scope === "person" ? { who: this.whoIn(d, chat) } : {}), ...this.about.get(chat), trusted: d.trustOf(chat).on, ...(own === undefined ? {} : { mark: own ? "on" : "off" }), ...(marks && isMarked({ chat, person: scope === "person" ? this.whoIn(d, chat) : undefined }) ? { marked: true } : {}), ...voiced(voices[chat], this.withPeople), ...(learning(chat) ? { learn: learning(chat) } : {}), ...(followed ? (this.withPeople && d === this.desk ? { follow: this.followed(chat) } : {}) : { wish: d.get<string | null>("note:" + chat) ?? "" }), ...this.setBy(d, chat, setBy), level: levels.includes(manner) ? manner : "normal", levels, review: manner === "careful", ...(most ? { limit: { most: most.most ?? 0, ...(most.until === undefined ? {} : { until: clockMinute(most.until) }), ...(followed && d === this.desk ? { free: true } : {}) } } : {}), last: iso(r?.at), session: this.chatSession(d, chat), ...ended(end), ...this.hosted(d, chat, scope !== "person", end), ...more });
     };
     for (const x of v.separate) {
       // One that a session wrote in and waits for, or was handed, is just as taken: on-call stays out of it.

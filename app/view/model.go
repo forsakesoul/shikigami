@@ -133,6 +133,8 @@ type Model struct {
 	// chatTab is the list that shows on the page of chats: who waits, all,
 	// people, groups. KeptWaits is set on a phone only.
 	chatTab *ui.Signal[int]
+	// twins are the chats in the list with a name that others there have too.
+	twins ui.Reader[map[string]bool]
 	// spot is whose chats show on that page of a Mac (talks.go), unfolded that
 	// the idle sessions do, and talkScope 1 for people and 2 for groups only.
 	// lastWords are the last messages by app and chat, and lifted what is being

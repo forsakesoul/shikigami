@@ -10,7 +10,10 @@ type AI struct {
 	On, Name, Model string
 	// Chosen: by the user, not taken because it was there.
 	Chosen bool
-	Found  []FoundAI
+	// Old is set when it is too old to be confined: its version, and the least
+	// that would do, empty where that is not known.
+	Old   *struct{ Version, Least string }
+	Found []FoundAI
 	// Small is the smaller model of this AI that can do the daily report, dates
 	// and mail; empty when there is none to choose. Saves: it does.
 	Small string

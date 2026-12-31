@@ -33,6 +33,7 @@ import { voiceIn } from "../../chat-voice.ts";
 import { voiceOf } from "../../voice.ts";
 import { draftStyle, draftVoice } from "../../reply-style.ts";
 import { troubleOf } from "../../confined.ts";
+import { troubleSaid } from "../../ai-old.ts";
 import { troubleText, type RunTrouble } from "../../run-trouble.ts";
 import { selfTyped } from "../../idle.ts";
 import { reaches } from "../../sessions/put-state.ts";
@@ -530,7 +531,7 @@ function settle(main: Desk, desk: Desk, f: Followup, result: Result, at: number,
 }
 /** A click opens the chat it is about. */
 const about = (desk: Desk, f: Followup, tier: "fault" | "fyi"): Say => ({ tier, title: f.name, group: "follow:" + f.id, open: { chat: f.chat, app: desk.app }, ...(f.scope === "person" && f.peer ? { who: keyOf(desk.app, f.peer) } : {}) });
-const reason = (main: Desk, result: Result, why: string) => words[lang(main)].result[result] + (why ? " · " + why : "");
+const reason = (main: Desk, result: Result, why: string) => (result === "old" ? troubleSaid(lang(main), result) : words[lang(main)].result[result]) + (why ? " · " + why : "");
 async function fail(main: Desk, desk: Desk, f: Followup, result: Result, at: number, why = ""): Promise<void> {
   settle(main, desk, f, result, at, why, result === "account" || result === "left");
   await tell(main, words[lang(main)].fail(f.name) + reason(main, result, why) + "\n" + f.wish, about(desk, f, "fault"), at);

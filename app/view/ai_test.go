@@ -207,6 +207,27 @@ func TestNamed(t *testing.T) {
 	}
 }
 
+// One that is too old is named with its version, where that is known.
+func TestOldAI(t *testing.T) {
+	b := open(t, demo.Normal, pageHome)
+	for _, tag := range words.Tags {
+		w := words.For(tag)
+		b.m.T = w
+		for _, text := range []string{w.Net.Troubles["old"], w.Round.Because("old"), w.Dates.Because("old"), w.Douyin.NoDraft["old"], w.Reasons[desk.ReasonOld]} {
+			b.alter(func(x *desk.Snapshot) {
+				x.AI = &desk.AI{Name: "Codex", Old: &struct{ Version, Least string }{"0.165.0", "0.179.0"}}
+			})
+			if got := b.m.ai(text); !strings.Contains(got, "Codex") || !strings.Contains(got, "0.165.0") || !strings.Contains(got, "0.179.0") {
+				t.Errorf("%s: %q", tag, got)
+			}
+			b.alter(func(x *desk.Snapshot) { x.AI = &desk.AI{Name: "Codex"} })
+			if got := b.m.ai(text); strings.Contains(got, "{") {
+				t.Errorf("%s: %q", tag, got)
+			}
+		}
+	}
+}
+
 // TestAIShots draws the choice when SHOTS names a folder.
 func TestAIShots(t *testing.T) {
 	dir := os.Getenv("SHOTS")

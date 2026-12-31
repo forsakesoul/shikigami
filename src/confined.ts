@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { aiFor, AI_NAME, canLink, choiceOf, codexHome, codexSettings, envFor, findAis, lacksKey, LIGHT, namedIn, ownCodexLogin, placeOf, programOf, SERVED, type Ai, type AiId } from "./ai.ts";
 import { featureOf, minus, note, used, type Feature, type Used } from "./ai-use.ts";
 import { OTHERS, type Other } from "./confined-others.ts";
+import { forgetOld, noteOld } from "./ai-old.ts";
 import { spawnDetached } from "./detach.ts";
 import { selfCommand } from "./idle.ts";
 import { RUN_COMMAND } from "./run-windows.ts";
@@ -24,6 +25,8 @@ import { PICTURE_SEEN } from "./platforms/types.ts";
 const LIFE_S = 600, DAY = 864e5, ID = /^[\w-]{8,64}$/;
 /** What this Codex must know to be confined. */
 const NEEDS = ["--json", "--ephemeral", "--skip-git-repo-check", "--disable", "--no-subagents", "--web-search"];
+/** What of it this one does not know. */
+const lacking = (help: string) => NEEDS.filter((f) => !help.includes(f));
 /** Features that give nothing to act with. All others are switched off, also those that a later Codex brings. */
 const PLUMBING = new Set(["enable_request_compression", "system_proxy_fallback", "fast_mode", "concurrent_reasoning_summaries", "content_item_kinds", "untrusted_as_tool_output", "unbounded_connection_retries", "api_key_model_discovery", "api_key_cyber_access_programs", "statsig_gates"]);
 /** What is taken from the user's settings: which model, and where it is. */
@@ -43,7 +46,7 @@ export const troubleOf = (error: unknown): RunTrouble => troubleIn(error) ?? "st
 /** The arguments, or null when this Codex cannot be confined. session: go on with that conversation. keep: it may be gone on with. pictures: files that go with the prompt as images; the session gets no tool for them. */
 export function confinedArgs(help: string, features: string, how: { session?: string; keep?: boolean; schema?: string; model?: string; pictures?: string[] } = {}): string[] | null {
   const known = features.split("\n").map((l) => l.trim().split(/\s{2,}/)).filter((x) => x.length === 3) as [string, string, string][];
-  if (NEEDS.some((f) => !help.includes(f)) || !known.some(([name]) => name === "shell_tool")) return null;
+  if (lacking(help).length > 0 || !known.some(([name]) => name === "shell_tool")) return null;
   if (how.pictures?.length && !/-i, --image/.test(help)) return null;
   const off = known.filter(([name, stage, on]) => name === "shell_tool" || (stage !== "removed" && on === "true" && !PLUMBING.has(name))).map(([name]) => name);
   return ["exec", ...(how.session ? ["resume"] : []), "--json", "--skip-git-repo-check", ...(how.keep || how.session ? [] : ["--ephemeral"]), ...(how.session ? [] : ["--no-subagents"]), "--web-search", "disabled", ...(how.model ? ["-m", how.model, "-c", 'model_reasoning_effort="medium"'] : []),
@@ -192,9 +195,13 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     if (ai.id !== "codex") return begin(id, dir, e, small ? { ...ai, light: small } : ai, OTHERS[ai.id], prompt, schema, how, what);
     const bin = programOf("codex", e);
     if (bin === null) throw new NotStarted("start");
-    let args: string[] | null, own: NodeJS.ProcessEnv;
-    try { own = ownEnv(e, ownHome(e)); args = confinedArgs(...(Object.values(abilitiesOf(bin, own)) as [string, string]), { ...how, ...(small ? { model: small } : {}), ...(schema ? { schema: join(dir, "schema.json") } : {}) }); } catch { throw new NotStarted("start"); }
-    if (args === null) throw new NotStarted("old");
+    let args: string[] | null, own: NodeJS.ProcessEnv, can: ReturnType<typeof abilitiesOf>;
+    try { own = ownEnv(e, ownHome(e)); can = abilitiesOf(bin, own); args = confinedArgs(can.help, can.features, { ...how, ...(small ? { model: small } : {}), ...(schema ? { schema: join(dir, "schema.json") } : {}) }); } catch { throw new NotStarted("start"); }
+    if (args === null) {
+      if (can.help === "") forgetOld(mine); else noteOld(mine, "codex", bin, lacking(can.help)); // one that said nothing need not be old
+      throw new NotStarted("old");
+    }
+    forgetOld(mine);
     tidy(e);
     mkdirSync(join(dir, "empty"), { recursive: true, mode: 0o700 });
     // The text goes in by a file: arguments show in the list of processes.
@@ -224,7 +231,8 @@ export function confinedRuns(env: () => NodeJS.ProcessEnv = () => process.env, p
     const pictures = ai.id === "claude" ? (how.pictures ?? []) : [];
     let ready: ReturnType<Other["ready"]>;
     try { ready = other.ready(bin, e, ai, pictures); } catch { throw new NotStarted("start"); }
-    if (ready === null) throw new NotStarted("old");
+    if (ready === null) { noteOld(env(), ai.id, bin); throw new NotStarted("old"); }
+    forgetOld(env());
     tidy(e);
     mkdirSync(join(dir, "empty"), { recursive: true, mode: 0o700 });
     // What was said before is told again as text: its pictures are not sent a second time.

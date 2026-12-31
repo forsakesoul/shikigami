@@ -93,6 +93,7 @@ import { markOf, OFF, voiceOf } from "../../voice.ts";
 import { voiceIn } from "../../chat-voice.ts";
 import { larkStyle, type StyleSource } from "./style.ts";
 import { confined, troubleOf } from "../../confined.ts";
+import { troubleSaid } from "../../ai-old.ts";
 import { whyRun } from "../../run-trouble.ts";
 import { binding, control, giveUp, held, isAnswer, publish } from "./routing.ts";
 import { release } from "./handoff.ts";
@@ -966,7 +967,7 @@ export class Desk {
       this.db.run("delete from local where k=? and v=?", [row.k, row.v]);
       return;
     }
-    const chat = row.k.slice(6), why = a.limited ? limitedUntil[lang](a.limited.limit, clockAt(a.limited.until)) : reasons[lang][a.why as Reason], look = a.why === "shown" || a.why === "unread" || a.why === "request" || a.why === "open" || a.why === "look";
+    const chat = row.k.slice(6), why = a.limited ? limitedUntil[lang](a.limited.limit, clockAt(a.limited.until)) : a.why === "old" ? troubleSaid(lang, a.why) : reasons[lang][a.why as Reason], look = a.why === "shown" || a.why === "unread" || a.why === "request" || a.why === "open" || a.why === "look";
     const { desk, id } = this.whose(chat);
     // Another request after one that the user was told of is told as well; a reminder of the same one is not.
     if (a.why === "request" && (noticeOf(this, "chat:" + chat)?.at ?? Infinity) < (desk.get<State | null>("room:" + id)?.request?.at ?? 0)) clear(this, "chat:" + chat);
