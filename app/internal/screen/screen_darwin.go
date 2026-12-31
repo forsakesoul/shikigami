@@ -145,6 +145,7 @@ func Look() (s State) {
 		} else {
 			s.Locked = true
 		}
+		s.hides = objc.Send[bool](class("NSUserDefaults").Send(sel("standardUserDefaults")), sel("boolForKey:"), text("_HIHideMenuBar"))
 		s.Watched = watched != nil && watched()
 		const combined, anyEvent = 0, ^uint32(0)
 		s.Idle = time.Duration(untouched(combined, anyEvent) * float64(time.Second))

@@ -1172,7 +1172,7 @@ test("the user chooses among the AIs that are there, and what rested goes on", a
   const home = process.env.SHIKIGAMI_HOME;
   process.env.SHIKIGAMI_HOME = tempDir("oncall-app-ai-");
   try {
-    deps.ask = async () => ({ wacli: false, ais: [{ id: "claude", name: "Claude Code", ready: true }, { id: "pi", name: "Pi", ready: false }, { id: "ollama", name: "Ollama", ready: true, models: ["a", "b"] }] });
+    deps.ask = async () => ({ wacli: false, ais: [{ id: "claude", name: "Claude Code", ready: true }, { id: "pi", name: "Pi", ready: false }, { id: "ollama", name: "Ollama", ready: true, models: ["a", "b"] }, { id: "agy", name: "Antigravity CLI", ready: true }] });
     const ai = () => (s.state() as any).ai;
     await send({ id: 1, do: "hello", protocol: PROTOCOL });
     await act("ai-look");
@@ -1183,6 +1183,13 @@ test("the user chooses among the AIs that are there, and what rested goes on", a
     expect(await act("ai-set", { id: "ollama", text: "b" })).toEqual({ id: 1, ok: {} });
     expect(ai()).toMatchObject({ on: "ollama", name: "Ollama", model: "b", chosen: true });
     expect(ai()).toMatchObject({ small: "", saves: true }); // a server has no smaller one
+    expect(await act("ai-set", { id: "agy" })).toEqual({ id: 1, ok: {} });
+    expect(ai()).toMatchObject({ on: "agy", model: "", small: "Gemini Helium (Low)", chosen: true });
+    await act("ai-small", { text: "off" });
+    expect(ai()).toMatchObject({ on: "agy", model: "", saves: false });
+    await act("ai-small", { text: "on" });
+    expect(ai()).toMatchObject({ on: "agy", model: "", saves: true, small: "Gemini Helium (Low)" });
+    expect(ai().found.find((x: any) => x.id === "agy").models).toBeUndefined();
     expect(await act("ai-set", { id: "claude" })).toEqual({ id: 1, ok: {} });
     expect(await act("ai-small", { text: "maybe" })).toMatchObject({ error: "unknown" });
     expect(await act("ai-small", { text: "off" })).toEqual({ id: 1, ok: {} });

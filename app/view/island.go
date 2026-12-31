@@ -14,11 +14,11 @@ import (
 	"github.com/leeguooooo/shikigami/app/icons"
 )
 
-// The island hangs from the top edge of the screen, around the notch if there is
-// one. A card covers the middle of the menu bar for as long as it is open; the
-// mark sits beside the notch, or else below the bar. It holds what cannot go on without the user: a small mark
-// for as long as something waits, and a card for what is new, which can be
-// answered right there. It never takes the keyboard.
+// The island is at the top of the screen. Around a notch it hangs from the edge,
+// and a card covers the middle of the menu bar for as long as it is open.
+// Anywhere else it floats a little below the bar. It holds what cannot go on
+// without the user: a small mark for as long as something waits, and a card for
+// what is new, which can be answered right there. It never takes the keyboard.
 
 // IslandWidth and IslandHeight are the window it moves in. What it does not
 // fill lets the mouse through.
@@ -29,6 +29,8 @@ const (
 	cardWidth = 580
 	flare     = 10 // how far it widens where it meets the edge
 	wing      = 38 // what the mark takes on each side of a notch
+	floatGap  = 5  // what stays free above it where it floats
+	markTall  = 22 // the height of the mark where it floats
 )
 
 const (
@@ -73,8 +75,7 @@ type Setting struct {
 	Notch [2]float32
 	// Bar is the height of the menu bar, 0 where none shows.
 	Bar float32
-	// Side is where it is along the top edge. At a side it hangs below the menu
-	// bar, also when it is open, and has no notch.
+	// Side is where it is along the top edge. At a side it has no notch.
 	Side Side
 }
 
@@ -549,9 +550,11 @@ func (x *Island) size() (w, h float32) {
 	case st == mark && x.strip():
 		return 56, 5
 	case st == mark && x.sign() == "replied":
-		return textWidth(x.m.T.Island.Replied) + textWidth(x.toldText()) + 56, 22
+		return textWidth(x.m.T.Island.Replied) + textWidth(x.toldText()) + 56, markTall
+	case st == mark && x.sign() == "":
+		return 34, markTall // the fox alone
 	case st == mark:
-		return 60, 22
+		return 60, markTall
 	}
 	return x.wide(), max(x.tall.Get(), x.head())
 }
@@ -564,8 +567,14 @@ func (x *Island) wide() float32 {
 	return cardWidth
 }
 
-// head is the height of a card's first line, which is beside the notch.
-func (x *Island) head() float32 { return max(x.set.Get().Notch[1], 36) }
+// head is the height of a card's first line, which is beside the notch. One that
+// floats has a corner above that line.
+func (x *Island) head() float32 {
+	if x.floats() {
+		return 42
+	}
+	return max(x.set.Get().Notch[1], 36)
+}
 
 // left is where in the window it begins. At a side of the screen it grows away
 // from that.
@@ -579,20 +588,17 @@ func (x *Island) left(w float32) float32 {
 	return (IslandWidth - w) / 2
 }
 
-// drop is how far below the edge it hangs: a mark without a notch leaves the
-// menu bar alone.
+// floats: it touches neither the edge nor the menu bar. Only what is around a
+// notch hangs from the edge, and the line over a window that fills the screen.
+func (x *Island) floats() bool {
+	n := x.set.Get()
+	return !n.notched() && (!n.Slim || x.stage.Get() >= peek)
+}
+
+// drop is how far below the edge it begins.
 func (x *Island) drop() float32 {
-	if n := x.set.Get(); n.Side != Middle && !n.Slim && x.stage.Get() != mark {
-		return n.Bar
-	}
-	if n := x.set.Get(); x.stage.Get() == mark && !n.notched() && !n.Slim {
-		if x.strip() {
-			return n.Bar
-		}
-		if x.frosted() {
-			return n.Bar + 3
-		}
-		return n.Bar
+	if x.floats() {
+		return x.set.Get().Bar + floatGap
 	}
 	return 0
 }
@@ -619,7 +625,8 @@ func (x *Island) View() {
 	// The cards are always dark; only the glass of the mark follows the system.
 	_, dark := themes()
 	day := *dark
-	day.Warning = s.Hex("#8a4b00")
+	day.Warning, day.Danger = s.Hex("#8a4b00"), s.Hex("#b3261e")
+	day.Success, dark.Success = s.Hex("#1c1f26"), s.Hex("#ffffff") // see glassInk
 	x.c.SetThemes(&day, dark)
 	x.c.Root().Style(s.Background(s.Transparent))
 	ui.DynamicOn(x.m.spoken.Get, func(string) { x.body() })
@@ -652,8 +659,24 @@ var (
 	comes      = s.Of(islandFade, s.Enter(s.Opacity(0), s.Y(-6)), s.Exit(s.Opacity(0)))
 )
 
-// outline is the island's shape: it widens into the edge that it hangs from,
-// and is round below.
+// glassInk is for text on the mark's glass. No card uses this color of the theme.
+var glassInk = s.Palette.Success
+
+// floating is the shape of an island that touches nothing: round at each corner.
+func floating(r ui.Rect) (p ui.Path) {
+	const k = 0.45
+	l, t, right, b := r.X+flare, r.Y, r.X+r.W-flare, r.Y+r.H
+	round := max(0, min(26, r.H/2, (right-l)/2))
+	p.MoveTo(l+round, t).LineTo(right-round, t).CubeTo(right-round*k, t, right, t+round*k, right, t+round)
+	p.LineTo(right, b-round).CubeTo(right, b-round*k, right-round*k, b, right-round, b)
+	p.LineTo(l+round, b).CubeTo(l+round*k, b, l, b-round*k, l, b-round)
+	p.LineTo(l, t+round).CubeTo(l, t+round*k, l+round*k, t, l+round, t)
+	p.Close()
+	return p
+}
+
+// outline is the shape of one that hangs from the edge: it widens into that, and
+// is round below.
 func outline(r ui.Rect) (p ui.Path) {
 	const k = 0.45 // of a quarter circle, from its corner
 	l, t, right, b := r.X+flare, r.Y, r.X+r.W-flare, r.Y+r.H
@@ -678,13 +701,20 @@ func (x *Island) body() {
 		})).Draw(func(p *ui.Painter, r ui.Rect) {
 			top := y.Get()
 			r.Y, r.H = r.Y+top, r.H-top
-			if r.H < 0.5 || x.frosted() && r.W < 100 { // not before the card has shrunk
+			if r.H < 0.5 {
+				return
+			}
+			if to, _ := x.size(); x.frosted() && r.W-2*flare < to+20 { // not before the card has shrunk
 				return
 			}
 			if x.stage.Get() >= peek {
 				p.Shadow(ui.Rect{X: r.X + flare, Y: r.Y, W: r.W - 2*flare, H: r.H}, min(26, r.H/2), 0, 6, 18, 0, s.RGBA(0, 0, 0, 0.4))
 			}
-			o := outline(r)
+			shape := outline
+			if x.floats() {
+				shape = floating
+			}
+			o := shape(r)
 			p.StrokePath(&o, 2, islandEdge)
 			o.Close()
 			p.FillPath(&o, islandInk)
@@ -742,9 +772,15 @@ func (x *Island) card() {
 	})
 }
 
-// above keeps the line beside the notch free.
+// above keeps the line beside the notch free. Without one it is as much as is
+// free below.
 func (x *Island) above() {
-	ui.Box().Style(s.Dynamic(func() s.Attr { return s.Height(x.head() - 14) }))
+	ui.Box().Style(s.Dynamic(func() s.Attr {
+		if x.floats() {
+			return s.Height(12)
+		}
+		return s.Height(x.head() - 14)
+	}))
 }
 
 // header is the line beside the notch.

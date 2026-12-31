@@ -36,6 +36,8 @@ type State struct {
 	Watched bool
 	// Idle is how long nobody has touched the Mac.
 	Idle time.Duration
+	// hides: the user has the menu bar only come out for the pointer.
+	hides bool
 }
 
 // window is what Look needs to know of one, the front one first.
@@ -47,6 +49,19 @@ type window struct {
 // fills tells whether w leaves nothing free but what is beside the notch.
 func (d Display) fills(w Rect) bool {
 	return w.X <= d.Frame.X && w.X+w.W >= d.Frame.X+d.Frame.W && w.Y <= d.Frame.Y+d.Notch.H && w.Y+w.H >= d.Frame.Y+d.Frame.H
+}
+
+// barLayer is the level of the menu bar's own window.
+const barLayer = 24
+
+// bar is how much of the display a window takes as its menu bar, or 0. The bar
+// of a display is as wide as that. One that is hidden is above the edge or not
+// on the screen, and a display without one of its own has no such window.
+func (d Display) bar(w window) float64 {
+	if w.layer != barLayer || w.at.Y != d.Frame.Y || w.at.X > d.Frame.X || w.at.X+w.at.W < d.Frame.X+d.Frame.W || w.at.H > 60 {
+		return 0
+	}
+	return w.at.H
 }
 
 // place finds what the windows tell about the displays. front is the process of
@@ -62,6 +77,12 @@ func (s *State) place(list []window, front, own int, awake map[int]bool, pointer
 			d := &s.Displays[i]
 			if !d.Frame.holds(w.at.X+w.at.W/2, w.at.Y+w.at.H/2) {
 				continue
+			}
+			// The system may count none of a second display as taken although its
+			// menu bar shows. One that only comes out for the pointer does not
+			// count: the island would jump away from it.
+			if d.Bar == 0 && !s.hides {
+				d.Bar = d.bar(w)
 			}
 			if d.fills(w.at) {
 				d.Full = d.Full || w.layer == 0

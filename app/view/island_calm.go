@@ -13,8 +13,8 @@ import (
 
 // While nothing waits for the user the island stays small and says one thing:
 // the most important one. Beside a notch there is room for a sign. Elsewhere it
-// is no more than a line below the menu bar, which covers neither the menus nor
-// the title of a window.
+// is a small capsule below the menu bar, and no more than a line over a window
+// that fills the screen.
 
 const (
 	calmWidth = 340
@@ -25,8 +25,8 @@ const (
 	// stillFor is how long it says nothing of the kind after that. Those who got
 	// an answer meanwhile are told together.
 	stillFor = 30 * time.Second
-	// moreFor is how long the number shows on a screen without a notch when more
-	// chats wait than before.
+	// moreFor is how long the number goes before an answer being written when
+	// more chats wait than before.
 	moreFor = 8 * time.Second
 	beatFor = 450 * time.Millisecond
 	// calmRest: nothing calls for a look, so a pointer on its way to a menu gets
@@ -123,11 +123,7 @@ func (x *Island) toldText() string {
 // strip: the mark is a line.
 func (x *Island) strip() bool {
 	n := x.set.Get()
-	if n.notched() {
-		return false
-	}
-	k := x.sign()
-	return n.Slim || k != "count" && k != "replied" && !(k == "chats" && x.more.Get() && x.talks())
+	return n.Slim && !n.notched()
 }
 
 // wing is what the mark takes on each side of a notch.
@@ -292,7 +288,7 @@ func (x *Island) mark() {
 			case is.strip:
 				x.thin()
 			case x.c.NativeGlassSupported():
-				ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(11), s.Align(s.Center), s.Justify(s.Center), s.Gap(6)).
+				ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(markTall/2), s.Align(s.Center), s.Justify(s.Center), s.Gap(6)).
 					NativeGlass(ui.NativeGlassSpec{}).Children(x.pill)
 			default:
 				x.pill()
@@ -323,7 +319,7 @@ func (x *Island) fox() {
 func (x *Island) pill() {
 	x.fox()
 	ui.Show(func() bool { return x.sign() == "replied" }, func() {
-		ui.Text(x.m.T.Island.Replied).Style(s.FontSize(12), s.NoWrap(true))
+		ui.Text(x.m.T.Island.Replied).Style(s.FontSize(12), s.NoWrap(true), x.ink(glassInk, s.Palette.Text))
 	})
 	x.right()
 }
@@ -353,33 +349,39 @@ func (x *Island) thin() {
 	})
 }
 
+// ink is the color of something on the mark, on glass or on black.
+func (x *Island) ink(glass, black s.Color) s.Attr {
+	return s.Dynamic(func() s.Attr {
+		if x.frosted() {
+			return s.TextColor(glass)
+		}
+		return s.TextColor(black)
+	})
+}
+
 // right is the one thing beside the fox.
 func (x *Island) right() {
 	ui.DynamicOn(x.sign, func(k string) {
 		number := func(n func() int, ink s.Attr) {
 			ui.Text(func() string { return itoa(n()) }).Style(s.FontSize(12), s.FontWeight(s.Semibold), digits, ink, comes)
 		}
-		icon := func(i *ui.SVG, c s.Color) {
-			ui.Icon(i).Style(s.Width(13), s.Height(13), s.TextColor(c), comes)
+		icon := func(i *ui.SVG, ink s.Attr) {
+			ui.Icon(i).Style(s.Width(13), s.Height(13), ink, comes)
 		}
+		soft := s.RGBA(255, 255, 255, 0.7)
 		switch k {
 		case "count":
-			number(func() int { return len(x.matters()) }, s.Dynamic(func() s.Attr {
-				if x.frosted() {
-					return s.TextColor(s.Palette.Warning)
-				}
-				return s.TextColor(amber)
-			}))
+			number(func() int { return len(x.matters()) }, x.ink(s.Palette.Warning, amber))
 		case "down":
-			icon(icons.Unplug, red)
+			icon(icons.Unplug, x.ink(s.Palette.Danger, red))
 		case "paused":
-			icon(icons.Pause, s.RGBA(255, 255, 255, 0.7))
+			icon(icons.Pause, x.ink(glassInk, soft))
 		case "replied":
-			ui.Text(x.toldText).Style(s.FontSize(12), s.FontWeight(s.Semibold), oneLine, s.MaxWidth(nameMost+6), comes)
+			ui.Text(x.toldText).Style(s.FontSize(12), s.FontWeight(s.Semibold), oneLine, s.MaxWidth(nameMost+6), x.ink(glassInk, s.Palette.Text), comes)
 		case "writing":
 			x.dots()
 		case "chats":
-			number(x.unanswered, s.TextColor(s.RGBA(255, 255, 255, 0.7)))
+			number(x.unanswered, x.ink(glassInk, soft))
 		}
 	})
 }
@@ -388,11 +390,15 @@ func (x *Island) right() {
 func (x *Island) dots() {
 	ui.Row().Style(s.Gap(3), s.Align(s.Center), comes).Children(func() {
 		for i := range 3 {
-			ui.Box().Style(s.Width(4), s.Height(4), s.Radius(2), s.Background(accent), s.Dynamic(func() s.Attr {
-				if x.beat.Get() == i {
-					return s.Opacity(1)
+			ui.Box().Style(s.Width(4), s.Height(4), s.Radius(2), s.Dynamic(func() s.Attr {
+				c, o := accent, float32(0.35)
+				if x.frosted() {
+					c = glassInk
 				}
-				return s.Opacity(0.35)
+				if x.beat.Get() == i {
+					o = 1
+				}
+				return s.Of(s.Background(c), s.Opacity(o))
 			}))
 		}
 	})

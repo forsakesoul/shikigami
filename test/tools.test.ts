@@ -274,6 +274,9 @@ test.skipIf(process.platform === "win32")("a new session is opened with the AI t
       choose(env, { id }, by);
       expect([id, await host(), work()]).toEqual([id, undefined, before]);
     }
+    writeFileSync(join(home, "codex"), "#!/bin/sh\n", { mode: 0o755 });
+    choose(env, { id: "agy" });
+    expect([await host(), work()]).toEqual([undefined, before]);
     for (const id of ["codex", "claude"] as const) {
       choose(env, { id });
       const got = work();

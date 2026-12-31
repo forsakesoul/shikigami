@@ -9,17 +9,17 @@ import type { RunTrouble } from "./run-trouble.ts";
 import { forgetShell, withShell } from "./shell-env.ts";
 
 /** In the order they are taken when the user has not chosen: programs with an account, then what runs on this Mac, then magpie, where any model may cost. */
-export const AIS = ["codex", "claude", "opencode", "pi", "ollama", "lmstudio", "magpie"] as const;
+export const AIS = ["codex", "claude", "opencode", "pi", "agy", "ollama", "lmstudio", "magpie"] as const;
 export type AiId = (typeof AIS)[number];
-export const AI_NAME: Record<AiId, string> = { codex: "Codex", claude: "Claude Code", opencode: "OpenCode", pi: "Pi", ollama: "Ollama", lmstudio: "LM Studio", magpie: "magpie" };
+export const AI_NAME: Record<AiId, string> = { codex: "Codex", claude: "Claude Code", opencode: "OpenCode", pi: "Pi", ollama: "Ollama", lmstudio: "LM Studio", magpie: "magpie", agy: "Antigravity CLI" };
 /** Those asked over HTTP on this Mac. A request without tools can only be answered. */
 export const SERVED: Partial<Record<AiId, { at: string; list: string; ask: string }>> = {
   ollama: { at: "http://127.0.0.1:11434", list: "/api/tags", ask: "/api/chat" },
   lmstudio: { at: "http://127.0.0.1:1234", list: "/v1/models", ask: "/v1/chat/completions" },
   magpie: { at: "http://127.0.0.1:3425", list: "/v1/models", ask: "/v1/chat/completions" },
 };
-/** The model that sorts and finds: the daily report, dates and mail. In a trial of December 2026 these two missed nothing; GPT-6 Luna, cheaper still, missed deadlines. */
-export const LIGHT: Partial<Record<AiId, { model: string; name: string }>> = { codex: { model: "gpt-6.1-terra", name: "GPT-6.1 Terra" }, claude: { model: "haiku", name: "Haiku" } };
+/** The model that sorts and finds: the daily report, dates and mail. In a trial of December 2026 Terra and Haiku missed nothing; GPT-6 Luna, cheaper still, missed deadlines. */
+export const LIGHT: Partial<Record<AiId, { model: string; name: string }>> = { agy: { model: "gemini-helium-low", name: "Gemini Helium (Low)" }, codex: { model: "gpt-6.1-terra", name: "GPT-6.1 Terra" }, claude: { model: "haiku", name: "Haiku" } };
 export interface Ai { id: AiId; /** Only for those that are served. */ model?: string; /** The small model, for this run. */ light?: string }
 export interface Choice extends Ai { /** first: taken because it was there. */ by: "user" | "first"; /** The user wants their own model for sorting and finding too. */ full?: true }
 export interface FoundAi { id: AiId; name: string; /** Signed in, or there is a model. */ ready: boolean; models?: string[]; /** Why it is not ready. keychain: its login is where only the program itself gets at it. */ why?: Lack; /** The variable with the key that is not there. */ lacks?: string }
@@ -31,9 +31,16 @@ const CODEX_IN_NPM = [["x64", "x86_64"], ["arm64", "aarch64"]].flatMap(([arch, c
 
 const homeOf = (env: Env) => env.HOME || homedir();
 export const placeOf = (env: Env) => join(env.SHIKIGAMI_HOME || join(homeOf(env), ".shikigami"), "oncall");
+/** Keep personal agents, MCP servers and hooks out of the on-call profile. */
+export const agyHome = (env: Env) => join(placeOf(env), "agy");
+export function agyEnv(env: Env) {
+  const { PATH, LANG, TMPDIR } = env;
+  return { PATH, LANG, TMPDIR, HOME: agyHome(env) };
+}
 /** The service is not started from a shell, so also where installers put programs. */
 export function programOf(id: AiId, env: Env): string | null {
   if (SERVED[id]) return null;
+  if (id === "agy" && process.platform !== "darwin") return null;
   const home = homeOf(env);
   if (process.platform === "win32") {
     // Only a program: what npm puts on the PATH is a script for cmd.exe, which cuts arguments at line breaks. The packages have the program inside.
@@ -104,6 +111,7 @@ function lackOf(id: AiId, bin: string, env: Env): { why: Lack; lacks?: string } 
 }
 function signedIn(id: Exclude<AiId, "codex">, bin: string, env: Env): boolean {
   const home = homeOf(env);
+  if (id === "agy") return existsSync(agyHome(env)) && spawnSync(bin, ["login", "--status"], { env: agyEnv(env), cwd: agyHome(env), timeout: 10_000, killSignal: "SIGKILL", stdio: "ignore" }).status === 0;
   if (id === "claude") {
     const r = spawnSync(bin, ["auth", "status"], { env, encoding: "utf8", timeout: 10_000, stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
     try { return JSON.parse(r.stdout).loggedIn === true; } catch { return false; }
@@ -137,7 +145,7 @@ const file = (env: Env) => join(placeOf(env), "ai.json");
 export function choiceOf(env: Env): Choice | undefined {
   try {
     const c = JSON.parse(read(file(env))) as Choice;
-    return AIS.includes(c.id) && (c.by === "user" || c.by === "first") ? { id: c.id, by: c.by, ...(typeof c.model === "string" ? { model: c.model } : {}), ...(c.full === true ? { full: true as const } : {}) } : undefined;
+    return AIS.includes(c.id) && (c.by === "user" || c.by === "first") ? { id: c.id, by: c.by, ...(SERVED[c.id] && typeof c.model === "string" ? { model: c.model } : {}), ...(c.full === true ? { full: true as const } : {}) } : undefined;
   } catch { return undefined; }
 }
 export function choose(env: Env, to: Ai, by: Choice["by"] = "user", full = choiceOf(env)?.full === true): void {

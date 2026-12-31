@@ -10,7 +10,7 @@ type Env = Record<string, string | undefined>;
 const FROM = ["fact", "trusted", "delegates", "trait", "person", "apart", "met", "talk", "left", "name", "names", "friends", "plan", "room", "past", "projects", "session", "chats"];
 const FIELDS = new Set(["name", "title", "alias", "names", "project", "team"]);
 /** Words that a report needs, and folders that everybody has. */
-const PLAIN = new Set(("shikigami lark feishu wechat wecom dingtalk slack telegram whatsapp douyin mail gmail github claude codex opencode ollama magpie homebrew rex ocs chrome-use wechat-use mail-use memory-use reminders-use lark-use lark-cli wacli " +
+const PLAIN = new Set(("shikigami lark feishu wechat wecom dingtalk slack telegram whatsapp douyin mail gmail github claude codex opencode antigravity agy ollama magpie homebrew rex ocs chrome-use wechat-use mail-use memory-use reminders-use lark-use lark-cli wacli " +
   "app apps api web docs test tests src main dev code work home desktop documents downloads projects project server client backend frontend tools scripts repo user users group chat team admin system unknown general random support " +
   "飞书 微信 企业微信 钉钉 抖音 式神 群聊 私聊 前端 后端 测试 产品 设计 运营 项目 用户 同事 朋友 家人").split(" "));
 
