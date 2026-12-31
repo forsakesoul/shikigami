@@ -5,6 +5,7 @@ package demo
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -161,6 +162,20 @@ func (d *Service) Ask(q ...desk.Dilemma) {
 	d.changed()
 }
 
+// Loosen has a session set a wish and a higher number in a chat.
+func (d *Service) Loosen(id, who, wish string) {
+	d.mu.Lock()
+	d.fill()
+	if c := d.chat(id); c != nil {
+		o := desk.Origin{By: "session", Who: who, At: time.Now().Add(-time.Hour)}
+		c.Origins = map[string]desk.Origin{"wish": o, "limit": o, "mark": {By: "user"}}
+		c.Wish, c.Limit, c.Mark = &wish, &desk.Limit{Most: 30}, "on"
+		d.s.Loosened = []desk.Looser{{Chat: id, Name: c.Name, App: c.App, Rule: "limit", Who: who, From: "10", To: "30", At: o.At}}
+	}
+	d.mu.Unlock()
+	d.changed()
+}
+
 // Leave sets the user's own leave, or what is left to see of the last one.
 func (d *Service) Leave(x *desk.Away) {
 	d.mu.Lock()
@@ -189,6 +204,7 @@ func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 	}
 	c := d.s
 	c.Crew = d.crew()
+	c.Loosened = slices.Clone(c.Loosened)
 	c.Asks, c.Chats, c.Rules = slices.Clone(c.Asks), slices.Clone(c.Chats), slices.Clone(c.Rules)
 	c.Contacts, c.Waiting = slices.Clone(c.Contacts), slices.Clone(c.Waiting)
 	c.Blocked, c.Board = slices.Clone(c.Blocked), slices.Clone(c.Board)
@@ -471,6 +487,26 @@ func (d *Service) apply(a desk.Action) error {
 			to.Before = c.Voice.Text
 		}
 		c.Voice = &to
+	case desk.RuleBack, desk.RuleKeep:
+		c := d.chat(a.ID)
+		if c == nil || c.Origins[a.Text].By != "session" {
+			return errGone
+		}
+		c.Origins = maps.Clone(c.Origins)
+		if a.Do == desk.RuleKeep {
+			c.Origins[a.Text] = desk.Origin{By: "user", At: time.Now()}
+		} else {
+			delete(c.Origins, a.Text)
+			if a.Text == "wish" {
+				c.Wish = new(string)
+			}
+			for _, x := range d.s.Loosened {
+				if n, err := strconv.Atoi(x.From); x.Chat == a.ID && x.Rule == a.Text && x.Rule == "limit" && err == nil {
+					c.Limit = &desk.Limit{Most: n, Free: c.Limit != nil && c.Limit.Free}
+				}
+			}
+		}
+		d.s.Loosened = slices.DeleteFunc(d.s.Loosened, func(x desk.Looser) bool { return x.Chat == a.ID && x.Rule == a.Text })
 	case desk.OpenUsual:
 	case desk.LearnVoice:
 		c := d.chat(a.ID)
