@@ -72,6 +72,9 @@ type app struct {
 }
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == onCallFlag {
+		os.Exit(runOnCall())
+	}
 	made := flag.Bool("demo", false, "show made-up data")
 	scene := flag.String("scene", string(demo.Normal), "with -demo: normal, paused, trial, offline, failed, loading or empty")
 	page := flag.String("page", "", "home, daily, chats, sessions, mail, people or settings")

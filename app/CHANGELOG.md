@@ -1,5 +1,9 @@
 # Shikigami for Mac
 
+## Next
+
+- **On-call runs in the background** instead of in a tab of Rex that comes back when you close it. It moves by itself once no reply is being written. To look at it, choose **Watch on-call** in the menus. If macOS waits for your permission, on-call goes on as before and the Overview says what to allow. Needs the next version of shikigami.
+
 ## 0.36.0
 
 - **Chats shows who answers.** Sessions are on the left, chats on the right, and each row says what became of the last message: answered, not answered and why, or that it needs you. Press it for the steps, press twice to open the chat. Drag a chat to another session, and undo it.

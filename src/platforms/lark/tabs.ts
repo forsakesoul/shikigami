@@ -17,6 +17,8 @@ export const MARK = /^(?:🟢|🟡|🔴|⚪)\uFE0F?\s*/u;
 export const UNNAMED = /^Window [0-9a-f]{6,12}$/;
 /** The command inside the app, for whoever has not put it on the PATH. */
 export const rexApp = (env: NodeJS.ProcessEnv = process.env): string | null => ["/Applications", join(env.HOME || homedir(), "Applications")].map((d) => join(d, "Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex")).find((f) => existsSync(f)) ?? null;
+/** Where rex is. The login item's PATH does not include it. */
+export const rexPath = (env: NodeJS.ProcessEnv = process.env): string | null => Bun.which("rex", { PATH: env.PATH ?? "" }) ?? rexApp(env);
 
 export type Tab = {
   block?: string; misses: number;
@@ -159,8 +161,7 @@ let last = 0;
 export async function refreshTabs(env: NodeJS.ProcessEnv, members: readonly TabMember[], unread: readonly string[], deps: Pick<TabDeps, "roster" | "title"> & Pick<Restore, "transfer">, now = Date.now()): Promise<void> {
   if (now - last < EVERY_MS) return;
   last = now;
-  // The login item's PATH does not include Rex.
-  const bin = Bun.which("rex", { PATH: env.PATH ?? "" }) ?? rexApp(env);
+  const bin = rexPath(env);
   if (bin === null) return;
   try {
     const old = readTabs(env);

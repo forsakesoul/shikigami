@@ -759,7 +759,7 @@ async function answered(main: Desk, desk: Desk, f: Followup, answers: LarkMessag
     if (own && addressOf(own) !== f.owner && (await wake(desk, addressOf(own), note))) return;
   }
   // Nobody to wake: the user hears it, and the chat is handed to a new session as it is when they cover one.
-  const hand = f.owner !== undefined && !!main.get("block") && !main.get("drill");
+  const hand = f.owner !== undefined && main.get("opens") === true && !main.get("drill");
   if (hand) desk.set("open:" + f.chat, { name: f.name, at });
   const w = words[lang(main)];
   await tell(main, w.came(f.name) + "\n" + body + (hand ? "\n" + w.opened : ""), about(desk, f, "fyi"), at);

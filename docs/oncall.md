@@ -89,7 +89,12 @@ The menu uses the signed-in user's reactions in the private self-chat. It needs 
 
 ## The on-call tab in Rex
 
-The on-call service runs in a Rex tab named in your language. The tab shows the running version, whether it works, what it covers, which groups a session follows and its recent replies. If you close it, the service opens it again.
+The tab shows the running version, whether on-call works, what it covers, which groups a session follows and its recent replies.
+
+- **With the Mac app** (0.37.0 or later) on-call runs in the background, and the tab is only a view of it. Open it with **Watch on-call** in the app's menus (the icon in the menu bar has it too), with the first word of the [status bar](#on-call-in-the-claude-code-status-bar), or with `shikigami oncall watch` in any terminal. Closing it stops nothing, and it does not come back by itself.
+- **Without the app** on-call itself runs in the tab. If you close it, the service opens it again.
+
+On-call that ran in a tab moves to the background by itself about a minute after the app is there, once no reply is being written or sent, and the old tab closes. The login item stays as it is. macOS then counts what on-call reads as the app's: it may ask once more, in the name of Shikigami, for a folder such as Documents. While nobody answers, on-call can stand still. After about four minutes it then goes back to how it ran before, and you are told: press **Allow** in that window, then **Try again** under **Waiting for you** on the Overview. Without that it is tried again after an hour, then after six, then once a day. After an update of the app on-call starts again, also in a quiet moment.
 
 The buttons at the top cover all chats, pause everything, resume, or let you pick a recent person or group. Anything that starts replies in a new place asks you to confirm first.
 

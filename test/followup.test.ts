@@ -327,7 +327,7 @@ test("the session is gone: the chat's own session, else the user, with a new ses
   await round(t(24, 9));
   write("om_q1", ME, "Is the login fix done?", t(24, 9)); write("om_2", "ou_lin", "Yes", t(24, 9, 3));
   wake = '{"v":1,"wake":"parked"}';
-  desk.set("block", "block:1");
+  desk.set("opens", true);
   desk.set("session:oc_lin", { block: "b", id: "bbbb0002-0000-4000-8000-000000000000" });
   await run(t(24, 9, 4));
   expect(woken.map((w) => w.to)).toEqual([S, "claude-bbbb0002"]);

@@ -57,7 +57,8 @@ import { cancel, clockText, everyText, type Followed, halted, move, otherTimes, 
 import { who } from "../../live.ts";
 import { roster } from "./oncall-absent.ts";
 import { forApp, hasId, unnamed } from "./no-ids.ts";
-import { serviceLabel, touchBar } from "./oncall-bar.ts";
+import { serviceLabel, showOnCall, touchBar } from "./oncall-bar.ts";
+import { heldSince, tryAppAgain } from "./by-app.ts";
 import { schtasks, taskName } from "./oncall-task.ts";
 import type { Folk, Hit } from "./oncall-menu.ts";
 import { shutOf } from "../shut.ts";
@@ -141,7 +142,7 @@ const ACTING = ["mv-host", "mv-thing", "mv-now", "mv-no", "pause", "resume", "al
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "fu-move", "fu-skip", "fu-cancel", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
   "fd-cover", "fd-uncover", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-hide", "pp-heard", "pp-skip", "all-learn", "all-stop", "all-forget", "all-again", "all-more", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "bk-back", "bk-save", "bk-open", "pa-on", "pa-off", "wx-seen", "up-seen", "tr-open", "tr-one", "tr-next", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "wt-need", "tk-say", "tk-pick", "tk-yes", "tk-no", "tk-undo", "tk-again", "tk-work"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-hide", "pp-heard", "pp-skip", "all-learn", "all-stop", "all-forget", "all-again", "all-more", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "bk-back", "bk-save", "bk-open", "pa-on", "pa-off", "wx-seen", "up-seen", "tr-open", "tr-one", "tr-next", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "wt-need", "tk-say", "tk-pick", "tk-yes", "tk-no", "tk-undo", "tk-again", "tk-work", "bg-show", "bg-again"] as const;
 type Standing = { app: string; state: string; how?: string };
 type Standings = Standing[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
@@ -907,6 +908,8 @@ export class AppSession {
         return undefined;
       }
       if (verb === "tr-open") return this.confirmFolder();
+      if (verb === "bg-show") return this.watch();
+      if (verb === "bg-again") { tryAppAgain(this.desk); this.changed(); return undefined; }
       if (verb === "up-seen") { readLate(version); this.changed(); return undefined; }
       if (verb === "wx-seen") { this.desk.set(WECHAT_NEWS, this.deps.now()); this.changed(); return undefined; }
       if (verb === "pa-on" || verb === "pa-off") { changePuts(process.env, (s) => { s.on = verb === "pa-on"; }); ensureKeeper(); this.changed(); return undefined; }
@@ -1551,8 +1554,18 @@ export class AppSession {
       await this.deps.run("open", "-a", "Rex"); // the new tab may be behind this window
       return "";
     }
-    const quoted = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'";
-    return this.inTerminal(file, "#!/bin/sh\nexport PATH=" + quoted(process.env.PATH ?? "/usr/bin:/bin") + "\n" + (dir ? "cd " + quoted(dir) + "\n" : "") + "exec " + command.join(" ") + "\n");
+    return this.script(file, command, dir);
+  }
+  private script(file: string, command: string[], dir?: string): Promise<string | null> {
+    const quoted = (s: string) => (/^[\w@%+=:,./-]+$/.test(s) ? s : "'" + s.replaceAll("'", "'\\''") + "'");
+    return this.inTerminal(file, "#!/bin/sh\nexport PATH=" + quoted(process.env.PATH ?? "/usr/bin:/bin") + "\n" + (dir ? "cd " + quoted(dir) + "\n" : "") + "exec " + command.map(quoted).join(" ") + "\n");
+  }
+  /** What the tab of Rex showed before on-call ran in the background. Closing it ends nothing. */
+  private async watch(): Promise<undefined> {
+    if (this.deps.hasRex() && (await showOnCall(this.desk, this.deps.run))) { await this.deps.run("open", "-a", "Rex"); return undefined; }
+    const place = process.env.SHIKIGAMI_HOME, command = [...(place ? ["/usr/bin/env", "SHIKIGAMI_HOME=" + place] : []), ...selfCommand(), "lark", "oncall", "watch"];
+    if ((await this.script("oncall-watch.command", command)) === null) throw new Refused("failed");
+    return undefined;
   }
   /** Whether a folder is still to be confirmed: "needed" when it is the one in which the next session for a chat would start. */
   private folder(): "needed" | "open" | undefined {
@@ -1976,6 +1989,7 @@ export class AppSession {
       ...(this.desks.some((d) => d.label) ? { accounts: this.desks.filter((d) => d.label && this.shows(d)).map((d) => ({ app: d.app, id: d.acct, name: d.label, all: d.plan().allSince > 0 || d.get<Paused | null>("paused")?.all === true })) } : {}),
       ...(this.withPeople && wechat !== undefined && !this.desk.get(WECHAT_NEWS) ? { weChatNews: true } : {}),
       ...(this.withPeople && this.folder() ? { folder: this.folder() } : {}),
+      ...(this.withPeople && process.platform === "darwin" ? { screen: true, ...(heldSince(lark) === undefined ? {} : { held: iso(heldSince(lark)) }) } : {}),
       weChatReady: wechat !== undefined, weChatAll: wechat !== undefined && (wechat.plan().allSince > 0 || wechat.get<Paused | null>("paused")?.all === true),
       // While one app sends for real, this must not claim that nothing goes out.
       trial: busy.length > 0 ? busy.every((d) => d.trial()) : (lark.plan() ? lark : this.desks[0] ?? lark).trial(),

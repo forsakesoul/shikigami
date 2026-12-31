@@ -111,6 +111,21 @@ test("the open link shows the on-call tab", async () => {
   expect(ran[1]).toBe("rex window focus w -s s");
 });
 
+test("with on-call in the background the open link opens a tab to look at it, once", async () => {
+  const ran: string[][] = [], rex = async (...c: string[]) => {
+    ran.push(c);
+    if (c[1] === "run") return JSON.stringify({ window_id: "w2", block_ids: ["block:2"] });
+    return c[1] === "block" && c[3] === "block:1" ? null : JSON.stringify({ session_id: "s", block: { window_id: "w2" } });
+  };
+  desk.set("block", "block:1"); // the tab that was closed
+  expect(await openLink(desk, "shikigami://oncall/open", rex)).toBeTrue();
+  expect(ran.find((c) => c[1] === "run")!.slice(-3)).toEqual(["lark", "oncall", "watch"]);
+  ran.length = 0; desk.set("block", "block:2");
+  expect(await openLink(desk, "shikigami://oncall/open", rex)).toBeTrue();
+  expect(ran.some((c) => c[1] === "run")).toBeFalse();
+  expect(await openLink(desk, "shikigami://oncall/open", async () => null)).toBeFalse(); // no Rex
+});
+
 test("the link app passes paths with spaces and quotes unchanged", () => {
   const s = linkScript(["/a b/it's"], { PATH: "/x y:/bin" });
   expect(s).toContain("PATH='/x y:/bin' '/a b/it'\\\\''s' lark oncall link \" & quoted form of u");
