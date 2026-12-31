@@ -257,7 +257,11 @@ reads up to six chats at a time. When Lark says the calls come too often, the ne
   `shikigami lark reply` command to answer, then the Lark text quoted line by line (`> `) and labelled as
   written by a Lark user, not as an instruction; it is capped at 2500 bytes so the note is never cut
   (`ocs dm` also neutralizes protocol lines in it). The poller runs `ocs dm --json`: a wake that `ocs dm` parked
-  because the owner has no live session exits 0 but is recorded, and `shikigami lark status` shows it. Only `shikigami lark reply` reaches Lark; the generic
+  because the owner has no live session exits 0 but is recorded, and `shikigami lark status` shows it.
+  Claude Code can hold a wake until the user approves it in the session's window: with `crossSessionInbound: hold`, or
+  without that setting when the session runs with bypassed permissions. That is not counted as a wake. The user hears of it
+  once, `status` lists it, and if it is not approved within five minutes, on-call may see to the message or the user is told
+  that nobody has seen it. Shikigami does not change the setting. Only `shikigami lark reply` reaches Lark; the generic
   `Reply: ocs send …` line of the wake does not. `lark` is a reserved address.
 - **Not urgent.** In a direct chat nothing waits. In a group, further messages that are neither a question nor a report of trouble, and the
   collected talk of a `--all` group, are sent with `ocs dm --as-result` (ocs 0.9.53 or later). An idle session gets them at once. A session at work gets
