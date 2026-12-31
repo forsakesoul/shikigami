@@ -15,8 +15,8 @@ import { unanswered } from "../../unanswered.ts";
 /** `waits`: "me" for the user, else the name of a person or a session; none while it is being worked on. */
 export type Item = { id: string; what: string; owner: string; waits?: string; since: number; next?: string; chat?: string; at: number; /** The request to the user that it stands for (wait.ts). */ ask?: string; /** The project it was noted in. */ dir?: string; /** Somebody waits for this from us. */ back?: Back };
 /** to: who is told once it is done. under: their message. when: the issue on GitHub that says when, as owner/repo#1.
- * ready: it is done, and nobody has told them. woken: the session heard that. */
-export type Back = { to: string; under?: string; when?: string; ready?: number; woken?: number; tries?: number };
+ * ready: it is done, and nobody has told them. off: the issue was closed without being done. woken: the session heard of either. */
+export type Back = { to: string; under?: string; when?: string; ready?: number; off?: number; woken?: number; tries?: number };
 /** `own`: written by a session. The others are seen, and go away by themselves. `answered`: they wrote there since. */
 export type Line = Item & { own: boolean; answered?: number; /** Of a chat that is watched. */ app?: ChatApp };
 

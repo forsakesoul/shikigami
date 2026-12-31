@@ -53,9 +53,18 @@ test("closed is not out: the session is woken once, after the release", async ()
   expect(woken).toHaveLength(1);
   for (const x of ["林知夏", "oc_lin", "om_ask", "导出支持 CSV"]) expect(woken[0]!.at(-1)).toContain(x);
 });
-test("what was closed without being done, or cannot be read, is not out", async () => {
+test("closed without being done: the session hears it once, and the user decides", async () => {
   await run(...NOTE, "--when", "acme/shop#12");
   issue = { state: "closed", state_reason: "not_planned", closed_at: new Date(T).toISOString() }; releases = [];
+  await tellBack(desk, T);
+  await tellBack(desk, T + 16 * MIN);
+  expect(woken).toHaveLength(1);
+  expect(woken[0]!.at(-1)).toContain("写的是不做");
+  expect(items(desk)[0]!.back!.ready).toBeUndefined();
+});
+test("what cannot be read is not out, and a draft is no release", async () => {
+  await run(...NOTE, "--when", "acme/shop#12");
+  issue = { state: "closed", closed_at: new Date(T).toISOString() }; releases = [{ draft: true, published_at: null }];
   await tellBack(desk, T);
   issue = { state: "closed", state_reason: "completed", closed_at: new Date(T).toISOString() }; releases = null;
   await tellBack(desk, T + 16 * MIN);

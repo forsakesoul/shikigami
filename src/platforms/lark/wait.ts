@@ -97,16 +97,19 @@ const checked = new WeakMap<Desk, number>();
 export async function tellBack(desk: Desk, at = Date.now()): Promise<void> {
   const open = items(desk).filter((x) => x.back);
   const set = (id: string, to: (b: Back) => Back) => desk.db.transaction(() => { const x = items(desk).find((i) => i.id === id); if (x?.back) put(desk, id, { back: to(x.back) }, x.at); }).immediate();
-  if (open.some((x) => x.back!.when && !x.back!.ready) && at - (checked.get(desk) ?? 0) >= GH_MS) {
+  const pends = (x: Item) => x.back!.when !== undefined && !x.back!.ready && !x.back!.off;
+  if (open.some(pends) && at - (checked.get(desk) ?? 0) >= GH_MS) {
     checked.set(desk, at);
-    for (const x of open) if (x.back!.when && !x.back!.ready && await isOut(desk, x.back!.when)) set(x.id, (b) => ({ ...b, ready: at }));
+    for (const x of open.filter(pends)) { const how = await outcome(desk, x.back!.when!); if (how) set(x.id, (b) => ({ ...b, [how]: at })); }
   }
   for (const x of items(desk)) {
     const b = x.back;
-    if (!b?.ready || (b.tries ?? 0) >= TELL_TRIES || at - (b.woken ?? 0) < (b.tries ? AGAIN_MS : 0) || !x.owner || reached(b)) continue;
+    if (!(b?.ready ?? b?.off) || !b || (b.tries ?? 0) >= TELL_TRIES || at - (b.woken ?? 0) < (b.tries ? AGAIN_MS : 0) || !x.owner || reached(b)) continue;
     const zh = promptLocale(localeOf(desk.get("locale"))) === "zh", me = selfTyped(), done = me + " oncall wait done " + x.id;
     const where = [x.chat && (zh ? "聊天 " : "chat ") + x.chat, b.under && (zh ? "对方的原消息 " : "their message ") + b.under].filter(Boolean).join(zh ? "，" : ", ");
-    const out = await dm(desk.exec, x.owner, zh
+    const out = await dm(desk.exec, x.owner, b.off ? (zh
+      ? "式神：" + b.to + " 之前在等的「" + x.what + "」（" + x.id + "），" + b.when + " 关掉了，写的是不做。要不要告诉对方由用户定：" + me + " oncall wait '…' --for me --option … --then …。告诉了就 " + done + " --sent <消息 ID>，不说就 " + done + " --no-need。"
+      : "Shikigami: " + b.when + ", which " + b.to + " is waiting for (" + x.id + "): " + x.what + ", was closed as not planned. Whether to tell them is for the user: " + me + " oncall wait '…' --for me --option … --then …. Once they are told: " + done + " --sent <message ID>; if not: " + done + " --no-need.") : zh
       ? "式神：" + b.to + " 之前在等的事做好了（" + x.id + "）：" + x.what + (b.when ? "（" + b.when + " 已关闭并发布）" : "") + "。去告诉对方一声" + (where ? "，" + where : "") + "。有原消息就在那条下面回。先看一眼对方要的是不是这个，是不是已经有人说过。发出去以后划掉：" + done + " --sent <你发的消息 ID>。不用说了就 " + done + " --no-need。平时发消息要用户同意的，这条也一样。"
       : "Shikigami: what " + b.to + " was waiting for is done (" + x.id + "): " + x.what + (b.when ? " (" + b.when + " is closed and released)" : "") + ". Tell them" + (where ? ", " + where : "") + ". Reply under their message if there is one. First look whether this is what they asked for, and whether somebody told them already. Once it is sent, tick it off: " + done + " --sent <the ID of your message>. If they need not be told: " + done + " --no-need. Where your messages need the user's yes, this one does too.").catch(() => null);
     const ok = reaches(out, x.owner);
@@ -115,15 +118,16 @@ export async function tellBack(desk: Desk, at = Date.now()): Promise<void> {
 }
 const reached = (b: Back): boolean => (b.tries ?? 0) >= TELL_TRIES;
 /** Closed as done, and in a release that came after that. A repository without releases has it as soon as it is closed. */
-async function isOut(desk: Desk, when: string): Promise<boolean> {
+async function outcome(desk: Desk, when: string): Promise<"ready" | "off" | undefined> {
   const m = ISSUE.exec(when);
-  if (!m) return false;
+  if (!m) return undefined;
   const get = async (path: string): Promise<Record<string, unknown> | null> => { try { return JSON.parse((await desk.exec("gh", "api", "repos/" + m[1] + "/" + path)) ?? "") as Record<string, unknown>; } catch { return null; } };
   const issue = await get("issues/" + m[2]), closed = Date.parse(String(issue?.closed_at));
-  if (issue?.state !== "closed" || issue.state_reason === "not_planned" || issue.state_reason === "duplicate" || Number.isNaN(closed)) return false;
+  if (issue?.state !== "closed" || Number.isNaN(closed)) return undefined;
+  if (issue.state_reason === "not_planned" || issue.state_reason === "duplicate") return "off";
   const all = await get("releases?per_page=10") as unknown;
-  if (!Array.isArray(all)) return false; // it could not be read: later
-  return all.length === 0 || (all as { draft?: boolean; published_at?: unknown }[]).some((r) => !r.draft && Date.parse(String(r.published_at)) > closed);
+  if (!Array.isArray(all)) return undefined; // it could not be read: later
+  return all.length === 0 || (all as { draft?: boolean; published_at?: unknown }[]).some((r) => !r.draft && Date.parse(String(r.published_at)) > closed) ? "ready" : undefined;
 }
 const ISSUE = /^([\w.-]+\/[\w.-]+)#(\d{1,7})$/;
 
