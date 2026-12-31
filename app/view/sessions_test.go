@@ -79,13 +79,13 @@ func TestSearchSessions(t *testing.T) {
 	b.m.wanted.Set("巡检")
 	b.tt.Frame()
 	b.settleFor(300 * time.Millisecond)
-	if n := len(b.m.past.Peek().Items); n != 2 || b.tt.HasText("对账脚本") || !b.tt.HasText("每日巡检") {
+	if n := len(b.m.past.Peek().Items); n != 2 || b.tt.HasText("跳过去 对账脚本") || !b.tt.HasText("每日巡检") {
 		t.Fatalf("%d found, shown: %q", n, b.tt.Texts())
 	}
 	b.m.wanted.Set("")
 	b.tt.Frame()
 	b.settleFor(300 * time.Millisecond)
-	if !b.tt.HasText("对账脚本") || b.tt.HasText("每日巡检") {
+	if !b.tt.HasText("跳过去 对账脚本") || b.tt.HasText("每日巡检") {
 		t.Fatalf("shown: %q", b.tt.Texts())
 	}
 }

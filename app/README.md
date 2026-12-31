@@ -2,7 +2,7 @@
 
 A window and a menu bar icon for Shikigami: find any Claude Code or Codex session on this Mac and
 [go back to it](../docs/sessions.md), and the switches of [on-call](../docs/oncall.md#the-mac-app) with the
-chats, tags and decisions that belong to them. It shows no conversations. Drawn with
+chats, tags and decisions that belong to them. Of a conversation it shows the last message and who answers. Drawn with
 [mygo](https://github.com/egoist/mygo)'s native UI, all in Go.
 
 ```sh

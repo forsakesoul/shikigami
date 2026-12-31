@@ -70,6 +70,7 @@ var verbs = map[string]bool{
 	"cover": true, "hold": true, "off": true, "admit": true, "leave": true, "review": true, "direct": true, "limit": true, "level": true,
 	"agree": true, "refuse": true, "later": true, "reopen": true, "retry": true, "reply": true,
 	"dd-done": true, "dd-open": true, "leave-end": true, "wt-drop": true, "wt-write": true, "wt-send": true, "wt-undo": true,
+	"mv-host": true, "mv-thing": true, "mv-now": true, "mv-no": true, // which session answers where
 	"de-pick": true, "de-say": true, "de-drop": true,
 	"tk-say": true, "tk-pick": true, "tk-yes": true, "tk-no": true, "tk-undo": true, "tk-again": true,
 }
@@ -171,8 +172,11 @@ func sift(line []byte) (on, answer []byte) {
 		if mark {
 			act["tag"], act["text"] = "chats", m.Act.Text
 		}
+		if m.Act.Do == "mv-now" || m.Act.Do == "mv-no" {
+			act["tag"] = m.Act.Tag // a chat, or a matter in one
+		}
 		switch m.Act.Do { // the only others with words of the user
-		case "limit", "level", "reply", "de-pick", "de-say", "wt-send", "tk-say", "tk-pick":
+		case "limit", "level", "reply", "de-pick", "de-say", "wt-send", "tk-say", "tk-pick", "mv-host", "mv-thing":
 			act["text"] = m.Act.Text
 		}
 		out["act"] = act

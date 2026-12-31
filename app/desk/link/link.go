@@ -703,6 +703,31 @@ func (c *Client) Do(ctx context.Context, a desk.Action) (*desk.Question, error) 
 	return &desk.Question{ID: got.Ask.Question, Action: a, Detail: got.Ask.Detail, Why: got.Ask.Why}, nil
 }
 
+func (c *Client) Give(ctx context.Context, a desk.Action) (g desk.Gave, err error) {
+	got, err := c.call(ctx, map[string]any{"do": "act", "act": a})
+	if err != nil {
+		return g, err
+	}
+	if got.Ask != nil {
+		g.Ask = &desk.Question{ID: got.Ask.Question, Action: a, Detail: got.Ask.Detail, Why: got.Ask.Why}
+		return g, nil
+	}
+	return g, json.Unmarshal(got.OK, &g)
+}
+
+func (c *Client) Said(ctx context.Context, of []desk.Chat) ([]desk.LastWord, error) {
+	list := make([]map[string]any, len(of))
+	for i, x := range of {
+		list[i] = map[string]any{"app": x.App, "id": x.ID}
+	}
+	got, err := c.call(ctx, map[string]any{"do": "said", "chats": list})
+	if err != nil {
+		return nil, err
+	}
+	var x struct{ Items []desk.LastWord }
+	return x.Items, json.Unmarshal(got.OK, &x)
+}
+
 func (c *Client) Confirm(ctx context.Context, id string) error {
 	_, err := c.call(ctx, map[string]any{"do": "confirm", "question": id})
 	return err

@@ -30,8 +30,9 @@ func TestTwoAccounts(t *testing.T) {
 		}
 	}
 	c := desk.Chat{App: desk.WeChat, Scope: desk.Person}
-	one := b.m.under(c)
-	if c.Account = "客服"; b.m.under(c) != one+" · 客服" {
-		t.Error(b.m.under(c))
+	one, _ := b.m.lastLine(c)
+	c.Account = "客服"
+	if got, _ := b.m.lastLine(c); got != one+" · 客服" {
+		t.Error(got)
 	}
 }

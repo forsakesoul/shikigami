@@ -18,6 +18,21 @@ You can also tell the session: "give the chat with Kim to a session of its own".
 - A session that had the chat before is told that it no longer does.
 - If the message to the new session cannot be delivered, the chat stays where it was.
 
+## In the app
+
+The **Chats** page of the Mac app has your open sessions on the left and the chats on the right, each with the last message and with who answers there. To give a chat to another session, drag it onto that session, or press the name beside it and choose. A phone has the second way.
+
+- **Undo** is offered for a few seconds and brings back who had it. What the session was told until then cannot be taken back, and that is said there.
+- If the session before is just at work, the chat moves when its turn ends, so that an answer it is writing still goes out. Press **Now** not to wait, or **Cancel**.
+- **New session** opens one for the chat. The chat moves once it runs, within 90 seconds, or stays where it was.
+- **On-call** takes it back from sessions. If on-call does not cover the chat yet, you are asked first.
+- A chat with somebody from private life is not given to a session of work without a question.
+- [Matters of other sessions](#several-matters-in-one-chat) stand below their chat and move one by one.
+- A closed session keeps its chats and opens again when a message comes. **Reopen** beside it does so now. Only what no session can take and on-call does not cover is under **Nobody**.
+- Channels in Slack stay where they are.
+
+The last messages are read when the page shows them and are not kept. A phone and another Mac get neither them nor the titles of matters.
+
 ## Several matters in one chat
 
 One person often deals with two projects of yours, each with its own session. The session that has the chat is its host. Another session that has a question there just sends it, in every chat app:

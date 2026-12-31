@@ -42,7 +42,7 @@ func (m *Model) places() []Place {
 		{pageHome, t.Home, icons.House, ui.Key1, 0, always, always},
 		{pageAssist, t.Assist.Title, icons.Sparkles, 0, 0, talks, talks},
 		{pageChats, t.Chats, icons.MessagesSquare, ui.Key2, 0, always, always},
-		{pageSessions, t.Sessions2, icons.SquareTerminal, ui.Key3, 0, always, m.showsSessions},
+		{pageSessions, t.Sessions2, icons.SquareTerminal, ui.Key3, 0, always, always},
 		{pagePeople, t.People, icons.Users, ui.Key4, 0, always, always},
 		{pageDaily, t.Daily.Title, icons.BookOpen, ui.Key5, 1, always, always},
 		{pageTodos, t.Todos.Title, icons.ClipboardList, ui.Key6, 1, todos, todos},

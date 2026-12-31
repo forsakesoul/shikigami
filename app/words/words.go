@@ -60,6 +60,7 @@ type Text struct {
 	Handover  Handover
 	Decide    Decide
 	Waits     Waits
+	Talks     Talks
 	Prons     Pron
 	Island    Island
 	Daily     Daily

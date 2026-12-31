@@ -29,7 +29,7 @@ func open(t *testing.T, scene demo.Scene, page string) *bench {
 	b := &bench{T: t, d: demo.New(scene, "zh-Hans"), todo: make(chan func(), 64)}
 	b.d.Delay = 0
 	b.m = NewModel(b.d, words.For("zh-Hans"), func(fn func()) { b.todo <- fn })
-	b.m.page.Set(page)
+	b.m.Go(page)
 	b.m.chatTab.Set(1)                        // all chats
 	b.tt = ui.NewTester(b.m.Main, 1080, 2800) // the page of dates has up to 24 hours
 	b.m.Start()
@@ -155,56 +155,60 @@ func TestEveryPage(t *testing.T) {
 
 func TestSwitchOffAndOn(t *testing.T) {
 	b := open(t, demo.Normal, pageChats)
-	b.click("接管 林知夏")
+	b.choose("林知夏", b.m.T.Cover)
 	if b.state("c1") != desk.Held {
 		t.Fatal(b.state("c1"))
 	}
-	b.click("接管 林知夏")
+	b.choose("林知夏", b.m.T.Cover)
 	if b.state("c1") != desk.Covered || b.m.question.Peek() != nil {
 		t.Fatal(b.state("c1"), b.m.question.Peek())
 	}
 }
 
+// waits shows the list of those who wait.
+func (b *bench) waits() {
+	b.m.chatTab.Set(0)
+	b.m.spot.Set(spotWaits)
+	b.settle()
+}
+
+// choose picks an item of the menu of a chat.
+func (b *bench) choose(name, item string) {
+	b.Helper()
+	b.click(b.m.T.More + " " + name)
+	if err := b.tt.ChooseMenuItem(item); err != nil {
+		b.Fatal(err)
+	}
+	b.settle()
+}
+
 // A chat that no AI was ever in can be shut as well. It stays in the list, and letting AI in again does not cover it.
 func TestKeepOut(t *testing.T) {
 	b := open(t, demo.Normal, pageChats)
-	keep := func(name string) {
-		b.click(b.m.T.More + " " + name)
-		if err := b.tt.ChooseMenuItem(b.m.T.KeepOut); err != nil {
-			t.Fatal(err)
-		}
-		b.settle()
-	}
-	keep("苏木")
-	if b.state("o1") != desk.Held || b.m.question.Peek() != nil || b.tt.Checked("接管 苏木") {
+	b.choose("苏木", b.m.T.KeepOut)
+	if b.state("o1") != desk.Held || b.m.question.Peek() != nil {
 		t.Fatal(b.state("o1"), b.m.question.Peek())
 	}
-	c := b.m.chatOf("o1")
-	if want := b.m.T.Kind(c.App, c.Scope) + " · " + b.m.T.OnHold; !b.tt.HasText(want) {
-		t.Errorf("no %q in %q", want, b.tt.Texts())
-	}
-	keep("苏木")
-	if b.state("o1") != "" || b.tt.Checked("接管 苏木") {
+	b.has(b.m.T.Talks.Paused)
+	b.choose("苏木", b.m.T.KeepOut)
+	if b.state("o1") != "" {
 		t.Fatal(b.state("o1"))
 	}
 }
 
-// Covering a new chat asks; without the yes its switch goes back.
+// Covering a new chat asks first, and nothing changes without the yes.
 func TestCoverAsks(t *testing.T) {
 	b := open(t, demo.Normal, pageChats)
-	b.click("接管 苏木")
+	b.choose("苏木", b.m.T.Cover)
 	if !b.tt.HasText("接管「苏木」？") || b.state("o1") != "" {
 		t.Fatalf("not asked first: %v %q", b.m.question.Peek(), b.tt.Texts())
 	}
 	b.click("取消")
-	if b.tt.Checked("接管 苏木") {
-		t.Error("the switch stayed on")
-	}
-	b.click("接管 苏木")
+	b.choose("苏木", b.m.T.Cover)
 	b.tt.Key(0, ui.KeyEscape)
 	b.settle()
-	if b.tt.Checked("接管 苏木") || b.state("o1") != "" {
-		t.Error("the switch stayed on after Escape")
+	if b.m.question.Peek() != nil || b.state("o1") != "" {
+		t.Error("covered after Escape")
 	}
 }
 
@@ -224,21 +228,15 @@ func TestReturnDoesNotAgree(t *testing.T) {
 	}
 }
 
-// A chat that gets no answers now does not look as if it did: its switch is
-// off and Resume is in the row.
+// A chat that gets no answers now says so, and Resume is in the row.
 func TestStopped(t *testing.T) {
 	b := open(t, demo.Normal, pageChats)
 	c := b.m.chatOf("c9")
 	if answered(c) || !stopped(c) || c.Until.IsZero() {
 		t.Fatalf("%+v", c)
 	}
-	if want := b.m.T.Kind(c.App, c.Scope) + " · " + b.m.T.YoursUntil(c.Until); !b.tt.HasText(want) {
-		t.Errorf("no %q in %q", want, b.tt.Texts())
-	}
-	if b.tt.Checked(b.m.T.Cover + " " + c.Name) {
-		t.Error("the switch looks on")
-	}
-	b.click(b.m.T.Cover + " " + c.Name)
+	b.has(b.m.T.YoursUntil(c.Until))
+	b.click(b.m.T.Resume + " " + c.Name)
 	if b.state("c9") != desk.Covered || b.m.question.Peek() != nil {
 		t.Fatal(b.state("c9"), b.m.question.Peek())
 	}
@@ -259,34 +257,25 @@ func TestStopped(t *testing.T) {
 	}
 }
 
-// The line below a chat says which session looks after it, and leads there on
-// the Mac.
+// The menu of a chat leads to the session that answers there, on the Mac.
 func TestChatSession(t *testing.T) {
 	b := open(t, demo.Normal, pageChats)
 	w := b.m.T
 	c := b.m.chatOf("c2")
-	if got := b.m.under(c); !strings.HasSuffix(got, w.Sessions[desk.Working]+" · "+c.SessionName) {
-		t.Error(got)
-	}
-	b.has(b.m.under(c), b.m.under(b.m.chatOf("c8")))
-	b.click(w.OpenSession + " " + c.Name)
-	b.click(w.Reopen + " " + b.m.chatOf("c8").Name)
-	if b.tt.Click(w.OpenSession+" "+b.m.chatOf("c1").Name) == nil {
-		t.Error("on-call itself answers there, and yet it leads to a session")
+	b.has(w.Talks.Careful+" · "+c.SessionName, w.Talks.Closed(b.m.chatOf("c8").SessionName))
+	b.choose(c.Name, w.OpenSession)
+	b.click(w.Talks.Reopen + " " + b.m.chatOf("c8").Name)
+	offers := func(id, item string) bool {
+		b.click(w.More + " " + b.m.chatOf(id).Name)
+		err := b.tt.ChooseMenuItem(item)
+		if err != nil {
+			b.tt.Key(0, ui.KeyEscape)
+		}
+		b.settle()
+		return err == nil
 	}
 	// Nobody wrote there yet: a session can be had all the same.
-	b.click(w.NewSession + " " + b.m.chatOf("c6").Name)
-	if b.tt.Click(w.NewSession+" "+c.Name) == nil {
-		t.Error("offers a second session")
-	}
-	onPhone = true
-	t.Cleanup(func() { onPhone = false })
-	b = open(t, demo.Normal, pageChats)
-	if b.tt.Click(w.NewSession+" "+b.m.chatOf("c6").Name) == nil {
-		t.Error("a phone cannot show the new session")
-	}
-	b.has(b.m.under(c))
-	if b.tt.Click(w.OpenSession+" "+c.Name) == nil {
-		t.Error("a phone cannot show a session")
+	if !offers("c6", w.NewSession) || offers("c2", w.NewSession) {
+		t.Error("a new session is for those without one")
 	}
 }

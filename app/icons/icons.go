@@ -61,6 +61,7 @@ var (
 	Plus              = lucide("plus")
 	Search            = lucide("search")
 	Brain             = lucide("brain")
+	Bot               = lucide("bot")
 	ExternalLink      = lucide("external-link")
 	SquareTerminal    = lucide("square-terminal")
 	ShieldCheck       = lucide("shield-check")
