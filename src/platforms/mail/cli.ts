@@ -257,7 +257,6 @@ async function watch(cli: WakeCli, T: ReturnType<typeof sendMessages>, parsed: {
   const { L } = cli, W = wakeCommands(cli);
   const flag = (name: string) => { const v = parsed.flags.get(name); return typeof v === "string" ? v : undefined; };
   for (const key of parsed.flags.keys()) if (!["to", "for", "once", "from", "subject", "account"].includes(key)) throw Error(L.usage);
-  if (process.platform === "win32") throw Error(L.windows);
   const gid = parsed.positional[1], from = flag("from")?.trim(), subject = flag("subject")?.trim();
   const filter = from !== undefined || subject !== undefined;
   if (parsed.positional.length > 2 || (gid !== undefined) === filter || from === "" || subject === "" || (gid !== undefined && parsed.flags.has("account"))) throw Error(L.usage);
