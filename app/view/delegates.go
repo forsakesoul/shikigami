@@ -30,6 +30,18 @@ func (m *Model) scopeOf(x desk.Delegate) string {
 	return name
 }
 
+// saidBy says who suggested it, and when the user agreed.
+func (m *Model) saidBy(x desk.Delegate) string {
+	by, at := "", ""
+	if x.By != "" {
+		by = m.T.InForce.Agreed(x.By)
+	}
+	if !x.At.IsZero() {
+		at = m.T.Dates.Day(x.At.Local())
+	}
+	return dotted(by, at)
+}
+
 // delegateSection has the people who decide for the user. A session suggests
 // them; only the user's yes to the whole question sets them.
 func (m *Model) delegateSection() {
@@ -51,7 +63,12 @@ func (m *Model) delegateSection() {
 				between(func() bool { l := at().Delegates; return len(at().Suggested) == 0 && (len(l) == 0 || l[0].ID == x.ID) })
 				ui.Row().Style(row).Children(func() {
 					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(8)).Children(func() {
-						ui.Text(m.scopeOf(x)).Style(strong)
+						ui.Column().Style(s.Gap(1)).Children(func() {
+							ui.Text(m.scopeOf(x)).Style(strong)
+							if by := m.saidBy(x); by != "" {
+								ui.Text(by).Style(small)
+							}
+						})
 						ui.Row().Style(s.Wrap(true), s.Gap(8)).Children(func() {
 							for _, p := range x.People {
 								m.decider(x, p)
@@ -75,6 +92,16 @@ func (m *Model) delegateSection() {
 			})
 			ui.Show(func() bool { return len(at().Delegates)+len(at().Suggested) == 0 }, func() {
 				ui.Row().Style(row).Children(func() { ui.Text(t.NoDelegates).Style(small) })
+			})
+			ui.Show(func() bool { n := at().Notify; return len(at().Delegates) > 0 && n != nil && n.From != n.To }, func() {
+				line()
+				ui.Text(func() string {
+					n := at().Notify
+					if n == nil {
+						return ""
+					}
+					return t.InForce.NotNow(t.InForce.Hours(n.From, n.To))
+				}).Style(small, s.Padding(10, 16))
 			})
 		})
 	})

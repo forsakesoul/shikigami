@@ -46,7 +46,7 @@ func noted() desk.Problems {
 
 func reportsOn(t *testing.T, page string, x desk.Problems) (*bench, *fakeReports) {
 	b, f := open(t, demo.Normal, page), &fakeReports{now: x}
-	b.tt = ui.NewTester(b.m.Main, 1080, 3600) // the settings are long
+	b.tt = ui.NewTester(b.m.Main, 1080, 5000) // the settings are long
 	b.m.Reporter = f.say
 	b.m.ReadProblems()
 	b.settle()
@@ -115,7 +115,7 @@ func TestProblemsInTheDailyReport(t *testing.T) {
 func TestReread(t *testing.T) {
 	for _, page := range []string{pageSettings, pageDaily} {
 		b, f, c := open(t, demo.Normal, pageHome), &fakeReports{now: desk.Problems{Mode: desk.ProblemsAsk}}, &fakeCount{now: desk.Stats{State: desk.StatsOn, Counted: true}}
-		b.tt = ui.NewTester(b.m.Main, 1080, 3600)
+		b.tt = ui.NewTester(b.m.Main, 1080, 5000)
 		asked := 0
 		b.m.Reporter = func(words ...string) (desk.Problems, error) { asked++; return f.say(words...) }
 		b.m.Counter = c.say

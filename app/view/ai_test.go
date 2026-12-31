@@ -83,7 +83,7 @@ func TestAISpent(t *testing.T) {
 	if b.tt.HasText("最近 7 天") {
 		t.Error("unfolded from the start")
 	}
-	b.tt = ui.NewTester(b.m.Main, 1080, 2900) // it is far down
+	b.tt = ui.NewTester(b.m.Main, 1080, 5000) // it is far down
 	b.settle()
 	b.click("今天用了多少")
 	b.has("最近 7 天", "64 次 · 约 74 万 token，另有 2 次不知道", "看邮件", "9 次 · 约 5.8 万 token", b.m.T.AI.SpentNote)
@@ -267,7 +267,7 @@ func TestAIShots(t *testing.T) {
 			b.click("Ollama")
 		}
 		if x.page == pageSettings {
-			b.tt = ui.NewTester(b.m.Main, 1080, 2900)
+			b.tt = ui.NewTester(b.m.Main, 1080, 5000)
 		}
 		b.tt.Advance(time.Second)
 		shoot(t, filepath.Join(dir, x.name+".png"), b.tt.Image())

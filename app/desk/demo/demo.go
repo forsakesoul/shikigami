@@ -249,6 +249,15 @@ func (d *Service) Load(ctx context.Context) (desk.Snapshot, error) {
 	c := d.s
 	c.Crew = d.crew()
 	c.Loosened = slices.Clone(c.Loosened)
+	if x := c.Receive; x != nil {
+		y := *x
+		y.Apps, y.Hooks = slices.Clone(x.Apps), slices.Clone(x.Hooks)
+		if x.X != nil {
+			p := *x.X
+			y.X = &p
+		}
+		c.Receive = &y
+	}
 	c.Allowed, c.Plugins, c.Except = slices.Clone(c.Allowed), slices.Clone(c.Plugins), slices.Clone(c.Except)
 	c.Asks, c.Chats, c.Rules = slices.Clone(c.Asks), slices.Clone(c.Chats), slices.Clone(c.Rules)
 	c.Contacts, c.Waiting = slices.Clone(c.Contacts), slices.Clone(c.Waiting)
@@ -545,6 +554,8 @@ func (d *Service) apply(a desk.Action) error {
 		if len(d.s.Allowed) == n {
 			return errGone
 		}
+	case desk.ReceiveAuto, desk.ReceiveHook, desk.ReceiveX:
+		return received(d.s.Receive, a)
 	case desk.DropPlugin:
 		d.s.Plugins = slices.DeleteFunc(d.s.Plugins, func(x desk.Plugin) bool { return x.Name == a.ID })
 	case desk.Include:

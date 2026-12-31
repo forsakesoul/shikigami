@@ -112,6 +112,7 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 	x.Nicks = []desk.Nick{{Text: w["nick"], Who: []string{"p7", "o1"}}}
 	portraits(x)
 	x.Heard = heard(now, lang)
+	x.Declined = desk.Declined{List: []desk.NoMore{{ID: "two:o3 wechat:o3", Kind: "two", Name: n["o3"], Other: n["c6"]}, {ID: "gone:wechat:x", Kind: "gone", Name: n["o4"]}}, Old: 3}
 	recall(x, now, lang)
 	ago := func(m int) time.Time { return now.Add(-time.Duration(m) * time.Minute) }
 	x.Web = desk.Web{Sessions: []desk.Worker{
@@ -151,6 +152,10 @@ func reads(x *desk.Net, app desk.App, to func(*desk.Reading)) *desk.Net {
 }
 
 // settled takes the question about somebody away.
+func declined(x *desk.Net, n desk.NoMore) {
+	x.Declined.List = append([]desk.NoMore{n}, x.Declined.List...)
+}
+
 func settled(x *desk.Net, key string) {
 	x.Doubts = slices.DeleteFunc(slices.Clone(x.Doubts), func(d desk.Doubt) bool { return d.Key == key })
 }
@@ -301,7 +306,16 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 			unasked(x, strings.Split(a.ID, ","))
 		}
 	case desk.NoteSkip:
+		if d := slices.IndexFunc(x.Doubts, func(d desk.Doubt) bool { return d.Key == a.ID }); d >= 0 {
+			declined(x, desk.NoMore{ID: "boss:" + a.ID, Kind: "boss", Name: x.Doubts[d].Name, Other: x.Doubts[d].BossName})
+		}
 		settled(x, a.ID)
+	case desk.NoteAgain:
+		left := slices.DeleteFunc(slices.Clone(x.Declined.List), func(n desk.NoMore) bool { return n.ID == a.ID })
+		if len(left) == len(x.Declined.List) {
+			return got, errGone
+		}
+		x.Declined.List = left
 	case desk.NoteSettle:
 		settled(x, a.ID+a.Text)
 		_, lead := at(a.Person)
@@ -357,6 +371,9 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 		k.Sides, k.Accounts = append(k.Sides, side), append(k.Accounts, h)
 		x.Asks = slices.DeleteFunc(x.Asks, func(y desk.Alike) bool { return y.A == a.ID && y.B == a.Person })
 	case desk.NotePart:
+		if i := slices.IndexFunc(x.Asks, func(y desk.Alike) bool { return y.A == a.ID && y.B == a.Person }); i >= 0 {
+			declined(x, desk.NoMore{ID: "two:" + a.ID + " " + a.Person, Kind: "two", Name: x.Asks[i].Name, Other: x.Asks[i].Other})
+		}
 		x.Asks = slices.DeleteFunc(x.Asks, func(y desk.Alike) bool { return y.A == a.ID && y.B == a.Person })
 	case desk.NoteUnlink:
 		k, side := at(a.ID)
@@ -391,6 +408,9 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 		x.People = slices.DeleteFunc(x.People, func(k desk.Known) bool { return len(k.Sides) == 0 })
 		d.s.Net = reads(x, desk.App(a.Tag), func(r *desk.Reading) { *r = desk.Reading{App: r.App, State: "off", Why: "hidden"} })
 	case desk.NoteDrop:
+		if i := slices.IndexFunc(x.People, func(y desk.Known) bool { return y.ID == a.ID && y.Drop }); i >= 0 {
+			declined(x, desk.NoMore{ID: "gone:" + a.ID, Kind: "gone", Name: x.People[i].Name})
+		}
 		x.People = slices.DeleteFunc(x.People, func(y desk.Known) bool { return y.ID == a.ID && y.Drop })
 	case desk.NoteLearn:
 		_, side := at(a.ID)

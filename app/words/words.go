@@ -55,6 +55,8 @@ type Text struct {
 	Origin    Origin
 	Allowed   Allowed
 	InForce   InForce
+	NoMore    NoMore
+	Receive   Receive
 	WxNews    WeChatNews
 	Folder    Folder
 	Away      Away

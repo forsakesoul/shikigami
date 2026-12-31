@@ -17,6 +17,11 @@ type InForce struct {
 	Right, Wrong                       string
 	// Learned and Usual are of one rule, where From heads them all.
 	Learned, Usual string
+	// OnMac: a phone does not get the rules about people.
+	OnMac string
+	// Agreed names the session that suggested a delegate, NotNow says that they
+	// are left alone in the quiet hours.
+	Agreed, NotNow func(string) string
 }
 
 func quietHours(format string) func(from, to int) string {
@@ -49,6 +54,8 @@ var inForceZh = InForce{
 	Learnt: numbered("从你的 ", " 条消息里学的"),
 	Trusts: "托的事，AI 直接替你答应", NoTrust: "「信任所有同事」不包括这个人", Speaks: "在这里怎么说话", Quiet: "安静时间，能等的不响", Hours: quietHours(" 到 "),
 	Right: "没错", Wrong: "不对", Learned: "AI 学来的", Usual: "默认的",
+	OnMac:  "关于人的规则不发到手机，在 Mac 上看",
+	Agreed: func(x string) string { return "「" + x + "」会话提的，你同意的" }, NotNow: func(h string) string { return "安静时间（" + h + "）里先不去问，过了再问" },
 }
 
 var inForceEn = InForce{
@@ -61,6 +68,8 @@ var inForceEn = InForce{
 	Learnt: numbered("Learned from ", " of your messages"),
 	Trusts: "The AI agrees to what they ask for you", NoTrust: "Left out of “Trust all colleagues”", Speaks: "How you write here", Quiet: "Quiet hours, what can wait makes no sound", Hours: quietHours(" to "),
 	Right: "Right", Wrong: "Wrong", Learned: "Learned by the AI", Usual: "Default",
+	OnMac:  "Rules about people are not sent to the phone. See them on the Mac",
+	Agreed: func(x string) string { return "Suggested by the session “" + x + "”, agreed by you" }, NotNow: func(h string) string { return "They are not asked in the quiet hours (" + h + "), only after" },
 }
 
 var inForceJa = InForce{
@@ -73,6 +82,10 @@ var inForceJa = InForce{
 	Learnt: numbered("あなたのメッセージ ", " 件から学習"),
 	Trusts: "頼まれたことに AI が直接返事します", NoTrust: "「同僚全員を信頼」に含まれません", Speaks: "ここでの書き方", Quiet: "静かな時間。急がないものは鳴りません", Hours: quietHours(" から "),
 	Right: "合っている", Wrong: "違う", Learned: "AI が覚えた", Usual: "初期設定",
+	OnMac:  "人についてのルールはスマートフォンには送られません。Mac で確認できます",
+	Agreed: func(x string) string { return "セッション「" + x + "」が提案し、あなたが承認" }, NotNow: func(h string) string {
+		return "静かな時間（" + h + "）には聞かず、過ぎてから聞きます"
+	},
 }
 
 var inForceEs = InForce{
@@ -85,4 +98,6 @@ var inForceEs = InForce{
 	Learnt: numbered("Aprendido de ", " mensajes tuyos"),
 	Trusts: "La IA acepta por ti lo que pide", NoTrust: "Fuera de «Confiar en todos los compañeros»", Speaks: "Cómo escribes aquí", Quiet: "Horas de silencio: lo que puede esperar no suena", Hours: quietHours(" a "),
 	Right: "Correcto", Wrong: "No es así", Learned: "Lo aprendió la IA", Usual: "Predeterminado",
+	OnMac:  "Las reglas sobre personas no se envían al teléfono. Míralas en el Mac",
+	Agreed: func(x string) string { return "Propuesto por la sesión «" + x + "» y aceptado por ti" }, NotNow: func(h string) string { return "En las horas de silencio (" + h + ") no se les pregunta, solo después" },
 }

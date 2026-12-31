@@ -15,6 +15,8 @@ import { askVia, forgetHeard, heard, heardIs, heardOff, setHeard } from "../hear
 import { addImpression, impressionsOf, mergeNotes, putFirst, setGist, setImpression, type ImpressionShown } from "./impression.ts";
 import { addContact, CONTACT, contactsOf, setContact, type ContactShown, type ContactWhat } from "./contact.ts";
 import { addOwn, OWN, ownOf, setOwn, type OwnShown, type OwnWhat } from "./own.ts";
+import { askAgain, declined, nameThem } from "./no-more.ts";
+import { skipDoubt } from "./reading.ts";
 import { cityOf, thereOf } from "./there.ts";
 import { namesIn, pronounOf, pronouns, pronounSaid, pronounWord, setPronoun } from "./pronoun.ts";
 import { kindOf, type Kind, type Why } from "./relation.ts";
@@ -184,7 +186,7 @@ export function peopleView(desk: Desk, contacts: readonly Contact[], now = Date.
     if (open.length > 0) p.loose = { ids: open.map((f) => f.id), to: heirs(open, out.key) };
   }
   const nicks = nickAsks(desk).filter((a) => !a.no).map((a) => ({ text: a.text, who: a.who.filter((w) => names.has(w)) })).filter((a) => a.who.length > 0);
-  return { nicks: nicks.slice(0, 3), ...(gone.size ? { gone: Object.fromEntries([...gone].map(([k, x]) => [k, dayFound(x)])) } : {}), org: { ...(o.top ? { top: o.top } : {}), asks: o.asks.map((a) => ({ ...a, keys: a.keys.filter((k) => !alone.has(k)) })).filter((a) => a.keys.length > 1), ...(orphans.length ? { orphans: orphans.slice(0, 5) } : {}), likely: Object.fromEntries(o.likely) }, me: guessed(ME, side(ME, "me").parts), mine: use.filter(({ f }) => f.who === ME && f.kind !== "tag").map(({ f, sure }) => ({ id: f.id, text: phrase(f, lang), sure })), people: people.slice(0, MOST), heard: heardOf(desk, now, shut, near), ...(heardOff(desk) ? { heardOff: true } : {}), ...(swept ? { sweep: swept } : {}), counted: talk.counted, hidden: Math.max(0, people.length - MOST),
+  return { declined: declined(desk, (k) => names.get(k)), nicks: nicks.slice(0, 3), ...(gone.size ? { gone: Object.fromEntries([...gone].map(([k, x]) => [k, dayFound(x)])) } : {}), org: { ...(o.top ? { top: o.top } : {}), asks: o.asks.map((a) => ({ ...a, keys: a.keys.filter((k) => !alone.has(k)) })).filter((a) => a.keys.length > 1), ...(orphans.length ? { orphans: orphans.slice(0, 5) } : {}), likely: Object.fromEntries(o.likely) }, me: guessed(ME, side(ME, "me").parts), mine: use.filter(({ f }) => f.who === ME && f.kind !== "tag").map(({ f, sure }) => ({ id: f.id, text: phrase(f, lang), sure })), people: people.slice(0, MOST), heard: heardOf(desk, now, shut, near), ...(heardOff(desk) ? { heardOff: true } : {}), ...(swept ? { sweep: swept } : {}), counted: talk.counted, hidden: Math.max(0, people.length - MOST),
     asks: alike(desk, [...names].map(([k, name]) => ({ key: k, app: appOf(k), name }))).slice(0, 5).map((x) => ({ a: x.a, b: x.b, name: names.get(x.a)!, other: names.get(x.b)! })), ...(far ? { back: new Date(far.back).toISOString(), whole: far.whole } : {}) };
 }
 
@@ -196,7 +198,7 @@ function heardOf(desk: Desk, now: number, shut: ReadonlySet<AppName>, near: (k: 
 }
 type Row = { k: string; v: string };
 type Change = { id: string; before: Row[]; after: Row[] };
-const LIKE = "k glob 'trait:*' or k glob 'person:*' or k glob 'apart:*' or k glob 'pron:*' or k glob 'contact:*' or k glob 'own:*' or k glob 'impress:*' or k glob 'impress-gone:*' or k glob 'gist:*' or k glob 'fact:*' or k glob 'away:*' or k glob 'met:*' or k glob 'heard:*' or k in ('circles','people-hidden','unlinked','nickasks','heirless','heard-no','heard-off')";
+const LIKE = "k glob 'trait:*' or k glob 'person:*' or k glob 'apart:*' or k glob 'pron:*' or k glob 'contact:*' or k glob 'own:*' or k glob 'impress:*' or k glob 'impress-gone:*' or k glob 'gist:*' or k glob 'fact:*' or k glob 'away:*' or k glob 'met:*' or k glob 'heard:*' or k in ('circles','people-hidden','unlinked','nickasks','heirless','heard-no','heard-gone','heard-off','no-names','doubts-no')";
 const rows = (desk: Desk) => desk.db.query("select k,v from local where " + LIKE + " order by rowid").all() as Row[];
 export interface Heard { name: string; what: string; text: string }
 /** A name without its scene: is it to their face, or when speaking to others? */
@@ -343,8 +345,18 @@ export class People {
       if (!done) throw Error("Nobody of that kind is noted");
     });
   }
-  part(a: string, b: string) { this.name(a); this.name(b); return this.change(() => part(this.desk, a, b)); }
-  unlink(k: string) { return this.change(() => { if (!unlink(this.desk, k)) throw Error("Not linked"); }); }
+  part(a: string, b: string) { const who = { [a]: this.name(a), [b]: this.name(b) }; return this.change(() => { part(this.desk, a, b); nameThem(this.desk, who); }); }
+  unlink(k: string) {
+    return this.change(() => {
+      const was = personOf(persons(this.desk.db), k);
+      if (!was || !unlink(this.desk, k)) throw Error("Not linked");
+      nameThem(this.desk, Object.fromEntries(was.accounts.map((a) => [a.key, a.name])));
+    });
+  }
+  /** Nobody knows whether they report there: not asked again. */
+  skip(k: string, boss: string) { const t = traitsIn(this.desk.db).find((t) => t.who === k && t.what === "boss" && t.to === boss), who = { [k]: t?.name ?? "", [boss]: boss === ME ? "" : t?.text ?? "" }; return this.change(() => { skipDoubt(this.desk, k, boss); nameThem(this.desk, who); }); }
+  /** What was refused may be asked or noted again. */
+  again(id: string) { return this.change(() => { if (!askAgain(this.desk, id)) throw Error("Not refused"); }); }
   /** One or several: all of them or none. none: out of private life, and nobody of work either. */
   move(keys: readonly string[], to: string) {
     if (!([...CIRCLES, "none"] as readonly string[]).includes(to) || keys.some((k) => appOf(k) === "lark") || to === "work") throw Error("Work is what comes from Lark");
@@ -365,7 +377,7 @@ export class People {
     if (appOf(k) === "lark" || personOf(persons(this.desk.db), k) || !metIn(this.desk.db).some((m) => m.who === k)) throw Error("Only for people from a group");
     const f = friend(this.desk, k);
     if (f) befriend(this.desk, f, false);
-    const done = this.change(() => unmeet(this.desk, k));
+    const name = this.name(k), done = this.change(() => { unmeet(this.desk, k); nameThem(this.desk, { [k]: name }); });
     if (f) this.also.set(done.undo, () => refriend(this.desk, f));
     return done;
   }

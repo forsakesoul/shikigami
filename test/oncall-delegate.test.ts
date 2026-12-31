@@ -355,6 +355,19 @@ test("nothing goes out at night, and a reply to the reminder counts", async () =
   expect(stored(a.id).words).toBe("go ahead");
 });
 
+test("the quiet hours are those the user chose, also for whoever decides", async () => {
+  desk.set("notify", { from: 12, to: 14 });
+  await set({ chat: G }, KIT);
+  expect(settings(desk)[0]!.by).toBe(S); // who suggested it stays
+  setSystemTime(new Date(2026, 11, 24, 13));
+  await put();
+  await look();
+  expect(sends).toEqual([]);
+  setSystemTime(new Date(2026, 11, 24, 23, 30));
+  await look();
+  expect(sends).toHaveLength(1);
+});
+
 test("ending the setting takes the question back to the user, and a yes of somebody who was taken off does not count", async () => {
   await set({ chat: G }, KIT, UMA);
   const a = await put();

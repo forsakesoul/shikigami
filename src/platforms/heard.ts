@@ -10,6 +10,7 @@ import type { Locale } from "../i18n.ts";
 import { secretive } from "../secretive.ts";
 import { friends } from "./lark/friends.ts";
 import { says } from "./lark/names.ts";
+import { heardLeft } from "./lark/no-more.ts";
 import type { Desk } from "./lark/oncall.ts";
 import { appNamed, circleOf, HOME, keyOf, personOf, persons, type AppName, type Circle } from "./lark/people.ts";
 import { book } from "./lark/pronoun.ts";
@@ -155,12 +156,14 @@ export function heardIs(desk: Desk, id: string, k: string | null): boolean {
   keep(desk, k === null ? rest : { ...rest, is: k });
   return true;
 }
-/** Not wanted: gone, and not made again. Only a hash of the name and of who spoke of them is left. */
+/** Not wanted: gone, and not made again. Of what was said nothing is left, only the name, so that the user can take it back (lark/no-more.ts). */
 export function forgetHeard(desk: Desk, id: string): boolean {
   const h = all(desk.db).find((x) => x.id === id);
   if (!h) return false;
   desk.db.transaction(() => {
-    desk.set("heard-no", [...new Set([...(desk.get<string[] | null>("heard-no") ?? []), ...h.via.map((v) => hash(h.name, v.key)), ...h.words.map((w) => hash(h.name, w.by))])].slice(-500));
+    const hashes = [...new Set([...h.via.map((v) => hash(h.name, v.key)), ...h.words.map((w) => hash(h.name, w.by))])];
+    desk.set("heard-no", [...new Set([...(desk.get<string[] | null>("heard-no") ?? []), ...hashes])].slice(-500));
+    heardLeft(desk, { id: h.id, name: h.name, by: h.via[0]?.name ?? "", hashes });
     drop(desk, id);
   })();
   return true;

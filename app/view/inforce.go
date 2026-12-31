@@ -82,8 +82,9 @@ func (m *Model) showRules(place string) {
 	m.madeOn.Set(madeRules + place)
 }
 
-// hasRules: a phone and another Mac do not get all that the page needs.
-func (m *Model) hasRules() bool { return !onPhone && m.host == nil }
+// hasRules: another Mac does not send all that the page needs. A phone gets
+// everything but what is about people.
+func (m *Model) hasRules() bool { return m.host == nil }
 
 // inForce lists every rule: those for everything, then by chat, then by person.
 func (m *Model) inForce() []inForce {
@@ -92,11 +93,14 @@ func (m *Model) inForce() []inForce {
 	for _, c := range x.Chats {
 		out = append(out, m.chatRules(c)...)
 	}
-	if x.Net != nil {
+	if x.Net != nil && !onPhone {
 		w := &webbing{Model: m}
 		for _, k := range x.Net.People {
 			out = append(out, w.personRules(k, x)...)
 		}
+	}
+	if onPhone {
+		out = slices.DeleteFunc(out, func(r inForce) bool { return r.where == ofPerson })
 	}
 	slices.SortStableFunc(out, func(a, b inForce) int { return cmp.Compare(a.where, b.where) })
 	return out
@@ -114,7 +118,13 @@ func (m *Model) rulesHere(place string) (n int) {
 
 func (m *Model) generalRules(x desk.Snapshot) (out []inForce) {
 	t, w := m.T, m.T.InForce
-	settings := func() { m.madeOn.Set("") }
+	settings, people := func() { m.madeOn.Set("") }, func() {
+		m.peopleTab.Set(4)
+		m.Go(pagePeople)
+	}
+	if onPhone { // it has neither these settings nor the page of people
+		settings, people = nil, nil
+	}
 	do := func(a desk.Action) func() { return func() { m.Do(a) } }
 	add := func(r inForce) {
 		r.where = cmp.Or(r.where, everywhere)
@@ -169,13 +179,10 @@ func (m *Model) generalRules(x desk.Snapshot) (out []inForce) {
 		if r.Set {
 			from = "user"
 		}
-		add(inForce{title: t.Rules[r.Rule], sub: dotted(w.Tag(r.Tag), t.RuleCount(r.People)), from: from, open: func() {
-			m.peopleTab.Set(4)
-			m.Go(pagePeople)
-		}})
+		add(inForce{title: t.Rules[r.Rule], sub: dotted(w.Tag(r.Tag), t.RuleCount(r.People)), from: from, open: people})
 	}
 	for _, d := range x.Delegates {
-		r := inForce{title: w.Decides(deciders(d)), sub: m.scopeOf(d), undoWord: t.EndIt, undo: do(desk.Action{Do: desk.Unappoint, ID: d.ID, Name: deciders(d)})}
+		r := inForce{title: w.Decides(deciders(d)), sub: dotted(m.scopeOf(d), m.saidBy(desk.Delegate{By: d.By})), at: d.At, undoWord: t.EndIt, undo: do(desk.Action{Do: desk.Unappoint, ID: d.ID, Name: deciders(d)})}
 		if id := strings.TrimPrefix(d.ID, "group:"); d.Scope == "group" {
 			if c := find(x.Chats, func(c desk.Chat) bool { return c.ID == id }); c.ID != "" {
 				r.where, r.place, r.name, r.about = inChat, "chat:"+c.ID, c.Name, t.Kind(c.App, c.Scope)
@@ -491,6 +498,9 @@ func (m *Model) rulesPage(place string) {
 			}
 			return out.String() + itoa(most.Get())
 		}, func(string) { m.ruleGroups(ui.Untrack(shown), place != "", most) })
+		if onPhone && place == "" {
+			ui.Text(t.OnMac).Style(small, s.Padding(4, 4))
+		}
 	})
 }
 
@@ -533,27 +543,53 @@ func (m *Model) ruleGroups(list []inForce, alone bool, most *ui.Signal[int]) {
 }
 
 func (m *Model) ruleRow(r inForce) {
-	ui.Row().Style(s.Align(s.Center), s.Gap(8), s.Padding(0, 12, 0, 0)).Children(func() {
-		ui.ButtonBase().Label(r.name+" "+r.title).OnClick(r.open).Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Justify(s.Start), s.Padding(11, 4, 11, 16), s.Hover(s.Background(s.Palette.SurfaceHover))).Children(func() {
-			ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(1)).Children(func() {
-				ui.Text(r.title).Style(strong)
-				if r.sub != "" {
-					ui.Text(r.sub).Style(small)
-				}
-			})
+	text := func() {
+		ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(1)).Children(func() {
+			ui.Text(r.title).Style(strong)
+			if r.sub != "" {
+				ui.Text(r.sub).Style(small)
+			}
 		})
+	}
+	chevron := func() {
+		if r.open != nil {
+			ui.Icon(icons.ChevronRight).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
+		}
+	}
+	about := func() {
 		origin := r.origin
 		if !r.at.IsZero() {
 			origin = dotted(origin, m.T.Dates.Day(r.at.Local()))
 		}
 		pill(origin, fromInk[r.from])
+		if onPhone {
+			ui.Column().Style(s.Grow(1))
+		}
 		if r.keep != nil {
 			button(r.keepWord, nil, bare, r.keep).Label(r.keepWord + " " + r.title).Disabled(m.locked)
 		}
 		if r.undo != nil {
 			button(r.undoWord, nil, plain, r.undo).Label(r.undoWord + " " + r.title).Disabled(m.locked)
 		}
-		ui.Icon(icons.ChevronRight).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
+	}
+	if onPhone { // the text needs the whole width
+		ui.Column().Style(s.Padding(11, 16), s.Gap(8)).Children(func() {
+			if r.open == nil {
+				ui.Row().Children(text)
+			} else {
+				ui.ButtonBase().Label(r.name+" "+r.title).OnClick(r.open).Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Justify(s.Start)).Children(func() {
+					text()
+					chevron()
+				})
+			}
+			ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(about)
+		})
+		return
+	}
+	ui.Row().Style(s.Align(s.Center), s.Gap(8), s.Padding(0, 12, 0, 0)).Children(func() {
+		ui.ButtonBase().Label(r.name+" "+r.title).OnClick(r.open).Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Justify(s.Start), s.Padding(11, 4, 11, 16), s.Hover(s.Background(s.Palette.SurfaceHover))).Children(text)
+		about()
+		chevron()
 	})
 }
 

@@ -198,6 +198,9 @@ func (m *Model) followRules(c desk.Chat, now func() desk.Chat) {
 					m.setBy(c, now, "wish")
 				})
 			})
+			if ui.Untrack(at).Told == "" { // a phone does not get it
+				return
+			}
 			line()
 			ui.Column().Style(s.Padding(11, 14), s.Gap(8)).Children(func() {
 				ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {

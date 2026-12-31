@@ -43,12 +43,20 @@ func (m *Model) settings() {
 	})
 }
 
+// rulesRow leads to all rules in force.
+func (m *Model) rulesRow() {
+	ui.Column().Style(card).Children(func() {
+		m.inRow(m.T.InForce.Title, m.T.InForce.Sub, func() { m.madeOn.Set(madeRules) })
+	})
+}
+
 func (m *Model) allSettings() {
 	t := m.T
 	at := m.snap.Get
 	column(t.Settings, nil)
 	sheet(func() {
 		if onPhone {
+			m.rulesRow()
 			m.lookSection()
 			m.macSection()
 			m.aboutSection()
@@ -63,11 +71,10 @@ func (m *Model) allSettings() {
 		}
 		m.reread()
 		m.twiceNote()
-		ui.Column().Style(card).Children(func() {
-			m.inRow(t.InForce.Title, t.InForce.Sub, func() { m.madeOn.Set(madeRules) })
-		})
+		m.rulesRow()
 		m.lookSection()
 		m.appSection()
+		m.receiveSection()
 		m.deviceSection()
 		m.noticeSection()
 		m.permitSection()

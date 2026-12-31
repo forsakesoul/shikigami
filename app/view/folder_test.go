@@ -22,7 +22,7 @@ func TestFolder(t *testing.T) {
 		}{{pageHome, "", false}, {pageHome, "open", false}, {pageHome, "needed", true}, {pageSettings, "", false}, {pageSettings, "open", true}, {pageSettings, "needed", true}} {
 			b := open(t, demo.Normal, x.page)
 			b.speak(tag)
-			b.tt = ui.NewTester(b.m.Main, 1080, 3000) // all of it, without scrolling
+			b.tt = ui.NewTester(b.m.Main, 1080, 5000) // all of it, without scrolling
 			b.alter(func(s *desk.Snapshot) { s.Folder = x.folder })
 			b.settle()
 			w := b.m.T.Folder

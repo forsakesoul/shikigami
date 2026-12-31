@@ -14,7 +14,7 @@ export type Person = { id: string; name: string; /** The direct chat with them, 
 /** `names`: the project's other names when the user agreed. One that a session adds later does not widen the setting. */
 export type Scope = { kind: "group"; chat: string; title: string; /** The direct chat with the person `title` names. */ direct?: true } | { kind: "project"; project: string; names: string[] } | { kind: "all" };
 /** The first of the people is asked first where they are asked one by one. `grave`: also what is the user's own to decide otherwise. */
-export type Setting = { key: string; scope: Scope; people: Person[]; at: number; grave?: boolean };
+export type Setting = { key: string; scope: Scope; people: Person[]; at: number; grave?: boolean; /** The session that suggested it. */ by?: string };
 /** What a session suggested, with the names as Lark gave them. */
 export type Wish = { key: string; scope: Scope; people: Person[]; by: string; at: number; /** Offered for a direct chat because of this setting for a group, on the same terms. */ from?: { key: string; set: number }; grave?: boolean; /** In an app beside Lark: the account it was suggested for. */ account?: string };
 /** What the user can agree to together with a request from a direct chat: that this person, who decides in a group, decides in that chat too. */
@@ -89,7 +89,7 @@ export function setDelegates(desk: Desk, key: string, wished: number, at = Date.
   const w = wishes(desk, at).find((x) => x.key === key);
   if (!w || w.at !== wished || (w.account !== undefined && w.account !== desk.plan()?.owner)) throw Error("Changed");
   if (w.from && !holds(desk, w.from, w.people[0]!.id, w.grave === true)) throw Error("Changed");
-  change(desk, key, "delegate", () => ({ key, scope: w.scope, people: w.people, at, ...(w.grave ? { grave: true } : {}) }));
+  change(desk, key, "delegate", () => ({ key, scope: w.scope, people: w.people, at, by: w.by, ...(w.grave ? { grave: true } : {}) }));
   dropWish(desk, key);
 }
 /** The setting for the group is still the one the user was shown. */

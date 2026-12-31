@@ -203,7 +203,7 @@ func TestRulesShots(t *testing.T) {
 	for _, x := range []struct {
 		name, lang, place string
 		dark              bool
-	}{{"rules", "zh-Hans", "", false}, {"rules-dark", "zh-Hans", "", true}, {"rules-es", "es", "", false}, {"rules-en", "en", "", false}, {"rules-ja", "ja", "", false}, {"rules-chat", "zh-Hans", "chat:c2", false}, {"rules-set", "zh-Hans", "-", false}, {"rules-tune", "zh-Hans", "+", false}} {
+	}{{"rules", "zh-Hans", "", false}, {"rules-dark", "zh-Hans", "", true}, {"rules-es", "es", "", false}, {"rules-en", "en", "", false}, {"rules-ja", "ja", "", false}, {"rules-chat", "zh-Hans", "chat:c2", false}, {"rules-set", "zh-Hans", "-", false}, {"rules-tune", "zh-Hans", "+", false}, {"rules-nomore", "zh-Hans", "nomore", false}, {"rules-tools", "zh-Hans", "tools", false}, {"rules-tools-es", "es", "tools", false}, {"rules-set-ja", "ja", "-", false}} {
 		b := open(t, demo.Normal, pageSettings)
 		b.d.Speak(x.lang)
 		b.m.Speak(words.For(x.lang))
@@ -220,6 +220,15 @@ func TestRulesShots(t *testing.T) {
 		b.settle()
 		switch x.place {
 		case "-":
+		case "tools":
+			b.m.Go(pageTools)
+			b.settle()
+			b.tt.Close()
+			b.tt = ui.NewTester(b.m.Main, 1080, 4600)
+		case "nomore":
+			b.m.toLearning()
+			b.settle()
+			b.click(b.m.T.Learn.See + " " + b.m.T.NoMore.Title)
 		case "+":
 			c := b.m.chatOf("c1")
 			b.m.Go(pageChats)

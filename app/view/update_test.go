@@ -30,7 +30,7 @@ func TestUpdate(t *testing.T) {
 		b := open(t, demo.Normal, pageHome)
 		b.speak(tag)
 		b.m.AppVersion = "1.2.3"
-		b.tt = ui.NewTester(b.m.Main, 1080, 3600) // it is near the end of a long page
+		b.tt = ui.NewTester(b.m.Main, 1080, 5000) // it is near the end of a long page
 		b.m.page.Set(pageSettings)
 		b.settle()
 		w := b.m.T.Update
@@ -181,7 +181,7 @@ func TestBrew(t *testing.T) {
 		b, f := open(t, demo.Normal, pageHome), &fakeUpdater{}
 		b.speak(tag)
 		b.m.Updater = f
-		b.tt = ui.NewTester(b.m.Main, 1080, 3400)
+		b.tt = ui.NewTester(b.m.Main, 1080, 5000)
 		show := func(u Updates) {
 			b.m.page.Set(pageHome)
 			b.settle()

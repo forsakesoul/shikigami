@@ -84,6 +84,12 @@ export function installLarkHook(path: string, command: string, now = Date.now())
   return { ok: true, changed: true, backup: save(path, settings, exists, now) };
 }
 
+/** Is it there? Undefined: the file cannot be read, so nothing should be changed in it. */
+export function larkHookState(path: string): boolean | undefined {
+  const loaded = load(path);
+  return "error" in loaded ? undefined : entries(loaded.settings).some((entry) => Array.isArray((entry as { hooks?: unknown })?.hooks) && (entry as { hooks: unknown[] }).hooks.some(isOurs));
+}
+
 export function uninstallLarkHook(path: string, now = Date.now()): HookChange {
   const loaded = load(path);
   if ("error" in loaded) return { ok: false, error: loaded.error };

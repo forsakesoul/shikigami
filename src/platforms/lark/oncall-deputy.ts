@@ -102,7 +102,7 @@ export async function askThem(desk: Desk, owner: string, text: string, place: Pl
   const go = goesTo(desk, place, body, about), w = cli(l);
   if ("why" in go) {
     // From the direct chat of somebody who decides in a group: the user can settle that in the same tap. At night it would be one more message, so the next request has it.
-    const widen = go.why === "nobody" && place.chat && !about.blocked && !about.readOnly && !about.final && !asleep(at) && !isFree(desk, at) ? await toWiden(desk, place.chat).catch(() => undefined) : undefined;
+    const widen = go.why === "nobody" && place.chat && !about.blocked && !about.readOnly && !about.final && !asleep(at, desk) && !isFree(desk, at) ? await toWiden(desk, place.chat).catch(() => undefined) : undefined;
     const put = await ask(desk, owner, body, at, undefined, { ...about, ...(widen ? { widen } : {}) });
     if (widen && put.widen) offered(desk, widen, owner, at);
     return { ask: put, why: go.why };
@@ -141,7 +141,7 @@ export async function askThem(desk: Desk, owner: string, text: string, place: Pl
   if (hits.length > 0) throw Error([w.head, ...hits.map((h) => "· " + h)].join("\n"));
   // The first goes out at once. What comes soon after it goes together, by number.
   const before = !chat && about.choice ? Math.max(0, ...all(desk).flatMap((a) => (a.to && !a.to.chat ? a.to.posts : [])).filter((p) => p.message && p.to[0] === people[0]!.id).map((p) => p.at)) : 0, hold = before + GATHER_MS > at ? before + GATHER_MS : undefined;
-  const wait = asleep(at) || hold !== undefined, scope = set.scope;
+  const wait = asleep(at, desk) || hold !== undefined, scope = set.scope;
   const first: Post = { to: chat ? people.map((p) => p.id) : [people[0]!.id], ...(chat ?? chats[0]?.chat ? { chat: chat ?? chats[0]!.chat } : {}), key: randomUUID(), at, tries: 0, tried: 0, ...(hold ? { hold } : {}) };
   const a: Ask = { id: randomUUID().slice(0, 8), owner, text: body, at, state: "open", ...(about.short ? { short: about.short } : {}), ...(about.final ? { final: about.final } : {}), ...(about.readOnly ? { readOnly: true } : {}), ...(about.choice ? { choice: about.choice } : {}),
     to: { key: set.key, scope, people, set: set.at, ...(grave ? { grave: true } : {}), ...(place.project ? { project: place.project } : {}), ...(chat ? { chat, title: scope.kind === "group" ? scope.title : await title(desk, chat) } : {}), ...(chat && place.under ? { under: place.under, ...(topic ? { topic } : {}) } : {}), posts: [first] } };
@@ -226,7 +226,7 @@ export async function pollDelegates(desk: Desk, at = Date.now()): Promise<void> 
   if (!me) return;
   const open = () => all(desk).filter((a): a is Out => a.state === "open" && a.to !== undefined && a.to.ref === undefined);
   for (const a of open()) if (still(desk, a.to).length === 0) toUser(desk, a.id);
-  const quiet = (chat?: string) => asleep(at) || desk.trial() || (chat !== undefined && (desk.isShut(chat) || held(desk.wake(), chat, me)));
+  const quiet = (chat?: string) => asleep(at, desk) || desk.trial() || (chat !== undefined && (desk.isShut(chat) || held(desk.wake(), chat, me)));
   for (const { id } of open()) {
     const to = desk.get<Out>("ask:" + id)!.to; // one before it may have taken it along
     if (!to) continue;
