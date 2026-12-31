@@ -87,6 +87,16 @@ test("an older memory-use is no fault: it says that there is a newer one", async
   expect(view().state).toBe("synced");
 });
 
+test("an update that fails is said, and the offer stays", async () => {
+  mode = "old"; deps.put = async () => "download";
+  await act("me-look");
+  await act("me-update");
+  expect(view()).toEqual({ state: "old", trouble: { what: "update", why: "download" } });
+  // To start with an old one updates it first, instead of failing on a command that it does not know.
+  await yes("me-start");
+  expect(view()).toEqual({ state: "old", trouble: { what: "install", why: "download" } });
+});
+
 test("a repository is chosen: gh comes first, then the sign-in with its code, then the list", async () => {
   mode = "local"; hub = "gone";
   repos = [{ nameWithOwner: "kim/shop", isEmpty: false }, { nameWithOwner: "kim/my-notes", isEmpty: true }];
