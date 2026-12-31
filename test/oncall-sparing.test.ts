@@ -121,7 +121,12 @@ test("emoji and laughter cost no draft; a normal group is as before", async () =
   open("lark");
   write("ou_lin", "哈哈哈 😂👍"); await rounds();
   expect([prompts.length, room()?.status]).toEqual([0, "silent"]);
-  setManner(desk, G, "normal");
+  write("ou_lin", "@me 😂"); await rounds();
+  expect(prompts).toHaveLength(0);
+  // Nothing but the name: that mostly points to what was said above, so the draft decides.
+  write("ou_lin", "@me"); await rounds();
+  expect([prompts.length, newest(prompts[0]!).at(-1)!.text]).toEqual([1, "@me"]);
+  prompts = []; setManner(desk, G, "normal");
   write("ou_lin", "Where do we meet?"); await rounds();
   expect(texts()).toEqual(["Re Where do we meet"]);
   expect(prompts[0]).not.toContain("little said here");
@@ -158,8 +163,8 @@ test("the level: one at a time, five minutes and ten an hour as usual", () => {
   setManner(desk, G, "careful"); expect([mannerOf(desk, G), desk.get("sparing")]).toEqual(["careful", []]);
   expect(GOES_BACK).toContain("sparing"); // a backup brings the choice back
   expect([calmMs(0, 0), calmMs(0, 1), calmMs(9, 0), calmMs(9, 1)]).toEqual([MIN, 2 * MIN, 5 * MIN, 10 * MIN]);
-  for (const x of ["哈哈哈", "😂😂", "[强][强]", "@Leo 666", "lol!!", "👍🏻", "hahaha", "。。。"]) expect([x, onlyNoise(x)]).toEqual([x, true]);
-  for (const x of ["?", "？？", "好", "1", "几点", "ok", "哈哈那几点走", "报错了"]) expect([x, onlyNoise(x)]).toEqual([x, false]);
+  for (const x of ["哈哈哈", "😂😂", "[强][强]", "@Leo 666", "@Leo 😂", "@Leo [强]", "lol!!", "👍🏻", "hahaha", "。。。"]) expect([x, onlyNoise(x)]).toEqual([x, true]);
+  for (const x of ["@Leo", "@Leo ", "@Leo @Wu", "@Leo！", "?", "？？", "好", "1", "几点", "ok", "哈哈那几点走", "报错了"]) expect([x, onlyNoise(x)]).toEqual([x, false]);
   for (const x of ["急！登不上", "尽快看下", "this is urgent", "登录报错"]) expect([x, rushes(x)]).toEqual([x, true]);
   for (const x of ["不急，有空看下", "周末去哪", "where do we meet"]) expect([x, rushes(x)]).toEqual([x, false]);
 });

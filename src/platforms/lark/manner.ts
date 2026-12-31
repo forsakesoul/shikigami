@@ -32,8 +32,10 @@ export const calmMs = (saidLately: number, chance = Math.random()): number => Ma
 const RUSH = /(?<!不|没那么|不太)急|尽快|赶紧|马上|立刻|立即|至急|今すぐ|\b(?:urgent(?:e|ly)?|asap|right (?:now|away)|immediately)\b/iu;
 export const rushes = (text: string): boolean => TROUBLE.test(text) || RUSH.test(text);
 const CHEER = /哈|嘿|呵|嘻|笑死|牛[逼批蛙]?|厉害|太?强了?|赞|绝了|6{2,}|w{2,}|草|\b(?:(?:ha|he|ja)+h?|lol|lmao|wow|nice)\b/giu;
-/** Only laughter, cheering or emoji. A question mark alone does ask something. */
+/** Only laughter, cheering or emoji. A question mark alone does ask something, and a bare mention mostly points to what was said above it. */
 export function onlyNoise(text: string): boolean {
   if (/[?？¿]/u.test(text)) return false;
-  return text.replace(/\[[^\[\]\s]{1,8}\]/gu, "").replace(/@\S+/gu, "").replace(CHEER, "").replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{P}\p{S}\p{Z}\p{M}\p{Cf}\s]/gu, "") === "";
+  const said = text.replace(/@\S+/gu, ""), plain = said.replace(/\[[^\[\]\s]{1,8}\]/gu, "");
+  if (said !== text && plain === said && said.search(CHEER) < 0 && !/\p{Extended_Pictographic}/u.test(said)) return false;
+  return plain.replace(CHEER, "").replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{P}\p{S}\p{Z}\p{M}\p{Cf}\s]/gu, "") === "";
 }
