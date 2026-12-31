@@ -150,7 +150,7 @@ func TestIslandAwaitsOnce(t *testing.T) {
 	}
 	said("选一种分页")
 	b.at(peek, "a session waits")
-	b.has(b.m.T.Island.Awaits, b.m.T.GoTo)
+	b.has(b.m.T.Island.Awaits, b.m.T.GoTo, b.m.T.Board.Seen)
 	b.tt.Advance(peekFor + time.Second)
 	b.at(mark, "nobody looked")
 	b.tt.Advance(2 * time.Hour)
