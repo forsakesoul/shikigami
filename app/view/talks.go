@@ -727,7 +727,7 @@ func (m *Model) talkRow(c desk.Chat) {
 						}
 						return s.Opacity(0)
 					}))
-					m.goesOn(c, now)
+					m.answerAgain(c, now)
 					ui.Show(func() bool { return !split() }, func() {
 						m.who(load, now, func() *desk.Giving { return now().Giving })
 					})
@@ -816,8 +816,8 @@ func (m *Model) pills(who string, now func() desk.Chat) {
 	ui.Show(func() bool { return now().Mark == "off" }, func() { pill(t.Net.MarkOff, toneQuiet) })
 }
 
-// goesOn is the one press that has a chat answered again.
-func (m *Model) goesOn(c desk.Chat, now func() desk.Chat) {
+// answerAgain is the one press that has a chat answered again.
+func (m *Model) answerAgain(c desk.Chat, now func() desk.Chat) {
 	press := func(label string, do desk.Verb) {
 		b := button(label, nil, plain, m.about(c, do)).Label(label + " " + c.Name).Disabled(m.locked)
 		if !onPhone {

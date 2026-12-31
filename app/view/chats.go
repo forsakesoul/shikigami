@@ -299,7 +299,7 @@ func (m *Model) chatRow(c desk.Chat) {
 				ui.Show(func() bool { return len(m.apart(now())) > 0 }, func() { ui.Text(t.Talks.Other).Style(small, oneLine, s.Padding(0, 0, 0, 6)) })
 				m.who(load, now, func() *desk.Giving { return now().Giving })
 				ui.Spacer()
-				m.goesOn(c, now)
+				m.answerAgain(c, now)
 			})
 		})
 		// An older service lets nobody choose, and has no sheet to hold this.
