@@ -352,6 +352,9 @@ func (d *Service) Do(ctx context.Context, a desk.Action) (*desk.Question, error)
 	if err := d.wait(ctx); err != nil {
 		return nil, err
 	}
+	if a.Do == desk.NotesLook { // nothing is new, so nobody hears of it
+		return nil, nil
+	}
 	if a.Do == desk.Skip {
 		d.Show(Normal)
 		return nil, nil
@@ -989,7 +992,7 @@ func (d *Service) apply(a desk.Action) error {
 		return d.front(a)
 	case desk.ToolsList, desk.ToolLook, desk.ToolAdd, desk.ToolUpgrade, desk.ToolRemove, desk.ToolFix, desk.ToolTry, desk.ToolEnd, desk.ToolCalm:
 		return d.tool(a)
-	case desk.NotesLook, desk.NotesOpen:
+	case desk.NotesOpen:
 	case desk.NotesStart, desk.NotesUpdate, desk.NotesSync, desk.NotesRepos, desk.NotesNew, desk.NotesConnect, desk.NotesStop, desk.NotesCalm:
 		return d.notes(a)
 	case desk.NoRex:
