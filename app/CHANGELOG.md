@@ -6,6 +6,7 @@
 - **Looking at another of your Macs** that allows everything shows every page of it, with the pictures: Sessions, People, To-dos, Dates, Memory, Tools, Mail and Douyin were missing. What cannot be pressed from afar yet says that it has to be pressed on that Mac. Between two Macs with this version the connection is packed, so a change costs next to nothing after the first look (#730).
 - **When another program fails,** the app says what that program said, no longer that it is missing, too old or signed out. This is so when connecting a mailbox, on the Mail page, for the notes of memory-use, for the AI and for signing in to Slack, DingTalk and Lark (#734).
 - **Late in the evening,** a question or a plan stays on its own day. After 23:00 it was shown on the next day too.
+- **On Windows,** a session can wait for replies on X with chrome-use, or by email with a compatible mail-use executable. There is no official Windows download of mail-use yet (#220).
 
 ## 0.42.0
 
