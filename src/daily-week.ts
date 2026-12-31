@@ -79,11 +79,12 @@ export function take(text: string, list: readonly Chain[], project: (m: Matter) 
 export async function makeWeek(d: Deps, from: string, to: string, signal: AbortSignal): Promise<Week | null> {
   const l = d.ledger, reports = l.raw(from, to).filter((r) => r.matters.length > 0), projects = l.projects(), of = (m: Matter) => m.project || projects.get(m.session) || "";
   const list = chains(l, from, to, d.now()).filter((c) => !c.last.life), old = weekOf(l, from, to);
-  if (list.length === 0) return null;
-  const answer = await d.ask(question(list, of, d.lang(), from, to), SCHEMA, signal);
+  const none = { headline: "", entries: [] }, answer = list.length === 0 ? undefined : await d.ask(question(list, of, d.lang(), from, to), SCHEMA, signal);
   if (signal.aborted) return null;
-  const got = answer.ok ? take(answer.text, list, of) : null, base = { from, to, made: d.now(), basis: basisOf(reports) };
-  const w: Week = got ? { ...base, ...got, tries: 0 } : { ...(old ?? { headline: "", entries: [] }), ...base, trouble: answer.ok ? "failed" : answer.why, tries: (old?.trouble !== undefined ? old.tries : 0) + 1 };
+  const base = { from, to, made: d.now(), basis: basisOf(reports) };
+  if (!answer) { const w = { ...base, ...none, tries: 0 }; put(l, w); return w; } // private life only
+  const got = answer.ok ? take(answer.text, list, of) : null;
+  const w: Week = got ? { ...base, ...got, tries: 0 } : { ...(old ?? none), ...base, trouble: answer.ok ? "failed" : answer.why, tries: (old?.trouble !== undefined ? old.tries : 0) + 1 };
   put(l, w);
   return w;
 }

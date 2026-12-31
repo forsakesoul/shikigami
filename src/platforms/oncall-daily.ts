@@ -256,7 +256,7 @@ export async function dailyRound(d: Deps, first: string, state: { looked: number
   // Somebody looks at it and waits.
   const week = asked(d.ledger, now), anew = terse(d.ledger, first, now);
   // Days of it that are still to be written anew come first, or it would be put together twice.
-  if (week && !(anew && anew >= week[0] && anew <= week[1]) && !signal.aborted) { await makeWeek(d, week[0], week[1], signal); return 0; }
+  if (week && !(anew && anew >= week[0] && anew <= week[1]) && !signal.aborted) return (await makeWeek(d, week[0], week[1], signal))?.trouble ? HOUR : 0;
   const day = due(d.ledger, first, now) ?? (stale(d.ledger, now) ? today : terse(d.ledger, first, now));
   let wait = MINUTE;
   if (day !== undefined && !signal.aborted) {
@@ -279,16 +279,20 @@ export async function dailyRound(d: Deps, first: string, state: { looked: number
 export async function followDaily(main: Desk): Promise<void> {
   const over = new AbortController(), state: { looked: number; rest?: number } = { looked: 0 };
   let ledger: Ledger | undefined, deps: Deps | undefined;
+  // Whoever opens a week does not wait for the next look, but after trouble that holds for them too.
+  let early = 0;
   for (let next = Date.now() + MINUTE; !main.stopping; await Bun.sleep(5_000)) {
     // "Pause everything" holds for reading too.
-    if ((Date.now() < next && !(ledger && asked(ledger, Date.now()))) || !main.isSetUp() || (main.get("paused") ?? null) !== null) continue;
+    if ((Date.now() < next && !(Date.now() >= early && ledger && asked(ledger, Date.now()))) || !main.isSetUp() || (main.get("paused") ?? null) !== null) continue;
     try {
       ledger ??= new Ledger(dailyPath(process.env));
       if (!deps) { const history = new History(); ledger.moved(history.list().map((p) => ({ id: sessionAddress(p.agent, p.id), project: projectName(p.dir) }))); deps = dailyDeps(main, ledger, history); }
       const lang = deps.lang();
-      next = Date.now() + await dailyRound(deps, firstDay(ledger, readSent(process.env).since, Date.now()), state, over.signal,
+      const wait = await dailyRound(deps, firstDay(ledger, readSent(process.env).since, Date.now()), state, over.signal,
         (day) => tell(main, said[lang].text, { tier: "fyi", id: "daily:" + day, title: said[lang].title, body: "", open: { page: "daily", day } }));
-    } catch (e) { console.error("daily report: " + (e instanceof Error ? e.message : String(e)).slice(0, 200)); next = Date.now() + AGAIN; }
+      next = Date.now() + wait;
+      early = wait > MINUTE ? next : 0;
+    } catch (e) { console.error("daily report: " + (e instanceof Error ? e.message : String(e)).slice(0, 200)); early = next = Date.now() + AGAIN; }
   }
   over.abort();
 }

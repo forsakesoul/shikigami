@@ -51,9 +51,9 @@ export const zh = {
 
   tabs: "切换画面", made: "App 的真实界面，数据是编造的",
 
-  dailyH: "今天办了什么<br>还差什么", dailyP: "每天一份日报，写和谁、什么事、结果怎样。没做完的单独列着，写明在等谁。",
+  dailyH: "今天办了什么<br>还差什么", dailyP: "每天一份日报，每件事一句话，写做成了什么、到哪一步了。也能看一周。没做完的写明在等谁。",
   daily: ["式神日报", "手上的事", "年终总结"],
-  dailyAlt: ["式神日报：登录改造上线了，对账还差 1 笔在等供应商给单号", "手上的事：三件没做完的事，写着在等谁、下一步做什么", "年终总结的一页：今年一起办的事 87 件，和 23 个人"],
+  dailyAlt: ["式神日报：等你的排最前面，下面按项目一条条写做成了什么、到哪一步了", "手上的事：三件没做完的事，写着在等谁、下一步做什么", "年终总结的一页：今年一起办的事 87 件，和 23 个人"],
 
   peopleH: "谁是谁<br>它自己学", peopleP: "谁向谁汇报、谁负责什么、当面怎么叫，它从你打开学习的聊天里认，学错了点一下就改。同事说了哪天休假，那几天会话就不去打扰。",
   peopleTabs: ["人脉", "换个人问"],
@@ -218,9 +218,9 @@ export const en: typeof zh = {
 
   tabs: "Change the picture", made: "The app itself, with made-up data",
 
-  dailyH: "What got done<br>What is still open", dailyP: "A report for every day: with whom, about what, how it ended. What is not finished has its own list, with whom it waits for.",
+  dailyH: "What got done<br>What is still open", dailyP: "A report for every day, or for a week: each thing in a sentence, with how far it got. What is not finished says whom it waits for.",
   daily: ["Daily report", "In hand", "Year in review"],
-  dailyAlt: ["Daily report: the new sign-in is live; one payment waits for the supplier", "In hand: three open matters, whom they wait for and what comes next", "A page of the year in review: 87 matters with 23 people"],
+  dailyAlt: ["Daily report: what waits for you, then what was done in each project and how far it got", "In hand: three open matters, whom they wait for and what comes next", "A page of the year in review: 87 matters with 23 people"],
 
   peopleH: "It learns<br>who is who", peopleP: "Who reports to whom, who takes care of what, what you call them. It learns from the chats you let it read, and one click corrects it. When colleagues say they are on leave, sessions leave them alone.",
   peopleTabs: ["People", "Same question"],

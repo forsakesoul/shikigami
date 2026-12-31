@@ -8,6 +8,7 @@ import { commits } from "../src/daily-git.ts";
 import { likeliest } from "../src/daily-pick.ts";
 import { chains, makeWeek, wanted, weekOf } from "../src/daily-week.ts";
 import { Ledger, lay, make, question, take, terse, type Asked, type Day, type Deps, type Matter, type Report, type Work } from "../src/daily.ts";
+import { dailyRound } from "../src/platforms/oncall-daily.ts";
 import { History } from "../src/sessions/history.ts";
 
 const DAY = "2026-12-28", at = (h: number, m = 0, d = 28) => new Date(2026, 11, d, h, m).getTime(), signal = new AbortController().signal;
@@ -136,6 +137,18 @@ test("a week that the AI does not manage still shows every matter, and is not as
   for (let i = 0; i < 3; i++) { await makeWeek(deps(day([]), () => ({ ok: false, why: "slow" })), "2026-12-22", DAY, signal); now += 2 * 3_600_000; }
   expect(weekOf(ledger, "2026-12-22", DAY)).toMatchObject({ entries: [], trouble: "slow" });
   expect(wanted(ledger, "2026-12-22", DAY, now)).toBe(false);
+});
+
+test("private life alone asks nobody, and the look that a week hurries on rests after trouble", async () => {
+  report("2026-12-27", [matter("a", { life: true })]); report(DAY, [matter("b", { life: true })]);
+  let n = 0;
+  const d = deps(day([]), () => { n++; return { ok: false, why: "slow" }; }), look = () => dailyRound(d, "2026-12-20", { looked: now }, signal, async () => {});
+  ledger.setMark("week", "2026-12-22 " + DAY);
+  expect([await look(), n, wanted(ledger, "2026-12-22", DAY, now)]).toEqual([0, 0, false]);
+  report(DAY, [matter("c")], { made: now + 1 });
+  now += 4 * 3_600_000;
+  ledger.setMark("week", "2026-12-22 " + DAY);
+  expect([await look(), n]).toEqual([3_600_000, 1]);
 });
 
 test("somebody without code and with chats only is asked the same way, without a word on commits in the lines", () => {
