@@ -263,7 +263,7 @@ func (m *Model) laid(first time.Time, n int, x desk.Agenda) (timed []piece, whol
 	for _, l := range leaves {
 		lay(band{title: t.Away(l.Name), look: toneWait}, l.Day, l.Last)
 	}
-	if net := m.snap.Get().Net; net != nil {
+	if net := m.snap.Get().Net; net != nil && !m.afar() { // the demo on a phone has them, a real one does not
 		for _, k := range net.People {
 			for _, o := range k.Own {
 				month, date := monthDay(o.Text)
