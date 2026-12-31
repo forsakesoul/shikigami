@@ -2,17 +2,20 @@
 // app that on-call does not read by itself is asked now and then, and only while the user has Shikigami's app in front of them.
 import { unmark } from "../mark.ts";
 import { messageTime } from "../wake.ts";
+import { calledBy, greets, massy, plainOf, wishes } from "./greetings.ts";
+import { ownNames } from "./lark/routing.ts";
+import { mannerOf } from "./lark/manner.ts";
 import { commentOf, commentsIn, lookForComments, markComment, tidyComments } from "./moments.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import type { Target } from "./lark/oncall-policy.ts";
 import type { Desk } from "./lark/oncall.ts";
 
 /** One message, as much as the list needs. */
-export interface Heard { chat: string; scope: Target["scope"]; name: string; mine: boolean; /** In a group: who wrote it. */ who: string; /** In a direct chat: the id of the other one. */ peer?: string; text: string; type: string; at: number; /** The user saw it in the app itself. */ seen?: boolean; /** Only that something was said there, not by whom. */ unsure?: true }
+export interface Heard { chat: string; scope: Target["scope"]; name: string; mine: boolean; /** In a group: who wrote it. */ who: string; /** In a direct chat: the id of the other one. */ peer?: string; text: string; type: string; at: number; /** The user saw it in the app itself. */ seen?: boolean; /** Only that something was said there, not by whom. */ unsure?: true; /** The user's own, and it wishes them a happy New Year. */ wished?: true }
 /** at: the last message that waits, from: the first. mine, drop: up to then the user answered, or wants no more of it. */
-interface Wait extends Omit<Heard, "mine" | "unsure"> { from: number; mine: number; drop: number; /** Nothing but thanks and the like. */ thanks: boolean }
-export type Idle = "thanks" | "seen" | "dropped";
-export interface Waiting { id: string; app: Desk["app"]; account?: string; scope: Target["scope"]; name: string; who: string; /** The id of the other one in a direct chat. */ peer?: string; text: string; type: string; at: number; from: number; idle?: Idle; /** A comment on a post of the user in WeChat Moments (moments.ts): the post, whether it answers a comment of theirs, and whether an answer can be sent from here. */ moment?: { post: string; mine: boolean; send: boolean } }
+interface Wait extends Omit<Heard, "mine" | "unsure" | "wished"> { /** All that waits are New Year greetings. */ greets?: boolean; /** When the user last sent one. */ wished?: number; from: number; mine: number; drop: number; /** Nothing but thanks and the like. */ thanks: boolean }
+export type Idle = "thanks" | "seen" | "dropped" | "wished";
+export interface Waiting { id: string; app: Desk["app"]; account?: string; scope: Target["scope"]; name: string; who: string; /** The id of the other one in a direct chat. */ peer?: string; text: string; type: string; at: number; from: number; idle?: Idle; /** Nothing but a New Year greeting. mass: it reads as sent to many. unnamed: it is not noted what the user calls them. */ greeting?: { mass?: true; unnamed?: true }; /** A comment on a post of the user in WeChat Moments (moments.ts): the post, whether it answers a comment of theirs, and whether an answer can be sent from here. */ moment?: { post: string; mine: boolean; send: boolean } }
 
 const KEY = "waits:", WANTED = "waits-wanted", LOOKED = "waits-looked", TRIED = "waits-tried";
 const DAY = 86_400_000, KEEP_MS = 7 * DAY, FIRST_MS = 3 * DAY, WANTED_MS = 90_000;
@@ -35,6 +38,12 @@ export function onlyThanks(type: string, text: string): boolean {
 const clauses = (text: string): string[] => text.replace(/^\s*(?:@\S+\s+)+/, "").replace(/\[[^\[\]\s]{1,12}\]/g, "").split(/[，,。.！!~～、;；\n]+/).map((x) => x.replace(/[^\p{L}\p{N}' ]/gu, "").trim()).filter(Boolean);
 const settles = (type: string, text: string): boolean => type === "text" && onlyThanks(type, text) && clauses(text).some((x) => SETTLED.test(x));
 
+/** What the two in a direct chat are called, as far as it is known. */
+function namesIn(desk: Desk, x: Heard): string[] {
+  const main = (desk as { main?: Desk }).main ?? desk, of = <T>(get: () => T): T | undefined => { try { return get(); } catch { return undefined; } };
+  return [x.name, x.who, of(() => calledBy(main)(desk.app, x.peer)) ?? "", ...(of(() => ownNames(main.wake())) ?? [])];
+}
+
 /** Notes what was said. It may come again, and in any order. */
 export function hear(desk: Desk, rows: readonly Heard[]): void {
   const now = Date.now(), byChat = new Map<string, Heard[]>();
@@ -49,13 +58,13 @@ export function hear(desk: Desk, rows: readonly Heard[]): void {
         if (w && open) w = x.at > w.at ? { ...w, mine: Math.max(w.mine, x.at - 1) } : { ...w, seen: true };
         continue;
       }
-      if (x.mine) { w = { ...(w ?? { ...x, at: 0, from: 0, drop: 0, thanks: false }), mine: Math.max(w?.mine ?? 0, x.at) }; continue; }
+      if (x.mine) { w = { ...(w ?? { ...x, wished: undefined, at: 0, from: 0, drop: 0, thanks: false }), mine: Math.max(w?.mine ?? 0, x.at), ...(x.wished ? { wished: Math.max(w?.wished ?? 0, x.at) } : {}) }; continue; }
       if (w && x.at <= Math.max(w.mine, w.drop, w.at)) continue;
       const thanks = onlyThanks(x.type, x.text);
       // "Thanks" after a question does not answer the question. "It works now" does.
       if (w && open && thanks && !w.thanks && !settles(x.type, x.text)) { w = { ...w, at: x.at, seen: undefined }; continue; }
-      const { mine: _, unsure: _u, ...said } = x;
-      w = { ...said, text: unmark(x.text).trim().slice(0, 300), name: x.name || w?.name || "", from: open && !w!.thanks && !thanks ? w!.from : x.at, mine: w?.mine ?? 0, drop: w?.drop ?? 0, thanks };
+      const { mine: _, unsure: _u, wished: _w, ...said } = x;
+      w = { ...said, greets: x.scope === "person" && wishes(x.type, x.text) && greets(x.type, unmark(x.text), namesIn(desk, x)) && (!open || w!.thanks || w!.greets === true), ...(w?.wished ? { wished: w.wished } : {}), text: unmark(x.text).trim().slice(0, 300), name: x.name || w?.name || "", from: open && !w!.thanks && !thanks ? w!.from : x.at, mine: w?.mine ?? 0, drop: w?.drop ?? 0, thanks };
     }
     if (w && JSON.stringify(w) !== JSON.stringify(old)) desk.set(KEY + chat, w);
   }
@@ -80,7 +89,7 @@ export function heardIn(t: Pick<Target, "chat" | "scope" | "name">, messages: re
   return messages.flatMap((m, i): Heard[] => {
     const at = times[i]!, mine = m.sender?.id === owner;
     if (at === null || m.deleted || m.msg_type === "system" || !m.sender?.id || (!mine && (m.sender.sender_type ?? "user") !== "user") || (t.scope === "group" && !mine && m.message_id !== shown && !meant(m, owner, own))) return [];
-    return [{ chat: t.chat, scope: t.scope, name: t.name, mine, who: t.scope === "group" && !mine ? m.sender.name ?? "" : "", ...(t.scope === "person" && !mine ? { peer: m.sender.id } : {}), text: mine ? "" : m.content ?? "", type: mine ? "text" : m.msg_type ?? "text", at }];
+    return [{ chat: t.chat, scope: t.scope, name: t.name, mine, who: t.scope === "group" && !mine ? m.sender.name ?? "" : "", ...(t.scope === "person" && !mine ? { peer: m.sender.id } : {}), text: mine ? "" : m.content ?? "", ...(mine && wishes(m.msg_type ?? "text", unmark(m.content ?? "")) ? { wished: true as const } : {}), type: mine ? "text" : m.msg_type ?? "text", at }];
   });
 }
 
@@ -124,10 +133,19 @@ export function waitingView(desks: readonly Desk[], now: number, tagsOf: (desk: 
     const w = JSON.parse(v) as Wait;
     if (now - w.at > KEEP_MS || w.at <= w.mine || asking.has(w.chat)) continue;
     // Read in the app itself, and left alone for a day: they do not mean to answer.
-    const idle: Idle | undefined = w.at <= w.drop ? "dropped" : w.thanks || onlyThanks(w.type, w.text) ? "thanks" : w.seen && now - w.at > DAY ? "seen" : undefined;
-    out.push({ id: w.chat, app: d.app, ...(d.label ? { account: d.label } : {}), scope: w.scope, name: w.name || w.who, who: w.who, ...(w.peer ? { peer: w.peer } : {}), text: w.type === "text" || w.type === "post" ? w.text : "", type: w.type, at: w.at, from: w.from, ...(idle ? { idle } : {}), first: w.peer !== undefined && tagsOf(d, w.peer).some((t) => FIRST.test(t)) });
+    const idle: Idle | undefined = w.at <= w.drop ? "dropped" : w.thanks || onlyThanks(w.type, w.text) ? "thanks" : w.greets && w.wished !== undefined && w.at - w.wished < FIRST_MS ? "wished" : w.seen && now - w.at > DAY ? "seen" : undefined;
+    out.push({ id: w.chat, app: d.app, ...(d.label ? { account: d.label } : {}), scope: w.scope, name: w.name || w.who, who: w.who, ...(w.peer ? { peer: w.peer } : {}), text: w.type === "text" || w.type === "post" ? w.text : "", type: w.type, at: w.at, from: w.from, ...(idle ? { idle } : w.greets && w.scope === "person" && !answersItself(d, w.chat) ? { greeting: { ...(massy(w.text) ? { mass: true as const } : {}) } } : {}), first: w.peer !== undefined && tagsOf(d, w.peer).some((t) => FIRST.test(t)) });
   }
+  // The same words from two people were sent to many.
+  const same = new Map<string, number>();
+  for (const w of out) if (w.greeting && [...plainOf(w.text)].length >= 12) same.set(plainOf(w.text), (same.get(plainOf(w.text)) ?? 0) + 1);
+  for (const w of out) if (w.greeting && (same.get(plainOf(w.text)) ?? 0) > 1) w.greeting.mass = true;
   return out.sort((a, b) => Number(!!a.idle) - Number(!!b.idle) || Number(b.first) - Number(a.first) || a.from - b.from).slice(0, 100).map(({ first: _, ...x }) => x);
+}
+/** On-call answers there by itself, as the user chose: nothing is asked of them. */
+function answersItself(d: Desk, chat: string): boolean {
+  const p = d.plan() as ReturnType<Desk["plan"]> | undefined;
+  return !!p && !d.get("paused") && !d.get("drill") && (p.targets[chat] !== undefined || (p.allSince > 0 && !p.excluded.includes(chat))) && mannerOf(d, chat) !== "careful";
 }
 /** No answer needed. It comes back when they write again. */
 export function dropWaiting(desk: Desk, chat: string): boolean {
