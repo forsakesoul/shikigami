@@ -51,6 +51,7 @@ Tests use directories of their own. For any other script that calls code of `src
 
 ## Pull requests
 
+- Read [Lessons](LESSONS.md): what went wrong once, on one page.
 - Keep each change focused and describe the user-visible effect.
 - Include a regression test for bug fixes. Use disposable state and test doubles for Lark, models and production actions.
 - Cover ambiguous outcomes, restarts and duplicate events when changing retry behavior.
