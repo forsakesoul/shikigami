@@ -14,3 +14,5 @@ labels: platform
 **Gaps.** Idempotency keys for sends and task creation, message order (sequence or time), how a login error shows up.
 
 Guide: [docs/platforms.md](../../docs/platforms.md#adding-a-platform). Keep real messages, tokens and account ids out of this issue.
+
+- [ ] I want to fix this myself 我想自己来做
