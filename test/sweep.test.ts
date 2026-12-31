@@ -31,7 +31,7 @@ beforeEach(() => {
   main.set("locale", "zh");
   main.agent = (...a: string[]) => {
     if (a[0] === "spawn") { prompts.push(a.at(-1)!); id = a[a.indexOf("--run-id") + 1]!; return { id }; }
-    return a[0] === "result" ? { id, state: "ended", code: 0, residual: false, reply: JSON.stringify({ about: answer(prompts.at(-1)!) }) } : {};
+    return a[0] === "result" ? { id, state: "ended", code: 0, residual: false, reply: JSON.stringify(((all: { what?: string; value?: string; proof?: number[] }[]) => ({ about: all.filter((x) => x.what !== "about"), moments: all.filter((x) => x.what === "about").map((x) => ({ text: x.value, proof: x.proof })) }))(answer(prompts.at(-1)!) as never)) } : {};
   };
 });
 afterEach(() => main.db.close());

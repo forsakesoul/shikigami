@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"reflect"
 	"strings"
 	"time"
 
@@ -517,22 +516,7 @@ func (m *Model) tie(matter string, l desk.Tie) {
 }
 
 // shared is on somebody's card: the last matters with them, and the way to all.
-func (w *webbing) shared(id string, name func() string) {
-	if !ui.Untrack(w.remembers) {
-		return
-	}
-	got := ui.NewSignalFunc(desk.Things{}, func(a, b desk.Things) bool { return reflect.DeepEqual(a, b) })
-	ctx, cancel := context.WithCancel(context.Background())
-	ui.OnCleanup(cancel)
-	r := w.rememberer()
-	go func() {
-		x, err := r.Things(ctx, id)
-		w.post(func() {
-			if err == nil && ctx.Err() == nil {
-				got.Set(x)
-			}
-		})
-	}()
+func (w *webbing) shared(got *ui.Signal[desk.Things], id string, name func() string) {
 	ui.Show(func() bool { return got.Get().Total > 0 }, func() {
 		t := w.T.Memory
 		ui.Row().Style(s.Align(s.Center), s.Margin(18, 0, 4, 0)).Children(func() {

@@ -762,6 +762,10 @@ type Outcome struct {
 	// person. Open is want, done or no, where its session was asked for.
 	Session          bool
 	Job, Reads, Open string
+	// Of a person: what the user is to remember them by, and that this was noted
+	// just now.
+	Recall string
+	Noted  bool
 }
 
 // Cards are the kinds of an Outcome that this app can show. It says so in its

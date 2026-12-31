@@ -75,6 +75,7 @@ func TestStudy(t *testing.T) {
 	}
 	b.click("名单")
 	b.click("林知夏")
+	b.click(b.m.T.Recall.Rest)
 	b.has("读微信里的私聊", "只读你们两个人的私聊")
 	b.click("读微信里的私聊 林知夏")
 	b.click(b.m.T.AI.Use)
@@ -116,7 +117,7 @@ func TestWrittenBy(t *testing.T) {
 	if b.m.Page() != pagePeople {
 		t.Fatal(b.m.Page())
 	}
-	b.has("读微信里的私聊") // the card is open
+	b.has(b.m.T.Recall.Title) // the card is open
 	b.m.page.Set(pageHome)
 	b.settle()
 	b.click("按这个重写")

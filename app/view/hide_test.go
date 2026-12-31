@@ -13,7 +13,7 @@ import (
 // tall has room for all of a card.
 func tall(t *testing.T) *bench {
 	b := open(t, demo.Normal, pagePeople)
-	b.tt = ui.NewTester(b.m.Main, 1320, 2400)
+	b.tt = ui.NewTester(b.m.Main, 1320, 3400)
 	b.settle()
 	return b
 }
@@ -37,6 +37,7 @@ func TestHideAppOnCard(t *testing.T) {
 	b := tall(t)
 	w := b.m.T
 	b.click("林知夏")
+	b.click(w.Recall.Rest)
 	b.click(w.Hide.App(w.Net.Apps["wechat"]))
 	b.has(w.Hide.Gone(w.Net.Apps["wechat"]))
 	if len(b.known("p1").Sides) != 1 || b.known("wechat:p6").ID != "" || !b.m.hides(desk.WeChat) {
@@ -132,6 +133,7 @@ func TestFill(t *testing.T) {
 	if b.tt.HasExactText(w.Net.Parts["care"]) {
 		t.Error("an empty line shows")
 	}
+	b.click(w.Recall.Rest)
 	b.click(w.Hide.Fill)
 	b.has(w.Net.Parts["care"])
 }

@@ -26,6 +26,7 @@ func TestHeard(t *testing.T) {
 	b.settleFor(80 * time.Millisecond)
 	b.has(w.Only, w.OnlySub, w.By("林知夏"), "接口下周能好")
 	b.click("林知夏")
+	b.click(b.m.T.Recall.Rest)
 	b.has(w.Through("林知夏"))
 	b.click("老秦")
 	b.click(w.Drop)

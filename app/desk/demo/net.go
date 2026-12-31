@@ -111,6 +111,7 @@ func net(scene Scene, now time.Time, lang string) *desk.Net {
 	x.Nicks = []desk.Nick{{Text: w["nick"], Who: []string{"p7", "o1"}}}
 	portraits(x)
 	x.Heard = heard(now, lang)
+	recall(x, now, lang)
 	ago := func(m int) time.Time { return now.Add(-time.Duration(m) * time.Minute) }
 	x.Web = desk.Web{Sessions: []desk.Worker{
 		{ID: "s1", Name: n["s1"], Project: "ledger", Open: true, Busy: true, CanOpen: true, Code: "ledger-a9", Doing: n["do1"], Last: ago(1)},
@@ -266,6 +267,9 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 			}
 		}
 	case desk.NoteSet:
+		if done, err := remember(x, a, time.Now()); done {
+			return got, err
+		}
 		if a.Tag == "duty" {
 			for i := range x.People {
 				for j := range x.People[i].Sides {
@@ -414,7 +418,7 @@ func (d *Service) note(a desk.Action) (got desk.Noted, err error) {
 		for i := range x.People {
 			k := &x.People[i]
 			if j := slices.IndexFunc(k.Sides, func(y desk.Side) bool { return y.App != "lark" }); j >= 0 && strings.Contains(a.Text, k.Name) {
-				set(&k.Sides[j], desk.Part{What: "about", Text: a.Text, Sure: true, By: "said"})
+				_, _ = remember(x, desk.Action{ID: k.Sides[j].Key, Tag: "recall", Text: a.Text}, time.Now())
 				got.Noted = append(got.Noted, struct{ Name, What, Text string }{k.Name, "about", a.Text})
 				return got, nil
 			}

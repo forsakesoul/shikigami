@@ -66,14 +66,16 @@ func hours() {
 	})
 }
 
+// hasDay tells whether an app they are in has a calendar.
+func (w *webbing) hasDay(id string) bool {
+	k := ui.Untrack(func() desk.Known { return w.person(id) })
+	return k.Left == "" && slices.ContainsFunc(k.Accounts, func(h desk.Handle) bool {
+		return h.App == string(desk.Lark) || h.App == string(desk.DingTalk) || h.App == string(desk.Slack)
+	})
+}
+
 // theirDay is today on the card of somebody.
 func (w *webbing) theirDay(id string) {
-	k := ui.Untrack(func() desk.Known { return w.person(id) })
-	if k.Left != "" || !slices.ContainsFunc(k.Accounts, func(h desk.Handle) bool {
-		return h.App == string(desk.Lark) || h.App == string(desk.DingTalk) || h.App == string(desk.Slack)
-	}) {
-		return
-	}
 	day := ui.NewSignalFunc(desk.Calendar{}, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	ui.OnCleanup(cancel)
@@ -90,8 +92,7 @@ func (w *webbing) theirDay(id string) {
 		if x.Line == "" {
 			return
 		}
-		head(w.T.Calendars.Today)
-		ui.Text(x.Line).Style(normal)
+		ui.Text(x.Line).Style(normal, s.Margin(10, 0, 0, 0))
 		if len(x.Slots) > 0 {
 			ui.Column().Style(s.Margin(8, 0, 0, 0), s.Gap(4)).Children(func() {
 				w.strip(x)

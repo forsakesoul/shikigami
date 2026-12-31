@@ -94,7 +94,7 @@ var zh = Text{
 	Leaves:    leaveZh,
 	Seek:      seekZh,
 	Calendars: calendarsZh,
-	Away:      awayZh, Handover: handoverZh, Decide: decideZh, Waits: waitsZh, Talks: talksZh, Prons: pronZh, Hide: hideZh,
+	Away:      awayZh, Handover: handoverZh, Decide: decideZh, Waits: waitsZh, Talks: talksZh, Prons: pronZh, Hide: hideZh, Recall: recallZh,
 	Heard: heardZh,
 	Stuck: stuckZh,
 	Calm:  calmZh, WxNews: weChatZh, Folder: folderZh, Island: islandZh,

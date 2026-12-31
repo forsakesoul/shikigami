@@ -395,21 +395,76 @@ func (w *webbing) drawn(width, height float32) {
 	// The name of the group stands on the line to the first of them.
 	ui.DynamicOn(focus, func(id string) {
 		rooms, in := mates(people, id)
+		var taken []box
 		for _, r := range rooms {
 			if len(in[r.Chat]) == 0 || r.Name == "" {
 				continue
 			}
-			l := c.path(id, in[r.Chat][0])
-			if len(l) < 2 {
+			var at box
+			free := false
+			for _, to := range in[r.Chat] {
+				if at, free = c.roomAt(c.path(id, to), min(120, wideAt(r.Name, 11)+14), taken); free {
+					break
+				}
+			}
+			// No name is better than one on somebody's face.
+			if !free {
 				continue
 			}
-			q := l[len(l)/2]
-			if len(l) == 2 {
-				q = pt{(l[0].x + l[1].x) / 2, (l[0].y + l[1].y) / 2}
-			}
-			ui.Text(r.Name).Style(place(q.x-60, q.y-9), s.Width(120), s.TextAlign(s.Center), s.FontSize(11), s.LineHeight(1.5), s.Radius(9), s.Background(paper), s.TextColor(roomInk), oneLine)
+			taken = append(taken, at)
+			ui.Text(r.Name).Style(place(at.x0, at.y0), s.Width(at.x1-at.x0), s.TextAlign(s.Center), s.FontSize(11), s.LineHeight(1.5), s.Radius(9), s.Background(paper), s.TextColor(roomInk), oneLine)
 		}
 	})
+}
+
+// roomAt is where a name so wide stands on a line without covering a picture or
+// a name, as close to the middle of the line as there is room.
+func (c *chart) roomAt(l []pt, width float32, taken []box) (box, bool) {
+	if len(l) < 2 {
+		return box{}, false
+	}
+	// The points of a straight line are only its ends.
+	if len(l) == 2 {
+		a, b := l[0], l[1]
+		l = nil
+		for i := range 41 {
+			t := float32(i) / 40
+			l = append(l, pt{a.x + (b.x-a.x)*t, a.y + (b.y-a.y)*t})
+		}
+	}
+	free := func(b box) bool {
+		if b.hits(box{c.cx - meR - 3, c.cy - meR - 3, c.cx + meR + 3, c.cy + meR + 3}, 1) {
+			return false
+		}
+		for _, x := range c.spots {
+			high := float32(nameHigh)
+			if x.sub {
+				high += subHigh
+			}
+			face := box{x.x - x.r - 3, x.y - x.r - 3, x.x + x.r + 3, x.y + x.r + 3}
+			name := box{x.x - wide(x.k.Name)/2, face.y1, x.x + wide(x.k.Name)/2, face.y1 + high}
+			if x.up {
+				name.y0, name.y1 = face.y0-high, face.y0
+			}
+			if b.hits(face, 1) || b.hits(name, 0) {
+				return false
+			}
+		}
+		return !slices.ContainsFunc(taken, func(x box) bool { return b.hits(x, 2) }) &&
+			!slices.ContainsFunc(c.captions, func(x sign) bool { return b.hits(x.box, 0) })
+	}
+	mid := len(l) / 2
+	for off := range mid + 1 {
+		for _, i := range []int{mid + off, mid - off} {
+			if i < 0 || i >= len(l) {
+				continue
+			}
+			if b := (box{l[i].x - width/2, l[i].y - 9, l[i].x + width/2, l[i].y + 9}); free(b) {
+				return b, true
+			}
+		}
+	}
+	return box{}, false
 }
 
 // node is somebody in the graph: the picture, and the name on the side that is

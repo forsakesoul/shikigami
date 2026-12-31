@@ -1,6 +1,7 @@
 package view
 
 import (
+	"cmp"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -125,8 +126,21 @@ func (m *Model) replied(p desk.Outcome, shut func() bool, press func(do desk.Ver
 		switch {
 		case p.Text != "":
 			say(p.Text)
-		case p.By == "":
+		case p.By == "" && p.Recall == "":
 			ui.Text(t.OnlyName).Style(small)
+		}
+		if p.Recall != "" {
+			ui.Text(p.Recall).Style(normal, s.TextColor(s.Palette.TextMuted)).Selectable()
+		}
+		if p.Noted {
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				if p.Undo == "can" {
+					ui.Text(m.T.Recall.Kept).Style(small, s.Grow(1))
+					button(m.T.Undo, nil, bare, func() { press(desk.SayUndo, "") }).Label(m.T.Undo + " " + p.Recall).Disabled(shut)
+					return
+				}
+				ui.Text(cmp.Or(map[string]string{"done": t.Undone, "moved": t.Moved}[p.Undo], m.T.Recall.Kept)).Style(small)
+			})
 		}
 		aside(p.Is == "left", t.Left)
 		if !onPhone {

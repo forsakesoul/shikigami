@@ -191,7 +191,9 @@ func (w *webbing) entry(id string, r tier) {
 				cell(1, func() string { return now().Name }, s.FontWeight(s.Semibold))
 			}
 			cell(1.2, text("relation", "title"))
-			cell(1.2, text("team", "city", "about"), s.TextColor(s.Palette.TextMuted))
+			cell(1.2, func() string {
+				return cmp.Or(brought(now(), w.query.Get()), text("team", "city")())
+			}, s.TextColor(s.Palette.TextMuted))
 		})
 	})
 }
