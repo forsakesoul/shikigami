@@ -1225,8 +1225,9 @@ type Service interface {
 	// Do acts, or returns the question to ask first and changes nothing.
 	Do(ctx context.Context, a Action) (*Question, error)
 	// Share says yes to a request and to its kind of work until then, in the
-	// words that the user saw.
-	Share(ctx context.Context, id, text string, until time.Time) error
+	// words that the user saw. The request is as they saw it: the service
+	// refuses if its text or project is another one by now.
+	Share(ctx context.Context, seen Ask, text string, until time.Time) error
 	// Give is Do for GiveChat, GiveThing and GiveNow: it says who had it before.
 	Give(ctx context.Context, a Action) (Gave, error)
 	// Said are the last messages of chats, on this Mac only. One that is left out

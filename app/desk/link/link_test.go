@@ -142,7 +142,9 @@ func fake(kind string) {
 			case "all":
 				say(`{"id":%d,"ask":{"question":"q-7","name":"的确是它","detail":"全文"}}`, m.ID)
 			case "sm-give":
-				if m.Act["text"] == "delete" {
+				if m.Act["project"] != "x" || m.Act["request"] != "deploy 1.4" {
+					say(`{"id":%d,"error":"gone"}`, m.ID)
+				} else if m.Act["text"] == "delete" {
 					say(`{"id":%d,"error":"never"}`, m.ID)
 				} else {
 					say(`{"id":%d,"ok":{"id":"new","project":"x","text":%q,"at":"2027-01-01T09:00:00Z","until":%q}}`, m.ID, m.Act["text"], m.Act["until"])

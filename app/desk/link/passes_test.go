@@ -66,22 +66,23 @@ func TestPasses(t *testing.T) {
 	if got := p.ids(); len(got) > 0 { // the stand-in takes back "old" once it has heard of it
 		t.Fatal("not told, or not forgotten: ", got)
 	}
+	seen := desk.Ask{ID: "a1", Text: "deploy 1.4", Same: desk.Routine{Project: "x", Text: "deploy it"}}
 	until := time.Date(2027, 1, 2, 0, 0, 0, 0, time.UTC)
-	if err := c.Share(within(t), "a1", "deploy", until); err != nil {
+	if err := c.Share(within(t), seen, "deploy", until); err != nil {
 		t.Fatal(err)
 	}
 	if list, _ := p.List(); len(list) != 1 || list[0].ID != "new" || list[0].Text != "deploy" || !list[0].Until.Equal(until) {
 		t.Errorf("%+v", list)
 	}
-	if err := c.Share(within(t), "a1", "delete", until); !errors.Is(err, desk.ErrNever) {
+	if err := c.Share(within(t), seen, "delete", until); !errors.Is(err, desk.ErrNever) {
 		t.Error(err)
 	}
 	p.shut = true
-	if c.Share(within(t), "a1", "deploy", until) == nil {
+	if c.Share(within(t), seen, "deploy", until) == nil {
 		t.Error("counts without being kept")
 	}
 	c.Passes = nil
-	if err := c.Share(within(t), "a1", "deploy", until); !errors.Is(err, desk.ErrReadOnly) {
+	if err := c.Share(within(t), seen, "deploy", until); !errors.Is(err, desk.ErrReadOnly) {
 		t.Error(err)
 	}
 }

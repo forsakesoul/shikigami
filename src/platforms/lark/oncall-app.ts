@@ -1131,7 +1131,7 @@ export class AppSession {
       if (verb === "ch-plain") return this.usualRule(wish.app, wish.id, text(a.text, 8));
       if (verb === "sm-give") {
         if (!this.shares) throw new Refused("readonly");
-        const got = this.shares.give(wish.id, text(a.text, 1000), Date.parse(text(a.until)));
+        const got = this.shares.give(wish.id, { project: text(a.project), request: text(a.request, 4_000) }, text(a.text, 1000), Date.parse(text(a.until)));
         if (got === "gone") throw new Refused("gone");
         if (got === "never") throw new Refused("never");
         this.done();

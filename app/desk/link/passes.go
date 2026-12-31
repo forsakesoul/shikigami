@@ -50,12 +50,13 @@ func (c *Client) tellPasses() {
 	_, _ = p.call(ctx, map[string]any{"do": "same", "list": out}) // one from before this refuses, and shares nothing
 }
 
-// Share says yes to a request, and to the same kind of work until then.
-func (c *Client) Share(ctx context.Context, id, text string, until time.Time) error {
+// Share says yes to a request, and to the same kind of work until then. What
+// the user saw goes along: a session could change it while they read.
+func (c *Client) Share(ctx context.Context, seen desk.Ask, text string, until time.Time) error {
 	if c.Passes == nil {
 		return desk.ErrReadOnly
 	}
-	got, err := c.call(ctx, map[string]any{"do": "act", "act": map[string]any{"do": desk.AgreeSame, "id": id, "text": text, "until": until.UTC().Format(time.RFC3339Nano)}})
+	got, err := c.call(ctx, map[string]any{"do": "act", "act": map[string]any{"do": desk.AgreeSame, "id": seen.ID, "project": seen.Same.Project, "request": seen.Text, "text": text, "until": until.UTC().Format(time.RFC3339Nano)}})
 	if err != nil {
 		return err
 	}

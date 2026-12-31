@@ -23,7 +23,7 @@ func (d *Service) Offer(id string, of desk.Routine) {
 	d.changed()
 }
 
-func (d *Service) Share(ctx context.Context, id, text string, until time.Time) error {
+func (d *Service) Share(ctx context.Context, seen desk.Ask, text string, until time.Time) error {
 	if err := d.wait(ctx); err != nil {
 		return err
 	}
@@ -31,14 +31,16 @@ func (d *Service) Share(ctx context.Context, id, text string, until time.Time) e
 		return desk.ErrNever
 	}
 	d.mu.Lock()
-	i := slices.IndexFunc(d.s.Asks, func(x desk.Ask) bool { return x.ID == id && x.Same.Text != "" })
+	i := slices.IndexFunc(d.s.Asks, func(x desk.Ask) bool {
+		return x.ID == seen.ID && x.Same.Text != "" && x.Same.Project == seen.Same.Project && x.Text == seen.Text
+	})
 	if i < 0 {
 		d.mu.Unlock()
 		return errGone
 	}
 	of := d.s.Asks[i].Same
 	d.s.Asks = slices.Delete(slices.Clone(d.s.Asks), i, i+1)
-	d.s.Allowed = append(slices.Clone(d.s.Allowed), desk.Allowed{Kind: "same", ID: id, To: of.Project, Text: text, At: d.Now(), Until: until})
+	d.s.Allowed = append(slices.Clone(d.s.Allowed), desk.Allowed{Kind: "same", ID: seen.ID, To: of.Project, Text: text, At: d.Now(), Until: until})
 	d.mu.Unlock()
 	d.changed()
 	return nil

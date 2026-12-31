@@ -93,14 +93,15 @@ export class Shares {
   /** From the app alone, and kept in memory: nothing that is in a file is believed. Undefined until the app has said it. */
   private list?: Same[];
 
-  /** The user pressed the button in the window. The text is what stood there, also when they changed it. */
-  give(id: string, text: string, until: number): Same | "gone" | "never" {
+  /** The user pressed the button in the window. The text is what stood there, also when they changed it.
+   *  `seen` is the project and the request in the window: a session can change ours while the user reads. */
+  give(id: string, seen: { project: string; request: string }, text: string, until: number): Same | "gone" | "never" {
     const now = this.deps.now(), said = text.replace(/\s+/g, " ").trim();
     return this.desk.db.transaction(() => {
       const a = this.desk.get<Ask | null>("ask:" + id);
-      if (!a || a.state !== "open" || !a.same || !canShare(a) || !(until > now) || until - now > LONGEST) return "gone";
+      if (!a || a.state !== "open" || !a.same || !canShare(a) || a.same.project !== seen.project || a.text !== seen.request || !(until > now) || until - now > LONGEST) return "gone";
       if (said === "" || said.length > MAX_SAME || never(said)) return "never";
-      const s: Same = { id: randomUUID().slice(0, 8), project: a.same.project, text: said, at: now, until };
+      const s: Same = { id: randomUUID().slice(0, 8), project: seen.project, text: said, at: now, until };
       if (!decide(this.desk, id, "yes", "tab", undefined, now)) return "gone";
       save(this.desk, { ...this.desk.get<Ask>("ask:" + id)!, gave: { id: s.id, text: said, until } });
       return s;

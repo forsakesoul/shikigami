@@ -20,7 +20,7 @@ afterEach(() => desk.db.close());
 
 const put = (id: string, more: Partial<Ask> = {}) => desk.set("ask:" + id, { id, owner: "claude-a", text: "把分支合进 test 并部署测试环境", at: now, state: "open", same: proposal("星图", "合并到 test、部署测试环境"), ...more });
 /** What the app does after the click: it keeps the yes, and says what it has. */
-const click = (id: string, text = "合并到 test、部署测试环境", until = now + 10 * HOUR) => { const s = app.give(id, text, until); if (typeof s !== "string") { kept.push(s); app.told(kept); } return s; };
+const click = (id: string, text = "合并到 test、部署测试环境", until = now + 10 * HOUR) => { const a = desk.get<Ask>("ask:" + id)!, s = app.give(id, { project: a.same!.project, request: a.text }, text, until); if (typeof s !== "string") { kept.push(s); app.told(kept); } return s; };
 /** Another session goes by it, while the app looks every now and then. */
 const go = (id: string, text = "部署测试环境 1.4", o: { undo?: string; project?: string; from?: string; answers?: boolean } = {}) =>
   underSame(desk, o.from ?? "claude-b", o.project ?? "星图", id, text, o.undo ?? "切回 1.3", async () => { now += 200; if (o.answers !== false) await app.look(); }, () => now);
@@ -83,10 +83,22 @@ test("no session can make such a yes: not in the database, not with an answer in
   await expect(go(s.id)).rejects.toThrow("Not agreed");
 });
 
+test("what was changed while the user read it is not agreed to", async () => {
+  put("a1");
+  const seen = { project: "星图", request: desk.get<Ask>("ask:a1")!.text }, give = () => app.give("a1", seen, "部署测试环境", now + HOUR);
+  put("a1", { same: proposal("别的项目", "部署测试环境") });
+  expect(give()).toBe("gone");
+  put("a1", { text: "把 1.4 发布到生产" });
+  expect(give()).toBe("gone");
+  for (const wrong of [{ ...seen, project: "" }, { ...seen, request: "" }]) { put("a1"); expect(app.give("a1", wrong, "部署测试环境", now + HOUR)).toBe("gone"); }
+  expect(desk.get<Ask>("ask:a1")!.state).toBe("open");
+  expect(give()).toMatchObject({ project: "星图", text: "部署测试环境" });
+});
+
 test("the app's line takes it from its own window alone", async () => {
   const deps = { now: () => now, mayAct: async () => may, run: async () => null, running: () => true, touched: () => {}, tabs: () => ({}), hasRex: () => false, sessions: () => { throw Error("no"); }, doing: () => undefined, names: async () => ({}), blocked: () => [], awaits: () => [], ask: async () => { throw Error("no"); } } as unknown as Deps;
   const s = new AppSession(desk, deps), send = (m: object) => s.handle(JSON.stringify(m)) as Promise<any>;
-  const give = (id: string, text = "部署测试环境") => send({ id: 1, do: "act", act: { do: "sm-give", id, text, until: new Date(now + HOUR).toISOString() } });
+  const give = (id: string, text = "部署测试环境") => send({ id: 1, do: "act", act: { do: "sm-give", id, project: "星图", request: "把分支合进 test 并部署测试环境", text, until: new Date(now + HOUR).toISOString() } });
   put("a1");
   // The process of a phone never gets the window's part.
   await send({ id: 1, do: "hello", protocol: PROTOCOL });

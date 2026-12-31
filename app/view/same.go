@@ -76,7 +76,7 @@ func (m *Model) share(x *sharing) {
 	x.busy.Set(true)
 	x.never.Set(false)
 	go func() {
-		err := m.svc.Share(context.Background(), x.ask.ID, work, until)
+		err := m.svc.Share(context.Background(), x.ask, work, until)
 		m.post(func() {
 			x.busy.Set(false)
 			if errors.Is(err, desk.ErrNever) {
