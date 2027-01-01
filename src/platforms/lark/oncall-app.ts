@@ -584,8 +584,10 @@ export class AppSession {
         case "phone-memory": {
           const page = this.deps.memory;
           if (!this.withFolks || this.withPeople || !page?.phone) throw new Refused("unknown");
-          const who = text(m.key, 200);
-          if (who && !folk(this.everybody(), who)) throw new Refused("gone");
+          const key = text(m.key, 200);
+          // The phone knows a merged person's ID. Matters are indexed by account.
+          const who = key ? this.everybody().find(p => p.id === key)?.sides[0]?.key : "";
+          if (who === undefined || (key && !who)) throw new Refused("gone");
           return { id, ok: page.phone(who, text(m.query, 100), Number(m.from)) };
         }
         case "folks": return { id, ok: folks(this.everybody(), text(m.query, 100), text(m.circle, 10), Number(m.from)) };

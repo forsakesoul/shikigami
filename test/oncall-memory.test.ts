@@ -117,6 +117,14 @@ test("the app asks before it forgets, and gets nothing for a paired phone or wit
   const s = make(), call = (m: object) => s.handle(JSON.stringify({ id: 1, ...m })) as Promise<any>;
   await call({ do: "hello", protocol: 1, locale: "zh" });
   expect(await call({ do: "memory" })).toMatchObject({ error: "unknown" });
+  await call({ do: "hello", protocol: 1, locale: "zh", folks: true });
+  const phone = await call({ do: "folks", query: "顾言" });
+  const person = phone.ok.people[0];
+  expect(person.id).not.toBe("wechat:wx_gu");
+  const related = await call({ do: "phone-memory", key: person.id, query: "退款" });
+  expect(related.ok).toMatchObject({ total: 1, matters: [{ title: "退款超时" }] });
+  expect(Object.keys(related.ok.matters[0]).sort()).toEqual(["outcome", "state", "title", "to"]);
+  expect(await call({ do: "memory" })).toMatchObject({ error: "unknown" });
   await call({ do: "hello", protocol: 1, locale: "zh", people: true });
   expect((await call({ do: "memory" })).ok).toMatchObject({ total: 1 });
   expect((await call({ do: "memory", who: "wechat:wx_gu" })).ok).toMatchObject({ total: 1 });
