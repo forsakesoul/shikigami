@@ -96,7 +96,9 @@ var (
 		s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: s.RGBA(15, 23, 42, 0.03)}))
 	row   = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(12), s.Padding(12, 16))
 	fade  = ui.Animate(&ui.Transition{Opacity: true, Animation: ui.Animation{Duration: 140 * time.Millisecond}})
-	ghost = s.Of(s.Background(s.Transparent), s.BorderWidth(0), s.Hover(s.Background(quiet)), s.Pressed(s.Background(quietOver)))
+	ghost = s.Of(s.Background(s.Transparent), s.BorderWidth(0),
+		s.Hover(s.Background(quiet)), s.Pressed(s.Background(quietOver), s.Scale(0.97)),
+		ui.Animate(&ui.Transition{Colors: true, Pose: true, Animation: ui.Animation{Duration: 110 * time.Millisecond}}))
 )
 
 type look int

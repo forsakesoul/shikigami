@@ -192,3 +192,24 @@ const (
 type PhoneReader interface {
 	PhoneMatters(context.Context, string, string, int) (Things, error)
 }
+
+// PhoneLibrary reads one projection at a time. The full Rememberer service,
+// including sources on disk and original messages, is never forwarded.
+type PhoneLibrary interface {
+	Library(ctx context.Context, by, key, kind, query string, from int) (LibraryPage, error)
+}
+
+// LibraryPage holds exactly one result. Decode the selected member separately:
+// Thing.From is a timestamp, whereas Said.From contains citations.
+type LibraryPage struct {
+	Things
+	Thing
+	Around
+	Hits
+	Said
+}
+
+// PhoneEditor is separate from Do. A paired phone cannot issue desktop actions.
+type PhoneEditor interface {
+	EditPhone(context.Context, Action) (*Question, error)
+}

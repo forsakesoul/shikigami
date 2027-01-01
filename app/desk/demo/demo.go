@@ -155,6 +155,8 @@ func (d *Service) fill() {
 		d.s = snapshot(d.scene, d.Now(), d.lang)
 		d.s.Folks = d.s.Net != nil
 		d.s.PhoneMemory = true
+		d.s.PhoneLibrary = true
+		d.s.PhoneEdit = true
 		d.s.Follow = follow(d.scene, d.Now(), d.lang, d.s.Chats)
 		d.past = threads(d.scene, d.Now(), cast[d.lang])
 	}
@@ -1253,4 +1255,30 @@ func (d *Service) sample(name, state string) *desk.Sample {
 		x.Draft = ""
 	}
 	return &x
+}
+
+// EditPhone uses the demo's one-shot questions, even for operations that
+// have no desktop question. Only the fictional snapshot can change.
+func (d *Service) EditPhone(ctx context.Context, a desk.Action) (*desk.Question, error) {
+	switch a.Do {
+	case desk.NoteSet, desk.NameThing:
+		if strings.TrimSpace(a.Text) != "" {
+			return d.Do(ctx, a)
+		}
+	case desk.NoteLink, desk.NotePart, desk.SameThing, desk.SplitThing, desk.ForgetThing:
+	case desk.OtherThing:
+		return d.Do(ctx, a)
+	default:
+		return nil, desk.ErrReadOnly
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.n++
+	id := fmt.Sprint("q", d.n)
+	change := a
+	if a.Do == desk.NotePart {
+		change.Do, change.ID = desk.NoteUnlink, a.Person
+	}
+	d.questions[id] = asked{change, d.Now()}
+	return &desk.Question{ID: id, Action: a, PhoneEdit: true}, nil
 }

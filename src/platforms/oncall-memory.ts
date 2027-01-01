@@ -13,6 +13,7 @@ import { meetingsIn } from "../meetings.ts";
 import { Matters, memoryPath, type Agreed, type Folk, type Hit, type Page, type Session, type Sources, type Thing } from "../matters.ts";
 import { NONE, wordOf } from "../memory-words.ts";
 import { originLine, type Origin } from "../memory-origin.ts";
+import { libraryTarget, phoneLibrary } from "./phone-library.ts";
 import { phoneMatters } from "./phone-memory.ts";
 import { secretive } from "../secretive.ts";
 import { sessionAddress } from "../sessions/address.ts";
@@ -120,8 +121,47 @@ export function memoryPage(desk: () => Desk, env: NodeJS.ProcessEnv = process.en
   /** Whatever it changed shows at once. */
   const anew = <T>(got: T): T => { m ??= open(); m.sync(Date.now(), 0); return got; };
   const side = (id: string) => { const t = at().get(id); return t && { id, title: t.title, outcome: t.outcome, to: iso(t.to) }; };
+  const suggestion = () => kept(l => {
+    const p = wondered(l, Date.now());
+    return p && { id: p.id, a: rootOf(p.a), b: rootOf(p.b) };
+  });
+  let accountKeys: string[] = [];
   return {
-    renew() { try { m?.close(); } catch { /* it was broken */ } m = undefined; },
+    renew() { try { m?.close(); } catch { /* it was broken */ } m = undefined; accountKeys = []; },
+    library(request, people) {
+      accountKeys = people.flatMap(p => p.sides.map(s => s.key));
+      const home = request.by === "list" && !request.key && !request.query && !request.from;
+      return phoneLibrary(at(), people, request, home ? suggestion() : undefined);
+    },
+    editPhone({ do: verb, id, tag, text, person }) {
+      if (tag || person || !id || typeof text !== "string") return;
+      try {
+        // Prepare against the index shown to the phone. Refresh only on confirmation.
+        const source = m;
+        if (!source) return;
+        const resolve = () => libraryTarget(source,
+          [...accountKeys, ...persons(desk().db).flatMap(p => p.accounts.map(a => a.key))],
+          verb, id, text, verb === "mm-same" || verb === "mm-two" ? suggestion() : undefined);
+        const before = resolve();
+        if (!before) return;
+        let used = false;
+        return { name: before.name, apply() {
+          if (used || source !== m) return false;
+          used = true;
+          try {
+            source.sync(Date.now(), 0);
+            const current = resolve();
+            if (!current || current.version !== before.version || current.raw !== before.raw ||
+                current.value !== before.value || current.name !== before.name) return false;
+            const { raw, value } = current;
+            if (verb === "mm-name") return source.rename(raw, value);
+            if (verb === "mm-forget") return source.forget(raw);
+            if (verb === "mm-split") return anew(kept(l => split(l, value, Date.now())) !== undefined);
+            return anew(kept(l => told(l, raw, verb === "mm-same", Date.now())) ?? false);
+          } catch { return false; }
+        } };
+      } catch { return undefined; }
+    },
     phone(who, query, from) { return phoneMatters(at().ranked(who || undefined), query, from); },
     view(who) {
       const list = at().ranked(who || undefined), quiet = list.filter((t) => t.quiet), doubt = who ? undefined : kept((l) => wondered(l, Date.now()));

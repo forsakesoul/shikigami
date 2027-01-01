@@ -186,8 +186,11 @@ type Model struct {
 	// is none.
 	Picture func() ([]byte, error)
 
-	preview  *ui.Signal[string]
-	question *ui.Signal[*desk.Question]
+	preview       *ui.Signal[string]
+	question      *ui.Signal[*desk.Question]
+	phoneRevision *ui.Signal[int]
+	phoneSaving   bool
+	phoneEpoch    int
 	// packing is the file with everything that is being saved or opened.
 	packing *ui.Signal[*packing]
 	// wanting is what waits for the user to choose an AI.
@@ -368,8 +371,9 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		agenda: ui.NewSignalFunc(calendar{}, nil), moved: map[string]string{},
 		aloud: newAloud(), saying: ui.NewSignal(""), outbox: ui.NewSignalFunc([]outgoing(nil), nil),
 		day: ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil), yearOn: ui.NewSignal(0), dayGo: ui.NewSignal(""),
-		preview:  ui.NewSignal(""),
-		question: ui.NewSignal[*desk.Question](nil), wanting: ui.NewSignal[*desk.Action](nil), swapping: ui.NewSignal[*desk.Action](nil), rexFor: ui.NewSignal[*desk.Action](nil), bridge: ui.NewSignal[*bridge](nil), rexKnown: ui.NewSignal(false), steps: ui.NewSignal[*stepped](nil), sending: ui.NewSignal(false), starting: ui.NewSignal(starting{}), finding: command.NewState(),
+		preview:       ui.NewSignal(""),
+		phoneRevision: ui.NewSignal(0),
+		question:      ui.NewSignal[*desk.Question](nil), wanting: ui.NewSignal[*desk.Action](nil), swapping: ui.NewSignal[*desk.Action](nil), rexFor: ui.NewSignal[*desk.Action](nil), bridge: ui.NewSignal[*bridge](nil), rexKnown: ui.NewSignal(false), steps: ui.NewSignal[*stepped](nil), sending: ui.NewSignal(false), starting: ui.NewSignal(starting{}), finding: command.NewState(),
 		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {},
 		MacShown: ui.NewSignal(false), MacAccess: ui.NewSignal(""), KeepMac: func(bool) {}, AskMac: func() {}, AllowNotices: func() {},
 		Permits: ui.NewSignalFunc(map[string]string(nil), nil), LookPermits: func() {}, Allow: func(string) {},
@@ -555,12 +559,19 @@ func (m *Model) Do(a desk.Action) {
 }
 
 func (m *Model) confirm(q *desk.Question) {
+	if q.PhoneEdit && (m.sending.Peek() || m.question.Peek() != q || !m.snap.Peek().PhoneEdit || m.locked.Peek()) {
+		return
+	}
+	service, epoch := m.svc, m.phoneEpoch
 	m.sending.Set(true)
 	m.agreed = true
 	go func() {
-		err := m.svc.Confirm(context.Background(), q.ID)
+		err := service.Confirm(context.Background(), q.ID)
 		m.post(func() {
 			m.sending.Set(false)
+			if epoch != m.phoneEpoch {
+				return
+			}
 			m.question.Set(nil)
 			if err != nil {
 				if m.words(err) == m.T.Failed && m.why(err) == "" {
@@ -571,6 +582,10 @@ func (m *Model) confirm(q *desk.Question) {
 			}
 			if m.host != nil && (q.Action.Do == desk.Open || q.Action.Do == desk.OpenSession) { // it is open there now, and still to be shown here
 				m.Do(q.Action)
+				return
+			}
+			if q.PhoneEdit {
+				m.editedPhone(q.Action)
 				return
 			}
 			m.done(q.Action)

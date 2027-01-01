@@ -117,8 +117,8 @@ func (m *Model) board() {
 			})
 			ui.Show(func() bool { return len(of()) > len(shown()) }, func() {
 				ui.Show(func() bool { return len(shown()) > 0 }, line)
-				ui.Row().Style(s.Padding(6, 10)).Children(func() {
-					button(rest, nil, bare, func() { whole.Set(true) })
+				ui.Row().Style(s.Padding(6, 4)).Children(func() {
+					button(rest, icons.ChevronDown, bare, func() { whole.Set(true) })
 				})
 			})
 		})
