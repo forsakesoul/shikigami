@@ -58,6 +58,15 @@ const words: Record<Locale, { old: (tool: string, have: string, what: string, le
     why: { soon: ". Se actualizará enseguida", off: ". Las actualizaciones automáticas están desactivadas: pulsa «Actualizar ahora» en Herramientas", unreleased: ". Esa versión aún no ha salido. Se instalará cuando salga", failed: ". No se pudo actualizar; se intentará más tarde", busy: ". Se están leyendo o enviando mensajes: se actualizará después" } },
 };
 export const whatOf = (f: Feature, l: Locale): string => NEEDS[f].what[l];
+const copyWords: Record<Locale, (tool: string) => string> = {
+  zh: (t) => t + " 给 AI 看的使用说明还是旧的：你这份和官方发布的不一样，可能有人改过，所以更新时没动它。换成新的会把旧的留一份备份。",
+  en: (t) => "What your AI reads about " + t + " is still the old text: yours differs from the published one, maybe because somebody changed it, so the update left it alone. Replacing it keeps a backup of the old one.",
+  ja: (t) => t + " の AI 向け説明は古いままです。公開されたものと内容が違い、誰かが変更した可能性があるため、更新時にそのまま残しました。新しいものに替えると、古いものは控えとして残ります。",
+  es: (t) => "Lo que tu IA lee sobre " + t + " sigue siendo el texto antiguo: el tuyo es distinto del publicado, quizá porque alguien lo cambió, y la actualización no lo tocó. Al sustituirlo se guarda una copia del antiguo.",
+};
+/** The tool is new, what the AI reads about it is not. */
+export const copySaid = (tool: string, l: Locale): string => copyWords[l](tool);
+
 /** One line for the user, or for the session that wanted it. `here`: the button is right beside it. */
 export function shortSaid(x: Short, l: Locale, only?: Feature, here = false): string {
   const w = words[l];

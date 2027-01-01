@@ -4,9 +4,9 @@ import { mkdirSync, readFileSync, writeFileSync, chmodSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { toolNews } from "../src/auto-update.ts";
-import { checkTool, keepTools, ready, type KeepDeps } from "../src/keep-tools.ts";
+import { checkTool, keepDeps, keepTools, ready, type KeepDeps } from "../src/keep-tools.ts";
 import { LOCALES } from "../src/i18n.ts";
-import { lacks, least, NEEDS, shortSaid } from "../src/tool-needs.ts";
+import { copySaid, lacks, least, NEEDS, shortSaid } from "../src/tool-needs.ts";
 import { noteTools, shortTools, toolsDue, toolState } from "../src/tool-state.ts";
 import { chooseAuto } from "../src/update-state.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -124,6 +124,15 @@ test("a feature that finds its tool too old has it updated and goes on; a missin
   expect(t.x.have).toBe("0.16.0");
   expect(await ready("mailbox", t.env, { d: t.d })).toBeUndefined();
 });
+test("a small script in front of the program does not hide that it was updated", async () => {
+  const t = there(), at = join(t.env.HOME, "version");
+  writeFileSync(at, "0.15.0");
+  writeFileSync(join(t.env.HOME, ".local", "bin", "memory-use"), "#!/bin/sh\necho memory-use $(cat " + at + ")\n");
+  const use = t.d.use(1)!, d = { ...t.d, have: keepDeps(t.env).have, use: () => async (args: readonly string[]) => { const r = await use([...args]); writeFileSync(at, t.x.have); return r; } };
+  expect(await d.have("memory-use")).toBe("0.15.0");
+  expect(await ready("recordings", t.env, { d })).toBeUndefined();
+  expect(await d.have("memory-use")).toBe("0.16.0");
+});
 test("what came of a press is kept", async () => {
   const t = there("0.15.0", "0.15.0");
   await t.d.have("memory-use");
@@ -131,6 +140,15 @@ test("what came of a press is kept", async () => {
   t.x.newest = "0.16.0";
   await checkTool("memory-use", t.env, { items: [{ name: "memory-use", channel: "cli", status: "failed", reason: "no space" }] }, t.d);
   expect(shortTools(t.env, t.x.now)[0]).toMatchObject({ why: "failed", said: "no space" });
+});
+
+test("a skill that an update left alone is kept in mind until it is replaced", async () => {
+  const env = place(), d = there().d, skill = (status: string, reason?: string) => ({ items: [{ name: "ocs", channel: "skill", status, reason }, { name: "ocs", channel: "cli", status: "current" }] });
+  const names = () => Object.keys(toolState(env).copies);
+  await checkTool("ocs", env, skill("manual", "local copy differs from known owner baseline; preserved"), d); expect(names()).toEqual(["ocs"]);
+  await checkTool("ocs", env, { items: [{ name: "ocs", channel: "cli", status: "updated", before: "0.0.1", after: "0.0.2" }] }, d); expect(names()).toEqual(["ocs"]);
+  await checkTool("ocs", env, skill("updated"), d); expect(names()).toEqual([]);
+  for (const l of LOCALES) expect(copySaid("ocs", l)).toContain("ocs");
 });
 
 test("only a session that used the tool before it was updated is told to read its skill again, once", () => {

@@ -29,8 +29,9 @@ export interface KeepDeps extends Pick<ToolDeps, "use" | "bring" | "now" | "wait
 async function versionNow(tool: Raised, env: Env): Promise<string | null> {
   const at = toolAt(tool, env);
   if (at === null) return null;
-  const known = knownVersion(tool, env);
-  if (known !== undefined) return known;
+  // What is in the usual place may be a small script that stays as it was while the program behind it is updated.
+  const known = knownVersion(tool, env), asked = toolState(env).have[tool]?.at ?? 0;
+  if (known !== undefined && Math.abs(Date.now() - asked) < HOUR) return known;
   let out = "";
   try {
     const p = Bun.spawn([at.bin, "--version"], { env: { ...toolEnv(env), MEMORY_USE_NO_UPDATE_CHECK: "1", USE_NO_UPDATE_CHECK: "1" }, stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: 15_000 });
@@ -38,7 +39,7 @@ async function versionNow(tool: Raised, env: Env): Promise<string | null> {
     await p.exited;
   } catch { return ""; }
   const v = /\d+\.\d+\.\d+/.exec(out)?.[0] ?? "";
-  if (v) noteTools(env, (s) => { s.have[tool] = { version: v, stamp: at.stamp }; });
+  if (v) noteTools(env, (s) => { s.have[tool] = { version: v, stamp: at.stamp, at: Date.now() }; });
   return v;
 }
 export const keepDeps = (env: Env = process.env): KeepDeps => {
@@ -49,9 +50,14 @@ export const keepDeps = (env: Env = process.env): KeepDeps => {
 const mark = (env: Env, tool: Raised, m: Mark | undefined) => noteTools(env, (s) => { if (m) s.marks[tool] = m; else delete s.marks[tool]; });
 /** A tool got a new version: the sessions that are open have read what came with the old one. */
 export const noteRenewed = (env: Env, tool: string, version: string, now: number): void => noteTools(env, (s) => { s.renewed[tool] = { version, at: now }; });
+/** After an update its version is asked anew, whatever its file looks like. */
+const forget = (env: Env, tool: string): void => { if (toolState(env).have[tool as Raised]) noteTools(env, (s) => { delete s.have[tool as Raised]; }); };
 /** The same, from what use says of an upgrade. */
 export function noteUpgraded(env: Env, out: Obj | null, now: number): void {
-  for (const x of rows(out?.items)) if (x.channel === "cli" && x.status === "updated" && str(x.after) !== "" && x.after !== x.before) noteRenewed(env, str(x.name), str(x.after), now);
+  const skills = rows(out?.items).filter((x) => x.channel === "skill" && str(x.name) !== "");
+  const kept = new Set(skills.filter((x) => x.status === "manual" && /differs from known owner baseline/.test(str(x.reason))).map((x) => str(x.name)));
+  if (skills.length > 0) { const had = toolState(env).copies; if (skills.some((x) => kept.has(str(x.name)) !== (had[str(x.name)] !== undefined))) noteTools(env, (s) => { for (const x of skills) { const n = str(x.name); if (kept.has(n)) s.copies[n] ??= now; else delete s.copies[n]; } }); }
+  for (const x of rows(out?.items)) if (x.channel === "cli" && x.status === "updated" && str(x.after) !== "" && x.after !== x.before) { forget(env, str(x.name)); noteRenewed(env, str(x.name), str(x.after), now); }
 }
 
 /** Brings one tool up to a version. By itself only as often as is sensible; `asked`: the user pressed for it. */
@@ -77,6 +83,7 @@ async function raise(tool: Raised, have: string, want: string, env: Env, d: Keep
       break;
     }
   }
+  forget(env, tool);
   const v = await d.have(tool);
   if (!v || below(v, want)) return fail(said);
   mark(env, tool, undefined);
@@ -114,6 +121,7 @@ export async function raiseTool(tool: string, env: Env = process.env, d: KeepDep
 export async function checkTool(tool: string, env: Env, out: Record<string, unknown> | null = null, d: KeepDeps = keepDeps(env)): Promise<void> {
   noteUpgraded(env, out, d.now());
   if (!(RAISED as readonly string[]).includes(tool)) return;
+  forget(env, tool);
   const v = await d.have(tool as Raised), gone = v ? lacks(tool as Raised, v) : undefined, was = toolState(env).marks[tool as Raised];
   if (!gone) { if (was) mark(env, tool as Raised, undefined); return; }
   const r = await d.use(120_000)?.(["upgrade", tool, "--check", "--json"]).catch(() => undefined), target = str(rows(json(r?.stdout ?? "")?.items).find((x) => x.name === tool && x.channel === "cli")?.target);

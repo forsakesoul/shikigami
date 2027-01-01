@@ -1,7 +1,7 @@
 // The page of tools beside on-call: what of on-call depends on a tool, and how a session that tries one out stands.
 import { Sessions, systemDeps } from "../sessions/index.ts";
 import { checkTool, lookAtTools, raiseTool } from "../keep-tools.ts";
-import { shortTools } from "../tool-state.ts";
+import { shortTools, toolState } from "../tool-state.ts";
 import { toolDeps, Tools } from "../tools.ts";
 import { readState } from "../wake.ts";
 import { chatPlatform } from "./index.ts";
@@ -21,5 +21,5 @@ export function toolsPage(desk: Desk, accounts?: Accounts, wecom?: Accounts): To
     return { ocs: ["sessions"], ...(mail ? { "mail-use": ["mail"] } : {}), ...(douyin?.accounts?.length ? { "chrome-use": ["douyin"] } : {}), ...(wechat.length > 0 ? { "wechat-use": wechat } : {}) };
   };
   const env = process.env;
-  return new Tools({ ...toolDeps(env, () => project(desk), look), short: () => shortTools(env), lookShort: () => lookAtTools(env), raised: (id, out) => checkTool(id, env, out), raise: (id) => raiseTool(id, env) }, uses);
+  return new Tools({ ...toolDeps(env, () => project(desk), look), short: () => shortTools(env), copies: () => Object.keys(toolState(env).copies), lookShort: () => lookAtTools(env), raised: (id, out) => checkTool(id, env, out), raise: (id) => raiseTool(id, env) }, uses);
 }

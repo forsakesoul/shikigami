@@ -9,7 +9,7 @@ import { ownRunner } from "./own-process.ts";
 import type { Sessions } from "./sessions/index.ts";
 import { taskSession } from "./sessions/task.ts";
 import type { CliRun } from "./platforms/types.ts";
-import { shortSaid, type Short } from "./tool-needs.ts";
+import { copySaid, shortSaid, type Short } from "./tool-needs.ts";
 import { toolEnv } from "./tool-state.ts";
 import { cacheDir, type Env } from "./update-state.ts";
 import { compareVersions, parseVersion } from "./upgrade.ts";
@@ -19,6 +19,8 @@ import SHIPPED from "./tools-list.json";
 
 const RAW = "https://raw.githubusercontent.com/leeguooooo/plugins/main/";
 /** use says with this that somebody else installs or upgrades. */
+/** Has use replace a skill too that somebody seems to have changed. It keeps a backup. */
+const COPIES = "--replace-copies";
 export const BUSY = 75;
 export { toolEnv };
 const HOME = "https://github.com/leeguooooo/";
@@ -92,6 +94,8 @@ export interface ToolDeps {
   keep?: (list: Obj) => void;
   /** The tools that are too old for something in Shikigami: tool-needs.ts. */
   short?: () => Short[];
+  /** Those whose skill an update left alone: keep-tools.ts. */
+  copies?: () => string[];
   /** Finds out which those are, and after an update what came of it. */
   lookShort?: () => Promise<unknown>;
   raised?: (id: string, out: Obj | null) => Promise<unknown>;
@@ -304,6 +308,7 @@ export class Tools {
       asked: this.asked, looking: this.reading !== undefined, ...(this.trouble ? { trouble: this.trouble } : {}), ...(this.job ? { job: this.job } : {}),
       groups: said(this.groups, l),
       short: (this.deps.short?.() ?? []).map((x) => ({ id: x.tool, have: x.have, least: x.least, for: x.stops, why: x.why, text: shortSaid(x, l, undefined, true) })),
+      copies: (this.deps.copies?.() ?? []).map((id) => ({ id, text: copySaid(id, l) })),
       items: this.shown.map((t) => {
         const id = str(t.name), r = this.ready.get(id), state = this.state(t), have = str(r?.version), latest = str(t.version), page = this.pages.get(id);
         const a = parseVersion(have), b = parseVersion(latest);
@@ -349,7 +354,7 @@ export class Tools {
       return { name: say, do: async () => { this.open(id, say, title, say + w.end); return undefined; } };
     }
     if (this.job) return "failed"; // the page has no button for it then
-    if (["tl-install", "tl-remove", "tl-upgrade", "tl-fix"].includes(verb)) {
+    if (["tl-install", "tl-remove", "tl-upgrade", "tl-copy", "tl-fix"].includes(verb)) {
       const was = this.state(t);
       await this.fresh(t);
       if (this.job) return "failed"; // another press meanwhile
@@ -368,6 +373,7 @@ export class Tools {
       if (id !== VAULT || !this.bare || !this.deps.guard) return "gone";
       return { name: title, do: async () => { const ok = await this.deps.guard!().catch(() => false); await this.check([id]); this.changed(); return ok && !this.bare ? undefined : "failed"; } };
     }
+    if (verb === "tl-copy") { void this.work({ id, doing: "upgrade" }, ["upgrade", id, COPIES, "--json"]); return undefined; }
     if (verb === "tl-upgrade") { void this.work({ id, doing: "upgrade" }, ["upgrade", id, "--json"]); return undefined; }
     if (verb === "tl-fix") {
       const step = str(this.ready.get(id)?.step);
@@ -407,7 +413,7 @@ export class Tools {
   /** One at a time. While something else installs it waits, and says so. */
   private async work(job: Job, args: string[]): Promise<void> {
     this.job = job; this.trouble = undefined; this.changed();
-    let ok = false, why = "", done: Obj | null = null;
+    let ok = false, why = "", again = false, done: Obj | null = null;
     try {
       // use brings what the family needs. One without a list is too old for --agents and uninstall as well.
       const able = this.deps.use(1) !== null && (await this.say(["catalog", "--help"], 15_000)).code === 0;
@@ -415,6 +421,8 @@ export class Tools {
         const until = this.deps.now() + PATIENCE_MS;
         for (;;) {
           const { code, out } = await this.say(args, 9 * 60_000);
+          // A use from before it could do that is updated itself, and asked again.
+          if (code === 2 && out === null && args.includes(COPIES) && !again) { again = true; await this.say(["upgrade", "--json"], 9 * 60_000); continue; }
           if (code !== BUSY) done = out;
           if (code !== BUSY || this.deps.now() >= until) {
             ok = out !== null && (code === 0 || (job.doing === "upgrade" && renewed(out, job.id)));

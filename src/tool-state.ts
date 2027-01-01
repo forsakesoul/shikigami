@@ -22,10 +22,12 @@ interface State {
   by?: string;
   /** Somebody looks since then. */
   claimed?: number;
-  have: Partial<Record<Raised, { version: string; stamp: string }>>;
+  have: Partial<Record<Raised, { version: string; stamp: string; at?: number }>>;
   marks: Partial<Record<Raised, Mark>>;
   /** Tools that got a new version here, for the sessions that were open then. */
   renewed: Record<string, { version: string; at: number }>;
+  /** Tools whose skill was left as it was in an update, because somebody seems to have changed it. */
+  copies: Record<string, number>;
 }
 const path = (env: Env) => join(cacheDir(env), "tool-versions.json");
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -33,7 +35,7 @@ export function toolState(env: Env = process.env): State {
   let v: unknown;
   try { v = JSON.parse(readFileSync(path(env), "utf8")); } catch { /* nothing is known yet */ }
   const x = isObject(v) ? v : {}, part = (k: string) => (isObject(x[k]) ? x[k] : {}) as never;
-  return { ...(typeof x.by === "string" ? { by: x.by } : {}), ...(typeof x.claimed === "number" ? { claimed: x.claimed } : {}), have: part("have"), marks: part("marks"), renewed: part("renewed") };
+  return { ...(typeof x.by === "string" ? { by: x.by } : {}), ...(typeof x.claimed === "number" ? { claimed: x.claimed } : {}), have: part("have"), marks: part("marks"), renewed: part("renewed"), copies: part("copies") };
 }
 export function noteTools(env: Env, change: (s: State) => void): void {
   const s = toolState(env), next = path(env) + "." + process.pid + ".tmp";
