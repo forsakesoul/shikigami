@@ -193,3 +193,4 @@ export function createTaskPlatform(cfg: Config): TaskPlatform {
   if (!api.capabilities.tasks) throw Error("Platform " + api.id + " has no tasks; it supports message wake only");
   return api;
 }
+export { rexCheck } from "./rex-server.ts";

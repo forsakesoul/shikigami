@@ -8,7 +8,7 @@ import { parseArgs } from "node:util";
 import { APPS, detectLang, isChatApp, type Locale } from "./i18n.ts";
 import { sendMessages } from "./i18n-send.ts";
 import { invoke } from "./invoke.ts";
-import { backup, chatPlatform, onCallDoctor, onCallCheckup, openChat, platformCommand, pluginConsent, who } from "./platforms/index.ts";
+import { backup, rexCheck, chatPlatform, onCallDoctor, onCallCheckup, openChat, platformCommand, pluginConsent, who } from "./platforms/index.ts";
 import { Service } from "./service.ts";
 import { beginService, resumeService, serviceStatus } from "./lease.ts";
 import { binaryStamp, cmdAuto, cmdToBrew, cmdUpgrade, tellTwo, upgradeHelp } from "./upgrade.ts";
@@ -54,7 +54,6 @@ async function main() {
   // This narrow report also works with a task worker. Skip accounts, notices and updates.
   if (rexOnly) {
     if (args.length !== 1 || args[0] !== "--rex") throw Error("shikigami doctor --rex");
-    const { rexCheck } = await import("./platforms/rex-server.ts");
     console.log(JSON.stringify(await rexCheck(version)));
     return;
   }
