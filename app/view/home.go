@@ -24,7 +24,7 @@ func (m *Model) home() {
 			})
 		})
 		if onPhone {
-			m.phoneLibrary()
+			m.where(partPhoneLibrary, m.phoneLibrary)
 		}
 		m.hero()
 		m.twiceNote()
