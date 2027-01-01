@@ -627,7 +627,7 @@ export async function cmdLark(parsed: Parsed, lang: Locale, env: NodeJS.ProcessE
     return;
   }
   const owner = W.resolveOwner(flag("to"), L, env);
-  const ttl = parseTtl(flag("for"), L);
+  const ttl = parseTtl(flag("for"), L, sub === "watch");
   const overlap=(chat:string)=>{
     const bound=party(readState(env)).members.find(m=>m.chat===chat);
     if(bound) console.error(partyMessages(lang).partyAssigned(bound.owner));

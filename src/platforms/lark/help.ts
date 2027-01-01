@@ -37,7 +37,7 @@ const COMMANDS: Record<string, Command> = {
     more: ["What follows -- goes to lark-cli im +messages-reply.", "-- 后面的原样交给 lark-cli im +messages-reply。", "-- の後ろは lark-cli im +messages-reply に渡します。", "Lo que sigue a -- pasa a lark-cli im +messages-reply."],
   },
   watch: {
-    forms: ["watch <om_id> [--to <address>] [--for <time>] [--wide] [--once] [--as user]", "watch --from <closed> [--to <address>]"],
+    forms: ["watch <om_id> [--to <address>] [--for <time>|keep] [--wide] [--once] [--as user]", "watch --from <closed> [--to <address>]"],
     about: ["Waits for replies to a message that was already sent, and wakes a session.", "盯一条已经发出的消息，有人回复就叫醒会话。", "送信済みのメッセージへの返信を待ち、セッションを起こします。", "Espera respuestas a un mensaje ya enviado y despierta una sesión."],
     flags: { "--to": TO, "--for": FOR, "--wide": WIDE, "--once": ONCE, "--as": ["whose account reads it, only the user's", "用谁的账号读，只能是 user", "読むアカウント。user のみ", "con qué cuenta se lee, solo user"], "--from": ["take over everything that a closed session waited for", "接过一个已关掉的会话在盯的全部消息", "閉じたセッションが待っていたものをすべて引き継ぐ", "asume todo lo que esperaba una sesión cerrada"] },
   },

@@ -5,7 +5,7 @@ import { compareVersions, parseVersion } from "./upgrade.ts";
 
 type Text = Record<Locale, string>;
 /** What Shikigami brings up to date by itself. Codex and lark-use are the user's own, and only said to be too old. */
-export const RAISED = ["ocs", "memory-use", "mail-use", "chrome-use", "wechat-use", "stop-slop"] as const;
+export const RAISED = ["ocs", "memory-use", "mail-use", "chrome-use", "bitwarden-use", "wechat-use", "stop-slop"] as const;
 export type Raised = (typeof RAISED)[number];
 export type Tool = Raised | "codex" | "lark-use";
 interface Need { tool: Tool; /** The first release that can do it. One that is not out yet is told from what is published. */ from: string; what: Text }
@@ -18,6 +18,7 @@ export const NEEDS = {
   "notes-import": { tool: "memory-use", from: "0.15.0", what: { zh: "导入别处的笔记", en: "importing notes from elsewhere", ja: "ほかのメモの取り込み", es: "importar notas de otros sitios" } },
   "recordings": { tool: "memory-use", from: "0.16.0", what: { zh: "读录音的总结", en: "reading summaries of recordings", ja: "録音の要約を読むこと", es: "leer los resúmenes de grabaciones" } },
   "mailbox": { tool: "mail-use", from: "4.2.0", what: { zh: "在式神里添加邮箱", en: "adding a mailbox in Shikigami", ja: "式神でのメールアドレスの追加", es: "añadir un correo en Shikigami" } },
+  "site-vault": { tool: "bitwarden-use", from: "0.13.0", what: { zh: "用 Bitwarden 登录网站", en: "signing in with Bitwarden", ja: "Bitwarden でのログイン", es: "iniciar sesión con Bitwarden" } },
   "site-signin": { tool: "chrome-use", from: "1.7.13", what: { zh: "替会话登录网站", en: "signing in to websites for a session", ja: "セッションのためのサイトへのログイン", es: "entrar en sitios web para una sesión" } },
   "wechat-signin": { tool: "wechat-use", from: "1.19.52", what: { zh: "登录专用微信时不被「版本过低」挡住", en: "signing in to the second WeChat without “version too low”", ja: "専用の WeChat へ「バージョンが低すぎる」と出ずにログインすること", es: "entrar en el otro WeChat sin «versión demasiado antigua»" } },
   "wechat-mention": { tool: "wechat-use", from: "1.19.49", what: { zh: "在微信群里 @ 人", en: "mentioning people in WeChat groups", ja: "WeChat グループでのメンション", es: "mencionar a alguien en grupos de WeChat" } },

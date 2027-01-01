@@ -36,7 +36,7 @@ export function wakeMessages(lang: Locale, n: WakeNames): WakeText {
   const p = cmd + ": ", whole = ["wechat", "dingtalk", "slack", "telegram", "whatsapp"].includes(n.id), quote = (s: string) => (/^[\w.@-]+$/.test(s) ? s : "'" + s + "'");
   const usage = (to: string, dur: string, sec: string, flags: string) =>
     cmd + " send|reply [--to <" + to + ">] [--for <30m|8h|7d>] [--wide] [--once] -- <" + flags + ">\n" +
-    "       " + cmd + " watch <message_id> [--to <" + to + ">] [--for <" + dur + ">] [--wide] [--once] | unwatch <message_id> | list [<message_id>|<chat>|<" + to + ">] [--json]\n" +
+    "       " + cmd + " watch <message_id> [--to <" + to + ">] [--for <" + dur + ">|keep] [--wide] [--once] | unwatch <message_id> | list [<message_id>|<chat>|<" + to + ">] [--json]\n" +
     (whole ? "       " + cmd + " take <chat> [--all] | handoff <chat> --to <" + to + "> [--brief <file>|-] | give-back <chat>\n" : "") +
     "       " + cmd + " start|serve [--interval <" + sec + ">] [--once] | status [--json] | stop | autostart on|off";
   const texts: Record<Locale, WakeText> = {

@@ -35,6 +35,9 @@ import { closedRound, giveBack, givenBack, givenRound, giveOncall, hostOf, follo
 import type { Line, Sorted, Verdict } from "./triage.ts";
 import type { Activity, ChatError, ChatPlatform, ChatSource, CliRun, Identity, Message, Reaction } from "./platforms/types.ts";
 
+// JSON cannot preserve Infinity. Use the last valid JS date for an explicit
+// watch that stays until unwatch. No timer or idle wake is needed to renew it.
+export const UNTIL_REMOVED = 8_640_000_000_000_000;
 export const DEFAULT_TTL_MS = 24 * 3_600_000;
 export const DEFAULT_INTERVAL_S = 20;
 /** Calls to the chat platform at a time: one slow chat does not hold up the others. */
@@ -1496,9 +1499,10 @@ export function registerWatch(input: RegisterInput, env: NodeJS.ProcessEnv, now 
     if (input.sent === true) noteSender(state, input.id, { owner: input.owner, chat: input.chat, ...(input.once === true ? { once: true as const } : {}) }, now);
     if (input.sent === true && input.said !== undefined) thingSent(state, input.id, input.chat, input.owner, input.said, now);
     if (input.sent !== true && known !== undefined && known.got !== true && state.things?.[known.thing ?? ""]?.topic === undefined) { known.owner = input.owner; delete known.over; }
+    const expires = Math.min(UNTIL_REMOVED, now + input.ttlMs);
     const watch: Watch = {
       id: input.id, chat: input.chat, as: input.as, owner: whole !== undefined && input.said === undefined ? whole.owner : input.owner, created: existing?.created ?? now,
-      expires: now + input.ttlMs, position: input.position ?? existing?.position ?? null,
+      expires, position: input.position ?? existing?.position ?? null,
       thread: input.thread ?? existing?.thread ?? null, chatWide: input.chatWide || existing?.chatWide === true,
       ...(existing?.p2p !== undefined ? { p2p: existing.p2p } : {}),
       replies: existing?.replies ?? [],
@@ -1508,7 +1512,7 @@ export function registerWatch(input: RegisterInput, env: NodeJS.ProcessEnv, now 
       ...(input.match !== undefined ? { match: input.match } : {}),
       ...((input.about ?? existing?.about) !== undefined ? { about: input.about ?? existing!.about } : {}),
       ...(existing?.answered !== undefined ? { answered: existing.answered } : {}),
-      ...(existing?.sole !== undefined ? { sole: existing.sole, chatWide: true, expires: Math.max(existing.expires, now + input.ttlMs) } : {}),
+      ...(existing?.sole !== undefined ? { sole: existing.sole, chatWide: true, expires: Math.max(existing.expires, expires) } : {}),
     };
     state.watches = [...state.watches.filter((w) => w.id !== input.id), watch];
     state.heard = { ...state.heard, [input.as + ":" + input.chat]: now };

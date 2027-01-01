@@ -105,6 +105,12 @@ async function raiseAll(env: Env, d: KeepDeps, may: boolean): Promise<void> {
 /** For a feature that is about to be used. Undefined: its tool can do it, perhaps only since now. A tool that is missing is not
  * said to be old. `wait`: how long the feature can stand still for a quiet moment. */
 export async function ready(f: Feature, env: Env = process.env, { asked = false, wait = 20_000, d = keepDeps(env) }: { asked?: boolean; wait?: number; d?: KeepDeps } = {}): Promise<Short | undefined> {
+  const primary = await readyTool(f, env, asked, wait, d);
+  // An absent optional manager is never installed. Other managers need only chrome-use.
+  if (primary || f !== "site-signin" || env.AGENT_BROWSER_AUTO_LOGIN?.toLowerCase() === "1password") return primary;
+  return readyTool("site-vault", env, asked, wait, d);
+}
+async function readyTool(f: Feature, env: Env, asked: boolean, wait: number, d: KeepDeps): Promise<Short | undefined> {
   const tool = toolFor(f) as Raised, v = await d.have(tool), want = leastFor(f);
   if (!v || !below(v, want)) return undefined;
   if ((asked || (await allowed(env, d))) && (await raise(tool, v, want, env, d, { asked, quiet: wait }))) return undefined;

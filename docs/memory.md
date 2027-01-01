@@ -64,6 +64,7 @@ What is to be done goes on from there. Nobody is written to.
 - If that is wrong, press "This is mine" or "Not mine" there. The name counts that way from then on. Deleting the line takes its to-do back too, unless you ticked it off.
 - Only recordings of the last 7 days do this. An older task becomes a to-do only when you press "This is mine".
 - The daily report lists the meetings of the day under "Recorded meetings", with what was decided.
+- On the memory map, a recording links to the people named on its tasks. A name or alias must match exactly one person. If two people share the name, neither gets a link.
 
 What was kept can be searched, also with `shikigami recall`, and says which recording it is from. Recordings have no place, so it says that the place is not known. All of it stays on this computer. It takes memory-use, which is updated first if it is too old.
 
