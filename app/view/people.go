@@ -77,7 +77,7 @@ func (m *Model) contacts() {
 	}
 	m.sheet(func() {
 		m.behind()
-		ui.SearchField(query).Placeholder(t.SearchPeople).Label(t.SearchPeople).Style(s.Height(34))
+		searchField(query).Placeholder(t.SearchPeople).Label(t.SearchPeople).Style(s.Height(34))
 		ui.Show(func() bool { return len(of()) > 0 }, func() {
 			ui.Column().Style(card).Children(func() {
 				ui.For(of, func(c desk.Contact) string { return c.ID }, func(c desk.Contact) {

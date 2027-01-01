@@ -349,7 +349,7 @@ func (m *Model) ask(a desk.Ask) {
 			m.signInButton(a)
 			return
 		}
-		button(t.AgreeDots, nil, primary, func() {
+		button(t.AgreeDots, nil, tinted, func() {
 			if m.weighty(a) {
 				m.agreeHere(a.ID, false)
 				return

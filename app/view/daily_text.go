@@ -241,7 +241,12 @@ func (m *Model) top(x dayView) {
 				day = t.Now + " · " + day
 			}
 			if x.Of.Key == "" {
-				ui.Text(day).Style(small)
+				ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
+					ui.Text(day).Style(small)
+					if n := x.Days[x.Day]; x.Span == "" && n > 0 {
+						pill(t.N(n), toneAccent)
+					}
+				})
 			} else {
 				m.turns(x, day)
 			}
@@ -419,12 +424,12 @@ func (m *Model) weeks(x dayView) {
 		}
 		label := strings.TrimSpace(name + " " + span)
 		b := ui.ButtonBase().Label(label).Tooltip(label).Disabled(!can).OnClick(do).
-			Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Height(52), s.Radius(12), s.Direction(s.Vertical), s.Align(s.Center), s.Justify(s.Center), s.TextColor(s.Palette.Text))
+			Style(s.Grow(1), s.Basis(0), s.MinWidth(0), pressFeedback, s.Height(52), s.Radius(12), s.Direction(s.Vertical), s.Align(s.Center), s.Justify(s.Center), s.TextColor(s.Palette.Text))
 		switch {
 		case on:
 			b.Style(s.Background(s.Hex("#3157d5")), s.TextColor(s.RGB(255, 255, 255)))
 		case can:
-			b.Style(s.Background(heat[0]), s.Hover(s.Opacity(.8)))
+			b.Style(s.Background(heat[0]), s.Hover(s.Background(heat[1])), s.FocusVisible(s.Background(heat[1])))
 		default:
 			b.Style(s.Opacity(.45), s.TextColor(s.Palette.TextMuted))
 		}

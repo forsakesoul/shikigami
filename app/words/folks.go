@@ -38,7 +38,7 @@ var folksJa = Folks{
 	SplitFrom: func(name string) string {
 		return fmt.Sprintf("%s を残し、分離するアカウントを選択", name)
 	},
-	Edit: "プロフィールを編集", Merge: "連絡先を統合", Split: "アカウントを分離", Save: "保存",
+	Edit: "プロフィールを編集", Merge: "連絡先を統合", Split: "アカウントを分離", Save: "保存する",
 	Scope: func(n, l, t int) string {
 		return fmt.Sprintf("表示対象 %d 人 · 読み込み済み %d/%d 人", n, l, t)
 	},

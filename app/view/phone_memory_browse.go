@@ -71,7 +71,7 @@ func (p *phoneShelf) browse(who string) {
 			p.read(v)
 		case 2:
 			q := ui.NewSignal("")
-			ui.SearchField(q).Placeholder(t.PhoneAsk).Label(t.PhoneAsk).Style(s.Height(40))
+			searchField(q).Placeholder(t.PhoneAsk).Label(t.PhoneAsk).Style(s.Height(40))
 			ui.DynamicOn(func() string { return strings.TrimSpace(q.Get()) }, func(term string) {
 				if term == "" {
 					ui.Text(t.Ask).Style(small)

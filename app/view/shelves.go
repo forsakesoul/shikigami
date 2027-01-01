@@ -378,7 +378,7 @@ func plate(fn func()) { ui.Column().Style(card).Children(fn) }
 func (m *Model) door(x shelf) {
 	name := x.name(m.T)
 	at := ui.NewMemo(func() standing { return m.stands(x.id) })
-	ui.ButtonBase().Label(name).OnClick(func() { m.jump(func() { m.enter(x.id) }) }).Style(row, s.Width(s.Fill), s.Justify(s.Start), s.Hover(s.Background(s.Palette.SurfaceHover))).Children(func() {
+	navigationRow(name, func() { m.jump(func() { m.enter(x.id) }) }, func() {
 		if x.icon != nil {
 			glyph(x.icon, toneQuiet, 32)
 		}
@@ -396,7 +396,6 @@ func (m *Model) door(x shelf) {
 		ui.Show(func() bool { return at.Get().bad }, func() {
 			ui.Icon(icons.CircleAlert).Style(s.Width(16), s.Height(16), s.TextColor(amber), s.NoShrink(true))
 		})
-		ui.Icon(icons.ChevronRight).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
 	})
 }
 
@@ -425,7 +424,7 @@ func (m *Model) settingsHome() {
 		if !onPhone {
 			m.twiceNote()
 		}
-		ui.SearchField(query).Placeholder(t.Find).Label(t.Find).Style(s.Height(34))
+		searchField(query).Placeholder(t.Find).Label(t.Find).Style(s.Height(34))
 		ui.Show(func() bool { return !searching() }, func() {
 			m.doors(setGeneral, setLinks, setAI, setTrust, setDevices, setAbout)
 			m.onlyThere()

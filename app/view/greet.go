@@ -68,13 +68,7 @@ func (m *Model) greetings() {
 	ui.Show(func() bool { return len(all()) > 0 || m.snap.Get().Greetings != nil }, func() {
 		ui.Column().Style(card).Children(func() {
 			ui.Row().Style(row, s.Wrap(true)).Children(func() {
-				ui.DynamicOn(m.greetOpen.Get, func(on bool) {
-					icon := icons.ChevronRight
-					if on {
-						icon = icons.ChevronDown
-					}
-					button(func() string { return t.Title(len(all())) }, icon, bare, func() { m.greetOpen.Set(!on) })
-				})
+				foldButton(func() string { return t.Title(len(all())) }, m.greetOpen)
 				ui.Spacer()
 				ui.DynamicOn(count("blank"), func(n int) {
 					if n > 0 {

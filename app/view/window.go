@@ -210,7 +210,12 @@ func (m *Model) sidebar(vibrant ui.Reader[bool]) {
 					continue
 				}
 				ui.Show(p.shows, func() {
-					item := ui.SidebarItem(p.ID, p.Icon, p.Label)
+					item := ui.SidebarItem(p.ID, p.Icon, p.Label).Style(tintChange, s.Radius(8), s.Dynamic(func() s.Attr {
+						if m.page.Get() == p.ID {
+							return s.FontWeight(s.Semibold)
+						}
+						return s.FontWeight(s.Regular)
+					}))
 					item.OnClick(func() { m.Visit(p.ID) }) // once more on it leads back to its beginning
 					if p.ID != pageHome {
 						return
@@ -218,7 +223,7 @@ func (m *Model) sidebar(vibrant ui.Reader[bool]) {
 					item.Children(func() {
 						ui.Show(func() bool { return m.phase.Get() == ready && m.waiting() > 0 }, func() {
 							ui.Badge(func() string { return fmt.Sprint(m.waiting()) }).
-								Style(s.Background(s.LightDark(s.Hex("#d0453e"), s.Hex("#d0453e"))), s.TextColor(s.RGB(255, 255, 255)), s.FontWeight(s.Semibold))
+								Style(digits, s.MinWidth(18), s.Height(16), s.Radius(8), s.Justify(s.Center), s.Background(s.Hex("#c93a34")), s.TextColor(s.RGB(255, 255, 255)), s.FontWeight(s.Semibold))
 						})
 					})
 				})
@@ -238,7 +243,7 @@ func (m *Model) sidebar(vibrant ui.Reader[bool]) {
 func (m *Model) status() {
 	ui.Show(func() bool { return m.phase.Get() == ready }, func() {
 		ui.Row().Style(s.Margin(10), s.Padding(8, 8, 8, 12), s.Gap(10), s.Radius(10), s.Background(quiet), s.NoShrink(true)).Children(func() {
-			ui.Box().Style(s.Width(8), s.Height(8), s.Radius(4), s.NoShrink(true), s.Background(func() s.Color { return m.mood().tone.ink }))
+			ui.Box().Style(tintChange, s.Width(8), s.Height(8), s.Radius(4), s.NoShrink(true), s.Background(func() s.Color { return m.mood().tone.ink }))
 			ui.Text(func() string { return m.mood().title }).Style(strong, oneLine, s.Grow(1))
 			ui.DynamicOn(func() string {
 				switch {
