@@ -44,7 +44,7 @@ func (m *Model) planned() {
 			iconButton(icons.Settings, dotted(t.Title, m.T.Settings), func() { m.datesOpen.Set(!m.datesOpen.Peek()) })
 		})
 	})
-	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+	ui.ScrollView().TrackScroll(m.scrolled("page")).Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.MaxWidth(agendaWide), s.AlignSelf(s.Center), s.Padding(4, 24, 40, 24), s.Gap(28)).Children(func() {
 			ui.Show(func() bool { return m.snap.Get().Dates != nil && m.datesOpen.Get() }, m.datesSet)
 			ui.Column().Style(s.Gap(10), s.NoShrink(true)).Children(m.agendaCard)

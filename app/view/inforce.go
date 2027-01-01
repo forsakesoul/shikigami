@@ -76,11 +76,13 @@ func (m *Model) fromWhom(from string) string {
 // showRules opens the page, for one place alone where that is given.
 func (m *Model) showRules(place string) {
 	m.tuning.Set(nil)
-	m.Go(pageSettings)
 	if place != "" {
 		place = ":" + place
 	}
-	m.madeOn.Set(madeRules + place)
+	m.jump(func() {
+		m.leadTo(pageSettings)
+		m.madeOn.Set(madeRules + place)
+	})
 }
 
 // hasRules: another Mac sends all that the page needs once it allowed
@@ -120,8 +122,7 @@ func (m *Model) rulesHere(place string) (n int) {
 func (m *Model) generalRules(x desk.Snapshot) (out []inForce) {
 	t, w := m.T, m.T.InForce
 	people := func() {
-		m.peopleTab.Set(4)
-		m.Go(pagePeople)
+		m.jump(func() { m.peopleTab.Set(4); m.leadTo(pagePeople) })
 	}
 	if onPhone { // it has neither these settings nor the page of people
 		people = nil
@@ -343,9 +344,11 @@ func (m *Model) chatRules(c desk.Chat) (out []inForce) {
 func (w *webbing) personRules(k desk.Known, x desk.Snapshot) (out []inForce) {
 	t, f := w.T, w.T.InForce
 	open := func() {
-		w.openCard = k.ID
-		w.peopleTab.Set(0)
-		w.Go(pagePeople)
+		w.jump(func() {
+			w.openCard = k.ID
+			w.peopleTab.Set(0)
+			w.leadTo(pagePeople)
+		})
 	}
 	set := func(id, what, text, to string) func() {
 		return func() { w.note(desk.Action{Do: desk.NoteSet, ID: id, Tag: what, Text: text, Person: to}) }
@@ -432,7 +435,7 @@ const placesAtOnce = 40
 // rulesPage lists all rules in force, or those of one place.
 func (m *Model) rulesPage(place string) {
 	t := m.T.InForce
-	under(t.Title, m.T.Made.Back, func() { m.goUp(setRules) })
+	m.under(t.Title, func() { m.goUp(setRules) })
 	query, scope, most := ui.NewSignal(""), ui.NewSignal(0), ui.NewSignal(placesAtOnce)
 	hidden := ui.NewSignal("default")
 	all := ui.NewMemoFunc(func() []inForce {
@@ -447,7 +450,7 @@ func (m *Model) rulesPage(place string) {
 	}
 	off := func(from string) bool { return slices.Contains(strings.Split(hidden.Get(), ","), from) }
 	shown := func() []inForce { return slices.DeleteFunc(near(), func(r inForce) bool { return off(r.from) }) }
-	sheet(func() {
+	m.sheet(func() {
 		if place == "" {
 			ui.SearchField(query).Placeholder(t.Find).Label(t.Find).Style(s.Height(34))
 		} else {
@@ -458,7 +461,7 @@ func (m *Model) rulesPage(place string) {
 					}
 					return ""
 				}).Style(heading, s.Grow(1), s.MinWidth(0), oneLine)
-				button(t.Whole, nil, bare, func() { m.madeOn.Set(madeRules) })
+				button(t.Whole, nil, bare, func() { m.jump(func() { m.madeOn.Set(madeRules) }) })
 			})
 		}
 		ui.Row().Style(s.Gap(8), s.Wrap(true), s.Align(s.Center)).Children(func() {

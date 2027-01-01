@@ -48,9 +48,18 @@ func (m *Model) Day(day string) {
 	m.readDay(day)
 }
 
-// dayOf shows the report that is only about one, of the last day with something
-// where it does not say which.
+// dayOf leads to the report that is only about one, of the last day with
+// something where it does not say which.
 func (m *Model) dayOf(of subject, day string) {
+	m.jump(func() {
+		if m.page.Peek() != pageDaily {
+			m.leadTo(pageDaily)
+		}
+		m.dayAbout(of, day)
+	})
+}
+
+func (m *Model) dayAbout(of subject, day string) {
 	m.day.Set(dayView{Of: of})
 	m.readDay(day)
 }
@@ -152,15 +161,20 @@ func (m *Model) daily() {
 
 func (m *Model) days() {
 	t := m.T.Daily
-	column(t.Title, nil)
-	sheet(func() {
+	ui.DynamicOn(func() bool { return m.day.Get().Of.Key != "" }, func(one bool) {
+		var up func()
+		if one {
+			up = func() { m.dayAbout(subject{}, m.day.Peek().Day) }
+		}
+		m.below(t.Title, up, nil)
+	})
+	m.sheet(func() {
 		ui.DynamicOn(func() subject { return m.day.Get().Of }, func(of subject) {
 			if of.Key == "" {
 				m.problemLine()
 				return
 			}
 			ui.Row().Style(s.Gap(12), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-				iconButton(icons.ChevronLeft, m.T.Tools.Back, func() { m.dayOf(subject{}, m.day.Peek().Day) })
 				m.pictured(of, 40)
 				ui.Text(of.Name).Style(s.FontSize(18), s.FontWeight(s.Semibold), oneLine, s.Grow(1), s.MinWidth(0))
 			})
@@ -211,7 +225,7 @@ func (m *Model) onYou(all []desk.Handled, x dayView) {
 					ui.Text(m.sentence(k)).Style(normal)
 					ui.Text(dotted(cmp.Or(x.Names[k.Project], k.Project), cmp.Or(k.Name, k.SessionName), m.whenOf(k.From, x))).Style(small)
 				})
-				if label := m.T.OpenChat[k.App]; !m.afar() && k.Session != "" {
+				if label := m.T.OpenChat[k.App]; m.sessionOpens() && k.Session != "" {
 					button(m.T.OpenSession, nil, primary, func() { m.Do(desk.Action{Do: desk.Open, ID: k.Session, Name: k.SessionName}) })
 				} else if m.chatOpens(k.App) && label != "" && k.Chat != "" {
 					button(label, nil, primary, func() { m.Do(desk.Action{Do: desk.OpenChat, ID: k.Chat, App: k.App, Name: k.Name}) })
@@ -471,7 +485,7 @@ func (m *Model) origin(k desk.Handled) {
 		if label := m.T.OpenChat[k.App]; label != "" && k.Chat != "" && m.chatOpens(k.App) {
 			button(label, icons.ExternalLink, plain, func() { m.Do(desk.Action{Do: desk.OpenChat, ID: k.Chat, App: k.App, Name: k.Name}) })
 		}
-		if k.Session != "" && !m.afar() {
+		if k.Session != "" && m.sessionOpens() {
 			button(m.T.OpenSession, icons.SquareTerminal, plain, func() { m.Do(desk.Action{Do: desk.Open, ID: k.Session, Name: k.SessionName}) })
 		}
 	})

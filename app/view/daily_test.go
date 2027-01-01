@@ -185,7 +185,7 @@ func TestDailyBy(t *testing.T) {
 	if y := b.m.day.Peek(); y.Day >= x.Day || y.Of != x.Of || len(y.Matters) == 0 {
 		t.Errorf("before %s: %s %+v", x.Day, y.Day, y.Of)
 	}
-	b.click(b.m.T.Tools.Back)
+	b.goBack()
 	b.has(w.Work)
 	b.m.Go(pageDaily)
 	if b.m.day.Peek().Of.Key != "" {

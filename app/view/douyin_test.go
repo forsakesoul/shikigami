@@ -168,7 +168,7 @@ func TestDouyinFromHome(t *testing.T) {
 	if b.m.Page() != pageDouyin {
 		t.Error(b.m.Page())
 	}
-	b.m.Go(pageHome)
+	b.m.Visit(pageHome)
 	x := b.m.snap.Peek()
 	x.Douyin = nil
 	b.m.snap.Set(x)
@@ -213,7 +213,7 @@ func TestDouyinHidden(t *testing.T) {
 	b.m.Go(pageDouyin)
 	b.settle()
 	b.has(b.m.T.Douyin.None)
-	b.m.Go(pageHome)
+	b.m.Visit(pageHome)
 	b.settle()
 	if shown(b) {
 		t.Error("still there after a look")

@@ -31,7 +31,7 @@ func (m *Model) begin() {
 				m.starting.Set(starting{failed: err.Error()})
 				return
 			}
-			m.page.Set(pageHome)
+			m.Visit(pageHome)
 			m.load()
 		})
 	}()

@@ -24,15 +24,16 @@ const (
 
 var (
 	spotInks = map[string]tone{
-		"matter":  {s.Palette.Text, s.LightDark(s.Hex("#ffffff"), s.Hex("#2a2c32"))},
-		"word":    {roomInk, s.LightDark(s.Hex("#eee8fa"), s.Hex("#392f55"))},
-		"project": {s.LightDark(s.Hex("#1c7a68"), s.Hex("#7fd6c2")), s.LightDark(s.Hex("#dcf2ec"), s.Hex("#1f3f3a"))},
-		"date":    {amber, s.LightDark(s.Hex("#fbf0df"), s.Hex("#423520"))},
-		"note":    {green, s.LightDark(s.Hex("#e2f3ea"), s.Hex("#213c30"))},
-		"session": {gray, s.LightDark(s.Hex("#eceef1"), s.Hex("#34373e"))},
-		"chat":    {accent, s.LightDark(s.Hex("#e5ebfb"), s.Hex("#2a3354"))},
+		"matter":    {s.Palette.Text, s.LightDark(s.Hex("#ffffff"), s.Hex("#2a2c32"))},
+		"word":      {roomInk, s.LightDark(s.Hex("#eee8fa"), s.Hex("#392f55"))},
+		"project":   {s.LightDark(s.Hex("#1c7a68"), s.Hex("#7fd6c2")), s.LightDark(s.Hex("#dcf2ec"), s.Hex("#1f3f3a"))},
+		"date":      {amber, s.LightDark(s.Hex("#fbf0df"), s.Hex("#423520"))},
+		"note":      {green, s.LightDark(s.Hex("#e2f3ea"), s.Hex("#213c30"))},
+		"session":   {gray, s.LightDark(s.Hex("#eceef1"), s.Hex("#34373e"))},
+		"chat":      {accent, s.LightDark(s.Hex("#e5ebfb"), s.Hex("#2a3354"))},
+		"recording": {red, redTint},
 	}
-	spotIcons = map[string]*ui.SVG{"matter": icons.CircleCheck, "word": icons.Tag, "project": icons.Blocks, "date": icons.CalendarDays, "note": icons.BookOpen, "session": icons.SquareTerminal, "chat": icons.MessagesSquare}
+	spotIcons = map[string]*ui.SVG{"matter": icons.CircleCheck, "word": icons.Tag, "project": icons.Blocks, "date": icons.CalendarDays, "note": icons.BookOpen, "session": icons.SquareTerminal, "chat": icons.MessagesSquare, "recording": icons.Mic}
 	softInk   = s.LightDark(s.Hex("#6b7484"), s.Hex("#9aa1ad"))
 	webInk    = s.LightDark(s.Hex("#b9c0cc"), s.Hex("#5b616c"))
 	webFaint  = s.LightDark(s.Hex("#dde1e8"), s.Hex("#3b3f47"))
@@ -347,16 +348,6 @@ func (m *Model) stepTo(x stop) {
 	m.along(way)
 }
 
-// back goes one step back.
-func (m *Model) back() {
-	x := m.memo.Peek()
-	if way := x.Way; len(way) == 1 && x.Card != "" {
-		m.showPerson(x.Card)
-	} else if len(way) > 0 {
-		m.along(way[:len(way)-1])
-	}
-}
-
 func (m *Model) mindMap(ask func()) {
 	t := m.T.Memory
 	now := func() desk.Around { return m.memo.Get().Map }
@@ -378,17 +369,9 @@ func (m *Model) mindMap(ask func()) {
 			}
 		}
 	})
-	back := func() {
-		if m.memoAsk.Peek() != "" {
-			m.memoAsk.Set("")
-			return
-		}
-		m.back()
-	}
-	ui.Shortcut(0, ui.KeyEscape, back)
-	ui.Shortcut(ui.Cmd, ui.KeyBracketLeft, m.back)
 	top := ui.Row().DragWindow().Style(s.Height(barHeight), s.NoShrink(true), s.Gap(12), s.Align(s.Center), besideButtons(24, 20, func() float32 { return 0 }))
 	top.Children(func() {
+		m.backButton(nil)
 		ui.Text(t.Title).Style(heading, s.NoWrap(true))
 		ui.SearchField(m.memoAsk).Placeholder(t.Mention).OnSubmit(first).Label(t.Title).Style(s.Height(32), s.Grow(1), s.MinWidth(0), s.MaxWidth(460), s.Margin(0, 0, 0, 12))
 		ui.Spacer()
@@ -669,7 +652,6 @@ func (m *Model) way(width float32) {
 		}
 		const last = 3
 		ui.Row().Style(s.Position(s.Absolute), s.Left(12), s.Top(10), s.Right(m.sieveWide(width)+20), s.Gap(2), s.Align(s.Center)).Children(func() {
-			iconButton(icons.ChevronLeft, t.Back, m.back)
 			step := func(name, label string, to int) {
 				if to == len(way) {
 					ui.Text(name).Style(s.FontSize(12.5), s.FontWeight(s.Semibold), s.Padding(3, 6), s.MinWidth(0), oneLine)

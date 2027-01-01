@@ -48,8 +48,10 @@ func (m *Model) meet() {
 
 // toLearning opens where all that is learned from can be chosen.
 func (m *Model) toLearning() {
-	if m.page.Peek() != pagePeople {
-		m.Go(pagePeople)
-	}
-	m.peopleTab.Set(4)
+	m.jump(func() {
+		if m.page.Peek() != pagePeople {
+			m.leadTo(pagePeople)
+		}
+		m.peopleTab.Set(4)
+	})
 }
