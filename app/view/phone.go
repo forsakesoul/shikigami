@@ -141,8 +141,7 @@ func (m *Model) Phone(r Remote) {
 						ui.DynamicOn(m.page.Get, func(page string) {
 							switch page {
 							case pagePeople:
-								m.column(t.Folks.Title, nil)
-								m.sheet(m.folks)
+								m.folks()
 							case phoneMemoryPage:
 								m.phoneMemory()
 							case pageDaily:

@@ -95,3 +95,15 @@ test("a source quote does not travel inside an impression summary",()=>{
   const got=folk([p],p.id,true);
   expect(JSON.stringify(got)).not.toMatch(/留在电脑|original line/);
 });
+
+test("impressions on the card show the calendar day without the original time or source", () => {
+  const person = { ...full, moments: [{ ...full.moments![0]!, at: new Date(2026,11,3,1,4).toISOString() }] };
+  expect(folk([person],person.id,true)!.person.moments).toEqual([{text:"SECRET-moment",sure:undefined,day:"2026-12-03"}]);
+  expect(folk([person],person.id)!.person).not.toHaveProperty("moments");
+});
+
+test("the graph leaves infrequent group contacts in the list until searched for", () => {
+  const all = [known("guest", "Ada", { seldom: true })];
+  expect(folks(all, "", "", 0).people[0]?.seldom).toBe(true);
+  expect(folks(all, "Ada", "", 0).people[0]).not.toHaveProperty("seldom");
+});

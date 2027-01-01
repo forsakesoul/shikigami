@@ -674,7 +674,7 @@ func (w *webbing) ringName(ring int, n desk.Net) string {
 	switch {
 	case ring == ringLeft:
 		return w.T.Net.Left
-	case ring == 1:
+	case ring == 1 && n.Counted.Often > 0:
 		return w.T.Net.OftenIs(n.Counted.Often)
 	case ring == 0 && n.Counted.State == "done":
 		return w.T.Net.NotCounted

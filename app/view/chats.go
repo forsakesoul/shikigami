@@ -67,11 +67,7 @@ func (m *Model) chats() {
 			m.talkList(func() { m.jump(func() { m.folksOn.Set(true) }) })
 			return
 		}
-		ui.Row().Style(s.Padding(12, 16, 8, 8), s.Gap(4), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-			m.backButton(func() { m.folksOn.Set(false) })
-			ui.Text(m.T.Folks.Title).Style(heading, oneLine)
-		})
-		m.sheet(m.folks)
+		m.folks()
 	})
 }
 

@@ -28,8 +28,18 @@ func (m *Model) phoneLibrary() {
 }
 
 func (m *Model) phoneMemory() {
-	m.column(m.T.Memory.Title, nil)
-	m.sheet(func() { m.phoneMatters("") })
+	m.libraryHeader(m.T.Memory.Title, func() {
+		ui.Spacer()
+		if _, ok := m.svc.(desk.PhoneLibrary); ok {
+			ui.Show(func() bool { return m.snap.Get().PhoneLibrary }, func() {
+				v := m.root().MemoryList
+				ui.Segmented(v, m.T.Net.AsMap, m.T.Net.AsList).Label(m.T.Memory.Title).OnChange(func() { m.root().KeepMemoryList(v.Peek() == 1) })
+			})
+		}
+	})
+	ui.ScrollView().TrackScroll(m.scrolled("page")).Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.MaxWidth(808), s.AlignSelf(s.Center), s.Padding(10, 16, 30, 16), s.Gap(12), s.NoShrink(true)).Children(func() { m.phoneMatters("") })
+	})
 }
 
 // Results belong to this view, not to the snapshot or the phone's offline cache.
@@ -45,7 +55,7 @@ func (m *Model) phoneMatters(who string) {
 		return shelfKey{x.PhoneLibrary, x.PhoneEdit, m.phoneRevision.Get()}
 	}, func(key shelfKey) {
 		if service, ok := m.svc.(desk.PhoneLibrary); key.library && ok {
-			ui.Column().Style(s.Gap(12), s.NoShrink(true)).Children(func() {
+			ui.Column().Style(s.Gap(28), s.NoShrink(true)).Children(func() {
 				(&phoneShelf{Model: m, service: service}).browse(who)
 			})
 			return
@@ -102,7 +112,9 @@ func (m *Model) phoneList(who string, list func(context.Context, string, string,
 			})
 		}()
 	}
-	ui.SearchField(query).Placeholder(t.PhoneSearch).Label(t.PhoneSearch).Style(s.Height(36))
+	if detail == nil || who != "" {
+		ui.SearchField(query).Placeholder(t.PhoneSearch).Label(t.PhoneSearch).Style(s.Height(34))
+	}
 	ui.Watch(query.Get, func(string, string) { read(false) })
 	read(false)
 	if who == "" && detail != nil && m.snap.Peek().PhoneEdit {
@@ -113,6 +125,34 @@ func (m *Model) phoneList(who string, list func(context.Context, string, string,
 		})
 	}
 	ui.DynamicOn(func() string { return fmt.Sprintf("%+v", data.Get().Matters) }, func(string) {
+		if detail != nil {
+			var groups [3][]desk.Thing
+			for _, x := range data.Peek().Matters {
+				i := 0
+				if x.State == "done" {
+					i = 1
+				} else if x.Quiet {
+					i = 2
+				}
+				x.Origins = phoneOrigins(x.Origins)
+				x.People = x.People[:min(2, len(x.People))]
+				groups[i] = append(groups[i], x)
+			}
+			for i, list := range groups {
+				if len(list) == 0 {
+					continue
+				}
+				section([]string{t.Open, t.Settled, t.Quiet}[i], func() {
+					for j, x := range list {
+						if j > 0 {
+							line()
+						}
+						m.thingRowTo(x, detail)
+					}
+				})
+			}
+			return
+		}
 		groups := phoneGroups(data.Peek().Matters)
 		for i, rows := range groups {
 			if len(rows) == 0 {
@@ -128,33 +168,17 @@ func (m *Model) phoneList(who string, list func(context.Context, string, string,
 					if j > 0 {
 						line()
 					}
-					content := func() {
-						ui.Column().Style(s.Padding(12, 14), s.Gap(5), s.NoShrink(true), s.Width(s.Fill)).Children(func() {
-							ui.Row().Style(s.Align(s.Start), s.Gap(8)).Children(func() {
-								title := ui.Text(v.Title).Style(strong, s.Grow(1), s.MinWidth(0))
-								if detail == nil {
-									title.Selectable()
-								}
-								if !v.To.IsZero() {
-									ui.Text(v.To.Local().Format(time.DateOnly)).Style(small, s.NoShrink(true))
-								}
-							})
-							if v.Outcome != "" {
-								out := ui.Text(v.Outcome).Style(normal)
-								if detail == nil {
-									out.Selectable()
-								}
-							}
-							if detail != nil {
-								m.originLine(phoneOrigins(v.Origins))
+					ui.Column().Style(s.Padding(12, 14), s.Gap(5), s.NoShrink(true), s.Width(s.Fill)).Children(func() {
+						ui.Row().Style(s.Align(s.Start), s.Gap(8)).Children(func() {
+							ui.Text(v.Title).Style(strong, s.Grow(1), s.MinWidth(0)).Selectable()
+							if !v.To.IsZero() {
+								ui.Text(v.To.Local().Format(time.DateOnly)).Style(small, s.NoShrink(true))
 							}
 						})
-					}
-					if detail != nil && v.ID != "" {
-						ui.ButtonBase().Label(v.Title).OnClick(func() { detail(v.ID) }).Style(s.Width(s.Fill), s.NoShrink(true)).Children(content)
-					} else {
-						content()
-					}
+						if v.Outcome != "" {
+							ui.Text(v.Outcome).Style(normal).Selectable()
+						}
+					})
 				}
 			})
 		}

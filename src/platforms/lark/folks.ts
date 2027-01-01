@@ -1,5 +1,6 @@
 // The people for a phone: a page of a list, and one person at a time. A phone gets lost more easily, so what goes to it
 // is written anew from the few things below. Whatever a card gets later stays on the Mac until it is added here.
+import { dayOf } from "./talk.ts";
 import type { Shown } from "./people-view.ts";
 
 const PAGE = 50;
@@ -26,7 +27,7 @@ export function folks(all: readonly Shown[], query: string, circle: string, from
   const q = plain(query), last = (p: Shown) => p.talk?.last ?? p.talk?.group ?? "", turn = (p: Shown) => (p.left ? 5 : fan(p) ? 4 : p.talk?.ring ?? 3);
   const list = all.filter((p) => within(p, circle) && fits(p, q)).sort((a, b) => turn(a) - turn(b) || (b.talk?.days ?? 0) - (a.talk?.days ?? 0) || (last(a) < last(b) ? 1 : last(a) > last(b) ? -1 : 0));
   const at = Number.isInteger(from) && from > 0 ? from : 0;
-  return { people: list.slice(at, at + PAGE).map((p) => slim(p, IN_LIST)), total: list.length };
+  return { people: list.slice(at, at + PAGE).map((p) => ({ ...slim(p, IN_LIST), ...(p.seldom && !q ? { seldom: true } : {}) })), total: list.length };
 }
 
 /** One card. more: there are things on the Mac that are not in it. */
@@ -46,7 +47,7 @@ export function folk(all: readonly Shown[], id: string, details = false) {
   };
   const extra = details ? {
     ...(p.gist?.text && summary(p.gist.text) ? { gist: { text: p.gist.text } } : {}),
-    moments: (p.moments ?? []).filter(m => summary(m.text)).map(({ text, sure }) => ({ text, sure })),
+    moments: (p.moments ?? []).filter(m => summary(m.text)).map(({ text, sure, at }) => ({ text, sure, ...(Number.isFinite(Date.parse(at)) ? { day: dayOf(Date.parse(at)) } : {}) })),
     contacts: (p.contacts ?? []).filter(c => !c.old && (c.what === "email" || c.what === "phone"))
       .map(({ what, text, sure }) => ({ what, text, sure })),
   } : {};
