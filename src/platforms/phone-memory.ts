@@ -4,7 +4,10 @@ import type { Thing } from "../matters.ts";
 import { secretive } from "../secretive.ts";
 
 const normalize = (s: string) => s.normalize("NFKC").trim().toLowerCase();
-const safe = (s: string) => !secretive(s) && !/@|(?:\d[ .()-]*){7}|\b(?:wxid_|ou_|oc_)/i.test(s.normalize("NFKC"));
+function safe(s: string): boolean {
+  const normalized = s.normalize("NFKC").replace(/[\p{Cf}\p{Cc}]/gu, "");
+  return !secretive(s) && !secretive(normalized) && !/@|(?:\d[ .()-]*){7}|\b(?:wxid_|ou_|oc_)/i.test(normalized);
+}
 export function phoneMatters(list: readonly Thing[], query: string, offset: number) {
   const q = normalize(query), start = Number.isSafeInteger(offset) && offset > 0 ? offset : 0;
   const rows = [];

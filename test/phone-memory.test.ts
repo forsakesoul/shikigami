@@ -17,3 +17,9 @@ test("phone pages stay bounded", () => {
   expect(phoneMatters(data,"",0).matters).toHaveLength(30);
   expect(phoneMatters(data,"",30).matters.map(t=>t.title)).toEqual(["30","31"]);
 });
+
+test("normalize before excluding secret labels, including full-width and invisible separators",()=>{
+  const rows = ["ｐａｓｓｗｏｒｄ: sample","pass\u200bword: sample","隐藏１２３４５６７８"].map(title=>({...row,title}));
+  expect(phoneMatters(rows,"",0)).toEqual({total:0,matters:[]});
+  expect(phoneMatters([{...row,outcome:"ｐａｓｓｗｏｒｄ: sample"}],"sample",0).total).toBe(0);
+});

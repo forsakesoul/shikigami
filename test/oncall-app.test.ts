@@ -1734,6 +1734,9 @@ test("paired phone can only ask for a read-only page, not Mac memory or AI answe
   expect(await send({ id: 2, do: "memory", answer: true })).toMatchObject({ error: "unknown" });
   expect(await send({ id: 3, do: "phone-memory", key: "unknown" })).toMatchObject({ error: "gone" });
   expect(await send({ id: 4, do: "phone-memory", query: "refund", from: 30 })).toMatchObject({ ok: { total: 0 } });
+  for (const bad of [{ query: "a".repeat(101) }, { key: "b".repeat(201) }, { key: 1 }, { query: [] }, { from: -1 }]) {
+    expect(await send({ id: 7, do: "phone-memory", ...bad })).toMatchObject({ error: "unknown" });
+  }
   expect(seen).toEqual([["", "refund", 30]]);
   await send({ id: 5, do: "hello", protocol: PROTOCOL });
   expect(await send({ id: 6, do: "phone-memory" })).toMatchObject({ error: "unknown" });
