@@ -56,6 +56,7 @@ func (m *Model) dialogs() {
 	m.swap()
 	m.packed()
 	m.rexDialog()
+	m.bridgeDialog()
 	m.pairing()
 	m.macDialogs()
 	m.letDialog()

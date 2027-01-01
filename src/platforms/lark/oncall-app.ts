@@ -87,6 +87,7 @@ import { deskDir } from "./desk.ts";
 import { addressOf, reopenable } from "./reopen.ts";
 import { keptAddress, type ChatSession } from "../../sessions/address.ts";
 import { binding } from "./routing.ts";
+import { readTab, showTab, tabOf, type FarTab } from "./rex-far.ts";
 import { readTabs, rexBlockOf, type Tabs } from "./tabs.ts";
 import { EVERYBODY } from "./trust.ts";
 import { learning, paused as held, RULES, type Rule } from "./know.ts";
@@ -196,7 +197,7 @@ const WECHAT_NEWS = "wechat-news";
 /** Connections whose page the user does not want in the sidebar, though they stay connected. Chat apps are left out of the people instead (pp-hide). */
 const ASIDE = "aside", CAN_ASIDE = ["mail", "douyin", "wecom", "front"];
 /** Opens something on this Mac and changes nothing about on-call. */
-const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
+const LOOKING = ["chat", "session", "open", "pin", "unpin", "rx-show"] as const;
 const ACTING = ["mv-host", "mv-thing", "mv-now", "mv-no", "pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "unhold", "off", "admit", "leave", "review", "direct", "limit", "level", "ch-voice", "ch-wish", "ch-back", "ch-keep", "ch-plain", "pm-end", "sm-give", "st-give", "sealed", "pl-drop", "unexcept", "ch-usual", "ch-learn", "reopen", "agree", "agree-once", "refuse", "later", "reply",
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-calm", "ml-cut", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "fu-move", "fu-skip", "fu-cancel", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow", "dt-new",
   "wk-on", "wk-off",
@@ -253,7 +254,7 @@ export interface Backups { view(l: Locale): { list: { id: string; at: string }[]
 export interface MailRound {
   view(): object | undefined;
   /** `room`: where sessions are opened. */
-  act(verb: string, id: string, locale: Locale, room?: { run: Exec; cwd: () => string; /** Without Rex: in the terminal of the system. */ open?: (title: string, prompt: string, cwd: string) => Promise<boolean> }): ReturnType<Accounts["act"]>;
+  act(verb: string, id: string, locale: Locale, room?: { run: Exec; cwd: () => string; /** Without Rex: in the terminal of the system. */ open?: (title: string, prompt: string, cwd: string) => Promise<boolean>; /** Instead of bringing its tab to the front here; false when it is gone. */ show?: (block: string) => Promise<boolean> }): ReturnType<Accounts["act"]>;
 }
 /** Dates found in messages, for the first page. Handed in like the accounts. */
 export interface DatesPage {
@@ -352,6 +353,8 @@ export interface Deps {
   prepare?: () => Promise<void>;
   tabs: () => Tabs;
   hasRex: () => boolean;
+  /** Shows a tab of another Mac here; the real one when absent. */
+  showTab?: (tab: FarTab, join?: string) => ReturnType<typeof showTab>;
   /** Every session on this Mac; made when first asked for. */
   sessions: () => Sessions;
   /** What a session is about and does now, from its transcript; and a look at the names of the tabs. */
@@ -1115,6 +1118,7 @@ export class AppSession {
     // Opening something takes long and does not wait for the switches.
     if (verb === "chat" || verb === "session") return this.open(wish);
     if (verb === "open") return this.resume(wish.id);
+    if (verb === "rx-show") return this.showFar(text(a.text, 1_000));
     if (verb === "pin" || verb === "unpin") { this.deps.sessions().history.pin(this.deps.sessions().one(wish.id).id, verb === "pin"); return Promise.resolve(undefined); }
     if (verb.startsWith("nt-")) return this.allowed().then(() => this.notified(verb, wish.id, text(a.text)));
     // The same for a mail: it is looked for in the mailbox first.
@@ -1302,7 +1306,7 @@ export class AppSession {
     const x = (this.deps.extras?.view(this.lang()).items as { id: string; state: string; declined?: boolean }[] | undefined)?.find((i) => i.id === "rex");
     return x !== undefined && x.state !== "here" && x.declined !== true;
   }
-  private async chatInTerminal(d: Desk, chat: string): Promise<Asked | { app: string; tty: string } | undefined> {
+  private async chatInTerminal(d: Desk, chat: string): Promise<Asked | { app: string; tty: string } | { tab: FarTab } | undefined> {
     const kept = d.get<ChatSession | null>("session:" + chat), address = keptAddress(kept);
     if (kept && address && (this.live.some((l) => l.id === address) || (goesOn(kept) && this.file(kept)))) return this.resume(address);
     if (!(await sessionInTerminal(d, chat, this.nameOf(d, chat), (...a) => this.deps.sessions().start(...a)))) throw new Refused("failed");
@@ -1665,15 +1669,36 @@ export class AppSession {
     this.question = { id: randomUUID(), plans: "", parts: [], work: { at: this.deps.now(), do: work } };
     return { question: this.question.id, name, why, ...(detail ? { detail } : {}) };
   }
-  private async resume(id: string): Promise<Asked | { app: string; tty: string } | undefined> {
+  private async resume(id: string): Promise<Asked | { app: string; tty: string } | { tab: FarTab } | undefined> {
     const s = this.deps.sessions();
     try {
+      if (this.far) {
+        const got = await s.openThere(id);
+        return got.how === "there" ? await this.tabFor(got.block) : { app: got.app, tty: got.tty };
+      }
       const got = await s.open(id);
       return got.how === "elsewhere" ? { app: got.app, tty: got.tty } : undefined;
     } catch (error) {
       if (!(error instanceof Trouble) || error.code !== "args") throw error;
-      return this.wonder(s.one(id).title, "args", async () => { await s.open(id, true); });
+      // Asked from another Mac it stays behind here: that one asks for its tab once it is open.
+      return this.wonder(s.one(id).title, "args", async () => { await s.open(id, true, this.far); });
     }
+  }
+  /** What another Mac gets instead of a tab that comes to the front here. */
+  private async tabFor(block: string | null): Promise<{ tab: FarTab }> {
+    const tab = block === null ? undefined : await tabOf(block, this.deps.run);
+    if (!tab) throw new Refused("gone");
+    return { tab };
+  }
+  /** A tab that another Mac told of, in the Rex of this one. */
+  private async showFar(told: string): Promise<{ rex: string; can?: true }> {
+    let said: Record<string, unknown> = {};
+    try { said = (JSON.parse(told) ?? {}) as Record<string, unknown>; } catch { /* no tab */ }
+    const { join, ...x } = said, tab = readTab(x);
+    if (!this.inFront || !tab) throw new Refused("unknown");
+    if (typeof join === "string") await this.allowed(); // it changes the list of hosts
+    const { is, ...more } = await (this.deps.showTab ?? showTab)(tab, typeof join === "string" ? join : undefined);
+    return { rex: is, ...more };
   }
   /** Ends a session. One that works, or that a chat depends on, only after a yes. */
   private async close(id: string): Promise<Asked | undefined> {
@@ -1708,11 +1733,13 @@ export class AppSession {
     if (!this.deps.tools || !this.withPeople) throw new Refused("unknown");
     return this.settle(await this.deps.tools.act(verb, id, words, this.locale ?? localeOf(this.desk.get("locale"))));
   }
-  private async goThrough(verb: Verb, id: string): Promise<Asked | undefined> {
+  private async goThrough(verb: Verb, id: string): Promise<Asked | { tab: FarTab } | undefined> {
     if (!this.deps.round || !this.withPeople) throw new Refused("unknown");
     const alone = verb === "ml-work" && !this.deps.hasRex();
     if (alone && this.offersRex()) throw new Refused("rex", "Rex is not installed");
-    return this.settle(await this.deps.round.act(verb, id, this.locale ?? localeOf(this.desk.get("locale")), { run: this.deps.run, cwd: () => project(this.desk), ...(alone ? { open: async (title, prompt, dir) => { const { command, cwd } = workCommand(prompt, dir, this.lang()); return (await this.deps.sessions().start(randomUUID(), title, command, cwd)) !== null; } } : {}) }));
+    let there: string | undefined;
+    const got = this.settle(await this.deps.round.act(verb, id, this.locale ?? localeOf(this.desk.get("locale")), { run: this.deps.run, cwd: () => project(this.desk), ...(this.far ? { show: async (block) => (await this.deps.run("rex", "block", "inspect", block, "-s", block, "--json")) !== null && (there = block) !== "" } : {}), ...(alone ? { open: async (title, prompt, dir) => { const { command, cwd } = workCommand(prompt, dir, this.lang()); return (await this.deps.sessions().start(randomUUID(), title, command, cwd)) !== null; } } : {}) }));
+    return there === undefined ? got : this.tabFor(there);
   }
   private async date(verb: Verb, id: string, words: string): Promise<Asked | undefined> {
     // A phone takes back what it can see.
@@ -1907,10 +1934,11 @@ export class AppSession {
     return got;
   }
   /** Shows a chat or a session. A new or closed session is only opened for a program that may act. */
-  private async open(w: Wish): Promise<Asked | { app: string; tty: string } | { page: string } | undefined> {
+  private async open(w: Wish): Promise<Asked | { app: string; tty: string } | { page: string } | { tab: FarTab } | undefined> {
     const owner = (o: string) => this.live.find((s) => s.keys.includes(o.toLowerCase()) || s.id === o);
     const tabs = this.deps.tabs(), again = (o: string, n: string) => this.desk.reopen.open(o, n);
     const show = async (to: Parameters<typeof jump>[0], make: Parameters<typeof jump>[1] = async () => null) => {
+      if (this.far && to.kind !== "chat") return this.tabFor(to.kind === "pane" ? to.block : to.kind === "reopen" ? await again(to.owner, to.name) : await make(to.chat, to.name));
       const got = await this.toRex(to, make, again);
       if (got === "blocked") { const block = to.kind === "pane" ? to.block : kept?.block; throw new Refused("blocked", undefined, block ? await spotOf(block, this.deps.run) : undefined); }
       if (got !== "ok") throw new Refused("gone");
@@ -1933,6 +1961,7 @@ export class AppSession {
     // Only what a new tab would answer is worth installing it for. What runs is shown where it is.
     if (!this.deps.hasRex()) {
       if (runs && this.withPeople) { await this.allowed(); return this.resume(runs.id); }
+      if (this.far) return { app: "", tty: "" }; // a terminal would open where nobody sees it
       if (!this.withPeople || !own && !(tab?.gone && reopenable(tab))) throw new Refused("gone", "Rex is not installed");
       if (this.offersRex()) throw new Refused("rex", "Rex is not installed");
       await this.allowed();

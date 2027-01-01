@@ -144,9 +144,10 @@ var looks = map[string]bool{"tl-list": true, "tl-look": true, "me-look": true, "
 // acts are what a Mac that may do everything asks for beyond a phone, as if the
 // user sat here. Each goes into the record; see Host.note. What is in none of
 // these lists is refused, and TestEveryAction wants a reason for it. The answer
-// to "chat" is an address, which the Mac in front of the user opens.
+// to "chat" is an address, which the Mac in front of the user opens, and that to
+// "session" and "open" is a tab, which its Rex shows.
 var acts = map[string]bool{
-	"chat": true, "pin": true, "unpin": true, "close": true, "unhold": true, "unexcept": true, "agree-once": true,
+	"chat": true, "session": true, "open": true, "pin": true, "unpin": true, "close": true, "unhold": true, "unexcept": true, "agree-once": true,
 	"trust": true, "distrust": true, "trustall": true, "distrustall": true, "free": true, "unfree": true, "pm-end": true, "pl-drop": true,
 	"delegate": true, "nodelegate": true, "undelegate": true, "grave": true, "ungrave": true, "tag": true, "rule": true, "right": true, "wrong": true,
 	"learn": true, "stoplearn": true, "readnow": true, "forget": true, "all-learn": true, "all-stop": true, "all-forget": true, "all-again": true, "all-more": true, "all-go": true,
