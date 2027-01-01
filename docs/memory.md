@@ -65,6 +65,7 @@ What is to be done goes on from there. Nobody is written to.
 - Only recordings of the last 7 days do this. An older task becomes a to-do only when you press "This is mine".
 - The daily report lists the meetings of the day under "Recorded meetings", with what was decided.
 - On the memory map, a recording links to the people named on its tasks. A name or alias must match exactly one person. If two people share the name, neither gets a link.
+- A line such as `Attendees: Lin, Ana` links the recording to uniquely identified participants. A mention elsewhere does not count. The map also links a recent matter with the same person if its full title (at least four characters) appears in the meeting title. Its chats are one step away.
 
 What was kept can be searched, also with `shikigami recall`, and says which recording it is from. Recordings have no place, so it says that the place is not known. All of it stays on this computer. It takes memory-use, which is updated first if it is too old.
 

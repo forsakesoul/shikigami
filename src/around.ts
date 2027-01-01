@@ -5,7 +5,7 @@ import type { Kind, Matters, Thing, Why } from "./matters.ts";
 export type NodeKind = "matter" | Kind;
 export interface Node { kind: NodeKind; ref: string; name: string; /** How many matters it is in. */ n: number; line?: string; state?: Thing["state"]; waits?: string; at?: number }
 /** recent: one of those in mind of late. together: both are in n matters. */
-export interface Line { why: Why | "assigned" | "recent" | "together"; at: number; n?: number }
+export interface Line { why: Why | "attended" | "assigned" | "recent" | "together"; at: number; n?: number }
 export interface Near extends Node { tie: Line; /** 0 to 1. */ close: number }
 export interface Far extends Node { /** What it hangs on, by its place in near. */ of: (Line & { i: number })[] }
 export interface Around {
@@ -47,12 +47,25 @@ export function around(m: Matters, kind: string, ref: string, now = Date.now()):
   const worth = (t: Tie) => SAYS[t.why] * fresh(t.at, now);
   type Found = { key: string; score: number; line: Line };
   const direct = new Map<string, Found[]>();
+  const connect = (left: string, right: string, at: number, why: Line["why"]) => {
+    for (const [from, to] of [[left, right], [right, left]] as const) {
+      const edges = direct.get(from) ?? [];
+      if (!edges.some(e => e.key === to)) edges.push({ key: to, score: 2 * fresh(at, now), line: { why, at } });
+      direct.set(from, edges);
+    }
+  };
+  const norm = (s: string) => s.normalize("NFKC").trim().toLowerCase();
   for (const link of m.recordingOwners()) {
     const person = keyOf("person", link.person), recording = keyOf("recording", link.recording);
-    for (const [from, to] of [[person, recording], [recording, person]] as const) {
-      const edges = direct.get(from) ?? [];
-      edges.push({ key: to, score: 2 * fresh(link.at, now), line: { why: "assigned", at: link.at } });
-      direct.set(from, edges);
+    connect(person, recording, link.at, link.attended ? "attended" : "assigned");
+    // A person can have many unrelated chats. Only join an explicitly named
+    // matter with that same person close in time. Its chats are one step away.
+    const title = norm(link.title);
+    for (const tie of of.get(person) ?? []) {
+      const t = things.get(tie.matter);
+      if (!t || link.at < t.from - 7 * DAY || link.at > t.to + 7 * DAY) continue;
+      const subject = norm(t.title);
+      if ([...subject].length >= 4 && title.includes(subject)) connect(recording, keyOf("matter", t.id), link.at, "about");
     }
   }
   /** What a matter has, or in what matters a thing is. */

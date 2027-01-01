@@ -180,3 +180,20 @@ test("recordings and task owners lead to each other only for an unambiguous name
   expect(list()).toEqual([]);
   m.close();
 });
+
+test("an explicitly named attendee leads to a related matter and its chat, not other chats",()=>{
+  const meeting: Meeting={id:"m",version:"1",at:T,exact:true,title:"退款超时讨论",app:"wetype",place:"",read:T,items:[],attendees:["老顾"]};
+  const source: Sources={reports:refund,people:()=>[GU],meetings:()=>[meeting],notes:()=>[],sessions:()=>[],said:()=>new Map(),mentions:()=>false};
+  const m=new Matters(":memory:",source);
+  try {
+    m.sync(T);
+    const map=()=>around(m,"recording","m",T)!;
+    expect(map().near.find(n=>n.ref===GU.key)?.tie.why).toBe("attended");
+    expect(map().near.some(n=>n.kind==="matter" && n.ref==="a1")).toBe(true);
+    expect(map().far.some(n=>n.kind==="chat" && n.ref==="lark:oc_pay")).toBe(true);
+    meeting.title="每周进展";m.sync(T,0);
+    expect(map().near.some(n=>n.kind==="matter")).toBe(false);
+    meeting.attendees=[];m.sync(T,0);
+    expect(map().near).toEqual([]);
+  } finally { m.close(); }
+});
