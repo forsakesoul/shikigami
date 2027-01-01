@@ -122,10 +122,10 @@ test("telegram · no session file or an unreadable one is an auth error, and a s
 });
 
 import { readState, removeWatch, UNTIL_REMOVED } from "../../src/wake.ts";
-import { parseTtl, type WakeText } from "../../src/wake-cli.ts";
+import { parseTtl } from "../../src/wake-cli.ts";
 test("an explicit persistent watch survives restart and a month of silence, with one wake and a real stop", async () => {
   const env = { OCS_HOME: tempDir("ocs-keep-") }, id = DM + "/10";
-  const L = { badDuration: () => "duration" } as WakeText;
+  const L = { badDuration: () => "duration" };
   expect(() => parseTtl("keep", L)).toThrow("duration");
   expect(parseTtl(undefined, L, true)).toBe(86400000);
   const opts = { id, chat: DM, as: "user" as const, owner: "claude-0a1b2c3d", ttlMs: parseTtl("keep", L, true), chatWide: false, position: 10 };

@@ -297,7 +297,7 @@ export async function liveAddresses(env: NodeJS.ProcessEnv, projects?: Map<strin
 }
 
 
-export function parseTtl(value: string | undefined, L: WakeText, explicitWatch = false): number {
+export function parseTtl(value: string | undefined, L: Pick<WakeText, "badDuration">, explicitWatch = false): number {
   if (explicitWatch && value === "keep") return UNTIL_REMOVED;
   if (value === undefined) return DEFAULT_TTL_MS;
   const match = DURATION_RE.exec(value);
