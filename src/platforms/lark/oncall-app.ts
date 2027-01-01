@@ -519,7 +519,7 @@ export class AppSession {
     const at = this.apps().find((a) => a.app === app) as Standing | undefined, state = at?.state, help = this.deps.help;
     if (!help || state === "ready" || at?.step === "held") return;
     // Opening it helps only where nothing but the sign-in is missing, and not when that failed.
-    if (stuck || state !== "signin" || ["code", "renew", "copy", "finish"].includes(at?.step ?? "") || !(await help.show(app))) {
+    if (stuck || state !== "signin" || ["code", "renew", "copy", "finish", "account", "repair"].includes(at?.step ?? "") || !(await help.show(app))) {
       const script = help.setup(app, this.locale ?? detectLang(), state);
       if (script === undefined) return;
       if ((await this.inTerminal(app + "-setup.command", script)) === null) throw new Refused("failed");
