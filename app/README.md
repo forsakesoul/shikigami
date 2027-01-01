@@ -188,7 +188,11 @@ Apple's rules: [groups, limits and the link](https://developer.apple.com/help/ap
 [the 90 days](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/),
 [encryption](https://developer.apple.com/help/app-store-connect/manage-app-information/overview-of-export-compliance/).
 
-Android is built from the same code. It needs the Android SDK with its NDK, and a JDK from 17 on:
+Android shares the phone code and tests with iOS. Keep features available on both platforms.
+The Android build check runs only when started manually in Actions. It does not publish an APK.
+The last published APK can be older than the Mac and iPhone releases.
+
+A local Android build needs the Android SDK with its NDK, and a JDK from 17 on:
 
 ```sh
 cd app/phone
