@@ -55,7 +55,7 @@ func (m *Model) phonePeopleMap(list []desk.Known, often, c int, graphCircle, mod
 	}
 	data := desk.Net{People: list}
 	data.Counted.State, data.Counted.Often = "done", often
-	model := &Model{T: m.T, post: m.post, now: m.now, peopleTab: mode, snap: ui.NewSignalFunc(desk.Snapshot{Net: &data}, nil)}
+	model := &Model{svc: m.svc, T: m.T, post: m.post, now: m.now, peopleTab: mode, snap: ui.NewSignalFunc(desk.Snapshot{Net: &data}, nil)}
 	selected := ui.NewSignal(who.Peek())
 	w := &webbing{Model: model, circle: graphCircle, query: ui.NewSignal(""), chosen: selected, edit: ui.NewSignal(""), room: ui.NewSignal(""), sought: ui.NewSignalFunc(sought{}, nil)}
 	ui.Watch(selected.Get, func(id, _ string) {

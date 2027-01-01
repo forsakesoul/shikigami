@@ -118,6 +118,8 @@ type Host struct {
 	// Picture is one of the pictures of people that the service names, nil for
 	// none. Only a Mac that may do everything gets them.
 	Picture func(file string) []byte
+	// Thumbnail is indexed by card ID, not by file name.
+	Thumbnail func(id string) []byte
 
 	// Prove has the user prove that this Mac is theirs, before another one may do
 	// everything on it. Without it none may.
@@ -891,6 +893,9 @@ func (h *Host) relay(c net.Conn, in *bufio.Scanner, to *out, key string, all boo
 		if !ours {
 			answer, ours = h.seals(key, in.Bytes())
 		}
+		if !ours && !all {
+			answer, ours = h.thumbnail(key, in.Bytes())
+		}
 		if !ours && all {
 			answer, ours = h.picture(in.Bytes())
 		}
@@ -996,4 +1001,30 @@ func listen(ctx context.Context, h *Host, k *kept) (tunnel, error) {
 	}
 	k.Node, k.Shared, k.Region = string(a), string(b), int(region.RegionID)
 	return cat{s}, nil
+}
+
+// A pairing link alone does not grant access. Recheck the device for each
+// request, including when it was disconnected during a read.
+func (h *Host) thumbnail(key string, line []byte) ([]byte, bool) {
+	var m struct {
+		ID      json.RawMessage
+		Do, Key string
+	}
+	if json.Unmarshal(line, &m) != nil || m.Do != "phone-thumbnail" || len(m.ID) == 0 {
+		return nil, false
+	}
+	paired := func() bool {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		return key != "" && h.kept != nil && slices.ContainsFunc(h.kept.Phones, func(p Phone) bool { return !p.Mac && p.Key == key })
+	}
+	var small []byte
+	if m.Key != "" && len(m.Key) <= 800 && h.Thumbnail != nil && paired() {
+		small = h.Thumbnail(m.Key)
+		if len(small) > 48<<10 || !paired() {
+			small = nil
+		}
+	}
+	answer, _ := json.Marshal(map[string]any{"id": m.ID, "ok": map[string]any{"thumbnail": small}})
+	return answer, true
 }

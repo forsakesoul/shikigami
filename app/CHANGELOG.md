@@ -2,7 +2,7 @@
 
 ## 0.51.0
 
-- People on the phone opens on the same rings as the desktop. Contact cards show impressions by date and an interactive preview of related matters.
+- People on the phone opens on the same rings as the desktop. Contact cards show impressions by date and an interactive preview of related matters. Contact thumbnails are fetched on demand and kept off disk.
 - The phone Memory map shows two rings. Tap to see why a link is there, then tap again to explore it. Search results and answers now share a page.
 - Phone views tested with fictional data in four languages. No physical phone was used.
 - Needs shikigami 0.107.0.

@@ -309,7 +309,7 @@ func (p *phoneShelf) story(x desk.Thing) {
 				name := cmp.Or(l.Name, t.Kind[l.Kind])
 				pressable(name, func() { p.follow(l.Kind, key) }, func() {
 					if l.Kind == "person" {
-						face(name, false, 30)
+						p.contactPortrait(key, name, 30)
 					} else {
 						glyph(spotIcons[l.Kind], toneQuiet, 30)
 					}

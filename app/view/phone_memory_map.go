@@ -149,7 +149,7 @@ func (p *phoneShelf) mapRows(title string, rows []desk.Mote) {
 			}
 			pressable(x.Name, func() { p.follow(x.Kind, phoneNodeKey(x)) }, func() {
 				if x.Kind == "person" {
-					face(x.Name, false, 24)
+					p.contactPortrait(phoneNodeKey(x), x.Name, 24)
 				} else {
 					icon, look := markOf(x)
 					glyph(icon, look, 24)
@@ -245,7 +245,7 @@ func (p *phoneShelf) diagram(a desk.Around, more *ui.Signal[bool]) {
 						}
 						selected.Set(i)
 					})
-					p.spotBody(node, x, ring, b.w, b.h, func(d float32) { face(x.Name, false, d) })
+					p.spotBody(node, x, ring, b.w, b.h, func(d float32) { p.contactPortrait(phoneNodeKey(x), x.Name, d) })
 				}
 				ui.DynamicOn(selected.Get, func(i int) {
 					if i == 0 {

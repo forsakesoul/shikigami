@@ -221,7 +221,7 @@ func calling(k desk.Known) string {
 func (m *Model) folkRow(k desk.Known, press func()) {
 	w := &webbing{Model: m}
 	ui.ButtonBase().Label(k.Name).OnClick(press).Style(s.Direction(s.Horizontal), s.Width(s.Fill), s.Justify(s.Start), s.Align(s.Center), s.Gap(12), s.Padding(10, 16), s.NoShrink(true)).Children(func() {
-		m.portrait(k.ID, k.Name, false, 38)
+		m.contactPortrait(k.ID, k.Name, 38)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 			ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 				ui.Text(k.Name).Style(strong, oneLine)

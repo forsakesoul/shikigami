@@ -18,7 +18,7 @@ import (
 func (m *Model) folkCard(x desk.Card, open func(), dismiss ...func()) {
 	k, t, w := x.Person, m.T, &webbing{Model: m}
 	ui.Row().Style(s.Gap(13), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-		m.portrait(k.ID, k.Name, false, 52)
+		m.contactPortrait(k.ID, k.Name, 52)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
 			ui.Text(k.Name).Style(s.FontSize(18), s.FontWeight(s.Semibold), s.LineHeight(1.3), oneLine).Selectable()
 			ui.Row().Style(s.Gap(6), s.Wrap(true), s.Align(s.Center)).Children(func() {

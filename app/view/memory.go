@@ -419,7 +419,11 @@ func (m *Model) thingRowTo(x desk.Thing, open func(string)) {
 			m.originLine(x.Origins)
 		})
 		for _, p := range x.People {
-			face(p.Name, false, 22)
+			if onPhone {
+				m.contactPortrait(p.ID, p.Name, 22)
+			} else {
+				face(p.Name, false, 22)
+			}
 		}
 		ui.Text(m.ago(x.To)).Style(memorySmall, s.NoWrap(true), s.NoShrink(true))
 	})
