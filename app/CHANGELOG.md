@@ -1,5 +1,15 @@
 # Shikigami for Mac
 
+## 0.47.0
+
+- The Memory page lists the recordings of the WeType AI recorder. Tick some or all, and the AI reads their written summaries and keeps what was decided, who does what and what is still open, each with the words it comes from. Delete what is wrong on the spot. New recordings can be read by themselves. Tasks from recordings go to To-dos, what others promised goes to In hand, and the daily report lists the meetings of the day. If a task has the wrong person, press "This is mine" or "Not mine".
+- When a session proposes a kind of work it will do again, you can now agree to all of it on a registered phone, with your face or fingerprint. It holds for one project and at most 7 days, and you can take it back at any time. Deleting, spending, access and keys still come to you each time. When the sign-in to Lark, DingTalk or WhatsApp expires, you can sign in again from a registered phone, with your face or fingerprint, to the same account.
+- After jumping to a person, a matter, a tool or a setting, the button at the top left takes you back to where you were, scrolled and filtered as before. ⌘[, the mouse's back button and the phone's back gesture work too. Sessions of another Mac now open in Rex on the Mac in front of you, ready to type in.
+- When reading stops because your AI allowance runs low, you can go on now or with another AI. Every AI now lets you choose its model. After an update, Shikigami also updates the tools it needs if they are too old. If that shows only when you use something, the tool is updated first and the work goes on. What cannot be updated is explained, and with automatic updates off there is **Update now**.
+- Setting up WeChat now says what it waits for at each step: how to get the activation code, how long it takes, and what to press when you cannot sign in. While it is being upgraded, the overview says so and replies go on by themselves afterwards. When a chat cannot be handed to a session, the app says the real reason and what to do next, such as no message in seven days or WeChat not connected. Choosing on-call for a chat it already has now says so.
+- Phone approvals and sign-in, remote Rex, AI extraction from real recordings, model switching, automatic tool updates and WeChat sign-in failures still need testing on real devices or accounts.
+- Needs shikigami 0.103.0.
+
 ## 0.46.0
 
 - **What waits for somebody is in one place.** Sessions note what they wait for, and from whom. What waits for you is on the Overview and on the phone, with the choices to press. With Free hand on, a session goes ahead with its advice after 30 minutes, only where that can be undone, and you can still change it. Deleting, spending, access and going live always wait for you. Colleagues are asked again only in their working hours, and not while they are on leave. A code that expires is made once you press "I am here" (#799).
