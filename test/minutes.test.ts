@@ -48,3 +48,11 @@ test("refuse without consent and reject mixed, sensitive or oversized input as a
   }
   expect(meetingsIn(env)).toEqual([]);
 });
+
+test("a title and each item count Unicode characters, including uncommon surnames", () => {
+  const env = { SHIKIGAMI_HOME: tempDir("minutes-unicode-") };
+  const title = "𠮷".repeat(100), line = "𠮷".repeat(120);
+  load(env, title + "\n决议\n" + line);
+  expect(meetingsIn(env)[0]!.items[0]!.text).toBe(line);
+  expect(() => load(env, title + "\n决议\n" + line + "字")).toThrow();
+});

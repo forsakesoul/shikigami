@@ -97,3 +97,11 @@ test("WeChat handoff waits for visible history, then a retry delivers exactly on
   expect(deliveries).toEqual([A]);
   expect(holder(readState(env, WECHAT_CHAT), chat)?.owner).toBe(A);
 });
+
+test("a successful empty history can have a partial-data warning on stderr", async () => {
+  const { history } = await import("../src/platforms/wechat/chat.ts");
+  const read = (stderr: string) => history(async () => ({code:0,stdout:"[]",stderr}), "wxid_example", 0);
+  expect((await read('[history] meta: {"unavailable_shards":[1]}')).ok).toBe(false);
+  expect((await read('[history] meta: {"status":"possibly_stale"}')).ok).toBe(false);
+  expect((await read('[history] meta: {"unavailable_shards":[]}')).ok).toBe(true);
+});

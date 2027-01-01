@@ -83,14 +83,16 @@ export async function history(run: CliRun, chat: string, sinceSeconds: number, c
   let until: number | null = null;
   let previous: number | null = null;
   for (let page = 0; page < MAX_PAGES; page++) {
-    const r = json(await run(["history", chat, "--since", String(Math.floor(sinceSeconds)), ...(until !== null ? ["--until", String(until)] : []),
-      "--json", "-n", String(LIMIT), "--no-images", "--no-transcribe"]));
+    const reply = await run(["history", chat, "--since", String(Math.floor(sinceSeconds)), ...(until !== null ? ["--until", String(until)] : []),
+      "--json", "-n", String(LIMIT), "--no-images", "--no-transcribe"]);
+    const r = json(reply);
     if (!r.ok) return r;
     const raw = isObject(r.value) ? r.value.rows : r.value;
     const meta = isObject(r.value) && isObject(r.value.meta) ? r.value.meta : {};
     // Missing rows or a partial search cannot establish that the chat is empty.
     const missing = meta.unavailable_shards;
-    const partial = (typeof meta.status === "string" && meta.status.startsWith("possibly_stale")) ||
+    const warning = /"unavailable_shards"\s*:\s*(?:\[\s*[^\]\s]|[1-9])|"status"\s*:\s*"possibly_stale/.test(reply.stderr);
+    const partial = warning || (typeof meta.status === "string" && meta.status.startsWith("possibly_stale")) ||
       (Array.isArray(missing) ? missing.length > 0 : typeof missing === "number" && missing > 0);
     if (!Array.isArray(raw) || (raw.length === 0 && partial)) {
       return { ok: false, error: { type: "wechat-use", subtype: "history", message: "incomplete history" } };

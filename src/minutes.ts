@@ -30,14 +30,15 @@ function parse(at: string, text: string) {
       /逐字稿|文字记录|转写|说话人|发言人|transcript|speaker\s*\d|\b\d{1,2}:\d\d:\d\d\b|^\s*[-*#\s]*\[?\d{1,2}:\d\d/im.test(normalized)) throw Error(invalid);
   const lines = text.split("\n").map(l => l.trim().replace(/^#{1,6}\s+/, "")).filter(Boolean);
   const title = lines.shift();
-  if (!title || /[:：]/.test(title) || title.length > 100 || sections.has(title.toLowerCase())) throw Error(invalid);
+  if (!title || /[:：]/.test(title) || [...title].length > 100 || sections.has(title.toLowerCase())) throw Error(invalid);
   let kind: Kind | undefined;
   const items: { kind: Kind; text: string; quote: string }[] = [];
   for (const line of lines) {
     const next = sections.get(line.replace(/[:：]$/, "").trim().toLowerCase());
     if (next) { kind = next; continue; }
     const quote = line.replace(/^[-*•]\s+/, "");
-    if (!kind || [...quote].length < 4 || quote.length > 120 || items.length >= 40 || /[:：]/.test(quote)) throw Error(invalid);
+    const length = [...quote].length;
+    if (!kind || length < 4 || length > 120 || items.length >= 40 || /[:：]/.test(quote)) throw Error(invalid);
     items.push({ kind, text: quote, quote });
   }
   // Reuse grounding, instruction rejection and uncertainty checks. Never infer an owner or deadline.
