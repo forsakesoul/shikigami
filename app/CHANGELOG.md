@@ -3,7 +3,8 @@
 ## 0.48.0
 
 - Open People and Memory on your phone from Overview. Search daily report topics and progress, or see related work on a person’s card.
-- The memory map links recordings to the person responsible when a name is unambiguous.
+- The memory map links recordings to named attendees and task owners. Uncertain items remain open.
+- When a website needs manual verification, check the site and purpose on the phone and complete verification on the original page.
 - WeChat Moments can reply to simple compliments after a successful manual reply. The switch is off by default. Uncertain replies stay blocked after a restart.
 - Open the Rex tab where Codex needs you to review a folder or hooks.
 - Tested with simulated data. A real phone, real recordings, website sign-in and live Moments replies remain unverified.
