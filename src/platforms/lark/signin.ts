@@ -8,6 +8,7 @@ import { projectKey } from "./duty.ts";
 import { projectHere } from "../../sessions/folder.ts";
 import { entries, guarded, key, heldUntil, isSite, mayEnter, type Manager, type Result, type Site } from "./site-grants.ts";
 import type { Desk } from "./oncall.ts";
+import { secretive } from "../../secretive.ts";
 import { ready } from "../../keep-tools.ts";
 import { shortSaid } from "../../tool-needs.ts";
 
@@ -66,12 +67,22 @@ export async function enter(run: CliRun, session: string, site: Site, origin: st
   const r = await run(["--session", session, "--json", "auth", "login", FLAG[site.manager], "--item", site.item, "--origin", origin, ...(frame ? ["--frame", frame] : [])]), got = answer(r), d = got.data;
   if (got.success === true && isObject(d)) {
     if (d.signedIn === true || d.alreadySignedIn === true) return { result: "in" };
-    if (d.needs) return { result: "person", why: text(d.needs, 120) };
+    if (d.needs) return { result: "person" };
   }
   // "Try again later" is no wrong password: the user's yes stays then. What chrome-use advises after it is not for now.
   const all = text(got.error, 600), says = /the page says: "([^"]*)"/i.exec(all)?.[1] ?? "", why = all.replace(/ ?(Nothing is reported as|Read the page \().*$/s, "").replace(/[.\s]+$/, "").slice(0, 300);
   return { result: WRONG.test(says) ? "wrong" : "unsure", ...(why ? { why } : {}) };
 }
+
+// Do not relay page text, a challenge value, or a vault item to the phone.
+const verifyWords: Record<Locale, (site: string, why: string) => string> = {
+  zh: (site, why) => site + " 还需要本人验证。" + why + "。请在原网页或验证器里操作，完成后再确认。不要在这里发送密码或验证码。",
+  en: (site, why) => site + " still needs your verification for " + why + ". Verify on the original page or in your authenticator, then confirm here. Never send passwords or codes here.",
+  ja: (site, why) => site + " で本人確認が必要です（" + why + "）。元のページか認証アプリで済ませてから確認してください。ここにパスワードやコードを送らないでください。",
+  es: (site, why) => site + " requiere que verifiques tu identidad para " + why + ". Hazlo en la página original o en la aplicación de autenticación y confirma aquí. No envíes contraseñas ni códigos.",
+};
+const verifyText = (l: Locale, host: string, why: string) => verifyWords[l](host, secretive(why) || /\d{4,}|https?:\/\//i.test(why)
+  ? { zh: "继续当前任务", en: "the current task", ja: "現在の作業", es: "la tarea actual" }[l] : why);
 
 const sameDay = (a: number, b: number): boolean => new Date(a).toDateString() === new Date(b).toDateString();
 /** They said no to this today. */
@@ -93,6 +104,9 @@ export async function signin(desk: Desk, args: string[], session: () => string, 
   if (page.state === "in") return print("There is no sign-in form: this page is signed in already.");
   if (page.state === "several") throw Error("Not signed in: there are several logins for this site. Ask the user which one, then add --item <id>:\n" + page.items.map((x) => x.id + "  " + x.name).join("\n"));
   const { site, origin, frame } = page;
+  const verify = verifyText(localeOf(desk.get("locale")), site.host, why);
+  const waiting = all(desk).find(a => a.owner === me && a.state === "open" && a.text === verify);
+  if (waiting) throw Error("Not signed in yet: " + site.host + " waits for the user (" + waiting.id + "). Leave the page open. Do not submit the form again or request a code.");
   const held = () => Error("Not signed in: the last time at " + site.host + " did not work, so nobody signs in there by itself until " + new Date(heldUntil(desk, site.host, now()) ?? now()).toLocaleTimeString("sv-SE").slice(0, 5) + ". Tell the user what the page shows. Do not try in another way");
   const may = await mayEnter(desk, me, project, site, around.wait, now);
   if (!may.ok) {
@@ -106,7 +120,10 @@ export async function signin(desk: Desk, args: string[], session: () => string, 
   let out: { result: Result; why?: string } = { result: "unsure" };
   try { out = await enter(run, rest[0]!, site, origin, frame); } finally { may.done(out.result); }
   if (out.result === "in") return print("Signed in at " + site.host + ". The user sees this in their record. It covers what you said you need it for: what costs money, deletes, or changes a password or access is still asked about on its own.");
-  if (out.result === "person") throw Error("Not signed in yet: " + site.host + " took the password and waits for the user" + (out.why ? " (" + out.why + ")" : "") + ". Tell them which site and why, with oncall ask, and leave the page open");
+  if (out.result === "person") {
+    const request = await ask(desk, me, verify, now());
+    throw Error("Not signed in yet: " + site.host + " waits for the user (" + request.id + "). Leave the page open. After they respond, check whether the original page is signed in. Their answer is not proof of sign-in. Never ask for a code.");
+  }
   throw Error("Not signed in: " + (out.why || "the site was not seen to take it") + (out.result === "wrong" ? ". The user has to agree to this login anew" : "") + ". Nobody signs in there by itself for an hour. Tell the user");
 }
 /** For the daily report: the sites that a yes for a whole project was used at for the first time. */
