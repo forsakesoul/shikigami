@@ -157,6 +157,7 @@ export class Meetings {
     return this.items(r.id);
   }
   items(meeting: string): Item[] { return this.db.query("select id, kind, text, who, due, quote from item where meeting=? order by case kind when 'decided' then 0 when 'task' then 1 else 2 end, n").all(meeting) as Item[]; }
+  item(id: string): Item | undefined { return (this.db.query("select id, kind, text, who, due, quote from item where id=?").get(id) as Item | null) ?? undefined; }
   /** The newest first. */
   list(): Meeting[] { return (this.db.query("select * from meeting order by at desc").all() as Row[]).map((r) => ({ ...r, exact: r.exact === 1, items: this.items(r.id) })); }
   /** Which were read, in which version. */

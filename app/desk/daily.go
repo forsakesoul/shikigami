@@ -36,9 +36,21 @@ type Daily struct {
 	// Lapsed is what waited for the user until it was too late for a yes.
 	Lapsed []Lapsed
 	Open   []Unfinished
+	// Meetings are the recorded ones of that day.
+	Meetings []Met
 	// Steps are what sessions did without asking, with how to undo each. Kept
 	// for two weeks.
 	Steps []Alone
+}
+
+// Met is a recorded meeting: what was decided there, and how many things are to
+// be done or still open. Without Exact, At is when its summary was made.
+type Met struct {
+	ID, Title   string
+	At          time.Time
+	Exact       bool
+	Decided     []string
+	Tasks, Open int
 }
 
 // DailyAsk is which report: of a day, empty for the last one. With Kind

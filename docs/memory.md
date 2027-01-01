@@ -57,6 +57,14 @@ The AI recorder of WeType writes a summary of every recording. Press Choose on t
 - **Updated.** A summary that changed later is marked. Read it again to replace what was kept.
 - **By themselves.** Once you turn that on, new recordings are read as soon as they have a summary. It looks back 7 days and reads up to 20 a day.
 
+What is to be done goes on from there. Nobody is written to.
+
+- **Yours** goes to To-dos. So does what nobody was named for, marked as unsure, for you to decide.
+- **Somebody else's** goes to In hand, with who said they would do it. If there is a date, you are reminded once, at six that evening.
+- If that is wrong, press "This is mine" or "Not mine" there. The name counts that way from then on. Deleting the line takes its to-do back too, unless you ticked it off.
+- Only recordings of the last 7 days do this. An older task becomes a to-do only when you press "This is mine".
+- The daily report lists the meetings of the day under "Recorded meetings", with what was decided.
+
 What was kept can be searched, also with `shikigami recall`, and says which recording it is from. Recordings have no place, so it says that the place is not known. All of it stays on this computer. It takes memory-use, which is updated first if it is too old.
 
 ## Where it comes from
