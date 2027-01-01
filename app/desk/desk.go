@@ -770,6 +770,16 @@ const (
 	WishMost  = 500
 )
 
+// MomentPanel shows the switch and recent replies for one WeChat account.
+type MomentPanel struct {
+	ID, Name       string
+	Enabled, Ready bool
+	History        []struct {
+		Name, Text string
+		Unsure     bool
+	}
+}
+
 // Snapshot is everything that shows, at one moment.
 type Snapshot struct {
 	// Usual is what an AI gets on how the user writes, in every chat without a
@@ -856,7 +866,8 @@ type Snapshot struct {
 	Folks bool
 	// Waiting is who waits for an answer, the longest first. It is nil when
 	// shikigami is too old to say.
-	Waiting []Wait
+	Waiting       []Wait
+	MomentReplies []MomentPanel
 	// Greetings are the answers to New Year greetings that still go out.
 	Greetings *Line
 	// Talk is what the user and the assistant said. It is nil when shikigami is
@@ -1177,9 +1188,11 @@ const (
 
 	// A Dilemma: pick the option whose letter is in Text, answer with Text, or
 	// leave it.
-	PickFor Verb = "de-pick"
-	SayFor  Verb = "de-say"
-	DropFor Verb = "de-drop"
+	PickFor   Verb = "de-pick"
+	SayFor    Verb = "de-say"
+	DropFor   Verb = "de-drop"
+	MomentOn  Verb = "moment-on"
+	MomentOff Verb = "moment-off"
 	// NoAnswer takes a chat out of those that wait, until they write again.
 	NoAnswer Verb = "wt-drop"
 	// WriteFor has the AI draft an answer there, SendIt sends what the user made

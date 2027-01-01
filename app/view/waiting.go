@@ -76,6 +76,33 @@ func (m *Model) waitLine() {
 func (m *Model) whoWaits() {
 	m.decideFor()
 	m.greetings()
+	if !onPhone {
+		t := m.T.Waits
+		ui.For(func() []desk.MomentPanel { return m.snap.Get().MomentReplies }, func(p desk.MomentPanel) string {
+			k := p.ID + p.Name + strconv.FormatBool(p.Enabled) + strconv.FormatBool(p.Ready)
+			for _, r := range p.History {
+				k += r.Name + r.Text + strconv.FormatBool(r.Unsure)
+			}
+			return k
+		}, func(p desk.MomentPanel) {
+			ui.Text(t.Moments + " " + p.Name).Style(strong)
+			ui.Text(t.OnlySimple).Style(small)
+			if p.Enabled {
+				button(t.StopMoments, nil, plain, func() { m.Do(desk.Action{Do: desk.MomentOff, App: desk.WeChat, ID: p.ID}) }).Disabled(m.locked)
+			} else if p.Ready {
+				button(t.AutoMoments, nil, plain, func() { m.Do(desk.Action{Do: desk.MomentOn, App: desk.WeChat, ID: p.ID}) }).Disabled(m.locked)
+			} else {
+				ui.Text(t.ManualFirst).Style(small)
+			}
+			for _, r := range p.History {
+				text := r.Name + " · " + r.Text
+				if r.Unsure {
+					text += " · " + t.MaybeOut
+				}
+				ui.Text(text).Style(small)
+			}
+		})
+	}
 	m.waitList(func() []desk.Wait { return greeted(m.snap.Get().Waiting, false) }, false)
 	ui.Show(func() bool { x := m.snap.Get(); return len(x.Decide)+len(x.Waiting) == 0 }, func() {
 		nothing(icons.MessagesSquare, m.T.Waits.None, m.T.Waits.NoneSub, nil)

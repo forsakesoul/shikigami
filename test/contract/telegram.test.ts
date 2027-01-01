@@ -120,3 +120,23 @@ test("telegram · no session file or an unreadable one is an auth error, and a s
   const listed = await TELEGRAM_CHAT.source(f.run).listChat("user", GROUP, new Date(T0 * 1000).toISOString());
   expect(listed.ok || listed.error.auth).toBeTrue();
 });
+
+import { readState, removeWatch, UNTIL_REMOVED } from "../../src/wake.ts";
+import { parseTtl } from "../../src/wake-cli.ts";
+test("an explicit persistent watch survives restart and a month of silence, with one wake and a real stop", async () => {
+  const env = { OCS_HOME: tempDir("ocs-keep-") }, id = DM + "/10";
+  const L = { badDuration: () => "duration" };
+  expect(() => parseTtl("keep", L)).toThrow("duration");
+  expect(parseTtl(undefined, L, true)).toBe(86400000);
+  const opts = { id, chat: DM, as: "user" as const, owner: "claude-0a1b2c3d", ttlMs: parseTtl("keep", L, true), chatWide: false, position: 10 };
+  registerWatch(opts, env, T0 * 1000, TELEGRAM_CHAT);
+  registerWatch(opts, env, T0 * 1000, TELEGRAM_CHAT);
+  expect(readState(env, TELEGRAM_CHAT).watches.map(w => w.expires)).toEqual([UNTIL_REMOVED]);
+  const woken: string[] = [];
+  const deps: PollDeps = { env, run: fakeTelegram().run, platform: TELEGRAM_CHAT, now: () => T0 * 1000 + 32 * 86400000, log: () => {}, text: noteText,
+    selfIds: { user: ME }, deliver: async (_o, note) => { woken.push(note); return 0; } };
+  await pollOnce(deps); await pollOnce(deps);
+  expect(woken).toHaveLength(1);
+  expect(removeWatch(id, env, TELEGRAM_CHAT)).toBe(true);
+  expect(readState(env, TELEGRAM_CHAT).watches).toHaveLength(0);
+});

@@ -72,6 +72,7 @@ func TestWide(t *testing.T) {
 // atHome is what only the Mac itself does, and why. A new action either stands in
 // acts or gets a line here.
 var atHome = map[string]string{
+	"moment-on": "Only this Mac can enable replies on the user’s posts", "moment-off": "The switch belongs to this Mac",
 	"connect": "signs in", "begin": "signs in", "first": "signs in", "ai-login": "signs in",
 	"dy-install": "signs in", "dy-list": "signs in", "dy-connect": "signs in", "dy-signin": "signs in", "dy-check": "signs in", "dy-cancel": "signs in",
 	"me-start": "signs in to GitHub", "me-hub": "signs in to GitHub", "me-new": "signs in to GitHub", "me-connect": "signs in to GitHub",

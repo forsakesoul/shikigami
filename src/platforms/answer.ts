@@ -4,7 +4,7 @@
 import { randomUUID } from "node:crypto";
 import { stopRun, type Desk } from "./lark/oncall.ts";
 import type { Target } from "./lark/oncall-policy.ts";
-import { answersThem, commentOf, markComment } from "./moments.ts";
+import { autoSince, autoCandidates, claimMoment, manualWorked, recordMoment, simpleReply, answersThem, commentOf, markComment } from "./moments.ts";
 import { answeredFrom } from "./trace.ts";
 import { alike } from "./greetings.ts";
 import { tell } from "./lark/notify.ts";
@@ -13,7 +13,7 @@ import { hear, waitOf } from "./waiting.ts";
 
 type Trouble = "ai" | "answered" | "changed" | "paused" | "session" | "pace" | "failed" | "unsure" | "stopped" | "late" | "slept" | "gone" | "unsupported";
 /** queued: one of several that the user sent at once. The service sends them one after the other, also with the app closed. asked, writing: the AI. draft: the user. sending: ten seconds. go: the service may send. out: it does. */
-export interface Answer { id: string; state: "asked" | "writing" | "draft" | "sending" | "queued" | "go" | "out"; /** To a New Year greeting. avoid: what came out too much like another one. alike: it did again. */ greet?: true; avoid?: string; alike?: true; line?: { at: number; after: number; tries: number }; at: number; target: Target; /** It answers this comment in WeChat Moments, which is kept under that id. target is the chat with whoever wrote it. */ comment?: string; run?: string; /** The last message that was read. */ upTo?: string; draft?: string; text?: string; why?: string; trouble?: Trouble }
+export interface Answer { id: string; state: "asked" | "writing" | "draft" | "sending" | "queued" | "go" | "out"; /** To a New Year greeting. avoid: what came out too much like another one. alike: it did again. */ greet?: true; avoid?: string; alike?: true; line?: { at: number; after: number; tries: number }; at: number; target: Target; /** It answers this comment in WeChat Moments, which is kept under that id. target is the chat with whoever wrote it. */ comment?: string; auto?: number; run?: string; /** The last message that was read. */ upTo?: string; draft?: string; text?: string; why?: string; trouble?: Trouble }
 export const UNDO_MS = 10_000;
 const KEY = "answer:", COUNT = "answer-count", LATE_MS = 5_000, GO_MS = 15_000, ASKED_MS = 60_000, WRITE_MS = 180_000, OUT_MS = 180_000, /** WeChat may take minutes over one, and is asked once more. */ COMMENT_MS = 15 * 60_000, RUNS = 3, DAY = 86_400_000;
 
@@ -49,7 +49,7 @@ export const shutFor = (desk: Desk, chat: string): boolean => desk.isShut(commen
 export function askAnswer(desk: Desk, chat: string, now: number, greet = false): boolean {
   const c = commentOf(desk, chat), w = c ? { scope: "person" as const, name: c.name, peer: c.who } : waitOf(desk, chat), old = get(desk, chat, now);
   // A comment that may be out already gets no second one.
-  if (c && (c.done || c.drop || old?.trouble === "unsure")) return false;
+  if (c && (c.unsure || c.done || c.drop || old?.trouble === "unsure")) return false;
   if (!w || shutFor(desk, chat) || (old && old.state !== "draft")) return false;
   const known = desk.plan().targets[c?.who ?? chat];
   desk.set(KEY + chat, { id: randomUUID(), state: "asked", at: now, ...(greet ? { greet: true as const } : {}), ...(c ? { comment: chat } : {}), target: { ...(known ?? { chat: c?.who ?? chat, scope: w.scope, name: w.name, ...(w.peer ? { peer: w.peer } : {}) }), since: now - 3 * DAY } } satisfies Answer);
@@ -64,9 +64,9 @@ export function showAnswer(desk: Desk, t: Target, upTo: string, draft: string, n
 /** The user pressed Send. The id of what goes out in ten seconds. */
 export function pressAnswer(desk: Desk, chat: string, text: string, now: number): string | undefined {
   const a = get(desk, chat, now);
-  if (a?.comment && (!answersThem(desk) || a.trouble === "unsure")) return undefined;
+  if (a?.comment && (commentOf(desk, a.comment)?.unsure || !answersThem(desk) || a.trouble === "unsure")) return undefined;
   // Without a message that was read there is nothing to compare the chat with.
-  return a?.upTo && text && !shutFor(desk, chat) && change(desk, chat, a.id, ["draft"], now, { state: "sending", text, trouble: undefined }) ? a.id : undefined;
+  return a?.upTo && text && !shutFor(desk, chat) && change(desk, chat, a.id, ["draft"], now, { state: "sending", auto: undefined, text, trouble: undefined }) ? a.id : undefined;
 }
 export function undoAnswer(desk: Desk, chat: string, now: number): boolean { const a = get(desk, chat, now); return !!a && change(desk, chat, a.id, ["sending", "queued"], now, { state: "draft", line: undefined }); }
 /** The ten seconds are over. After a sleep of the Mac they were over long ago, and it is a draft. */
@@ -90,6 +90,16 @@ export const answersNow = (desk: Desk, now: number): string => all(desk, now).ma
 
 /** What is to be done for the user in one app. */
 export async function answers(desk: Desk, desks: readonly Desk[] = [desk]): Promise<void> {
+  const paused = () => desk.stopping || desks.some(d => (d === desk || d === desks[0]) && (d.trial() || !!d.get("paused")));
+  if (desk.app === "wechat" && !paused() && autoSince(desk)) {
+    for (const c of autoCandidates(desk, Date.now())) desk.db.transaction(() => {
+      if (commentOf(desk, c.id)?.claimed || !autoSince(desk)) return;
+      claimMoment(desk, c.id);
+      if (!get(desk, c.id, Date.now()) && askAnswer(desk, c.id, Date.now())) {
+        desk.set(KEY + c.id, { ...get(desk, c.id, Date.now()), auto: autoSince(desk) });
+      }
+    }).immediate();
+  }
   const list = all(desk, Date.now());
   let runs = list.filter((a) => a.state === "writing").length;
   await Promise.all(list.map(async (a) => {
@@ -98,6 +108,10 @@ export async function answers(desk: Desk, desks: readonly Desk[] = [desk]): Prom
     if (shutFor(desk, chat)) { dropAnswer(desk, chat, Date.now()); return; }
     if (a.state === "queued") return; // sendInTurn
     if (!desk.api.owner) try { desk.ready(); } catch { return; }
+    if (a.auto && a.state === "asked" && (paused() || autoSince(desk) !== a.auto)) {
+      put("asked", { state: "draft", auto: undefined, trouble: "stopped" });
+      return;
+    }
     if (a.state === "asked" && runs < RUNS) {
       runs++;
       if (!put("asked", { state: "writing" })) return;
@@ -112,15 +126,31 @@ export async function answers(desk: Desk, desks: readonly Desk[] = [desk]): Prom
         const twin = a.greet && !!got?.text && desks.some((d) => all(d, Date.now()).some((x) => x.id !== a.id && x.greet && alike(x.text ?? x.draft ?? "", got.text!)));
         // Nobody gets the sentence of somebody else: once more, and then the user is told.
         if (got?.text && twin && a.avoid === undefined) put("writing", { state: "asked", run: undefined, avoid: got.text });
+        else if (got?.text && a.auto && c && !got.why && simpleReply(got.text) && autoSince(desk) === a.auto && !paused())
+          put("writing", { state: "go", run: undefined, draft: got.text, text: got.text });
         else if (got) put("writing", { state: "draft", run: undefined, draft: got.text ?? undefined, why: got.why, ...(twin ? { alike: true as const } : {}) });
         else if (Date.now() - a.at > WRITE_MS) throw Error("Too long");
       } catch { stopRun(a.run, desk.agent); put("writing", { state: "draft", run: undefined, trouble: "ai" }); }
     } else if (a.state === "go") {
+      if (a.auto && (paused() || !c || c.done || c.drop || c.unsure || c.owner !== desk.api.owner ||
+        autoSince(desk) !== a.auto || !answersThem(desk) || !simpleReply(a.text ?? ""))) {
+        put("go", { state: "draft", auto: undefined, trouble: "stopped" });
+        return;
+      }
       if (!put("go", { state: "out" })) return;
       if (a.comment !== undefined) {
         const how = desk.get("paused") ? "paused" : !c || !desk.api.answerComment || desk.api.owner !== desk.plan().owner ? "failed" : await desk.api.answerComment(c, a.text!, a.id).catch(() => "unsure" as const);
+        if (how === "unsure") {
+          recordMoment(desk, a.comment, a.text!, true);
+          if (a.auto) {
+            const main = desks[0] ?? desk;
+            const body = { zh: "朋友圈回复可能已发出，请到微信确认。不会重发。", en: "Check WeChat Moments. Delivery is uncertain and will not be retried.", ja: "モーメンツの返信を確認してください。再送しません。", es: "Comprueba la respuesta en Momentos. No se volverá a enviar." }[localeOf(main.get("locale"))];
+            void tell(main, body, { tier: "fyi", title: "WeChat", body, id: "moment-" + a.id, open: { page: "chats" } }).catch(() => {});
+          }
+        }
         if (how !== "sent") { put("out", { state: "draft", trouble: how }); return; }
-        markComment(desk, a.comment, { done: true });
+        if (a.auto) recordMoment(desk, a.comment, a.text!, false);
+        else { manualWorked(desk); markComment(desk, a.comment, { done: true }); }
         desk.db.run("delete from local where k=?", [KEY + chat]);
         return;
       }
