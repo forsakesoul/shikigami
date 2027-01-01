@@ -263,9 +263,9 @@ export class Matters {
     return this.list(who).map((t) => ({ ...t, quiet: this.quiet(t, now) })).sort((a, b) => Number(a.quiet) - Number(b.quiet));
   }
   session(address: string): Session | undefined { return this.from.sessions().find((x) => x.address === address); }
-  /** Only the person named on a task. A mention is not proof of attendance.
+  /** Use a task assignment or an explicit attendee list, never a casual mention.
    * Resolve afresh so removing a recording or splitting two names leaves no stale links. */
-  recordingOwners(): { recording: string; person: string; at: number }[] {
+  recordingOwners(): { title: string; attended: boolean; recording: string; person: string; at: number }[] {
     const names = new Map<string, Set<string>>();
     const norm = (s: string) => s.normalize("NFKC").trim().toLowerCase();
     for (const p of this.folk) for (const name of [p.name, ...p.names]) {
@@ -276,15 +276,16 @@ export class Matters {
       names.set(key, people);
     }
     return this.meetings.flatMap(m => {
-      const owners = new Set<string>();
-      for (const item of m.items) {
-        if (item.kind !== "task") continue;
-        const key = norm(item.who);
+      const owners = new Map<string, boolean>();
+      const entries = [...m.items.filter(x => x.kind === "task").map(x => ({ name: x.who, attended: false })),
+        ...(m.attendees ?? []).map(name => ({ name, attended: true }))];
+      for (const { name, attended } of entries) {
+        const key = norm(name);
         if (/^(?:我|自己|本人|大家|待定|全体|团队|me|i|we|team|all|everyone|tbd|私|自分|全員|yo|todos|equipo|(?:speaker|说话人|発言者|hablante)\s*\w*)$/iu.test(key)) continue;
         const possible = names.get(key);
-        if (possible?.size === 1) for (const person of possible) owners.add(person);
+        if (possible?.size === 1) for (const person of possible) owners.set(person, attended);
       }
-      return [...owners].map(person => ({ recording: m.id, person, at: m.at }));
+      return [...owners].map(([person, attended]) => ({ recording: m.id, person, attended, title: m.title, at: m.at }));
     });
   }
   person(key: string): Folk | undefined { return this.folk.find((p) => p.keys.includes(key)); }

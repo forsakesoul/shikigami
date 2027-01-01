@@ -180,3 +180,11 @@ test("site sign-in checks an installed Bitwarden alongside Chrome without instal
   expect(await check()).toBeUndefined();
   expect(t.x.calls).toEqual([]);
 });
+
+test("the OCS version with idle notice suppression is required even if inbox delivery works", () => {
+  const missing = lacks("ocs", "0.9.63");
+  expect(missing?.stops).toContain("idle-after-result");
+  expect(missing?.stops).not.toContain("session-inbox");
+  expect(lacks("ocs", "0.9.64")?.stops ?? []).not.toContain("idle-after-result");
+  for (const lang of LOCALES) expect(shortSaid({ tool: "ocs", have: "0.9.63", why: "off", ...missing! }, lang)).toContain("0.9.64");
+});

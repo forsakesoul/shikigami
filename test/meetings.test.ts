@@ -198,3 +198,24 @@ test("an old memory-use is brought up to date, and nobody who records nothing se
   const none = page([], { hints: () => false });
   await none.act("peek"); expect(none.v()).toBeUndefined();
 });
+
+test("attendance needs an explicit header and disappears on replacement or removal", () => {
+  const m = new Meetings(":memory:");
+  try {
+    const r = rec("members", {text:"**参会人员：** 林青、顾言\n- Someone mentioned Kai\nAttendees: Lin, Ada\nAsistentes: pendiente de confirmar?"});
+    m.put(r,[],1);
+    expect(m.list()[0]?.attendees).toEqual(["林青","顾言","Lin","Ada"]);
+    m.put({...r,text:"nothing",version:"2"},[],2);
+    expect(m.list()[0]?.attendees).toEqual([]);
+    m.put(r,[],3);
+    m.forget(r.id);
+    expect(m.get("attendees:"+r.id)).toBeUndefined();
+  } finally { m.close(); }
+});
+test("a name or uncertainty on another part of the summary cannot turn a question into an assignment",async()=>{
+  const got=findings(say({kind:"task",text:"打印菜单",who:"阿青",quote:"打印新版菜单"}),"阿青负责请假\n打印新版菜单，待确认",Date.parse(AT));
+  expect(got).toMatchObject([{kind:"open",who:"",due:""}]);
+  const r=rec("v",{decisions:["时间还未定"],tasks:[{text:"发出新版菜单，待确认",owner:"阿青"}]});
+  const out=await readOne(r,async()=>{throw Error("unexpected AI call")},"zh",new AbortController().signal);
+  expect(out).toMatchObject({ok:true,items:[{kind:"open"},{kind:"open",who:""}]});
+});

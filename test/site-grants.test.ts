@@ -169,8 +169,17 @@ test("a wrong password ends a yes for the whole project at that site alone, and 
 });
 test("where the site waits for a person nothing is held, and the session tells the user", async () => {
   await go(); give(open()[0]!, "always");
-  result = { success: true, data: { submitted: true, needs: "a verification code" } };
-  await expect(go()).rejects.toThrow("waits for the user (a verification code)");
+  result = { success: true, data: { submitted: true, needs: "a verification code 123456" } };
+  await expect(go()).rejects.toThrow("waits for the user");
+  expect(open()).toHaveLength(1);
+  expect(open()[0]!.text).toContain(HUB.host);
+  expect(open()[0]!.text).toContain("to read the build log");
+  expect(JSON.stringify(open())).not.toContain("123456");
+  const submissions = () => calls.filter(x => !x.includes("--check")).length;
+  const before = submissions();
+  await expect(go()).rejects.toThrow("Do not submit the form again");
+  expect(submissions()).toBe(before);
+  expect(open()).toHaveLength(1);
   await app.look();
   expect(entries(desk)).toMatchObject([{ result: "person" }]);
   expect([heldUntil(desk, HUB.host), kept.length]).toEqual([undefined, 1]);
