@@ -70,6 +70,7 @@ type Service struct {
 	over      map[string]bool   // what the user said of a matter in a report
 	called    map[string]string // and what they call one
 	n         int
+	back      int  // how often it was asked how far a sign-in is
 	sealed    int  // how often the Mac was asked about this phone
 	begun     bool // the first use, in the scene of it
 	scans     int
@@ -947,6 +948,11 @@ func (d *Service) apply(a desk.Action) error {
 			return errGone
 		}
 		s.AI.On, s.AI.Name, s.AI.Model, s.AI.Chosen, s.AI.Small = x.ID, x.Name, a.Text, true, small[x.ID]
+		if s.AI.Sorter == nil || s.AI.Sorter.ID != "ollama" {
+			s.AI.Sorter = &desk.SorterAI{ID: x.ID, Name: x.Name}
+		}
+	case desk.SortWith:
+		return sortWith(s, a)
 	case desk.SaveCopy:
 		return nil
 	case desk.OpenCopy:
@@ -996,6 +1002,15 @@ func (d *Service) apply(a desk.Action) error {
 	case desk.LearnAgain:
 		s.Net = reads(s.Net, a.App, func(r *desk.Reading) {
 			r.On, r.State, r.Why, r.Done, r.Total, r.Of, r.Minutes = true, "read", "", 0, 221, "chats", 5
+		})
+	case desk.LearnOn:
+		if a.ID != "" {
+			if err := sortWith(s, a); err != nil {
+				return err
+			}
+		}
+		s.Net = reads(s.Net, a.App, func(r *desk.Reading) {
+			r.State, r.Why, r.Left, r.Goes, r.Asks, r.First, r.Next = "read", "", 0, false, 0, 0, time.Time{}
 		})
 	case desk.LearnMore:
 		s.Net = reads(s.Net, a.App, func(r *desk.Reading) {
@@ -1072,7 +1087,7 @@ func (d *Service) apply(a desk.Action) error {
 		return d.relay(a)
 	case desk.FrontCover, desk.FrontUncover, desk.FrontLevel, desk.FrontFileAdd, desk.FrontFileOff, desk.FrontRepo, desk.FrontIssue, desk.FrontNoIssue, desk.FrontDirect, desk.FrontFixer, desk.FrontAgain, desk.FrontDone, desk.FrontSend, desk.FrontBack:
 		return d.front(a)
-	case desk.ToolsList, desk.ToolLook, desk.ToolAdd, desk.ToolUpgrade, desk.ToolRemove, desk.ToolFix, desk.ToolGuard, desk.ToolTry, desk.ToolEnd, desk.ToolCalm:
+	case desk.ToolsList, desk.ToolLook, desk.ToolAdd, desk.ToolUpgrade, desk.ToolCopy, desk.ToolRemove, desk.ToolFix, desk.ToolGuard, desk.ToolTry, desk.ToolEnd, desk.ToolCalm:
 		return d.tool(a)
 	case desk.NotesOpen:
 	case desk.NotesStart, desk.NotesUpdate, desk.NotesSync, desk.NotesRepos, desk.NotesNew, desk.NotesConnect, desk.NotesStop, desk.NotesCalm,

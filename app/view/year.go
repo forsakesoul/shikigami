@@ -108,7 +108,6 @@ func (m *Model) show(y *desk.Year) {
 	}
 	ui.Shortcut(0, ui.KeyRight, turn(1))
 	ui.Shortcut(0, ui.KeyLeft, turn(-1))
-	ui.Shortcut(0, ui.KeyEscape, func() { m.yearOn.Set(0) })
 	ui.DynamicOn(at.Get, func(i int) {
 		x := all[i]
 		k := ui.NewAnimated(0, ui.Animation{Duration: 1100 * time.Millisecond, Ease: ui.EaseOut})

@@ -105,7 +105,7 @@ var zh = Text{
 	Heard:   heardZh,
 	Stuck:   stuckZh,
 	Origin:  originZh,
-	Allowed: allowedZh, Same: sameZh, SignIn: signInZh, Seal: sealZh,
+	Allowed: allowedZh, Same: sameZh, SignIn: signInZh, Seal: sealZh, Back: backZh,
 	InForce: inForceZh, NoMore: noMoreZh, Receive: receiveZh,
 	Calm: calmZh, WxNews: weChatZh, Awake: awakeZh, Folder: folderZh, Island: islandZh,
 	Daily:  dailyZh,
@@ -356,7 +356,7 @@ var zh = Text{
 		desk.MailCut: fixed("邮箱断开了"),
 		desk.Unwatch: fixed("不等这封邮件了"), desk.ToolGuard: fixed("以后取密码会先问你"), desk.ToolFix: fixed("正在带你弄，看一下刚打开的窗口"), desk.MailStart: fixed("开始查新邮件了"),
 		desk.BrowserConnect: fixed("看一下刚打开的 Chrome 窗口，连上以后点刷新"), desk.AccountOff: named("不再接管「%s」"), desk.AccountRemove: named("已移除「%s」"),
-		desk.Reopen: named("「%s」的会话已重新打开"), desk.LearnAll: fixed("开始读了"), desk.StopAll: fixed("已停止"), desk.LearnAgain: fixed("开始重新数了"), desk.LearnMore: fixed("今天接着读"), desk.ForgetAll: fixed("已清掉"), desk.Forget: fixed("已全部忘掉"), desk.OpenCopy: fixed("已恢复，现在全部暂停"), desk.SaveCopy: fixed("备份已存好"), desk.GoBack: fixed("已恢复，现在全部暂停"), desk.SameThing: fixed(memoryZh.SameDone), desk.OtherThing: fixed(memoryZh.OtherDone), desk.SplitThing: fixed(memoryZh.SplitDone), desk.NameWord: fixed(memoryZh.NamedWord), desk.DropWord: fixed(memoryZh.DroppedWord), desk.KeepWord: fixed(memoryZh.KeptWord), desk.ForgetThing: fixed("已忘掉"), desk.NameThing: fixed("已改名"), desk.Untie: fixed("已断开"),
+		desk.Reopen: named("「%s」的会话已重新打开"), desk.LearnAll: fixed("开始读了"), desk.StopAll: fixed("已停止"), desk.LearnAgain: fixed("开始重新数了"), desk.LearnMore: fixed("今天接着读"), desk.LearnOn: fixed("接着读了"), desk.ForgetAll: fixed("已清掉"), desk.Forget: fixed("已全部忘掉"), desk.OpenCopy: fixed("已恢复，现在全部暂停"), desk.SaveCopy: fixed("备份已存好"), desk.GoBack: fixed("已恢复，现在全部暂停"), desk.SameThing: fixed(memoryZh.SameDone), desk.OtherThing: fixed(memoryZh.OtherDone), desk.SplitThing: fixed(memoryZh.SplitDone), desk.NameWord: fixed(memoryZh.NamedWord), desk.DropWord: fixed(memoryZh.DroppedWord), desk.KeepWord: fixed(memoryZh.KeptWord), desk.ForgetThing: fixed("已忘掉"), desk.NameThing: fixed("已改名"), desk.Untie: fixed("已断开"),
 	},
 
 	OpenApp: "打开式神", Quit: "退出", MenuDuty: "值班", MenuView: "显示", MenuScenes: "演示",

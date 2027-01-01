@@ -103,7 +103,7 @@ var en = Text{
 	Heard:   heardEn,
 	Stuck:   stuckEn,
 	Origin:  originEn,
-	Allowed: allowedEn, Same: sameEn, SignIn: signInEn, Seal: sealEn,
+	Allowed: allowedEn, Same: sameEn, SignIn: signInEn, Seal: sealEn, Back: backEn,
 	InForce: inForceEn, NoMore: noMoreEn, Receive: receiveEn,
 	Calm: calmEn, WxNews: weChatEn, Awake: awakeEn, Folder: folderEn, Island: islandEn,
 	Daily:  dailyEn,
@@ -359,7 +359,7 @@ var en = Text{
 		desk.MailCut: fixed("The mailbox is disconnected"),
 		desk.Unwatch: fixed("No longer waiting for that mail"), desk.ToolGuard: fixed("You are asked before a password is read"), desk.ToolFix: fixed("Look at the window that just opened, it takes you through it"), desk.MailStart: fixed("Looking for new mail"),
 		desk.BrowserConnect: fixed("Look at the Chrome window that just opened, then refresh"), desk.AccountOff: named("“%s” is no longer covered"), desk.AccountRemove: named("Removed “%s”"),
-		desk.Reopen: named("Reopened the session of “%s”"), desk.LearnAll: fixed("Reading has begun"), desk.StopAll: fixed("Stopped"), desk.LearnAgain: fixed("Counting again"), desk.LearnMore: fixed("Reading on today"), desk.ForgetAll: fixed("Forgotten"), desk.Forget: fixed("Everything is forgotten"), desk.OpenCopy: fixed("Went back. Everything is paused"), desk.SaveCopy: fixed("The copy is saved"), desk.GoBack: fixed("Went back. Everything is paused"), desk.SameThing: fixed(memoryEn.SameDone), desk.OtherThing: fixed(memoryEn.OtherDone), desk.SplitThing: fixed(memoryEn.SplitDone), desk.NameWord: fixed(memoryEn.NamedWord), desk.DropWord: fixed(memoryEn.DroppedWord), desk.KeepWord: fixed(memoryEn.KeptWord), desk.ForgetThing: fixed("Forgotten"), desk.NameThing: fixed("Renamed"), desk.Untie: fixed("Unlinked"),
+		desk.Reopen: named("Reopened the session of “%s”"), desk.LearnAll: fixed("Reading has begun"), desk.StopAll: fixed("Stopped"), desk.LearnAgain: fixed("Counting again"), desk.LearnMore: fixed("Reading on today"), desk.LearnOn: fixed("Reading on"), desk.ForgetAll: fixed("Forgotten"), desk.Forget: fixed("Everything is forgotten"), desk.OpenCopy: fixed("Went back. Everything is paused"), desk.SaveCopy: fixed("The copy is saved"), desk.GoBack: fixed("Went back. Everything is paused"), desk.SameThing: fixed(memoryEn.SameDone), desk.OtherThing: fixed(memoryEn.OtherDone), desk.SplitThing: fixed(memoryEn.SplitDone), desk.NameWord: fixed(memoryEn.NamedWord), desk.DropWord: fixed(memoryEn.DroppedWord), desk.KeepWord: fixed(memoryEn.KeptWord), desk.ForgetThing: fixed("Forgotten"), desk.NameThing: fixed("Renamed"), desk.Untie: fixed("Unlinked"),
 	},
 
 	OpenApp: "Open Shikigami", Quit: "Quit", MenuDuty: "On call", MenuView: "View", MenuScenes: "Demo",

@@ -85,6 +85,7 @@ import { briefing, flagOf, handoff, handoffMessages, refused, release, targetOf,
 import { commandHelp, noFlag } from "./help.ts";
 import { partyMessages } from "./party/i18n.ts";
 import { requestHits } from "./request.ts";
+import { toolNews } from "../../auto-update.ts";
 
 /** Kept: it reads of each transcript only what is new. */
 let past: History | undefined;
@@ -792,8 +793,9 @@ function hook(rest: string[], L: ReturnType<typeof larkMessages>, env: NodeJS.Pr
       const sends = larkHookSends(input);
       if (sends !== null && sends.as === "user") recordSent(env, { ids: sends.ids });
       const watched = new Set(readState(env).watches.map((w) => w.id));
-      const context = larkHookContext(input, watched, { reminder: L.reminder });
-      if (context !== null) console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: context } }));
+      const command = (input as { tool_input?: { command?: unknown } } | null)?.tool_input?.command;
+      const context = [larkHookContext(input, watched, { reminder: L.reminder }), typeof command === "string" ? toolNews(env, command) : ""].filter(Boolean).join("\n");
+      if (context !== "") console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: context } }));
     } catch { /* never break the host's tool call */ }
     return;
   }

@@ -58,8 +58,8 @@ func (m *Model) portions(x *desk.Handover) string {
 // the button that sends one part after the whole text was shown.
 func (m *Model) handover() {
 	t, editing := m.T.Handover, ui.NewSignal("")
-	column(t.Title, func() { button(t.Back, nil, bare, func() { m.Go(pageHome) }) })
-	sheet(func() {
+	m.below(t.Title, func() { m.Visit(pageHome) }, nil)
+	m.sheet(func() {
 		ui.DynamicOn(func() string { return editing.Get() + fmt.Sprintf("%+v", m.snap.Get().Handover) }, func(string) {
 			x := ui.Untrack(m.snap.Get).Handover
 			again := func() {

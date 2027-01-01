@@ -27,8 +27,8 @@ func (m *Model) mail() {
 		r := m.round()
 		return m.hasRound() && len(of()) == 0 && len(r.Items) == 0 && !r.Running
 	}
-	column(t.Mail, func() { ui.Show(func() bool { return m.hasRound() && !bare() && !m.unjoined() }, m.goThrough) })
-	sheet(func() {
+	m.column(t.Mail, func() { ui.Show(func() bool { return m.hasRound() && !bare() && !m.unjoined() }, m.goThrough) })
+	m.sheet(func() {
 		ui.DynamicOn(func() string { return m.mailbox().Trouble }, func(why string) {
 			if why == "" {
 				return

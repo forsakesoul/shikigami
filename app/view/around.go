@@ -309,12 +309,28 @@ func (m *Model) asList() bool {
 	return m.root().MemoryList.Get() == 1 || x.Who != "" || x.Read && x.Map.Centre == nil
 }
 
-// mapOrList is the choice between the two, where there is one.
+// mapOrList is the choice between the two, where there is one. It stays while
+// the list is about somebody: the map then has them in the middle.
 func (m *Model) mapOrList() {
-	ui.Show(func() bool { x := m.memo.Get(); return x.Who == "" && x.Map.Centre != nil }, func() {
-		v := m.root().MemoryList
-		ui.Segmented(v, m.T.Net.AsMap, m.T.Net.AsList).Label(m.T.Memory.Title).OnChange(func() { m.root().KeepMemoryList(v.Peek() == 1) })
+	v := m.root().MemoryList
+	ui.Show(func() bool { x := m.memo.Get(); return x.Map.Centre != nil || x.Who != "" && v.Get() == 1 }, func() {
+		ui.Segmented(v, m.T.Net.AsMap, m.T.Net.AsList).Label(m.T.Memory.Title).OnChange(func() {
+			m.root().KeepMemoryList(v.Peek() == 1)
+			if x := m.memo.Peek(); x.Who != "" && v.Peek() == 0 {
+				m.memoAsk.Set("")
+				m.memo.Set(memoed{Way: []stop{{"person", x.Who, x.Name}}})
+				m.readMemory()
+			}
+		})
 	})
+}
+
+// fromStart shows the memory as it opens, from wherever one got to in it.
+func (m *Model) fromStart() {
+	m.memoAsk.Set("")
+	m.only.Set(0)
+	m.memo.Set(memoed{})
+	m.readMemory()
 }
 
 // stepTo brings something to the middle. Where the way came from is one step back.
@@ -330,16 +346,6 @@ func (m *Model) stepTo(x stop) {
 		way = append(slices.Clone(way), x)
 	}
 	m.along(way)
-}
-
-// back goes one step back.
-func (m *Model) back() {
-	x := m.memo.Peek()
-	if way := x.Way; len(way) == 1 && x.Card != "" {
-		m.showPerson(x.Card)
-	} else if len(way) > 0 {
-		m.along(way[:len(way)-1])
-	}
 }
 
 func (m *Model) mindMap(ask func()) {
@@ -363,17 +369,9 @@ func (m *Model) mindMap(ask func()) {
 			}
 		}
 	})
-	back := func() {
-		if m.memoAsk.Peek() != "" {
-			m.memoAsk.Set("")
-			return
-		}
-		m.back()
-	}
-	ui.Shortcut(0, ui.KeyEscape, back)
-	ui.Shortcut(ui.Cmd, ui.KeyBracketLeft, m.back)
 	top := ui.Row().DragWindow().Style(s.Height(barHeight), s.NoShrink(true), s.Gap(12), s.Align(s.Center), besideButtons(24, 20, func() float32 { return 0 }))
 	top.Children(func() {
+		m.backButton(nil)
 		ui.Text(t.Title).Style(heading, s.NoWrap(true))
 		ui.SearchField(m.memoAsk).Placeholder(t.Mention).OnSubmit(first).Label(t.Title).Style(s.Height(32), s.Grow(1), s.MinWidth(0), s.MaxWidth(460), s.Margin(0, 0, 0, 12))
 		ui.Spacer()
@@ -654,7 +652,6 @@ func (m *Model) way(width float32) {
 		}
 		const last = 3
 		ui.Row().Style(s.Position(s.Absolute), s.Left(12), s.Top(10), s.Right(m.sieveWide(width)+20), s.Gap(2), s.Align(s.Center)).Children(func() {
-			iconButton(icons.ChevronLeft, t.Back, m.back)
 			step := func(name, label string, to int) {
 				if to == len(way) {
 					ui.Text(name).Style(s.FontSize(12.5), s.FontWeight(s.Semibold), s.Padding(3, 6), s.MinWidth(0), oneLine)

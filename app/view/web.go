@@ -210,7 +210,7 @@ func (w *webbing) sessions() {
 			})
 			ui.DynamicOn(w.rows.Get, func(rows int) {
 				if rows == 1 {
-					scroll(func() { w.sessionRows(web, list, func() bool { return size.Get().Width >= 760 }) })
+					w.scroll(func() { w.sessionRows(web, list, func() bool { return size.Get().Width >= 760 }) })
 				} else {
 					w.sessionMap(web, list)
 				}

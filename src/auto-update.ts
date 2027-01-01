@@ -16,9 +16,13 @@ import { published, ripe, urgentAfter } from "./published.ts";
 import { keepCounted } from "./stats.ts";
 import { autoUpdates, cacheDir, goesFirst, noteFound, readFound, shikigamiHome, steadyUpdates, TELL_AFTER, type Env } from "./update-state.ts";
 import { cmdUpgrade, compareVersions, fetchLatest, installedBinary, NAME, OTHER_RUNS, parseVersion, type UpgradeDeps } from "./upgrade.ts";
+import { RAISED } from "./tool-needs.ts";
+import { claimTools, toolsDue, toolState } from "./tool-state.ts";
 import { ask, brings, kept } from "./whats-new.ts";
 
 export const UPDATE_CHECK_COMMAND = "_update-check";
+/** Only brings the tools to what this version needs: keep-tools.ts. */
+export const KEEP_TOOLS_COMMAND = "_keep-tools";
 const MINUTE = 60, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 /** After so long an update no longer waits for a quiet moment. The services take over unfinished work anyway. */
 const PATIENCE = 2 * HOUR;
@@ -90,12 +94,17 @@ export function noticeDisabled(env: Env, cmd: string | undefined): boolean {
 /** Starts a look for a new version when one is due, never waited for. Cheap enough for every round of a service. */
 export function keepCurrent(env: Env = process.env, now = Date.now() / 1000, self = selfCommand(), execPath = process.execPath): boolean {
   if (muted(env) || !installedBinary(execPath)) return false;
+  const start = (command: string, name: string) => {
+    const log = openSync(join(cacheDir(env), name), "w", 0o600);
+    try { spawnDetached(self[0]!, [...self.slice(1), command], { cwd: homedir(), stdio: ["ignore", log, log], env: env as NodeJS.ProcessEnv }).unref(); } finally { closeSync(log); }
+  };
+  // Right after an update of Shikigami, not with the next look for one: what is new in it may need a newer tool (#824).
+  try { if (toolsDue(env)) { claimTools(env); start(KEEP_TOOLS_COMMAND, "tools.log"); } } catch { /* the next round */ }
   try {
     const next = readFound(env).next_at ?? 0;
     if (now < next && next < now + 2 * DAY) return false; // a clock that was set back does not end the updates
     noteFound(env, { next_at: Math.floor(now + 15 * MINUTE) }); // claimed first: others that come now start none
-    const log = openSync(join(cacheDir(env), "update.log"), "w", 0o600);
-    try { spawnDetached(self[0]!, [...self.slice(1), UPDATE_CHECK_COMMAND], { cwd: homedir(), stdio: ["ignore", log, log], env: env as NodeJS.ProcessEnv }).unref(); } finally { closeSync(log); }
+    start(UPDATE_CHECK_COMMAND, "update.log");
     return true;
   } catch { return false; /* the next round */ }
 }
@@ -226,7 +235,7 @@ function used(args: readonly string[]): string {
   return [app, sub, ...((sub === "oncall" || sub === "party") && word(op) ? [op] : [])].join(" ");
 }
 /** since: the version it began with. used: its commands. told: the versions it heard of. */
-interface Seen { since: string; used: string[]; told: string[] }
+interface Seen { since: string; used: string[]; told: string[]; /** When it last used a tool that is updated with Shikigami. */ tools?: Record<string, number> }
 function seen(text: string): Seen {
   try { const x = JSON.parse(text) as Seen; if (typeof x?.since === "string" && Array.isArray(x.used) && Array.isArray(x.told)) return x; } catch { /* written before 0.96: the version alone */ }
   return { since: text, used: [], told: [] };
@@ -255,6 +264,26 @@ export function newsFor(current: string, env: Env, lang: Locale = detectLang(), 
   if (fresh.length === 0) return "";
   return NAME + " " + words[lang].now(current, fresh.slice(0, 3).map((v) => table[v]![lang]).join(lang === "zh" || lang === "ja" ? "；" : "; "));
 }
+/** For a command that a session ran itself: a tool in it got a new version since this session last used it, and what the session
+ * knows of it is from before (#824). Said once; only the names of the tools are kept. */
+export function toolNews(env: Env, command: string, lang: Locale = detectLang(), now = Date.now()): string {
+  const key = SESSIONS.find((k) => env[k]);
+  const here = key ? RAISED.filter((t) => new RegExp("(?:^|[\\s;&|(/])" + t + "(?=\\s|$)").test(command)) : [];
+  if (here.length === 0) return "";
+  const at = join(seenDir(env), createHash("sha256").update(env[key!]!).digest("hex").slice(0, 24));
+  let s: Seen;
+  try { s = seen(readFileSync(at, "utf8").trim()); } catch { return ""; }
+  const { renewed } = toolState(env), fresh = here.filter((t) => { const was = s.tools?.[t], r = renewed[t]; return was !== undefined && r !== undefined && was < r.at; });
+  s.tools = { ...s.tools, ...Object.fromEntries(here.map((t) => [t, now])) };
+  writeFileSync(at, JSON.stringify(s) + "\n");
+  return fresh.length === 0 ? "" : toolWords[lang](fresh.map((t) => t + " " + renewed[t]!.version).join(", "));
+}
+const toolWords: Record<Locale, (what: string) => string> = {
+  zh: (w) => w + " 是这个会话开着的时候更新的，用法可能变了。接着用之前，重新读一遍它的 skill。",
+  en: (w) => w + " was updated while this session was open, and how it is used may have changed. Read its skill again before you go on with it.",
+  ja: (w) => w + " はこのセッションの途中で更新されました。使い方が変わった可能性があるため、続ける前に skill を読み直してください。",
+  es: (w) => w + " se actualizó con esta sesión abierta y su uso puede haber cambiado. Vuelve a leer su skill antes de seguir.",
+};
 /** Sessions of long ago. */
 function forget(env: Env) {
   try { for (const f of readdirSync(seenDir(env))) { const at = join(seenDir(env), f); if (Date.now() - statSync(at).mtimeMs > 60 * DAY * 1000) unlinkSync(at); } } catch { /* none yet */ }

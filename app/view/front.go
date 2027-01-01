@@ -87,12 +87,12 @@ func (m *Model) frontRow() {
 func (m *Model) front() {
 	t := m.T.Front
 	at := m.fronted
-	column(t.Name+m.T.Apps.Beta, func() {
+	m.column(t.Name+m.T.Apps.Beta, func() {
 		ui.Show(func() bool { return at().Connected }, func() {
 			button(m.T.Apps.Manage, nil, plain, func() { m.connect(desk.FrontBot) }).Label(m.T.Apps.Manage + " " + t.Bot).Disabled(m.locked)
 		})
 	})
-	sheet(func() {
+	m.sheet(func() {
 		ui.Show(func() bool { return m.snap.Get().Fault == desk.Stopped }, func() {
 			notice(m.T.Douyin.ServiceOff, func() {
 				button(m.T.FaultFix[desk.Stopped], nil, plain, func() { m.Do(desk.Action{Do: desk.Retry}) }).Disabled(m.locked)

@@ -4,10 +4,15 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "What waits for somebody, in one place": { zh: "在等谁、等什么，都列在一处", ja: "だれを待っているか、1 か所で分かる", es: "Qué espera y a quién, en un solo lugar", ko: "누구를 기다리는지 한곳에" },
+  "People and memory lead to each other": { zh: "人脉和记忆互相能点过去", ja: "人脈と記憶がつながりました", es: "Las personas y la memoria, enlazadas", ko: "인맥과 기억이 이어집니다" },
+  "Agree on the phone with your face": { zh: "手机上刷脸就能同意", ja: "スマホの顔認証で承認", es: "Acepta en el teléfono con la cara", ko: "휴대폰에서 얼굴로 허락" },
+  "Sign-in pages no longer stop a session": { zh: "碰到要登录的网站，会话不再卡住", ja: "ログイン画面でセッションが止まりません", es: "Iniciar sesión ya no detiene a una sesión", ko: "로그인 화면에서 세션이 멈추지 않습니다" },
   "The settings, sorted and searchable": { zh: "设置分了类，能搜了", ja: "設定を整理し、検索できるように", es: "Los ajustes, ordenados y con búsqueda", ko: "설정을 정리하고 검색을 넣었습니다" },
   "Answer a session without going to its tab": { zh: "不用切标签，直接回会话", ja: "タブへ行かずにセッションへ返事", es: "Responde a una sesión sin ir a su pestaña", ko: "탭으로 가지 않고 세션에 답하기" },
   "It keeps going when nobody is there": { zh: "人走开了，它照样往下做", ja: "だれもいなくても続きます", es: "Sigue aunque no haya nadie", ko: "아무도 없어도 계속합니다" },
   "A second AI when the allowance is used up": { zh: "额度用完，换另一家 AI 接着回", ja: "利用枠を使い切ったら、2 つ目の AI が返信", es: "Una segunda IA cuando se agota el cupo", ko: "사용량이 떨어지면 두 번째 AI가 답합니다" },
+  "Smaller changes in 0.102": { zh: "0.102 的其他变化", ja: "0.102 のそのほかの変更", es: "Otros cambios de la 0.102", ko: "0.102의 그 밖의 변경" },
   "Smaller changes in 0.101": { zh: "0.101 的其他变化", ja: "0.101 のそのほかの変更", es: "Otros cambios de la 0.101", ko: "0.101의 그 밖의 변경" },
   "Memory is a map": { zh: "记忆变成一张图", ja: "記憶が 1 枚の図になりました", es: "La memoria es un mapa", ko: "기억이 한 장의 지도가 되었습니다" },
   "Shikigami gets to know the people in your chats within a day": { zh: "聊天里的人，一天左右就能认完", ja: "チャットの相手を 1 日ほどで覚えます", es: "Conoce a la gente de tus chats en un día", ko: "채팅 속 사람들을 하루 만에 익힙니다" },
@@ -114,6 +119,18 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "What waits for somebody, in one place": {
+    ko: "세션이 무엇을, 누구에게서 기다리는지 적어 둡니다. 나를 기다리는 일은 개요와 휴대폰에 나오고, 선택지를 누르기만 하면 됩니다. '알아서 하기'를 켜 두면 30분 동안 답이 없을 때 되돌릴 수 있는 일만 추천대로 진행하고, 나중에 바꿀 수 있습니다. 삭제, 지출, 권한, 운영 배포는 항상 나를 기다립니다. 동료에게는 근무 시간에만 다시 묻고 휴가 중에는 묻지 않습니다. 누군가 부탁한 일이 끝나면 알려 주라고 세션에 전합니다. 공휴일은 아직 모릅니다. 대역으로 시험했고, 실제 세션으로 며칠 써 보지는 않았습니다.",
+  },
+  "People and memory lead to each other": {
+    ko: "사람을 열면 함께 겪은 일, 사람, 대화, 세션이 작은 지도로 나옵니다. 크게 열 수 있고, 한 걸음 돌아가면 다시 그 사람입니다. 지도는 얼굴 사진과 종류별 표시로 알아보기 쉬워졌고, 끝나지 않은 일이 눈에 띄며, 한 종류만 볼 수도 있습니다. 어디서든 지도와 목록을 바꿀 수 있습니다. 기억마다 어느 대화, 세션, 메모에서 왔는지, 누가 언제 말했는지, AI가 정리한 것인지 나옵니다.",
+  },
+  "Agree on the phone with your face": {
+    ko: "삭제, 지출, 권한, 운영 배포, 웹사이트 로그인 요청을 휴대폰에서 얼굴이나 지문으로 허락할 수 있습니다. 처음 한 번 휴대폰에서 등록을 누르고 Mac에서 같은 숫자인지 확인한 뒤 Touch ID나 Mac 암호로 허용합니다. 등록하기 전에는 지금처럼 누르면 되고, 등록한 뒤에는 모든 휴대폰에서 얼굴이나 지문이 필요합니다. 휴대폰을 잃어버리면 나와의 대화에 'shikigami I lost my phone'이라고 쓰세요. 실제 iPhone과 Android에서는 아직 시험하지 않았습니다.",
+  },
+  "Sign-in pages no longer stop a session": {
+    ko: "로그인 화면을 만난 세션이 나에게 묻고, 그동안 다른 일을 합니다. 이번만, 오늘, 항상 중에서 고르면 Bitwarden이나 1Password에 저장한 계정을 씁니다. 보통 AI는 암호를 보지 않습니다. 은행, 결제, 암호 보관함은 매번 묻습니다. 아직 나오지 않은 chrome-use 다음 버전이 필요하고, 그때까지는 세션이 그렇게 알려 줍니다. Bitwarden이 열려 있어야 하므로 Mac이 잠겨 있으면 쓸 수 없습니다.",
+  },
   "The settings, sorted and searchable": {
     ko: "설정 맨 위에 검색이 있고, 그 아래 여섯 줄로 나뉩니다. 줄마다 지금 상태가 나오고, 로그인이 만료된 것처럼 처리할 일도 거기에 적힙니다. 설정이 하는 일은 그대로입니다.",
   },
@@ -125,6 +142,9 @@ export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
   },
   "A second AI when the allowance is used up": {
     ko: "설정의 AI와 답장에서 두 번째 AI를 고를 수 있습니다. 첫 번째 AI의 사용량이 떨어지면 대신 답장을 쓰고, 회복되면 돌아옵니다. 대화 내용이 그 AI에도 전달되므로 고르기 전까지는 꺼져 있습니다. 대화마다 뺄 수 있습니다.",
+  },
+  "Smaller changes in 0.102": {
+    ko: "나온 지 3일 된 버전만 설치하도록 고를 수 있고, 업데이트 뒤 앱을 자동으로 다시 열지도 정할 수 있습니다. 제목이 없는 세션에는 프로젝트, AI 종류, 시작 시각이 나옵니다. 보류된 메시지는 이유를 한꺼번에 알려 주어 한 번만 고치면 됩니다.",
   },
   "Smaller changes in 0.101": {
     ko: "사용량이 떨어져 빠진 일일 보고는 회복된 뒤 씁니다. 오프라인이나 일시 정지 중에 못 읽은 예전 대화는 나중에 읽습니다. 직접 고치고 싶은 이슈에는 `/take`라고 댓글을 달면 맡겨 둡니다.",

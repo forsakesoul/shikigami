@@ -43,8 +43,8 @@ func (m *Model) settings() {
 			return
 		case madeShelf:
 			if x := shelfOf(place); x.id != "" {
-				under(x.name(m.T), m.T.Made.Back, func() { m.goUp(x.id) })
-				sheet(func() { x.draw(m) })
+				m.under(x.name(m.T), func() { m.goUp(x.id) })
+				m.sheet(func() { x.draw(m) })
 				return
 			}
 			at = ""
