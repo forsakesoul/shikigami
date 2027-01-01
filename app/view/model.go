@@ -749,7 +749,7 @@ func (m *Model) copy(command string) {
 // Ask shows a whole request, to be agreed to or left.
 func (m *Model) Ask(id string) {
 	if a, ok := m.askOf(id); ok && m.weighty(a) {
-		m.agreeHere(id)
+		m.agreeHere(id, false)
 		return
 	}
 	if a, ok := m.signsIn(id); ok {

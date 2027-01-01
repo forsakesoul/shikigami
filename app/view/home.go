@@ -348,7 +348,7 @@ func (m *Model) ask(a desk.Ask) {
 		}
 		button(t.AgreeDots, nil, primary, func() {
 			if m.weighty(a) {
-				m.agreeHere(a.ID)
+				m.agreeHere(a.ID, false)
 				return
 			}
 			m.Do(desk.Action{Do: desk.Agree, ID: a.ID, Name: a.From})

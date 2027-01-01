@@ -26,6 +26,8 @@ func (c *Client) askMac(ctx context.Context, m map[string]any, to any) error {
 			return desk.ErrMacOld
 		case "notowner":
 			return desk.ErrNotOwner
+		case "never":
+			return desk.ErrNever
 		}
 	}
 	if err != nil {
@@ -99,6 +101,12 @@ func (c *Client) Agreed(ctx context.Context, seen desk.Ask, choice string, now t
 	if c.Grants == nil {
 		return desk.ErrReadOnly
 	}
+	if text, until, ok := desk.SameOf(choice); ok {
+		if seen.Same.Text == "" {
+			return desk.ErrGone
+		}
+		return c.share(ctx, seen, text, until, name, key)
+	}
 	if seen.Site.Host == "" {
 		_, err := c.call(ctx, map[string]any{"do": "act", "act": map[string]any{"do": desk.AgreeSealed, "id": seen.ID, "request": seen.Text}})
 		return err
@@ -116,21 +124,33 @@ func (c *Client) Agreed(ctx context.Context, seen desk.Ask, choice string, now t
 
 // Took ends what was agreed to on a phone, or with an empty key on any.
 func (c *Client) Took(key string) {
-	if c.Grants == nil {
-		return
-	}
-	list, err := c.Grants.List()
-	if err != nil {
-		return
-	}
-	var ids []string
-	for _, x := range list {
-		if x.Pair != "" && (key == "" || x.Pair == key) {
-			ids = append(ids, x.ID)
+	theirs := func(pair string) bool { return pair != "" && (key == "" || pair == key) }
+	if c.Grants != nil {
+		if list, err := c.Grants.List(); err == nil {
+			var ids []string
+			for _, x := range list {
+				if theirs(x.Pair) {
+					ids = append(ids, x.ID)
+				}
+			}
+			if len(ids) > 0 {
+				_ = c.Grants.Drop(ids) // gone for this run also when the keychain does not answer
+				c.tellSites()
+			}
 		}
 	}
-	if len(ids) > 0 {
-		_ = c.Grants.Drop(ids) // gone for this run also when the keychain does not answer
-		c.tellSites()
+	if c.Passes != nil {
+		if list, err := c.Passes.List(); err == nil {
+			var ids []string
+			for _, x := range list {
+				if theirs(x.Pair) {
+					ids = append(ids, x.ID)
+				}
+			}
+			if len(ids) > 0 {
+				_ = c.Passes.Drop(ids)
+				c.tellPasses()
+			}
+		}
 	}
 }

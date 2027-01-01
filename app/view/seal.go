@@ -5,6 +5,8 @@ import (
 	"errors"
 	"slices"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -40,14 +42,14 @@ func (m *Model) weighty(a desk.Ask) bool {
 }
 
 // agreeHere shows what the Mac wrote down of a request, to be signed. A phone
-// that the Mac does not know yet is registered first.
-func (m *Model) agreeHere(id string) {
+// that the Mac does not know yet is registered first. All is for all work like it.
+func (m *Model) agreeHere(id string, all bool) {
 	x := m.seals()
 	go func() {
 		ctx := context.Background()
 		on, err := x.Sealed(ctx)
 		if err == nil && !on {
-			m.post(func() { m.sealing.Set(&sealing{then: func() { m.agreeHere(id) }, over: make(chan struct{})}) })
+			m.post(func() { m.sealing.Set(&sealing{then: func() { m.agreeHere(id, all) }, over: make(chan struct{})}) })
 			return
 		}
 		var slip desk.Slip
@@ -60,6 +62,16 @@ func (m *Model) agreeHere(id string) {
 				return
 			}
 			m.sealOn.Set("on")
+			if all {
+				if slip.Same == nil {
+					m.fail(desk.ErrGone)
+					return
+				}
+				x := shares(slip.Asks())
+				x.slip = &slip
+				m.sharing.Set(x)
+				return
+			}
 			m.entering.Set(&entering{ask: slip.Asks(), choice: ui.NewSignal(0), wrong: ui.NewSignal(""), busy: ui.NewSignal(false), slip: &slip})
 		})
 	}()
@@ -256,4 +268,11 @@ func (m *Model) sealAsking() {
 			go func() { _ = m.Phones.Seal(was.code, false) }()
 		}
 	})
+}
+
+// upper is for a sentence that goes on after the app's name on a Mac, and stands
+// alone on a phone.
+func upper(t string) string {
+	r, n := utf8.DecodeRuneInString(t)
+	return string(unicode.ToUpper(r)) + t[n:]
 }

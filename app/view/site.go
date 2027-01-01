@@ -29,7 +29,7 @@ var siteChoices = [4]string{desk.SiteOnce, desk.SiteToday, desk.SiteAlways, desk
 // while another Mac is looked at, it says where.
 func (m *Model) signIn(a desk.Ask) {
 	if m.weighty(a) {
-		m.agreeHere(a.ID)
+		m.agreeHere(a.ID, false)
 		return
 	}
 	if !a.Site.Here || m.afar() {
@@ -137,7 +137,7 @@ func (m *Model) letIn(x *entering) {
 	if x.slip != nil {
 		notYou, why = m.T.Seal.NotYou, m.T.Seal.Agree(x.ask.From)
 		if at := x.ask.Site; at.Host != "" {
-			why = m.T.SignIn.Prove(at.Host, at.Project, choice)
+			why = upper(m.T.SignIn.Prove(at.Host, at.Project, choice))
 		}
 	}
 	go func() {
@@ -155,7 +155,7 @@ func (m *Model) letIn(x *entering) {
 			}
 			m.entering.Set(nil)
 			if errors.Is(err, desk.ErrSealGone) { // another face or finger since: register anew
-				m.agreeHere(x.ask.ID)
+				m.agreeHere(x.ask.ID, false)
 				return
 			}
 			if err != nil {

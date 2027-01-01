@@ -39,12 +39,16 @@ func sealed(t *testing.T) *sealBench {
 	b := &sealBench{T: t, asks: map[string]desk.Ask{
 		"site": {ID: "site", From: "atlas-7", Text: "sign in", Site: desk.LoginAsk{Login: desk.Login{Host: "app.example.com", Manager: "bitwarden", Item: "i1", Name: "ex***"}, Project: "Atlas", Why: "the log"}},
 		"work": {ID: "work", From: "atlas-7", Text: "Delete the old backups"},
+		"kind": {ID: "kind", From: "atlas-7", Text: "Deploy 1.4", Same: desk.Routine{Project: "Atlas", Text: "deploy to staging"}},
 	}}
 	b.h, b.w = setup(t)
 	b.h.ProveSeal = func(string) error { return b.proof }
 	b.h.Asked = func(id string) (desk.Ask, bool) { a, ok := b.asks[id]; return a, ok }
 	b.h.Give = func(a desk.Ask, choice string, by Phone) error {
 		b.gave = append(b.gave, given{a.ID, choice, by.Name})
+		if text, _, ok := desk.SameOf(choice); ok && strings.Contains(text, "delete") {
+			return desk.ErrNever
+		}
 		return nil
 	}
 	b.h.Took = func(key string) { b.took = append(b.took, key) }
@@ -243,6 +247,37 @@ func TestSeal(t *testing.T) {
 		}
 		if why := b.sign(c, k2, x.Nonce, x.Raw, "once", "once"); why != "expired" {
 			t.Errorf("after it was taken back: %q", why)
+		}
+	})
+}
+
+// All work of a kind: the phone signs its text and its end.
+func TestSealForAKindOfWork(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		b := sealed(t)
+		defer b.end()
+		c := b.one()
+		k, raw := aKey(t)
+		b.register(c, raw)
+		if x := b.slip(c, "work"); x.Same != nil {
+			t.Error("offered where the session did not propose it")
+		}
+		x, end := b.slip(c, "kind"), time.Now().Add(24*time.Hour)
+		if x.Same == nil || *x.Same != b.asks["kind"].Same {
+			t.Fatalf("%+v", x.Same)
+		}
+		if why := b.sign(c, k, x.Nonce, x.Raw, desk.ForSame("deploy to staging", end), desk.ForSame("deploy to staging", end.Add(time.Hour))); why != "notowner" {
+			t.Errorf("another end: %q", why)
+		}
+		wide := desk.ForSame("deploy and delete", end)
+		x = b.slip(c, "kind")
+		if why := b.sign(c, k, x.Nonce, x.Raw, wide, wide); why != "never" {
+			t.Errorf("%q", why)
+		}
+		all := desk.ForSame("deploy to staging", end)
+		x = b.slip(c, "kind")
+		if why := b.sign(c, k, x.Nonce, x.Raw, all, all); why != "" || b.gave[len(b.gave)-1].choice != all {
+			t.Error(why, b.gave)
 		}
 	})
 }

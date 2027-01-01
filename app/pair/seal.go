@@ -296,6 +296,9 @@ func (h *Host) slip(key, ask string) (string, error) {
 	if a.Site.Host != "" {
 		x.Text, x.Site, x.Project, x.Guarded, x.Why = "", &a.Site.Login, a.Site.Project, a.Site.Guarded, a.Site.Why
 	}
+	if a.Same.Text != "" {
+		x.Same = &a.Same
+	}
 	text, err := json.Marshal(x)
 	if err != nil {
 		return "", errors.New("failed")
@@ -346,7 +349,9 @@ func (h *Host) sign(key, nonce, choice string, sig []byte) error {
 		return errors.New("notowner")
 	}
 	switch err := h.Give(x.ask, choice, p); {
-	case errors.Is(err, desk.ErrGone), errors.Is(err, desk.ErrNever):
+	case errors.Is(err, desk.ErrNever):
+		return errors.New("never")
+	case errors.Is(err, desk.ErrGone):
 		return errors.New("gone")
 	case err != nil:
 		return errors.New("failed")
