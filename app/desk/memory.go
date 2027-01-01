@@ -185,3 +185,8 @@ const (
 	// SplitThing makes the day in Text a matter of its own.
 	SplitThing Verb = "mm-split"
 )
+
+// PhoneReader returns only the summary fields of daily matters, on demand.
+type PhoneReader interface {
+	PhoneMatters(context.Context, string, string, int) (Things, error)
+}

@@ -286,11 +286,12 @@ export interface DailyPage {
   /** The review of a year, undefined where there is none. */
   year(year: number): object | undefined;
 }
-/** What can be looked up again, and what belongs together (docs/memory.md). Handed in like the accounts, and never for a paired phone. */
+/** What can be looked up again, and what belongs together (docs/memory.md). Only the phone projection may be sent to a paired phone. */
 export interface MemoryPage {
   /** The file was replaced: it is opened anew. */
   renew?(): void;
   /** Matters, newest first; with a key those of that person. */
+  phone?(who: string, query: string, from: number): object;
   view(who: string): object;
   one(id: string): object | undefined;
   /** tied: also words and projects, which only the map knows. */
@@ -580,6 +581,13 @@ export class AppSession {
         case "find": return { id, ok: { items: await this.find(chatApp(m.app), m.scope === "group" ? "group" : "person", text(m.query)) } };
         case "folk": return { id, ok: await this.folk(chatApp(m.app), text(m.query)) };
         // Read only, and without what a phone does not get: see folks.ts.
+        case "phone-memory": {
+          const page = this.deps.memory;
+          if (!this.withFolks || this.withPeople || !page?.phone) throw new Refused("unknown");
+          const who = text(m.key, 200);
+          if (who && !folk(this.everybody(), who)) throw new Refused("gone");
+          return { id, ok: page.phone(who, text(m.query, 100), Number(m.from)) };
+        }
         case "folks": return { id, ok: folks(this.everybody(), text(m.query, 100), text(m.circle, 10), Number(m.from)) };
         case "person": {
           const got = folk(this.everybody(), text(m.key, 200));
@@ -2498,7 +2506,7 @@ export class AppSession {
       asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), ...(a.wait ? { question: a.text, next: a.wait.next, ...(a.choice ? { picks: a.choice.options.join("\n"), best: a.choice.best + 1 } : {}), ...(a.wait.took ? { took: a.wait.took.best + 1 } : {}), ...codeView(a, this.deps.now()) } : {}), from: this.sessionName(a.owner), at: iso(a.at), ...(this.withPeople && yesAtOnce(a) ? { once: true } : {}), ...((this.seals || this.sealsSoon) && heavy(a) ? (this.seals ? { heavy: true } : { sealable: true }) : {}), ...(this.withPeople && a.final ? { final: a.final } : {}), ...((this.shares || this.seals || this.sealsSoon) && canShare(a) ? { same: a.same } : {}), ...(a.site ? { site: { ...a.site.at, project: a.site.project, why: a.site.why, guarded: guarded(a.site.at), here: this.sites !== undefined } } : {}), canOpen: this.canOpen(a.owner, tabs),
         ...(a.message_for ? { to: this.shown({ name: a.message_for.title ?? this.nameOf(lark, a.message_for.chat) }).name, ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.stands(a) } : { text: this.stands(a) }) })),
       ...(this.withPeople && this.deps.outcomes ? { runs: this.deps.outcomes(agreedRuns(lark, this.deps.now())) } : {}),
-      chats: this.desks.filter(this.shows).flatMap((d) => this.chats(d, tabs)), crew: this.crew(), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), readings: readings(this.desk, this.deps.now()).map((r) => ({ ...r, ...(r.next ? { next: iso(r.next) } : {}), ...(r.until ? { until: iso(r.until) } : {}), ...(r.last ? { last: iso(r.last) } : {}) })), doubts: doubts(this.desk, this.deps.now()), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : this.withFolks ? { folks: true } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), ...(this.withPeople && this.deps.todos ? { todos: this.deps.todos.view() } : {}), ...(this.withPeople && this.deps.memory ? { memory: {} } : {}), douyin: this.deps.accounts?.view(), ...(this.withPeople && this.deps.wecom ? { wecom: this.deps.wecom.view() } : {}), ...(this.withPeople && this.deps.front ? { front: this.fronted() } : {}),
+      chats: this.desks.filter(this.shows).flatMap((d) => this.chats(d, tabs)), crew: this.crew(), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), readings: readings(this.desk, this.deps.now()).map((r) => ({ ...r, ...(r.next ? { next: iso(r.next) } : {}), ...(r.until ? { until: iso(r.until) } : {}), ...(r.last ? { last: iso(r.last) } : {}) })), doubts: doubts(this.desk, this.deps.now()), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : this.withFolks ? { folks: true, ...(this.deps.memory?.phone ? { phoneMemory: true } : {}) } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), ...(this.withPeople && this.deps.todos ? { todos: this.deps.todos.view() } : {}), ...(this.withPeople && this.deps.memory ? { memory: {} } : {}), douyin: this.deps.accounts?.view(), ...(this.withPeople && this.deps.wecom ? { wecom: this.deps.wecom.view() } : {}), ...(this.withPeople && this.deps.front ? { front: this.fronted() } : {}),
       follow: this.follows(),
       delegates: this.deciders().flatMap((d) => settings(d).map((x) => ({ ...this.decides(d, x), grave: x.grave === true, at: iso(x.at), ...(x.by ? { by: this.sessionName(x.by) } : {}) }))),
       momentReplies: this.desks.filter(d => d.app === "wechat" && this.shows(d) && d.plan()).map(momentPanel),

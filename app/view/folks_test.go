@@ -90,3 +90,43 @@ func TestPhonePeopleShots(t *testing.T) {
 		}
 	}
 }
+
+func TestPhoneLibrary(t *testing.T) {
+	for _, tag := range words.Tags {
+		t.Run(tag, func(t *testing.T) {
+			b := phone(t, demo.Normal, pageHome, tag, Remote{})
+			w := b.m.T
+			b.has(w.Folks.Title, w.Memory.Title)
+			draw := func(name string) {
+				if dir := os.Getenv("SHOTS"); dir != "" {
+					shoot(t, filepath.Join(dir, "library-"+name+"-"+tag+".png"), b.tt.Image())
+				}
+			}
+			draw("home")
+			b.click(w.Folks.Title)
+			b.has(w.Net.Search)
+			b.m.back()
+			b.settle()
+			b.click(w.Memory.Title)
+			b.tt.Advance(time.Second)
+			b.settle()
+			got, err := b.d.PhoneMatters(t.Context(), "", "", 0)
+			if err != nil || len(got.Matters) == 0 {
+				t.Fatal("missing demo matters")
+			}
+			b.has(got.Matters[0].Title)
+			draw("memory")
+			if u := b.tt.Untracked(); len(u) > 0 {
+				t.Errorf("untracked: %v", u)
+			}
+			if tag != "zh-Hans" && len(b.foreign(tag)) > 0 {
+				t.Error("unexpected Chinese text")
+			}
+			b.m.back()
+			b.settle()
+			if b.m.page.Peek() != pageHome {
+				t.Error("did not return home")
+			}
+		})
+	}
+}

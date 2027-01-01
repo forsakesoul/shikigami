@@ -287,4 +287,10 @@ func (m *Model) folkCard(x desk.Card) {
 	if x.More {
 		ui.Text(t.Folks.OnMac).Style(small, s.Padding(18, 0, 0, 0))
 	}
+	ui.Show(func() bool { return m.snap.Get().PhoneMemory }, func() {
+		expand := ui.NewSignal(false)
+		button(t.Memory.With(k.Name), icons.Brain, plain, func() { expand.Set(!expand.Peek()) })
+		ui.Show(expand.Get, func() { m.phoneMatters(k.ID) })
+	})
+
 }

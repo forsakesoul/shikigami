@@ -13,6 +13,7 @@ import { meetingsIn } from "../meetings.ts";
 import { Matters, memoryPath, type Agreed, type Folk, type Hit, type Page, type Session, type Sources, type Thing } from "../matters.ts";
 import { NONE, wordOf } from "../memory-words.ts";
 import { originLine, type Origin } from "../memory-origin.ts";
+import { phoneMatters } from "./phone-memory.ts";
 import { secretive } from "../secretive.ts";
 import { sessionAddress } from "../sessions/address.ts";
 import { History } from "../sessions/history.ts";
@@ -120,6 +121,7 @@ export function memoryPage(desk: () => Desk, env: NodeJS.ProcessEnv = process.en
   const side = (id: string) => { const t = at().get(id); return t && { id, title: t.title, outcome: t.outcome, to: iso(t.to) }; };
   return {
     renew() { try { m?.close(); } catch { /* it was broken */ } m = undefined; },
+    phone(who, query, from) { return phoneMatters(at().ranked(who || undefined), query, from); },
     view(who) {
       const list = at().ranked(who || undefined), quiet = list.filter((t) => t.quiet), doubt = who ? undefined : kept((l) => wondered(l, Date.now()));
       const a = doubt && side(rootOf(doubt.a)), b = doubt && side(rootOf(doubt.b));

@@ -23,6 +23,9 @@ func (m *Model) home() {
 				ui.Text(m.T.ReadOnlySub).Style(small, s.TextColor(s.Palette.Text), s.Grow(1), s.MinWidth(0))
 			})
 		})
+		if onPhone {
+			m.phoneLibrary()
+		}
 		m.hero()
 		m.twiceNote()
 		m.behind()
