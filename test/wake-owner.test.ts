@@ -1,3 +1,4 @@
+import { coveredBy, recordWake } from "../src/wake-receipts.ts";
 // Who sent it answers it (#151): a quote wakes the session that wrote the message, whoever follows the chat.
 import { expect, test } from "bun:test";
 import { larkWake, senderWaker, takeWatches } from "../src/platforms/lark/cli.ts";
@@ -69,6 +70,24 @@ function world(mode: "group" | "p2p" = "group") {
     refused: (who: string, id: string) => refused(readState(env), CHAT, [who], handoffMessages("en"), id, false, clock),
   };
 }
+
+test("a watch skips a confirmed follow-up and records only successful deliveries", async () => {
+  const w = world();
+  w.send(SENDER, "om_sent1");
+  w.said("om_answer1", "First", { reply_to: "om_sent1" });
+  updateState(w.env, (s) => recordWake(s, "follow", SENDER, CHAT, ["om_answer1"], w.now()));
+  await w.round();
+  expect(w.who()).toEqual([]);
+  expect(readState(w.env).wakeCounts).toEqual({ candidates: 1, merged: 1 });
+  w.said("om_answer2", "Next", { reply_to: "om_sent1" });
+  w.codes([1, 0]);
+  await w.round();
+  const received = () => coveredBy(readState(w.env), "chat", SENDER, CHAT, "om_answer2", w.now());
+  expect(received()).toBe(false);
+  await w.round();
+  expect(received()).toBe(true);
+  expect(w.who()).toEqual([SENDER, SENDER]);
+});
 
 for (const how of ["send", "partySend"] as const) test("a quote in a group wakes the session that sent the message, not the group's (" + how + ")", async () => {
   const w = world();

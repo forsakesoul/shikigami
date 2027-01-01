@@ -26,7 +26,7 @@ import { sayState, stateOf, type State } from "./free.ts";
 import { keptAddress, type ChatSession } from "../../sessions/address.ts";
 import { readSent, textHash } from "./sent-log.ts";
 import { lately } from "../../lately.ts";
-import { binding, control, digest } from "./routing.ts";
+import { control, digest } from "./routing.ts";
 import { later } from "../later.ts";
 import { deniesAi } from "../../mark.ts";
 import { passesChatCheck } from "../../chat-check.ts";
@@ -38,7 +38,8 @@ import { troubleSaid } from "../../ai-old.ts";
 import { troubleText, type RunTrouble } from "../../run-trouble.ts";
 import { selfTyped } from "../../idle.ts";
 import { reaches } from "../../sessions/put-state.ts";
-import { messageTime, updateState } from "../../wake.ts";
+import { compareWake, coveredBy, recordWake } from "../../wake-receipts.ts";
+import { dmWake, messageTime, updateState } from "../../wake.ts";
 import { talking } from "../../queue.ts";
 import { ONCALL } from "../../things.ts";
 
@@ -758,13 +759,33 @@ async function wake(desk: Desk, owner: string, text: string): Promise<boolean> {
   return reaches(out, owner);
 }
 async function answered(main: Desk, desk: Desk, f: Followup, answers: LarkMessage[], at: number): Promise<void> {
-  const l = lang(main), body = answers.map((m) => (readable(m) ? m.content!.trim() : "[" + m.msg_type + "]")).join("\n").slice(0, 600);
-  if (f.owner) {
-    // It follows this chat itself and was woken by the message already.
-    const state = desk.wake(), ids = answers.map((m) => m.message_id ?? "");
-    if (binding(state, f.chat)?.owner === f.owner && ids.some((id) => state.handled.includes(id))) return;
+  const l = lang(main), owner = f.owner;
+  if (owner && desk.app === "lark") {
+    // listen() already closed the follow-up. A busy state file must not lose its answer.
+    try {
+      answers = updateState(process.env, (s) => {
+        const fresh = answers.filter((m) => !coveredBy(s, "chat", owner, f.chat, m.message_id, at));
+        compareWake(s, !fresh.length);
+        return fresh;
+      });
+    } catch { /* deliver when uncertain */ }
+    if (!answers.length) return;
+  }
+  const full = answers.map((m) => (readable(m) ? m.content!.trim() : "[" + m.msg_type + "]")).join("\n");
+  const body = full.slice(0, 600);
+  if (owner) {
     const note = answerNote({ ...f, id: numbered(desk, f) }, body, "", l), own = keptAddress(desk.get<ChatSession | null>("session:" + f.chat));
-    if (await wake(desk, f.owner, note)) return;
+    const out = await dm(desk.exec, owner, note);
+    if (reaches(out, owner)) {
+      // A preview or attachment must not replace delivery of the original.
+      if (desk.app === "lark" && out && ["accepted", "delivered"].includes(dmWake(out) ?? "") &&
+          full === body && body && note.includes("> " + body.replaceAll("\n", "\n> "))) {
+        const ids = answers.filter((m) => m.msg_type === "text" && readable(m)).map((m) => m.message_id ?? "");
+        try { updateState(process.env, (s) => recordWake(s, "follow", owner, f.chat, ids, at)); }
+        catch { /* already delivered, allow the original through */ }
+      }
+      return;
+    }
     if (own && own !== f.owner && (await wake(desk, own, note))) return;
   }
   // Nobody to wake: the user hears it, and the chat is handed to a new session as it is when they cover one.

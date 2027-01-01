@@ -27,7 +27,7 @@ import { siteWords } from "./signin.ts";
 import type { Site } from "./site-grants.ts";
 import { tellLooser } from "./rule-news.ts";
 import { isHere, ruleNow } from "./rule-now.ts";
-import { ahead, bringBack, picked, tellBack, waitNote, type Wait } from "./wait.ts";
+import { ahead, bringBack, heardList, picked, tellBack, waitNote, type Wait } from "./wait.ts";
 import { items, put } from "./board.ts";
 import { codes } from "./wait-code.ts";
 import { nudge } from "./wait-nudge.ts";
@@ -672,7 +672,6 @@ export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
   for (const a of open) if (!a.to && over(a)) decide(desk, a.id, "expired", undefined, undefined, at);
   release(desk, at);
   if (up) await ahead(desk, at).catch(() => {}); // next look
-  if (up) await bringBack(desk, at).catch(() => {});
   if (up) await tellBack(desk, at).catch(() => {});
   if (up) await nudge(desk, at).catch(() => {});
   if (up) await remindDue(desk, at).catch(() => {});
@@ -747,7 +746,12 @@ export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
     if (a.state === "open") continue;
     if (at - (a.calm ? a.decided ?? a.at : a.at) > KEEP_MS && (a.decided ?? a.at) < from) { desk.db.run("delete from local where k=?", ["ask:" + a.id]); continue; }
     if (a.told || a.follow || a.reply || a.phone || a.inbound || (a.leave && a.owner === SELF) || (a.left && a.state === "expired") || (a.tries ?? 0) >= TRIES || at - (a.tried ?? 0) < AGAIN_MS) continue;
-    if (a.wait) { passedOn(desk, a, at, reaches(await dm(desk.exec, a.owner, waitNote(desk, a, lang(desk))), a.owner)); continue; }
+    if (a.wait) {
+      const told = reaches(await dm(desk.exec, a.owner, waitNote(desk, a, lang(desk))), a.owner);
+      passedOn(desk, a, at, told);
+      if (told) heardList(desk, a.owner, at); // waitNote includes the rest of this session's list
+      continue;
+    }
     if (a.calm) { calm.set(a.owner, [...(calm.get(a.owner) ?? []), a]); continue; }
     const out = await dm(desk.exec, a.owner, answerNote(a, lang(desk)));
     if (a.mandate && a.state === "yes" && !a.tries) for (const other of a.mandate.with) await dm(desk.exec, other, answerNote(a, lang(desk)));
@@ -758,6 +762,7 @@ export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
     const out = await dm(desk.exec, owner, some.map((a) => answerNote(a, lang(desk))).join("\n\n"));
     for (const a of some) passedOn(desk, a, at, reaches(out, owner));
   }
+  if (up) await bringBack(desk, at).catch(() => {});
 }
 
 /** What came of telling the session, for that answer only: one given meanwhile still has to be told. */
