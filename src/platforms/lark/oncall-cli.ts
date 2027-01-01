@@ -70,6 +70,7 @@ import { notesPage } from "../oncall-notes.ts";
 import { receivePage } from "../oncall-receive.ts";
 import { toolsPage } from "../oncall-tools.ts";
 import { followMail, mailRound } from "../oncall-mail.ts";
+import { followRefused } from "./ai-refused.ts";
 import { datesPage, followDates } from "../oncall-dates.ts";
 import { followAnswers } from "../answer.ts";
 import { followTry } from "../try-one.ts";
@@ -196,6 +197,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     void followWecom(desk);
     followFront(desk);
     void followMail(desk);
+    void followRefused(desk);
     void followDates(desk);
     void followWaiting(desk);
     const crew = async () => { const data = await who(process.env, () => askOcs(process.env), { need: [] }); return data && roster(data)?.sessions; };

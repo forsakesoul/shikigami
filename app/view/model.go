@@ -181,6 +181,8 @@ type Model struct {
 	packing *ui.Signal[*packing]
 	// wanting is what waits for the user to choose an AI.
 	wanting *ui.Signal[*desk.Action]
+	// swapping is the reading that is to go on with another AI or model.
+	swapping *ui.Signal[*desk.Action]
 	// rexFor is what waits for Rex to be installed, rexKnown that the user read
 	// what comes after it.
 	rexFor   *ui.Signal[*desk.Action]
@@ -351,7 +353,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		agenda: ui.NewSignalFunc(calendar{}, nil), moved: map[string]string{},
 		aloud: newAloud(), saying: ui.NewSignal(""), outbox: ui.NewSignalFunc([]outgoing(nil), nil),
 		day: ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil), yearOn: ui.NewSignal(0), dayGo: ui.NewSignal(""),
-		question: ui.NewSignal[*desk.Question](nil), wanting: ui.NewSignal[*desk.Action](nil), rexFor: ui.NewSignal[*desk.Action](nil), rexKnown: ui.NewSignal(false), steps: ui.NewSignal[*stepped](nil), sending: ui.NewSignal(false), starting: ui.NewSignal(starting{}), finding: command.NewState(),
+		question: ui.NewSignal[*desk.Question](nil), wanting: ui.NewSignal[*desk.Action](nil), swapping: ui.NewSignal[*desk.Action](nil), rexFor: ui.NewSignal[*desk.Action](nil), rexKnown: ui.NewSignal(false), steps: ui.NewSignal[*stepped](nil), sending: ui.NewSignal(false), starting: ui.NewSignal(starting{}), finding: command.NewState(),
 		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {},
 		MacShown: ui.NewSignal(false), MacAccess: ui.NewSignal(""), KeepMac: func(bool) {}, AskMac: func() {}, AllowNotices: func() {},
 		Permits: ui.NewSignalFunc(map[string]string(nil), nil), LookPermits: func() {}, Allow: func(string) {},
@@ -694,7 +696,7 @@ func (m *Model) done(a desk.Action) {
 	if m.Demo && (a.Do == desk.MailWork || a.Do == desk.OpenSession || a.Do == desk.OpenChat || a.Do == desk.Open) {
 		fn = func(string) string { return m.T.DemoOpen }
 	}
-	if a.Do == desk.UseAI {
+	if a.Do == desk.UseAI || a.Do == desk.SortWith {
 		fn = func(string) string { return m.T.AI.Changed }
 	}
 	if a.Do == desk.UseVoice || a.Do == desk.DropVoice {

@@ -90,7 +90,7 @@ import { readTabs, rexBlockOf, type Tabs } from "./tabs.ts";
 import { EVERYBODY } from "./trust.ts";
 import { learning, paused as held, RULES, type Rule } from "./know.ts";
 import { askMore, befriend, friendsAgain, friendTrouble } from "./friends.ts";
-import { hurry, recount, sweep, unsweep, type SideApp } from "./sweep.ts";
+import { goOn, hurry, recount, sweep, unsweep, type SideApp } from "./sweep.ts";
 import { signInScript } from "../../confined.ts";
 import { leftIn } from "./left.ts";
 import { People, peopleView, type Contact, type Shown } from "./people-view.ts";
@@ -120,7 +120,8 @@ import { choose } from "./notify.ts";
 import { ASK_COMMAND, Recommended, type Programs } from "../../recommended.ts";
 import { dropPlugin, knownPlugins, outcomes, type Known, type Outcome } from "../../plugins.ts";
 import { setSpare, spareOf, spareSince } from "../../ai-spare.ts";
-import { AI_NAME, choiceOf, choose as chooseAi, firstOf, programOf, SERVED, sessionAi, type FoundAi } from "../../ai.ts";
+import { AI_NAME, AIS, choiceOf, choose as chooseAi, envFor, firstOf, permit, programOf, refused, SERVED, sessionAi, setSorter, type Ai, type AiId, type FoundAi } from "../../ai.ts";
+import { MODELS_COMMAND, type Models } from "../../ai-models.ts";
 import { spent } from "../../ai-use.ts";
 import { smallOf } from "../../confined.ts";
 import { LEVELS, levelOf, setLevel } from "../../triage.ts";
@@ -201,7 +202,7 @@ const ACTING = ["mv-host", "mv-thing", "mv-now", "mv-no", "pause", "resume", "al
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
   "aw-say",
   "fd-cover", "fd-uncover", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-hide", "cn-aside", "pp-heard", "pp-skip", "pp-again", "in-auto", "in-hook", "in-x", "all-learn", "all-stop", "all-forget", "all-again", "all-more", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "mm-word", "mm-drop", "mm-keep", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-spare", "ch-spare", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "bk-back", "bk-save", "bk-open", "pa-on", "pa-off", "wx-seen", "up-seen", "tr-open", "tr-one", "tr-next", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-guard", "tl-try", "tl-end", "tl-calm", "bd-done", "aw-seen", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "wt-need", "gr-write", "gr-send", "gr-stop", "tk-say", "tk-hear", "tk-pick", "tk-yes", "tk-no", "tk-undo", "tk-again", "tk-work", "bg-show", "bg-again", "mw-look", "me-look", "me-start", "me-update", "me-open", "me-sync", "me-hub", "me-new", "me-connect", "me-stop", "me-calm", "me-in-look", "me-in-shut", "me-in-back", "me-in-from", "me-in-folder", "me-in-web", "me-in-paste", "me-in-read", "me-in-open", "me-in-all", "me-in-group", "me-in-one", "me-in-pick", "me-in-take", "me-in-undo"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-hide", "cn-aside", "pp-heard", "pp-skip", "pp-again", "in-auto", "in-hook", "in-x", "all-learn", "all-stop", "all-forget", "all-again", "all-more", "all-go", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "mm-word", "mm-drop", "mm-keep", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-spare", "ch-spare", "ai-small", "ai-tidy", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "bk-back", "bk-save", "bk-open", "pa-on", "pa-off", "wx-seen", "up-seen", "tr-open", "tr-one", "tr-next", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-guard", "tl-try", "tl-end", "tl-calm", "bd-done", "aw-seen", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "wt-need", "gr-write", "gr-send", "gr-stop", "tk-say", "tk-hear", "tk-pick", "tk-yes", "tk-no", "tk-undo", "tk-again", "tk-work", "bg-show", "bg-again", "mw-look", "me-look", "me-start", "me-update", "me-open", "me-sync", "me-hub", "me-new", "me-connect", "me-stop", "me-calm", "me-in-look", "me-in-shut", "me-in-back", "me-in-from", "me-in-folder", "me-in-web", "me-in-paste", "me-in-read", "me-in-open", "me-in-all", "me-in-group", "me-in-one", "me-in-pick", "me-in-take", "me-in-undo"] as const;
 type Standing = { app: string; state: string; how?: string };
 type Standings = Standing[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
@@ -375,6 +376,8 @@ export interface Deps {
   tools?: Toolbox;
   /** What the programs on this computer say. May take long. */
   ask?: () => Promise<Programs>;
+  /** Which models the user can choose in each of them. May take longer still. */
+  models?: () => Promise<Models>;
   /** What is recommended with Shikigami: src/recommended.ts. */
   extras?: Pick<Recommended, "look" | "view" | "install" | "no">;
   /** Which programs it works with are here: oncall-works.ts. */
@@ -1146,6 +1149,7 @@ export class AppSession {
       if (verb === "ai-spare") return this.useSpare(wish.id, text(a.text));
       if (verb === "ch-spare") return this.spareIn(wish.app, wish.id, text(a.text));
       if (verb === "ai-small") return this.saveUp(text(a.text));
+      if (verb === "ai-tidy") return this.tidyWith(wish.id, text(a.text));
       if (verb === "ai-sort") { const to = LEVELS.find((l) => l === text(a.text)); if (!to) throw new Refused("unknown"); setLevel(process.env, to); this.changed(); return undefined; }
       if (verb === "ai-login") return this.signInToAi(wish.id);
       if (verb === "cn-aside") {
@@ -1200,6 +1204,8 @@ export class AppSession {
       // Counting again takes no AI. More questions today are the user's to spend.
       if (verb === "all-again") { if (!recount(this.desk, this.deps.now(), whole)) throw new Refused("gone"); this.done(); return undefined; }
       if (verb === "all-more") { if (!hurry(this.desk, whole) && !askMore(this.desk, this.deps.now())) throw new Refused("gone"); this.done(); return undefined; }
+      // With an AI or a model named, that one sorts from now on, here and wherever else the small one does.
+      if (verb === "all-go") { if (wish.id !== "") await this.tidyWith(wish.id, text(a.text)); if (!goOn(this.desk, whole, this.deps.now())) throw new Refused("gone"); this.done(); return undefined; }
       if (verb === "all-learn" || verb === "all-forget") {
         if (verb === "all-learn" && !this.desk.others.some((d) => d.app === whole)) throw new Refused("gone");
         return this.wonder("", "", async () => { await this.allowed(); if (verb === "all-forget") { unsweep(this.desk, whole); this.deps.backup?.forget(); } else sweep(this.desk, true, this.deps.now(), whole); this.changed(); });
@@ -1305,7 +1311,25 @@ export class AppSession {
   private ais?: FoundAi[];
   private programs?: Programs;
   private finds?: Promise<void>;
-  lookAtAis(): Promise<void> { return (this.finds ??= (async () => { try { this.programs = await this.deps.ask?.(); this.ais = this.programs?.ais; } catch { /* as before */ } finally { this.finds = undefined; } })()); }
+  lookAtAis(): Promise<void> { return (this.finds ??= (async () => { try { this.programs = await this.deps.ask?.(); this.ais = this.programs?.ais; this.lookAtModels(); } catch { /* as before */ } finally { this.finds = undefined; } })()); }
+  private models: Models = {};
+  /** The small one of each, by its name. */
+  private lights: Partial<Record<AiId, string>> = {};
+  private asksModels = false;
+  /** Comes after the AIs, as the programs take their time. */
+  private lookAtModels(): void {
+    this.lights = Object.fromEntries((this.ais ?? []).flatMap((x) => { const l = smallOf(x.id, envFor(x.id, process.env)); return l ? [[x.id, l.name]] : []; }));
+    if (this.asksModels || !this.deps.models) return;
+    this.asksModels = true;
+    void this.deps.models().then((m) => { this.models = m; this.changed(); }, () => { /* as before */ }).finally(() => { this.asksModels = false; });
+  }
+  /** The user can only pick what there is. Without a model it is the one set in the program, which a server does not have. */
+  private has(id: string, model: string): Ai | undefined {
+    const x = this.ais?.find((y) => y.id === id && y.ready);
+    if (!x || (x.models ? !x.models.includes(model) : model !== "" && !this.models[x.id]?.list.some((o) => o.id === model))) return undefined;
+    return { id: x.id, ...(model !== "" ? { model } : {}) };
+  }
+  private modelName(x: Ai): string { return this.models[x.id]?.list.find((o) => o.id === x.model)?.name ?? x.model ?? ""; }
   /** The AIs, and what is recommended here. */
   async lookAround(): Promise<void> { await this.lookAtAis(); if (this.programs || !this.deps.ask) this.deps.extras?.look(this.lang(), this.programs); }
   /** Something was installed. The first AI is looked at, so that the user can sign in to it. */
@@ -1353,8 +1377,9 @@ export class AppSession {
   /** Which AI there is, and which one gets the next text. */
   private ai() {
     if (!this.ais) return undefined;
-    const had = choiceOf(process.env), on = had ?? firstOf(this.ais), small = on ? smallOf(on.id, process.env)?.name ?? "" : "", saves = had?.full !== true, old = oldAi(), spare = spareOf(process.env), since = spareSince(process.env);
-    return { on: on?.id ?? "", name: on ? AI_NAME[on.id] : "", model: on?.model ?? "", chosen: had?.by === "user", ...(old && old.id === on?.id ? { old: { version: old.version, least: old.least ?? "" } } : {}), found: this.ais, small, saves, ...(spare ? { spare: { id: spare.id, name: AI_NAME[spare.id], model: spare.model ?? "", ...(since ? { since: iso(since) } : {}) } } : {}),
+    const had = choiceOf(process.env), on = had ?? firstOf(this.ais), small = on ? smallOf(on.id, process.env)?.name ?? "" : "", saves = had?.full !== true, old = oldAi(), spare = spareOf(process.env), since = spareSince(process.env), sort = had?.sort, no = [had, sort, spare].filter((x, i, all): x is Ai => x !== undefined && refused(process.env, x) && all.findIndex((y) => y?.id === x.id && y.model === x.model) === i);
+    return { on: on?.id ?? "", name: on ? AI_NAME[on.id] : "", model: on?.model ?? "", chosen: had?.by === "user", ...(old && old.id === on?.id ? { old: { version: old.version, least: old.least ?? "" } } : {}), found: this.ais.map((x) => { const m = this.models[x.id], l = this.lights[x.id]; return { ...x, ...(m ? { offers: m.list, ...(m.own ? { own: m.own } : {}) } : {}), ...(l ? { light: l } : {}) }; }), small, saves,
+      ...(on ? { sorter: { id: sort?.id ?? on.id, name: AI_NAME[sort?.id ?? on.id], model: sort?.model ?? "", own: sort ? sort.own === true : !saves } } : {}), refused: no.map((x) => ({ name: AI_NAME[x.id], model: this.modelName(x) })), ...(spare ? { spare: { id: spare.id, name: AI_NAME[spare.id], model: spare.model ?? "", ...(since ? { since: iso(since) } : {}) } } : {}),
       sort: levelOf(process.env), spent: spent(process.env) };
   }
   /** Whether the small model sorts and finds, or the user's own does that too. */
@@ -1362,16 +1387,30 @@ export class AppSession {
     const had = choiceOf(process.env), on = had ?? firstOf(this.ais ?? []);
     if (to !== "on" && to !== "off") throw new Refused("unknown");
     if (!on) throw new Refused("gone");
-    chooseAi(process.env, on, had?.by ?? "first", to === "off");
+    chooseAi(process.env, on, had?.by ?? "first", to === "off", null);
     this.changed();
     return undefined;
   }
   /** The user names the AI. What rested because of the other one goes on. */
   private async useAi(id: string, model: string): Promise<undefined> {
     await this.lookAtAis();
-    const to = this.ais?.find((x) => x.id === id && x.ready);
-    if (!to || (to.models && !to.models.includes(model))) throw new Refused("gone");
-    chooseAi(process.env, { id: to.id, ...(to.models ? { model } : {}) });
+    const to = this.has(id, model);
+    if (!to) throw new Refused("gone");
+    permit(process.env, to);
+    chooseAi(process.env, to);
+    await this.aiWorks();
+    this.changed();
+    return undefined;
+  }
+  /** Who sorts and finds, apart from who writes. No model: the small one of that AI. "=": the one that it writes with, or has in its own settings. */
+  private async tidyWith(id: string, model: string): Promise<undefined> {
+    await this.lookAtAis();
+    const first = choiceOf(process.env) ?? firstOf(this.ais ?? []), own = model === "=", served = AIS.some((x) => x === id && SERVED[x]);
+    const to = id === first?.id && served && own ? { id: first.id } : this.has(id, own ? "" : model);
+    if (!first || !to) throw new Refused("gone");
+    if (!choiceOf(process.env)) chooseAi(process.env, first, "first");
+    if (to.id === first.id && to.model === undefined) setSorter(process.env, undefined, own);
+    else setSorter(process.env, { ...to, ...(own ? { own: true as const } : {}) }, choiceOf(process.env)?.full === true);
     await this.aiWorks();
     this.changed();
     return undefined;
@@ -1380,9 +1419,10 @@ export class AppSession {
   private async useSpare(id: string, model: string): Promise<undefined> {
     if (id !== "") {
       await this.lookAtAis();
-      const to = this.ais?.find((x) => x.id === id && x.ready);
-      if (!to || id === this.aiInUse().on || (to.models && !to.models.includes(model))) throw new Refused("gone");
-      setSpare(process.env, { id: to.id, ...(to.models ? { model } : {}) });
+      const to = this.has(id, model);
+      if (!to || id === this.aiInUse().on) throw new Refused("gone");
+      permit(process.env, to);
+      setSpare(process.env, to);
     } else setSpare(process.env, undefined);
     this.changed();
     return undefined;
@@ -2484,6 +2524,12 @@ export async function askApart(ms = 45_000): Promise<Programs> {
   return JSON.parse(r.stdout) as Programs;
 }
 
+async function modelsApart(): Promise<Models> {
+  const [bin, ...self] = selfCommand(), r = await cliRunner(bin!, process.env, 60_000)([...self, MODELS_COMMAND]);
+  if (r.code !== 0) throw Error("The models could not be listed");
+  return JSON.parse(r.stdout) as Models;
+}
+
 /** `shikigami oncall app` */
 export async function app(make: (at: (step: string) => void) => Desk, accounts?: Accounts, round?: MailRound, dates?: DatesPage, daily?: (desk: Desk) => DailyPage, apps?: (desk: Desk, told: (s: Standing) => void) => Promise<Standings>, tools?: (desk: Desk) => Toolbox, join?: (desk: Desk) => Record<string, Joining>, wecom?: Accounts, help?: (desk: Desk) => Helping, front?: Accounts, todos?: TodosPage, memory?: (desk: Desk) => MemoryPage, backup?: (desk: Desk) => Backups, skip: readonly string[] = [], notes?: (desk: Desk) => NotesPage, receiving?: Receiving): Promise<void> {
   // Said before each thing that is opened, and written at once: whoever waits for an answer knows then where this stands still.
@@ -2505,7 +2551,7 @@ export async function app(make: (at: (step: string) => void) => Desk, accounts?:
     ...(box ? { tools: box } : {}), ...(kept ? { notes: kept } : {}), ...(extras ? { extras } : {}), ...(trying ? {} : { works: new Works() }), outcomes, plugins: { list: () => knownPlugins(), drop: (name) => dropPlugin(name) }, inbound: { on: () => letsIn(), off: () => shutInbound() }, ...(receiving && !trying ? { receiving } : {}), ...(join && !trying ? { join: join(desk) } : {}), ...(help && !trying ? { help: help(desk) } : {}),
     now: Date.now, mayAct, run: sys.run, running: () => receiverRunning(), touched: () => { if (!trying) touchBar(); }, ...(trying ? { prepare: async () => desk.prepare() } : {}), tabs: () => readTabs(process.env),
     hasRex: () => sys.has("rex"), sessions: () => (past ??= new Sessions(sys)), accounts, wecom, front, round, dates, todos, daily: daily?.(desk), memory: memory?.(desk), backup: backup?.(desk), ...(apps ? { apps: (told: (s: Standing) => void) => apps(desk, told) } : {}),
-    doing: (owner) => mine().history.doing(owner), names: () => mine().tabs(), blocked: () => mine().blocked(), awaits: () => mine().awaits(), ask: () => askApart(), skipped: skip,
+    doing: (owner) => mine().history.doing(owner), names: () => mine().tabs(), blocked: () => mine().blocked(), awaits: () => mine().awaits(), ask: () => askApart(), models: () => modelsApart(), skipped: skip,
   });
   let before = "", greeted = false, looking: Promise<void> | undefined;
   /** What it finds goes out with the next push. */
