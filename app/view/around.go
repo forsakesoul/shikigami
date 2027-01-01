@@ -308,12 +308,28 @@ func (m *Model) asList() bool {
 	return m.root().MemoryList.Get() == 1 || x.Who != "" || x.Read && x.Map.Centre == nil
 }
 
-// mapOrList is the choice between the two, where there is one.
+// mapOrList is the choice between the two, where there is one. It stays while
+// the list is about somebody: the map then has them in the middle.
 func (m *Model) mapOrList() {
-	ui.Show(func() bool { x := m.memo.Get(); return x.Who == "" && x.Map.Centre != nil }, func() {
-		v := m.root().MemoryList
-		ui.Segmented(v, m.T.Net.AsMap, m.T.Net.AsList).Label(m.T.Memory.Title).OnChange(func() { m.root().KeepMemoryList(v.Peek() == 1) })
+	v := m.root().MemoryList
+	ui.Show(func() bool { x := m.memo.Get(); return x.Map.Centre != nil || x.Who != "" && v.Get() == 1 }, func() {
+		ui.Segmented(v, m.T.Net.AsMap, m.T.Net.AsList).Label(m.T.Memory.Title).OnChange(func() {
+			m.root().KeepMemoryList(v.Peek() == 1)
+			if x := m.memo.Peek(); x.Who != "" && v.Peek() == 0 {
+				m.memoAsk.Set("")
+				m.memo.Set(memoed{Way: []stop{{"person", x.Who, x.Name}}})
+				m.readMemory()
+			}
+		})
 	})
+}
+
+// fromStart shows the memory as it opens, from wherever one got to in it.
+func (m *Model) fromStart() {
+	m.memoAsk.Set("")
+	m.only.Set(0)
+	m.memo.Set(memoed{})
+	m.readMemory()
 }
 
 // stepTo brings something to the middle. Where the way came from is one step back.

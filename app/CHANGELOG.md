@@ -1,5 +1,18 @@
 # Shikigami for Mac
 
+## 0.46.0
+
+- **What waits for somebody is in one place.** Sessions note what they wait for, and from whom. What waits for you is on the Overview and on the phone, with the choices to press. With Free hand on, a session goes ahead with its advice after 30 minutes, only where that can be undone, and you can still change it. Deleting, spending, access and going live always wait for you. Colleagues are asked again only in their working hours, and not while they are on leave. A code that expires is made once you press "I am here" (#799).
+- **Open a person and see a map** of what you went through together. It opens large, and one step back is the card (#804).
+- **The map of the memory is easier to read:** people are their pictures, every kind has its mark, what is open stands out, and one kind can be shown alone (#804).
+- **Map or list, wherever you are in the memory.** The choice stays while the list is about one person, Back is a button at the left, and Memory in the sidebar leads to the beginning once you are in it.
+- **Everything remembered says where it comes from:** the chat, session or note, who said it and when, and whether an AI put it together (#807).
+- **Agree on the phone with your face or fingerprint** to deleting, spending, giving access, going live or signing in to a website. Register the phone once under Settings, Devices. Until then a tap does as before; afterwards these need the face or finger on every phone. Not yet tried on a real phone (#748, #762).
+- **A session that meets a sign-in page** can ask you. Agree for this time, today or always, and it signs in with the login in your Bitwarden or 1Password. Banks, payment and password vaults are asked about every time. What you allowed is under Settings, Trust and rules, In force now. Needs the next version of chrome-use, which is not out yet (#748).
+- **Play it safe with updates.** Settings, General, When to update has a second choice: only versions that have been out for 3 days and were not taken back. Repairs of serious problems still come at once. Whether the app reopens by itself afterwards is yours to choose, too, and What is new lists every version after yours (#750).
+- **Chats: sessions without a title** are told apart by project, AI and start time (#777).
+- Needs shikigami 0.102.0.
+
 ## 0.45.0
 
 - **The settings are sorted in six groups:** General, Connections, AI and replies, Trust and rules, Devices and backup, About and help. Each line says how it stands, and what needs you, such as a sign-in that ran out, a permission that is missing or an update that failed, is said there. The search above finds a setting in any of the four languages, says where it is and leads straight to it. Every other page that sent you to the settings now does so, too. A phone and another Mac have the same groups with what is there. No setting changed what it does (#747).
