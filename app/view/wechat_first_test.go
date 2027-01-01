@@ -22,7 +22,7 @@ func TestWeChatSteps(t *testing.T) {
 		openLink = func(url string) { opened = url }
 		for step, buttons := range map[string][]string{
 			"code": {w.Apply, a.SetUp + " " + name}, "renew": {a.SetUp + " " + name}, "copy": {a.SetUp + " " + name},
-			"shut": {a.OpenWeChat}, "scan": {w.Stuck, a.OpenWeChat}, "finish": {a.SetUp + " " + name}, "held": nil,
+			"shut": {a.OpenWeChat}, "scan": {w.Stuck, a.OpenWeChat}, "finish": {a.SetUp + " " + name}, "held": nil, "account": {a.SetUp + " " + name}, "repair": {a.SetUp + " " + name},
 		} {
 			b.alter(func(s *desk.Snapshot) {
 				s.Apps = []desk.Connection{s.Apps[0], {App: desk.WeChat, State: "signin", How: "a command", Step: step}}

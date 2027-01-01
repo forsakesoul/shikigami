@@ -40,12 +40,34 @@ func TestPhonePeople(t *testing.T) {
 					b.tt.Advance(2 * time.Second)
 					b.settle()
 					shown := strings.Join(b.tt.Texts(), "\n")
-					if !strings.Contains(shown, b.m.T.Folks.OnMac) {
-						t.Errorf("does not say what stays on the Mac: %q", shown)
+					for _, value := range []string{k.Gist.Text, k.Contacts[0].Text} {
+						if value != "" && !strings.Contains(shown, value) {
+							t.Errorf("missing card field %q", value)
+						}
 					}
-					for _, secret := range []string{k.Gist.Text, k.Moments[0].Text, k.Contacts[0].Text} {
-						if secret != "" && strings.Contains(shown, secret) {
-							t.Errorf("shows %q", secret)
+					card, err := b.d.Card(t.Context(), k.ID)
+					if err != nil {
+						t.Fatal(err)
+					}
+					for _, n := range card.Person.Own {
+						if n.What == "company" || len(n.Quote) > 0 {
+							t.Fatal("private source on phone")
+						}
+						if n.What == "birthday" && !strings.Contains(shown, b.m.sayOf(n)) {
+							t.Error("birthday missing")
+						}
+					}
+					for _, n := range card.Person.Contacts {
+						if len(n.Quote) > 0 || n.Where != "" {
+							t.Fatal("contact source on phone")
+						}
+					}
+					for _, n := range card.Person.Moments {
+						if !strings.Contains(shown, n.Text) {
+							t.Error("missing impression")
+						}
+						if len(n.Quote) > 0 || n.Where != "" {
+							t.Fatal("impression source on phone")
 						}
 					}
 					if u := b.tt.Untracked(); len(u) > 0 {

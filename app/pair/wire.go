@@ -231,6 +231,7 @@ func sift(line []byte) (on, answer []byte) {
 		Day      string          `json:"day"`
 		Kind     string          `json:"kind"`
 		Key      string          `json:"key"`
+		Details  bool            `json:"details"`
 		By       string          `json:"by"`
 		Span     string          `json:"span"`
 		Year     int             `json:"year"`
@@ -282,6 +283,9 @@ func sift(line []byte) (on, answer []byte) {
 		out["query"], out["circle"], out["from"] = m.Query, m.Circle, m.From
 	case "person":
 		out["key"] = m.Key
+		if m.Details {
+			out["details"] = true
+		}
 	case "confirm":
 		// It can only be to a question that this phone's own service asked.
 		out["question"] = m.Question
