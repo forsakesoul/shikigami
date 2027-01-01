@@ -894,7 +894,7 @@ func (c *Client) Folks(ctx context.Context, ask desk.FolksAsk) (x desk.Folks, er
 }
 
 func (c *Client) Card(ctx context.Context, id string) (x desk.Card, err error) {
-	got, err := c.call(ctx, map[string]any{"do": "person", "key": id})
+	got, err := c.call(ctx, map[string]any{"do": "person", "key": id, "details": true})
 	if err == nil {
 		err = json.Unmarshal(got.OK, &x)
 	}

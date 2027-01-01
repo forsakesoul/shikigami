@@ -592,7 +592,7 @@ export class AppSession {
         }
         case "folks": return { id, ok: folks(this.everybody(), text(m.query, 100), text(m.circle, 10), Number(m.from)) };
         case "person": {
-          const got = folk(this.everybody(), text(m.key, 200));
+          const got = folk(this.everybody(), text(m.key, 200), this.withFolks && !this.withPeople && m.details === true);
           if (!got) throw new Refused("gone");
           return { id, ok: got };
         }

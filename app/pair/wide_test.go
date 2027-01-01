@@ -353,3 +353,12 @@ func TestPhoneMemory(t *testing.T) {
 		t.Fatal("full memory request reached Mac")
 	}
 }
+
+func TestPhoneDetailFields(t *testing.T) {
+	for _, raw := range []string{`{"id":1,"do":"person","key":"abc","details":true,"quote":true,"recordings":true}`, `{"id":1,"do":"person","key":"abc"}`} {
+		out, _ := sift([]byte(raw))
+		if strings.Contains(string(out), "details") != strings.Contains(raw, "details") || strings.Contains(string(out), "quote") || strings.Contains(string(out), "recordings") {
+			t.Fatal(string(out))
+		}
+	}
+}

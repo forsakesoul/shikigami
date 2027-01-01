@@ -84,9 +84,21 @@ func (d *Service) Card(ctx context.Context, id string) (desk.Card, error) {
 	for i := range x.Sides {
 		x.Sides[i].Duties = k.Sides[i].Duties
 	}
-	more := k.Gist.Text != "" || len(k.Moments)+len(k.Contacts) > 0
+	more := false
+	x.Gist.Text = k.Gist.Text
+	for _, i := range k.Moments {
+		if strings.ContainsAny(i.Text, `"“”「」『』«»`) {
+			continue
+		}
+		x.Moments = append(x.Moments, desk.Impression{Text: i.Text, Sure: i.Sure})
+	}
+	for _, n := range k.Contacts {
+		if !n.Old && (n.What == "phone" || n.What == "email") {
+			x.Contacts = append(x.Contacts, desk.Number{What: n.What, Text: n.Text, Sure: n.Sure})
+		}
+	}
 	for _, o := range k.Own {
-		if o.What != "habit" {
+		if o.What != "habit" && o.What != "birthday" {
 			more = true
 		} else if !o.Old {
 			x.Own = append(x.Own, desk.Number{ID: o.ID, What: o.What, Text: o.Text, Sure: o.Sure, By: o.By, App: o.App, At: o.At})
