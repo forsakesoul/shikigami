@@ -86,7 +86,8 @@ jobs:
         run: |
           # MyGo generates sources. Keep the tests on the original checkout.
           git worktree add --detach "$RUNNER_TEMP/build" HEAD
-          go test ./... &
+          # The view suite shares this runner with the Mac and simulator builds.
+          go test -timeout=20m ./... &
           tests=$!
           cd "$RUNNER_TEMP/build/app"
           go tool mygo build &
