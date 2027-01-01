@@ -397,6 +397,22 @@ On an iPhone, tap the microphone beside the field of the assistant and talk. Aft
 
 There is no public download of the phone's app yet. The [app's README](../app/README.md#the-phone) says how to build it.
 
+#### Agreeing to high-risk work on the phone
+
+When a session wants to sign in to a website, or a request is about deleting, spending, access or keys, going live, or something that cannot be undone, you can agree on the phone with your face or fingerprint. Register the phone once:
+
+1. Agree to such a request on the phone, or tap **Register** at **Agree to high-risk work on this phone** in its settings. The phone shows 12 digits.
+2. Open Shikigami on the Mac, check that it shows the same digits, choose **Allow**, and confirm with Touch ID or the password of the Mac. The digits are valid for 10 minutes.
+
+**Once one phone is registered**, these take a face or fingerprint on all your phones. A tap no longer does, also after you take the registration back. As long as none was ever registered, a tap does as before, except for website sign-ins, with **Register this phone** beside it.
+
+From then on the phone shows what you agree to, as the Mac wrote it down, before it asks for your face. The signature counts for that request and that phone alone, once, within 30 minutes. A sign-in agreed to for the whole project on a phone ends after 7 days at the latest. Sites with money or passwords are asked about every time, as on the Mac.
+
+- Only the Mac can let a phone in. A yes in Lark or in a chat does not count for this.
+- On another phone without a face or fingerprint, or without the registration, agree to these on the Mac. All other requests work on the phone as before. If the app on the Mac is older, nothing changes.
+- After you add or change a face or fingerprint the phone has to be registered again. Android needs version 9 or later.
+- **You lost the phone**: under Settings > Devices and backup on the Mac, choose **No longer let it agree** or **Disconnect**. Away from the Mac, write "shikigami I lost my phone" in your chat with yourself. No phone can agree to these any more, registered or not, and the sign-ins agreed to on phones are taken back. The phones stay paired. Register them again to go on.
+
 ### Your other Macs
 
 With Shikigami on several Macs, connect them once and look at any of them from the others. On the Mac to connect to, choose Settings > Devices and backup > Show code and link, then Copy link. On the other one, choose Paste link under Settings > Devices and backup. Both show six digits. Allow it on the first Mac, or in your Lark chat, and confirm on the second that the numbers are the same. The first Mac saves the grant when you allow it. The second saves the connection after confirmation. If pairing stops, it tries to revoke the grant. If the first Mac is unreachable, remove the grant there under Devices.
@@ -611,7 +627,8 @@ The request appears at the top of the on-call tab. When you are at the Mac it co
 - `shikigami oncall asked <id>` shows the recorded answer, so a session need not take another agent's word for it.
 - `shikigami oncall asked --others [<words>]` lists what you agreed to in all sessions within the last two weeks: the request, for which sessions, and until when. It is only to look at. A yes stays with the session it was given to, unless you agreed to the kind of work as below. No command adds to the list. It does not prove that you answered yourself: sessions run under your account on this Mac, see below.
 - **One yes for the same work in every session of a project.** With `--same '<the kind of work>'` a session proposes what else you could agree to. The window of the Mac app then has **Agree to all like it today…** at the request. It shows the project, the work and the end, today by default and at most 7 days. You can make the text narrower first. After that a session that wants to do such work goes by your yes instead of asking, with `oncall ask --under <id> --undo '<how>' '<what>'`. Each use is noted with the yes it went by, and stands in the daily report.
-- **A session asks before it signs in to a website.** At a sign-in page it runs `oncall signin <session of chrome-use> --why '<what for>'`. The first time, the request waits for you with the site, the account (masked), the project and the reason. Only a yes in the window of the Mac app counts, confirmed with Touch ID or your password. A reply in a chat does not. You can agree once, for today, always, or for the whole project. With the whole project, new sites are not asked about, and the first sign-in at each stands in the daily report. Sites with money or passwords are asked about every time. They are recognised by their domain, so some can be missed.
+- **A session asks before it signs in to a website.** At a sign-in page it runs `oncall signin <session of chrome-use> --why '<what for>'`. The first time, the request waits for you with the site, the account (masked), the project and the reason. Only a yes in the window of the Mac app counts, confirmed with Touch ID or your password, or one on a [registered phone](#agreeing-to-high-risk-work-on-the-phone) with your face or fingerprint. A reply in a chat does not. You can agree once, for today, always, or for the whole project. With the whole project, new sites are not asked about, and the first sign-in at each stands in the daily report. Sites with money or passwords are asked about every time. They are recognised by their domain, so some can be missed.
+  - What you allow is for sessions that were opened in that project. A session cannot name another one. If its folder is no project, you can agree for this time only.
   - Without an answer the request stays until you are back, and your yes then wakes the session. After a no it is not asked again that day.
   - In the normal course the AI does not see the password: chrome-use fills it in from Bitwarden or 1Password. After a sign-in that did not work, nobody signs in to that site by itself for an hour. If the site says that the password is wrong, your yes for that account ends. A yes for the whole project then leaves this site out until you agree again.
   - Where the site wants a code or another step from a person, the session stops and tells you.

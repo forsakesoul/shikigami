@@ -174,6 +174,25 @@ func TestMemoryOfSomebody(t *testing.T) {
 	if x := b.m.memo.Peek(); x.Who != "p1" || len(x.List.Matters) != 2 {
 		t.Errorf("shows %+v", x.List)
 	}
+	// The choice of map or list is there too, and the map has them in the middle.
+	b.click(b.m.T.Net.AsMap)
+	b.settleFor(80 * time.Millisecond)
+	if b.middle() != "林知夏" {
+		t.Errorf("in the middle: %s", b.middle())
+	}
+	b.click(w.Title) // the row in the sidebar, once more
+	b.settleFor(80 * time.Millisecond)
+	if x := b.m.memo.Peek(); len(x.Way) != 0 || x.Map.Centre == nil || x.Map.Centre.Ref != "" {
+		t.Errorf("not at the beginning: %+v", x.Way)
+	}
+	b.click(b.m.T.People)
+	b.click(w.Title) // and from another page it leads here
+	if b.m.Page() != pageMemory {
+		t.Fatalf("on %s", b.m.Page())
+	}
+	b.m.MemoryList.Set(1)
+	b.m.With("p1", "林知夏")
+	b.settleFor(80 * time.Millisecond)
 	b.click(w.All)
 	if x := b.m.memo.Peek(); x.Who != "" || len(x.List.Matters) != 6 {
 		t.Errorf("shows %+v", x.List)

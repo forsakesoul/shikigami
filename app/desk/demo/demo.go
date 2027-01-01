@@ -70,6 +70,7 @@ type Service struct {
 	over      map[string]bool   // what the user said of a matter in a report
 	called    map[string]string // and what they call one
 	n         int
+	sealed    int  // how often the Mac was asked about this phone
 	begun     bool // the first use, in the scene of it
 	scans     int
 	asked     []string

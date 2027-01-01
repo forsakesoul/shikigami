@@ -135,6 +135,15 @@ func main() {
 			a.link.ProveSite = func(at desk.LoginAsk, choice string) error {
 				return prove(words.For(mygo.App.Locale()).SignIn.Prove(at.Host, at.Project, choice))
 			}
+			a.host.ProveSeal = func(name string) error {
+				return prove(words.For(mygo.App.Locale()).Seal.Prove(name))
+			}
+			a.host.Asked, a.host.Took = a.link.Asked, a.link.Took
+			a.host.Give = func(x desk.Ask, choice string, by pair.Phone) error {
+				ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+				defer cancel()
+				return a.link.Agreed(ctx, x, choice, time.Now(), by.Name, by.Key)
+			}
 			a.host.Prove = func(name string) error {
 				return prove(words.For(mygo.App.Locale()).Macs.Prove(name))
 			}
@@ -330,6 +339,14 @@ func (a *app) pairing() *link.Pairing {
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
 			return a.host.OpenLink(ctx)
+		},
+		Lost: func() {
+			go func() { // the keychain may be locked
+				for err := a.host.Unseal(""); err != nil; err = a.host.Unseal("") {
+					log.Println("phones:", err)
+					time.Sleep(time.Minute)
+				}
+			}()
 		},
 		Answer: func(key string, yes bool) {
 			if err := a.host.Answer(key, yes); err != nil {

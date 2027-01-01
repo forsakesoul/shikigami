@@ -279,9 +279,9 @@ func (m *Model) allThings() {
 	t := m.T.Memory
 	ui.Show(func() bool { return m.memo.Get().Who == "" && m.fits(partNotes) }, m.notes)
 	ui.Show(func() bool { return m.memo.Get().Who != "" }, func() {
-		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Padding(0, 4), s.NoShrink(true)).Children(func() {
+		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			button(t.All, icons.ChevronLeft, plain, func() { m.With("", "") })
 			ui.Text(func() string { return t.With(m.memo.Get().Name) }).Style(heading, s.Grow(1), s.MinWidth(0), oneLine)
-			button(t.All, nil, bare, func() { m.With("", "") })
 		})
 	})
 	ui.DynamicOn(func() string {
@@ -520,7 +520,7 @@ func (m *Model) thing(id string) {
 	})
 	sheet(func() {
 		ui.Row().Style(s.Gap(6), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-			iconButton(icons.ChevronLeft, t.Back, func() {
+			button(t.Back, icons.ChevronLeft, plain, func() {
 				m.recalled(func(x *memoed) { x.Open = "" })
 				m.readMemory()
 			})

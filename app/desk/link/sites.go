@@ -40,6 +40,9 @@ func (c *Client) tellSites() {
 		if x.Site != nil {
 			g["site"] = x.Site
 		}
+		if x.Phone != "" {
+			g["phone"] = x.Phone
+		}
 		if !x.Until.IsZero() {
 			g["until"] = x.Until.UnixMilli()
 		}
@@ -76,8 +79,12 @@ func (c *Client) Enter(ctx context.Context, seen desk.Ask, choice string, until 
 	if err := c.ProveSite(seen.Site, choice); err != nil {
 		return err
 	}
+	return c.enter(ctx, seen, choice, until, "", "")
+}
+
+func (c *Client) enter(ctx context.Context, seen desk.Ask, choice string, until time.Time, phone, key string) error {
 	act := map[string]any{"do": desk.AgreeSite, "id": seen.ID, "project": seen.Site.Project, "request": seen.Text, "site": seen.Site.Login, "choice": choice}
-	if choice == desk.SiteToday {
+	if choice == desk.SiteToday || choice == desk.SiteProject && phone != "" {
 		act["until"] = until.UTC().Format(time.RFC3339Nano)
 	}
 	got, err := c.call(ctx, map[string]any{"do": "act", "act": act})
@@ -91,6 +98,7 @@ func (c *Client) Enter(ctx context.Context, seen desk.Ask, choice string, until 
 	if x.ID == "" {
 		return errors.New("no answer to a yes")
 	}
+	x.Phone, x.Pair = phone, key
 	if err := c.Grants.Keep(x); err != nil {
 		return err
 	}

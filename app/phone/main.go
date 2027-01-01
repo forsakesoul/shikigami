@@ -30,6 +30,7 @@ import (
 	_ "github.com/leeguooooo/shikigami/app/locales"
 	"github.com/leeguooooo/shikigami/app/pair"
 	"github.com/leeguooooo/shikigami/app/phone/island"
+	"github.com/leeguooooo/shikigami/app/phone/seal"
 	"github.com/leeguooooo/shikigami/app/phone/voice"
 	"github.com/leeguooooo/shikigami/app/view"
 	"github.com/leeguooooo/shikigami/app/words"
@@ -65,6 +66,9 @@ func main() {
 			return nil, desk.AppOld
 		}
 		return c, err
+	}
+	if key := seal.Key(); key != nil {
+		client.Signer = key
 	}
 	client.Speak(i18n.Base(t.Locale))
 	var svc desk.Service = client

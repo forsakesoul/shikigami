@@ -54,7 +54,11 @@ func (m *Model) allowedFor(x desk.Allowed) string {
 	if x.Count > 0 {
 		used = t.Used(x.Count)
 	}
-	return dotted(x.Who, until, used)
+	by := ""
+	if x.Phone != "" {
+		by = m.T.Seal.By(x.Phone)
+	}
+	return dotted(x.Who, by, until, used)
 }
 
 // wakes is which messages wake the session that follows a chat.
