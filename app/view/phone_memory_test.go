@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/desk/demo"
 	"github.com/leeguooooo/shikigami/app/words"
@@ -41,7 +42,7 @@ func (f *shelfFixture) Library(_ context.Context, by, key, kind, q string, from 
 			x.Things.Pair = pair
 		}
 	case by == "detail" && key == "one" && kind == "":
-		x.Thing = desk.Thing{ID: key, Title: "First matter", Steps: []desk.Turn{{ID: "day", Apart: true, Text: "First step"}, {ID: "fixed", Text: "Last step"}}, Origins: []desk.Whence{{Made: "said", Name: "Hidden quote"}, {Kind: "recording", Name: "Hidden audio"}}}
+		x.Thing = desk.Thing{ID: key, Title: "First matter", State: "waits", Steps: []desk.Turn{{ID: "day", Apart: true, Text: "First step"}, {ID: "fixed", Text: "Last step"}}, Origins: []desk.Whence{{Made: "said", Name: "Hidden quote"}, {Kind: "recording", Name: "Hidden audio"}}}
 	case by == "map" && key == "" && kind == "":
 		x.Around = desk.Around{
 			Centre: &desk.Mote{Kind: "home", N: 1},
@@ -75,11 +76,14 @@ func TestPhoneMemoryVisits(t *testing.T) {
 	b.has(w.Memory.Recent, "Flight")
 	b.lacks(w.Memory.PhoneFind)
 	b.click(w.Memory.PhoneAsk)
-	b.tt.Type("flight")
+	b.tt.Type("fli")
+	b.settle()
+	b.tt.Type("ght")
 	b.settleFor(400 * time.Millisecond)
 	b.has("Source one")
 	b.lacks("Hidden audio")
-	b.click(w.Memory.Answer)
+	b.has(w.Memory.Answer)
+	b.tt.Key(0, ui.KeyEnter)
 	b.tt.Advance(time.Second)
 	b.settle()
 	b.has("Sorted out", "Answer source", w.Memory.Found, "Source one")
@@ -88,7 +92,7 @@ func TestPhoneMemoryVisits(t *testing.T) {
 	b.click("Answer source")
 	b.tt.Advance(time.Second)
 	b.settle()
-	b.has("First step", "Last step", w.Memory.Came, w.Memory.Steps)
+	b.has("First step", "Last step", w.Memory.Came, w.Memory.Steps, w.Memory.PhoneWaiting)
 	b.lacks(w.Memory.Rename)
 	b.lacks(w.Memory.Forget)
 	b.lacks(w.Memory.Split)

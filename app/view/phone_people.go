@@ -46,7 +46,7 @@ func phoneMapPeople(list []desk.Known, c desk.Circle) []desk.Known {
 
 // Give the desktop graph its own view of the current phone page. The
 // snapshot, lookup and images are local to the graph and never cached on disk.
-func (m *Model) phonePeopleMap(list []desk.Known, often, c int, mode *ui.Signal[int], who *ui.Signal[string], open *ui.Signal[bool]) {
+func (m *Model) phonePeopleMap(list []desk.Known, often, c int, graphCircle, mode *ui.Signal[int], who *ui.Signal[string], open *ui.Signal[bool]) {
 	if len(phoneMapPeople(list, folkCircles[c])) == 0 {
 		ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 			button(m.T.Net.List, icons.Users, plain, func() { mode.Set(1) })
@@ -57,7 +57,7 @@ func (m *Model) phonePeopleMap(list []desk.Known, often, c int, mode *ui.Signal[
 	data.Counted.State, data.Counted.Often = "done", often
 	model := &Model{T: m.T, post: m.post, now: m.now, peopleTab: mode, snap: ui.NewSignalFunc(desk.Snapshot{Net: &data}, nil)}
 	selected := ui.NewSignal(who.Peek())
-	w := &webbing{Model: model, circle: ui.NewSignal(c), query: ui.NewSignal(""), chosen: selected, edit: ui.NewSignal(""), room: ui.NewSignal(""), sought: ui.NewSignalFunc(sought{}, nil)}
+	w := &webbing{Model: model, circle: graphCircle, query: ui.NewSignal(""), chosen: selected, edit: ui.NewSignal(""), room: ui.NewSignal(""), sought: ui.NewSignalFunc(sought{}, nil)}
 	ui.Watch(selected.Get, func(id, _ string) {
 		if id != "" {
 			who.Set(id)

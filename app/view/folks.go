@@ -111,6 +111,10 @@ func (m *Model) folks() {
 	query, circle := ui.NewSignal(""), ui.NewSignal(0)
 	mode, ring, page := ui.NewSignal(0), ui.NewSignal(-1), ui.NewSignal(0)
 	who, open := ui.NewSignal(""), ui.NewSignal(false)
+	graphCircle := ui.NewSignal(0)
+	ui.Watch(circle.Get, func(i, _ int) { graphCircle.Set(i) })
+	ui.Watch(query.Get, func(_, _ string) { graphCircle.Set(circle.Peek()) })
+	ui.Watch(mode.Get, func(_, _ int) { graphCircle.Set(circle.Peek()) })
 	got, busy, read := m.fetchFolks(query, circle, page)
 	m.libraryHeader(m.T.People, func() {
 		ui.SearchField(query).Placeholder(m.T.Memory.PhoneFind).Label(t.Search).Style(s.Height(34), s.Grow(2), s.Basis(65), s.MinWidth(0))
@@ -173,7 +177,7 @@ func (m *Model) folks() {
 					list[i].Seldom = false
 				}
 			}
-			m.phonePeopleMap(list, x.data.often, x.circle, mode, who, open)
+			m.phonePeopleMap(list, x.data.often, x.circle, graphCircle, mode, who, open)
 			return
 		}
 		ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Background(paper)).Children(func() {

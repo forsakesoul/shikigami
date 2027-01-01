@@ -53,7 +53,7 @@ func (d *Service) Folks(ctx context.Context, ask desk.FolksAsk) (desk.Folks, err
 	q := strings.ToLower(strings.TrimSpace(ask.Query))
 	for _, k := range all {
 		if k.In(ask.Circle) && strings.Contains(strings.ToLower(k.Name), q) {
-			v := onPhone(k, "call", "mention", "title", "relation")
+			v := onPhone(k, "call", "mention", "title", "relation", "team")
 			v.Seldom = k.Seldom && q == ""
 			x.People = append(x.People, v)
 		}

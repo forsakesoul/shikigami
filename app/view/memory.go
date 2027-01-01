@@ -722,6 +722,8 @@ func (m *Model) outcomeSection(now func() desk.Thing) {
 					return t.Done
 				case x.Waits != "":
 					note = m.waitsFor(x.Waits)
+				case x.State == "waits":
+					note = t.PhoneWaiting
 				}
 				if x.Quiet {
 					return dotted(note, t.Quiet)

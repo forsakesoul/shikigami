@@ -50,9 +50,9 @@ func (p *phoneShelf) browse(who string) {
 	ui.DynamicOn(func() string { return strings.TrimSpace(query.Get()) }, func(term string) {
 		if term != "" {
 			submit = p.search(term)
-			ui.OnCleanup(func() { submit = func() {} })
 			return
 		}
+		submit = func() {}
 		ui.DynamicOn(tab.Get, func(i int) {
 			if i == 1 {
 				p.phoneList(who, func(ctx context.Context, key, q string, from int) (desk.Things, error) {
