@@ -1,5 +1,6 @@
 // wechat-use and its own WeChat, for somebody who never had them: fetched, and then set up in the window that it opens.
 import type { Locale } from "../../i18n.ts";
+import { least } from "../../tool-needs.ts";
 
 type Words = { chip: string; tools: string; get: string; net: string; bad: string; open: string; done: string; not: string; old: string; kept: string };
 const words: Record<Locale, Words> = {
@@ -9,7 +10,7 @@ const words: Record<Locale, Words> = {
   es: { chip: "Hace falta un Mac con Apple silicon. No se instaló nada.", tools: "Faltan las herramientas de desarrollo de Apple. macOS te ofrece instalarlas. Al terminar, vuelve a pulsar en Shikigami.", get: "Descargando wechat-use de github.com/leeguooooo/wechat-use…", net: "La descarga no terminó. Revisa la red y vuelve a pulsar en Shikigami.", bad: "La instalación no terminó. Tu WeChat de siempre no se tocó. Pulsa otra vez en Shikigami para reintentar.", open: "Ahora se abre una ventana que te guía en lo que falta: el código de activación, el otro WeChat y entrar en él. Una persona aprueba el código en 1 a 24 horas. Mientras tanto puedes cerrarla y seguir luego desde Shikigami.", done: "Listo. Vuelve a Shikigami, se conecta solo.", not: "Aún no está terminado. Pulsa otra vez en Shikigami para seguir.", old: "Este wechat-use es antiguo y al entrar puede salir «versión demasiado baja». Primero se actualiza…", kept: "No se pudo actualizar. Se sigue con la versión que hay." },
 };
 const INSTALLER = "https://raw.githubusercontent.com/leeguooooo/wechat-use/main/install.sh";
-const SIGNS_IN = "1.19.52";
+const SIGNS_IN = least("wechat-signin");
 const quoted = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'";
 
 /** What Terminal runs. What is installed already is left as it is, so it can be started again at any point. */

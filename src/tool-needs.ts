@@ -19,6 +19,7 @@ export const NEEDS = {
   "recordings": { tool: "memory-use", from: "0.16.0", what: { zh: "读录音的总结", en: "reading summaries of recordings", ja: "録音の要約を読むこと", es: "leer los resúmenes de grabaciones" } },
   "mailbox": { tool: "mail-use", from: "4.2.0", what: { zh: "在式神里添加邮箱", en: "adding a mailbox in Shikigami", ja: "式神でのメールアドレスの追加", es: "añadir un correo en Shikigami" } },
   "site-signin": { tool: "chrome-use", from: "1.7.13", what: { zh: "替会话登录网站", en: "signing in to websites for a session", ja: "セッションのためのサイトへのログイン", es: "entrar en sitios web para una sesión" } },
+  "wechat-signin": { tool: "wechat-use", from: "1.19.52", what: { zh: "登录专用微信时不被「版本过低」挡住", en: "signing in to the second WeChat without “version too low”", ja: "専用の WeChat へ「バージョンが低すぎる」と出ずにログインすること", es: "entrar en el otro WeChat sin «versión demasiado antigua»" } },
   "wechat-mention": { tool: "wechat-use", from: "1.19.49", what: { zh: "在微信群里 @ 人", en: "mentioning people in WeChat groups", ja: "WeChat グループでのメンション", es: "mencionar a alguien en grupos de WeChat" } },
   "wechat-quote": { tool: "wechat-use", from: "1.19.53", what: { zh: "在微信群里引用原消息回复", en: "quoting a message in WeChat groups", ja: "WeChat グループでの引用返信", es: "citar un mensaje en grupos de WeChat" } },
   "wechat-comments": { tool: "wechat-use", from: "1.19.56", what: { zh: "看朋友圈的评论", en: "seeing comments in Moments", ja: "モーメンツのコメントを見ること", es: "ver comentarios en Momentos" } },
