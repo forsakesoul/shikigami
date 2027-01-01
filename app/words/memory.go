@@ -39,6 +39,20 @@ type Memory struct {
 	Dropped, PutBack                     string
 	NamedWord, DroppedWord, KeptWord     string
 	Alone                                map[string]string
+	// On somebody's card: the way to the map, and why there is none. Sieves are
+	// the kinds that the map can show alone, in the order of view.sieves.
+	OpenMap, NoMap, Sieve string
+	Sieves                [5]string
+	Whence                Whence
+}
+
+// Whence says where something comes from. Heard is for what an AI made of a
+// recording, and Nowhere for one without a place.
+type Whence struct {
+	From, Me, Nowhere, Heard, Report, Brought string
+	Made                                      map[string]string
+	About                                     func(at string) string
+	More                                      func(n int) string
 }
 
 var memoryZh = Memory{
@@ -60,7 +74,10 @@ var memoryZh = Memory{
 	}, Often: func(w []string) string { return "常和「" + strings.Join(w, "」「") + "」一起出现。" },
 	Story: "看经过", CopyPath: "复制路径", NameWord: "换个叫法", NameWordSub: "写成另一个已有的词，两个就并成一个。", DropWord: "不要这个词", AlsoCalled: "也叫", PartWord: "分开", Dropped: "不要的词", PutBack: "放回来",
 	NamedWord: "换好了", DroppedWord: "以后不再出现", KeptWord: "已恢复",
+	OpenMap: "打开图", NoMap: "日报里还没有跟这个人有关的事，有了就会画在这里。", Sieve: "只看", Sieves: [5]string{"全部", "没完的", "事", "人", "聊天和会话"},
 	Alone: map[string]string{"matter": "这件事只有它自己：日报没写跟谁有关，别的事里也没有同样的词。", "person": "日报里还没有跟这个人有关的事，所以只有一个人。", "session": "日报里还没有这个会话做的事，所以只有它自己。", "note": "还没有会话写到过这条笔记，所以只有它自己。", "date": "还没有对得上这个日程的事，所以只有它自己。"},
+	Whence: Whence{From: "来自", Me: "你", Nowhere: "不知道地点", Heard: "录音转文字后整理", Report: "式神日报", Brought: "导入",
+		Made: map[string]string{"said": "原话", "ai": "AI 整理", "user": "你自己写的"}, About: func(at string) string { return at + " 左右" }, More: func(n int) string { return "另有 " + strconv.Itoa(n) + " 处" }},
 }
 
 var memoryEn = Memory{
@@ -85,7 +102,10 @@ var memoryEn = Memory{
 	}, Often: func(w []string) string { return "Often together with “" + strings.Join(w, "” and “") + "”." },
 	Story: "How it went", CopyPath: "Copy path", NameWord: "Another name", NameWordSub: "Type another word that is here, and the two become one.", DropWord: "Drop this word", AlsoCalled: "Also called", PartWord: "Part", Dropped: "Words you dropped", PutBack: "Put back",
 	NamedWord: "Renamed", DroppedWord: "It will not come up again", KeptWord: "Put back",
+	OpenMap: "Open the map", NoMap: "No daily report has a matter with this person yet. Once one does, it is drawn here.", Sieve: "Show", Sieves: [5]string{"All", "Open", "Matters", "People", "Chats and sessions"},
 	Alone: map[string]string{"matter": "It stands alone: the daily report names nobody with it, and no other matter has the same words.", "person": "No daily report has a matter with this person yet, so nothing is linked.", "session": "No daily report has work of this session yet, so nothing is linked.", "note": "No session has written about this note yet, so nothing is linked.", "date": "No matter fits this date yet, so nothing is linked."},
+	Whence: Whence{From: "Where it comes from", Me: "you", Nowhere: "place not known", Heard: "from a recording, by AI", Report: "Daily report", Brought: "imported",
+		Made: map[string]string{"said": "their words", "ai": "put together by AI", "user": "written by you"}, About: func(at string) string { return "about " + at }, More: func(n int) string { return strconv.Itoa(n) + " more" }},
 }
 
 var memoryJa = Memory{
@@ -109,7 +129,10 @@ var memoryJa = Memory{
 	},
 	Story: "流れを見る", CopyPath: "パスをコピー", NameWord: "別の呼び方", NameWordSub: "すでにある言葉を入れると、1 つにまとまります。", DropWord: "この言葉を外す", AlsoCalled: "別の呼び方", PartWord: "分ける", Dropped: "外した言葉", PutBack: "戻す",
 	NamedWord: "呼び方を変えました", DroppedWord: "今後は表示しません", KeptWord: "元に戻しました",
+	OpenMap: "図を開く", NoMap: "この人に関する件は、まだ日報にありません。出てくると、ここに図で表示します。", Sieve: "表示", Sieves: [5]string{"すべて", "未完了", "件", "人", "チャットとセッション"},
 	Alone: map[string]string{"matter": "この件だけです。日報に関係する人がなく、同じ言葉のある件もありません。", "person": "この人に関する件は、まだ日報にありません。", "session": "このセッションの作業は、まだ日報にありません。", "note": "このメモに触れたセッションは、まだありません。", "date": "この予定に合う件は、まだありません。"},
+	Whence: Whence{From: "出典", Me: "あなた", Nowhere: "場所は不明", Heard: "録音の文字起こしから整理", Report: "式神日報", Brought: "取り込み",
+		Made: map[string]string{"said": "発言のまま", "ai": "AI が整理", "user": "あなたが書いた"}, About: func(at string) string { return at + " ごろ" }, More: func(n int) string { return "ほか " + strconv.Itoa(n) + " か所" }},
 }
 
 var memoryEs = Memory{
@@ -134,5 +157,8 @@ var memoryEs = Memory{
 	}, Often: func(w []string) string { return "A menudo junto a «" + strings.Join(w, "» y «") + "»." },
 	Story: "Cómo fue", CopyPath: "Copiar ruta", NameWord: "Otro nombre", NameWordSub: "Escribe otra palabra que ya esté aquí y las dos serán una.", DropWord: "Quitar palabra", AlsoCalled: "También llamado", PartWord: "Separar", Dropped: "Palabras quitadas", PutBack: "Recuperar",
 	NamedWord: "Nombre cambiado", DroppedWord: "No volverá a aparecer", KeptWord: "Recuperado",
+	OpenMap: "Abrir el mapa", NoMap: "Ningún informe diario tiene aún un asunto con esta persona. Cuando lo haya, se dibuja aquí.", Sieve: "Mostrar", Sieves: [5]string{"Todo", "Sin terminar", "Asuntos", "Personas", "Chats y sesiones"},
 	Alone: map[string]string{"matter": "Está solo: el informe diario no nombra a nadie y ningún otro asunto tiene las mismas palabras.", "person": "Ningún informe diario tiene aún un asunto con esta persona.", "session": "Ningún informe diario tiene aún trabajo de esta sesión.", "note": "Ninguna sesión ha escrito aún sobre esta nota.", "date": "Ningún asunto encaja aún con esta fecha."},
+	Whence: Whence{From: "De dónde sale", Me: "tú", Nowhere: "lugar desconocido", Heard: "de una grabación, por IA", Report: "Informe diario", Brought: "importado",
+		Made: map[string]string{"said": "palabras textuales", "ai": "resumido por IA", "user": "escrito por ti"}, About: func(at string) string { return "aprox. " + at }, More: func(n int) string { return strconv.Itoa(n) + " más" }},
 }

@@ -2,9 +2,9 @@
 
 English · [简体中文](memory.zh-CN.md)
 
-The Memory page of the [app](../app/README.md) shows your matters: what was settled, with whom, in which chat, in which session, and which of your notes belong to it. Ask in your own words, or open a person on the People page: their card has the matters with them.
+The Memory page of the [app](../app/README.md) shows your matters: what was settled, with whom, in which chat, in which session, and which of your notes belong to it. Ask in your own words, or open a person on the People page: their card has a small map with them in the middle. "Open the map" shows it large, and one step back is the card again. Where no daily report has a matter with them yet, the card says so.
 
-It opens as a map. One thing is in the middle, around it what belongs to it, and further out what that brings to mind. Point at one to read why it is linked, press it to go on from there, and go back with Esc or ⌘[. Mention something at the top and press Return to begin there. "List" shows everything one below the other. The page remembers which of the two you used last.
+It opens as a map. One thing is in the middle, around it what belongs to it, and further out what that brings to mind. Point at one to read why it is linked, press it to go on from there, and go back with Esc or ⌘[. At the top you can show only what is still open, only matters, only people, or only chats and sessions. What is still open has an outline and says for whom it waits, and what is done is paler. Mention something at the top and press Return to begin there. "List" shows everything one below the other. The page remembers which of the two you used last.
 
 ```sh
 shikigami recall                     # the matters, open ones first
