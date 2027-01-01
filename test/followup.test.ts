@@ -568,21 +568,21 @@ async function overlap() {
 test("overlap: follow-up starts first, watch waits for confirmation", async () => {
   const watch = await overlap(), calls: string[] = [];
   const send = async () => { calls.push("watch"); return 0; };
-  let first;
-  desk.exec = async () => { calls.push("follow"); first = await watch(send); return wake; };
+  const first: Awaited<ReturnType<typeof watch>>[] = [];
+  desk.exec = async () => { calls.push("follow"); first.push(await watch(send)); return wake; };
   await run(t(24, 9, 3));
   await watch(send);
   expect(calls).toEqual(["follow"]);
-  expect(first).toBe("retry");
+  expect(first).toEqual(["retry"]);
 });
 
 test("overlap: watch starts first, follow-up stays open until the result", async () => {
   const watch = await overlap();
-  let during;
-  await watch(async () => { await run(t(24, 9, 3)); during = get().state; return 0; });
+  const during: string[] = [];
+  await watch(async () => { await run(t(24, 9, 3)); during.push(get().state); return 0; });
   await run(t(24, 9, 5));
   expect(woken).toHaveLength(0);
-  expect(during).toBe("waiting");
+  expect(during).toEqual(["waiting"]);
   expect(get().result).toBe("answered");
 });
 
@@ -590,14 +590,15 @@ test("overlap: definite failures free the other path in either order", async () 
   const watch = await overlap();
   await watch(async () => { await run(t(24, 9, 3)); return 1; });
   expect(get().state).toBe("waiting");
-  let blocked, sent = 0;
+  const blocked: Awaited<ReturnType<typeof watch>>[] = [];
+  let sent = 0;
   const send = async () => { sent++; return 0; };
   desk.exec = async (...args) => {
-    if (args[0] === "ocs") blocked = await watch(send);
+    if (args[0] === "ocs") blocked.push(await watch(send));
     return null;
   };
   await run(t(24, 9, 5));
-  expect(blocked).toBe("retry");
+  expect(blocked).toEqual(["retry"]);
   expect(sent).toBe(0);
   await watch(send);
   expect(sent).toBe(1);
