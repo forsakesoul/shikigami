@@ -206,6 +206,15 @@ func (m *Model) sidebar(vibrant ui.Reader[bool]) {
 				}
 				ui.Show(p.shows, func() {
 					item := ui.SidebarItem(p.ID, p.Icon, p.Label)
+					if p.ID == pageMemory { // once more on it leads back to its beginning
+						item.OnClick(func() {
+							if m.page.Peek() == pageMemory {
+								m.fromStart()
+								return
+							}
+							m.Go(pageMemory)
+						})
+					}
 					if p.ID != pageHome {
 						return
 					}
