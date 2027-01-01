@@ -1,5 +1,14 @@
 # Shikigami for Mac
 
+## 0.48.0
+
+- Open People and Memory on your phone from Overview. Search daily report topics and progress, or see related work on a person’s card.
+- The memory map links recordings to the person responsible when a name is unambiguous.
+- WeChat Moments can reply to simple compliments after a successful manual reply. The switch is off by default. Uncertain replies stay blocked after a restart.
+- Open the Rex tab where Codex needs you to review a folder or hooks.
+- Tested with simulated data. A real phone, real recordings, website sign-in and live Moments replies remain unverified.
+- Needs shikigami 0.104.0.
+
 ## 0.47.0
 
 - The Memory page lists the recordings of the WeType AI recorder. Tick some or all, and the AI reads their written summaries and keeps what was decided, who does what and what is still open, each with the words it comes from. Delete what is wrong on the spot. New recordings can be read by themselves. Tasks from recordings go to To-dos, what others promised goes to In hand, and the daily report lists the meetings of the day. If a task has the wrong person, press "This is mine" or "Not mine".
