@@ -13,13 +13,15 @@ export type Manager = "bitwarden" | "1password";
 export type Site = { host: string; /** The sign-in form is in a frame of another host. */ frame?: string; manager: Manager; item: string; /** The login's name, masked. */ name: string };
 export type Choice = "once" | "today" | "always" | "project";
 /** What the user agreed to, as the app has it: one login on one site, or all sites of a project but those with money. */
-export type Grant = { id: string; project: string; site?: Site; at: number; /** None: until it was not used for 90 days. */ until?: number; last?: number };
+export type Grant = { id: string; project: string; site?: Site; at: number; /** None: until it was not used for 90 days. */ until?: number; last?: number; /** The phone it was agreed to on, if not on the Mac. */ phone?: string };
 export type Result = "in" | /** Not seen to be signed in. */ "unsure" | /** The site says that the password is wrong. */ "wrong" | /** The site took the password and waits for a person. */ "person";
 type Try = { owner: string; project: string; site: Site; at: number; answer?: "yes" | "no" | "held" | "busy"; grant?: string; result?: Result; first?: boolean };
 export type Entry = { at: number; host: string; frame?: string; project: string; owner: string; manager: Manager; grant: string; result: Result; first?: boolean };
 
 const SHOWN = "site-shown", ENDED = "site-ended", TRY = "site-try:", HELD = "site-held:", LOG = "site-log", FEW = 80, MOST = 300;
 export const HOLD_MS = 3_600_000, IDLE_MS = 90 * 86_400_000, WAIT_MS = 8_000, ONCE_MS = 30 * 60_000, RUN_MS = 5 * 60_000;
+/** The longest that a yes for a whole project holds when it came from a phone. */
+export const PHONE_MS = 7 * 86_400_000;
 
 /** Money and passwords: asked about each time. No list is complete, and the question says so. */
 const MONEY = /(?:^|[/.-])(?:[a-z]*bank(?:ing|en|of[a-z]*)?|banco[a-z]*|banque[a-z]*|cuentas?|pay(?:pal|pay|oneer|ments?)?|[a-z]*pay|checkout|billing|wallets?|brokers?(?:age)?|securities|trading|invest(?:ing|ments?)?|crypto|stripe|alipay|tenpay|unionpay|95516|wise|revolut|venmo|klarna|adyen|coinbase|binance|kraken|okx|bybit|robinhood|fidelity|schwab|vanguard|futu(?:nn|hk)?|tigerbrokers|cmbchina|icbc|ccb|boc|abchina|bankcomm|spdb|citic(?:bank)?|smbc(?:-card)?|mufg|mizuho[a-z]*|rakuten-(?:sec|card|bank)|sbisec|netbk|monex|hsbc|citi|chase|wellsfargo|santander|bbva|caixabank|bitwarden|vaultwarden|vault|1password|lastpass|dashlane|keeper(?:security)?|keepersecurity|nordpass|proton-?pass|keytomo)(?=[.-]|$)/i;
@@ -33,12 +35,12 @@ export const isSite = (x: unknown): x is Site => {
 };
 const isGrant = (x: unknown): x is Grant => {
   const g = x as Grant;
-  return typeof g === "object" && g !== null && typeof g.id === "string" && g.id !== "" && typeof g.project === "string" && g.project !== "" && g.project.length <= 80 && Number.isFinite(g.at) && (g.until === undefined || Number.isFinite(g.until)) && (g.last === undefined || Number.isFinite(g.last)) && (g.site === undefined || isSite(g.site));
+  return typeof g === "object" && g !== null && typeof g.id === "string" && g.id !== "" && typeof g.project === "string" && g.project !== "" && g.project.length <= 80 && Number.isFinite(g.at) && (g.until === undefined || Number.isFinite(g.until)) && (g.last === undefined || Number.isFinite(g.last)) && (g.site === undefined || isSite(g.site)) && (g.phone === undefined || (typeof g.phone === "string" && g.phone.length <= 80));
 };
 /** The same login at the same place. The whole host counts, and a frame that was not there before is another place. */
 const sameSite = (a: Site, b: Site): boolean => a.host === b.host && a.frame === b.frame && a.manager === b.manager && a.item === b.item;
 export const holds = (g: Grant, at: number): boolean => (g.until !== undefined ? g.until > at : at - Math.max(g.at, g.last ?? 0) < IDLE_MS);
-const key = (desk: Desk, project: string): string => projectKey(projectOf(desk, project));
+export const key = (desk: Desk, project: string): string => projectKey(projectOf(desk, project));
 /** The one that covers this. What is about money needs a yes each time, whatever is in the list. */
 export function covering(list: readonly Grant[], desk: Desk, project: string, site: Site, at: number): Grant | undefined {
   if (guarded(site) || projectKey(project) === "") return undefined;
@@ -59,6 +61,8 @@ export function endGrant(desk: Desk, id: string, at = Date.now()): boolean {
     return true;
   }).immediate();
 }
+/** The user lost a phone: what was agreed to on one ends at once. */
+export const endFromPhones = (desk: Desk, at = Date.now()): void => { for (const g of grants(desk, at)) if (g.phone !== undefined) endGrant(desk, g.id, at); };
 export const entries = (desk: Desk, from = 0, to = Infinity): Entry[] => (desk.get<Entry[] | null>(LOG) ?? []).filter((e) => e.at >= from && e.at < to);
 /** Until when nobody signs in there by itself, after a time that did not work. */
 export const heldUntil = (desk: Desk, host: string, at = Date.now()): number | undefined => { const u = desk.get<number | null>(HELD + host); return typeof u === "number" && u > at ? u : undefined; };
@@ -91,16 +95,17 @@ export class Sites {
   private once: { ask: string; owner: string; project: string; site: Site; until: number }[] = [];
 
   /** The user agreed in the window, after Touch ID. `seen` is what stood there: a session can change ours while they read. */
-  give(id: string, seen: { project: string; site: Site; request: string }, shown: (a: Ask) => string, choice: Choice, today: number): Grant | "once" | "gone" | "never" {
+  give(id: string, seen: { project: string; site: Site; request: string }, shown: (a: Ask) => string, choice: Choice, end: number): Grant | "once" | "gone" | "never" {
     const now = this.deps.now();
     return this.desk.db.transaction(() => {
       const a = this.desk.get<Ask | null>("ask:" + id);
       if (!a || a.state !== "open" || !a.site || !isSite(seen.site) || !sameSite(a.site.at, seen.site) || a.site.project !== seen.project || shown(a) !== seen.request) return "gone";
       if (choice !== "once" && (guarded(seen.site) || projectKey(seen.project) === "")) return "never";
-      if (choice === "today" && !(today > now && today - now <= 86_400_000)) return "gone";
+      if (choice === "today" && !(end > now && end - now <= 86_400_000)) return "gone";
+      if (choice === "project" && end !== 0 && !(end > now && end - now <= PHONE_MS)) return "gone";
       if (!decide(this.desk, id, "yes", "tab", undefined, now, "site")) return "gone";
       if (choice === "once") { this.once.push({ ask: id, owner: a.owner, project: seen.project, site: seen.site, until: now + ONCE_MS }); return "once"; }
-      return { id: randomUUID().slice(0, 8), project: seen.project, ...(choice === "project" ? {} : { site: seen.site }), at: now, ...(choice === "today" ? { until: today } : {}) };
+      return { id: randomUUID().slice(0, 8), project: seen.project, ...(choice === "project" ? {} : { site: seen.site }), at: now, ...(choice === "today" || (choice === "project" && end !== 0) ? { until: end } : {}) };
     }).immediate();
   }
 

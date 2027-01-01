@@ -1,0 +1,16 @@
+{
+  "mobile": {
+    "id": "seal",
+    "ios": {
+      "sources": ["ios/*.swift"],
+      "class": "SealPlugin",
+      "frameworks": ["LocalAuthentication", "Security"],
+      "infoPlist": { "NSFaceIDUsageDescription": "Makes sure that it is you who agrees to a website sign-in or to high-risk work of a session." }
+    },
+    "android": {
+      "sources": ["android/*.kt"],
+      "class": "SealPlugin",
+      "permissions": ["USE_BIOMETRIC"]
+    }
+  }
+}

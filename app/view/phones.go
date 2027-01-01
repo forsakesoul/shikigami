@@ -28,6 +28,10 @@ type Phones interface {
 	NotNow(key string)
 	Remove(key string) error
 	Rename(name string) error
+	// Seal is the user's word on a phone that wants to agree for them, by the code
+	// that both show, and Unseal takes it back.
+	Seal(code string, yes bool) error
+	Unseal(key string) error
 }
 
 // Linked shows the list of phones anew. It may be called on any goroutine.
@@ -36,6 +40,11 @@ func (m *Model) Linked() {
 		x := m.Phones.Status()
 		m.phones.Set(x)
 		m.linking.Set(x.Link != "" || x.Asking != nil)
+		var ask sealAsk
+		if q := x.Sealing; q != nil {
+			ask = sealAsk{q.Key, q.Name, q.Code}
+		}
+		m.sealAsk.Set(ask)
 		for _, p := range x.Phones {
 			if p.Key == x.Wants && m.letting.Peek().Key == "" {
 				m.letting.Set(p)

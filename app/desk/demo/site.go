@@ -49,3 +49,72 @@ func (d *Service) Enter(ctx context.Context, seen desk.Ask, choice string, until
 	d.changed()
 	return nil
 }
+
+// CanSeal and the rest make up a phone that the Mac takes at the second look.
+func (d *Service) CanSeal() bool { return true }
+
+func (d *Service) Sealed(ctx context.Context) (bool, error) {
+	if err := d.wait(ctx); err != nil {
+		return false, err
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.sealed > 1, nil
+}
+
+func (d *Service) Seal(ctx context.Context, first bool) (state, code string, err error) {
+	if err := d.wait(ctx); err != nil {
+		return "", "", err
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if first {
+		d.sealed = 0
+	}
+	if d.sealed++; d.sealed > 1 {
+		return "on", "4821 0937 5516", nil
+	}
+	return "wait", "4821 0937 5516", nil
+}
+
+func (d *Service) Slip(ctx context.Context, ask string) (desk.Slip, error) {
+	if err := d.wait(ctx); err != nil {
+		return desk.Slip{}, err
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	i := slices.IndexFunc(d.s.Asks, func(x desk.Ask) bool { return x.ID == ask })
+	if i < 0 {
+		return desk.Slip{}, errGone
+	}
+	a := d.s.Asks[i]
+	x := desk.Slip{Ask: a.ID, From: a.From, Text: a.Text}
+	if a.Site.Host != "" {
+		x.Text, x.Site, x.Project, x.Guarded, x.Why = "", &a.Site.Login, a.Site.Project, a.Site.Guarded, a.Site.Why
+	}
+	return x, nil
+}
+
+func (d *Service) Sign(ctx context.Context, x desk.Slip, choice, _ string) error {
+	d.mu.Lock()
+	i := slices.IndexFunc(d.s.Asks, func(a desk.Ask) bool { return a.ID == x.Ask })
+	if i < 0 {
+		d.mu.Unlock()
+		return errGone
+	}
+	a := d.s.Asks[i]
+	if x.Site != nil {
+		d.mu.Unlock()
+		return d.Enter(ctx, a, choice, d.Now().Add(desk.PhoneProject))
+	}
+	stranger := d.Stranger
+	if !stranger {
+		d.s.Asks = slices.Delete(slices.Clone(d.s.Asks), i, i+1)
+	}
+	d.mu.Unlock()
+	if stranger {
+		return desk.ErrNotOwner
+	}
+	d.changed()
+	return nil
+}
