@@ -61,6 +61,7 @@ import { job, jobPrompt, keep, type Job } from "../job.ts";
 import { change as changeTalk, entries as talkEntries, MAX_SAID, press, say as sayTo, talkView, type Part as TalkPart, type Press } from "../talk.ts";
 import { LETTERS } from "../../choices.ts";
 import { Phones, sessionAsks } from "./oncall-phone.ts";
+import { codeView } from "./wait-code.ts";
 import { oldAi } from "../../ai-old.ts";
 import { answerTab, MAX_ANSWER } from "./answer-tab.ts";
 import { finish, lines, seenAwaits, unasked, waits, type Seen } from "./board.ts";
@@ -110,6 +111,7 @@ import { looser, noteBack, noteOrigin, origins, type Origin, type Origins } from
 import { FOLLOW, HERE, isHere, putRule, ruleNow, usualOf } from "./rule-now.ts";
 import { endPermit, permits } from "./permits.ts";
 import { canShare, Shares } from "./oncall-same.ts";
+import { guarded, isSite, Sites, type Choice } from "./site-grants.ts";
 import { letsIn, shutInbound } from "./inbound.ts";
 import { MANNERS, mannerOf, setManner, type Manner } from "./manner.ts";
 import { shareOf } from "./share.ts";
@@ -187,13 +189,13 @@ const WECHAT_NEWS = "wechat-news";
 const ASIDE = "aside", CAN_ASIDE = ["mail", "douyin", "wecom", "front"];
 /** Opens something on this Mac and changes nothing about on-call. */
 const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
-const ACTING = ["mv-host", "mv-thing", "mv-now", "mv-no", "pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "unhold", "off", "admit", "leave", "review", "direct", "limit", "level", "ch-voice", "ch-wish", "ch-back", "ch-keep", "ch-plain", "pm-end", "sm-give", "pl-drop", "unexcept", "ch-usual", "ch-learn", "reopen", "agree", "agree-once", "refuse", "later", "reply",
+const ACTING = ["mv-host", "mv-thing", "mv-now", "mv-no", "pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "unhold", "off", "admit", "leave", "review", "direct", "limit", "level", "ch-voice", "ch-wish", "ch-back", "ch-keep", "ch-plain", "pm-end", "sm-give", "st-give", "pl-drop", "unexcept", "ch-usual", "ch-learn", "reopen", "agree", "agree-once", "refuse", "later", "reply",
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-calm", "ml-cut", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "fu-move", "fu-skip", "fu-cancel", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow", "dt-new",
   "wk-on", "wk-off",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
   "aw-say",
   "fd-cover", "fd-uncover", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-hide", "cn-aside", "pp-heard", "pp-skip", "pp-again", "in-auto", "in-hook", "in-x", "all-learn", "all-stop", "all-forget", "all-again", "all-more", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "mm-word", "mm-drop", "mm-keep", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-spare", "ch-spare", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "bk-back", "bk-save", "bk-open", "pa-on", "pa-off", "wx-seen", "up-seen", "tr-open", "tr-one", "tr-next", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-try", "tl-end", "tl-calm", "bd-done", "aw-seen", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "wt-need", "gr-write", "gr-send", "gr-stop", "tk-say", "tk-hear", "tk-pick", "tk-yes", "tk-no", "tk-undo", "tk-again", "tk-work", "bg-show", "bg-again", "mw-look", "me-look", "me-start", "me-update", "me-open", "me-sync", "me-hub", "me-new", "me-connect", "me-stop", "me-calm", "me-in-look", "me-in-shut", "me-in-back", "me-in-from", "me-in-folder", "me-in-web", "me-in-paste", "me-in-read", "me-in-open", "me-in-all", "me-in-group", "me-in-one", "me-in-pick", "me-in-take", "me-in-undo"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-hide", "cn-aside", "pp-heard", "pp-skip", "pp-again", "in-auto", "in-hook", "in-x", "all-learn", "all-stop", "all-forget", "all-again", "all-more", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "mm-word", "mm-drop", "mm-keep", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-spare", "ch-spare", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "bk-back", "bk-save", "bk-open", "pa-on", "pa-off", "wx-seen", "up-seen", "tr-open", "tr-one", "tr-next", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-guard", "tl-try", "tl-end", "tl-calm", "bd-done", "aw-seen", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "wt-need", "gr-write", "gr-send", "gr-stop", "tk-say", "tk-hear", "tk-pick", "tk-yes", "tk-no", "tk-undo", "tk-again", "tk-work", "bg-show", "bg-again", "mw-look", "me-look", "me-start", "me-update", "me-open", "me-sync", "me-hub", "me-new", "me-connect", "me-stop", "me-calm", "me-in-look", "me-in-shut", "me-in-back", "me-in-from", "me-in-folder", "me-in-web", "me-in-paste", "me-in-read", "me-in-open", "me-in-all", "me-in-group", "me-in-one", "me-in-pick", "me-in-take", "me-in-undo"] as const;
 type Standing = { app: string; state: string; how?: string };
 type Standings = Standing[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
@@ -412,6 +414,8 @@ export class AppSession {
   phones?: Phones;
   /** Set for the app's own window, where the user can agree to a kind of work (oncall-same.ts). */
   shares?: Shares;
+  /** The same for signing in to websites (site-grants.ts). */
+  sites?: Sites;
   /** Set for an app that shows notifications, on this Mac. */
   notices?: Notices;
 
@@ -607,6 +611,12 @@ export class AppSession {
           if (!this.shares) throw new Refused("unknown");
           await this.allowed();
           this.shares.told(m.list);
+          this.changed();
+          return { id, ok: {} };
+        case "sites":
+          if (!this.sites) throw new Refused("unknown");
+          await this.allowed();
+          this.sites.told(m.list);
           this.changed();
           return { id, ok: {} };
         case "notified": this.notices?.told(m.notice, m.how); return { id, ok: {} };
@@ -1196,6 +1206,15 @@ export class AppSession {
         if (got === "never") throw new Refused("never");
         this.done();
         return { ...got, at: iso(got.at), until: iso(got.until) };
+      }
+      if (verb === "st-give") {
+        const choice = text(a.choice, 8) as Choice, seen = a.site;
+        if (!this.sites) throw new Refused("readonly");
+        if (!["once", "today", "always", "project"].includes(choice) || !isSite(seen)) throw new Refused("unknown");
+        const got = this.sites.give(wish.id, { project: typeof a.project === "string" ? a.project : "", site: seen, request: text(a.request, 20_000) }, (x) => this.request(x, x.text), choice, choice === "today" ? Date.parse(text(a.until)) : 0);
+        if (got === "gone" || got === "never") throw new Refused(got);
+        this.done();
+        return got === "once" ? {} : { ...got, at: iso(got.at), ...(got.until !== undefined ? { until: iso(got.until) } : {}) };
       }
       if (verb === "pm-end" || verb === "pl-drop") {
         if (verb === "pm-end") {
@@ -2066,7 +2085,7 @@ export class AppSession {
   /** What is open, without what waits for the user: that is above it already. */
   private board() {
     const all = lines(this.desk, { state: waits(this.desk), chat: (c) => { const n = this.chatName(c); return n === c ? "" : n; }, blocked: [] }, this.deps.now(), this.locale ?? localeOf(this.desk.get("locale"))).filter((x) => x.waits !== "me" || (x.own && x.ask === undefined));
-    return all.slice(0, 40).map((x) => ({ ...(x.own ? { id: x.id } : {}), what: x.what, session: x.owner, from: x.owner ? this.sessionName(x.owner) : "", ...(x.waits ? { waits: x.waits } : {}), since: iso(x.since), ...(x.next ? { next: x.next } : {}), ...(x.answered ? { answered: true } : {}) }));
+    return all.slice(0, 40).map((x) => ({ ...(x.own ? { id: x.id } : {}), what: x.what, session: x.owner, from: x.owner ? this.sessionName(x.owner) : x.seen?.source ?? "", ...(x.seen?.due !== undefined ? { due: iso(x.seen.due) } : {}), ...(x.waits ? { waits: x.waits } : {}), since: iso(x.since), ...(x.next ? { next: x.next } : {}), ...(x.answered ? { answered: true } : {}), ...(x.back ? { for: x.back.to, ...(x.back.ready ? { ready: true } : {}) } : {}) }));
   }
   /** Everything that goes to the app, without the ids of programs where somebody reads it. */
   shown<T extends object>(m: T): T { return forApp(this.desk, m, this.locale ?? localeOf(this.desk.get("locale")), (o) => this.sessionName(o)); }
@@ -2356,7 +2375,7 @@ export class AppSession {
       trial: busy.length > 0 ? busy.every((d) => d.trial()) : (lark.plan() ? lark : this.desks[0] ?? lark).trial(),
       apps: this.apps(), ...(this.withPeople ? { aside: this.desk.get<string[]>(ASIDE) ?? [] } : {}), ...(this.inFront && this.first() ? { first: this.first(), ...(this.first() === "done" ? { try: tryView(this.desk, this.deps.now()) } : {}) } : {}),
       loosened: this.loosened(),
-      asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), ...(a.wait ? { question: a.text, next: a.wait.next, ...(a.choice ? { picks: a.choice.options.join("\n"), best: a.choice.best + 1 } : {}), ...(a.wait.took ? { took: a.wait.took.best + 1 } : {}) } : {}), from: this.sessionName(a.owner), at: iso(a.at), ...(this.withPeople && yesAtOnce(a) ? { once: true } : {}), ...(this.withPeople && a.final ? { final: a.final } : {}), ...(this.shares && canShare(a) ? { same: a.same } : {}), canOpen: this.canOpen(a.owner, tabs),
+      asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), ...(a.wait ? { question: a.text, next: a.wait.next, ...(a.choice ? { picks: a.choice.options.join("\n"), best: a.choice.best + 1 } : {}), ...(a.wait.took ? { took: a.wait.took.best + 1 } : {}), ...codeView(a, this.deps.now()) } : {}), from: this.sessionName(a.owner), at: iso(a.at), ...(this.withPeople && yesAtOnce(a) ? { once: true } : {}), ...(this.withPeople && a.final ? { final: a.final } : {}), ...(this.shares && canShare(a) ? { same: a.same } : {}), ...(a.site ? { site: { ...a.site.at, project: a.site.project, why: a.site.why, guarded: guarded(a.site.at), here: this.sites !== undefined } } : {}), canOpen: this.canOpen(a.owner, tabs),
         ...(a.message_for ? { to: this.shown({ name: a.message_for.title ?? this.nameOf(lark, a.message_for.chat) }).name, ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.request(a, this.message(a)) } : { text: a.calm && !a.wait ? a.text : this.request(a, a.reply ? firstLine(a.text) : a.text) }) })),
       ...(this.withPeople && this.deps.outcomes ? { runs: this.deps.outcomes(agreedRuns(lark, this.deps.now())) } : {}),
       chats: this.desks.filter(this.shows).flatMap((d) => this.chats(d, tabs)), crew: this.crew(), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), readings: readings(this.desk, this.deps.now()).map((r) => ({ ...r, ...(r.next ? { next: iso(r.next) } : {}), ...(r.until ? { until: iso(r.until) } : {}), ...(r.last ? { last: iso(r.last) } : {}) })), doubts: doubts(this.desk, this.deps.now()), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : this.withFolks ? { folks: true } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), ...(this.withPeople && this.deps.todos ? { todos: this.deps.todos.view() } : {}), ...(this.withPeople && this.deps.memory ? { memory: {} } : {}), douyin: this.deps.accounts?.view(), ...(this.withPeople && this.deps.wecom ? { wecom: this.deps.wecom.view() } : {}), ...(this.withPeople && this.deps.front ? { front: this.fronted() } : {}),
@@ -2499,6 +2518,7 @@ export async function app(make: (at: (step: string) => void) => Desk, accounts?:
     // A paired phone's own process never hears this: the app writes its greeting anew.
     if (!s.phones && !s.far && line.includes('"phones":true')) s.phones = new Phones(desk, { now: Date.now, mayAct, say });
     if (!s.shares && !s.far && line.includes('"shares":true')) s.shares = new Shares(desk, { now: Date.now, mayAct, say });
+    if (!s.sites && !s.far && line.includes('"sites":true')) s.sites = new Sites(desk, { now: Date.now, mayAct, say });
     if (!s.notices && line.includes('"notifies":true')) { const n = (s.notices = s.notes(say)); void mayAct().then((may) => { n.on = may; }); }
     void s.handle(line).then(async (answer) => {
       say(answer);
@@ -2529,6 +2549,7 @@ export async function app(make: (at: (step: string) => void) => Desk, accounts?:
   every(500, () => { if (greeted && (s.front || Date.now() - saidAt >= PUSH_MS)) tell(); });
   every(1_000, () => (greeted ? s.phones?.look() : undefined));
   every(500, () => (greeted ? s.shares?.look() : undefined));
+  every(500, () => (greeted ? s.sites?.look() : undefined));
   every(1_000, () => (greeted ? s.notices?.look() : undefined));
   let rounds = 0;
   every(ROSTER_MS, () => greeted && (s.front || ++rounds % 4 === 0) && s.lookAtSessions());

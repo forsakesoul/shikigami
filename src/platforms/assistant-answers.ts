@@ -11,7 +11,7 @@ import ONCALL_ZH from "../../docs/oncall.zh-CN.md" with { type: "text" };
 import type { Asker } from "../confined.ts";
 import { after, clean, dailyPath, dayAt, flat, grounded, Ledger, numbers, speak } from "../daily.ts";
 import { isChatApp, localeOf, type ChatApp, type Locale } from "../i18n.ts";
-import { Matters, memoryPath } from "../matters.ts";
+import { Matters, memoryPath, type Hit } from "../matters.ts";
 import { asked, pieces, weigher } from "../pieces.ts";
 import { History, type Doing } from "../sessions/history.ts";
 import { cardOf, traitsIn } from "./lark/card.ts";
@@ -180,7 +180,8 @@ export class Answers {
       m.sync();
       // Never a note: they are not for a phone, and the phone shows this too.
       const hits = m.search(topic).filter((h) => h.kind === "matter" || h.kind === "date" || h.kind === "session"), now = (id: string) => { const d = doing(id); return d ? [d.stood?.text || d.text, d.stood?.state ?? ""].filter(Boolean).join(" / ") : ""; };
-      const rows = (list: typeof hits): Row[] => list.map((h) => ({ kind: h.kind as Row["kind"], ref: h.ref, title: h.title, ...(h.kind === "session" ? {} : { line: flat(h.line, 120) }), ...(h.at ? { at: new Date(h.at).toISOString() } : {}) }));
+      const open = (h: Hit): Pick<Row, "origins"> => { const l = (h.origins ?? []).filter((o) => ["chat", "session", "report", "user"].includes(o.kind)).map((o) => ({ ...o, at: o.at ? new Date(o.at).toISOString() : "" })); return l.length > 0 ? { origins: l } : {}; };
+      const rows = (list: typeof hits): Row[] => list.map((h) => ({ kind: h.kind as Row["kind"], ref: h.ref, title: h.title, ...(h.kind === "session" ? {} : { line: flat(h.line, 120) }), ...(h.at ? { at: new Date(h.at).toISOString() } : {}), ...open(h) }));
       if (hits.length === 0) return [{ kind: "missing", act: "matter", name: topic }];
       const weak = hits.every((h) => h.weak), got = weak ? undefined : await answer(m, said, hits, this.lang, this.ask, new AbortController().signal, now);
       return [{ kind: "matter", name: topic, ...(got ? { text: got.text } : weak ? { why: "weak" } : {}), rows: rows(got?.from ?? hits.slice(0, 4)) }];

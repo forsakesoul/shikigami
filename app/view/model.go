@@ -121,6 +121,8 @@ type Model struct {
 	// memo is what the page of memory shows, and memoAsk what is asked there.
 	memo    *ui.Signal[memoed]
 	memoAsk *ui.Signal[string]
+	// only is the one kind of things that the map shows, by its place in sieves.
+	only *ui.Signal[int]
 	// datesOpen: the settings of the page of dates show.
 	datesOpen *ui.Signal[bool]
 	memoLook  context.CancelFunc
@@ -275,6 +277,7 @@ type Model struct {
 	// ended, and cutOff one that somebody else began, seen since.
 	relief   *ui.Signal[*change]
 	sharing  *ui.Signal[*sharing]
+	entering *ui.Signal[*entering]
 	changing *ui.Signal[string]
 	shifted  time.Time
 	cutOff   string
@@ -348,9 +351,9 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		MacShown: ui.NewSignal(false), MacAccess: ui.NewSignal(""), KeepMac: func(bool) {}, AskMac: func() {}, AllowNotices: func() {},
 		Permits: ui.NewSignalFunc(map[string]string(nil), nil), LookPermits: func() {}, Allow: func(string) {},
 		Appearance: ui.NewSignal(0), MemoryList: ui.NewSignal(0), KeepMemoryList: func(bool) {}, KeepBonds: func(map[string]bool) {}, say: func(ui.Toast) {},
-		fars: map[string]*far{}, others: ui.NewSignalFunc([]pair.Other(nil), nil), showing: ui.NewSignal(""), meeting: ui.NewSignal(meeting{}), renaming: ui.NewSignal(renamed{}), letting: ui.NewSignal(pair.Phone{}), relief: ui.NewSignal[*change](nil), sharing: ui.NewSignal[*sharing](nil), changing: ui.NewSignal(""),
+		fars: map[string]*far{}, others: ui.NewSignalFunc([]pair.Other(nil), nil), showing: ui.NewSignal(""), meeting: ui.NewSignal(meeting{}), renaming: ui.NewSignal(renamed{}), letting: ui.NewSignal(pair.Phone{}), relief: ui.NewSignal[*change](nil), sharing: ui.NewSignal[*sharing](nil), entering: ui.NewSignal[*entering](nil), changing: ui.NewSignal(""),
 		phones: ui.NewSignalFunc(pair.Status{}, nil), linking: ui.NewSignal(false), opening: ui.NewSignal(false), invited: ui.NewSignal(""),
-		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), asked: ui.NewSignal(false), leaving: ui.NewSignal[*planned](nil), memo: ui.NewSignalFunc(memoed{}, func(a, b memoed) bool { return reflect.DeepEqual(a, b) }), memoAsk: ui.NewSignal(""), datesOpen: ui.NewSignal(false), absent: ui.NewSignal[*absent](nil), tuning: ui.NewSignal[*desk.Chat](nil), Stats: ui.NewSignal(desk.Stats{}), Problems: ui.NewSignalFunc(desk.Problems{}, nil), reporting: ui.NewSignal(false), lastCheck: ui.NewSignalFunc(desk.Checkup{}, nil), Browse: browse, letter: ui.NewSignal(false),
+		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), asked: ui.NewSignal(false), leaving: ui.NewSignal[*planned](nil), memo: ui.NewSignalFunc(memoed{}, func(a, b memoed) bool { return reflect.DeepEqual(a, b) }), memoAsk: ui.NewSignal(""), only: ui.NewSignal(0), datesOpen: ui.NewSignal(false), absent: ui.NewSignal[*absent](nil), tuning: ui.NewSignal[*desk.Chat](nil), Stats: ui.NewSignal(desk.Stats{}), Problems: ui.NewSignalFunc(desk.Problems{}, nil), reporting: ui.NewSignal(false), lastCheck: ui.NewSignalFunc(desk.Checkup{}, nil), Browse: browse, letter: ui.NewSignal(false),
 	}
 }
 
@@ -739,7 +742,13 @@ func (m *Model) copy(command string) {
 }
 
 // Ask shows a whole request, to be agreed to or left.
-func (m *Model) Ask(id string) { m.Do(desk.Action{Do: desk.Agree, ID: id}) }
+func (m *Model) Ask(id string) {
+	if a, ok := m.signsIn(id); ok {
+		m.signIn(a)
+		return
+	}
+	m.Do(desk.Action{Do: desk.Agree, ID: id})
+}
 
 // Fail says why something did not happen.
 func (m *Model) Fail(err error) { m.fail(err) }

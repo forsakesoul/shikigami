@@ -387,6 +387,13 @@ type Ask struct {
 	// the one it went ahead with as nobody answered, counted from 1; 0 is none.
 	Picks      string
 	Best, Took int
+	// Making: the user said that they are there, and the session makes a code
+	// that is good for a short while. CodeText is that code, to be scanned with
+	// CodeQR, until CodeTill. It is only shown, and kept nowhere.
+	Making   bool
+	CodeText string
+	CodeQR   bool
+	CodeTill time.Time
 	// Once: one yes is enough where all of Text shows. The service decides
 	// that, and again when the yes comes.
 	Once bool
@@ -395,6 +402,8 @@ type Ask struct {
 	// Same is the kind of work that the user can agree to as well; empty where
 	// they cannot, as on a phone.
 	Same Routine
+	// Site is set where a session wants to sign in to a website.
+	Site LoginAsk
 }
 
 // PluginRun is what became of a plugin run that the user agreed to. State is
@@ -508,6 +517,12 @@ type Pending struct {
 	Next  string
 	// Answered: they have written since.
 	Answered bool
+	// For is who waits for this from the user's side. Ready: it is done, and
+	// they have not been told.
+	For   string
+	Ready bool
+	// Due is when somebody said it would be done, or zero.
+	Due time.Time
 }
 
 // Mail is a mail that a session waits for: an answer to one, or with New any
@@ -958,6 +973,7 @@ type Row struct {
 	Kind, Ref, Title, Line, State string
 	App                           App
 	At                            time.Time
+	Origins                       []Whence
 }
 
 type Whom struct {
@@ -1295,6 +1311,9 @@ type Service interface {
 	// words that the user saw. The request is as they saw it: the service
 	// refuses if its text or project is another one by now.
 	Share(ctx context.Context, seen Ask, text string, until time.Time) error
+	// Enter says yes to signing in to a website, once, today until then, always
+	// or for the whole project. The request is as the user saw it, as with Share.
+	Enter(ctx context.Context, seen Ask, choice string, until time.Time) error
 	// Give is Do for GiveChat, GiveThing and GiveNow: it says who had it before.
 	Give(ctx context.Context, a Action) (Gave, error)
 	// Said are the last messages of chats, on this Mac only. One that is left out

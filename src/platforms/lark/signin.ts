@@ -1,0 +1,107 @@
+// `oncall signin <browser session> --why '<…>'`: a session is at a sign-in page and has the user's password manager sign in
+// there, if the user agreed to that (site-grants.ts). The page and the login are read from chrome-use, not from the session.
+import { chromeRunner, chromeUsePath, answer, inner, isObject, type Json } from "../chrome.ts";
+import type { CliRun } from "../types.ts";
+import { localeOf, type Locale } from "../../i18n.ts";
+import { all, ask, type Ask } from "./oncall-ask.ts";
+import { projectKey } from "./duty.ts";
+import { projectOf } from "../../sessions/history.ts";
+import { entries, guarded, heldUntil, isSite, mayEnter, type Manager, type Result, type Site } from "./site-grants.ts";
+import type { Desk } from "./oncall.ts";
+
+export const USAGE = "signin <browser session of chrome-use> --why '<what you need it for, at most 200 characters>' [--item <id>] [--project <name>]";
+const WHY = 200, FLAG: Record<Manager, string> = { bitwarden: "--bwu", "1password": "--1password" }, CALLED: Record<Manager, string> = { bitwarden: "Bitwarden", "1password": "1Password" };
+
+/** What the user reads. The host first, as that is what they go by. */
+export const siteWords: Record<Locale, { text: (s: Site, project: string, why: string) => string; title: string; how: string; money: string; first: (host: string) => string; undo: string }> = {
+  zh: {
+    first: (h) => "第一次登录 " + h, undo: "在「设置 > 信任和规则 > 正在生效的许可」里收回",
+    title: "🔑 会话想登录一个网站", how: "在 Mac 的式神 App 里打开这条，用触控 ID 或密码同意。在聊天里回复不算同意，回 👎 算不同意。",
+    text: (s, p, why) => "登录 " + s.host + (s.frame ? "（登录框在 " + s.frame + "）" : "") + "\n项目：" + (p || "没有") + "\n账号：" + s.name + "（" + CALLED[s.manager] + "）\n会话说：" + why,
+    money: "跟钱或密码有关的网站，每次都要问你。",
+  },
+  en: {
+    first: (h) => "Signed in to " + h + " for the first time", undo: "take it back under Settings > Trust and rules > In force now",
+    title: "🔑 A session wants to sign in to a website", how: "Open this in the Shikigami app on your Mac and agree with Touch ID or your password. A reply here is no yes; 👎 is a no.",
+    text: (s, p, why) => "Sign in to " + s.host + (s.frame ? " (the form is on " + s.frame + ")" : "") + "\nProject: " + (p || "none") + "\nAccount: " + s.name + " (" + CALLED[s.manager] + ")\nThe session says: " + why,
+    money: "You are asked each time for sites with money or passwords.",
+  },
+  ja: {
+    first: (h) => h + " に初めてログイン", undo: "「設定 > 信頼とルール > 有効な許可」で取り消せます",
+    title: "🔑 セッションがウェブサイトにログインしようとしています", how: "Mac の Shikigami アプリで開き、Touch ID かパスワードで承認してください。ここへの返信は承認になりません。👎 は却下です。",
+    text: (s, p, why) => s.host + " にログイン" + (s.frame ? "（フォームは " + s.frame + "）" : "") + "\nプロジェクト：" + (p || "なし") + "\nアカウント：" + s.name + "（" + CALLED[s.manager] + "）\nセッションの説明：" + why,
+    money: "お金やパスワードに関わるサイトは毎回確認します。",
+  },
+  es: {
+    first: (h) => "Primer inicio de sesión en " + h, undo: "retíralo en Ajustes > Confianza y reglas > Permisos en vigor",
+    title: "🔑 Una sesión quiere iniciar sesión en un sitio web", how: "Ábrelo en la app Shikigami del Mac y acepta con Touch ID o la contraseña. Responder aquí no vale como sí; 👎 es un no.",
+    text: (s, p, why) => "Iniciar sesión en " + s.host + (s.frame ? " (el formulario está en " + s.frame + ")" : "") + "\nProyecto: " + (p || "ninguno") + "\nCuenta: " + s.name + " (" + CALLED[s.manager] + ")\nLa sesión dice: " + why,
+    money: "En sitios con dinero o contraseñas se te pregunta cada vez.",
+  },
+};
+
+/** What chrome-use says about the page: the origin, that of the frame of the form, and which login it would use. Nothing secret is in it. */
+export type Page = { state: "form"; site: Site; origin: string; frame?: string } | { state: "in" } | { state: "several"; items: { id: string; name: string }[] } | { state: "failed"; why: string };
+const text = (v: unknown, most: number): string => (typeof v === "string" ? v.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim().slice(0, most) : "");
+/** An origin as people know it: https goes without saying. */
+const place = (origin: unknown): string => { const o = text(origin, 300).toLowerCase(); return o.startsWith("https://") ? o.slice(8) : o; };
+export async function look(run: CliRun, session: string, manager: Manager, item?: string): Promise<Page> {
+  const r = await run(["--session", session, "--json", "auth", "login", FLAG[manager], "--check", ...(item ? ["--item", item] : [])]);
+  if (r.code === 127) return { state: "failed", why: "chrome-use is not installed" };
+  const got = answer(r), d = got.data;
+  // Before 1.7.13 it does not know --check, refuses it and has not touched the page.
+  if (got.success !== true && text(got.error, 300).includes("'--check'")) return { state: "failed", why: "chrome-use on this Mac is too old for this. Tell the user: update it on the Tools page of Shikigami, then this works. Everything else they agree to does not need it" };
+  if (got.success !== true || !isObject(d)) return { state: "failed", why: text(got.error, 300) || "chrome-use cannot look at the sign-in page. It may need an update" };
+  if (d.alreadySignedIn === true) return { state: "in" };
+  if (Array.isArray(d.candidates)) return { state: "several", items: d.candidates.filter(isObject).map((c: Json) => ({ id: text(c.id, 100), name: text(c.name, 80) })).filter((c) => c.id !== "").slice(0, 20) };
+  if (d.confirmation_required === true) return { state: "failed", why: "chrome-use asks the user first whether it may work on this site, in its side panel" };
+  const site = { host: place(d.origin), ...(d.frame ? { frame: place(d.frame) } : {}), manager, item: text(d.item, 100), name: text(d.name, 80) };
+  return isSite(site) && typeof d.origin === "string" ? { state: "form", site, origin: d.origin, ...(typeof d.frame === "string" && d.frame ? { frame: d.frame } : {}) } : { state: "failed", why: "chrome-use did not say which site this is" };
+}
+const WRONG = /passw|passcode|credential|incorrect|wrong|invalid|密码|密碼|パスワード|contraseña|clave/i;
+/** Has chrome-use sign in, only at that origin and with that login. */
+export async function enter(run: CliRun, session: string, site: Site, origin: string, frame?: string): Promise<{ result: Result; why?: string }> {
+  const r = await run(["--session", session, "--json", "auth", "login", FLAG[site.manager], "--item", site.item, "--origin", origin, ...(frame ? ["--frame", frame] : [])]), got = answer(r), d = got.data;
+  if (got.success === true && isObject(d)) {
+    if (d.signedIn === true || d.alreadySignedIn === true) return { result: "in" };
+    if (d.needs) return { result: "person", why: text(d.needs, 120) };
+  }
+  // "Try again later" is no wrong password: the user's yes stays then. What chrome-use advises after it is not for now.
+  const all = text(got.error, 600), says = /the page says: "([^"]*)"/i.exec(all)?.[1] ?? "", why = all.replace(/ ?(Nothing is reported as|Read the page \().*$/s, "").replace(/[.\s]+$/, "").slice(0, 300);
+  return { result: WRONG.test(says) ? "wrong" : "unsure", ...(why ? { why } : {}) };
+}
+
+const sameDay = (a: number, b: number): boolean => new Date(a).toDateString() === new Date(b).toDateString();
+/** They said no to this today. */
+export const refused = (desk: Desk, project: string, site: Site, at: number): boolean => all(desk).some((a: Ask) => a.site?.at.host === site.host && projectKey(a.site.project) === projectKey(project) && a.state === "no" && sameDay(a.decided ?? 0, at));
+
+type Around = { run?: CliRun; now?: () => number; wait?: (ms: number) => Promise<unknown>; print?: (s: string) => void; manager?: Manager };
+export async function signin(desk: Desk, args: string[], session: () => string, around: Around = {}): Promise<void> {
+  const rest = [...args], value = (f: string): string | undefined => { const i = rest.indexOf(f); if (i < 0) return undefined; const [, v] = rest.splice(i, 2); if (v === undefined || v.startsWith("--")) throw Error(USAGE); return v; };
+  const why = value("--why")?.replace(/\s+/g, " ").trim() ?? "", item = value("--item"), named = value("--project"), now = around.now ?? Date.now, print = around.print ?? console.log;
+  if (rest.length !== 1 || rest[0]!.startsWith("-") || why === "" || [...why].length > WHY) throw Error(USAGE);
+  const me = session(), project = (named ?? projectOf(process.cwd()).name ?? "").slice(0, 80), bin = around.run ? "" : chromeUsePath(process.env, "OCS_CHROME_USE_CLI");
+  if (bin === null) throw Error("chrome-use is not installed: github.com/leeguooooo/chrome-use");
+  const run = around.run ?? chromeRunner(bin, process.env), page = await look(run, rest[0]!, around.manager ?? (process.env.AGENT_BROWSER_AUTO_LOGIN?.toLowerCase() === "1password" ? "1password" : "bitwarden"), item);
+  if (page.state === "failed") throw Error("Not signed in: " + page.why);
+  if (page.state === "in") return print("There is no sign-in form: this page is signed in already.");
+  if (page.state === "several") throw Error("Not signed in: there are several logins for this site. Ask the user which one, then add --item <id>:\n" + page.items.map((x) => x.id + "  " + x.name).join("\n"));
+  const { site, origin, frame } = page;
+  const held = () => Error("Not signed in: the last time at " + site.host + " did not work, so nobody signs in there by itself until " + new Date(heldUntil(desk, site.host, now()) ?? now()).toLocaleTimeString("sv-SE").slice(0, 5) + ". Tell the user what the page shows. Do not try in another way");
+  const may = await mayEnter(desk, me, project, site, around.wait, now);
+  if (!may.ok) {
+    if (may.why === "held") throw held();
+    if (may.why === "busy") throw Error("Not signed in: another session is signing in at " + site.host + " now. Look again in a minute, you may be signed in then");
+    if (may.why === "app") throw Error("Not signed in: the Shikigami app on this Mac does not answer. It has to run, as it keeps what the user agreed to");
+    if (refused(desk, project, site, now())) throw Error("Not signed in: the user said no to " + site.host + " today. Do not ask again today, and do not go around it");
+    const l = localeOf(desk.get("locale")), w = siteWords[l], a = await ask(desk, me, w.text(site, project, why) + (guarded(site) ? "\n" + w.money : ""), now(), undefined, { site: { project, at: site, why } });
+    return print("The user is asked (" + a.id + "), in the app on their Mac. Go on with other work: their answer wakes you, and then you run the same command again. It waits until they are back. Do not sign in in another way, and do not ask them for the password.");
+  }
+  let out: { result: Result; why?: string } = { result: "unsure" };
+  try { out = await enter(run, rest[0]!, site, origin, frame); } finally { may.done(out.result); }
+  if (out.result === "in") return print("Signed in at " + site.host + ". The user sees this in their record. It covers what you said you need it for: what costs money, deletes, or changes a password or access is still asked about on its own.");
+  if (out.result === "person") throw Error("Not signed in yet: " + site.host + " took the password and waits for the user" + (out.why ? " (" + out.why + ")" : "") + ". Tell them which site and why, with oncall ask, and leave the page open");
+  throw Error("Not signed in: " + (out.why || "the site was not seen to take it") + (out.result === "wrong" ? ". The user has to agree to this login anew" : "") + ". Nobody signs in there by itself for an hour. Tell the user");
+}
+/** For the daily report: the sites that a yes for a whole project was used at for the first time. */
+export const didSignIn = (desk: Desk, from: number, to: number): { at: number; by: string; what: string; undo: string }[] => { const w = siteWords[localeOf(desk.get("locale"))]; return entries(desk, from, to + 1).filter((e) => e.first).map((e) => ({ at: e.at, by: e.owner, what: w.first(e.host), undo: w.undo })); };

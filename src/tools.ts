@@ -48,6 +48,12 @@ function plainRunner(bin: string, env: NodeJS.ProcessEnv, ms: number): CliRun {
     return { code, stdout, stderr };
   };
 }
+const VAULT = "bitwarden-use";
+/** Somebody who turned the questions off on purpose is not told again; an old one without the setting is not judged. */
+export const openVault = (shown: string): boolean | null => {
+  const v = json(shown);
+  return v === null || !Array.isArray(v.reveal_folders) ? null : v.reveal_folders.length === 0 && v.require_touch_id !== false;
+};
 const listPath = (env: Env) => join(cacheDir(env), "tools-list.json");
 const usePath = (env: Env): string | null => Bun.which("use", { PATH: toolEnv(env).PATH });
 /** The lines of an upgrade that are about this tool. use ends badly also when something else it looked at was not clear. */
@@ -72,6 +78,10 @@ export interface ToolDeps {
   film: (id: string, url: string) => Promise<string | null>;
   /** Shows the page of the store with the Chrome extension. */
   extension: () => Promise<boolean>;
+  /** Whether Bitwarden gives a password to any program while it is unlocked; null when that cannot be told. */
+  unasked?: () => Promise<boolean | null>;
+  /** Makes it ask the user first. This locks the vault once. */
+  guard?: () => Promise<boolean>;
   /** Opens a session of the user's AI with a task, and says its address. */
   start: (title: string, task: string) => Promise<string | null>;
   /** How such a session stands; null when it is gone. */
@@ -111,6 +121,12 @@ export const toolDeps = (env: Env = process.env, cwd: () => string = () => env.H
       } catch { return null; }
     },
     extension: async () => { const bin = Bun.which("chrome-use", { PATH: full.PATH }); return bin !== null && (await runner(bin, 90_000)(["extension", "install"])).code === 0; },
+    unasked: async () => {
+      const bin = Bun.which(VAULT, { PATH: full.PATH }), r = bin === null ? null : await plainRunner(bin, full, 10_000)(["config", "show"]);
+      return r?.code === 0 ? openVault(r.stdout) : null;
+    },
+    // The folder may be missing: then everything is asked about.
+    guard: async () => { const bin = Bun.which(VAULT, { PATH: full.PATH }); return bin !== null && (await plainRunner(bin, full, 20_000)(["config", "set", "reveal_folders", "memory"])).code === 0; },
     start: async (title, task) => {
       const made = await taskSession(title, task, cwd(), full, sessionAi(env), sessions);
       return "address" in made ? made.address : null;
@@ -191,6 +207,7 @@ export class Tools {
   private ready = new Map<string, Obj>();
   private pages = new Map<string, unknown>();
   private asked = false;
+  private bare = false;
   private read = 0;
   private reading: Promise<void> | undefined;
   private job: Job | undefined;
@@ -261,6 +278,7 @@ export class Tools {
   private async check(ids: string[]): Promise<void> {
     if (ids.length === 0) return;
     this.changed(); // the list shows while they are asked
+    if (ids.includes(VAULT)) this.bare = (await this.deps.unasked?.().catch(() => null)) === true;
     const { out } = await this.say(["doctor", "--ready", "--json", ...ids], 90_000);
     for (const r of list(out?.readiness)) this.ready.set(str(r.name), r);
   }
@@ -285,7 +303,7 @@ export class Tools {
         const id = str(t.name), r = this.ready.get(id), state = this.state(t), have = str(r?.version), latest = str(t.version), page = this.pages.get(id);
         const a = parseVersion(have), b = parseVersion(latest);
         return { ...(said({ group: t.group, title: t.title, line: t.line, icon: t.icon, colors: t.colors, needs: t.needs, sees: t.sees ?? [], asks: t.asks ?? [], installs: t.installs ?? [] }, l) as Obj),
-          id, state, ...(state === "step" ? { step: str(r?.step) } : {}), ...(have ? { version: have } : {}), latest, ...(a && b && compareVersions(a, b) < 0 ? { behind: true } : {}),
+          id, state, ...(state === "step" ? { step: str(r?.step) } : {}), ...(have ? { version: have } : {}), latest, ...(id === VAULT && this.bare && state !== "none" ? { open: true } : {}), ...(a && b && compareVersions(a, b) < 0 ? { behind: true } : {}),
           source: str(t.source) || HOME + id, sensitive: t.sensitive === true, unsupported: t.supported === false, lacking: t.lacking ?? [], personal: t.commercial === false,
           ...(state !== "none" && uses[id]?.length ? { uses: uses[id] } : {}), ...(page ? { page: said(page, l) } : {}) };
       }),
@@ -333,6 +351,10 @@ export class Tools {
       return { name: title, detail, do: async () => { void this.work({ id, doing: "install" }, ["install", id, "--agents", "--json"]); return undefined; } };
     }
     if (this.state(t) === "none") return "gone";
+    if (verb === "tl-guard") {
+      if (id !== VAULT || !this.bare || !this.deps.guard) return "gone";
+      return { name: title, do: async () => { const ok = await this.deps.guard!().catch(() => false); await this.check([id]); this.changed(); return ok && !this.bare ? undefined : "failed"; } };
+    }
     if (verb === "tl-upgrade") { void this.work({ id, doing: "upgrade" }, ["upgrade", id, "--json"]); return undefined; }
     if (verb === "tl-fix") {
       const step = str(this.ready.get(id)?.step);

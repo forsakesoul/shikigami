@@ -2,6 +2,7 @@ package view
 
 import (
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -92,7 +93,13 @@ func (m *Model) decision(a desk.Ask) {
 		if took && onPhone { // beside the words there is no room
 			ui.Row().Style(s.Gap(8), s.Padding(0, 16, 12, 60)).Children(keep)
 		}
-		ui.Show(change.Get, func() {
+		live := func() bool { return a.CodeText != "" && m.now.Get().Before(a.CodeTill) }
+		ui.Show(live, func() { m.shownCode(a, left) })
+		if a.Making {
+			ui.Text(t.Making).Style(small, s.Padding(0, 16, 14, 60))
+			return
+		}
+		ui.Show(func() bool { return change.Get() && !live() }, func() {
 			ui.Column().Style(s.Padding(0, 16, 12, left), s.Gap(8)).Children(func() {
 				if len(l) > 0 {
 					m.picks(a, m.locked.Get, say)
@@ -105,6 +112,22 @@ func (m *Model) decision(a desk.Ask) {
 						Disabled(func() bool { return m.locked.Get() || strings.TrimSpace(draft.Get()) == "" })
 				})
 			})
+		})
+	})
+}
+
+// shownCode is a code that is good for a few minutes. It goes when its time is over.
+func (m *Model) shownCode(a desk.Ask, left float32) {
+	t := m.T.Board
+	ui.Column().Style(s.Padding(0, 16, 14, left), s.Gap(6), s.Align(s.Start)).Children(func() {
+		if a.CodeQR {
+			code(a.CodeText, 200)
+		} else {
+			ui.Text(a.CodeText).Style(s.FontSize(20), s.FontWeight(s.Semibold), digits).Selectable()
+		}
+		ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+			ui.Text(func() string { return t.Till(max(1, int((a.CodeTill.Sub(m.now.Get())+59*time.Second)/time.Minute))) }).Style(small)
+			button(t.CopyCode, nil, plain, func() { clip(a.CodeText) }).Label(t.CopyCode + " " + a.Question)
 		})
 	})
 }

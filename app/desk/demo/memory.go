@@ -56,16 +56,48 @@ func (d *Service) things() []desk.Thing {
 	list[0].Steps = append([]desk.Turn{{At: at(3, 10), Text: r.matters[6][1], Where: c["c2"], App: "lark"}}, list[0].Steps...)
 	var out []desk.Thing
 	for _, t := range list {
+		t.Origins = d.origins(t)
 		if d.over["gone:"+t.ID] {
 			continue
 		}
 		if n := d.called[t.ID]; n != "" {
 			t.Title = n
+			t.Origins = slices.Insert(t.Origins, 0, desk.Whence{Kind: "user", Name: n, Made: "user"})
 		}
 		t.Links = slices.DeleteFunc(t.Links, func(l desk.Tie) bool { return d.over["cut:"+t.ID+l.Kind+l.Ref] })
 		out = append(out, t)
 	}
 	return out
+}
+
+// origins are the chats and sessions that a matter was put together from.
+func (d *Service) origins(t desk.Thing) (out []desk.Whence) {
+	for _, l := range t.Links {
+		if l.Kind == "chat" || l.Kind == "session" {
+			out = append(out, d.origin(l))
+		}
+	}
+	if len(out) == 0 {
+		return reported(t)
+	}
+	return out
+}
+
+func (d *Service) origin(l desk.Tie) desk.Whence {
+	o := desk.Whence{Kind: l.Kind, App: l.App, Name: l.Name, At: desk.Moment{Time: l.At}, Made: "ai", Ref: l.Ref}
+	switch l.Kind {
+	case "session":
+		o.App, o.ID = "claude", l.ID
+	case "date":
+		o.Kind, o.Name, o.Who, o.Ref = "chat", cast[d.lang]["c2"], cast[d.lang]["c1"], "lark:c2"
+	case "note":
+		o.Name, o.Made = l.Ref, ""
+	}
+	return o
+}
+
+func reported(t desk.Thing) []desk.Whence {
+	return []desk.Whence{{Kind: "report", At: desk.Moment{Time: t.To}, Made: "ai", Ref: t.To.Format(time.DateOnly)}}
 }
 
 func (d *Service) recall(ctx context.Context) ([]desk.Thing, error) {
@@ -122,15 +154,15 @@ func (d *Service) Look(ctx context.Context, query string) (desk.Hits, error) {
 	for _, t := range all {
 		for _, l := range d.tied(t) {
 			if q != "" && strings.Contains(strings.ToLower(l.Name), q) && !slices.ContainsFunc(out.Hits, func(h desk.Hit) bool { return h.Ref == l.Ref }) {
-				out.Hits = append(out.Hits, desk.Hit{Kind: l.Kind, Ref: l.Ref, Title: l.Name, At: desk.Moment{Time: t.To}})
+				out.Hits = append(out.Hits, desk.Hit{Kind: l.Kind, Ref: l.Ref, Title: l.Name, At: desk.Moment{Time: t.To}, Origins: reported(t)})
 			}
 		}
 		if strings.Contains(strings.ToLower(t.Title+" "+t.Outcome), q) {
-			out.Hits = append(out.Hits, desk.Hit{Kind: "matter", Ref: t.ID, Title: t.Title, Line: t.Outcome, At: desk.Moment{Time: t.To}})
+			out.Hits = append(out.Hits, desk.Hit{Kind: "matter", Ref: t.ID, Title: t.Title, Line: t.Outcome, At: desk.Moment{Time: t.To}, Origins: t.Origins})
 		}
 		for _, p := range t.People {
 			if strings.Contains(strings.ToLower(p.Name), q) && !slices.ContainsFunc(out.Hits, func(h desk.Hit) bool { return h.Ref == p.ID }) {
-				out.Hits = append(out.Hits, desk.Hit{Kind: "person", Ref: p.ID, Title: p.Name})
+				out.Hits = append(out.Hits, desk.Hit{Kind: "person", Ref: p.ID, Title: p.Name, Origins: t.Origins})
 			}
 		}
 	}

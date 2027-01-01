@@ -6,7 +6,7 @@ import { choose } from "../src/ai.ts";
 import { workCommand } from "../src/platforms/lark/oncall-session.ts";
 import { Sessions, systemDeps } from "../src/sessions/index.ts";
 import { chooseAuto } from "../src/update-state.ts";
-import { keepTools, said, toolDeps, Tools, type Asks, type ToolDeps } from "../src/tools.ts";
+import { keepTools, openVault, said, toolDeps, Tools, type Asks, type ToolDeps } from "../src/tools.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -156,6 +156,31 @@ test("the missing step: the store for Chrome, else a session that helps", async 
   await act("tl-fix", "mail-use");
   expect(started[0]).toContain("Do mail-use|");
   expect(started[0]).toContain("never ask me to send you a password");
+});
+
+test("a vault that asks nobody is said, and asks first after one press", async () => {
+  let open: boolean | null = true, held = false;
+  deps.unasked = async () => open;
+  deps.guard = async () => { if (held) return false; open = false; return true; };
+  await act("tl-list");
+  expect(view().items.some((x: any) => x.open)).toBe(false); // not installed
+  const all = deps.use;
+  deps.use = (ms) => { const run = all(ms); return run && (async (args) => { const r = await run(args); return args[0] === "catalog" && args[1] === "--json" ? { ...r, stdout: JSON.stringify({ tools: [tool("bitwarden-use", { installed: true })] }) } : r; }); };
+  there.add("bitwarden-use"); now += 120_000;
+  await act("tl-list");
+  expect(item("bitwarden-use").open).toBe(true);
+  held = true;
+  expect(await (await ask("tl-guard", "bitwarden-use")).do()).toBe("failed");
+  expect(item("bitwarden-use").open).toBe(true);
+  held = false;
+  expect(await (await ask("tl-guard", "bitwarden-use")).do()).toBeUndefined();
+  expect(item("bitwarden-use").open).toBeUndefined();
+  expect(await act("tl-guard", "bitwarden-use")).toBe("gone");
+});
+
+test("what Bitwarden says of its settings", () => {
+  const of = (v: object) => openVault(JSON.stringify(v));
+  expect([of({ reveal_folders: [], require_touch_id: true }), of({ reveal_folders: ["memory"] }), of({ reveal_folders: [], require_touch_id: false }), of({}), openVault("no")]).toEqual([true, false, false, null, null]);
 });
 
 test("trying one out opens a session after a yes, and shows how it ended", async () => {

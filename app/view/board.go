@@ -84,7 +84,8 @@ func (m *Model) board() {
 	t, whole := m.T.Board, ui.NewSignal(false)
 	of := func() []desk.Pending { return m.snap.Get().Board }
 	// Nothing is for the user to do about what waits for somebody else.
-	theirs := func(x desk.Pending) bool { return x.Waits != "" && x.Waits != "me" && !x.Answered }
+	late := func(x desk.Pending) bool { return !x.Due.IsZero() && !m.now.Get().Before(x.Due) }
+	theirs := func(x desk.Pending) bool { return x.Waits != "" && x.Waits != "me" && !x.Answered && !late(x) }
 	shown := func() []desk.Pending {
 		l := of()
 		if whole.Get() {
@@ -106,7 +107,7 @@ func (m *Model) board() {
 		return t.More(len(of()) - len(shown()))
 	}
 	key := func(x desk.Pending) string {
-		return fmt.Sprint(x.ID, x.What, x.Session, x.Waits, x.Since.Unix(), x.Next, x.Answered)
+		return fmt.Sprint(x.ID, x.What, x.Session, x.Waits, x.Since.Unix(), x.Next, x.Answered, x.For, x.Ready, x.Due.Unix())
 	}
 	ui.Show(func() bool { return len(of()) > 0 }, func() {
 		section(t.Title, func() {
@@ -128,6 +129,8 @@ func (m *Model) pending(x desk.Pending) {
 	t := m.T.Board
 	icon, look := icons.Hourglass, toneQuiet
 	switch {
+	case x.Ready:
+		icon, look = icons.Send, toneWait
 	case x.Answered:
 		icon, look = icons.MessageCircle, toneGood
 	case x.Waits == "me":
@@ -141,6 +144,9 @@ func (m *Model) pending(x desk.Pending) {
 			ui.Text(x.What).Style(strong, oneLine)
 			ui.Text(func() string {
 				next := ""
+				if !x.Due.IsZero() && !m.now.Get().Before(x.Due) {
+					next = t.Late
+				}
 				if x.Next != "" {
 					next = t.Next(x.Next)
 				}

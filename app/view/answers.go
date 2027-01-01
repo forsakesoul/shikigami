@@ -284,6 +284,7 @@ func (m *Model) sources(rows []desk.Row) {
 					if about := dotted(map[string]string{"done": m.T.Memory.Done, "open": m.T.Memory.Going, "waits": m.T.Memory.Going}[r.State], m.T.Net.Apps[string(r.App)], at); about != "" {
 						ui.Text(about).Style(small)
 					}
+					m.originLine(r.Origins)
 				})
 			}
 			open := map[string]func(){
