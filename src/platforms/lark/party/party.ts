@@ -1,4 +1,4 @@
-import { compareWake, coveredBy, recordWake } from "../../../wake-receipts.ts";
+import { claimChat, compareWake, followStatus, recordWake } from "../../../wake-receipts.ts";
 import type { Carried } from "../../../deliver.ts";
 import { conversationBrief } from "../../../conversation-brief.ts";
 import { investigationHint } from "../investigation.ts";
@@ -971,23 +971,31 @@ export async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], membe
     // Paused by the user: these are theirs. They only wrote something: keep them until the session goes on.
     const why=heldBy(state,member.chat,deps.selfUser!,deps.now());
     if(why!==undefined)return why==="rest"?null:[];
-    waits = all.some(({message:m}) => state.inflight.includes(keyOf(m)) && !state.handled.includes(keyOf(m)));
+    waits = all.some(({message:m}) => [keyOf(m), String(m.message_id)].some((k) => state.inflight.includes(k) && !state.handled.includes(k)));
     const fresh = all.filter(({message:m}) => ![keyOf(m),String(m.message_id)].some(k=>state.handled.includes(k)||state.inflight.includes(k)));
-    if(topic===undefined && fresh.length && covered(state,member.chat,deps.selfUser!,deps.now()) && !member.owner.includes("@") && !["agy","cursor"].includes(member.owner.toLowerCase())){
+    let uncertain = false;
+    const pending = fresh.filter(({ message: m }) => {
+      const status = followStatus(state, member.owner, member.chat, m.message_id, deps.now());
+      if (status === "new") return true;
+      if (status === "busy") { waits = true; return false; }
+      if (status === "unknown") {
+        uncertain = true;
+        unclear(state, [keyOf(m)], member.owner, deps.now());
+      }
+      state.handled.push(keyOf(m), String(m.message_id));
+      return false;
+    });
+    if(topic===undefined && pending.length && covered(state,member.chat,deps.selfUser!,deps.now()) && !member.owner.includes("@") && !["agy","cursor"].includes(member.owner.toLowerCase())){
       const health=control(state)?.health[member.chat];
       if(!health||health.owner!==member.owner||deps.now()-health.at>90000||health.state==="unknown"||health.state==="checking")return null;
       if(health.state==="offline"){
         if(!standIn)return null; // on-call does not read topics: keep them for the session
-        if(!enqueue(state,member,deps.selfUser!,fresh.map(x=>String(x.message.message_id)),deps.now()))return null;
+        if(!enqueue(state,member,deps.selfUser!,pending.map(x=>String(x.message.message_id)),deps.now()))return null;
         deps.log("party: fallback for "+member.owner+" in "+member.chat);return [];
       }
     }
-    const pending = fresh.filter(({ message: m }) => {
-      if (!coveredBy(state, "follow", member.owner, member.chat, m.message_id, deps.now())) return true;
-      state.handled.push(keyOf(m), String(m.message_id));
-      return false;
-    });
-    if (fresh.length) compareWake(state, !pending.length);
+    if (pending.length || (fresh.length && !waits && !uncertain)) compareWake(state, !pending.length);
+    for (const { message: m } of pending) claimChat(state, keyOf(m), member.owner, member.chat, String(m.message_id));
     state.inflight.push(...pending.map((x) => keyOf(x.message)));
     return pending;
   });
@@ -1038,7 +1046,7 @@ export async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], membe
     for (const k of keys) delete state.attempts[k];
     repeated(state, keys);
     state.handled.push(...keys,...items.map(x=>String(x.message.message_id)));
-    if (code === 0 && state.parked[member.owner] === undefined) recordWake(state, "chat", member.owner, member.chat, items.map((x) => x.message.message_id ?? ""), deps.now());
+    if ((code === 0 || code === "deferred") && state.parked[member.owner] === undefined) recordWake(state, "chat", member.owner, member.chat, items.map((x) => x.message.message_id ?? ""), deps.now());
     const sure = (code === 0 || code === "deferred") && state.parked[member.owner] === undefined ? { sure: true as const } : {}, t = topic === undefined ? undefined : state.things?.[topic.id];
     if (t?.topic !== undefined) {
       const was = t.topic.open?.to === member.owner ? t.topic.open : undefined;
@@ -1068,7 +1076,7 @@ export async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], membe
   }
   report.failed++;
   deps.log("party: " + (gaveUp ? "gave up on " : "will retry ") + ids + " → " + member.owner + " (dm exit " + String(code) + ")");
-  return gaveUp ? "done" : "retry";
+  return gaveUp && !waits ? "done" : "retry";
   });
 }
 

@@ -1,4 +1,4 @@
-import { coveredBy, recordWake } from "../../src/wake-receipts.ts";
+import { claimFollow, coveredBy, finishFollow, recordWake } from "../../src/wake-receipts.ts";
 import { expect, test } from "bun:test";
 import { dmWake, noteWake, pollOnce, readState, updateState } from "../../src/wake.ts";
 import { larkChildEnv, type LarkMessage, type LarkRun } from "../../src/platforms/lark/chat.ts";
@@ -669,4 +669,21 @@ test("only a definite rejection unlocks a reply for another attempt",()=>{
  expect(take()).toBeTrue();
  settleReply(env,"om_parent",false);
  expect(take()).toBeFalse();
+});
+
+test("overlap: party sends fresh IDs while a follow-up is in flight, then recovers a failure", async () => {
+  const chat = [say("om_first001", 1, OWEN, "First", at(LEO)), say("om_other001", 2, OWEN, "Second", at(LEO))];
+  const { deps, env, woken } = machine(LEO, chat);
+  const owner = member().owner;
+  joinParty({ chat: CHAT, owner, cursor: 0, tenant: T1 }, env);
+  updateState(env, (s) => claimFollow(s, owner, CHAT, ["om_first001"], deps.now()));
+  await pollParty(deps);
+  expect(woken).toHaveLength(1);
+  expect(woken[0]!.text).toContain("Second");
+  expect(woken[0]!.text).not.toContain("First");
+  updateState(env, (s) => finishFollow(s, owner, CHAT, ["om_first001"], deps.now(), "failed"));
+  await pollParty(deps);
+  expect(woken).toHaveLength(2);
+  expect(woken[1]!.text).toContain("First");
+  expect(woken[1]!.text).not.toContain("Second");
 });

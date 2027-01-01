@@ -43,7 +43,12 @@ async function rex(args: readonly string[]): Promise<string | null> {
   const r = await rexSays(args);
   return r?.code === 0 ? r.stdout : null;
 }
-export const exec: Exec = async (...command) => {
+export const exec: Exec = (...command) => execute(command, false);
+// Only follow-ups distinguish no storage (spawn failure / exit 1) from a
+// killed or uncertain DM. Preserve the normal runner and injected doubles.
+export const followRunner = (run: Exec): Exec => run === exec ? (...args) => execute(args, true) : run;
+async function execute(command: string[], follow: boolean): Promise<string | null> {
+  let started = false;
   try {
     if (command[0] === "rex") return await rex(command.slice(1));
     if (command[0] === "ocs" && command[1] === "dm") thaw(command[command.indexOf("--") + 1] ?? "");
@@ -52,11 +57,13 @@ export const exec: Exec = async (...command) => {
     // What the program started may keep the output open long after it has ended itself: that is not waited for.
     let out = "";
     const words = new TextDecoder(), read = (async () => { for await (const chunk of p.stdout) out += words.decode(chunk, { stream: true }); })().catch(() => {});
+    started = true;
     const code = await p.exited;
     await Promise.race([read, Bun.sleep(500)]);
+    if (follow && (p.signalCode || (code !== 0 && code !== 1))) return '{"v":1,"wake":"unknown"}';
     return code === 0 ? out : null;
-  } catch { return null; }
-};
+  } catch { return started && follow ? '{"v":1,"wake":"unknown"}' : null; }
+}
 
 /** Left clicks in a chunk of terminal input (SGR mouse reports), 1-based. */
 export function clicks(input: string): { column: number; row: number }[] {
