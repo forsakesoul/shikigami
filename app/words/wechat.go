@@ -9,7 +9,7 @@ type WeChatNews struct{ Title, Text, Look, OK string }
 type WeChatSteps struct {
 	At            map[string]string
 	Apply, Stuck  string
-	Scan string
+	Scan          string
 	Held, HeldSub string
 	Advice        string
 	Advised       []string
@@ -25,7 +25,7 @@ var weChatStepsZh = WeChatSteps{
 		"finish": "已经登录，还在准备读消息，一般几分钟。一直没好就点「继续设置」",
 		"held":   "微信正在升级，好了自动接着回",
 	},
-	Scan: "专用微信在等你用手机扫码登录。登不上，去「设置 > 连接」点「登不上」",
+	Scan:  "专用微信在等你用手机扫码登录。登不上，去「设置 > 连接」点「登不上」",
 	Apply: "去申请", Stuck: "登不上", Held: "微信正在升级", HeldSub: "好了自动接着回，不用管它",
 	Advice: "风险和用法",
 	Advised: []string{
@@ -47,7 +47,7 @@ var weChatStepsEn = WeChatSteps{
 		"finish": "Signed in. It still prepares to read messages, mostly a few minutes. If that does not end, press Go on",
 		"held":   "WeChat is being upgraded. Replies go on by themselves when it is done",
 	},
-	Scan: "The second WeChat waits for you to scan its code with your phone. If you cannot get in, see Settings > Connections",
+	Scan:  "The second WeChat waits for you to scan its code with your phone. If you cannot get in, see Settings > Connections",
 	Apply: "Ask for one", Stuck: "Cannot sign in", Held: "WeChat is being upgraded", HeldSub: "Replies go on by themselves when it is done",
 	Advice: "Risk and use",
 	Advised: []string{
@@ -69,7 +69,7 @@ var weChatStepsJa = WeChatSteps{
 		"finish": "ログイン済みです。メッセージを読む準備をしています。ふつうは数分です。終わらないときは「設定を続ける」を押してください",
 		"held":   "WeChat を更新しています。終わると自動で返信を再開します",
 	},
-	Scan: "専用の WeChat がスマホでの読み取りを待っています。入れないときは「設定 > 接続」へ",
+	Scan:  "専用の WeChat がスマホでの読み取りを待っています。入れないときは「設定 > 接続」へ",
 	Apply: "申請する", Stuck: "ログインできない", Held: "WeChat を更新しています", HeldSub: "終わると自動で返信を再開します",
 	Advice: "リスクと使い方",
 	Advised: []string{
@@ -91,7 +91,7 @@ var weChatStepsEs = WeChatSteps{
 		"finish": "Sesión iniciada. Se está preparando para leer mensajes, normalmente unos minutos. Si no acaba, pulsa Seguir",
 		"held":   "WeChat se está actualizando. Al terminar sigue respondiendo solo",
 	},
-	Scan: "El segundo WeChat espera a que escanees su código con el móvil. Si no puedes entrar, ve a Ajustes > Conexiones",
+	Scan:  "El segundo WeChat espera a que escanees su código con el móvil. Si no puedes entrar, ve a Ajustes > Conexiones",
 	Apply: "Pedirlo", Stuck: "No puedo entrar", Held: "WeChat se está actualizando", HeldSub: "Al terminar sigue respondiendo solo",
 	Advice: "Riesgo y uso",
 	Advised: []string{

@@ -114,6 +114,9 @@ func (m *Model) toReminders(how string) {
 func (m *Model) duty(x desk.Todo) {
 	t := m.T.Todos
 	ink, icon := toneAccent, icons.Mail
+	if x.Recording != "" {
+		icon = icons.Mic
+	}
 	switch {
 	case x.Done:
 		ink, icon = toneGood, icons.Check
@@ -167,6 +170,9 @@ func (m *Model) duty(x desk.Todo) {
 						}
 						m.press(do, x.ID, x.Title)()
 					}).Label(m.T.Round.Look + " " + x.Title).Disabled(m.locked)
+				}
+				if x.Recording != "" {
+					button(m.T.Rec.Open, icons.Mic, plain, func() { m.openHit(desk.Hit{Kind: "recording", Ref: x.Recording, Title: x.Where}) }).Label(m.T.Rec.Open + " " + x.Title)
 				}
 				if !x.Done {
 					press(t.Drop, nil, bare, desk.TodoDrop)

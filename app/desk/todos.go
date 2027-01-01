@@ -33,6 +33,8 @@ type Todo struct {
 	// CanOpen: the mail can be shown. Seems: it looks done, and the user changed
 	// it, so they tick it off.
 	CanOpen, Seems bool
+	// Recording is the one it came from, if any.
+	Recording string
 	// Ended is set once it is done. By is "reply", "said" or "user".
 	Ended *struct {
 		By  string

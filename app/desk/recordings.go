@@ -45,6 +45,9 @@ type Recording struct {
 // RecordedItem is one thing that came of it. Kind is decided, task or open.
 type RecordedItem struct {
 	ID, Kind, Text, Who, Due, Quote string
+	// By is who is to do a task: me, other, or open when nobody knows. In is
+	// where it stands now: todo, wait (under In hand), or empty.
+	By, In string
 }
 
 // What the user does with them; Text is the ID of one.
@@ -59,6 +62,7 @@ const (
 	RecStop   Verb = "me-rec-stop"
 	RecCalm   Verb = "me-rec-calm"
 	RecDrop   Verb = "me-rec-drop" // Text is the ID of an item
+	RecMine   Verb = "me-rec-mine" // the task of Text is the user's, or is not
 	RecSkip   Verb = "me-rec-skip"
 	RecUnskip Verb = "me-rec-unskip"
 	RecAuto   Verb = "me-rec-auto"

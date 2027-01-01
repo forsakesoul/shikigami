@@ -34,6 +34,8 @@ type Daily struct {
 	// The report of one of them, and the way to it from elsewhere.
 	Recent, Before, Next   string
 	Mine, Besides, LifeSub string
+	// Meetings are the recorded ones.
+	Meetings string
 	// What became of it since: when it ended, and what shows it.
 	Finish, NotYet, NoNews, Finished, NotFinished string
 	EndedOn, Answered, Basis, LastHeard           func(string) string
@@ -85,7 +87,7 @@ var dailyZh = Daily{
 	Title: "式神日报", Short: "日报", Done: "办完的", Open: "还没完", Decided: "你定的", Life: "生活",
 	Work: "做了什么", Splits: [3]string{"项目", "人", "群"}, Rest: [3]string{"其他", "没跟人打交道的", "不在群里的"},
 	ReportOf: func(name string) string { return apart(name) + "的日报" },
-	Recent:   "最近做了什么", Before: "前一次", Next: "后一次", Mine: "等你的", Besides: "另外", LifeSub: "只列在这里",
+	Recent:   "最近做了什么", Before: "前一次", Next: "后一次", Mine: "等你的", Besides: "另外", Meetings: "录过音的会", LifeSub: "只列在这里",
 	N:     func(n int) string { return fmt.Sprintf("%d 件", n) },
 	Did:   func(n int) string { return fmt.Sprintf("办了 %d 件事", n) },
 	Waits: func(who string) string { return "等 " + who }, WaitsYou: "等你", Going: "在做",
@@ -117,7 +119,7 @@ var dailyEn = Daily{
 	Title: "Daily report", Short: "Daily", Done: "Done", Open: "Still open", Decided: "What you decided", Life: "Private life",
 	Work: "What was done", Splits: [3]string{"Projects", "People", "Groups"}, Rest: [3]string{"Other", "With nobody in particular", "Not in a group"},
 	ReportOf: func(name string) string { return "Report on " + name },
-	Recent:   "What was done lately", Before: "The time before", Next: "The time after", Mine: "Waiting for you", Besides: "Also", LifeSub: "Listed only here",
+	Recent:   "What was done lately", Before: "The time before", Next: "The time after", Mine: "Waiting for you", Besides: "Also", Meetings: "Recorded meetings", LifeSub: "Listed only here",
 	N:     func(n int) string { return several(n, "matter") },
 	Did:   func(n int) string { return several(n, "matter") + " seen to" },
 	Waits: func(who string) string { return "Waits for " + who }, WaitsYou: "Waits for you", Going: "Under way",
@@ -149,7 +151,7 @@ var dailyJa = Daily{
 	Title: "式神日報", Short: "日報", Done: "終わったこと", Open: "まだ途中", Decided: "あなたが決めたこと", Life: "プライベート",
 	Work: "したこと", Splits: [3]string{"プロジェクト", "人", "グループ"}, Rest: [3]string{"その他", "特定の相手なし", "グループ以外"},
 	ReportOf: func(name string) string { return name + " の日報" },
-	Recent:   "最近の動き", Before: "前の回", Next: "次の回", Mine: "あなた待ち", Besides: "そのほか", LifeSub: "ここだけに表示します",
+	Recent:   "最近の動き", Before: "前の回", Next: "次の回", Mine: "あなた待ち", Besides: "そのほか", Meetings: "録音した会議", LifeSub: "ここだけに表示します",
 	N:     func(n int) string { return fmt.Sprintf("%d 件", n) },
 	Did:   func(n int) string { return fmt.Sprintf("%d 件を片付けました", n) },
 	Waits: func(who string) string { return who + " の返事待ち" }, WaitsYou: "あなた待ち", Going: "進行中",
@@ -181,7 +183,7 @@ var dailyEs = Daily{
 	Title: "Informe diario", Short: "Informe", Done: "Hecho", Open: "Pendiente", Decided: "Lo que decidiste", Life: "Vida privada",
 	Work: "Qué se hizo", Splits: [3]string{"Proyectos", "Personas", "Grupos"}, Rest: [3]string{"Otros", "Con nadie en particular", "Fuera de grupos"},
 	ReportOf: func(name string) string { return "Informe de " + name },
-	Recent:   "Qué se hizo últimamente", Before: "La vez anterior", Next: "La vez siguiente", Mine: "Te esperan", Besides: "Además", LifeSub: "Solo aparece aquí",
+	Recent:   "Qué se hizo últimamente", Before: "La vez anterior", Next: "La vez siguiente", Mine: "Te esperan", Besides: "Además", Meetings: "Reuniones grabadas", LifeSub: "Solo aparece aquí",
 	N:     func(n int) string { return several(n, "asunto") },
 	Did:   func(n int) string { return several(n, "asunto") + " en el día" },
 	Waits: func(who string) string { return "Espera a " + who }, WaitsYou: "Te espera", Going: "En marcha",

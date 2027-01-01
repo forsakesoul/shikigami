@@ -10,6 +10,8 @@ import { check, keyOf as itemOf, loose, mark, quick, revision, rootOf, standings
 import { sessionAddress } from "../sessions/address.ts";
 import { asksFirst, History, projectOf } from "../sessions/history.ts";
 import { messageTime } from "../wake.ts";
+import type { Meeting } from "../meetings.ts";
+import { metOn } from "./oncall-meetings.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import { friends } from "./lark/friends.ts";
 import { finish, finished, items, lines, nameBeside, unfinish, waits, type Line } from "./lark/board.ts";
@@ -321,7 +323,7 @@ function projectName(dir: string): string {
 /** Sessions that somebody worked in. */
 export const usedOf = (history: Pick<History, "list">): Used[] => history.list().flatMap((p) => (p.worth ? [{ at: p.last, project: projectName(p.dir) }] : []));
 /** The app's part of it, on the Mac and on a paired phone. */
-export function dailyPage(desk: () => Desk, open: () => Ledger = () => new Ledger(dailyPath(process.env)), now: () => number = Date.now, used: () => Used[] = () => { const h = new History(); try { return usedOf(h); } finally { h.close(); } }, named: <T>(use: (names: Names) => T) => T = titles): DailyPage {
+export function dailyPage(desk: () => Desk, open: () => Ledger = () => new Ledger(dailyPath(process.env)), now: () => number = Date.now, used: () => Used[] = () => { const h = new History(); try { return usedOf(h); } finally { h.close(); } }, named: <T>(use: (names: Names) => T) => T = titles, met: () => Meeting[] = () => []): DailyPage {
   let ledger: Ledger | undefined;
   const at = () => (ledger ??= open());
   /** Seven days from the one asked for, or up to now. */
@@ -376,6 +378,8 @@ export function dailyPage(desk: () => Desk, open: () => Ledger = () => new Ledge
         steps, day, today, names: l.names(), first: l.mark("first") ?? today, days, year: reviewAt(day, today, Object.keys(days)),
         people: peopleOf(r, c, same).length, sent: kind === undefined ? c.sent : [...new Map((r?.matters ?? []).map((m) => [m.chat, m.sent])).values()].reduce((a, b) => a + b, 0), hours: kind === undefined ? c.hours : [],
         kind: kind ?? "", split: l.mark("split") ?? "project", ready: r !== undefined, partial: r?.partial === true,
+        // Read where they are kept, so what the user takes out is gone here too. Not on a phone, and in no part of a day.
+        meetings: far || kind !== undefined ? [] : metOn(met(), startOf(day), startOf(after(day))),
         ...(r ? shown(r, standings(l, now())) : { headline: "", trouble: "", matters: [], decided: [], lapsed: [], open: [] }), ...live,
       };
       const matters = got.matters.map((m, i) => ({ ...m, ...of(r!.matters[i]!) })), open = got.open.map((x) => ({ ...x, ...near(x.chat), project: project(x.session) }));

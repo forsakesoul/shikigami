@@ -52,7 +52,21 @@ func (d *Service) recording(x *desk.Notes, a desk.Action) bool {
 		for i := range r.List {
 			if y := &r.List[i]; y.On {
 				y.On, y.Open, y.State, y.Count = false, true, "read", 2
-				y.Items = []desk.RecordedItem{{ID: y.ID + "a", Kind: "decided", Text: "The menu has twelve teas", Quote: "Twelve teas on the menu"}, {ID: y.ID + "b", Kind: "task", Text: "Send the menu to the printer", Who: "Kim", Due: d.Now().AddDate(0, 0, 3).Format("2006-01-02"), Quote: "Kim sends the menu to the printer"}}
+				y.Items = []desk.RecordedItem{{ID: y.ID + "a", Kind: "decided", Text: "The menu has twelve teas", Quote: "Twelve teas on the menu"}, {ID: y.ID + "b", Kind: "task", Text: "Send the menu to the printer", Who: "Kim", By: "other", In: "wait", Due: d.Now().AddDate(0, 0, 3).Format("2006-01-02"), Quote: "Kim sends the menu to the printer"}}
+			}
+		}
+	case desk.RecMine:
+		for i := range r.List {
+			y := &r.List[i]
+			y.Items = slices.Clone(y.Items)
+			for j := range y.Items {
+				if z := &y.Items[j]; z.ID == a.Text {
+					if z.By == "me" {
+						z.By, z.In = "other", "wait"
+					} else {
+						z.By, z.In = "me", "todo"
+					}
+				}
 			}
 		}
 	case desk.RecDrop:

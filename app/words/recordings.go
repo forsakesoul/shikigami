@@ -10,11 +10,22 @@ type Recordings struct {
 	Count, Fresh, Waiting, Read, Minutes, Found, More                                                                                       func(n int) string
 	Made, By                                                                                                                                func(when string) string
 	Progress                                                                                                                                func(n, of int, title string) string
+	// Mine and NotMine say of a task whose it is. In is where it stands, by what
+	// the service calls that, and Unsure that the user is to say.
+	Mine, NotMine, Unsure string
+	// Open goes to the recording from elsewhere; Tasks and Undecided count what
+	// came of it.
+	Open             string
+	Tasks, Undecided func(n int) string
+	In               map[string]string
 	// Doing, Troubles and Whys are by what the service calls them.
 	States, Kinds, Doing, Troubles, Whys map[string]string
 }
 
 var recordingsZh = Recordings{
+	Open: "看录音里记下的", Tasks: counting("%d 件要做", "%d 件要做"), Undecided: counting("%d 件没定", "%d 件没定"),
+	Mine: "这是我的", NotMine: "不是我的", Unsure: "没说是谁，在待办里等你定",
+	In:        map[string]string{"todo": "在待办里", "wait": "在「手上的事」里等着"},
 	Title:     map[string]string{"wetype": "微信 AI 录音笔", "": "录音"},
 	AllRead:   "都读过了",
 	Old:       "挑录音，把定下的事记进记忆",
@@ -53,6 +64,9 @@ var recordingsZh = Recordings{
 }
 
 var recordingsEn = Recordings{
+	Open: "See the recording", Tasks: counting("%d thing to do", "%d things to do"), Undecided: counting("%d still open", "%d still open"),
+	Mine: "This is mine", NotMine: "Not mine", Unsure: "Nobody was named; it waits for you in To-dos",
+	In:        map[string]string{"todo": "In To-dos", "wait": "Waits under In hand"},
 	Title:     map[string]string{"wetype": "WeType AI recorder", "": "Recordings"},
 	AllRead:   "all read",
 	Old:       "Choose recordings and keep what was decided",
@@ -91,6 +105,9 @@ var recordingsEn = Recordings{
 }
 
 var recordingsJa = Recordings{
+	Open: "録音の内容を見る", Tasks: counting("やること %d 件", "やること %d 件"), Undecided: counting("未定 %d 件", "未定 %d 件"),
+	Mine: "自分の担当", NotMine: "自分ではない", Unsure: "担当が不明です。「やること」で決めてください",
+	In:        map[string]string{"todo": "「やること」にあります", "wait": "「進行中の件」で待っています"},
 	Title:     map[string]string{"wetype": "WeType の AI 録音", "": "録音"},
 	AllRead:   "すべて読みました",
 	Old:       "録音を選び、決まったことを記憶に残します",
@@ -131,6 +148,9 @@ var recordingsJa = Recordings{
 }
 
 var recordingsEs = Recordings{
+	Open: "Ver la grabación", Tasks: counting("%d por hacer", "%d por hacer"), Undecided: counting("%d sin decidir", "%d sin decidir"),
+	Mine: "Es mío", NotMine: "No es mío", Unsure: "No se dijo de quién es; decide en Pendientes",
+	In:        map[string]string{"todo": "En Pendientes", "wait": "Espera en «Entre manos»"},
 	Title:     map[string]string{"wetype": "Grabadora IA de WeType", "": "Grabaciones"},
 	AllRead:   "todas leídas",
 	Old:       "Elige grabaciones y guarda lo que se decidió",
