@@ -6,12 +6,13 @@ import { join } from "node:path";
 import { AI_NAME, placeOf, type AiId } from "./ai.ts";
 import type { Locale } from "./i18n.ts";
 import { troubleText, type RunTrouble } from "./run-trouble.ts";
+import { least } from "./tool-needs.ts";
 
 type Env = NodeJS.ProcessEnv;
 /** `least` is known for Codex only. `lacks`: the options it does not know, for whoever looks into it. */
 export interface OldAi { id: AiId; version: string; least?: string; lacks?: string[] }
 /** The first Codex with --no-subagents, the last of what is needed to come. */
-const CODEX_LEAST = "0.179.0";
+const CODEX_LEAST = least("codex-confined");
 const file = (env: Env) => join(placeOf(env), "ai-old.json");
 const stamp = (bin: string) => { const s = statSync(bin); return s.size + " " + s.mtimeMs; };
 

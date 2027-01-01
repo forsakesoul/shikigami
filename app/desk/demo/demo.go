@@ -1087,7 +1087,7 @@ func (d *Service) apply(a desk.Action) error {
 		return d.relay(a)
 	case desk.FrontCover, desk.FrontUncover, desk.FrontLevel, desk.FrontFileAdd, desk.FrontFileOff, desk.FrontRepo, desk.FrontIssue, desk.FrontNoIssue, desk.FrontDirect, desk.FrontFixer, desk.FrontAgain, desk.FrontDone, desk.FrontSend, desk.FrontBack:
 		return d.front(a)
-	case desk.ToolsList, desk.ToolLook, desk.ToolAdd, desk.ToolUpgrade, desk.ToolRemove, desk.ToolFix, desk.ToolGuard, desk.ToolTry, desk.ToolEnd, desk.ToolCalm:
+	case desk.ToolsList, desk.ToolLook, desk.ToolAdd, desk.ToolUpgrade, desk.ToolCopy, desk.ToolRemove, desk.ToolFix, desk.ToolGuard, desk.ToolTry, desk.ToolEnd, desk.ToolCalm:
 		return d.tool(a)
 	case desk.NotesOpen:
 	case desk.NotesStart, desk.NotesUpdate, desk.NotesSync, desk.NotesRepos, desk.NotesNew, desk.NotesConnect, desk.NotesStop, desk.NotesCalm,

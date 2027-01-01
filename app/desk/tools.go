@@ -11,6 +11,21 @@ type Toolbox struct {
 	Groups  []ToolGroup
 	Items   []Tool
 	Tried   *Tried
+	// Short is the tools that are too old for something in Shikigami.
+	Short []ShortTool
+	// Copies is the tools that are new while what the AI reads about them is
+	// not: an update left it alone, as somebody seems to have changed it.
+	Copies []ToolCopies
+}
+
+// ToolCopies says so about one tool, in Text.
+type ToolCopies struct{ ID, Text string }
+
+// ShortTool is too old for the features For. Text says so to the user, and
+// what comes next; Why is soon, off, unreleased, failed or busy.
+type ShortTool struct {
+	ID, Have, Least, Why, Text string
+	For                        []string
 }
 
 type ToolTrouble struct {
@@ -91,10 +106,13 @@ const (
 	ToolLook    Verb = "tl-look"
 	ToolAdd     Verb = "tl-install"
 	ToolUpgrade Verb = "tl-upgrade"
-	ToolRemove  Verb = "tl-remove"
-	ToolFix     Verb = "tl-fix"
-	ToolGuard   Verb = "tl-guard" // makes the password vault ask first
-	ToolTry     Verb = "tl-try"   // Text is the number of the Try
-	ToolEnd     Verb = "tl-end"   // puts Tried away
-	ToolCalm    Verb = "tl-calm"
+	// ToolCopy replaces what the AI reads about a tool, where an update left
+	// it alone.
+	ToolCopy   Verb = "tl-copy"
+	ToolRemove Verb = "tl-remove"
+	ToolFix    Verb = "tl-fix"
+	ToolGuard  Verb = "tl-guard" // makes the password vault ask first
+	ToolTry    Verb = "tl-try"   // Text is the number of the Try
+	ToolEnd    Verb = "tl-end"   // puts Tried away
+	ToolCalm   Verb = "tl-calm"
 )

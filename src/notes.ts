@@ -8,6 +8,8 @@ import { join } from "node:path";
 import { bodyOf, folder, read, sources, webMemory, type Existing, type Found, type Source } from "./notes-import.ts";
 import { byUse, getGh, type Fault } from "./recommended.ts";
 import { saidBy } from "./said.ts";
+import { ready } from "./keep-tools.ts";
+import type { Feature } from "./tool-needs.ts";
 import { toolEnv, type Asks } from "./tools.ts";
 import SHIPPED from "./tools-list.json";
 import type { Locale } from "./i18n.ts";
@@ -24,7 +26,8 @@ export interface NotesDeps {
   lacks: () => Promise<boolean>;
   /** Shows the window of Apple that installs them. */
   askApple: () => Promise<unknown>;
-  put: (upgrade: boolean) => Promise<Fault | undefined>;
+  /** `by`: a feature wants the newer one, not the user. Then it is left alone where updates are off. */
+  put: (upgrade: boolean, by?: Feature) => Promise<Fault | undefined>;
   /** GitHub's own program; null where it is not installed. */
   gh: (args: string[], ms: number) => Promise<Said | null>;
   getGh: () => Promise<Fault | undefined>;
@@ -71,7 +74,7 @@ export function notesDeps(env: Env = process.env, moved: () => void = () => {}):
       return mac && at.some((p) => p!.startsWith("/usr/bin/")) && (await run("/usr/bin/xcode-select", ["-p"], full, 10_000))?.code !== 0;
     },
     askApple: async () => (mac ? run("/usr/bin/xcode-select", ["--install"], full, 20_000) : null),
-    put: (upgrade) => byUse("memory-use", env, undefined, upgrade ? "upgrade" : "install"),
+    put: async (upgrade, by) => by ? (await ready(by, env) ? "failed" : undefined) : byUse("memory-use", env, undefined, upgrade ? "upgrade" : "install"),
     gh: (args, ms) => run(bin("gh"), args, full, ms),
     getGh: () => getGh(env),
     login: async (code, signal) => {
@@ -378,7 +381,7 @@ export class Notes {
     return this.work("read", async () => {
       if ((await this.deps.run(["note", "--batch", "--dry-run"], 30_000, "[]"))?.code !== 0) {
         this.step("update");
-        const f = await this.deps.put(true);
+        const f = await this.deps.put(true, "notes-import");
         if (f || (await this.deps.run(["note", "--batch", "--dry-run"], 30_000, "[]"))?.code !== 0) return { what: "update", ...(f === "download" ? { why: f } : {}) };
         this.step("read");
       }

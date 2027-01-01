@@ -4,11 +4,9 @@
 import type { LarkMessage } from "./lark/chat.ts";
 import { NotSent } from "./lark/oncall-api.ts";
 
-/** wechat-use from this version on takes --quote. */
-export const QUOTES_FROM = "1.19.53";
 /** An answer without its quote is still understood below so many messages of others. */
 const NEAR = 5;
-/** WeChat would not quote that message, and nothing went out: too old for it (1.19.53), or of a kind that cannot be quoted. */
+/** WeChat would not quote that message, and nothing went out: too old for it, or of a kind that cannot be quoted. */
 const REFUSED = ["quote_not_loaded", "quote_unavailable", "native_compose_unsupported"];
 export class NotQuoted extends NotSent {}
 /** Nothing went out, and without the quote it would come out of nowhere by now: the user gets it as a draft. */

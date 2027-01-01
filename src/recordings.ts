@@ -23,6 +23,8 @@ export interface RecordingsDeps {
   store: () => Meetings;
   /** An app that records is here, for a memory-use that is too old to say so. */
   hints: () => boolean;
+  /** memory-use is too old for recordings, and why it still is: tool-needs.ts. */
+  old: () => boolean;
   lang: () => Locale;
   /** What is remembered changed. */
   kept: () => void;
@@ -65,8 +67,6 @@ export class Recordings {
   private waiting = 0;
   private synced = false;
   private looked = 0;
-  /** memory-use is from before it could list them. */
-  private old = false;
   private shown = false;
   private ticked = new Set<string>();
   private open = new Set<string>();
@@ -83,7 +83,6 @@ export class Recordings {
   /** What there is, from files on this computer only. */
   async look(since?: string): Promise<boolean> {
     const r = await this.deps.run(["recordings", "--json", ...(since ? ["--since", since] : [])], 60_000);
-    this.old = r?.code === 2 && /invalid choice|unrecognized arguments/i.test(r.err);
     const got = r?.code === 0 ? recordingsIn(r.out) : undefined;
     if (!got) return false;
     if (since) { const now = new Map(got.list.map((x) => [x.id, x])); this.all = [...got.list, ...(this.all ?? []).filter((x) => !now.has(x.id))].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)); }
@@ -97,7 +96,7 @@ export class Recordings {
   }
   /** Undefined: nobody records here. */
   view(): object | undefined {
-    if (!this.shown && !this.doing && !this.all?.length && !(this.old && this.deps.hints())) return undefined;
+    if (!this.shown && !this.doing && !this.all?.length && !(this.deps.old() && this.deps.hints())) return undefined;
     const store = this.kept(), had = store.versions(), list = this.all ?? [], at = (ms: number) => new Date(ms).toISOString();
     return {
       shown: this.shown, app: list.length > 0 && list.some((r) => r.source.app !== "wetype") ? "" : "wetype", count: list.length, fresh: list.filter((r) => ["new", "changed"].includes(this.state(r, had))).length, auto: store.get("auto") !== undefined, waiting: this.waiting, synced: this.synced, ticked: this.ticked.size,
@@ -173,7 +172,7 @@ export class Recordings {
     let ok = false;
     try {
       ok = await this.look();
-      if (!ok && this.old) {
+      if (!ok && this.deps.old()) {
         step("update");
         const f = await this.deps.put();
         ok = f === undefined && (await this.look());

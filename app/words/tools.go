@@ -7,7 +7,11 @@ import (
 // Tools is what the page of tools says. What a tool does is said by the tool.
 type Tools struct {
 	Title, Loading, NoList, NoListSub, Again, Install, Look, LookFirst, Fix, Upgrade, Remove, None, Ready, Used, Checking, Unclear, Unsupported, Adding, Renewing, Removing, Opening, Waits, Close, Footer, Back, Free, Personal, Source, Sees, Brings, Compare, Uncompared, Instead, Records, Tries, TriesSub, Try, TryStarts, TryWorks, TryDone, TryFailed, TryWait, TryNoText, GoSee, PutAway, Fixed, Open, Guard string
-	Newest                                                                                                                                                                                                                                                                                                                                                                                                           func(string) string
+	// Now updates a tool that is too old for something.
+	Now string
+	// NewCopy replaces the old text that the AI reads about a tool.
+	NewCopy string
+	Newest  func(string) string
 	// Left names the step that is missing.
 	Left func(step string) string
 	// More names some of the rest and counts all of it.
@@ -31,6 +35,8 @@ func more(format string) func(string, int) string {
 }
 
 var toolsZh = Tools{
+	NewCopy:     "换成新的",
+	Now:         "现在更新",
 	Title:       "工具",
 	Loading:     "正在看有哪些工具…",
 	NoList:      "现在拿不到工具名单",
@@ -89,6 +95,8 @@ var toolsZh = Tools{
 }
 
 var toolsEn = Tools{
+	NewCopy:     "Use the new one",
+	Now:         "Update now",
 	Title:       "Tools",
 	Loading:     "Looking for tools…",
 	NoList:      "The list of tools cannot be read now",
@@ -147,6 +155,8 @@ var toolsEn = Tools{
 }
 
 var toolsJa = Tools{
+	NewCopy:     "新しいものに替える",
+	Now:         "今すぐ更新",
 	Title:       "ツール",
 	Loading:     "ツールを調べています…",
 	NoList:      "ツールの一覧を取得できません",
@@ -205,6 +215,8 @@ var toolsJa = Tools{
 }
 
 var toolsEs = Tools{
+	NewCopy:     "Usar el nuevo",
+	Now:         "Actualizar ahora",
 	Title:       "Herramientas",
 	Loading:     "Buscando herramientas…",
 	NoList:      "Ahora no se puede leer la lista",

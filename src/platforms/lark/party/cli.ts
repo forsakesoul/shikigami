@@ -31,6 +31,7 @@ import { pollerLogPath, readState, updateState } from "../../../wake.ts";
 import { CHAT_ID_RE, LARK_EMOJI_TYPES, larkChatSource, MESSAGE_ID_RE, larkCliPath, larkEmojiTypeLike, larkCliRunner, larkDir, parseLarkJson, isExternalChatError, larkExtRunner, type LarkMessage, type LarkRun, type LarkState } from "../chat.ts";
 import { MAX_HOLD } from "./results.ts";
 import { partyMessages, partyUse, type PartyMessages } from "./i18n.ts";
+import { below, least } from "../../../tool-needs.ts";
 import {
   looping, firstStop, waitingIn, ASK_PENDING, LOOP_LIMIT, MAX_LIMIT, sendLimit, setLimit, reactAs, unmarkDroppedAsk, beginSend, groupFor, commitmentHits, selfNameHits, endSend, joinParty, leaveParty, party, partyGroupName, partyTitle, recordPromise, resumeParty, sendCount, setTrusted, withMentions, hourlyGuard,
   guidance, meantBy, noteReaction, setAcks, setHold,
@@ -402,7 +403,7 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
     slop = slopHits(body, env, said, {question, notes}, around);
     if (notes.length) console.error("stop-slop (advisory) " + notes.join("\n"));
     if (needsCheck(body, env, said, around)) {
-      if (slop === null) throw new Error("Chinese messages require stop-slop >= 1.12.0 with --chat --history");
+      if (slop === null) throw new Error("Chinese messages require stop-slop >= " + least("chinese-check") + " with --chat --history");
     }
   } catch (error) {
     console.error("shikigami lark: not sent. " + (error instanceof Error ? error.message : "preflight failed"));
@@ -765,8 +766,8 @@ export interface ExtSent {
 
 /** lark-use 0.2.0+ reads <at> tags and takes --reply-to; `--version` prints {"ok":true,"version":"x.y.z"}. Unknown = no. */
 export function extSupportsMentions(versionOutput: string): boolean {
-  const m = /"version"\s*:\s*"(\d+)\.(\d+)\./.exec(versionOutput);
-  return m !== null && (Number(m[1]) > 0 || Number(m[2]) >= 2);
+  const v = /"version"\s*:\s*"(\d+\.\d+\.\d+)/.exec(versionOutput)?.[1];
+  return v !== undefined && !below(v, least("lark-mentions"));
 }
 
 /** Read a successful lark-use send: 0.2.0+ lists real mentions and the reply target at the top level. It refuses

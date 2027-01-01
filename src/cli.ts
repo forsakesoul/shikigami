@@ -13,13 +13,13 @@ import { Service } from "./service.ts";
 import { beginService, resumeService, serviceStatus } from "./lease.ts";
 import { binaryStamp, cmdAuto, cmdToBrew, cmdUpgrade, tellTwo, upgradeHelp } from "./upgrade.ts";
 import { tellUnanswered } from "./unanswered.ts";
-import { isHook, keepCurrent, maybeNotice, updateCheck, UPDATE_CHECK_COMMAND } from "./auto-update.ts";
+import { isHook, KEEP_TOOLS_COMMAND, keepCurrent, maybeNotice, updateCheck, UPDATE_CHECK_COMMAND } from "./auto-update.ts";
 import { cmdPlace, PLACE_COMMAND } from "./bundled.ts";
 import { askHere, cmdStats, explain, keepCounted, sendDaily, STATS_COMMAND } from "./stats.ts";
 import { cmdSkill } from "./skill.ts";
 import { cmdVoice } from "./voice-cli.ts";
 import { cmdPlugin } from "./plugins.ts";
-import { keepTools } from "./tools.ts";
+import { keepTools } from "./keep-tools.ts";
 import { cmdReport, reportMessages, reportNotice } from "./report.ts";
 import { REPORT_COMMAND, reportLater, settle } from "./report-out.ts";
 import { selfCommand } from "./idle.ts";
@@ -57,6 +57,7 @@ async function main() {
   if (cmd === OPEN_COMMAND && process.platform === "win32") { process.exitCode = await openHere(args[0]!); return; }
   if (cmd === PLACE_COMMAND) { process.exitCode = await cmdPlace(version, args); return; }
   if (cmd === UPDATE_CHECK_COMMAND) { await updateCheck(version); await keepTools(); return; }
+  if (cmd === KEEP_TOOLS_COMMAND) { await keepTools(undefined, undefined, true); return; }
   if (cmd === REPORT_COMMAND) { process.umask(0o077); return settle(); }
   if (cmd === STATS_COMMAND) { await sendDaily(); return; }
   if (cmd === MODELS_COMMAND) { process.umask(0o077); return console.log(JSON.stringify(await askModels())); }
