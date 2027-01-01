@@ -87,7 +87,7 @@ export async function signin(desk: Desk, args: string[], session: () => string, 
   if (named !== undefined && project !== "" && key(desk, named) !== key(desk, project)) throw Error("Not signed in: this session was opened in the project " + project + ", not in " + named.slice(0, 80) + ". Leave --project out");
   const bin = around.run ? "" : chromeUsePath(process.env, "OCS_CHROME_USE_CLI");
   if (bin === null) throw Error("chrome-use is not installed: github.com/leeguooooo/chrome-use");
-  if (!around.run) { const old = await ready("site-signin"); if (old) throw Error("Not signed in, and the page was not touched. " + shortSaid(old, localeOf(desk.get("locale")), "site-signin")); }
+  if (!around.run) { const old = await ready("site-signin"); if (old) throw Error("Not signed in, and the page was not touched. " + shortSaid(old, localeOf(desk.get("locale")), old.tool === "bitwarden-use" ? "site-vault" : "site-signin")); }
   const run = around.run ?? chromeRunner(bin, process.env), page = await look(run, rest[0]!, around.manager ?? (process.env.AGENT_BROWSER_AUTO_LOGIN?.toLowerCase() === "1password" ? "1password" : "bitwarden"), item);
   if (page.state === "failed") throw Error("Not signed in: " + page.why);
   if (page.state === "in") return print("There is no sign-in form: this page is signed in already.");

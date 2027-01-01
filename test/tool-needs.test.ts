@@ -165,3 +165,18 @@ test("only a session that used the tool before it was updated is told to read it
   expect(run("chrome-use snapshot", 22)).toContain("chrome-use 9.0.0");
   expect(run("chrome-use snapshot", 23)).toBe("");
 });
+
+test("site sign-in checks an installed Bitwarden alongside Chrome without installing an absent manager", async () => {
+  const t = there();
+  chooseAuto("off", t.env);
+  let vault: string | null = "0.12.9";
+  const d: KeepDeps = { ...t.d, have: async tool => tool === "bitwarden-use" ? vault : tool === "chrome-use" ? "1.7.13" : null };
+  const check = (manager = "bitwarden") => ready("site-signin", { ...t.env, AGENT_BROWSER_AUTO_LOGIN: manager }, { d });
+  expect(await check()).toMatchObject({ tool: "bitwarden-use", least: "0.13.0", why: "off" });
+  expect(await check("1password")).toBeUndefined();
+  vault = null;
+  expect(await check()).toBeUndefined();
+  vault = "0.13.0";
+  expect(await check()).toBeUndefined();
+  expect(t.x.calls).toEqual([]);
+});
