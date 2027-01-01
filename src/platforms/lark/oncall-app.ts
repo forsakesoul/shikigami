@@ -2,7 +2,7 @@
 // a child and talks over the pipe, one JSON per line. What a switch does, and what has to be confirmed first, is
 // decided by perform(), as on the on-call tab. The app only gets a question and hands its ID back.
 import { dm } from "../../deliver.ts";
-import { maintenance } from "../wechat/hold.ts";
+import { maintenance } from "../oncall-apps.ts";
 import type { Step } from "../step.ts";
 import { chooseVoice, chosenPath, dropVoice, fileStamp, voiceCandidates, voiceOf, type Candidate, skillsStamp } from "../../voice.ts";
 import { createHash, randomUUID } from "node:crypto";

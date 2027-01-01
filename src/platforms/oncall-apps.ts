@@ -18,6 +18,7 @@ import { lookAgain } from "./slack/signin.ts";
 import { signInWords } from "./slack/signin-words.ts";
 import { tell } from "./lark/notify.ts";
 import { maintenance } from "./wechat/hold.ts";
+export { maintenance };
 import { type WechatApi, WechatDesk, WechatTrouble, moreWechats, wechatDesks, type WechatStep } from "./oncall-wechat.ts";
 import { wechatSetup } from "./wechat/wechat-setup.ts";
 import { whatsappDesk, WhatsappDesk, WhatsappTrouble } from "./oncall-whatsapp.ts";
