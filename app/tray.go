@@ -77,17 +77,26 @@ func (a *app) show(g view.Glance) {
 	a.tray.SetAccessibilityLabel(label)
 }
 
+// panelOptions configures the menu bar panel as a non-activating flyout rather
+// than a system NSPopover: on macOS with multiple displays, NSPopover anchors
+// to the status item's single window instead of the clicked display's copy and
+// activates the app, which misplaces the panel and steals focus away from the
+// other screen.
+func (a *app) panelOptions() mygo.FlyoutOptions {
+	return mygo.FlyoutOptions{
+		Tray: a.tray, Placement: mygo.PlacementBottom, Gap: 4, FitContent: true,
+		Width: 320, Height: 300, MinWidth: 320, MaxWidth: 320, MaxHeight: 560,
+		Focusable: !quietly, Shadow: true, CornerRadius: 12,
+		Content: ui.View(a.m.Panel(a.open, mygo.App.Quit)),
+	}
+}
+
 func (a *app) togglePanel() {
 	if a.panel != nil {
 		a.panel.Close()
 		return
 	}
-	a.panel = mygo.NewFlyout(mygo.FlyoutOptions{
-		Tray: a.tray, Placement: mygo.PlacementBottom, Gap: 4, FitContent: true,
-		Width: 320, Height: 300, MinWidth: 320, MaxWidth: 320, MaxHeight: 560,
-		Focusable: !quietly, Shadow: true, Popover: true,
-		Content: ui.View(a.m.Panel(a.open, mygo.App.Quit)),
-	})
+	a.panel = mygo.NewFlyout(a.panelOptions())
 	a.panel.OnClosed(func() { a.panel = nil; a.inFront() })
 	a.inFront()
 }

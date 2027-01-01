@@ -234,9 +234,10 @@ The version is pinned in `go.mod`. Read its changelog before raising it.
   put back by hand (`Model.toggle`).
 - `ui.TextInput(...).Label(...)` returns a plain `Element`: call `OnSubmit` before `Label` and `Style`.
 - Changing signals from another goroutine needs `mygo.RunOnMain`.
-- A `Popover` flyout closes at once while the app is not in front, and its material follows the system's
-  appearance, not `Theme.SetSource`. The panel therefore paints its own background; with the two set
-  differently, the arrow keeps the system's color.
+- A `Popover` flyout on macOS anchors to the status item's single `NSStatusBarWindow` rather than the
+  display copy that was clicked, activates the app when shown, and closes at once while the app is not in
+  front. The menu bar panel therefore uses a regular non-activating flyout with `CornerRadius` and paints
+  its own background.
 - `style` has no gradients, so the icon's is computed in `internal/appicon`.
 - The `e2e` build tag adds mygo's automation plugin, for driving the app from a script behind other windows
   (`SHIKIGAMI_QUIET=1 MYGO_AUTOMATION=/path/to.sock`). Release builds do not have it.
