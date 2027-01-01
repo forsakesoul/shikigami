@@ -57,7 +57,7 @@ const text = (v: unknown): string => (typeof v === "string" ? v : "");
 
 export const mailSignInDeps = (env: NodeJS.ProcessEnv, newer?: Promise<unknown>): MailSignInDeps => ({
   // One that is too old is updated first, and then goes on with what was asked.
-  mail: async (args, input) => { await (newer ??= ready("mailbox", env).catch(() => undefined)); const bin = mailCliPath(env); if (bin === null) return null; const r = await run(bin, [...args, "--json"], env, input); return json(r.out) ?? { success: false, error_code: "no_answer", error: saidBy(r.err, input ?? "") }; },
+  mail: async (args, input) => { await (newer ??= ready("mail-microsoft", env).catch(() => undefined)); const bin = mailCliPath(env); if (bin === null) return null; const r = await run(bin, [...args, "--json"], { ...env, MAIL_USE_BROWSER_AUTH: "1" }, input, args[1] === "microsoft" ? 300_000 : 120_000); return json(r.out) ?? { success: false, error_code: "no_answer", error: saidBy(r.err, input ?? "") }; },
   bring: () => byUse("mail-use", env, toolDeps(env), mailCliPath(env) === null ? "install" : "upgrade"),
   async profile() {
     const at = [".agents", ".claude"].map((d) => join(env.HOME || homedir(), d, "skills", "profile-use", "scripts", "profile_use.py")).find((p) => existsSync(p));
@@ -90,8 +90,15 @@ const tooOld = (r: Json): boolean => r.success === true || /unknown (?:command|o
 
 const nameOf = (p: Plan, l: Locale): string => providerName(p.provider, l) || p.email.slice(p.email.indexOf("@") + 1);
 
+const microsoft = {
+  en: { ask: "Sign in on Microsoft’s website. Only mail-use keeps the authorization in the Mac keychain. Shikigami never asks for your Microsoft password.", open: "Continue to Microsoft", wait: "Finish signing in to Microsoft in the browser", done: "Microsoft mailbox connected.", failed: "The mailbox was not connected. Check the selected account and whether IMAP is enabled." },
+  zh: { ask: "在微软网页上登录，授权由 mail-use 存在 Mac 钥匙串里。不要在式神里输入微软密码。", open: "去微软登录", wait: "请在浏览器里完成微软登录", done: "微软邮箱已接上。", failed: "邮箱没接上。请检查登录的账号是否正确，以及邮箱是否允许 IMAP。" },
+  ja: { ask: "Microsoft のサイトでログインします。認証情報は mail-use が Mac のキーチェーンに保存します。ここにはパスワードを入力しないでください。", open: "Microsoft でログイン", wait: "ブラウザでログインを完了してください", done: "Microsoft のメールを接続しました。", failed: "接続できませんでした。アカウントと IMAP の設定を確認してください。" },
+  es: { ask: "Inicia sesión en la web de Microsoft. mail-use guarda la autorización en el llavero del Mac. No escribas aquí tu contraseña.", open: "Continuar a Microsoft", wait: "Termina de iniciar sesión en el navegador", done: "Buzón de Microsoft conectado.", failed: "No se pudo conectar el buzón. Comprueba la cuenta y el acceso IMAP." },
+};
 export class MailSignIn {
   private plan?: Plan;
+  private microsoftEmail = "";
   private store: "" | "bitwarden" = "";
   /** What was entered before mail-use had to be installed. */
   private email = "";
@@ -122,7 +129,22 @@ export class MailSignIn {
         return this.email === "" ? (m) => this.address(m) : this.look(this.email);
       });
       case "see": return this.go(l, (m) => mailWords[m].seeing, async () => { const { all, bad } = await this.found(); return (m) => ({ ...this.address(m, all), ...(bad ? { wrong: broke(bad, m) } : {}) }); });
+      case "microsoft": {
+        const email = this.microsoftEmail;
+        if (!email || email !== this.email || this.work) return this.address(l);
+        this.microsoftEmail = "";
+        return this.go(l, m => microsoft[m].wait, async () => {
+          const result = await this.d.mail(["account", "microsoft", email]);
+          if (result?.success !== true || !isObject(result.account) || text(result.account.email).toLowerCase() !== email.toLowerCase() || result.stored !== "keychain")
+            return m => ({ ...this.address(m), wrong: microsoft[m].failed });
+          await this.connected();
+          const limited = isObject(result.checked) && isObject(result.checked.smtp) && result.checked.smtp.success === false;
+          return m => ({ done: true, text: microsoft[m].done + (limited ? " " + mailWords[m].noSending : "") });
+        });
+      }
       case "address": {
+        this.microsoftEmail = "";
+        this.plan = undefined;
         const email = key.trim();
         if (!ADDRESS.test(email)) return { ...this.address(l), wrong: w.badAddress };
         return this.go(l, (m) => mailWords[m].looking, () => this.look(email));
@@ -151,7 +173,7 @@ export class MailSignIn {
       default: this.stop(); return { done: false, text: "" };
     }
   }
-  stop(): void { this.walking?.abort(); this.email = ""; this.plan = undefined; this.work = undefined; this.store = ""; this.refused.clear(); }
+  stop(): void { this.microsoftEmail = ""; this.walking?.abort(); this.email = ""; this.plan = undefined; this.work = undefined; this.store = ""; this.refused.clear(); }
 
   private go(l: Locale, says: (l: Locale) => string, job: () => Promise<(l: Locale) => Step>): Step {
     const at: NonNullable<MailSignIn["work"]> = (this.work = { says });
@@ -187,6 +209,13 @@ export class MailSignIn {
     this.old = r !== null && kind === "" && tooOld(r);
     if (r === null || this.old) return (l) => this.lacking(l);
     if (r.exists === true) return (l) => ({ ...this.address(l), wrong: mailWords[l].had });
+    if (r.success === true && r.provider === "outlook" && kind === "microsoft_oauth") {
+      return l => {
+        this.microsoftEmail = email;
+        return { done: false, next: "microsoft", text: microsoft[l].ask, button: microsoft[l].open };
+      };
+    }
+    if (r.provider === "outlook" || kind === "microsoft_oauth") return l => ({ ...this.address(l), wrong: mailWords[l].microsoft });
     if (r.error_code === "unsupported_provider") return (l) => ({ ...this.address(l), wrong: r.provider === "outlook" ? mailWords[l].microsoft : mailWords[l].web });
     if (kind === "") return (l) => ({ ...this.address(l), wrong: broke(r, l) });
     const url = text(r.url);

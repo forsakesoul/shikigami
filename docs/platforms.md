@@ -235,6 +235,8 @@ This adapter follows wacli's source and documentation. Reports are welcome: say 
 
 ## Mail
 
+On macOS, mail-use 4.4.0 or later offers a browser sign-in for Outlook and Microsoft 365. Select the address and continue to Microsoft. Review the requested permissions there. The Mac keychain holds the authorization. If the organization disables SMTP AUTH, you may still be able to read mail. This flow has been tested with simulated accounts only.
+
 Mail is wake only. The adapter drives [mail-use](https://github.com/leeguooooo/mail-use) 4.0 or later and holds no IMAP code or password of its own. Set up the accounts there (`mail-use account add`) and check them with `mail-use account test-connection`. `OCS_MAIL_CLI` points to another mail-use.
 
 ```sh

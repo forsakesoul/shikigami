@@ -235,6 +235,8 @@ Telegram 用你本人的账号，通过 [GramJS](https://github.com/gram-js/gram
 
 ## 邮件
 
+在 Mac 上，mail-use 4.4.0 起可以通过浏览器连接 Outlook 和 Microsoft 365。选好邮箱后点「去微软登录」，在微软页面核对权限并自行授权。授权信息保存在 Mac 钥匙串里。公司关闭 SMTP AUTH 时，可能只能收信。这个流程目前只用模拟账号验证过。
+
 邮件只做回复唤醒。适配层调用 [mail-use](https://github.com/leeguooooo/mail-use) 4.0 或更新版本，自己不写 IMAP，也不存密码。账号在 mail-use 里配（`mail-use account add`），用 `mail-use account test-connection` 检查。`OCS_MAIL_CLI` 可以指定另一个 mail-use。
 
 ```sh
