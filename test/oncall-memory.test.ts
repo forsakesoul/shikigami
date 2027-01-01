@@ -117,6 +117,14 @@ test("the app asks before it forgets, and gets nothing for a paired phone or wit
   const s = make(), call = (m: object) => s.handle(JSON.stringify({ id: 1, ...m })) as Promise<any>;
   await call({ do: "hello", protocol: 1, locale: "zh" });
   expect(await call({ do: "memory" })).toMatchObject({ error: "unknown" });
+  await call({ do: "hello", protocol: 1, locale: "zh", folks: true });
+  const phone = await call({ do: "folks", query: "顾言" });
+  const person = phone.ok.people[0];
+  expect(person.id).not.toBe("wechat:wx_gu");
+  const related = await call({ do: "phone-memory", key: person.id, query: "退款" });
+  expect(related.ok).toMatchObject({ total: 1, matters: [{ title: "退款超时" }] });
+  expect(Object.keys(related.ok.matters[0]).sort()).toEqual(["outcome", "state", "title", "to"]);
+  expect(await call({ do: "memory" })).toMatchObject({ error: "unknown" });
   await call({ do: "hello", protocol: 1, locale: "zh", people: true });
   expect((await call({ do: "memory" })).ok).toMatchObject({ total: 1 });
   expect((await call({ do: "memory", who: "wechat:wx_gu" })).ok).toMatchObject({ total: 1 });
@@ -202,4 +210,37 @@ test("a date from any chat app is linked, without what was said", () => {
   expect(one.links.filter((x) => x.kind === "date")).toMatchObject([{ name: "退款超时上线", why: "agreed" }]);
   expect(page.find("上线")).toMatchObject({ hits: [{ kind: "date", line: "2099-01-05 · 顾言" }] });
   expect(JSON.stringify([one, page.find("上线")])).not.toContain("quokka");
+});
+
+test("local recording hits never reach the answer prompt, even alongside a matter", async () => {
+  const m = open();
+  try {
+    m.sync();
+    const rec: Hit = { kind: "recording", title: "private title", line: "private excerpt", ref: "private id", at: T };
+    const prompts: string[] = [];
+    const ask: Asker = async (q) => { prompts.push(q); return { ok: false, why: "slow" }; };
+    await answer(m, "退款", [rec], "zh", ask, NONE);
+    expect(prompts).toHaveLength(0);
+    await answer(m, "退款", [rec, ...m.search("退款")], "zh", ask, NONE);
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]).not.toContain("private");
+  } finally { m.close(); }
+});
+
+test("local matter detail cites a later meeting and the chat without putting meeting content in the list or detail", () => {
+  const sources = sourcesOf(() => desk, env, () => history, () => notes);
+  sources.meetings = () => [{
+    id: "rec", title: "退款超时讨论", version: "1", at: T + 60000, read: T + 90000, exact: true, place: "", app: "wetype",
+    attendees: ["老顾"], items: [{ id: "d", kind: "decided", text: "private decision", quote: "private words", who: "", due: "" }],
+  }];
+  const local = memoryPage(() => desk, env, undefined, () => new Matters(":memory:", sources));
+  try {
+    const detail = local.one("a1");
+    expect(detail).toMatchObject({ newer: "recording", followUp: [
+      { kind: "recording", ref: "rec", name: "退款超时讨论", at: new Date(T + 60000).toISOString() },
+      { kind: "chat", ref: "wechat:wx_gu" },
+    ] });
+    expect(JSON.stringify(detail)).not.toContain("private");
+    expect(JSON.stringify(local.view(""))).not.toContain("退款超时讨论");
+  } finally { local.renew?.(); }
 });

@@ -97,7 +97,7 @@ export function wechatTrouble(stdout: string, stderr: string): WechatTrouble {
 const reasonOf = (e: unknown, l: Locale): string => (e instanceof WechatTrouble ? e.text(l) : e instanceof Error ? e.message.slice(0, 100) : "check WeChat");
 /** code: no activation code yet, renew: it ran out, copy: no second WeChat yet, shut: that is closed, scan: nobody signed in there, finish: signed in
  * and not readable yet. The app is told "held" too, while it is being upgraded. */
-export type WechatStep = "code" | "renew" | "copy" | "shut" | "scan" | "finish";
+export type WechatStep = "code" | "renew" | "copy" | "shut" | "scan" | "finish" | "account" | "repair";
 const STEP_MS = 3_000;
 /** From `wechat-use setup --json`, in the order in which its window goes. */
 export function stepOf(v: Record<string, unknown>): WechatStep | undefined {
@@ -107,6 +107,8 @@ export function stepOf(v: Record<string, unknown>): WechatStep | undefined {
   if (v.clone_ready === false) return "copy";
   if (s.wechat_running === false) return "shut";
   if (s.wechat_running !== true) return undefined;
+  if (s.logged_in === true && s.account_matches === false) return "account";
+  if (s.logged_in === true && s.data_ready !== true && (s.initialization_state === "failed" || isObject(s.initialization_failure))) return "repair";
   return s.logged_in === false ? "scan" : s.logged_in === true && s.data_ready === false ? "finish" : undefined;
 }
 type Session = Target & { at: number; type: unknown };

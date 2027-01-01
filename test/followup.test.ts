@@ -1,3 +1,4 @@
+import { recordWake, coveredBy } from "../src/wake-receipts.ts";
 // Follow-ups with a clock of their own: look first, ask only what is still open, once, by day, and wake the session with the answer.
 import { LOCALES } from "../src/i18n.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
@@ -516,4 +517,36 @@ test("a session is in the middle of something with them: on-call asks once that 
   expect(sent).toHaveLength(1);
   await round(t(25, 9, 5));
   expect(sent).toHaveLength(2);
+});
+
+test("same group answer already delivered by a watch without a party binding", async () => {
+  add("tomorrow 9am", "is the login fix done", S, team);
+  await round(t(24, 9));
+  write("om_q1", ME, "Question", t(24, 9));
+  write("om_a", "ou_lin", "Already delivered", t(24, 9, 1), { reply_to: "om_q1" });
+  updateState(process.env, (s) => {
+    s.handled.push("om_a");
+    recordWake(s, "chat", S, team.chat, ["om_a"], t(24, 9, 2));
+  });
+  await run(t(24, 9, 4));
+  expect(woken).toHaveLength(0);
+  expect(get().result).toBe("answered");
+  expect(readState().wakeCounts).toEqual({ candidates: 1, merged: 1 });
+});
+
+test("a handled answer must not hide a fresh answer in the same group batch", async () => {
+  add("tomorrow 9am", "is the login fix done", S, team);
+  await round(t(24, 9));
+  write("om_q1", ME, "Question", t(24, 9));
+  write("om_a", "ou_lin", "Earlier", t(24, 9, 1), { reply_to: "om_q1" });
+  write("om_b", "ou_lin", "Correction", t(24, 9, 2), { reply_to: "om_q1" });
+  updateState(process.env, (s) => {
+    s.handled.push("om_a");
+    recordWake(s, "chat", S, team.chat, ["om_a"], t(24, 9, 2));
+    recordWake(s, "chat", "other", team.chat, ["om_b"], t(24, 9, 2));
+  });
+  await run(t(24, 9, 4));
+  expect(woken[0]?.text).toContain("Correction");
+  expect(woken[0]?.text).not.toContain("Earlier");
+  expect(coveredBy(readState(), "follow", S, team.chat, "om_b", t(24, 9, 5))).toBe(true);
 });

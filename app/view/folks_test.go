@@ -40,12 +40,34 @@ func TestPhonePeople(t *testing.T) {
 					b.tt.Advance(2 * time.Second)
 					b.settle()
 					shown := strings.Join(b.tt.Texts(), "\n")
-					if !strings.Contains(shown, b.m.T.Folks.OnMac) {
-						t.Errorf("does not say what stays on the Mac: %q", shown)
+					for _, value := range []string{k.Gist.Text, k.Contacts[0].Text} {
+						if value != "" && !strings.Contains(shown, value) {
+							t.Errorf("missing card field %q", value)
+						}
 					}
-					for _, secret := range []string{k.Gist.Text, k.Moments[0].Text, k.Contacts[0].Text} {
-						if secret != "" && strings.Contains(shown, secret) {
-							t.Errorf("shows %q", secret)
+					card, err := b.d.Card(t.Context(), k.ID)
+					if err != nil {
+						t.Fatal(err)
+					}
+					for _, n := range card.Person.Own {
+						if n.What == "company" || len(n.Quote) > 0 {
+							t.Fatal("private source on phone")
+						}
+						if n.What == "birthday" && !strings.Contains(shown, b.m.sayOf(n)) {
+							t.Error("birthday missing")
+						}
+					}
+					for _, n := range card.Person.Contacts {
+						if len(n.Quote) > 0 || n.Where != "" {
+							t.Fatal("contact source on phone")
+						}
+					}
+					for _, n := range card.Person.Moments {
+						if !strings.Contains(shown, n.Text) {
+							t.Error("missing impression")
+						}
+						if len(n.Quote) > 0 || n.Where != "" {
+							t.Fatal("impression source on phone")
 						}
 					}
 					if u := b.tt.Untracked(); len(u) > 0 {
@@ -88,5 +110,45 @@ func TestPhonePeopleShots(t *testing.T) {
 				break
 			}
 		}
+	}
+}
+
+func TestPhoneLibrary(t *testing.T) {
+	for _, tag := range words.Tags {
+		t.Run(tag, func(t *testing.T) {
+			b := phone(t, demo.Normal, pageHome, tag, Remote{})
+			w := b.m.T
+			b.has(w.Folks.Title, w.Memory.Title)
+			draw := func(name string) {
+				if dir := os.Getenv("SHOTS"); dir != "" {
+					shoot(t, filepath.Join(dir, "library-"+name+"-"+tag+".png"), b.tt.Image())
+				}
+			}
+			draw("home")
+			b.click(w.Folks.Title)
+			b.has(w.Net.Search)
+			b.m.back()
+			b.settle()
+			b.click(w.Memory.Title)
+			b.tt.Advance(time.Second)
+			b.settle()
+			got, err := b.d.PhoneMatters(t.Context(), "", "", 0)
+			if err != nil || len(got.Matters) == 0 {
+				t.Fatal("missing demo matters")
+			}
+			b.has(got.Matters[0].Title)
+			draw("memory")
+			if u := b.tt.Untracked(); len(u) > 0 {
+				t.Errorf("untracked: %v", u)
+			}
+			if tag != "zh-Hans" && len(b.foreign(tag)) > 0 {
+				t.Error("unexpected Chinese text")
+			}
+			b.m.back()
+			b.settle()
+			if b.m.page.Peek() != pageHome {
+				t.Error("did not return home")
+			}
+		})
 	}
 }

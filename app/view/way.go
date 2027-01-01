@@ -308,6 +308,8 @@ func (m *Model) titleOf(p trace) string {
 			return t.Made.Title
 		}
 		return t.Made.Built
+	case phoneMemoryPage:
+		return t.Memory.Title
 	case pageMemory:
 		if x := p.memo; x.Open != "" && x.One.Title != "" {
 			return x.One.Title

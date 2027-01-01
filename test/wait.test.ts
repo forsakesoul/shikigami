@@ -2,7 +2,7 @@
 // not standing still. All invented.
 import { afterEach, beforeEach, expect, setSystemTime, spyOn, test } from "bun:test";
 import { join } from "node:path";
-import { finish, items, unasked } from "../src/platforms/lark/board.ts";
+import { finish, items, put, unasked } from "../src/platforms/lark/board.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { ask, decide, openAsks, pollAsks, type Ask } from "../src/platforms/lark/oncall-ask.ts";
 import { active, FREE, type Mandate } from "../src/platforms/lark/oncall-mandate.ts";
@@ -170,6 +170,7 @@ test("after a compaction a session gets its own list back, once", async () => {
   const memory = (o: string) => (o === S ? { size: 1000, compacted, from: 0 } : null);
   await bringBack(desk, later(2 * MIN), memory);
   expect(woken).toEqual([]);
+  put(desk, undefined, { owner: S, what: "Draft" });
   compacted = Date.now();
   await bringBack(desk, later(2 * MIN), memory);
   expect(woken).toHaveLength(1);
@@ -211,4 +212,24 @@ test("a session that noted what it waits for is not listed a second time for sto
   expect(unasked(desk, stop)).toEqual([]); // its item still waits for the user
   await ask(desk, S, "别的", Date.now());
   expect(unasked(desk, stop)).toEqual([]);
+});
+
+test("all waiting after compaction needs no wake", async () => {
+  await run(MAIL);
+  await bringBack(desk, later(2 * MIN), () => ({ size: 1000, compacted: T + MIN, from: 0 }));
+  await bringBack(desk, later(2 * MIN), () => ({ size: 1000, compacted: T + MIN, from: 0 }));
+  expect(woken).toHaveLength(0);
+  await run(["--stats"]);
+  expect(JSON.parse(out.at(-1)!)).toEqual({ chat: { candidates: 0, merged: 0 }, restore: { candidates: 1, allWaiting: 1 } });
+  put(desk, undefined, { owner: S, what: "Draft" });
+  await bringBack(desk, later(2 * MIN), () => ({ size: 1000, compacted: T + MIN, from: 0 }));
+  expect(woken).toHaveLength(1);
+});
+
+test("the answer covers the post-compaction list too", async () => {
+  await run(MAIL);
+  decide(desk, stored()[0]!.id, "yes", "tab", undefined, later(2 * MIN));
+  await pollAsks(desk, later(MIN));
+  await bringBack(desk, later(2 * MIN), () => ({ size: 1000, compacted: T + MIN, from: 0 }));
+  expect(woken).toHaveLength(1);
 });

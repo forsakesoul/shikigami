@@ -51,6 +51,15 @@ export const memoryPath = (env: NodeJS.ProcessEnv): string => join(env.SHIKIGAMI
 type Row = { id: string; title: string; name: string | null; outcome: string; state: string; waits: string; circle: string; since: number; until: number };
 const thing = (r: Row): Thing => ({ id: r.id, title: r.name ?? r.title, outcome: r.outcome, state: r.state as Matter["state"], waits: r.waits, circle: r.circle as Circle, from: r.since, to: r.until, renamed: r.name !== null });
 
+const normalized = (s: string) => s.normalize("NFKC").trim().toLowerCase();
+
+/** Only after matching a person shared by the recording and the matter. */
+export function meetingAbout(t: Thing, meeting: { title: string; at: number }): boolean {
+  const subject = normalized(t.title);
+  return meeting.at >= t.from - WEEK && meeting.at <= t.to + WEEK &&
+    [...subject].length >= 4 && normalized(meeting.title).includes(subject);
+}
+
 export class Matters {
   readonly db: Database;
   private folk: Folk[] = [];
@@ -263,9 +272,9 @@ export class Matters {
     return this.list(who).map((t) => ({ ...t, quiet: this.quiet(t, now) })).sort((a, b) => Number(a.quiet) - Number(b.quiet));
   }
   session(address: string): Session | undefined { return this.from.sessions().find((x) => x.address === address); }
-  /** Only the person named on a task. A mention is not proof of attendance.
+  /** Use a task assignment or an explicit attendee list, never a casual mention.
    * Resolve afresh so removing a recording or splitting two names leaves no stale links. */
-  recordingOwners(): { recording: string; person: string; at: number }[] {
+  recordingOwners(): { title: string; attended: boolean; recording: string; person: string; at: number }[] {
     const names = new Map<string, Set<string>>();
     const norm = (s: string) => s.normalize("NFKC").trim().toLowerCase();
     for (const p of this.folk) for (const name of [p.name, ...p.names]) {
@@ -276,16 +285,34 @@ export class Matters {
       names.set(key, people);
     }
     return this.meetings.flatMap(m => {
-      const owners = new Set<string>();
-      for (const item of m.items) {
-        if (item.kind !== "task") continue;
-        const key = norm(item.who);
+      const owners = new Map<string, boolean>();
+      const entries = [...m.items.filter(x => x.kind === "task").map(x => ({ name: x.who, attended: false })),
+        ...(m.attendees ?? []).map(name => ({ name, attended: true }))];
+      for (const { name, attended } of entries) {
+        const key = norm(name);
         if (/^(?:我|自己|本人|大家|待定|全体|团队|me|i|we|team|all|everyone|tbd|私|自分|全員|yo|todos|equipo|(?:speaker|说话人|発言者|hablante)\s*\w*)$/iu.test(key)) continue;
         const possible = names.get(key);
-        if (possible?.size === 1) for (const person of possible) owners.add(person);
+        if (possible?.size === 1) for (const person of possible) owners.set(person, attended);
       }
-      return [...owners].map(person => ({ recording: m.id, person, at: m.at }));
+      return [...owners].map(([person, attended]) => ({ recording: m.id, person, attended, title: m.title, at: m.at }));
     });
+  }
+  /** Local detail only. A difference in summaries invites a check, never an automatic rewrite. */
+  followUp(t: Thing): { newer: "chat" | "recording" | ""; sources: Origin[] } | undefined {
+    const people = new Set(this.links(t.id).filter(l => l.kind === "person").map(l => this.person(l.ref)?.key ?? l.ref));
+    const ids = new Set(this.recordingOwners().filter(l => people.has(l.person) && meetingAbout(t, l)).map(l => l.recording));
+    const meetings = this.meetings.filter(m => ids.has(m.id)).sort((a, b) => b.at - a.at);
+    const meeting = meetings[0];
+    if (!meeting) return;
+    const sources = meetings.map(originOf);
+    const chat = this.steps(t.id).filter(s => s.chat && s.app).sort((a, b) => b.at - a.at)[0];
+    if (!chat) return { newer: "", sources };
+    sources.push({ kind: "chat", app: chat.app, name: chat.where, at: chat.at, made: "ai", ref: chat.app + ":" + chat.chat });
+    sources.sort((a, b) => b.at! - a.at!);
+    const agreed = meeting.items.filter(x => x.kind !== "open" && x.text.trim());
+    const differs = agreed.length > 0 && !agreed.some(x => normalized(x.text) === normalized(chat.text));
+    const newer = meeting.exact && chat.at !== meeting.at && differs ? (chat.at > meeting.at ? "chat" : "recording") : "";
+    return { newer, sources };
   }
   person(key: string): Folk | undefined { return this.folk.find((p) => p.keys.includes(key)); }
 

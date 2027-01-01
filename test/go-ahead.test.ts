@@ -87,6 +87,13 @@ const set = async (where: Parameters<typeof suggest>[2], ids: string[], grave = 
 const go = (message: string, more: Partial<Parameters<typeof heard>[2]> = {}) => heard(desk, S, { message, what: SHIP, undo: UNDO, ...more });
 const agreed = async (message: string, more: Partial<Parameters<typeof heard>[2]> = {}): Promise<Ask> => { const h = await go(message, more); if (!("ask" in h)) throw Error(JSON.stringify(h)); return h.ask; };
 
+test("a delegate cannot replace a pending website verification with matching text", async () => {
+  await set({ chat: G }, [KIT]);
+  const a: Ask = { id: "verify", owner: S, text: SHIP, at: Date.now(), state: "open", verification: { tab: "example", origin: "https://example.com" } };
+  desk.set("ask:" + a.id, a);
+  expect(await go(write(KIT, "可以发版"))).toEqual({ user: "not them" });
+  expect(stored(a.id)).toEqual(a);
+});
 test("the person who decides says so: it is a yes, on record with their words and the way back, and it is used once", async () => {
   await set({ chat: G }, [KIT]);
   const id = write(KIT, "小林啊可以发版"), said = Math.floor(Date.now() / MIN) * MIN;

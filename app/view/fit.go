@@ -38,28 +38,29 @@ var beside = []bond{byMail, byCalendar, byDouyin, byWeCom, byFront}
 
 // Parts that are not a page.
 const (
-	partNews      = "home:wechat news"
-	partFolder    = "home:folder"
-	partNotices   = "home:no notices"
-	partCount     = "home:count"
-	partAwake     = "home:awake"
-	partSleep     = "settings:awake"
-	partRex       = "home:rex"
-	partMeet      = "home:meet"
-	partWaits     = "home:who waits"
-	partLeave     = "home:leave"
-	partDays      = "home:days"
-	partSwitches  = "home:switches"
-	partCalm      = "home:nothing waits"
-	partAll       = "settings:all of lark"
-	partTrust     = "settings:trusted"
-	partMarks     = "settings:marks"
-	partDelegates = "settings:delegates"
-	partVoice     = "settings:voice"
-	partLearn     = "settings:learning"
-	partHooks     = "tools:hooks"
-	partNotes     = "memory:notes"
-	partWork      = "people:company"
+	partPhoneLibrary = "home:phone library"
+	partNews         = "home:wechat news"
+	partFolder       = "home:folder"
+	partNotices      = "home:no notices"
+	partCount        = "home:count"
+	partAwake        = "home:awake"
+	partSleep        = "settings:awake"
+	partRex          = "home:rex"
+	partMeet         = "home:meet"
+	partWaits        = "home:who waits"
+	partLeave        = "home:leave"
+	partDays         = "home:days"
+	partSwitches     = "home:switches"
+	partCalm         = "home:nothing waits"
+	partAll          = "settings:all of lark"
+	partTrust        = "settings:trusted"
+	partMarks        = "settings:marks"
+	partDelegates    = "settings:delegates"
+	partVoice        = "settings:voice"
+	partLearn        = "settings:learning"
+	partHooks        = "tools:hooks"
+	partNotes        = "memory:notes"
+	partWork         = "people:company"
 )
 
 // goesBy says what each page and part goes by: one of these has to be connected.
@@ -76,7 +77,8 @@ var goesBy = map[string][]bond{
 	pageDates:  {anyChat, byMail, byCalendar},
 	pageMail:   {byMail}, pageDouyin: {byDouyin}, pageWeCom: {byWeCom}, pageFront: {byFront},
 
-	partNews: {anyChat}, partFolder: {anything}, partNotices: {anything}, partCount: {anything}, partAwake: {anyChat}, partSleep: {anyChat}, partRex: {anything},
+	partPhoneLibrary: nil, // Daily report summaries need no chat connection.
+	partNews:         {anyChat}, partFolder: {anything}, partNotices: {anything}, partCount: {anything}, partAwake: {anyChat}, partSleep: {anyChat}, partRex: {anything},
 	partMeet: {anyChat}, partWaits: {anyChat}, partLeave: {anyChat}, partDays: {anyChat, byMail}, partSwitches: {anyChat, byDouyin}, partCalm: {anything},
 	partAll: {byLark}, partTrust: {anyChat}, partMarks: {anyChat}, partDelegates: {anyChat}, partVoice: {anyChat, byMail}, partLearn: {anyChat},
 	partHooks: {byLark}, partNotes: {byNotes}, partWork: {byLark, bond(desk.DingTalk), bond(desk.Slack), byWeCom},

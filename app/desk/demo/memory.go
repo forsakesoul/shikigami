@@ -178,3 +178,18 @@ func (d *Service) Answer(ctx context.Context, query string) (desk.Said, error) {
 	}
 	return desk.Said{}, err
 }
+
+func (d *Service) PhoneMatters(ctx context.Context, who, query string, from int) (desk.Things, error) {
+	x, err := d.Things(ctx, who)
+	if err != nil {
+		return desk.Things{}, err
+	}
+	var rows []desk.Thing
+	for _, v := range x.Matters {
+		if strings.Contains(strings.ToLower(v.Title+" "+v.Outcome), strings.ToLower(query)) {
+			rows = append(rows, desk.Thing{Title: v.Title, Outcome: v.Outcome, State: v.State, To: v.To})
+		}
+	}
+	from = min(max(0, from), len(rows))
+	return desk.Things{Matters: rows[from:min(len(rows), from+30)], Total: len(rows)}, nil
+}

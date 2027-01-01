@@ -1,3 +1,4 @@
+import { coveredBy, recordWake } from "../../src/wake-receipts.ts";
 import { expect, test } from "bun:test";
 import { dmWake, noteWake, pollOnce, readState, updateState } from "../../src/wake.ts";
 import { larkChildEnv, type LarkMessage, type LarkRun } from "../../src/platforms/lark/chat.ts";
@@ -97,6 +98,28 @@ test("a colleague's @-mention wakes this machine's session once, with read and a
   expect(lines[2]).toBe("Answer: shikigami lark party send " + CHAT + " --reply-to om_ask00001 -- '…'");
   expect(lines.slice(lines.indexOf("Quoted:") + 1)).toEqual(["> @leo 登录接口返回 500，你那边看下"]);
   expect(party(readState(env)).mine).toContain("om_self0001");
+});
+
+test("a follow-up delivered first covers only the same group answer for the same session", async () => {
+  const chat = [say("om_first001", 1, OWEN, "First", at(LEO))];
+  const { deps, env, woken } = machine(LEO, chat);
+  const owner = member().owner;
+  joinParty({ chat: CHAT, owner, cursor: 0, tenant: T1 }, env);
+  updateState(env, (s) => {
+    recordWake(s, "follow", owner, CHAT, ["om_first001"], deps.now());
+    recordWake(s, "follow", "other", CHAT, ["om_other001"], deps.now());
+    recordWake(s, "follow", owner, "elsewhere", ["om_other001"], deps.now());
+  });
+  await pollParty(deps);
+  expect(woken).toEqual([]);
+  chat.push(say("om_other001", 2, OWEN, "Second", at(LEO)));
+  await pollParty(deps);
+  expect(woken).toHaveLength(1);
+  expect(woken[0]!.text).toContain("Second");
+  const state = readState(env);
+  expect(state.wakeCounts).toEqual({ candidates: 2, merged: 1 });
+  expect(coveredBy(state, "chat", owner, CHAT, "om_other001", deps.now())).toBe(true);
+  expect(coveredBy(state, "chat", owner, CHAT, "om_other001", deps.now() + 86_400_000)).toBe(false);
 });
 
 test("two people, two machines: leo's agent @owen wakes owen's session, owen's reply wakes leo's; nobody is woken by themselves", async () => {

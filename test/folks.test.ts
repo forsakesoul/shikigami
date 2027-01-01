@@ -73,3 +73,25 @@ test("the policy of privacy names everything that a phone gets about somebody", 
     for (const [what, words] of Object.entries(NAMED)) if (!line.includes(words[i]!)) throw new Error(`${what} is not in policy ${i}`);
   });
 });
+
+test("card details are opt-in, current and stripped of all supporting quotes", () => {
+  const p = { ...full, contacts: [...(full.contacts ?? []),
+    {what:"email",text:"ada@example.invalid",where:"PRIVATE",quote:[{text:"MESSAGE"}]},
+    {what:"phone",text:"OLD",old:true}] } as Shown;
+  const card=folk([p],p.id,true)!;
+  expect(card.person).toMatchObject({ gist:{text:"SECRET-gist"},moments:[{text:"SECRET-moment"}],
+    contacts:[{what:"phone",text:"SECRET-phone"},{what:"email",text:"ada@example.invalid"}] });
+  expect(card.person.own?.some(x=>x.what==="birthday")).toBe(true);
+  expect(JSON.stringify(card)).not.toMatch(/SECRET-(?:company|line|quote|room|chat|group|later)|PRIVATE|MESSAGE|OLD/);
+  expect(JSON.stringify(folk([p],p.id))).not.toContain("SECRET");
+  expect(JSON.stringify(folks([p],"","",0))).not.toContain("ada@example.invalid");
+});
+
+test("a source quote does not travel inside an impression summary",()=>{
+  const p={...full,gist:{...full.gist!,text:"repeat the original line"},moments:[
+    {...full.moments![0]!,text:"说过「这句留在电脑」"},
+    {...full.moments![0]!,text:"repeat the original line",quote:[{mine:false,text:"repeat the original line"}]},
+  ]};
+  const got=folk([p],p.id,true);
+  expect(JSON.stringify(got)).not.toMatch(/留在电脑|original line/);
+});

@@ -4,6 +4,9 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "People and Memory on your phone": { zh: "在手机上查人脉和记忆", ja: "スマホで人脈と記憶を確認", es: "Personas y Memoria en el móvil", ko: "휴대폰에서 인맥과 기억 찾기" },
+  "Replies to compliments in WeChat Moments": { zh: "回复朋友圈里的夸奖", ja: "モーメンツの褒め言葉に返信", es: "Respuestas a elogios en Momentos", ko: "모멘트 칭찬에 답하기" },
+  "Smaller changes in 0.104": { zh: "0.104 的其他改动", ja: "0.104 のその他の変更", es: "Otros cambios en 0.104", ko: "0.104의 다른 변경 사항" },
   "From recordings to your to-do list": { zh: "从录音里挑出待办", ja: "録音からやることを拾う", es: "De la grabación a las tareas", ko: "녹음에서 할 일 찾기" },
   "Approve recurring work on your phone": { zh: "在手机上批准同类工作", ja: "同じ種類の作業をスマホで承認", es: "Aprueba tareas recurrentes desde el móvil", ko: "휴대폰에서 반복 작업 승인" },
   "Go back without losing your place": { zh: "返回时保留筛选和位置", ja: "元の位置に戻る", es: "Vuelve al punto donde estabas", ko: "보던 위치로 돌아가기" },
@@ -125,6 +128,9 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "People and Memory on your phone": { ko: "개요에서 인맥과 기억을 열어 일일 보고서의 주제와 진행 상황을 검색하거나 인물 카드에서 관련된 일을 확인하세요. 카드에는 인상, 전화번호, 메일 주소, 생일도 표시됩니다. 대화 원문은 Mac에 남습니다. 연결한 Mac이 온라인이어야 합니다. 두 앱은 0.48.0으로, Mac 명령줄 도구는 0.104.0으로 업데이트하세요. 녹음이나 개인 메모는 표시하지 않습니다." },
+  "Replies to compliments in WeChat Moments": { ko: "직접 답장을 보낸 뒤 자동 답장을 켤 수 있습니다. 기본은 꺼짐입니다. 내 게시물의 간단한 칭찬과 축하에만 답합니다. 전송이 불확실하면 다시 보내지 않습니다." },
+  "Smaller changes in 0.104": { ko: "기억 지도에 녹음과 담당자를 연결하고 Codex가 확인을 기다리면 알려 줍니다. 로그인 전에 Bitwarden 도구 버전을 확인합니다. doctor는 Rex 권한의 귀속을 설명하며 --for keep으로 취소할 때까지 답장을 기다릴 수 있습니다." },
   "From recordings to your to-do list": { ko: "WeType AI 녹음기의 녹음을 골라 결정 사항과 할 일을 원문과 함께 확인하세요. 내 일은 할 일 목록에, 다른 사람의 약속은 진행 중인 일에, 회의는 일일 보고서에 표시됩니다." },
   "Approve recurring work on your phone": { ko: "등록한 휴대폰에서 얼굴이나 지문으로 한 프로젝트의 같은 작업을 최대 7일간 승인하고 언제든 취소할 수 있습니다. 삭제, 결제, 권한, 키는 매번 확인합니다. Lark, DingTalk, WhatsApp의 기존 계정에 다시 로그인할 수도 있습니다." },
   "Go back without losing your place": { ko: "뒤로 가면 필터와 스크롤 위치가 유지됩니다. 다른 Mac의 Rex 세션을 지금 쓰는 Mac에서 열 수 있습니다." },
