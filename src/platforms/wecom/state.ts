@@ -6,7 +6,7 @@ import { acquireLock } from "../../store.ts";
 import { platformDir } from "../../wake.ts";
 import type { Trouble } from "./source.ts";
 
-export interface Line { id: string; at: number; from: string; mine?: true; text: string; /** Not a text: a picture, a file … */ kind?: string }
+export interface Line { id: string; at: number; from: string; mine?: true; uncertain?: true; text: string; /** Not a text: a picture, a file … */ kind?: string }
 export interface Seen {
   chat: string; name: string; group?: boolean; last: number;
   /** The user wants drafts for this group. Direct chats need no word. */

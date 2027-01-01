@@ -55,11 +55,16 @@ export function wecomSource(run: CliRun): Source {
     async rows(chat, since) {
       if (!CHAT_RE.test(chat) || chat.startsWith("-")) throw new Unread("shape");
       const v = await ask(run, ["wecom", "history", chat, "--since", String(Math.floor(since / 1000)), "-n", String(PAGE), "--json"]);
-      if (!Array.isArray(v.rows)) throw new Unread("shape");
+      if ((v.chat !== undefined && v.chat !== chat) || !Array.isArray(v.rows)) throw new Unread("shape");
       const rows = v.rows.filter(isObject).flatMap((x): Row[] => {
-        const at = seconds(x.at), sender = isObject(x.sender) ? x.sender : {};
+        const at = seconds(x.at), sender = isObject(x.sender) ? x.sender.name : x.sender;
+        const card = isObject(x.card) ? x.card : x;
+        // Keep only a display preview. Never follow a URL or expose raw card markup.
+        const text = x.kind === "link"
+          ? [x.text, card.title].map((v) => clean(v, 500)).find((v) => v && !/^(?:<|[a-z][\w+.-]*:\/\/)/i.test(v)) ?? ""
+          : clean(x.text, 4_000);
         if (typeof x.id !== "string" || !ID_RE.test(x.id) || at === 0) return [];
-        return [{ id: x.id, at, from: clean(sender.name, 60).replace(/\n/g, " "), ...(typeof x.self === "boolean" ? { mine: x.self } : {}), kind: typeof x.kind === "string" ? x.kind : "other", text: clean(x.text, 4_000), ...(typeof x.mentions_me === "boolean" ? { named: x.mentions_me } : {}) }];
+        return [{ id: x.id, at, from: clean(sender, 60).replace(/\n/g, " "), ...(typeof x.self === "boolean" ? { mine: x.self } : {}), kind: typeof x.kind === "string" ? x.kind : "other", text, ...(typeof x.mentions_me === "boolean" ? { named: x.mentions_me } : {}) }];
       });
       return { account: v.account as string, rows: rows.reverse().sort((a, b) => a.at - b.at), more: v.more === true };
     },

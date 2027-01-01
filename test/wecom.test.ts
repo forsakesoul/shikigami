@@ -343,3 +343,83 @@ test("wecom · the command does what the app does, in four languages", async () 
     expect(wecomTexts(l).steps).toHaveLength(2);
   }
 });
+
+test("wecom · forwarded link previews reach the app, command and notices, never the writer", async () => {
+  const f = setup(), ai = writer("Wrong"), m = main(), out: string[] = [];
+  f.d.turn(true);
+  await f.d.look();
+  f.d.cover(TEAM, true);
+  f.write(LIN, { id: "p", at: T0 + MIN, kind: "link", text: "Project notes" });
+  f.write(TEAM, { id: "g", at: T0 + MIN, kind: "link", from: "Mara", text: "Shared minutes" });
+  await f.later();
+  wecomDrafts(f.d, ai.agent, "en", f.env);
+  expect(ai.spawned).toEqual([]);
+  expect(wecomView(f.d, f.env).items.find(i => i.group)).toMatchObject({ why: "unread", lines: [{ kind: "link", from: "Mara", text: "Shared minutes" }] });
+  console.log = (x: string) => { out.push(x); };
+  await cmdWecom({ positional: ["waiting"], flags: new Map() }, "en", f.d);
+  expect(out[0]).toContain("[link] Project notes");
+  await wecomTells(m, f.d);
+  expect(notices(m).map(n => n.body)).toContain("Mara: [link] Shared minutes");
+  m.db.close();
+  f.write(LIN, { id: "p2", at: T0 + 2 * MIN, text: "Coffee?" });
+  await f.later();
+  wecomDrafts(f.d, ai.agent, "en", f.env);
+  expect(ai.spawned).toHaveLength(1);
+  expect(ai.spawned[0]).not.toContain("Project notes");
+});
+
+test("wecom · an uncertain speaker stays blocked through retry and further messages", async () => {
+  const f = setup(), ai = writer("Wrong");
+  f.d.turn(true);
+  await f.d.look();
+  f.d.cover(TEAM, true);
+  f.write(TEAM, { id: "a", at: T0 + MIN, from: " ", text: "Question?" });
+  f.write(LIN, { id: "b", at: T0 + MIN, self: null, text: "Hello?" });
+  await f.later();
+  for (const chat of [TEAM, LIN]) {
+    expect(f.item(chat)?.why).toBe("who");
+    expect(f.d.again(chat)).toBeFalse();
+    f.write(chat, { id: "c", at: T0 + 2 * MIN, text: "Anyone?" });
+  }
+  await f.later();
+  wecomDrafts(f.d, ai.agent, "en", f.env);
+  expect(ai.spawned).toEqual([]);
+});
+
+test("wecom · a card after text retires the draft, including a pending result", async () => {
+  const f = setup(), ai = writer("Yes.");
+  f.d.turn(true);
+  f.write(LIN, { id: "a", at: T0 + MIN, text: "Ready?" });
+  await f.later();
+  wecomDrafts(f.d, ai.agent, "en", f.env);
+  f.write(LIN, { id: "b", at: T0 + 2 * MIN, kind: "link", text: "Revised schedule" });
+  await f.later();
+  wecomDrafts(f.d, ai.agent, "en", f.env);
+  expect(f.item()?.why).toBe("unread");
+  expect(f.d.again(LIN)).toBeFalse();
+  expect(ai.spawned).toHaveLength(1);
+});
+
+test("wecom · card titles and sender strings are display data, history must match the chat", async () => {
+  const source = wecomSource(async () => ({ code: 0, stderr: "", stdout: JSON.stringify({
+    v: 1, account: "example", chat: TEAM, rows: [
+      { id: "a", at: 1, kind: "link", sender: "Mara", text: "https://example.invalid/", card: { title: "Notes" } },
+      { id: "b", at: 2, kind: "link", sender: { name: "Lin" }, text: "<msg>raw</msg>" },
+    ],
+  }) }));
+  expect((await source.rows(TEAM, 0)).rows).toMatchObject([{ from: "Mara", text: "Notes" }, { from: "Lin", text: "" }]);
+  await expect(source.rows(LIN, 0)).rejects.toMatchObject({ why: "shape" });
+});
+
+test("wecom · copying a manual answer while drafting keeps the pending result out", async () => {
+  const f = setup(), ai = writer("Yes.");
+  f.d.turn(true);
+  f.write(LIN, { id: "a", at: T0 + MIN, from: "", text: "Ready?" });
+  await f.later();
+  expect(f.item()?.lines[0]?.from).toBe("Lin");
+  wecomDrafts(f.d, ai.agent, "en", f.env);
+  await f.d.take(LIN);
+  wecomDrafts(f.d, ai.agent, "en", f.env);
+  expect(f.item()?.draft).toBeUndefined();
+  expect(ai.spawned).toHaveLength(1);
+});
