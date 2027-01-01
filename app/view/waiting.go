@@ -27,8 +27,16 @@ func waitsOf(list []desk.Wait, idle bool) []desk.Wait {
 }
 
 // toWaits and toAll open the page of chats at one of its lists.
-func (m *Model) toWaits() { m.chatTab.Set(0); m.Go(pageChats); m.spot.Set(spotWaits) }
-func (m *Model) toAll()   { m.chatTab.Set(1); m.Go(pageChats); m.spot.Set(spotAll) }
+func (m *Model) toWaits() { m.toChats(0, spotWaits) }
+func (m *Model) toAll()   { m.toChats(1, spotAll) }
+
+func (m *Model) toChats(tab int, spot string) {
+	m.jump(func() {
+		m.leadTo(pageChats)
+		m.chatTab.Set(tab)
+		m.spot.Set(spot)
+	})
+}
 
 // waitKey changes with a new message, and with each step of the answer.
 func waitKey(w desk.Wait) string {
@@ -76,8 +84,8 @@ func (m *Model) whoWaits() {
 
 // keptWaits is the list as the phone saw it last. Nothing can be done with it.
 func (m *Model) keptWaits(list []desk.Wait, at time.Time) {
-	column(m.T.Chats, nil)
-	sheet(func() {
+	m.column(m.T.Chats, nil)
+	m.sheet(func() {
 		ui.Row().Style(s.Padding(10, 14), s.Gap(10), s.Radius(10), s.Background(quiet), s.NoShrink(true)).Children(func() {
 			ui.Icon(icons.Unplug).Style(s.Width(16), s.Height(16), s.TextColor(gray), s.NoShrink(true))
 			ui.Text(func() string { return m.T.Waits.Old(m.ago(at)()) }).Style(small, s.Grow(1), s.MinWidth(0))

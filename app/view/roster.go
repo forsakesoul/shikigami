@@ -88,15 +88,15 @@ func (w *webbing) within(r tier) (ids []string) {
 	return ids
 }
 
-func scroll(fn func()) {
-	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+func (w *webbing) scroll(fn func()) {
+	ui.ScrollView().TrackScroll(w.scrolled("list")).Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Padding(4, 20, 20, 20), s.Gap(14)).Children(fn)
 	})
 }
 
 func (w *webbing) list() {
 	ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
-		scroll(func() {
+		w.scroll(func() {
 			ui.Show(func() bool { return w.unsure() && w.guessedMine() > 0 }, func() {
 				ui.ButtonBase().Label(w.T.Net.Me).OnClick(func() { w.choose("me") }).Style(s.Width(s.Fill), s.NoShrink(true), s.Justify(s.Start), s.Align(s.Center), s.Gap(10), s.Padding(7, 10), s.Radius(9), s.Hover(s.Background(quiet)), w.chosenGround("me")).Children(func() {
 					w.portrait("me", w.T.Net.Me, false, 32)
@@ -424,7 +424,7 @@ func (w *webbing) org() {
 	of := func() []branch { return tree(w.shown(), w.web().Me, t.Unsorted) }
 	ui.Show(func() bool { return len(of()) > 0 }, func() {
 		w.settle()
-		scroll(func() {
+		w.scroll(func() {
 			ui.Column().Children(func() {
 				ui.For(of, func(b branch) string { return fmt.Sprint(b) }, w.limb)
 			})

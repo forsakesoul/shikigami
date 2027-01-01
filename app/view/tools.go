@@ -38,7 +38,11 @@ func inGroup(all []desk.Tool, group string) []desk.Tool {
 
 // showTool opens the page of one tool, or goes back to all with "".
 func (m *Model) showTool(id string) {
-	m.toolOn.Set(id)
+	if id == "" {
+		m.toolOn.Set("")
+		return
+	}
+	m.jump(func() { m.leadTo(pageTools); m.toolOn.Set(id) })
 	if id != "" && !m.locked.Peek() {
 		m.Do(desk.Action{Do: desk.ToolLook, ID: id})
 	}
@@ -60,8 +64,8 @@ func (m *Model) tools() {
 
 func (m *Model) toolbox() {
 	t := m.T.Tools
-	column(t.Title, nil)
-	sheet(func() {
+	m.column(t.Title, nil)
+	m.sheet(func() {
 		m.toolTrouble("")
 		m.restExtras()
 		ui.DynamicOn(func() string { // drawn anew only when there are other tools, not when one of them stands otherwise
@@ -366,9 +370,9 @@ func (m *Model) rest(title string, list []desk.Tool) {
 // tool is the page of one.
 func (m *Model) tool(id string) {
 	t := m.T.Tools
-	under(t.Title, t.Back, func() { m.showTool("") })
+	m.under(t.Title, func() { m.showTool("") })
 	now := func() desk.Tool { return m.toolOf(id) }
-	sheet(func() {
+	m.sheet(func() {
 		ui.DynamicOn(func() toolSeen { return m.seen(id) }, func(at toolSeen) { m.toolHead(ui.Untrack(now), at) })
 		m.toolTrouble(id)
 		ui.Show(func() bool { return now().Open }, func() {

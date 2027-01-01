@@ -146,7 +146,7 @@ func (m *Model) assist() {
 		}
 		return out
 	}
-	column(t.Title, nil)
+	m.column(t.Title, nil)
 	ui.Show(far, func() {
 		inPage().Children(func() {
 			ui.Row().Style(s.Padding(10, 14), s.Gap(10), s.Radius(10), s.Background(quiet)).Children(func() {

@@ -160,7 +160,7 @@ func main() {
 	// Not a build of one's own, nor one that cannot be written to.
 	updating := !*made && !quietly && mygo.Updater.Enabled()
 	if *page != "" {
-		a.m.Go(*page)
+		a.m.Visit(*page)
 	}
 	switch *theme {
 	case "light":

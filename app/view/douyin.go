@@ -85,12 +85,12 @@ func (m *Model) douyin() {
 	t := m.T.Douyin
 	at := m.site
 	picking := func() bool { x := at(); return x.Asked && x.Adding == nil }
-	column(t.Name, func() {
+	m.column(t.Name, func() {
 		ui.Show(func() bool { x := at(); return x.Installed && len(x.Accounts) > 0 && !x.Asked && x.Adding == nil }, func() {
 			button(t.Add, icons.Plus, plain, m.press(desk.BrowserList, "", "")).Disabled(m.locked)
 		})
 	})
-	sheet(func() {
+	m.sheet(func() {
 		ui.Show(func() bool { return m.snap.Get().Fault == desk.Stopped }, func() {
 			notice(t.ServiceOff, func() {
 				button(m.T.FaultFix[desk.Stopped], nil, plain, func() { m.Do(desk.Action{Do: desk.Retry}) }).Disabled(m.locked)
@@ -102,7 +102,7 @@ func (m *Model) douyin() {
 		ui.Show(func() bool { return !at().Installed }, func() {
 			notice(t.NoTool, func() {
 				if ui.Untrack(m.snap.Get).Tools != nil {
-					button(t.GetTool, nil, plain, func() { m.Go(pageTools); m.showTool("chrome-use") })
+					button(t.GetTool, nil, plain, func() { m.showTool("chrome-use") })
 					return
 				}
 				button(t.GetTool, icons.ExternalLink, plain, m.press(desk.ToolInstall, "", "")).Disabled(m.locked)

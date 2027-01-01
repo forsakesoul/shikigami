@@ -53,10 +53,10 @@ func TestMadeWith(t *testing.T) {
 	if went[len(went)-1] != p.URL {
 		t.Error(went)
 	}
-	b.click(w.Back)
+	b.goBack()
 	b.has(p.Name, w.BuiltN(1))
-	b.click(w.Back)
-	b.click(w.Back)
+	b.goBack()
+	b.goBack()
 	b.has(b.m.T.Privacy)
 }
 

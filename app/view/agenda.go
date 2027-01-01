@@ -433,6 +433,7 @@ func (m *Model) agendaBar(end func()) {
 	top.Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.MaxWidth(agendaWide), s.AlignSelf(s.Center), s.Height(barHeight), s.Gap(6),
 			besideButtons(28, 24, func() float32 { return max(0, size.Get().Width-agendaWide) / 2 })).Children(func() {
+			m.backButton(nil)
 			ui.Text(m.T.Dates.Title).Style(heading, s.NoWrap(true), s.Margin(0, 8, 0, 0))
 			turn := func(by int) func() {
 				return func() {

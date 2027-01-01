@@ -15,8 +15,8 @@ import (
 // home answers whether it works and whether anything waits, and holds the
 // switches for everything.
 func (m *Model) home() {
-	column(m.T.Home, nil)
-	sheet(func() {
+	m.column(m.T.Home, nil)
+	m.sheet(func() {
 		ui.Show(m.locked.Get, func() {
 			ui.Row().Style(s.Padding(10, 14), s.Gap(10), s.Radius(10), s.Background(amberTint), s.NoShrink(true)).Children(func() {
 				ui.Icon(icons.CircleAlert).Style(s.Width(16), s.Height(16), s.TextColor(amber), s.NoShrink(true))

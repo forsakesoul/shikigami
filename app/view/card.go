@@ -173,7 +173,6 @@ func (w *webbing) card(id string) {
 		}
 		button(w.T.Daily.Recent, icons.BookOpen, plain, func() {
 			name := now().Name
-			w.Go(pageDaily)
 			w.dayOf(subject{"person", id, name}, "")
 		})
 	})

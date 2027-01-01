@@ -69,6 +69,7 @@ func (m *Model) dialogs() {
 }
 
 func (m *Model) window(vibrant ui.Reader[bool]) {
+	m.backKeys()
 	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
 		m.sidebar(vibrant)
 		rule()
@@ -205,15 +206,7 @@ func (m *Model) sidebar(vibrant ui.Reader[bool]) {
 				}
 				ui.Show(p.shows, func() {
 					item := ui.SidebarItem(p.ID, p.Icon, p.Label)
-					if p.ID == pageMemory { // once more on it leads back to its beginning
-						item.OnClick(func() {
-							if m.page.Peek() == pageMemory {
-								m.fromStart()
-								return
-							}
-							m.Go(pageMemory)
-						})
-					}
+					item.OnClick(func() { m.Visit(p.ID) }) // once more on it leads back to its beginning
 					if p.ID != pageHome {
 						return
 					}
@@ -320,8 +313,15 @@ func besideButtons(left, right float32, gap func() float32) s.Attr {
 
 // column is the top of a page, in the place of a title bar, in line with the
 // sheet below it.
-func column(title string, end func()) {
+func (m *Model) column(title string, end func()) { m.below(title, nil, end) }
+
+// below is the top of a page that may have been reached from another one of its
+// own, where up leads when nothing else led here; nil for none.
+func (m *Model) below(title string, up, end func()) {
 	if onPhone {
+		ui.Show(func() bool { return up != nil || m.from() != "" }, func() {
+			ui.Row().Style(s.Padding(8, 16, 0, 20), s.NoShrink(true)).Children(func() { m.backButton(up) })
+		})
 		ui.Row().Style(s.Padding(12, 16, 8, 20), s.Gap(8), s.NoShrink(true)).Children(func() {
 			ui.Text(title).Style(s.FontSize(30), s.FontWeight(s.Bold), s.LineHeight(1.3), s.NoWrap(true), s.Grow(1))
 			if end != nil {
@@ -335,6 +335,7 @@ func column(title string, end func()) {
 	top.Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.MaxWidth(808), s.AlignSelf(s.Center), s.Height(barHeight), s.Gap(8),
 			besideButtons(28, 24, func() float32 { return max(0, size.Get().Width-808) / 2 })).Children(func() {
+			m.backButton(up)
 			ui.Text(title).Style(heading, s.NoWrap(true))
 			ui.Spacer()
 			if end != nil {
@@ -345,8 +346,8 @@ func column(title string, end func()) {
 }
 
 // sheet is a page that scrolls, its content no wider than reads well.
-func sheet(fn func()) {
-	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+func (m *Model) sheet(fn func()) {
+	ui.ScrollView().TrackScroll(m.scrolled("page")).Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 		side := float32(24)
 		if onPhone {
 			side = 16
@@ -359,7 +360,7 @@ func (m *Model) skeleton() {
 	block := func(w s.Length, h float32) {
 		ui.Box().Style(s.Width(w), s.Height(h), s.Radius(6), s.Background(quiet), s.NoShrink(true))
 	}
-	column("", nil)
+	m.column("", nil)
 	ui.Column().Label(m.T.Loading).Style(s.Width(s.Fill), s.MaxWidth(808), s.AlignSelf(s.Center), s.Padding(4, 24), s.Gap(28)).Children(func() {
 		ui.Row().Style(s.Gap(16)).Children(func() {
 			ui.Spinner().Style(s.Width(20), s.Height(20), s.Margin(0, 16))
@@ -497,9 +498,9 @@ func (m *Model) palette() {
 			switch {
 			case !p.there():
 			case p.Key != 0 && p.shows(): // the key is the one of the menu
-				add("page:"+p.ID, p.Label, "", func() { m.Go(p.ID) }, key(p.Key))
+				add("page:"+p.ID, p.Label, "", func() { m.Visit(p.ID) }, key(p.Key))
 			default:
-				add("page:"+p.ID, p.Label, "", func() { m.Go(p.ID) })
+				add("page:"+p.ID, p.Label, "", func() { m.Visit(p.ID) })
 			}
 		}
 		if label, do := m.LeaveItem(); label != "" {

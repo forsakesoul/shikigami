@@ -62,8 +62,8 @@ func (m *Model) wecomRow() {
 func (m *Model) wecom() {
 	t := m.T.WeCom
 	at := m.relay
-	column(m.wecomName(), nil)
-	sheet(func() {
+	m.column(m.wecomName(), nil)
+	m.sheet(func() {
 		ui.Show(func() bool { return m.snap.Get().Fault == desk.Stopped }, func() {
 			notice(m.T.Douyin.ServiceOff, func() {
 				button(m.T.FaultFix[desk.Stopped], nil, plain, func() { m.Do(desk.Action{Do: desk.Retry}) }).Disabled(m.locked)
@@ -85,7 +85,7 @@ func (m *Model) wecom() {
 			}
 			notice(text, func() {
 				if why == "no_cli" && ui.Untrack(m.snap.Get).Tools != nil {
-					button(m.T.Douyin.GetTool, nil, plain, func() { m.Go(pageTools); m.showTool("wechat-use") })
+					button(m.T.Douyin.GetTool, nil, plain, func() { m.showTool("wechat-use") })
 				}
 			})
 		})

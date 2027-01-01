@@ -77,7 +77,7 @@ func TestNoDates(t *testing.T) {
 	x.Dates, x.Absent, x.Follow = nil, nil, nil
 	b.m.snap.Set(x)
 	b.settle()
-	b.m.Go(pageHome)
+	b.m.Visit(pageHome)
 	b.settle()
 	if b.tt.HasText("日程") {
 		t.Error("a page with nothing behind it")
