@@ -162,7 +162,7 @@ test("with Codex chosen the session is one of Codex: found by its prompt, woken,
     await sessionFor(desk, "oc_lin", "小林", rex, true);
     const first = at.runs[0]!, prompt = first.at(-1)!;
     expect(first.slice(first.indexOf("--cwd"), -1)).toEqual(["--cwd", dir, "--", "codex"]);
-    expect(desk.db.query("select k from local where k glob 'at-door:*'").all()).toEqual([]);
+    expect(desk.get("at-door:oc_lin")).toMatchObject({ host: "codex", cwd: dir });
     codexWrites("something else");
     codexWrites(prompt, Date.now() - 60_000, "222222222222"); // of an earlier time
     expect(await wakeSession(desk, "oc_lin", "小林")).toBe(false); // not written down yet
