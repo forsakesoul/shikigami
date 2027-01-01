@@ -78,24 +78,34 @@ func (m *Model) phoneMatters(who string) {
 			})
 		}()
 	}
-	if who == "" {
-		ui.SearchField(query).Placeholder(t.PhoneSearch).Label(t.PhoneSearch).Style(s.Height(36))
-		ui.Watch(query.Get, func(string, string) { read(false) })
-	}
+	ui.SearchField(query).Placeholder(t.PhoneSearch).Label(t.PhoneSearch).Style(s.Height(36))
+	ui.Watch(query.Get, func(string, string) { read(false) })
 	read(false)
 	ui.DynamicOn(func() string { return fmt.Sprintf("%+v", data.Get().Matters) }, func(string) {
-		for _, v := range data.Peek().Matters {
-			ui.Column().Style(card, s.Padding(12, 14), s.Gap(6), s.NoShrink(true)).Children(func() {
-				status := t.Going
-				if v.State == "done" {
-					status = t.Done
-				} else if v.State == "waits" {
-					status = t.PhoneWaiting
-				}
-				ui.Text(dotted(status, v.To.Local().Format(time.DateOnly))).Style(small)
-				ui.Text(v.Title).Style(strong)
-				if v.Outcome != "" {
-					ui.Text(v.Outcome).Style(normal).Selectable()
+		groups := phoneGroups(data.Peek().Matters)
+		for i, rows := range groups {
+			if len(rows) == 0 {
+				continue
+			}
+			label := []string{t.PhoneWaiting, t.Going, t.Done}[i]
+			ui.Row().Style(s.Align(s.Center), s.Gap(8), s.NoShrink(true)).Children(func() {
+				pill(label, []tone{toneWait, toneAccent, toneGood}[i])
+				ui.Text(fmt.Sprint(len(rows))).Style(small)
+			})
+			ui.Column().Style(card, s.NoShrink(true)).Children(func() {
+				for j, v := range rows {
+					if j > 0 {
+						line()
+					}
+					ui.Column().Style(s.Padding(12, 14), s.Gap(5), s.NoShrink(true)).Children(func() {
+						ui.Row().Style(s.Align(s.Start), s.Gap(8)).Children(func() {
+							ui.Text(v.Title).Style(strong, s.Grow(1), s.MinWidth(0)).Selectable()
+							ui.Text(v.To.Local().Format(time.DateOnly)).Style(small, s.NoShrink(true))
+						})
+						if v.Outcome != "" {
+							ui.Text(v.Outcome).Style(normal).Selectable()
+						}
+					})
 				}
 			})
 		}
@@ -110,10 +120,28 @@ func (m *Model) phoneMatters(who string) {
 			if query.Get() != "" {
 				return t.NotFound
 			}
+			if who != "" {
+				return t.NoneWith
+			}
 			return t.None
 		}).Style(small)
 	})
 	ui.Show(func() bool { x := data.Get(); return !busy.Get() && failed.Get() == "" && len(x.Matters) < x.Total }, func() {
 		button(func() string { x := data.Get(); return t.More(x.Total - len(x.Matters)) }, nil, plain, func() { read(true) })
 	})
+}
+
+// Preserve the Mac's ranking within each group, including after paging.
+func phoneGroups(rows []desk.Thing) (groups [3][]desk.Thing) {
+	for _, v := range rows {
+		i := 1
+		switch v.State {
+		case "waits":
+			i = 0
+		case "done":
+			i = 2
+		}
+		groups[i] = append(groups[i], v)
+	}
+	return groups
 }

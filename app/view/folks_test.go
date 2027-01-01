@@ -107,6 +107,12 @@ func TestPhonePeopleShots(t *testing.T) {
 				b.tt.Advance(2 * time.Second)
 				b.settle()
 				draw("card")
+				b.click(b.m.T.Memory.Title)
+				b.tt.Advance(time.Second)
+				b.settle()
+				draw("related")
+				b.click(b.m.T.Recall.About)
+				b.has(k.Contacts[0].Text)
 				break
 			}
 		}
@@ -150,5 +156,12 @@ func TestPhoneLibrary(t *testing.T) {
 				t.Error("did not return home")
 			}
 		})
+	}
+}
+
+func TestPhoneGroups(t *testing.T) {
+	groups := phoneGroups([]desk.Thing{{State: "done"}, {Title: "first", State: "waits"}, {State: "open"}, {Title: "second", State: "waits"}})
+	if len(groups[0]) != 2 || groups[0][0].Title != "first" || groups[0][1].Title != "second" || len(groups[1]) != 1 || groups[1][0].State != "open" || len(groups[2]) != 1 || groups[2][0].State != "done" {
+		t.Fatal(groups)
 	}
 }

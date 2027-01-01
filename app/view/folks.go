@@ -152,7 +152,17 @@ func (m *Model) folkRow(k desk.Known, press func()) {
 				if k.Left != "" {
 					return dotted(calling(k), w.T.Net.Left)
 				}
-				return cmp.Or(calling(k), w.terms(k))
+				var sources []string
+				for _, side := range k.Sides {
+					if name := w.T.Net.Apps[side.App]; name != "" && !slices.Contains(sources, name) {
+						sources = append(sources, name)
+					}
+				}
+				frequency := ""
+				if k.Talk != nil {
+					frequency = w.T.Net.Rings[k.Talk.Ring]
+				}
+				return dotted(cmp.Or(calling(k), frequency), strings.Join(sources, " / "))
 			}).Style(small, oneLine)
 		})
 		if k.Talk != nil && k.Talk.Last != "" {
@@ -211,13 +221,6 @@ func (m *Model) folkSheet(id string) {
 
 func (m *Model) folkCard(x desk.Card) {
 	w, k, t := &webbing{Model: m}, x.Person, m.T
-	fact := func(label string, text func() string) {
-		ui.Row().Style(s.Gap(12), s.Padding(4, 0), s.Align(s.Start), s.NoShrink(true)).Children(func() {
-			ui.Text(label).Style(normal, s.TextColor(s.Palette.TextMuted), s.Width(92), s.NoShrink(true))
-			ui.Text(text).Style(normal, s.Grow(1), s.MinWidth(0)).Selectable()
-		})
-	}
-	say := func(text string) func() string { return func() string { return text } }
 	ui.Row().Style(s.Gap(14), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 		m.portrait(k.ID, k.Name, false, 52)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
@@ -229,8 +232,25 @@ func (m *Model) folkCard(x desk.Card) {
 		})
 	})
 	ui.Text(func() string { return w.terms(k) }).Style(small, s.Padding(8, 0, 0, 0))
+	tab := ui.NewSignal(0)
+	ui.Show(func() bool { return m.snap.Get().PhoneMemory }, func() {
+		ui.Segmented(tab, t.Recall.About, t.Memory.Title).Label(k.Name).Style(s.Height(40), s.NoShrink(true))
+	})
+	related := func() bool { return m.snap.Get().PhoneMemory && tab.Get() == 1 }
+	ui.Show(related, func() { m.phoneMatters(k.ID) })
+	ui.Show(func() bool { return !related() }, func() { m.folkDetails(x) })
+}
+
+func (m *Model) folkDetails(x desk.Card) {
+	w, k, t := &webbing{Model: m}, x.Person, m.T
+	fact := func(label string, text func() string) {
+		ui.Row().Style(s.Gap(12), s.Padding(4, 0), s.Align(s.Start), s.NoShrink(true)).Children(func() {
+			ui.Text(label).Style(normal, s.TextColor(s.Palette.TextMuted), s.Width(92), s.NoShrink(true))
+			ui.Text(text).Style(normal, s.Grow(1), s.MinWidth(0)).Selectable()
+		})
+	}
+	say := func(text string) func() string { return func() string { return text } }
 	if _, ok := there(k, time.Now()); ok {
-		head(t.Recall.About)
 		fact(t.Recall.There, func() string {
 			at, _ := there(k, m.now.Get())
 			text := at.Format("15:04")
@@ -310,10 +330,4 @@ func (m *Model) folkCard(x desk.Card) {
 	if x.More {
 		ui.Text(t.Folks.OnMac).Style(small, s.Padding(18, 0, 0, 0))
 	}
-	ui.Show(func() bool { return m.snap.Get().PhoneMemory }, func() {
-		expand := ui.NewSignal(false)
-		button(t.Memory.With(k.Name), icons.Brain, plain, func() { expand.Set(!expand.Peek()) })
-		ui.Show(expand.Get, func() { m.phoneMatters(k.ID) })
-	})
-
 }
