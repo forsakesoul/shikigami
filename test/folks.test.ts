@@ -98,7 +98,7 @@ test("a source quote does not travel inside an impression summary",()=>{
 
 test("impressions on the card show the calendar day without the original time or source", () => {
   const person = { ...full, moments: [{ ...full.moments![0]!, at: new Date(2026,11,3,1,4).toISOString() }] };
-  expect(folk([person],person.id,true)!.person.moments).toEqual([{text:"SECRET-moment",sure:undefined,day:"2026-12-03"}]);
+  expect(folk([person], person.id, true)!.person).toHaveProperty("moments", [{text:"SECRET-moment",sure:undefined,day:"2026-12-03"}]);
   expect(folk([person],person.id)!.person).not.toHaveProperty("moments");
 });
 
