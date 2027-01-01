@@ -9,8 +9,8 @@ import { ownRunner } from "./own-process.ts";
 import type { Sessions } from "./sessions/index.ts";
 import { taskSession } from "./sessions/task.ts";
 import type { CliRun } from "./platforms/types.ts";
-import { working } from "./auto-update.ts";
-import { autoUpdates, cacheDir, type Env } from "./update-state.ts";
+import { toolEnv } from "./tool-state.ts";
+import { cacheDir, type Env } from "./update-state.ts";
 import { compareVersions, parseVersion } from "./upgrade.ts";
 import type { Locale } from "./i18n.ts";
 /** The published list as of this version (showcase.json and catalog.json of github.com/leeguooooo/plugins), for the first look. */
@@ -19,6 +19,7 @@ import SHIPPED from "./tools-list.json";
 const RAW = "https://raw.githubusercontent.com/leeguooooo/plugins/main/";
 /** use says with this that somebody else installs or upgrades. */
 export const BUSY = 75;
+export { toolEnv };
 const HOME = "https://github.com/leeguooooo/";
 const AGAIN_MS = 5_000, PATIENCE_MS = 10 * 60_000, FILM_MAX = 12 * 1024 * 1024, FRESH_MS = 60_000;
 
@@ -36,11 +37,6 @@ const json = (s: string): Obj | null => { try { const v = JSON.parse(s.slice(Mat
 const list = (v: unknown): Obj[] => (Array.isArray(v) ? v.filter(isObject) : []);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
-/** Programs that installers put in the usual places are found too: a service has no PATH of a shell. */
-export function toolEnv(env: Env): NodeJS.ProcessEnv {
-  const home = env.HOME || homedir(), had = (env.PATH ?? "").split(delimiter).filter(Boolean);
-  return { ...env, PATH: [...new Set([...had, join(home, ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"])].join(delimiter) } as NodeJS.ProcessEnv;
-}
 function plainRunner(bin: string, env: NodeJS.ProcessEnv, ms: number): CliRun {
   return async (args) => {
     const p = Bun.spawn([bin, ...args], { env, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: ms });
@@ -429,41 +425,4 @@ export class Tools {
     const now: Try = (this.tried = { id, say, state: "starts", text: "", address: "" });
     void this.deps.start(title, task).catch(() => null).then((address) => { now.state = address === null ? "failed" : "works"; now.address = address ?? ""; this.changed(); });
   }
-}
-
-// ---- kept up to date with Shikigami --------------------------------------------------------------------------------
-
-type Note = { at?: number; off?: boolean };
-const notePath = (env: Env) => join(cacheDir(env), "tools.json");
-const readNote = (env: Env): Note => { try { const v = JSON.parse(readFileSync(notePath(env), "utf8")); return isObject(v) ? v : {}; } catch { return {}; } };
-function note(env: Env, change: Note) {
-  mkdirSync(cacheDir(env), { recursive: true });
-  const next = notePath(env) + "." + process.pid + ".tmp";
-  writeFileSync(next, JSON.stringify({ ...readNote(env), ...change }) + "\n");
-  renameSync(next, notePath(env));
-}
-/** One switch for Shikigami and the tools: on, they are upgraded once a day; off, they do not update themselves either. Whoever
- * set up use's own schedule keeps it as it is. Called by the process that looks for a new Shikigami. */
-export async function keepTools(env: Env = process.env, deps: Pick<ToolDeps, "use" | "now"> = toolDeps(env), busy = () => working(env)): Promise<"none" | "theirs" | "off" | "rests" | "busy" | "done"> {
-  if (env.CI || env.USE_NO_AUTOUPDATE || env.USE_NO_UPDATE_CHECK) return "none";
-  const run = deps.use(20 * 60_000);
-  if (run === null) return "none";
-  const say = async (...args: string[]) => { const r = await run(args); return { code: r.code, out: json(r.stdout) }; };
-  const now = await say("auto", "status", "--json");
-  if (now.code !== 0 || !isObject(now.out?.config)) return "none";
-  if (now.out.config.enabled === true) return "theirs";
-  const was = readNote(env);
-  if (!autoUpdates(env)) {
-    // Off is only noted as ours when it was on: a user who turned the tools off by hand finds them off later too.
-    if (now.out.members === true && (await say("auto", "disable", "--members", "--json")).code === 0) note(env, { off: true });
-    return "off";
-  }
-  if (was.off) { if ((await say("auto", "enable", "--members", "--json")).code === 0) note(env, { off: false }); }
-  else if (now.out.members === false) return "off";
-  if (deps.now() - (was.at ?? 0) < 24 * 3_600_000 && (was.at ?? 0) <= deps.now()) return "rests";
-  if (busy()) return "busy"; // on-call may be reading or sending with one of them
-  const have = list((await say("status", "--json")).out?.clis).map((c) => str(c.name)).filter((n) => n && !["shikigami", "lark-use", "lark-cli-ext"].includes(n));
-  if (have.length > 0 && (await say("upgrade", ...have, "--json")).code === BUSY) return "busy"; // with the next look, in an hour
-  note(env, { at: deps.now() });
-  return "done";
 }
