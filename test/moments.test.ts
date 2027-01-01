@@ -194,3 +194,18 @@ test("an uncertain automatic reply stays blocked even after its draft is dismiss
   expect(sent).toEqual(["1","2"]);
   expect(momentPanel(d).history[0]?.unsure).toBe(true);
 });
+
+test("a crash during an automatic send cannot unlock another reply when the draft is dismissed", async () => {
+  const sent = await enabled();
+  // A previous process committed the transition to out and stopped before recording the result.
+  const key = "answer:" + id(2);
+  const active = d.get<{state:string}>(key)!;
+  expect(active.state).toBe("go");
+  d.set(key, { ...active, state: "out" });
+  setSystemTime(Date.now() + 16 * 60_000);
+  await answers(d);
+  expect(momentPanel(d).history[0]?.unsure).toBe(true);
+  dropAnswer(d, id(2), Date.now());
+  expect(askAnswer(d, id(2), Date.now())).toBe(false);
+  expect(sent).toEqual(["1"]);
+});

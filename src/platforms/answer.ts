@@ -74,6 +74,7 @@ export function goAnswer(desk: Desk, chat: string, id: string, now: number): boo
 export function dropAnswer(desk: Desk, chat: string, now: number): void {
   const a = get(desk, chat, now);
   if (!a || a.state === "out" || (a.state === "go" && !shutFor(desk, chat))) return;
+  if (a.comment && a.trouble === "unsure") uncertainComment(desk, [desk], a);
   if (a.run) stopRun(a.run, desk.agent);
   if (a.draft && !a.comment) count(desk, "unused"); // whether a copied one was used cannot be seen
   desk.db.run("delete from local where k=?", [KEY + chat]);
@@ -87,6 +88,22 @@ export function answerView(desk: Desk, chat: string, now: number): { id: string;
 const all = (desk: Desk, now: number): Answer[] => (desk.db.query("select v from local where k glob 'answer:*' and v!='null'").all() as { v: string }[]).map((r) => current(JSON.parse(r.v) as Answer, now));
 /** Changes whenever one does, for the app. */
 export const answersNow = (desk: Desk, now: number): string => all(desk, now).map((a) => a.id + a.state + (a.trouble ?? "")).join();
+
+// A send can outlive its process. Keep uncertainty on the comment itself:
+// the user may dismiss a draft, and old drafts expire.
+function uncertainComment(desk: Desk, desks: readonly Desk[], a: Answer): void {
+  if (!a.comment || !a.text) return;
+  const changed = desk.db.transaction(() => {
+    const c = commentOf(desk, a.comment!);
+    if (!c || c.done || c.unsure || desk.get<Answer>(KEY + a.comment)?.id !== a.id) return false;
+    recordMoment(desk, a.comment!, a.text!, true);
+    return true;
+  }).immediate();
+  if (!changed || !a.auto) return;
+  const main = desks[0] ?? desk;
+  const body = { zh: "朋友圈回复可能已发出，请到微信确认。不会重发。", en: "Check WeChat Moments. Delivery is uncertain and will not be retried.", ja: "モーメンツの返信を確認してください。再送しません。", es: "Comprueba la respuesta en Momentos. No se volverá a enviar." }[localeOf(main.get("locale"))];
+  void tell(main, body, { tier: "fyi", title: "WeChat", body, id: "moment-" + a.id, open: { page: "chats" } }).catch(() => {});
+}
 
 /** What is to be done for the user in one app. */
 export async function answers(desk: Desk, desks: readonly Desk[] = [desk]): Promise<void> {
@@ -104,7 +121,11 @@ export async function answers(desk: Desk, desks: readonly Desk[] = [desk]): Prom
   let runs = list.filter((a) => a.state === "writing").length;
   await Promise.all(list.map(async (a) => {
     const t = a.target, chat = a.comment ?? t.chat, c = a.comment === undefined ? undefined : commentOf(desk, a.comment), put = (from: Answer["state"], more: Partial<Answer>) => change(desk, chat, a.id, [from], Date.now(), more);
-    if (a.state === "draft") { if (Date.now() - a.at > 7 * DAY) desk.db.run("delete from local where k=?", [KEY + chat]); return; }
+    if (a.state === "draft") {
+      if (a.comment && a.trouble === "unsure" && !c?.unsure) uncertainComment(desk, desks, a);
+      if (Date.now() - a.at > 7 * DAY) desk.db.run("delete from local where k=? and json_extract(v, '$.id')=?", [KEY + chat, a.id]);
+      return;
+    }
     if (shutFor(desk, chat)) { dropAnswer(desk, chat, Date.now()); return; }
     if (a.state === "queued") return; // sendInTurn
     if (!desk.api.owner) try { desk.ready(); } catch { return; }
@@ -140,14 +161,7 @@ export async function answers(desk: Desk, desks: readonly Desk[] = [desk]): Prom
       if (!put("go", { state: "out" })) return;
       if (a.comment !== undefined) {
         const how = desk.get("paused") ? "paused" : !c || !desk.api.answerComment || desk.api.owner !== desk.plan().owner ? "failed" : await desk.api.answerComment(c, a.text!, a.id).catch(() => "unsure" as const);
-        if (how === "unsure") {
-          recordMoment(desk, a.comment, a.text!, true);
-          if (a.auto) {
-            const main = desks[0] ?? desk;
-            const body = { zh: "朋友圈回复可能已发出，请到微信确认。不会重发。", en: "Check WeChat Moments. Delivery is uncertain and will not be retried.", ja: "モーメンツの返信を確認してください。再送しません。", es: "Comprueba la respuesta en Momentos. No se volverá a enviar." }[localeOf(main.get("locale"))];
-            void tell(main, body, { tier: "fyi", title: "WeChat", body, id: "moment-" + a.id, open: { page: "chats" } }).catch(() => {});
-          }
-        }
+        if (how === "unsure") uncertainComment(desk, desks, a);
         if (how !== "sent") { put("out", { state: "draft", trouble: how }); return; }
         if (a.auto) recordMoment(desk, a.comment, a.text!, false);
         else { manualWorked(desk); markComment(desk, a.comment, { done: true }); }
