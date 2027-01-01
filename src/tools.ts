@@ -10,6 +10,7 @@ import type { Sessions } from "./sessions/index.ts";
 import { taskSession } from "./sessions/task.ts";
 import type { CliRun } from "./platforms/types.ts";
 import { copySaid, shortSaid, type Short } from "./tool-needs.ts";
+import { whileUpgrading } from "./tool-hold.ts";
 import { toolEnv } from "./tool-state.ts";
 import { cacheDir, type Env } from "./update-state.ts";
 import { compareVersions, parseVersion } from "./upgrade.ts";
@@ -420,7 +421,7 @@ export class Tools {
       if (able || (await this.deps.bring())) {
         const until = this.deps.now() + PATIENCE_MS;
         for (;;) {
-          const { code, out } = await this.say(args, 9 * 60_000);
+          const run = () => this.say(args, 9 * 60_000), { code, out } = await (job.doing === "upgrade" ? whileUpgrading([job.id], 10 * 60_000, run) : run());
           // A use from before it could do that is updated itself, and asked again.
           if (code === 2 && out === null && args.includes(COPIES) && !again) { again = true; await this.say(["upgrade", "--json"], 9 * 60_000); continue; }
           if (code !== BUSY) done = out;

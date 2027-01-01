@@ -105,7 +105,7 @@ var en = Text{
 	Origin:  originEn,
 	Allowed: allowedEn, Same: sameEn, SignIn: signInEn, Seal: sealEn, Back: backEn,
 	InForce: inForceEn, NoMore: noMoreEn, Receive: receiveEn,
-	Calm: calmEn, WxNews: weChatEn, Awake: awakeEn, Folder: folderEn, Island: islandEn,
+	Calm: calmEn, WxNews: weChatEn, WxSteps: weChatStepsEn, Awake: awakeEn, Folder: folderEn, Island: islandEn,
 	Daily:  dailyEn,
 	Year:   yearEn,
 	Update: updateEn, Menu: menuEn, Macs: macsEn,

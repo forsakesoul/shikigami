@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { helping } from "../src/platforms/oncall-apps.ts";
+import { whileUpgrading } from "../src/tool-hold.ts";
 import { wechatSetup } from "../src/platforms/wechat/wechat-setup.ts";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -155,6 +156,18 @@ test("WeChat that is closed is opened, and set up where it never was; then it is
     standing = [{ app: "wechat", state: "missing" }];
     await act("connect", { app: "wechat" });
     expect([shown, scripts(), s.waits]).toEqual([["wechat", "wechat"], 2, true]);
+    // Opening it is no help for these, nor when signing in there failed.
+    there = true; shown.length = 0;
+    for (const [step, more, want] of [["code", {}, 3], ["renew", {}, 4], ["copy", {}, 5], ["finish", {}, 6], ["scan", {}, 6], ["scan", { text: "stuck" }, 7]] as const) {
+      standing = [{ app: "wechat", state: "signin", step } as typeof standing[number]];
+      await act("connect", { app: "wechat", ...more });
+      expect([step, scripts()]).toEqual([step, want]);
+    }
+    expect(shown).toEqual(["wechat"]);
+    // An upgrade is said at once, and for as long as it takes; nothing is opened meanwhile.
+    const step = () => state().apps.find((a: { app: string }) => a.app === "wechat").step;
+    await whileUpgrading(["wechat-use"], 60_000, async () => { expect(step()).toBe("held"); await act("connect", { app: "wechat", text: "stuck" }); });
+    expect([step(), scripts(), shown]).toEqual(["scan", 7, ["wechat"]]);
     // Another app is only looked at.
     ran = []; standing = [{ app: "dingtalk", state: "missing" }];
     await act("connect", { app: "dingtalk" });

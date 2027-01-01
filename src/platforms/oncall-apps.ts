@@ -17,7 +17,9 @@ import { slackTokenPath } from "./slack/chat.ts";
 import { lookAgain } from "./slack/signin.ts";
 import { signInWords } from "./slack/signin-words.ts";
 import { tell } from "./lark/notify.ts";
-import { WechatDesk, WechatTrouble, moreWechats, wechatDesks } from "./oncall-wechat.ts";
+import { maintenance } from "./wechat/hold.ts";
+export { maintenance };
+import { type WechatApi, WechatDesk, WechatTrouble, moreWechats, wechatDesks, type WechatStep } from "./oncall-wechat.ts";
 import { wechatSetup } from "./wechat/wechat-setup.ts";
 import { whatsappDesk, WhatsappDesk, WhatsappTrouble } from "./oncall-whatsapp.ts";
 import { linkedOnce } from "./whatsapp/wacli.ts";
@@ -31,7 +33,7 @@ export type SideDesk = Desk & WithOwn & {
   follow(main: Desk): Promise<void>;
 };
 /** Where a chat app stands. unfit: it does not run on this computer. approval: somebody else has to allow it first, which can take days and is no fault. unclear: it could not be found out just now. */
-export type Standing = { state: "ready" | "missing" | "unfit" | "signin" | "approval" | "unclear"; /** One line about what is next. */ how?: string; /** Its program did not answer in time. */ silent?: true };
+export type Standing = { state: "ready" | "missing" | "unfit" | "signin" | "approval" | "unclear"; /** One line about what is next. */ how?: string; /** Its program did not answer in time. */ silent?: true; /** What WeChat waits for. */ step?: WechatStep };
 /** The same, for one app. unclear: the last answer, as there was none now. */
 export type Stands = Standing & { app: string; connected: boolean; unclear?: boolean };
 export type SideApp = {
@@ -56,7 +58,12 @@ export async function slackAwaits(desk: Desk | undefined, look = lookAgain, env 
 const SIDE: Record<Exclude<ChatApp, "lark">, SideApp> = {
   wechat: { make: (later) => wechatDesks(later), more: async (main) => (main.others.some((d) => d.app === "wechat") ? moreWechats(main) : wechatDesks()), async standing(desk) {
     if (!desk) return { state: fitsWechat() ? "missing" : "unfit" };
-    try { await desk.api.signedInAs(); return { state: "ready" }; } catch (e) { if (e instanceof WechatTrouble && e.closed) return { state: "signin", how: e.message }; throw e; }
+    try { await desk.api.signedInAs(); return { state: "ready" }; } catch (e) {
+      if (maintenance()) throw e; // what was known before the upgrade holds
+      const step = e instanceof Silent ? undefined : await (desk.api as Partial<WechatApi>).step?.().catch(() => undefined), closed = e instanceof WechatTrouble && e.closed;
+      if (closed || step) return { state: "signin", ...(closed ? { how: e.message } : {}), ...(step ? { step } : {}) };
+      throw e;
+    }
   } },
   dingtalk: { make: () => dingtalkDesk(), more: async (main) => (main.others.some((d) => d.app === "dingtalk") ? [] : [dingtalkDesk() ?? []].flat()), async standing(desk) {
     if (!desk) return { state: "missing" };

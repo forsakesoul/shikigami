@@ -194,12 +194,24 @@ func (m *Model) trouble() *trouble {
 			continue
 		}
 		out := &trouble{title: t.Menu.Unread(name(c.App)), sub: t.Menu.Expired, do: desk.Action{Do: desk.Connect, App: c.App}}
+		if c.Step == "held" {
+			continue // mood says it, and there is nothing to mend
+		}
 		switch c.State {
 		case "signin":
 			// What the service says names a command here, and the button needs none.
 			out.fix = t.Menu.SignIn(name(c.App))
 			if c.App == desk.WeChat {
 				out.sub, out.fix = t.Apps.WeChatShut, t.Apps.OpenWeChat
+				if at := t.WxSteps.At[c.Step]; at != "" {
+					out.sub = at
+				}
+				switch c.Step {
+				case "renew", "copy", "finish", "code":
+					out.fix = t.Apps.SetUp
+				case "scan":
+					out.sub = t.WxSteps.Scan // the other button is in the settings
+				}
 			}
 			if slices.Contains(windowed, c.App) {
 				out.lead = c.App
@@ -357,6 +369,8 @@ func (m *Model) Glance() Glance {
 			g.Icon = icons.DutyPaused
 		case x.Trial:
 			g.Icon = icons.DutyTrying
+		case now.tone == toneWait:
+			g.Icon = icons.DutyPaused
 		case now.tone == toneQuiet:
 			g.Icon = icons.DutyNone
 		default:

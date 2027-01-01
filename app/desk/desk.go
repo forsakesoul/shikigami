@@ -732,6 +732,9 @@ type Connection struct {
 	Connected bool
 	State     string
 	How       string // one line about what is next, in the service's words
+	// Step is what WeChat waits for, empty where the service cannot tell: code,
+	// renew, copy, shut, scan, finish or held.
+	Step string
 }
 
 // ChatVoice is how the user writes in one chat. Text is empty where that is as

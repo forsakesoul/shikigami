@@ -2,6 +2,7 @@
 // a child and talks over the pipe, one JSON per line. What a switch does, and what has to be confirmed first, is
 // decided by perform(), as on the on-call tab. The app only gets a question and hands its ID back.
 import { dm } from "../../deliver.ts";
+import { maintenance } from "../oncall-apps.ts";
 import type { Step } from "../step.ts";
 import type { BackField } from "../back.ts";
 import { chooseVoice, chosenPath, dropVoice, fileStamp, voiceCandidates, voiceOf, type Candidate, skillsStamp } from "../../voice.ts";
@@ -205,7 +206,7 @@ const ACTING = ["mv-host", "mv-thing", "mv-now", "mv-no", "pause", "resume", "al
   "aw-say",
   "fd-cover", "fd-uncover", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
   "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-hide", "cn-aside", "pp-heard", "pp-skip", "pp-again", "in-auto", "in-hook", "in-x", "all-learn", "all-stop", "all-forget", "all-again", "all-more", "all-go", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "mm-word", "mm-drop", "mm-keep", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-spare", "ch-spare", "ai-small", "ai-tidy", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "bk-back", "bk-save", "bk-open", "pa-on", "pa-off", "wx-seen", "up-seen", "tr-open", "tr-one", "tr-next", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-copy", "tl-fix", "tl-guard", "tl-try", "tl-end", "tl-calm", "bd-done", "aw-seen", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "wt-need", "gr-write", "gr-send", "gr-stop", "tk-say", "tk-hear", "tk-pick", "tk-yes", "tk-no", "tk-undo", "tk-again", "tk-work", "bg-show", "bg-again", "mw-look", "me-look", "me-start", "me-update", "me-open", "me-sync", "me-hub", "me-new", "me-connect", "me-stop", "me-calm", "me-in-look", "me-in-shut", "me-in-back", "me-in-from", "me-in-folder", "me-in-web", "me-in-paste", "me-in-read", "me-in-open", "me-in-all", "me-in-group", "me-in-one", "me-in-pick", "me-in-take", "me-in-undo", "me-rec-look", "me-rec-show", "me-rec-shut", "me-rec-one", "me-rec-all", "me-rec-open", "me-rec-read", "me-rec-stop", "me-rec-calm", "me-rec-drop", "me-rec-mine", "me-rec-skip", "me-rec-unskip", "me-rec-auto", "me-rec-local"] as const;
-type Standing = { app: string; state: string; how?: string };
+type Standing = { app: string; state: string; how?: string; step?: string };
 type Standings = Standing[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
 /** What the app asks for. It names things by ID only: everything else is looked up here. */
@@ -472,7 +473,9 @@ export class AppSession {
     return CHAT_APPS.filter((app) => this.knows.includes(app)).map((app) => {
       if (this.deps.skipped?.includes(app)) return { app, connected: false, state: "skipped" };
       const connected = this.desks.some((d) => d.app === app), x = this.standing.find((s) => s.app === app) ?? this.desk.get<Standing | null>("standing:" + app), how = (app === "lark" && !connected && this.unlinked) || x?.how;
-      return { app, connected, ...this.sideTrouble(app) ?? { state: app === "lark" && connected ? (fault === "lark" ? "signin" : "ready") : x?.state ?? (connected ? "ready" : "unclear"), ...(how ? { how } : {}) } };
+      return { app, connected, ...this.sideTrouble(app) ?? { state: app === "lark" && connected ? (fault === "lark" ? "signin" : "ready") : x?.state ?? (connected ? "ready" : "unclear"), ...(how ? { how } : {}), ...(x?.step ? { step: x.step } : {}) },
+        // Read anew each time: what was looked up last may be from before the upgrade, or from during it.
+        ...(app === "wechat" && x && x.state !== "missing" && x.state !== "unfit" && maintenance() ? { step: "held" } : {}) };
     });
   }
   /** Where somebody who started in the app stands: "extras" (what is recommended with Shikigami), "app", "ai", "chats", "done", or "" for everybody else. */
@@ -511,10 +514,11 @@ export class AppSession {
   private signing = 0;
   get waits(): boolean { return this.deps.now() < this.signing; }
   /** Opens what the user has to sign in to, or sets it up. Once that is done it shows as connected by itself. */
-  private async lead(app: Desk["app"]): Promise<void> {
-    const state = this.apps().find((a) => a.app === app)?.state, help = this.deps.help;
-    if (!help || state === "ready") return;
-    if (state !== "signin" || !(await help.show(app))) {
+  private async lead(app: Desk["app"], stuck = false): Promise<void> {
+    const at = this.apps().find((a) => a.app === app) as Standing | undefined, state = at?.state, help = this.deps.help;
+    if (!help || state === "ready" || at?.step === "held") return;
+    // Opening it helps only where nothing but the sign-in is missing, and not when that failed.
+    if (stuck || state !== "signin" || ["code", "renew", "copy", "finish"].includes(at?.step ?? "") || !(await help.show(app))) {
       const script = help.setup(app, this.locale ?? detectLang(), state);
       if (script === undefined) return;
       if ((await this.inTerminal(app + "-setup.command", script)) === null) throw new Refused("failed");
@@ -522,9 +526,9 @@ export class AppSession {
     this.signing = this.deps.now() + SIGNING_MS;
   }
   /** Lark is signed in to first, and set up with the next click. The service finds the others by itself. */
-  private async connect(app: Desk["app"]): Promise<undefined> {
+  private async connect(app: Desk["app"], stuck = false): Promise<undefined> {
     await this.lookAtApps();
-    if (app !== "lark") await this.lead(app);
+    if (app !== "lark") await this.lead(app, stuck);
     const state = this.standing.find((s) => s.app === app)?.state;
     this.unlinked = "";
     // The step before this told it, with a tick to give.
@@ -1140,7 +1144,7 @@ export class AppSession {
       if (verb.startsWith("mv-")) return this.give(verb as "mv-host", wish, text(a.text));
       if (verb === "begin") return this.begin();
       if (verb === "first") return this.step(text(a.text, 16));
-      if (verb === "connect") return this.connect(wish.app);
+      if (verb === "connect") return this.connect(wish.app, text(a.text, 16) === "stuck");
       this.startWithDrafts();
       if (verb === "agree-once") return this.agreeOnce(wish.id);
       if (verb.startsWith("de-")) return this.decideFor(verb, wish.id, text(a.text, 1_000).trim());

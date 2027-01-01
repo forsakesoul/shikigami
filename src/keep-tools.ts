@@ -3,6 +3,7 @@
 import { working } from "./auto-update.ts";
 import { extraDeps } from "./recommended.ts";
 import { BUSY, toolDeps, whyNot, renewed, type ToolDeps } from "./tools.ts";
+import { whileUpgrading } from "./tool-hold.ts";
 import { below, lacks, least as leastFor, RAISED, toolFor, type Feature, type Raised, type Short } from "./tool-needs.ts";
 import { claimTools, failedMark, knownVersion, noteTools, shortTools, toolAt, toolEnv, toolsLooked, toolState, type Mark } from "./tool-state.ts";
 import { autoUpdates, cacheDir, steadyUpdates, type Env } from "./update-state.ts";
@@ -76,7 +77,7 @@ async function raise(tool: Raised, have: string, want: string, env: Env, d: Keep
     if (target !== "" && below(target, want)) { mark(env, tool, { least: want, why: "unreleased", next: d.now() + 6 * HOUR }); return false; }
     for (const until = d.now() + 10 * MINUTE; ; await d.wait(5_000)) {
       // This brings the program, and what it tells Claude Code and Codex about itself.
-      const r = await say(20 * MINUTE, "upgrade", tool, "--json");
+      const r = await whileUpgrading([tool], 20 * MINUTE, () => say(20 * MINUTE, "upgrade", tool, "--json"), env);
       if (r.code === BUSY && d.now() < until) continue;
       if (r.code === BUSY) { mark(env, tool, { least: want, why: "busy", next: d.now() + 10 * MINUTE }); return false; }
       if (!renewed(r.out, tool)) said = whyNot(r.out, tool);
@@ -177,7 +178,7 @@ export async function keepTools(env: Env = process.env, d: KeepDeps = keepDeps(e
   if (d.busy()) return "busy"; // on-call may be reading or sending with one of them
   const have = rows((await say("status", "--json")).out?.clis).map((c) => str(c.name)).filter((n) => n && !["shikigami", "lark-use", "lark-cli-ext"].includes(n));
   if (have.length > 0) {
-    const r = await say("upgrade", ...have, "--json");
+    const r = await whileUpgrading(have, 20 * 60_000, () => say("upgrade", ...have, "--json"), env);
     if (r.code === BUSY) return "busy"; // with the next look, in an hour
     noteUpgraded(env, r.out, d.now());
   }

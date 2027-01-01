@@ -293,6 +293,8 @@ func (m *Model) mood() mood {
 	switch {
 	case x.Paused:
 		return mood{t.PausedAll, t.PausedSub, toneWait, icons.Pause}
+	case m.weChatHeld():
+		return mood{t.WxSteps.Held, t.WxSteps.HeldSub, toneWait, icons.RefreshCw}
 	case x.Trial:
 		return mood{t.Trying, t.TryingSub, toneAccent, icons.PencilLine}
 	case m.standby():
