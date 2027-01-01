@@ -465,8 +465,8 @@ func (m *Model) hall() {
 				case spotPast:
 					m.sessions()
 				case spotWaits:
-					column(m.T.Waits.Tab, nil)
-					sheet(m.whoWaits)
+					m.column(m.T.Waits.Tab, nil)
+					m.sheet(m.whoWaits)
 				default:
 					m.talksOf(spot)
 				}
@@ -610,7 +610,7 @@ func (m *Model) hands(follow func(carried, ui.Point)) {
 				iconButton(icons.Search, t.FindOld, func() { m.spot.Set(spotPast) })
 			}
 		})
-		ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+		ui.ScrollView().TrackScroll(m.scrolled("hands")).Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 			ui.Column().Style(s.Padding(2, 8, 20, 8), s.Gap(1)).Children(func() {
 				plainRow(spotAll, "", icons.MessagesSquare, t.All, func() int { return len(m.snap.Get().Chats) })
 				waits := func() int { x := m.snap.Get(); return len(x.Decide) + len(waitsOf(x.Waiting, false)) }
@@ -678,7 +678,7 @@ func (m *Model) handMenu(menu *ui.Menu, h desk.Hand) {
 // talksOf is the right side: the chats of a spot.
 func (m *Model) talksOf(spot string) {
 	t := m.T.Talks
-	query, scope := ui.NewSignal(""), m.talkScope
+	query, scope := stays(m, "find", ui.NewSignal("")), m.talkScope
 	title := func() string {
 		switch spot {
 		case spotAll:
@@ -692,6 +692,7 @@ func (m *Model) talksOf(spot string) {
 		return m.calls(spot, desk.Chat{})
 	}
 	ui.Row().DragWindow().Style(s.Height(barHeight), s.NoShrink(true), s.Align(s.Center), s.Gap(6), besideButtons(22, 18, func() float32 { return 0 })).Children(func() {
+		m.backButton(nil)
 		ui.Text(title).Style(heading, oneLine, s.Grow(1), s.MinWidth(0))
 		iconButton(icons.SlidersHorizontal, t.Filter, nil).Menu(func(menu *ui.Menu) {
 			for i, x := range []string{m.T.AllTab, m.T.PersonTab, m.T.GroupTab} {
@@ -705,7 +706,7 @@ func (m *Model) talksOf(spot string) {
 		}))
 		ui.SearchField(query).Placeholder(t.Find).Label(m.T.SearchChats).Style(s.Height(30), s.Width(180), s.NoShrink(true))
 	})
-	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+	ui.ScrollView().TrackScroll(m.scrolled("page")).Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 		ui.Column().Style(s.Padding(2, 12, 40, 12), s.Gap(16)).Children(func() {
 			if spot != spotAll && spot != spotNobody && spot != desk.OnCall {
 				m.aboutHand(spot)

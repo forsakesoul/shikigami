@@ -167,7 +167,7 @@ func (m *Model) replied(p desk.Outcome, shut func() bool, press func(do desk.Ver
 		}
 		m.sources(p.Rows)
 		ui.Row().Children(func() {
-			button(t.Report, icons.ChevronRight, bare, func() { m.Go(pageDaily); m.Day(p.Ref) })
+			button(t.Report, icons.ChevronRight, bare, func() { m.jump(func() { m.leadTo(pageDaily); m.Day(p.Ref) }) })
 		})
 	case "due":
 		if p.Total == 0 {

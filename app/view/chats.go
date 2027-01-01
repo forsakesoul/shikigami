@@ -62,17 +62,16 @@ func (m *Model) chats() {
 		m.hall()
 		return
 	}
-	known := ui.NewSignal(false)
-	ui.DynamicOn(func() bool { return known.Get() && m.snap.Get().Folks }, func(on bool) {
+	ui.DynamicOn(func() bool { return m.folksOn.Get() && m.snap.Get().Folks }, func(on bool) {
 		if !on {
-			m.talkList(func() { known.Set(true) })
+			m.talkList(func() { m.jump(func() { m.folksOn.Set(true) }) })
 			return
 		}
 		ui.Row().Style(s.Padding(12, 16, 8, 8), s.Gap(4), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-			iconButton(icons.ChevronLeft, m.T.Tools.Back, func() { known.Set(false) })
+			m.backButton(func() { m.folksOn.Set(false) })
 			ui.Text(m.T.Folks.Title).Style(heading, oneLine)
 		})
-		sheet(m.folks)
+		m.sheet(m.folks)
 	})
 }
 
@@ -84,14 +83,14 @@ func (m *Model) talkList(people func()) {
 		if !tells {
 			tab, labels, first = ui.NewSignal(0), labels[1:], 0
 		}
-		column(t.Chats, func() {
+		m.column(t.Chats, func() {
 			// An older Mac has no such page to give.
 			ui.Show(func() bool { return m.snap.Get().Folks }, func() { button(t.Folks.Title, icons.Users, plain, people) })
 		})
 		ui.Row().Style(s.Padding(0, 16, 12, 16), s.NoShrink(true)).Children(func() { ui.Segmented(tab, labels...).Label(t.Chats) })
 		// The finder asks every app as soon as it shows.
 		ui.DynamicOn(func() bool { return tab.Get() < first }, func(waits bool) {
-			sheet(func() {
+			m.sheet(func() {
 				if waits {
 					m.whoWaits()
 					return
@@ -386,7 +385,7 @@ func (m *Model) chatMenu(menu *ui.Menu, c desk.Chat) {
 		if c.Scope == desk.Group {
 			of = subject{"group", c.ID, c.Name}
 		}
-		menu.Item(t.Daily.Recent).OnClick(func() { m.Go(pageDaily); m.dayOf(of, "") })
+		menu.Item(t.Daily.Recent).OnClick(func() { m.dayOf(of, "") })
 		menu.Separator()
 	}
 	flip := func(on bool, set, unset desk.Verb) func() {

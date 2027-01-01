@@ -83,11 +83,12 @@ func (m *Model) Phone(r Remote) {
 	m.say = func(t ui.Toast) { c.AddToast(t) }
 	c.Root().Style(s.Background(pageColor))
 	m.watchAloud()
+	m.backKeys()
 	at := func() int { return max(0, slices.Index(m.tabs(), m.page.Get())) }
 	tab := ui.NewSignal(ui.Untrack(at))
 	ui.Watch(tab.Get, func(i, _ int) {
 		if i != ui.Untrack(at) {
-			m.Go(ui.Untrack(m.tabs)[i])
+			m.Visit(ui.Untrack(m.tabs)[i])
 		}
 	})
 	ui.Watch(at, func(i, _ int) { tab.Set(i) })
@@ -193,7 +194,7 @@ func (m *Model) serve(svc, paired desk.Service) {
 	m.outbox.Set(nil)
 	m.question.Set(nil)
 	m.phase.Set(loading)
-	m.Go(pageHome)
+	m.Visit(pageHome)
 	m.Start()
 }
 
@@ -244,7 +245,7 @@ func (m *Model) unpair() {
 	m.outbox.Set(nil)
 	m.saying.Set("")
 	m.day.Set(dayView{})
-	m.Go(pageHome)
+	m.Visit(pageHome)
 	m.remote.Changed()
 }
 

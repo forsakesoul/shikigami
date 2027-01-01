@@ -321,14 +321,16 @@ const shineFor = 1800 * time.Millisecond
 // toSetting leads to one setting from anywhere, or to one of the pages.
 func (m *Model) toSetting(id string) {
 	k := find(m.knobs(m.T), func(k knob) bool { return k.id == id })
-	m.Go(pageSettings)
-	switch {
-	case k.on != "":
-		m.enter(k.on)
-		m.shine(id)
-	case shelfOf(id).id != "" && m.has(id):
-		m.enter(id)
-	}
+	m.jump(func() {
+		m.leadTo(pageSettings)
+		switch {
+		case k.on != "":
+			m.enter(k.on)
+			m.shine(id)
+		case shelfOf(id).id != "" && m.has(id):
+			m.enter(id)
+		}
+	})
 }
 
 func (m *Model) shine(id string) {
@@ -376,7 +378,7 @@ func plate(fn func()) { ui.Column().Style(card).Children(fn) }
 func (m *Model) door(x shelf) {
 	name := x.name(m.T)
 	at := ui.NewMemo(func() standing { return m.stands(x.id) })
-	ui.ButtonBase().Label(name).OnClick(func() { m.enter(x.id) }).Style(row, s.Width(s.Fill), s.Justify(s.Start), s.Hover(s.Background(s.Palette.SurfaceHover))).Children(func() {
+	ui.ButtonBase().Label(name).OnClick(func() { m.jump(func() { m.enter(x.id) }) }).Style(row, s.Width(s.Fill), s.Justify(s.Start), s.Hover(s.Background(s.Palette.SurfaceHover))).Children(func() {
 		if x.icon != nil {
 			glyph(x.icon, toneQuiet, 32)
 		}
@@ -416,10 +418,10 @@ func (m *Model) doors(ids ...string) {
 // settingsHome is the first page.
 func (m *Model) settingsHome() {
 	t := m.T.Shelves
-	query := ui.NewSignal("")
+	query := stays(m, "find", ui.NewSignal(""))
 	searching := func() bool { return strings.TrimSpace(query.Get()) != "" }
-	column(m.T.Settings, nil)
-	sheet(func() {
+	m.column(m.T.Settings, nil)
+	m.sheet(func() {
 		if !onPhone {
 			m.twiceNote()
 		}
@@ -437,7 +439,7 @@ func (m *Model) settingsHome() {
 				plate(func() {
 					ui.For(found.Get, func(k knob) knob { return k }, func(k knob) {
 						between(func() bool { l := found.Get(); return len(l) == 0 || l[0] == k })
-						m.inRow(k.title, m.wayTo(k), func() { m.enter(k.on); m.shine(k.id) })
+						m.inRow(k.title, m.wayTo(k), func() { m.jump(func() { m.enter(k.on); m.shine(k.id) }) })
 					})
 				})
 			})

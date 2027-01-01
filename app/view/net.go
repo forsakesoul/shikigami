@@ -68,6 +68,13 @@ type told struct {
 
 func (m *Model) net() {
 	w := &webbing{m, ui.NewSignal(0), ui.NewSignal(""), ui.NewSignal(m.openCard), ui.NewSignalFunc(map[string]bool{}, nil), ui.NewSignal(""), ui.NewSignal(ui.Untrack(m.busiest)), ui.NewSignal(0), false, nil, ui.NewSignalFunc(desk.Known{}, nil), ui.NewSignal("")}
+	stays(m, "chosen", w.chosen)
+	stays(m, "circle", w.circle)
+	stays(m, "query", w.query)
+	stays(m, "worker", w.worker)
+	stays(m, "rows", w.rows)
+	stays(m, "guest", w.guest)
+	stays(m, "room", w.room)
 	apps := w.directories()
 	if onPhone {
 		apps = nil
@@ -89,7 +96,7 @@ func (m *Model) net() {
 	ui.DynamicOn(func() bool { return m.peopleTab.Get() == 4 }, func(rules bool) {
 		if rules {
 			w.header()
-			sheet(func() {
+			m.sheet(func() {
 				w.sources()
 				w.heardSetting()
 				m.tagRules()
@@ -168,7 +175,7 @@ func (m *Model) net() {
 					rule()
 				}
 				ui.Column().Style(at, s.Background(pane)).Children(func() {
-					ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+					ui.ScrollView().TrackScroll(m.scrolled("card")).Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 						ui.Column().Style(s.Width(s.Fill), s.Padding(20, 20, 28, 20)).Children(func() {
 							if id, ok := strings.CutPrefix(x.id, "session "); ok {
 								w.workerCard(id, x.narrow)
@@ -211,6 +218,7 @@ func (w *webbing) header() {
 	head := ui.Column().DragWindow().Style(s.Padding(12, 20, 10, 20), s.Gap(10), s.NoShrink(true), s.Background(paper))
 	size := head.Size()
 	title := func() {
+		w.backButton(nil)
 		ui.Text(w.T.People).Style(display, s.NoWrap(true), s.Margin(0, 6, 0, 0))
 		w.reading()
 	}
@@ -583,9 +591,11 @@ func (m *Model) writtenBy(a desk.Ask) {
 	t := m.T.Net
 	ui.Row().Style(s.Padding(0, 16, 12, 60), s.Gap(4), s.Margin(-6, 0, 0, 0)).Children(func() {
 		ui.ButtonBase().Label(t.SeeCard).Tooltip(t.SeeCard).OnClick(func() {
-			m.openCard = find(m.web().People, func(k desk.Known) bool { return k.Side(a.Who).Key != "" }).ID
-			m.peopleTab.Set(0)
-			m.Go(pagePeople)
+			m.jump(func() {
+				m.openCard = find(m.web().People, func(k desk.Known) bool { return k.Side(a.Who).Key != "" }).ID
+				m.peopleTab.Set(0)
+				m.leadTo(pagePeople)
+			})
 		}).Style(s.MinWidth(0), s.Padding(3, 6), s.Radius(6), s.Hover(s.Background(quiet))).Children(func() {
 			ui.Text(func() string { return m.basis(a.Who) }).Style(small, oneLine)
 		})

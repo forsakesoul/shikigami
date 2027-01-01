@@ -21,17 +21,17 @@ const (
 
 // madeWith opens the page about what Shikigami is made with.
 func (m *Model) madeWith() {
-	m.madeOn.Set(madeAll)
+	m.jump(func() { m.madeOn.Set(madeAll) })
 	if m.snap.Peek().Made != nil && !m.locked.Peek() {
 		m.Do(desk.Action{Do: desk.LookMade})
 	}
 }
 
 // under is the head of a page that is reached from another one.
-func under(title, back string, leave func()) {
+func (m *Model) under(title string, leave func()) {
 	ui.Column().DragWindow().Style(s.Height(barHeight), s.NoShrink(true)).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.MaxWidth(808), s.AlignSelf(s.Center), s.Height(barHeight), s.Padding(0, 24, 0, 22), s.Gap(4), s.Align(s.Center)).Children(func() {
-			iconButton(icons.ChevronLeft, back, leave)
+			m.backButton(leave)
 			ui.Text(title).Style(strong, s.TextColor(s.Palette.TextMuted))
 		})
 	})
@@ -39,8 +39,8 @@ func under(title, back string, leave func()) {
 
 func (m *Model) madePage() {
 	t := m.T.Made
-	under(t.Title, t.Back, func() { m.enter(setAbout) })
-	sheet(func() {
+	m.under(t.Title, func() { m.enter(setAbout) })
+	m.sheet(func() {
 		for _, ours := range []bool{true, false} {
 			section(map[bool]string{true: t.Ours, false: t.Others}[ours], func() {
 				ui.DynamicOn(m.madeAI, func(ai string) {
@@ -70,8 +70,7 @@ func (m *Model) madePage() {
 			}
 			line()
 			m.inRow(t.BuiltN(len(credits.Packages())), t.BuiltSub, func() {
-				m.madeFind.Set("")
-				m.madeOn.Set(madeInside)
+				m.jump(func() { m.madeFind.Set(""); m.madeOn.Set(madeInside) })
 			})
 		})
 	})
@@ -80,8 +79,8 @@ func (m *Model) madePage() {
 // inside lists the packages, by name.
 func (m *Model) inside() {
 	t := m.T.Made
-	under(t.Built, t.Back, func() { m.madeOn.Set(madeAll) })
-	sheet(func() {
+	m.under(t.Built, func() { m.madeOn.Set(madeAll) })
+	m.sheet(func() {
 		ui.SearchField(m.madeFind).Placeholder(t.Find).Label(t.Find).Style(s.Height(34))
 		ui.DynamicOn(m.madeFind.Get, func(find string) {
 			find = strings.ToLower(strings.TrimSpace(find))
@@ -100,7 +99,7 @@ func (m *Model) inside() {
 					if i > 0 {
 						line()
 					}
-					m.inRow(p.Name, dotted(p.Licence, m.partsOf(p)), func() { m.madeOn.Set(p.Key()) }).Label(p.Key())
+					m.inRow(p.Name, dotted(p.Licence, m.partsOf(p)), func() { m.jump(func() { m.madeOn.Set(p.Key()) }) }).Label(p.Key())
 				}
 			})
 		})
@@ -173,12 +172,12 @@ func (m *Model) partsOf(p credits.Package) string {
 // licence is the page of one package.
 func (m *Model) licence(key string) {
 	t := m.T.Made
-	under(t.Built, t.Back, func() { m.madeOn.Set(madeInside) })
+	m.under(t.Built, func() { m.madeOn.Set(madeInside) })
 	p, ok := credits.Find(key)
 	if !ok {
 		return
 	}
-	sheet(func() {
+	m.sheet(func() {
 		section(p.Key(), func() {
 			setting(p.Licence, m.partsOf(p), func() { button(t.Page, icons.ExternalLink, plain, func() { m.visit(p.URL) }) })
 			line()

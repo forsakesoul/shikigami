@@ -24,7 +24,7 @@ func (m *Model) people() {
 // plainPeople is the page with a service from before there was more to show.
 func (m *Model) plainPeople() {
 	t := m.T
-	column(t.People, func() { ui.Segmented(m.peopleTab, t.PeopleTab, t.RulesTab).Label(t.People) })
+	m.column(t.People, func() { ui.Segmented(m.peopleTab, t.PeopleTab, t.RulesTab).Label(t.People) })
 	ui.DynamicOn(m.peopleTab.Get, func(tab int) {
 		if tab == 1 {
 			m.rules()
@@ -75,7 +75,7 @@ func (m *Model) contacts() {
 			return c.Me || !matches(c.Name, query.Get()) && !slices.ContainsFunc(c.Tags, func(x desk.Tag) bool { return matches(x.Text, query.Get()) })
 		})
 	}
-	sheet(func() {
+	m.sheet(func() {
 		m.behind()
 		ui.SearchField(query).Placeholder(t.SearchPeople).Label(t.SearchPeople).Style(s.Height(34))
 		ui.Show(func() bool { return len(of()) > 0 }, func() {
@@ -132,7 +132,7 @@ func (m *Model) person(c desk.Contact) {
 
 var ruleOrder = []string{string(desk.RuleOff), string(desk.RuleAsks), string(desk.RuleAll)}
 
-func (m *Model) rules() { sheet(m.tagRules) }
+func (m *Model) rules() { m.sheet(m.tagRules) }
 
 func (m *Model) tagRules() {
 	t := m.T
