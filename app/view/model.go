@@ -656,7 +656,7 @@ func (m *Model) fail(err error) {
 	}
 	m.wrong(err)
 	x := ui.Toast{Title: m.words(err), Description: m.why(err), Type: "error"}
-	if x.Description != "" { // there is more to read
+	if x.Description != "" || len(x.Title) > 90 { // there is more to read
 		x.Timeout = 10 * time.Second
 	}
 	m.say(x)

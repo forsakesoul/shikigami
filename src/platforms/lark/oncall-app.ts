@@ -51,7 +51,7 @@ import { dropWaiting, waitingView, waitOf, wantWaiting } from "../waiting.ts";
 import { LastSaid, type Wanted } from "../last-said.ts";
 import { endedAfter, endings, missedOne, stepsOf, type Ending } from "../trace.ts";
 import { carry, claim, forget as endGiving, givingOf, givings, note as noteGiving, openFor, type Giving, type Opening } from "../give.ts";
-import { moveHost, moveMatter } from "../move.ts";
+import { moveDeps, moveHost, moveMatter } from "../move.ts";
 import { bothIn, isSides, listed, pickOf, question, settle, type Both } from "../sides.ts";
 import { chatView } from "../../things.ts";
 import { taskSession } from "../../sessions/task.ts";
@@ -860,7 +860,7 @@ export class AppSession {
       const release = async () => {
         if (!member) return;
         if (member.party) { if (!d.leaveChat(chat, member.owner ?? "")) throw new Refused("gone"); return; }
-        try { await host(d.app, chat, null); } catch (e) { throw failed(e); }
+        try { await host(d.app, chat, null, moveDeps(d.app, this.lang())); } catch (e) { throw failed(e); }
       };
       if (to === "" || covers) { await release(); endGiving(this.desk, { kind, app: d.app, id: chat }); this.done(); return { from }; }
       const start: Act = { do: "start", target: target ?? { chat, name, scope: person ? "person" : "group", since: 0, ...(member && "peer" in member && typeof member.peer === "string" ? { peer: member.peer } : {}) } };
@@ -882,7 +882,7 @@ export class AppSession {
     if (had === "" && to !== "new" && w.person === "" && who !== undefined && circleOf(this.desk, who) === "life") return this.wonder(name, "life", async () => { await this.allowed(); await this.give(verb, { ...w, person: "ok" }, to); });
     // It is at work, maybe on an answer there: that one goes out first.
     if (had !== "" && w.person !== "now" && this.live.find((l) => l.id === had)?.busy) { noteGiving(this.desk, { ...g, state: "after" }); this.done(); return { from, later: true }; }
-    const move = async (x: Giving) => (x.kind === "thing" ? matter(x.app, x.id, x.to) : host(x.app, x.chat, x.to, undefined, x.group));
+    const move = async (x: Giving) => (x.kind === "thing" ? matter(x.app, x.id, x.to, moveDeps(x.app, this.lang())) : host(x.app, x.chat, x.to, moveDeps(x.app, this.lang()), x.group));
     if (to !== "new") { try { await move(g); } catch (e) { throw failed(e); } endGiving(this.desk, g); this.done(); return { from }; }
     if (givingOf(this.desk, g)?.state === "opening" && this.deps.now() - givingOf(this.desk, g)!.at < 2 * 60_000) throw new Refused("failed", "It is opening already");
     noteGiving(this.desk, g);
