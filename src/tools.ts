@@ -3,12 +3,13 @@
 // there; here is only what is asked before something changes, and how it stands.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { sessionAi } from "./ai.ts";
 import { ownRunner } from "./own-process.ts";
 import type { Sessions } from "./sessions/index.ts";
 import { taskSession } from "./sessions/task.ts";
 import type { CliRun } from "./platforms/types.ts";
+import { shortSaid, type Short } from "./tool-needs.ts";
 import { toolEnv } from "./tool-state.ts";
 import { cacheDir, type Env } from "./update-state.ts";
 import { compareVersions, parseVersion } from "./upgrade.ts";
@@ -89,6 +90,11 @@ export interface ToolDeps {
   /** What the last look found, kept on this computer. */
   kept?: () => Obj | null;
   keep?: (list: Obj) => void;
+  /** The tools that are too old for something in Shikigami: tool-needs.ts. */
+  short?: () => Short[];
+  /** Finds out which those are, and after an update what came of it. */
+  lookShort?: () => Promise<unknown>;
+  raised?: (id: string, out: Obj | null) => Promise<unknown>;
 }
 export const toolDeps = (env: Env = process.env, cwd: () => string = () => env.HOME || homedir(), look: ToolDeps["look"] = () => null, sessions?: Sessions): ToolDeps => {
   const full = toolEnv(env), runner = (bin: string, ms: number) => ownRunner(bin, full, ms, plainRunner(bin, full, ms));
@@ -228,7 +234,7 @@ export class Tools {
   }
   private keep(): void { this.deps.keep?.({ groups: this.groups, tools: this.shown, ready: [...this.ready.values()] }); }
   /** Reads the list before anybody opens the page, unless that was done lately. */
-  async warm(): Promise<void> { if (this.read === 0 && !this.job) await this.look(); }
+  async warm(): Promise<void> { void this.deps.lookShort?.().then(() => this.changed(), () => {}); if (this.read === 0 && !this.job) await this.look(); }
 
   // ---- what there is ----
 
@@ -295,6 +301,7 @@ export class Tools {
     return {
       asked: this.asked, looking: this.reading !== undefined, ...(this.trouble ? { trouble: this.trouble } : {}), ...(this.job ? { job: this.job } : {}),
       groups: said(this.groups, l),
+      short: (this.deps.short?.() ?? []).map((x) => ({ id: x.tool, have: x.have, least: x.least, for: x.stops, why: x.why, text: shortSaid(x, l, undefined, true) })),
       items: this.shown.map((t) => {
         const id = str(t.name), r = this.ready.get(id), state = this.state(t), have = str(r?.version), latest = str(t.version), page = this.pages.get(id);
         const a = parseVersion(have), b = parseVersion(latest);
@@ -390,7 +397,7 @@ export class Tools {
   /** One at a time. While something else installs it waits, and says so. */
   private async work(job: Job, args: string[]): Promise<void> {
     this.job = job; this.trouble = undefined; this.changed();
-    let ok = false, why = "";
+    let ok = false, why = "", done: Obj | null = null;
     try {
       // use brings what the family needs. One without a list is too old for --agents and uninstall as well.
       const able = this.deps.use(1) !== null && (await this.say(["catalog", "--help"], 15_000)).code === 0;
@@ -398,6 +405,7 @@ export class Tools {
         const until = this.deps.now() + PATIENCE_MS;
         for (;;) {
           const { code, out } = await this.say(args, 9 * 60_000);
+          if (code !== BUSY) done = out;
           if (code !== BUSY || this.deps.now() >= until) {
             ok = out !== null && (code === 0 || (job.doing === "upgrade" && renewed(out, job.id)));
             if (!ok) why = whyNot(out, job.id);
@@ -416,6 +424,7 @@ export class Tools {
       // An install that ended well and left nothing did not work, whatever it said.
       if (job.doing === "remove" ? there : !there) ok = false;
     } catch { ok = false; }
+    if (job.doing !== "open") await this.deps.raised?.(job.id, done).catch(() => {});
     this.keep();
     if (!ok) this.trouble = { what: job.doing, id: job.id, ...(why ? { said: why } : {}) };
     if (this.job === job) this.job = undefined;

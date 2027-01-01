@@ -106,12 +106,13 @@ export async function ready(f: Feature, env: Env = process.env, { asked = false,
   return { tool, have: now!, ...gone, why: m?.why ?? "off", ...(m?.said ? { said: m.said } : {}) };
 }
 /** After an update that the user pressed for. */
-export async function checkTool(tool: string, env: Env, d: KeepDeps = keepDeps(env)): Promise<void> {
+export async function checkTool(tool: string, env: Env, out: Record<string, unknown> | null = null, d: KeepDeps = keepDeps(env)): Promise<void> {
+  noteUpgraded(env, out, d.now());
   if (!(RAISED as readonly string[]).includes(tool)) return;
   const v = await d.have(tool as Raised), gone = v ? lacks(tool as Raised, v) : undefined, was = toolState(env).marks[tool as Raised];
   if (!gone) { if (was) mark(env, tool as Raised, undefined); return; }
   const r = await d.use(120_000)?.(["upgrade", tool, "--check", "--json"]).catch(() => undefined), target = str(rows(json(r?.stdout ?? "")?.items).find((x) => x.name === tool && x.channel === "cli")?.target);
-  if (target !== "" && below(target, gone.least)) mark(env, tool as Raised, { least: gone.least, why: "unreleased", next: d.now() + 6 * HOUR });
+  mark(env, tool as Raised, target !== "" && below(target, gone.least) ? { least: gone.least, why: "unreleased", next: d.now() + 6 * HOUR } : failedMark(was, gone.least, whyNot(out, tool), d.now()));
 }
 /** What the last look found, looked at anew where a file changed. */
 export async function lookAtTools(env: Env = process.env, d: KeepDeps = keepDeps(env)): Promise<Short[]> { for (const t of RAISED) await d.have(t); return shortTools(env); }

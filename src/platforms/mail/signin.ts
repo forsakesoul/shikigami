@@ -16,6 +16,7 @@ import type { Step } from "../step.ts";
 import { isObject, line, mailCliPath, type Json } from "./chat.ts";
 import { mailWords, providerName } from "./signin-words.ts";
 import { pathOf, walker } from "./walk.ts";
+import { ready } from "../../keep-tools.ts";
 
 type Kind = "code" | "app_password" | "password";
 interface Plan { email: string; kind: Kind; provider: string; like?: string; unconfirmed: boolean; url: string; imap?: string; smtp?: string }
@@ -54,8 +55,9 @@ function run(bin: string, args: string[], env: NodeJS.ProcessEnv, input = "", ms
 const json = (s: string): Json | null => { try { const v: unknown = JSON.parse(s); return isObject(v) ? v : null; } catch { return null; } };
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
 
-export const mailSignInDeps = (env: NodeJS.ProcessEnv): MailSignInDeps => ({
-  mail: async (args, input) => { const bin = mailCliPath(env); if (bin === null) return null; const r = await run(bin, [...args, "--json"], env, input); return json(r.out) ?? { success: false, error_code: "no_answer", error: saidBy(r.err, input ?? "") }; },
+export const mailSignInDeps = (env: NodeJS.ProcessEnv, newer?: Promise<unknown>): MailSignInDeps => ({
+  // One that is too old is updated first, and then goes on with what was asked.
+  mail: async (args, input) => { await (newer ??= ready("mailbox", env).catch(() => undefined)); const bin = mailCliPath(env); if (bin === null) return null; const r = await run(bin, [...args, "--json"], env, input); return json(r.out) ?? { success: false, error_code: "no_answer", error: saidBy(r.err, input ?? "") }; },
   bring: () => byUse("mail-use", env, toolDeps(env), mailCliPath(env) === null ? "install" : "upgrade"),
   async profile() {
     const at = [".agents", ".claude"].map((d) => join(env.HOME || homedir(), d, "skills", "profile-use", "scripts", "profile_use.py")).find((p) => existsSync(p));
