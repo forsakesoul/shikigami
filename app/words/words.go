@@ -96,6 +96,7 @@ type Text struct {
 	Memory    Memory
 	Notes     Notes
 	Bring     Bring
+	Rec       Recordings
 	Net       Net
 	Tune      Tune
 	AI        AI
