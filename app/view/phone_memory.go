@@ -102,7 +102,7 @@ func (m *Model) phoneList(who string, list func(context.Context, string, string,
 			})
 		}()
 	}
-	ui.SearchField(query).Placeholder(t.PhoneSearch).Label(t.PhoneSearch).Style(s.Height(36))
+	searchField(query).Placeholder(t.PhoneSearch).Label(t.PhoneSearch).Style(s.Height(36))
 	ui.Watch(query.Get, func(string, string) { read(false) })
 	read(false)
 	if who == "" && detail != nil && m.snap.Peek().PhoneEdit {

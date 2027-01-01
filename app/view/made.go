@@ -81,7 +81,7 @@ func (m *Model) inside() {
 	t := m.T.Made
 	m.under(t.Built, func() { m.madeOn.Set(madeAll) })
 	m.sheet(func() {
-		ui.SearchField(m.madeFind).Placeholder(t.Find).Label(t.Find).Style(s.Height(34))
+		searchField(m.madeFind).Placeholder(t.Find).Label(t.Find).Style(s.Height(34))
 		ui.DynamicOn(m.madeFind.Get, func(find string) {
 			find = strings.ToLower(strings.TrimSpace(find))
 			var found []credits.Package
@@ -108,12 +108,11 @@ func (m *Model) inside() {
 
 // inRow is a line that leads further in.
 func (m *Model) inRow(name, sub string, open func()) ui.Element {
-	return ui.ButtonBase().Label(name).OnClick(open).Style(row, s.Width(s.Fill), s.Justify(s.Start), s.Hover(s.Background(s.Palette.SurfaceHover))).Children(func() {
+	return navigationRow(name, open, func() {
 		ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(1)).Children(func() {
 			ui.Text(name).Style(strong)
 			ui.Text(sub).Style(small)
 		})
-		ui.Icon(icons.ChevronRight).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
 	})
 }
 

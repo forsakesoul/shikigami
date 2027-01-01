@@ -236,3 +236,26 @@ func TestToolShots(t *testing.T) {
 		}
 	}
 }
+
+// The setup and install controls must have space even with translated labels.
+func TestToolGridResize(t *testing.T) {
+	b := open(t, demo.Normal, pageTools)
+	b.speak("es")
+	for _, group := range b.m.box().Groups {
+		if group.ID == "phone" {
+			b.has(group.Title)
+		}
+	}
+	for _, width := range []float32{1040, 760, 1040} {
+		b.tt.Resize(width, 1050)
+		b.settle()
+		first, ok := b.tt.Find(b.tool("iphone-use").Title)
+		second, found := b.tt.Find(b.tool("android-use").Title)
+		if !ok || !found {
+			t.Fatalf("missing phone tools at width %v", width)
+		}
+		if stacked := second.Y >= first.Y+first.H; stacked != (width == 760) {
+			t.Errorf("width %v: iPhone %v, Android %v", width, first, second)
+		}
+	}
+}

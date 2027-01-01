@@ -375,10 +375,11 @@ func (m *Model) itemIf(id string, fn func()) {
 func plate(fn func()) { ui.Column().Style(card).Children(fn) }
 
 // door is the line that leads to a page, with how it stands there.
-func (m *Model) door(x shelf) {
+func (m *Model) door(x shelf, index int) {
 	name := x.name(m.T)
 	at := ui.NewMemo(func() standing { return m.stands(x.id) })
-	ui.ButtonBase().Label(name).OnClick(func() { m.jump(func() { m.enter(x.id) }) }).Style(row, s.Width(s.Fill), s.Justify(s.Start), s.Hover(s.Background(s.Palette.SurfaceHover))).Children(func() {
+	entry := arrive(index)
+	navigationRow(name, func() { m.jump(func() { m.enter(x.id) }) }, func() {
 		if x.icon != nil {
 			glyph(x.icon, toneQuiet, 32)
 		}
@@ -396,8 +397,7 @@ func (m *Model) door(x shelf) {
 		ui.Show(func() bool { return at.Get().bad }, func() {
 			ui.Icon(icons.CircleAlert).Style(s.Width(16), s.Height(16), s.TextColor(amber), s.NoShrink(true))
 		})
-		ui.Icon(icons.ChevronRight).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
-	})
+	}).Style(entry)
 }
 
 // doors are the lines to those of the pages that have anything on them.
@@ -409,7 +409,7 @@ func (m *Model) doors(ids ...string) {
 		plate(func() {
 			ui.For(there, func(id string) string { return id }, func(id string) {
 				between(func() bool { l := there(); return len(l) == 0 || l[0] == id })
-				m.door(shelfOf(id))
+				m.door(shelfOf(id), slices.Index(ids, id))
 			})
 		})
 	})
@@ -425,7 +425,7 @@ func (m *Model) settingsHome() {
 		if !onPhone {
 			m.twiceNote()
 		}
-		ui.SearchField(query).Placeholder(t.Find).Label(t.Find).Style(s.Height(34))
+		searchField(query).Placeholder(t.Find).Label(t.Find).Style(s.Height(34))
 		ui.Show(func() bool { return !searching() }, func() {
 			m.doors(setGeneral, setLinks, setAI, setTrust, setDevices, setAbout)
 			m.onlyThere()

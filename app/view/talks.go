@@ -557,7 +557,7 @@ func (m *Model) spotRow(spot, to string, lead func(over func() bool), name, besi
 					return white
 				}
 				return gray
-			}))
+			})).ContentTransition(rollCount)
 		}
 	})
 	return e
@@ -704,7 +704,7 @@ func (m *Model) talksOf(spot string) {
 			}
 			return s.Palette.TextMuted
 		}))
-		ui.SearchField(query).Placeholder(t.Find).Label(m.T.SearchChats).Style(s.Height(30), s.Width(180), s.NoShrink(true))
+		searchField(query).Placeholder(t.Find).Label(m.T.SearchChats).Style(s.Height(30), s.Width(180), s.NoShrink(true))
 	})
 	ui.ScrollView().TrackScroll(m.scrolled("page")).Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 		ui.Column().Style(s.Padding(2, 12, 40, 12), s.Gap(16)).Children(func() {
@@ -788,9 +788,12 @@ func (m *Model) talkRow(c desk.Chat) {
 	over := ui.NewSignal(false)
 	menu := func(menu *ui.Menu) { m.chatMenu(menu, ui.Untrack(now)) }
 	split := func() bool { return len(m.apart(now())) > 0 }
-	e := ui.Column().Style(s.Padding(7, 10), s.Radius(9), s.Gap(2), s.NoShrink(true), s.Hover(s.Background(quiet)), s.Dynamic(func() s.Attr {
+	e := ui.Column().Style(s.Padding(7, 10), s.Radius(9), s.Gap(2), s.NoShrink(true), tintChange, s.Hover(s.Background(quiet)), s.Dynamic(func() s.Attr {
 		if m.lifted.Get().id == c.ID {
 			return s.Opacity(0.35)
+		}
+		if m.unrolled.Get() == chatKey(c) && now().Ending != nil {
+			return s.Background(chosenRow)
 		}
 		return s.Opacity(1)
 	})).ContextMenu(menu).OnHover(func(in bool) { over.Set(in) })
@@ -863,7 +866,7 @@ func (m *Model) talkRow(c desk.Chat) {
 			})
 		})
 		m.muchSaid(c, now, 44)
-		ui.Show(func() bool { return m.unrolled.Get() == chatKey(c) }, func() { m.traced(c, now) })
+		accordion(func() bool { return m.unrolled.Get() == chatKey(c) }, func() { m.traced(c, now) })
 		ui.Show(split, func() {
 			ui.Column().Style(s.Padding(2, 0, 2, 47), s.Gap(1)).Children(func() {
 				ui.For(func() []desk.Affair { return m.apart(now()) }, func(x desk.Affair) string { return x.ID + x.Title + x.Waits + x.Asked }, func(x desk.Affair) { m.affair(c, x, now) })
@@ -1078,7 +1081,7 @@ func (m *Model) handList(w carried, now func() desk.Chat, open *ui.Signal[bool])
 		}
 		// On a phone it would bring up the keyboard, so only where there is much to look through.
 		if !onPhone || len(ui.Untrack(m.crew)) > 8 {
-			f := ui.SearchField(query).Placeholder(t.FindHand).Label(t.FindHand)
+			f := searchField(query).Placeholder(t.FindHand).Label(t.FindHand)
 			if f.Style(s.Height(30), s.NoShrink(true)); !onPhone {
 				f.Focus()
 			}

@@ -132,7 +132,7 @@ func (m *Model) hero() {
 	ui.Row().Style(s.Gap(16), s.Padding(8, 4), s.NoShrink(true), s.Wrap(onPhone)).Children(func() {
 		m.face(52)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-			ui.Text(func() string { return m.mood().title }).Style(display)
+			ui.Text(func() string { return m.mood().title }).Style(display).ContentTransition(changeTitle)
 			ui.Text(func() string {
 				x := m.snap.Get()
 				sub := m.mood().sub
@@ -349,7 +349,7 @@ func (m *Model) ask(a desk.Ask) {
 			m.signInButton(a)
 			return
 		}
-		button(t.AgreeDots, nil, primary, func() {
+		button(t.AgreeDots, nil, tinted, func() {
 			if m.weighty(a) {
 				m.agreeHere(a.ID, false)
 				return

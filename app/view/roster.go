@@ -98,7 +98,7 @@ func (w *webbing) list() {
 	ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 		w.scroll(func() {
 			ui.Show(func() bool { return w.unsure() && w.guessedMine() > 0 }, func() {
-				ui.ButtonBase().Label(w.T.Net.Me).OnClick(func() { w.choose("me") }).Style(s.Width(s.Fill), s.NoShrink(true), s.Justify(s.Start), s.Align(s.Center), s.Gap(10), s.Padding(7, 10), s.Radius(9), s.Hover(s.Background(quiet)), w.chosenGround("me")).Children(func() {
+				ui.ButtonBase().Label(w.T.Net.Me).OnClick(func() { w.choose("me") }).Style(s.Width(s.Fill), s.NoShrink(true), s.Justify(s.Start), s.Align(s.Center), s.Gap(10), s.Padding(7, 10), s.Radius(9), tintChange, s.Hover(s.Background(quiet)), w.chosenGround("me")).Children(func() {
 					w.portrait("me", w.T.Net.Me, false, 32)
 					ui.Text(w.T.Net.Me).Style(s.FontSize(13), s.FontWeight(s.Semibold), oneLine)
 				})
@@ -164,7 +164,7 @@ func (w *webbing) entry(id string, r tier) {
 			return dotted(out...)
 		}
 	}
-	ui.Row().Style(s.Gap(2), s.Padding(0, 0, 0, 10), s.Radius(9), s.Align(s.Center), s.Hover(s.Background(quiet)), w.chosenGround(id)).Children(func() {
+	ui.Row().Style(s.Gap(2), s.Padding(0, 0, 0, 10), s.Radius(9), s.Align(s.Center), tintChange, s.Hover(s.Background(quiet)), w.chosenGround(id)).Children(func() {
 		on := ui.NewSignal(ui.Untrack(func() bool { return w.picked.Get()[id] }))
 		ui.Watch(func() bool { return w.picked.Get()[id] }, func(v, _ bool) { on.Set(v) })
 		ui.Checkbox(on, "").Label(w.T.Net.SetFor + " " + name).OnChange(func() {
@@ -478,7 +478,7 @@ func (w *webbing) limb(b branch) {
 			} else {
 				w.choose(b.id)
 			}
-		}).Style(s.Grow(1), s.MinWidth(0), s.Justify(s.Start), s.Align(s.Center), s.Gap(10), s.Padding(0, 10), s.Radius(9), s.Hover(s.Background(quiet)), w.chosenGround(b.id)).Children(func() {
+		}).Style(s.Grow(1), s.MinWidth(0), s.Justify(s.Start), s.Align(s.Center), s.Gap(10), s.Padding(0, 10), s.Radius(9), tintChange, s.Hover(s.Background(quiet)), w.chosenGround(b.id)).Children(func() {
 			w.portrait(b.id, name, false, 32)
 			ui.Text(func() string { return now().Name }).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.NoWrap(true))
 			ui.Text(func() string {

@@ -96,7 +96,7 @@ func (m *Model) talkList(people func()) {
 					return
 				}
 				query := ui.NewSignal("")
-				ui.SearchField(query).Placeholder(t.SearchChats).Label(t.SearchChats).Style(s.Height(34))
+				searchField(query).Placeholder(t.SearchChats).Label(t.SearchChats).Style(s.Height(34))
 				m.finder(query, func() int { return max(0, tab.Get()-first) }, func(desk.Chat) bool { return true }, func() bool { return true }, true, m.chatRow)
 			})
 		})

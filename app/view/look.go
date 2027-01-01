@@ -8,6 +8,8 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"github.com/leeguooooo/shikigami/app/icons"
 )
 
 // The scale of the app: every text is one of these sizes, and every space a
@@ -94,11 +96,14 @@ func themes() (light, dark *ui.Theme) {
 var (
 	card = s.Of(s.Background(cardColor), s.Radius(12), s.BorderWidth(1), s.BorderColor(hairline), s.Overflow(s.Clip), s.NoShrink(true),
 		s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: s.RGBA(15, 23, 42, 0.03)}))
-	row   = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(12), s.Padding(12, 16))
-	fade  = ui.Animate(&ui.Transition{Opacity: true, Animation: ui.Animation{Duration: 140 * time.Millisecond}})
-	ghost = s.Of(s.Background(s.Transparent), s.BorderWidth(0),
-		s.Hover(s.Background(quiet)), s.Pressed(s.Background(quietOver), s.Scale(0.97)),
-		ui.Animate(&ui.Transition{Colors: true, Pose: true, Animation: ui.Animation{Duration: 110 * time.Millisecond}}))
+	row           = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(12), s.Padding(12, 16))
+	fade          = ui.Animate(&ui.Transition{Opacity: true, Animation: ui.Animation{Duration: 140 * time.Millisecond}})
+	tintChange    = ui.Animate(&ui.Transition{Colors: true, Animation: ui.Animation{Duration: 120 * time.Millisecond}})
+	pressFeedback = s.Of(s.Pressed(s.Scale(.98)), ui.Animate(&ui.Transition{Colors: true, Pose: true, Animation: ui.Animation{Duration: 110 * time.Millisecond}}))
+	rowFeedback   = s.Of(tintChange, s.Hover(s.Background(quiet)), s.FocusVisible(s.Background(accentTint)), s.Pressed(s.Background(quietOver)))
+	revealDetail  = s.Of(fade, s.Enter(s.Opacity(0)))
+	ghost         = s.Of(s.Background(s.Transparent), s.BorderWidth(0),
+		s.Hover(s.Background(quiet)), s.Pressed(s.Background(quietOver)))
 )
 
 type look int
@@ -108,10 +113,19 @@ const (
 	primary
 	bare   // no face until hovered
 	danger // in red
+	tinted // repeated actions in a list
 )
 
 // button is a button of a label after an icon, nil for none.
 func button[V ui.StringValue](label V, icon *ui.SVG, k look, do func()) ui.Element {
+	return labeledButton(label, k, do, func() {
+		if icon != nil {
+			ui.Icon(icon).Style(s.Width(15), s.Height(15))
+		}
+	})
+}
+
+func labeledButton[V ui.StringValue](label V, k look, do, lead func()) ui.Element {
 	var b ui.Element
 	if k == primary {
 		b = ui.PrimaryButton("")
@@ -122,26 +136,64 @@ func button[V ui.StringValue](label V, icon *ui.SVG, k look, do func()) ui.Eleme
 	if onPhone {
 		height, side, font = 38, 16, 15
 	}
-	b.Style(s.Height(height), s.Padding(0, side), s.Gap(6), s.Radius(8), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center))
+	b.Style(pressFeedback, s.Height(height), s.Padding(0, side), s.Gap(6), s.Radius(8), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center))
 	switch k {
 	case bare:
 		b.Style(ghost, s.TextColor(s.Palette.TextMuted), s.Hover(s.TextColor(s.Palette.Text)))
+	case tinted:
+		b.Style(s.Background(accentTint), s.BorderWidth(0), s.TextColor(accent),
+			s.Hover(s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText)),
+			s.Pressed(s.Background(s.Palette.AccentPressed), s.TextColor(s.Palette.AccentText)))
 	case danger:
 		b.Style(s.TextColor(red), s.Hover(s.Background(redTint)))
 	}
 	b.OnClick(do).Children(func() {
-		if icon != nil {
-			ui.Icon(icon).Style(s.Width(15), s.Height(15))
-		}
+		lead()
 		ui.Text(label).Style(s.FontSize(font), s.FontWeight(s.Medium), s.NoWrap(true))
 	})
 	return b
 }
 
+// Keep the same arrow and control mounted while the details change.
+func disclosure(open func() bool, size float32) {
+	ui.Icon(icons.ChevronRight).Style(s.Width(size), s.Height(size), s.NoShrink(true),
+		s.TextColor(s.Palette.TextMuted), s.Dynamic(func() s.Attr {
+			if open() {
+				return s.Of(s.Rotate(90), s.TextColor(accent))
+			}
+			return s.Rotate(0)
+		}), ui.Animate(&ui.Transition{Pose: true, Colors: true, Animation: ui.Animation{Duration: 160 * time.Millisecond}}))
+}
+
+func foldButton[V ui.StringValue](title V, open *ui.Signal[bool]) ui.Element {
+	return labeledButton(title, bare, func() { open.Set(!open.Peek()) }, func() { disclosure(open.Get, 15) }).Label(title).Expanded(open.Get)
+}
+
+// Navigation rows keep their arrow in place in the layout while it points
+// a little further in the direction of travel on hover.
+func navigationRow(name string, do, content func()) ui.Element {
+	over := ui.NewSignal(false)
+	return ui.ButtonBase().Label(name).OnClick(do).OnHover(func(in bool) { over.Set(in) }).Style(row, s.Width(s.Fill), s.Justify(s.Start), rowFeedback).Children(func() {
+		content()
+		ui.Icon(icons.ChevronRight).Style(s.Width(16), s.Height(16), s.NoShrink(true), s.Dynamic(func() s.Attr {
+			if over.Get() {
+				return s.Of(s.X(3), s.TextColor(accent))
+			}
+			return s.TextColor(s.Palette.TextMuted)
+		}), ui.Animate(&ui.Transition{Pose: true, Colors: true, Animation: ui.Animation{Duration: 140 * time.Millisecond}}))
+	})
+}
+
+func searchField(query *ui.Signal[string]) *ui.TextInputElement {
+	f := ui.SearchField(query)
+	f.Style(tintChange, s.Radius(8), s.Focused(s.Background(cardColor), s.BorderColor(accent)))
+	return f
+}
+
 // iconButton names itself in a tooltip.
 func iconButton[V ui.StringValue](icon *ui.SVG, label V, do func()) ui.Element {
 	return ui.Button("").Label(label).Tooltip(label).
-		Style(ghost, s.Width(28), s.Height(28), s.Padding(0), s.Radius(7), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center),
+		Style(ghost, pressFeedback, s.Width(28), s.Height(28), s.Padding(0), s.Radius(7), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center),
 			s.TextColor(s.Palette.TextMuted), s.Hover(s.TextColor(s.Palette.Text))).
 		OnClick(do).Children(func() { ui.Icon(icon).Style(s.Width(16), s.Height(16)) })
 }

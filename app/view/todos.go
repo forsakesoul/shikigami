@@ -132,7 +132,7 @@ func (m *Model) duty(x desk.Todo) {
 	ui.Row().Style(row, s.Align(s.Start)).Children(func() {
 		glyph(icon, ink, 32)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-			ui.Row().Style(s.Gap(8)).Children(func() {
+			ui.Row().Style(s.Gap(8), s.Wrap(true), s.Align(s.Center)).Children(func() {
 				ui.Text(x.Title).Style(strong, s.MinWidth(0))
 				if day, err := time.Parse(time.DateOnly, x.Due); err == nil && !x.Done {
 					ui.Text(m.T.Round.Due(day)).Style(small, s.TextColor(amber), s.NoWrap(true), s.NoShrink(true))
@@ -148,7 +148,7 @@ func (m *Model) duty(x desk.Todo) {
 			if x.Ended != nil {
 				ui.Text(func() string { return dotted(t.EndedBy(x.Ended.By, x.Ended.Why), m.ago(x.Ended.At)()) }).Style(small)
 			}
-			ui.Row().Style(s.Gap(8), s.Margin(6, 0, 0, 0)).Children(func() {
+			ui.Row().Style(s.Gap(8), s.Wrap(true), s.Margin(6, 0, 0, 0)).Children(func() {
 				switch {
 				case x.Done:
 					press(t.Undone, icons.RotateCcw, plain, desk.TodoUndone)
@@ -169,7 +169,7 @@ func (m *Model) duty(x desk.Todo) {
 							do = desk.TodoShut
 						}
 						m.press(do, x.ID, x.Title)()
-					}).Label(m.T.Round.Look + " " + x.Title).Disabled(m.locked)
+					}).Expanded(reads).Label(m.T.Round.Look + " " + x.Title).Disabled(m.locked)
 				}
 				if x.Recording != "" {
 					button(m.T.Rec.Open, icons.Mic, plain, func() { m.openHit(desk.Hit{Kind: "recording", Ref: x.Recording, Title: x.Where}) }).Label(m.T.Rec.Open + " " + x.Title)
@@ -178,8 +178,8 @@ func (m *Model) duty(x desk.Todo) {
 					press(t.Drop, nil, bare, desk.TodoDrop)
 				}
 			})
-			ui.Show(reads, func() {
-				ui.Column().Style(s.Margin(6, 0, 0, 0), s.Padding(10, 12), s.Radius(8), s.Background(quiet)).Children(func() {
+			accordion(reads, func() {
+				ui.Column().Style(revealDetail, s.Margin(6, 0, 0, 0), s.Padding(10, 12), s.Radius(8), s.Background(quiet)).Children(func() {
 					ui.Text(func() string {
 						if o := m.todos().Open; o != nil && o.Text != "" {
 							return o.Text
