@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { refuse } from "../src/ai.ts";
 import { tabAnswers } from "../src/platforms/lark/answer-tab.ts";
 import { mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -1276,6 +1277,26 @@ test("the user chooses among the AIs that are there, and what rested goes on", a
     expect(ai().sort).toBe("hint"); // whose a message is: nothing is set at first
     expect(await act("ai-sort", { text: "maybe" })).toMatchObject({ error: "unknown" });
     for (const to of ["off", "auto", "hint"]) { expect(await act("ai-sort", { text: to })).toEqual({ id: 1, ok: {} }); expect(ai().sort).toBe(to); }
+    // The models that a program lists for this account, for replies and for sorting.
+    deps.models = async () => ({ claude: { list: [{ id: "opus", name: "Opus 5.6", kind: "strong" }, { id: "haiku", name: "Haiku 5.5", kind: "quick" }], own: "Opus 5.6" } });
+    await act("ai-look");
+    await Bun.sleep(1);
+    expect(ai().found.find((x: any) => x.id === "claude")).toMatchObject({ own: "Opus 5.6", light: "Haiku", offers: [{ id: "opus" }, { id: "haiku" }] });
+    for (const text of ["gone", "--tools"]) expect(await act("ai-set", { id: "claude", text })).toMatchObject({ error: "gone" });
+    expect(await act("ai-set", { id: "claude", text: "opus" })).toEqual({ id: 1, ok: {} });
+    expect(ai()).toMatchObject({ on: "claude", model: "opus", sorter: { id: "claude", model: "", own: false }, refused: [] });
+    expect(await act("ai-tidy", { id: "claude", text: "=" })).toEqual({ id: 1, ok: {} });
+    expect(ai()).toMatchObject({ saves: false, sorter: { id: "claude", own: true } });
+    expect(await act("ai-tidy", { id: "ollama", text: "a" })).toEqual({ id: 1, ok: {} });
+    expect(ai()).toMatchObject({ on: "claude", model: "opus", sorter: { id: "ollama", name: "Ollama", model: "a", own: false } });
+    for (const [id, text] of [["ollama", ""], ["pi", ""], ["claude", "c"]] as const) expect(await act("ai-tidy", { id, text })).toMatchObject({ error: "gone" });
+    refuse(process.env, { id: "claude", model: "opus" });
+    expect(ai().refused).toEqual([{ name: "Claude Code", model: "Opus 5.6" }]);
+    expect(await act("ai-set", { id: "claude", text: "opus" })).toEqual({ id: 1, ok: {} }); // picked once more
+    expect(ai().refused).toEqual([]);
+    expect(await act("ai-tidy", { id: "claude" })).toEqual({ id: 1, ok: {} });
+    expect(ai()).toMatchObject({ sorter: { id: "claude", model: "", own: false }, saves: true });
+    expect(await act("all-go", { app: "wechat", id: "" })).toMatchObject({ error: "gone" }); // nothing stands still
     may = false;
     expect(await act("ai-small", { text: "off" })).toMatchObject({ error: "readonly" });
     expect(await act("ai-set", { id: "claude" })).toMatchObject({ error: "readonly" });

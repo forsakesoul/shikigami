@@ -1197,6 +1197,9 @@ const (
 	// people today than usual.
 	LearnAgain Verb = "all-again"
 	LearnMore  Verb = "all-more"
+	// LearnOn reads on until the allowance is used up, with the AI and the model
+	// in ID and Text if one is named; see SortWith.
+	LearnOn Verb = "all-go"
 
 	// Text is the address of the session, OnCall, or NewHand.
 	GiveChat  Verb = "mv-host"
