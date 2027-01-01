@@ -387,6 +387,13 @@ type Ask struct {
 	// the one it went ahead with as nobody answered, counted from 1; 0 is none.
 	Picks      string
 	Best, Took int
+	// Making: the user said that they are there, and the session makes a code
+	// that is good for a short while. CodeText is that code, to be scanned with
+	// CodeQR, until CodeTill. It is only shown, and kept nowhere.
+	Making   bool
+	CodeText string
+	CodeQR   bool
+	CodeTill time.Time
 	// Once: one yes is enough where all of Text shows. The service decides
 	// that, and again when the yes comes.
 	Once bool
@@ -512,6 +519,8 @@ type Pending struct {
 	// they have not been told.
 	For   string
 	Ready bool
+	// Due is when somebody said it would be done, or zero.
+	Due time.Time
 }
 
 // Mail is a mail that a session waits for: an answer to one, or with New any

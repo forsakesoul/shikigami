@@ -209,7 +209,9 @@ func (m *Model) forYou() {
 				between(func() bool { l := awaits(); return len(stopped()) == 0 && (len(l) == 0 || l[0].ID == b.ID) })
 				m.awaiting(b)
 			})
-			ui.For(of, func(a desk.Ask) string { return fmt.Sprint(a.ID, a.Later.Unix(), a.CanLater, a.WaitsFor, a.Took) }, func(a desk.Ask) {
+			ui.For(of, func(a desk.Ask) string {
+				return fmt.Sprint(a.ID, a.Later.Unix(), a.CanLater, a.WaitsFor, a.Took, a.Making, a.CodeText, a.CodeTill.Unix())
+			}, func(a desk.Ask) {
 				between(func() bool { l := of(); return len(stopped())+len(awaits()) == 0 && (len(l) == 0 || l[0].ID == a.ID) })
 				if a.Question != "" {
 					m.decision(a)

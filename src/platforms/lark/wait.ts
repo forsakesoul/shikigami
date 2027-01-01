@@ -17,9 +17,12 @@ import type { Desk } from "./oncall.ts";
 import { all, ask, openAsks, save, type Ask } from "./oncall-ask.ts";
 import { isGrave } from "./oncall-delegate.ts";
 import { active, FREE, isFree, note } from "./oncall-mandate.ts";
+import { CODE_LONG, CODE_MAX, codeChoice, dropCode, writeCode } from "./wait-code.ts";
 
 /** next: what the session does after the answer. undo: how to take back what it advises. took: it went ahead with that, as nobody answered. */
-export interface Wait { item: string; next: string; undo?: string; took?: { best: number; at: number }; tries?: number; tried?: number }
+export interface Wait { item: string; next: string; undo?: string; took?: { best: number; at: number }; tries?: number; tried?: number;
+  /** It needs the user there, for a code that is made only then (wait-code.ts). wanted: when they said they are. heard: the session knows. made: it was shown. */
+  code?: true; wanted?: number; heard?: true; made?: number }
 
 /** So long the user has before a session goes ahead with what it advises. Only with a free hand, and only what can be undone. */
 export const AHEAD_MS = 30 * 60_000;
@@ -160,7 +163,10 @@ somebody waits for us, and is to be told once it is done:
 shikigami oncall wait "<what>" --from <name> [--chat <id>] [--under <id of their message>] [--when <#issue or owner/repo#issue>]
 shikigami oncall wait ready <id>               it is done now (with --when this is seen by itself)
 shikigami oncall wait done <id>                [--sent <id of the message that told them> | --no-need]
-shikigami oncall wait take <id>                one that a closed session of this project left`;
+shikigami oncall wait take <id>                one that a closed session of this project left
+the user has to be there, for a code that is good for a few minutes:
+shikigami oncall wait "<what>" --for me --code --then "<…>"
+shikigami oncall wait code <id> --minutes <1-60> [--qr] -     once you are woken: the code, on standard input`;
 
 /** The sessions that run now, by every address they answer to. null: it cannot be told. */
 export type Live = () => Promise<ReadonlySet<string> | null>;
@@ -168,19 +174,23 @@ const live: Live = async () => { const m = await (await import("../../wake-cli.t
 const runs = (all: ReadonlySet<string>, owner: string): boolean => [...all].some((x) => sameWho(x, owner));
 
 /** `shikigami oncall wait` */
-export async function wait(desk: Desk, args: string[], session: () => string, o: { live?: Live; dir?: string; at?: number } = {}): Promise<void> {
+export async function wait(desk: Desk, args: string[], session: () => string, o: { live?: Live; dir?: string; at?: number; read?: () => Promise<string> } = {}): Promise<void> {
   const owner = session(), at = o.at ?? Date.now(), dir = o.dir ?? projectOf(process.cwd()).dir, zh = promptLocale(detectLang()) === "zh", opts: Record<string, string> = {}, options: string[] = [], rest: string[] = [];
-  let again = false, noNeed = false;
+  let again = false, noNeed = false, code = false, qr = false;
   for (let i = 0; i < args.length; i++) {
-    const m = /^--(for|then|chat|option|recommend|undo|from|under|when|sent)$/.exec(args[i]!);
+    const m = /^--(for|then|chat|option|recommend|undo|from|under|when|sent|minutes)$/.exec(args[i]!);
     if (args[i] === "--again") again = true;
     else if (args[i] === "--no-need") noNeed = true;
+    else if (args[i] === "--code") code = true;
+    else if (args[i] === "--qr") qr = true;
     else if (m) { const v = args[++i]?.replace(/\s+/g, " ").trim(); if (!v) throw Error(USAGE); if (m[1] === "option") options.push(v); else opts[m[1]!] = v; }
     else if (args[i]!.startsWith("--")) throw Error(USAGE);
     else rest.push(args[i]!);
   }
   /** Its whole list: what stands here need not be sent again after this. */
-  const list = () => { const mine = left(desk, owner); heard(desk, owner, at); return mine.length === 0 ? (zh ? "你没有记着在等的事。" : "You have noted nothing that is open.") : (zh ? "你记着的：\n" : "What you noted:\n") + mine.map((x) => line(x, zh)).join("\n"); };
+  const list = () => { const mine = left(desk, owner); heard(desk, owner, at); return mine.length === 0 ? (zh ? "你没有记着在等的事。" : "You have noted nothing that is open.") : (zh ? "你记着的：\n" : "What you noted:\n") + mine.map((x) => line(x, zh)).join("\n")
+    // A timer of its own can only be ended by the session itself.
+    + (mine.every((x) => x.waits !== undefined || (x.back && !x.back.ready)) ? (zh ? "\n这些都在等人。没有别的可做就结束这一轮，把自己设的定时提醒也关掉，有答复或到了该再问的时候会叫醒你。" : "\nAll of these wait for somebody. If you have nothing else to do, end your turn and switch off any timer or loop of your own: you are woken when there is an answer, or when it is time to ask again.") : ""); };
   const plain = Object.keys(opts).length === 0 && options.length === 0;
   if (rest.length === 0) {
     if (!plain) throw Error(USAGE);
@@ -190,6 +200,19 @@ export async function wait(desk: Desk, args: string[], session: () => string, o:
     if (over.length > 0) console.log((zh ? "\n这个项目里已经关掉的会话留下的，要接着做就运行 oncall wait take <编号>：\n" : "\nLeft by closed sessions of this project. To go on with one: oncall wait take <id>\n") + over.map((x) => line(x, zh)).join("\n"));
     return;
   }
+  if (rest[0] === "code" && rest.length === 3) {
+    const x = items(desk).find((i) => i.id === rest[1]), a = x?.ask ? desk.get<Ask | null>("ask:" + x.ask) : null, min = Number(opts.minutes);
+    if (rest[2] !== "-" || Object.keys(opts).join() !== "minutes" || options.length > 0 || again || code || noNeed || !Number.isInteger(min) || min < 1 || min > CODE_MAX) throw Error(USAGE);
+    if (!x || !sameWho(x.owner, owner) || a?.state !== "open" || !a.wait?.code) throw Error("No such item of this session that waits for a code: " + rest[1]);
+    if (a.wait.wanted === undefined) throw Error("Not shown: the user has not said that they are there. You are woken when they do; make it then");
+    const text = (await (o.read ?? (() => Bun.stdin.text()))()).trim();
+    if (!text || text.length > CODE_LONG) throw Error("Nothing usable on standard input");
+    writeCode(a.id, { text, qr, till: at + min * 60_000 });
+    save(desk, { ...a, wait: { ...a.wait, made: at } });
+    console.log(zh ? "显示给用户了，" + min + " 分钟后收起。办成了：oncall wait done " + x.id + "。过期了用户会再点，到时再叫醒你。" : "The user sees it, for " + min + " minutes. When it worked: oncall wait done " + x.id + ". If its time is over they press again, and you are woken.");
+    return;
+  }
+  if (qr || opts.minutes) throw Error(USAGE);
   if (noNeed && rest[0] !== "done") throw Error(USAGE);
   if ((rest[0] === "done" || rest[0] === "take" || rest[0] === "ready") && rest.length === 2 && (plain || (rest[0] === "done" && Object.keys(opts).join() === "sent"))) {
     const id = rest[1]!, x = items(desk).find((i) => i.id === id);
@@ -209,6 +232,7 @@ export async function wait(desk: Desk, args: string[], session: () => string, o:
         if (!s || (x.chat && s.chat !== x.chat)) throw Error("Not ticked off: no message with that ID was sent " + (x.chat ? "in " + x.chat : "by a session") + ". Look whether it went out");
       }
       finish(desk, id, at);
+      if (x.ask) dropCode(x.ask);
       console.log((zh ? "已划掉。" : "Ticked off. ") + list());
       return;
     }
@@ -242,6 +266,8 @@ export async function wait(desk: Desk, args: string[], session: () => string, o:
   if (rest.length !== 1 || !what || !whom || !next || what.length > MOST_WHAT || next.length > MOST_NEXT || (opts.undo?.length ?? 0) > MOST_UNDO) throw Error(USAGE);
   const best = opts.recommend === undefined ? -1 : LETTERS.indexOf(opts.recommend.toUpperCase());
   if (options.length === 1 || options.length > LETTERS.length || options.some((x) => x.length > MOST_OPTION) || (opts.recommend !== undefined && (opts.recommend.length !== 1 || best < 0 || best >= options.length)) || (opts.undo !== undefined && best < 0) || (whom !== "me" && options.length > 0)) throw Error(USAGE);
+  if (code && (whom !== "me" || options.length > 0)) throw Error(USAGE);
+  if (code) options.push(...codeChoice[localeOf(desk.get("locale"))]);
   const alike = left(desk, owner).find((x) => (x.waits === "me") === (whom === "me") && x.waits !== undefined && sameWords(x.what, what));
   if (alike && !again) {
     const h = Math.round((at - alike.since) / 3_600_000);
@@ -258,12 +284,12 @@ export async function wait(desk: Desk, args: string[], session: () => string, o:
   const choice: Choice | undefined = options.length > 0 ? { background: "", options, best, otherwise: "" } : undefined;
   const sure = goesAhead({ text: what, choice, wait: { item: "", next, ...(opts.undo ? { undo: opts.undo } : {}) } }) && isFree(desk, at);
   // What can be looked up is not for the user. What goes on by itself anyway may stand here.
-  const back = sure ? undefined : handBack(desk, owner, what, at);
+  const back = sure || code ? undefined : handBack(desk, owner, what, at);
   if (back) throw Error(backText(back, []));
   const item = put(desk, undefined, { what, owner, waits: "me", next, chat: opts.chat ?? null, dir }, at);
   let a: Ask;
-  try { a = await ask(desk, owner, what, at, undefined, { wait: { item: item.id, next, ...(opts.undo ? { undo: opts.undo } : {}) }, ...(choice ? { choice } : {}), ...(sure ? { calm: true } : {}) }); }
+  try { a = await ask(desk, owner, what, at, undefined, { wait: { item: item.id, next, ...(opts.undo ? { undo: opts.undo } : {}), ...(code ? { code: true as const } : {}) }, ...(choice ? { choice } : {}), ...(sure ? { calm: true } : {}) }); }
   catch (e) { finish(desk, item.id, at); throw e; }
   put(desk, item.id, { ask: a.id }, at);
-  console.log((zh ? "记下了（" + item.id + "），用户在总览和手机上能点着答，答了会叫醒你。" + (sure ? "用户开着「放手做」，30 分钟没人答就按你建议的先做，到时会叫醒你。" : "没答之前不要做。") + "先做别的；没有别的可做就结束这一轮，不要定时来看。\n" : "Noted (" + item.id + "). The user can answer with one press, on the Mac or the phone, and that wakes you. " + (sure ? "They have Free hand on: without an answer in 30 minutes you are woken to go ahead with what you advise. " : "Do nothing of it before that. ") + "Go on with other work. If there is none, end your turn, and set no timer to look.\n") + list());
+  console.log((zh ? "记下了（" + item.id + "），用户在总览和手机上能点着答，答了会叫醒你。" + (code ? "先不要生成：用户点了「我在」会叫醒你，那时再做。" : sure ? "用户开着「放手做」，30 分钟没人答就按你建议的先做，到时会叫醒你。" : "没答之前不要做。") + "先做别的；没有别的可做就结束这一轮，不要定时来看。\n" : "Noted (" + item.id + "). The user can answer with one press, on the Mac or the phone, and that wakes you. " + (code ? "Do not make it yet: you are woken once they say that they are there. " : sure ? "They have Free hand on: without an answer in 30 minutes you are woken to go ahead with what you advise. " : "Do nothing of it before that. ") + "Go on with other work. If there is none, end your turn, and set no timer to look.\n") + list());
 }

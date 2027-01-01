@@ -27,6 +27,9 @@ import { tellLooser } from "./rule-news.ts";
 import { isHere, ruleNow } from "./rule-now.ts";
 import { ahead, bringBack, picked, tellBack, waitNote, type Wait } from "./wait.ts";
 import { items, put } from "./board.ts";
+import { codes } from "./wait-code.ts";
+import { nudge } from "./wait-nudge.ts";
+import { remindDue } from "./wait-seen.ts";
 export { asleep, tell };
 export type Ask = {
   id: string;
@@ -530,7 +533,10 @@ export function decide(desk: Desk, id: string, state: Exclude<Ask["state"], "ope
     if (a.inbound && by !== undefined && by.who !== "user") return false;
     const who: By | undefined = by ?? (a.to && state !== "expired" ? { who: "user", id: desk.me() } : undefined);
     if (a.wait) {
-      const p = picked(a, state, said), quiet = a.wait.took !== undefined && (state === "expired" || p.picked === a.wait.took.best && (p.words === undefined || p.words === option(a.choice!, p.picked)));
+      const p = picked(a, state, said);
+      // The user is there. It stays open: the session makes the code now, and the user may need another one.
+      if (a.wait.code && (p.state === "yes" || p.picked === 0)) { const { heard: _, made: _made, tried: _tried, ...w } = a.wait; save(desk, { ...a, wait: { ...w, wanted: at } }); return true; }
+      const quiet = a.wait.took !== undefined && (state === "expired" || p.picked === a.wait.took.best && (p.words === undefined || p.words === option(a.choice!, p.picked)));
       save(desk, { ...a, ...p, via, decided: at, ...(state === "expired" ? { lapsed: true as const } : {}), ...(quiet ? { told: true } : {}) });
       // It waits for the user no longer; the session ticks it off when it is done.
       if (items(desk).some((x) => x.id === a.wait!.item)) put(desk, a.wait.item, { waits: null }, at);
@@ -631,6 +637,8 @@ export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
   if (up) await ahead(desk, at).catch(() => {}); // next look
   if (up) await bringBack(desk, at).catch(() => {});
   if (up) await tellBack(desk, at).catch(() => {});
+  if (up) await nudge(desk, at).catch(() => {});
+  if (up) await remindDue(desk, at).catch(() => {});
   if (up) await tellLooser(desk, lang(desk), (rule, chat) => (isHere(rule) ? ruleNow(desk, rule, chat) : undefined)).catch(() => {}); // next look
   if (up) await sendLate(desk, at).catch(() => {}); // next look
   if (up) await sendPool(desk, at).catch(() => {});
@@ -664,6 +672,9 @@ export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
         if (postpone(desk, a.id, later, reply.message_id)) put.set(reply.message_id!, { at: later, n: (put.get(reply.message_id!)?.n ?? 0) + 1 });
         continue;
       }
+      // One that asks for a code stays open, so each answer counts once, and a reaction only the first time.
+      if (reply && a.wait?.code) amendAsk(desk, a.id, (now) => ({ ...now, heard: [...(now.heard ?? []), reply.message_id!].slice(-20) }));
+      if (!reply && a.wait?.code && a.wait.wanted !== undefined) continue;
       if (reply) {
         const n = place(reply)!.n, of = waiting.filter((x) => x.shown?.some((s) => s.id === place(reply)!.id)).length;
         const said = a.wait && a.choice && n !== undefined ? readChoice(reply.content!, a.choice, n, Math.max(of, n)) : undefined;
@@ -692,6 +703,7 @@ export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
     const w = leaveWords[lang(desk)];
     if (a.via === "lark" || a.state === "yes") await toSelf(desk, a.state === "yes" ? setText(a.leave, lang(desk)) : w.again).catch(() => {});
   }
+  if (up) await codes(desk, at).catch(() => {}); // after the answers: the user is there now
   await letIn(desk, at);
   const calm = new Map<string, Ask[]>(), from = keptSince(desk, at);
   for (const a of all(desk)) {
