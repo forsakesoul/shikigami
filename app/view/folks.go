@@ -112,7 +112,7 @@ func (m *Model) folks() {
 	who, open := ui.NewSignal(""), ui.NewSignal(false)
 	got, busy, read := m.fetchFolks(query, circle, page)
 	ui.Column().Style(s.Gap(12), s.NoShrink(true)).Children(func() {
-		searchField(query).Placeholder(t.Search).Label(t.Search).Style(s.Height(34))
+		ui.SearchField(query).Placeholder(t.Search).Label(t.Search).Style(s.Height(34))
 		ui.Segmented(circle, t.All, t.Work, t.Life).Label(m.T.People).Style(s.Height(38))
 		ui.Segmented(mode, t.AsList, t.AsMap).Label(m.T.Folks.Title).Style(s.Height(38))
 		m.phoneRingFilter(ring, page)

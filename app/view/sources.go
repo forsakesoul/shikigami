@@ -396,7 +396,7 @@ func (w *webbing) findFriend(a desk.App) {
 	})
 	line()
 	ui.Row().Style(row, s.Padding(10, 16, 10, 32)).Children(func() {
-		searchField(query).Placeholder(t.FindFriend(t.Apps[string(a)])).Label(t.FindFriend(t.Apps[string(a)])).Style(s.Grow(1), s.Height(32))
+		ui.SearchField(query).Placeholder(t.FindFriend(t.Apps[string(a)])).Label(t.FindFriend(t.Apps[string(a)])).Style(s.Grow(1), s.Height(32))
 	})
 	// Whoever is known already is offered at once, the others as they are found.
 	of := func() (out []desk.Contact) {

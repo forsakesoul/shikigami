@@ -174,7 +174,7 @@ func (m *Model) folkField(k desk.Known, side desk.Side, tag string, send func(de
 func (m *Model) pickFolk(k desk.Known, pick func(name, key string)) {
 	query := ui.NewSignal("")
 	got, busy, read := m.fetchFolks(query, ui.NewSignal(0), ui.NewSignal(0))
-	searchField(query).Placeholder(m.T.Net.Search).Label(m.T.Net.Search).Style(s.Height(44))
+	ui.SearchField(query).Placeholder(m.T.Net.Search).Label(m.T.Net.Search).Style(s.Height(44))
 	ui.DynamicOn(got.Get, func(x *folkList) {
 		found := false
 		for _, other := range x.list {

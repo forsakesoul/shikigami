@@ -509,7 +509,7 @@ func (m *Model) colleagues() {
 		panel.Style(s.Padding(8), s.Width(280), s.Radius(12), s.Gap(2))
 		ui.For(circle, func(p desk.Named) string { return p.ID }, func(p desk.Named) {
 			ui.Row().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
-				who := ui.ButtonBase().Label(t.Show(p.Name)).Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8), s.Padding(5, 8), s.Radius(8), s.Grow(1), s.MinWidth(0), rowFeedback)
+				who := ui.ButtonBase().Label(t.Show(p.Name)).Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8), s.Padding(5, 8), s.Radius(8), s.Grow(1), s.MinWidth(0), s.Hover(s.Background(quiet)), s.FocusVisible(s.Background(quiet)))
 				who.OnClick(func() {
 					shows.Set(false)
 					if !m.agenda.Peek().Day {
@@ -658,7 +658,7 @@ func (m *Model) hoursOf(first time.Time, n int, x desk.Agenda, timed []piece, wh
 					continue
 				}
 				day := first.AddDate(0, 0, i)
-				b := ui.ButtonBase().Label(m.T.Dates.Day(day)).Style(share(i), s.Basis(0), s.MinWidth(0), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), rowFeedback)
+				b := ui.ButtonBase().Label(m.T.Dates.Day(day)).Style(share(i), s.Basis(0), s.MinWidth(0), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Hover(s.Background(quiet)), s.FocusVisible(s.Background(quiet)))
 				b.OnClick(func() { m.turnTo(func(c *calendar) { c.At, c.Day = day, true }) }).Children(func() {
 					text := t.Weekday(day) + " " + itoa(day.Day())
 					if i == now {

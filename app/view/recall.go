@@ -347,7 +347,13 @@ func (w *webbing) rest(fn func()) {
 	ui.ButtonBase().Label(w.T.Recall.Rest).Expanded(open.Get).OnClick(func() { open.Set(!open.Peek()) }).
 		Style(s.NoShrink(true), s.Justify(s.Start), s.Align(s.Center), s.Gap(8), s.Margin(12, -8, 0, -8), s.Padding(7, 8), s.Radius(9), s.Hover(s.Background(quiet))).Children(func() {
 		ui.Text(w.T.Recall.Rest).Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(accent), s.Grow(1))
-		disclosure(open.Get, 14)
+		ui.DynamicOn(open.Get, func(up bool) {
+			icon := icons.ChevronRight
+			if up {
+				icon = icons.ChevronDown
+			}
+			ui.Icon(icon).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
+		})
 	})
 	ui.Show(open.Get, fn)
 }

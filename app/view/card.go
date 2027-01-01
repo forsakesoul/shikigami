@@ -759,7 +759,7 @@ func (w *webbing) offered(label, key, chosen string, likely []desk.Likely, set f
 		}
 		more, query := ui.NewSignal(len(likely) == 0), ui.NewSignal("")
 		ui.Show(more.Get, func() {
-			searchField(query).Placeholder(t.FindOne).Label(t.FindOne).Style(s.Height(30), s.Width(s.Fill))
+			ui.SearchField(query).Placeholder(t.FindOne).Label(t.FindOne).Style(s.Height(30), s.Width(s.Fill))
 			none := ui.NewSignal(false).OwnedWrite()
 			now := w.lookFor(query.Get, func(string) bool { return false }, apps, func(desk.Found) {})
 			ui.DynamicOn(query.Get, func(q string) {

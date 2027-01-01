@@ -87,7 +87,7 @@ func (m *Model) traced(c desk.Chat, now func() desk.Chat) {
 			})
 		}()
 	})
-	ui.Column().Style(revealDetail, s.Margin(4, 0, 4, 44), s.Padding(10, 12), s.Radius(9), s.Background(quiet), s.Gap(7)).Children(func() {
+	ui.Column().Style(s.Margin(4, 0, 4, 44), s.Padding(10, 12), s.Radius(9), s.Background(quiet), s.Gap(7)).Children(func() {
 		ui.Show(func() bool { return state.Get() != "" || len(*steps.Get()) == 0 }, func() {
 			ui.Text(func() string {
 				return map[string]string{"reading": t.Reading, "failed": wrong, "": t.NoSteps}[state.Get()]

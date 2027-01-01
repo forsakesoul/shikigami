@@ -250,7 +250,7 @@ func (m *Model) thingList(ask func()) {
 	m.sheet(func() {
 		m.noReport()
 		ui.Column().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
-			searchField(m.memoAsk).Placeholder(t.Ask).OnSubmit(ask).Label(t.Title).Style(s.Height(34))
+			ui.SearchField(m.memoAsk).Placeholder(t.Ask).OnSubmit(ask).Label(t.Title).Style(s.Height(34))
 			ui.Show(func() bool { return m.memo.Get().Found == "" }, func() {
 				ui.Box().Style(s.Padding(0, 4)).Children(func() { ui.Text(t.Where).Style(small) })
 			})

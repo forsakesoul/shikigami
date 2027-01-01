@@ -384,7 +384,13 @@ func (m *Model) took(r remark) {
 	}
 	open := ui.NewSignal(false)
 	ui.Row().Children(func() {
-		foldButton(m.T.Assist.Took(int((long+time.Second/2)/time.Second)), open).Style(s.Margin(0, 0, 0, -12))
+		ui.DynamicOn(open.Get, func(on bool) {
+			icon := icons.ChevronRight
+			if on {
+				icon = icons.ChevronDown
+			}
+			button(m.T.Assist.Took(int((long+time.Second/2)/time.Second)), icon, bare, func() { open.Set(!on) }).Style(s.Margin(0, 0, 0, -12))
+		})
 	})
 	ui.Show(open.Get, func() { m.stepsOf(r.Steps, false) })
 }
