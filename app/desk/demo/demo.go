@@ -357,8 +357,12 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 		return d.awayCard(a), true
 	case desk.ToolAdd, desk.ToolRemove, desk.ToolTry:
 		return d.toolDetail(a), true
-	case desk.NotesStart, desk.NotesNew, desk.NotesConnect, desk.BringTake, desk.BringUndo:
+	case desk.NotesStart, desk.NotesNew, desk.NotesConnect, desk.BringTake, desk.BringUndo, desk.RecRead, desk.RecLocal:
 		return "", true
+	case desk.RecAuto:
+		return "", d.s.Notes != nil && d.s.Notes.Recordings != nil && !d.s.Notes.Recordings.Auto
+	case desk.RecSkip:
+		return "", d.s.Notes != nil && d.s.Notes.Recordings != nil && slices.ContainsFunc(d.s.Notes.Recordings.List, func(r desk.Recording) bool { return r.ID == a.Text && r.Count > 0 })
 	case desk.DatesOn:
 		return "Lark\n" + mailbox, true
 	case desk.TodoLevel:
@@ -1071,7 +1075,8 @@ func (d *Service) apply(a desk.Action) error {
 		return d.tool(a)
 	case desk.NotesOpen:
 	case desk.NotesStart, desk.NotesUpdate, desk.NotesSync, desk.NotesRepos, desk.NotesNew, desk.NotesConnect, desk.NotesStop, desk.NotesCalm,
-		desk.BringLook, desk.BringShut, desk.BringBack, desk.BringFrom, desk.BringFolder, desk.BringWeb, desk.BringPaste, desk.BringRead, desk.BringOpen, desk.BringAll, desk.BringGroup, desk.BringOne, desk.BringPick, desk.BringTake, desk.BringUndo:
+		desk.BringLook, desk.BringShut, desk.BringBack, desk.BringFrom, desk.BringFolder, desk.BringWeb, desk.BringPaste, desk.BringRead, desk.BringOpen, desk.BringAll, desk.BringGroup, desk.BringOne, desk.BringPick, desk.BringTake, desk.BringUndo,
+		desk.RecLook, desk.RecShow, desk.RecShut, desk.RecOne, desk.RecAll, desk.RecOpen, desk.RecRead, desk.RecStop, desk.RecCalm, desk.RecDrop, desk.RecSkip, desk.RecUnskip, desk.RecAuto, desk.RecLocal:
 		return d.notes(a)
 	case desk.NoRex:
 		x := *s.Extras
