@@ -373,7 +373,7 @@ func (m *Model) mindMap(ask func()) {
 	top.Children(func() {
 		m.backButton(nil)
 		ui.Text(t.Title).Style(heading, s.NoWrap(true))
-		ui.SearchField(m.memoAsk).Placeholder(t.Mention).OnSubmit(first).Label(t.Title).Style(s.Height(32), s.Grow(1), s.MinWidth(0), s.MaxWidth(460), s.Margin(0, 0, 0, 12))
+		searchField(m.memoAsk).Placeholder(t.Mention).OnSubmit(first).Label(t.Title).Style(s.Height(32), s.Grow(1), s.MinWidth(0), s.MaxWidth(460), s.Margin(0, 0, 0, 12))
 		ui.Spacer()
 		m.mapOrList()
 	})

@@ -45,7 +45,7 @@ func (p *phoneShelf) browse(who string) {
 			ui.Segmented(tab, p.T.Net.AsMap, p.T.Net.AsList).Label(t.Title)
 		})
 	} else {
-		ui.SearchField(query).Placeholder(t.PhoneAsk).OnSubmit(func() { submit() }).Label(t.PhoneAsk).Style(s.Height(34), s.NoShrink(true))
+		searchField(query).Placeholder(t.PhoneAsk).OnSubmit(func() { submit() }).Label(t.PhoneAsk).Style(s.Height(34), s.NoShrink(true))
 	}
 	ui.DynamicOn(func() string { return strings.TrimSpace(query.Get()) }, func(term string) {
 		if term != "" {

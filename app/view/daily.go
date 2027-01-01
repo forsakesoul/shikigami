@@ -262,7 +262,7 @@ func (m *Model) pictured(of subject, size float32) {
 // count, which is under the line on a phone.
 func (m *Model) fold(id, title string, picture func(), sub func() string, tail func(), count string, body func()) {
 	open := func() bool { return m.dayOpen.Get()[id] }
-	ui.ButtonBase().Label(title).Expanded(open).OnClick(func() { m.unfold(id) }).Style(row, s.Hover(s.Background(quiet))).Children(func() {
+	ui.ButtonBase().Label(title).Expanded(open).OnClick(func() { m.unfold(id) }).Style(row, rowFeedback).Children(func() {
 		picture()
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 			ui.Text(title).Style(strong, oneLine)
@@ -277,20 +277,14 @@ func (m *Model) fold(id, title string, picture func(), sub func() string, tail f
 		if !onPhone && count != "" {
 			ui.Text(count).Style(small, s.NoWrap(true), s.NoShrink(true), digits)
 		}
-		ui.DynamicOn(open, func(on bool) {
-			icon := icons.ChevronRight
-			if on {
-				icon = icons.ChevronDown
-			}
-			ui.Icon(icon).Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(s.Palette.TextMuted))
-		})
+		disclosure(open, 14)
 	})
-	ui.Show(open, func() {
+	accordion(open, func() {
 		side := float32(60)
 		if onPhone {
 			side = 16
 		}
-		ui.Column().Style(s.Padding(0, 16, 12, side)).Children(body)
+		ui.Column().Style(revealDetail, s.Padding(0, 16, 12, side)).Children(body)
 	})
 }
 
@@ -377,7 +371,7 @@ var heat = []s.Color{
 
 // cell is a day in the calendar: darker with more matters, full when it is the
 // one that shows. Today has a ring, on a phone its name instead of the weekday.
-func (m *Model) cell(x dayView, at time.Time, weekday string) {
+func (m *Model) cell(x dayView, at time.Time, weekday string, peak, index int) {
 	t := m.T.Daily
 	day := at.Format(time.DateOnly)
 	n, known := x.Days[day]
@@ -391,12 +385,12 @@ func (m *Model) cell(x dayView, at time.Time, weekday string) {
 		high, round = 52, 12
 	}
 	b := ui.ButtonBase().Label(about).Tooltip(about).Disabled(!known && !today).OnClick(func() { m.readDay(day) }).
-		Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Height(high), s.Radius(round), s.Direction(s.Vertical), s.Align(s.Center), s.Justify(s.Center), s.BorderWidth(1.5), s.BorderColor(s.Transparent), s.TextColor(s.Palette.Text))
+		Style(s.Grow(1), s.Basis(0), s.MinWidth(0), pressFeedback, s.Height(high), s.Radius(round), s.Direction(s.Vertical), s.Align(s.Center), s.Justify(s.Center), s.BorderWidth(1.5), s.BorderColor(s.Transparent), s.TextColor(s.Palette.Text))
 	switch {
 	case on:
 		b.Style(s.Background(s.Hex("#3157d5")), s.TextColor(s.RGB(255, 255, 255)), s.FontWeight(s.Semibold))
 	case known:
-		b.Style(s.Background(heat[min(max(n-1, 0)/3, 2)]), s.Hover(s.BorderColor(hairline)))
+		b.Style(s.Background(heat[min(max(n-1, 0)/3, 2)]), s.Hover(s.BorderColor(accent)), s.FocusVisible(s.BorderColor(accent)))
 	case !today:
 		b.Style(s.Opacity(.45), s.TextColor(s.Palette.TextMuted))
 	}
@@ -413,6 +407,20 @@ func (m *Model) cell(x dayView, at time.Time, weekday string) {
 		}
 		ui.Text(weekday).Style(s.FontSize(11), s.LineHeight(1.3), s.NoWrap(true), s.Opacity(.75))
 		ui.Text(itoa(at.Day())).Style(s.FontSize(16), s.LineHeight(1.3), digits)
+		if n > 0 && peak > 0 {
+			progress := ui.NewAnimated(0, ui.Animation{Duration: 320 * time.Millisecond, Delay: time.Duration(index) * 24 * time.Millisecond})
+			progress.Set(1)
+			ink := accent
+			if on {
+				ink = white
+			}
+			ui.Box().Style(s.Position(s.Absolute), s.Left(8), s.Right(8), s.Bottom(4), s.Height(3)).Draw(func(p *ui.Painter, r ui.Rect) {
+				r.W *= float32(n) / float32(peak) * grown(p, progress)
+				if r.W > 0 {
+					p.Fill(r, ink, 1.5)
+				}
+			})
+		}
 	})
 }
 

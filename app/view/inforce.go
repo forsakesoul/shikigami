@@ -452,7 +452,7 @@ func (m *Model) rulesPage(place string) {
 	shown := func() []inForce { return slices.DeleteFunc(near(), func(r inForce) bool { return off(r.from) }) }
 	m.sheet(func() {
 		if place == "" {
-			ui.SearchField(query).Placeholder(t.Find).Label(t.Find).Style(s.Height(34))
+			searchField(query).Placeholder(t.Find).Label(t.Find).Style(s.Height(34))
 		} else {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Text(func() string {

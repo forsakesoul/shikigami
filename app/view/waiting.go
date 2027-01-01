@@ -65,7 +65,7 @@ func (m *Model) waitLine() {
 	ui.Show(func() bool { return n() > 0 }, func() {
 		ui.Row().Style(card, row).Children(func() {
 			ui.Icon(icons.MessagesSquare).Style(s.Width(16), s.Height(16), s.TextColor(accent), s.NoShrink(true))
-			ui.Text(func() string { return m.T.Waits.Many(n()) }).Style(strong, s.Grow(1), s.MinWidth(0))
+			ui.Text(func() string { return m.T.Waits.Many(n()) }).Style(strong, digits, s.Grow(1), s.MinWidth(0)).ContentTransition(rollCount)
 			button(m.T.Waits.See, nil, plain, m.toWaits)
 		})
 	})

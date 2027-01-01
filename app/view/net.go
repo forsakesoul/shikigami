@@ -247,7 +247,7 @@ func (w *webbing) header() {
 	}
 	search := func() {
 		ui.Spacer()
-		ui.SearchField(w.query).Placeholder(t.Search).Label(t.Search).Style(s.Height(30), s.Width(210))
+		searchField(w.query).Placeholder(t.Search).Label(t.Search).Style(s.Height(30), s.Width(210))
 	}
 	line := func(parts ...func()) {
 		r := ui.Row().Style(s.Wrap(true), s.Align(s.Center), s.Gap(10))

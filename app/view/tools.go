@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
@@ -70,9 +71,16 @@ func (m *Model) toolbox() {
 		m.short("", "")
 		m.oldCopies("")
 		m.restExtras()
-		ui.DynamicOn(func() string { // drawn anew only when there are other tools, not when one of them stands otherwise
+		ui.DynamicOn(func() string { // Rebuild when the groups are translated, but not on install progress.
 			var ids strings.Builder
-			for _, x := range m.box().Items {
+			box := m.box()
+			if len(box.Items) == 0 {
+				return ""
+			}
+			for _, group := range box.Groups {
+				ids.WriteString(group.ID + "/" + group.Title + "\x00")
+			}
+			for _, x := range box.Items {
 				ids.WriteString(x.Group + "/" + x.ID + " ")
 			}
 			return ids.String()
@@ -221,16 +229,22 @@ func tile(x desk.Tool, size float32) ui.Element {
 // lead is the one to begin with, over the width of the page.
 func (m *Model) lead(title, id string) {
 	t := m.T.Tools
+	landing := ui.NewAnimated(0, ui.Animation{Duration: 420 * time.Millisecond})
+	landing.Set(1)
 	ui.DynamicOn(func() toolSeen { return m.seen(id) }, func(at toolSeen) {
 		x := ui.Untrack(func() desk.Tool { return m.toolOf(id) })
 		_, deep := toolInk(x)
-		ui.Row().Style(s.Height(236), s.Radius(18), s.NoShrink(true), s.Overflow(s.Clip), s.Padding(26, 28), s.Align(s.Stretch)).Draw(func(p *ui.Painter, r ui.Rect) {
+		banner := ui.Row().Style(s.Height(236), s.Radius(18), s.NoShrink(true), s.Overflow(s.Clip), s.Padding(26, 28), s.Align(s.Stretch))
+		light := spotlight(banner)
+		banner.Draw(func(p *ui.Painter, r ui.Rect) {
 			toolPaint(p, r, x, 18)
 			p.Clip(r, 18, func() {
 				disc(p, r.X+r.W*.80, r.Y+r.H*.42, r.H*.95, veil(.06))
 				disc(p, r.X+r.W*.80, r.Y+r.H*.42, r.H*.62, veil(.06))
+				light(p, r)
 				if id == "chrome-use" && r.W > 640 {
-					browser(p, ui.Rect{X: r.X + r.W - 344, Y: r.Y + 38, W: 380, H: 250}, .82, t.Art)
+					offset := 1 - grown(p, landing)
+					browser(p, ui.Rect{X: r.X + r.W - 344 + offset*72, Y: r.Y + 38 + offset*48, W: 380, H: 250}, .82, t.Art)
 				}
 			})
 		}).Children(func() {
@@ -312,7 +326,7 @@ func (m *Model) toolState(x desk.Tool) (string, tone) {
 // foot is how a tool stands and the one thing to do about it.
 func (m *Model) foot(x desk.Tool, at toolSeen) {
 	t := m.T.Tools
-	ui.Row().Style(s.Align(s.Center), s.Gap(8), s.Height(30)).Children(func() {
+	ui.Row().Style(s.Align(s.Center), s.Gap(8), s.MinHeight(30), s.Wrap(true)).Children(func() {
 		if at.job != "" {
 			ui.Spinner().Style(s.Width(14), s.Height(14))
 			ui.Text(at.job).Style(small)
@@ -335,39 +349,44 @@ func (m *Model) foot(x desk.Tool, at toolSeen) {
 }
 
 func (m *Model) grid(title string, list []desk.Tool) {
-	ui.Column().Style(s.Gap(10), s.NoShrink(true)).Children(func() {
+	grid := ui.Column().Style(s.Gap(10), s.NoShrink(true))
+	size := grid.Size()
+	grid.Children(func() {
 		if title != "" {
 			ui.Box().Style(s.Padding(0, 4)).Children(func() { caption(title) })
 		}
-		if len(list) == 3 {
-			ui.Row().Style(s.Gap(12), s.Align(s.Stretch)).Children(func() {
-				for _, x := range list {
-					m.toolCard(x.ID, true)
-				}
-			})
-			return
-		}
-		for pair := range slices.Chunk(list, 2) {
-			ui.Row().Style(s.Gap(12), s.Align(s.Stretch)).Children(func() {
-				for _, x := range pair {
-					m.toolCard(x.ID, false)
-				}
-				if len(pair) == 1 {
-					ui.Box().Style(s.Grow(1), s.Basis(0))
-				}
-			})
-		}
+		ui.DynamicOn(func() int {
+			width := size.Get().Width
+			switch {
+			case len(list) == 3 && width >= 3*216+24:
+				return 3
+			case width >= 2*264+12:
+				return 2
+			}
+			return 1
+		}, func(columns int) {
+			for group := range slices.Chunk(list, columns) {
+				ui.Row().Style(s.Gap(12), s.Align(s.Stretch)).Children(func() {
+					for _, x := range group {
+						m.toolCard(x.ID, columns == 3)
+					}
+					if len(group) < columns {
+						ui.Box().Style(s.Grow(1), s.Basis(0))
+					}
+				})
+			}
+		})
 	})
 }
 
 // toolCard stands upright where three share a line.
 func (m *Model) toolCard(id string, upright bool) {
-	ui.Column().Style(card, s.Grow(1), s.Basis(0), s.MinWidth(0), s.Hover(s.BorderColor(s.Palette.Border))).OnClick(func() { m.showTool(id) }).Children(func() {
+	ui.Column().Style(card, s.Grow(1), s.Basis(0), s.MinWidth(0), s.Hover(s.BorderColor(accent), s.Y(-2)), s.Pressed(s.Y(0)), ui.Animate(&ui.Transition{Colors: true, Pose: true, Animation: ui.Animation{Duration: 150 * time.Millisecond}})).OnClick(func() { m.showTool(id) }).Children(func() {
 		ui.DynamicOn(func() toolSeen { return m.seen(id) }, func(at toolSeen) {
 			x := ui.Untrack(func() desk.Tool { return m.toolOf(id) })
 			ui.Column().Style(s.Grow(1), s.Padding(16), s.Gap(14)).Children(func() {
 				ui.Row().Style(s.Gap(14), s.Align(s.Start), s.When(upright, s.Direction(s.Vertical), s.Align(s.Stretch))).Children(func() {
-					tile(x, 48)
+					tile(x, 48).Style(m.toolFlight(id))
 					ui.Column().Style(s.When(!upright, s.Grow(1)), s.MinWidth(0), s.Gap(2)).Children(func() {
 						ui.Text(x.Title).Style(heading)
 						ui.Text(x.Line).Style(small)
@@ -388,7 +407,7 @@ func (m *Model) rest(title string, list []desk.Tool) {
 		some = append(some, x.Title)
 	}
 	ui.Column().Style(s.Gap(10), s.NoShrink(true)).Children(func() {
-		ui.Row().Style(card, s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(12), s.Padding(14, 16)).Label(title).OnClick(func() { open.Update(func(x bool) bool { return !x }) }).Children(func() {
+		ui.ButtonBase().Style(card, rowFeedback, s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(12), s.Padding(14, 16)).Label(title).Expanded(open.Get).OnClick(func() { open.Update(func(x bool) bool { return !x }) }).Children(func() {
 			for i, x := range list[:min(4, len(list))] {
 				e := tile(x, 28)
 				if i > 0 {
@@ -399,13 +418,7 @@ func (m *Model) rest(title string, list []desk.Tool) {
 				ui.Text(title).Style(strong)
 				ui.Text(t.More(dotted(some...), len(list))).Style(small)
 			})
-			ui.DynamicOn(open.Get, func(on bool) {
-				icon := icons.ChevronRight
-				if on {
-					icon = icons.ChevronDown
-				}
-				ui.Icon(icon).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.TextMuted))
-			})
+			disclosure(open.Get, 16)
 		})
 		ui.Show(open.Get, func() { m.grid("", list) })
 	})
@@ -461,7 +474,7 @@ func (m *Model) tool(id string) {
 func (m *Model) toolHead(x desk.Tool, at toolSeen) {
 	t := m.T.Tools
 	ui.Row().Style(s.Gap(16), s.Padding(0, 4), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-		tile(x, 64)
+		tile(x, 64).Style(m.toolFlight(x.ID))
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
 			ui.Text(x.Title).Style(display)
 			ui.Text(x.Line).Style(normal, s.TextColor(s.Palette.TextMuted))

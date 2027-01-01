@@ -173,7 +173,7 @@ func (m *Model) pickRepo(x desk.Notes) {
 		iconButton(icons.X, t.Close, m.press(desk.NotesCalm, "", ""))
 	})
 	ui.Column().Style(s.Padding(0, 16, 12, 16)).Children(func() {
-		ui.SearchField(query).Placeholder(t.PickHint).Label(t.PickHint).Style(s.Height(34), s.Width(s.Fill))
+		searchField(query).Placeholder(t.PickHint).Label(t.PickHint).Style(s.Height(34), s.Width(s.Fill))
 	})
 	ui.DynamicOn(func() string { return strings.TrimSpace(query.Get()) }, func(q string) {
 		shown := 0

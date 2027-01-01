@@ -117,7 +117,7 @@ func (m *Model) folks() {
 	ui.Watch(mode.Get, func(_, _ int) { graphCircle.Set(circle.Peek()) })
 	got, busy, read := m.fetchFolks(query, circle, page)
 	m.libraryHeader(m.T.People, func() {
-		ui.SearchField(query).Placeholder(m.T.Memory.PhoneFind).Label(t.Search).Style(s.Height(34), s.Grow(2), s.Basis(65), s.MinWidth(0))
+		searchField(query).Placeholder(m.T.Memory.PhoneFind).Label(t.Search).Style(s.Height(34), s.Grow(2), s.Basis(65), s.MinWidth(0))
 		m.phoneRingFilter(ring, page)
 	})
 	ui.Row().Style(s.Gap(10), s.Padding(0, 16, 10, 16), s.NoShrink(true), s.Background(paper), s.Align(s.Center)).Children(func() {
