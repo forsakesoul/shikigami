@@ -278,7 +278,7 @@ func (m *Model) whenFree() {
 					ui.Row().Style(s.Gap(6)).Children(func() {
 						ui.Text(a.From).Style(small, oneLine)
 						ui.Text(m.ago(a.At)).Style(small, s.NoWrap(true), s.NoShrink(true), s.Grow(1))
-						if a.CanOpen && !m.afar() {
+						if a.CanOpen && m.sessionOpens() {
 							iconButton(icons.SquareTerminal, m.T.OpenSession, func() { m.Do(desk.Action{Do: desk.OpenSession, ID: a.ID}) })
 						}
 					})
@@ -357,7 +357,7 @@ func (m *Model) ask(a desk.Ask) {
 			})
 			ui.Text(first).Style(small, oneLine)
 		})
-		if a.CanOpen && !m.afar() {
+		if a.CanOpen && m.sessionOpens() {
 			iconButton(icons.SquareTerminal, t.OpenSession, func() { m.Do(desk.Action{Do: desk.OpenSession, ID: a.ID}) })
 		}
 		answers()

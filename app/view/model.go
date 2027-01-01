@@ -181,7 +181,9 @@ type Model struct {
 	wanting *ui.Signal[*desk.Action]
 	// rexFor is what waits for Rex to be installed, rexKnown that the user read
 	// what comes after it.
-	rexFor   *ui.Signal[*desk.Action]
+	rexFor *ui.Signal[*desk.Action]
+	// bridge is the tab of another Mac that the Rex of this one cannot show yet.
+	bridge   *ui.Signal[*bridge]
 	rexKnown *ui.Signal[bool]
 	// steps is the window that leads through connecting a chat app.
 	steps   *ui.Signal[*stepped]
@@ -343,7 +345,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		agenda: ui.NewSignalFunc(calendar{}, nil), moved: map[string]string{},
 		aloud: newAloud(), saying: ui.NewSignal(""), outbox: ui.NewSignalFunc([]outgoing(nil), nil),
 		day: ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil), yearOn: ui.NewSignal(0), dayGo: ui.NewSignal(""),
-		question: ui.NewSignal[*desk.Question](nil), wanting: ui.NewSignal[*desk.Action](nil), rexFor: ui.NewSignal[*desk.Action](nil), rexKnown: ui.NewSignal(false), steps: ui.NewSignal[*stepped](nil), sending: ui.NewSignal(false), starting: ui.NewSignal(starting{}), finding: command.NewState(),
+		question: ui.NewSignal[*desk.Question](nil), wanting: ui.NewSignal[*desk.Action](nil), rexFor: ui.NewSignal[*desk.Action](nil), bridge: ui.NewSignal[*bridge](nil), rexKnown: ui.NewSignal(false), steps: ui.NewSignal[*stepped](nil), sending: ui.NewSignal(false), starting: ui.NewSignal(starting{}), finding: command.NewState(),
 		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {},
 		MacShown: ui.NewSignal(false), MacAccess: ui.NewSignal(""), KeepMac: func(bool) {}, AskMac: func() {}, AllowNotices: func() {},
 		Permits: ui.NewSignalFunc(map[string]string(nil), nil), LookPermits: func() {}, Allow: func(string) {},
@@ -509,7 +511,10 @@ func (m *Model) Do(a desk.Action) {
 		q, err := m.svc.Do(context.Background(), a)
 		m.post(func() {
 			var chat *desk.ChatPage
+			var tab *desk.FarTab
 			switch {
+			case errors.As(err, &tab):
+				m.showHere(*tab)
 			case errors.As(err, &chat):
 				openLink(chat.Page)
 			case m.wantsRex(a, err):
@@ -538,6 +543,10 @@ func (m *Model) confirm(q *desk.Question) {
 					err = desk.ErrExpired // most likely, and the same to do
 				}
 				m.fail(err)
+				return
+			}
+			if m.host != nil && q.Action.Do == desk.Open { // it is open there now, and still to be shown here
+				m.Do(q.Action)
 				return
 			}
 			m.done(q.Action)
@@ -632,7 +641,11 @@ func (m *Model) fail(err error) {
 	m.undone.Update(func(n int) int { return n + 1 })
 	var at *desk.Elsewhere
 	if errors.As(err, &at) {
-		m.say(ui.Toast{Title: m.T.Elsewhere(at.App, at.TTY)})
+		title := m.T.Elsewhere(at.App, at.TTY)
+		if m.host != nil {
+			title = m.T.Macs.InThat(ui.Untrack(m.name), at.App)
+		}
+		m.say(ui.Toast{Title: title})
 		return
 	}
 	var shut *desk.Shut

@@ -584,7 +584,7 @@ func (m *Model) handMenu(menu *ui.Menu, h desk.Hand) {
 	}
 	id := cmp.Or(x.ID, h.ID)
 	do := func(v desk.Verb) func() { return func() { m.Do(desk.Action{Do: v, ID: id, Name: h.Name}) } }
-	if !m.afar() {
+	if m.sessionOpens() {
 		menu.Item(t.OpenSession).OnClick(do(desk.Open))
 	}
 	if x.ID == "" {
@@ -673,10 +673,10 @@ func (m *Model) aboutHand(id string) {
 					return dotted(parts...)
 				}).Style(small, oneLine)
 			})
-			if !m.afar() {
+			if m.sessionOpens() {
 				ui.Show(func() bool { return now().State != desk.Waiting }, func() { button(m.T.OpenSession, icons.ExternalLink, plain, open) })
 			}
-			ui.Show(func() bool { return !m.afar() || !m.narrow() && m.threadOf(id).ID != "" }, func() {
+			ui.Show(func() bool { return m.sessionOpens() }, func() {
 				iconButton(icons.Ellipsis, m.T.More+" "+ui.Untrack(now).Name, nil).Menu(func(menu *ui.Menu) { m.handMenu(menu, ui.Untrack(now)) })
 			})
 		})
@@ -689,7 +689,7 @@ func (m *Model) aboutHand(id string) {
 					}
 					return t.Waits
 				}).Style(strong, s.Grow(1), s.MinWidth(0), s.MaxLines(4))
-				if !m.afar() {
+				if m.sessionOpens() {
 					button(m.T.OpenSession, icons.ExternalLink, plain, open)
 				}
 			})
