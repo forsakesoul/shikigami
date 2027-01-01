@@ -99,7 +99,7 @@ func (m *Model) backDialog() {
 				case k.next == "again": // every try takes a face or finger
 					button(t.Yes, nil, primary, func() {
 						shut()
-						m.agreeHere(desk.BackAsk(x.app))
+						m.agreeHere(desk.BackAsk(x.app), false)
 					})
 				case k.url != "":
 					button(k.label, icons.ExternalLink, primary, func() { openPage(k.url) })

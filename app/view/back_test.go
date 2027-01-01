@@ -66,7 +66,7 @@ func TestSignInAgainOnPhone(t *testing.T) {
 	if bad := b.m.trouble(); bad == nil || bad.fix != "" || bad.back != "" {
 		t.Errorf("%+v", bad)
 	}
-	b.m.agreeHere(desk.BackAsk(desk.Slack))
+	b.m.agreeHere(desk.BackAsk(desk.Slack), false)
 	b.settle()
 	if b.m.entering.Peek() != nil {
 		t.Error("asks for what cannot be done here")

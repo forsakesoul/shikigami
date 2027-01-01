@@ -273,7 +273,7 @@ func (m *Model) Mend(open func()) {
 		return
 	}
 	if x.back != "" {
-		m.agreeHere(desk.BackAsk(x.back))
+		m.agreeHere(desk.BackAsk(x.back), false)
 		return
 	}
 	if x.set != "" {
