@@ -15,7 +15,7 @@ import { keepCounted } from "./stats.ts";
 import { installing } from "./update-state.ts";
 import { installedBinary } from "./upgrade.ts";
 import {
-  DEFAULT_INTERVAL_S, DEFAULT_TTL_MS, dmWake, matchText, noteWake, platformDir, pollOnce, pollerLogPath as wakePollerLogPath, pollerPath as wakePollerPath,
+  DEFAULT_INTERVAL_S, DEFAULT_TTL_MS, UNTIL_REMOVED, dmWake, matchText, noteWake, platformDir, pollOnce, pollerLogPath as wakePollerLogPath, pollerPath as wakePollerPath,
   readState, registerWatch, removeWatch, updateState, isAuthError, type About, type Delivered, type NoteText, type Watch,
 } from "./wake.ts";
 import { fateNow } from "./held.ts";
@@ -297,7 +297,8 @@ export async function liveAddresses(env: NodeJS.ProcessEnv, projects?: Map<strin
 }
 
 
-export function parseTtl(value: string | undefined, L: WakeText): number {
+export function parseTtl(value: string | undefined, L: WakeText, explicitWatch = false): number {
+  if (explicitWatch && value === "keep") return UNTIL_REMOVED;
   if (value === undefined) return DEFAULT_TTL_MS;
   const match = DURATION_RE.exec(value);
   const ms = match === null ? 0 : Number(match[1]) * UNIT[match[2] as keyof typeof UNIT];
@@ -428,7 +429,7 @@ async function listWatches(json: boolean, L: WakeText, env: NodeJS.ProcessEnv, o
 }
 
 function watchLine(w: Watch): string {
-  return [w.id, w.as, w.chat, w.thread ?? "-", "→ " + w.owner, "until " + new Date(w.expires).toLocaleString(),
+  return [w.id, w.as, w.chat, w.thread ?? "-", "→ " + w.owner, w.expires === UNTIL_REMOVED ? "until unwatch" : "until " + new Date(w.expires).toLocaleString(),
     w.match !== undefined ? "[" + matchText(w.match) + "]" : w.sole !== undefined ? "whole chat" : w.chatWide ? "wide" : w.p2p === true ? "p2p" : "", w.replies.length > 0 ? w.replies.length + " repl." : ""].filter((s) => s !== "").join("  ");
 }
 
@@ -879,7 +880,7 @@ function runDm(owner: string, text: string, env: NodeJS.ProcessEnv, later = fals
   /** Register a message the agent sent (or wants to watch) and make sure the poller runs. */
   async function watch(input: { id: string; chat: string; as: Identity; owner: string; ttlMs: number; chatWide: boolean; once: boolean; thread?: string | null; position?: number | null; match?: Record<string, string>; about?: About; sent?: boolean; said?: Said }, L: WakeText, env: NodeJS.ProcessEnv): Promise<Watch> {
     const w = registerWatch(input, env, Date.now(), P);
-    console.error(L.watching(w.id, w.owner, new Date(w.expires).toLocaleString()));
+    console.error(L.watching(w.id, w.owner, w.expires === UNTIL_REMOVED ? "unwatch" : new Date(w.expires).toLocaleString()));
     await reportPoller(L, env);
     return w;
   }
@@ -983,7 +984,7 @@ export async function wakeCommand(cli: WakeCli, parsed: { positional: string[]; 
     return;
   }
   const owner = W.resolveOwner(flag("to"), L, env);
-  const ttlMs = parseTtl(flag("for"), L);
+  const ttlMs = parseTtl(flag("for"), L, sub === "watch");
   const common = { owner, ttlMs, chatWide: parsed.flags.has("wide"), once: parsed.flags.has("once") };
   if (sub === "watch") {
     const id = rest[0];

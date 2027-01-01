@@ -140,3 +140,5 @@ To give a group a session of its own, use `take <group> --all`; no script has to
 - Matters are noted for commands of Shikigami. What a session sends with lark-cli directly is not.
 - WeChat messages cannot quote through Shikigami, so there only the only open question counts.
 - A brief over about 1800 bytes is kept in `$OCS_HOME/lark/handoff/`, readable only by you, and the new session is told to read it.
+
+For a specific chat message that needs long-term follow-up, use `shikigami lark watch <message-id> --for keep`. This stays with the background poller across restarts. Stop it with `shikigami lark unwatch <message-id>`. The default is still 24 hours. Use one watch for the message. An extra idle notification from the same session can wake you twice.
