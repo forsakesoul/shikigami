@@ -194,7 +194,20 @@ func (m *Model) recordingRow(r desk.Recording, off func() bool) {
 					if y.Quote != "" {
 						ui.Text("“" + y.Quote + "”").Style(small).Selectable()
 					}
+					if said := t.In[y.In]; said != "" {
+						if y.By == "open" {
+							said = t.Unsure
+						}
+						ui.Text(said).Style(small, s.TextColor(accent))
+					}
 				})
+				if y.Kind == "task" && y.By != "" {
+					label := t.Mine
+					if y.By == "me" {
+						label = t.NotMine
+					}
+					button(label, nil, bare, m.recording(desk.RecMine, y.ID)).Label(label + " " + y.Text).Disabled(m.locked)
+				}
 				button(t.Drop, nil, bare, m.recording(desk.RecDrop, y.ID)).Label(t.Drop + " " + y.Text).Disabled(m.locked)
 			})
 		}

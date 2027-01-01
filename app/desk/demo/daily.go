@@ -132,6 +132,7 @@ func (d *Service) Daily(ctx context.Context, ask desk.DailyAsk) (desk.Daily, err
 	if ask.Kind != "project" || ask.Key != "starmap" { // the one that all of it is of
 		x.Open, x.Decided, x.Lapsed, x.Steps = nil, nil, nil, nil
 	}
+	x.Meetings = nil
 	return x, nil
 }
 
@@ -265,6 +266,9 @@ func (d *Service) daily(day string) (desk.Daily, error) {
 		x.Open = []desk.Unfinished{{Text: r.live, Waits: "me", Session: "s2", Name: c["s2"], Project: "starmap", Since: clock(17, 0)}}
 		x.Lapsed = []desk.Lapsed{{Text: r.late, At: clock(10, 0), Session: "s2", Name: c["s2"]}}
 		x.Decided = []desk.Decided{{Text: r.yes, How: "yes", At: clock(15, 2), Session: "s4", Name: c["s4"]}, {Text: r.which, How: "words", Words: r.blue, At: clock(11, 30), Session: "s4", Name: c["s4"]}}
+	}
+	if n == 1 {
+		x.Meetings = []desk.Met{{ID: "r3", Title: "Opening day", At: clock(13, 30), Exact: true, Decided: []string{"Open at nine"}, Tasks: 2, Open: 1}}
 	}
 	for _, h := range x.Hours {
 		x.Sent += h

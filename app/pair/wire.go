@@ -167,7 +167,7 @@ var acts = map[string]bool{
 	"wx-seen": true, "up-seen": true, "tr-one": true, "tr-next": true, "bd-done": true, "wt-need": true, "bg-again": true,
 	"tl-install": true, "tl-upgrade": true, "tl-remove": true, "tl-fix": true, "tl-copy": true, "tl-guard": true, "tl-try": true, "tl-end": true, "tl-calm": true,
 	"me-update": true, "me-sync": true, "me-stop": true, "me-calm": true, "me-in-look": true, "me-in-shut": true, "me-in-back": true, "me-in-from": true, "me-in-paste": true, "me-in-read": true, "me-in-open": true, "me-in-all": true, "me-in-group": true, "me-in-one": true, "me-in-pick": true, "me-in-take": true, "me-in-undo": true,
-	"me-rec-look": true, "me-rec-show": true, "me-rec-shut": true, "me-rec-one": true, "me-rec-all": true, "me-rec-open": true, "me-rec-read": true, "me-rec-stop": true, "me-rec-calm": true, "me-rec-drop": true, "me-rec-skip": true, "me-rec-unskip": true, "me-rec-auto": true, "me-rec-local": true,
+	"me-rec-look": true, "me-rec-show": true, "me-rec-shut": true, "me-rec-one": true, "me-rec-all": true, "me-rec-open": true, "me-rec-read": true, "me-rec-stop": true, "me-rec-calm": true, "me-rec-drop": true, "me-rec-mine": true, "me-rec-skip": true, "me-rec-unskip": true, "me-rec-auto": true, "me-rec-local": true,
 }
 
 // MayDo tells whether a Mac that may do everything can ask for an action.

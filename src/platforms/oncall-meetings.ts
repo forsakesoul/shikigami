@@ -44,6 +44,12 @@ function keyOf(desk: Desk, who: string): string | undefined {
   return fits.length === 1 ? fits[0]!.accounts[0]?.key : undefined;
 }
 
+/** For the page: who is to do each, and where it stands now. */
+export function told(desk: Desk, env: NodeJS.ProcessEnv, store: Meetings, tasks: readonly Item[], own = ownIn(env), now = Date.now()): { by: Whose; in: "todo" | "wait" | "" }[] {
+  const todo = new Set(look(env, now).todos.filter((t) => t.source === SOURCE && t.state === "open").map((t) => t.key)), waits = items(desk).flatMap((i) => i.seen?.ref ?? []);
+  return tasks.map((x) => ({ by: whose(store, x, own), in: todo.has(SOURCE + ":" + x.id) ? "todo" : waits.some((r) => r.startsWith(REF) && r.endsWith(":" + x.id)) ? "wait" : "" }));
+}
+
 export function spread(desk: Desk, env: NodeJS.ProcessEnv, store: Meetings, own = ownIn(env), now = Date.now()): void {
   const all = store.list().flatMap((m) => m.items.filter((x) => x.kind === "task").map((x) => ({ m, x, by: whose(store, x, own), fresh: m.at >= now - WEEK })));
   const todo = all.filter((t) => t.by !== "other"), keep = new Set(todo.map((t) => SOURCE + ":" + t.x.id));

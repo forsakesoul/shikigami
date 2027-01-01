@@ -10,7 +10,7 @@ import { forgetNotesDir } from "./lark/memory.ts";
 import type { NotesPage } from "./lark/oncall-app.ts";
 import { tell } from "./lark/notify.ts";
 import type { Desk } from "./lark/oncall.ts";
-import { claim, ownIn, spread, whose } from "./oncall-meetings.ts";
+import { claim, ownIn, spread, told } from "./oncall-meetings.ts";
 import { shortTools } from "../tool-state.ts";
 
 const DAYS_MS = 5 * 86_400_000;
@@ -40,7 +40,7 @@ export function notesPage(desk: Desk, env: NodeJS.ProcessEnv = process.env): Not
   const deps = notesDeps(env, forgetNotesDir), notes = new Notes(deps, env), recordings = new Recordings({
     run: deps.run, put: () => deps.put(true, "recordings"), old: () => shortTools(env).some((x) => x.stops.includes("recordings")), ask: sorter("memory"), ai: () => { const ai = aiFor(env); return ai && AI_NAME[ai.id]; }, store: () => new Meetings(meetingsPath(env)),
     hints: hasWeType, lang: () => localeOf(desk.get("locale")), kept: pass, now: Date.now,
-    whose: (store, x) => whose(store, x, ownIn(env)), claim: (store, x) => claim(store, x, ownIn(env)),
+    whose: (store, tasks) => told(desk, env, store, tasks), claim: (store, x) => claim(store, x, ownIn(env)),
   });
   return {
     view() { const n = notes.view(), r = recordings.view(); return n && { ...n, ...(r ? { recordings: r } : {}) }; },

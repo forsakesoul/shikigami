@@ -13,6 +13,24 @@ import (
 	"github.com/leeguooooo/shikigami/app/words"
 )
 
+// The daily report and a to-do lead back to the recording they came from.
+func TestBackToTheRecording(t *testing.T) {
+	b := open(t, demo.Normal, pageTodos)
+	r := b.m.T.Rec
+	b.alter(func(s *desk.Snapshot) {
+		box := *s.Todos
+		box.Items = []desk.Todo{{ID: "t1", Title: "Order the cups", Where: "Opening day", Recording: "r3"}}
+		s.Todos = &box
+	})
+	b.click(r.Open + " Order the cups")
+	b.has(r.Ask, "“The shop opens at nine”")
+	b = open(t, demo.Normal, pageDaily)
+	b.click(b.m.T.Daily.Meetings)
+	b.has("Opening day", "Open at nine", r.Tasks(2), r.Undecided(1))
+	b.click(r.Open + " Opening day")
+	b.has("“The shop opens at nine”")
+}
+
 // One recording is chosen and read after a yes, and what is wrong is taken out.
 func TestPickRecordings(t *testing.T) {
 	b := open(t, demo.Normal, pageMemory)
@@ -27,6 +45,11 @@ func TestPickRecordings(t *testing.T) {
 	b.has(w.Ask[desk.RecRead].Title("1"))
 	b.click(w.Ask[desk.RecRead].Yes)
 	b.has("The menu has twelve teas", "“Kim sends the menu to the printer”", r.Kinds["task"], r.Found(2), w.Memory.Whence.Nowhere)
+	b.has(r.In["wait"])
+	b.click(r.Mine + " Send the menu to the printer")
+	b.has(r.In["todo"])
+	b.click(r.NotMine + " Send the menu to the printer")
+	b.has(r.In["wait"])
 	b.click(r.Drop + " The menu has twelve teas")
 	if b.tt.HasText("“Twelve teas on the menu”") {
 		t.Error("what was taken out is still there")
@@ -82,7 +105,7 @@ func manyRecordings() *desk.Recordings {
 		}
 		if r.State == "read" {
 			r.Count, r.Open = 2, i == 1
-			r.Items = []desk.RecordedItem{{ID: "a", Kind: "task", Text: "Send the menu to the printer", Who: "Kim", Due: "2026-12-30", Quote: "Kim sends the menu to the printer by Wednesday"}, {ID: "b", Kind: "open", Text: "Whether there is room for twelve tables upstairs", Quote: "Twelve tables upstairs, to be confirmed"}}
+			r.Items = []desk.RecordedItem{{ID: "a", Kind: "task", Text: "Send the menu to the printer", Who: "Kim", By: "other", In: "wait", Due: "2026-12-30", Quote: "Kim sends the menu to the printer by Wednesday"}, {ID: "b", Kind: "open", Text: "Whether there is room for twelve tables upstairs", Quote: "Twelve tables upstairs, to be confirmed"}}
 		}
 		x.List = append(x.List, r)
 	}

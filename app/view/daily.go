@@ -303,7 +303,7 @@ func (m *Model) also(x dayView) {
 	if x.Of.Key != "" { // there it is among the rest
 		life = nil
 	}
-	if len(x.Decided)+len(x.Lapsed)+len(x.Steps)+len(life)+len(minor)+len(open) == 0 {
+	if len(x.Meetings)+len(x.Decided)+len(x.Lapsed)+len(x.Steps)+len(life)+len(minor)+len(open) == 0 {
 		return
 	}
 	section(t.Besides, func() {
@@ -327,6 +327,15 @@ func (m *Model) also(x dayView) {
 		}
 		put(t.Smaller, icons.Ellipsis, toneQuiet, t.SmallerSub, len(minor), list(minor))
 		put(t.Open, icons.Hourglass, toneWait, t.OpenSub, len(open), list(open))
+		var met string
+		if len(x.Meetings) > 0 {
+			met = x.Meetings[0].Title
+		}
+		put(t.Meetings, icons.Mic, toneAccent, met, len(x.Meetings), func() {
+			for _, k := range x.Meetings {
+				m.recordedMeeting(k)
+			}
+		})
 		var sub string
 		if len(x.Decided) > 0 {
 			sub = x.Decided[0].Text
@@ -529,6 +538,32 @@ func (m *Model) finish(state string, k desk.Fate, name string) {
 	if onPhone {
 		b.Style(s.Width(40), s.Height(40))
 	}
+}
+
+// recordedMeeting is a recorded meeting, with the way to all that came of it.
+func (m *Model) recordedMeeting(k desk.Met) {
+	t := m.T.Rec
+	when := words.Clock(k.At.Local())
+	if !k.Exact {
+		when = t.Made(when)
+	}
+	about := []string{when}
+	if k.Tasks > 0 {
+		about = append(about, t.Tasks(k.Tasks))
+	}
+	if k.Open > 0 {
+		about = append(about, t.Undecided(k.Open))
+	}
+	ui.Row().Style(s.Gap(12), s.Padding(6, 0), s.Align(s.Start)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			ui.Text(k.Title).Style(strong).Selectable()
+			for _, said := range k.Decided {
+				ui.Text(said).Style(normal).Selectable()
+			}
+			ui.Text(dotted(about...)).Style(small, digits)
+		})
+		button(t.Open, nil, plain, func() { m.openHit(desk.Hit{Kind: "recording", Ref: k.ID, Title: k.Title}) }).Label(t.Open + " " + k.Title)
+	})
 }
 
 func (m *Model) decided(k desk.Decided) {

@@ -28,8 +28,8 @@ export interface RecordingsDeps {
   lang: () => Locale;
   /** What is remembered changed. */
   kept: (store: Meetings) => void;
-  /** Who is to do it: me, other or open. */
-  whose: (store: Meetings, x: Item) => string;
+  /** Who is to do each, me, other or open, and where it stands now: todo, wait or nowhere. */
+  whose: (store: Meetings, items: readonly Item[]) => { by: string; in: string }[];
   /** The user says that it is theirs, or is not. */
   claim: (store: Meetings, x: Item) => void;
   now: () => number;
@@ -94,6 +94,10 @@ export class Recordings {
     this.waiting = got.waiting; this.synced = got.synced;
     return true;
   }
+  private withWhose(store: Meetings, items: Item[]): object[] {
+    const tasks = items.filter((x) => x.kind === "task"), of = tasks.length > 0 ? this.deps.whose(store, tasks) : [];
+    return items.map((x) => ({ ...x, ...of[tasks.indexOf(x)] }));
+  }
   private state(r: Recording, had: Map<string, string>): "skipped" | "failed" | "new" | "changed" | "read" {
     const v = had.get(r.id);
     return r.skipped ? "skipped" : this.failed.has(r.id) ? "failed" : v === undefined ? "new" : v === r.version ? "read" : "changed";
@@ -107,7 +111,7 @@ export class Recordings {
       ...(this.doing ? { doing: this.doing } : {}), ...(this.trouble ? { trouble: this.trouble } : {}),
       ...(this.shown ? { list: list.slice(0, SHOWN).map((r) => { const state = this.state(r, had), items = had.has(r.id) ? store.items(r.id) : []; return {
         id: r.id, title: r.title, at: at(Date.parse(r.at)), exact: r.exact, seconds: r.seconds ?? 0, place: r.place ?? "", app: r.source.app, state, on: this.ticked.has(r.id), count: items.length,
-        ...(state === "failed" ? { why: this.failed.get(r.id)!.why } : {}), ...(this.open.has(r.id) && had.has(r.id) ? { open: true, items: items.map((x) => (x.kind === "task" ? { ...x, by: this.deps.whose(store, x) } : x)) } : {}) }; }) } : {}),
+        ...(state === "failed" ? { why: this.failed.get(r.id)!.why } : {}), ...(this.open.has(r.id) && had.has(r.id) ? { open: true, items: this.withWhose(store, items) } : {}) }; }) } : {}),
     };
   }
 

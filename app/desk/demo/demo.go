@@ -1092,7 +1092,7 @@ func (d *Service) apply(a desk.Action) error {
 	case desk.NotesOpen:
 	case desk.NotesStart, desk.NotesUpdate, desk.NotesSync, desk.NotesRepos, desk.NotesNew, desk.NotesConnect, desk.NotesStop, desk.NotesCalm,
 		desk.BringLook, desk.BringShut, desk.BringBack, desk.BringFrom, desk.BringFolder, desk.BringWeb, desk.BringPaste, desk.BringRead, desk.BringOpen, desk.BringAll, desk.BringGroup, desk.BringOne, desk.BringPick, desk.BringTake, desk.BringUndo,
-		desk.RecLook, desk.RecShow, desk.RecShut, desk.RecOne, desk.RecAll, desk.RecOpen, desk.RecRead, desk.RecStop, desk.RecCalm, desk.RecDrop, desk.RecSkip, desk.RecUnskip, desk.RecAuto, desk.RecLocal:
+		desk.RecLook, desk.RecShow, desk.RecShut, desk.RecOne, desk.RecAll, desk.RecOpen, desk.RecRead, desk.RecStop, desk.RecCalm, desk.RecDrop, desk.RecMine, desk.RecSkip, desk.RecUnskip, desk.RecAuto, desk.RecLocal:
 		return d.notes(a)
 	case desk.NoRex:
 		x := *s.Extras
