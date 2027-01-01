@@ -49,7 +49,7 @@ export interface Stopped { why?: Why; detail?: string }
 export function stopped(err: string): Stopped {
   const lines = err.split("\n").map((l) => l.trim()).filter(Boolean), at = lines.findLast((l) => l.startsWith(MARK));
   if (at) try { const x = JSON.parse(at.slice(MARK.length)) as Stopped; if (typeof x.why === "string") return { why: x.why, detail: brief(String(x.detail ?? "")) }; } catch { /* its words, then */ }
-  const said = lines.findLast((l) => !l.startsWith(MARK) && !/^(?:at |\d+ \||\^|Bun v)/.test(l));
+  const said = lines.findLast((l) => !l.startsWith(MARK) && !l.includes("shikigami report ") && !/^(?:at |\d+ \||\^|Bun v)/.test(l));
   return said ? { detail: brief(said.replace(/^(?:error: |shikigami(?: [a-z]+)?: )+/i, "")) } : {};
 }
 const brief = (s: string): string => { const t = [...s.replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim().replace(/[.。]$/, "")]; return t.length > 160 ? t.slice(0, 159).join("") + "…" : t.join(""); };

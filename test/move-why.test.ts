@@ -36,6 +36,8 @@ test("a session that runs it itself reads only the sentence", async () => {
 });
 test("without a mark its last words count, not where in the program it was", () => {
   expect(stopped("shikigami wechat: the WeChat part is not installed.\n    at run (/x/y.ts:1:2)\n")).toEqual({ detail: "the WeChat part is not installed" });
+  // The line for sessions that stands below every failure.
+  expect(stopped("Error: cannot find wechat-use\nAn error or a detour? shikigami report '<what happened>'. Only what you met yourself.\n")).toEqual({ detail: "cannot find wechat-use" });
   expect(stopped("")).toEqual({});
   expect(stopped(MARK + "{oops")).toEqual({});
 });
