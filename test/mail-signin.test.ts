@@ -165,3 +165,32 @@ test("in Chrome it waits for each name, clicks it, reads nothing after the last 
   expect(await walk(chrome, "https://mail.example/", [], new AbortController().signal, wait)).toBe(false);
   expect(said.length).toBe(1);
 });
+
+test("Microsoft login waits for a click and never takes a password or a provider-supplied URL", async () => {
+  const email = "me@corp.example";
+  const x = made({ "account plan": { success: true, kind: "microsoft_oauth", provider: "outlook", url: "https://example.invalid" },
+    "account microsoft": { success: true, account: { email }, stored: "keychain", checked: { smtp: { success: false } } } });
+  const step = await x.send("address", email);
+  expect(step.next).toBe("microsoft");
+  expect(step.ask).toBeUndefined();
+  expect(JSON.stringify(step)).not.toContain("example.invalid");
+  expect(x.calls).toHaveLength(1);
+  const result = await x.send("microsoft");
+  expect(result.done).toBe(true);
+  expect(result.text).toContain(w.noSending);
+  expect(x.calls[1]).toEqual({ args: ["account", "microsoft", email], input: undefined });
+  await x.send("microsoft");
+  expect(x.calls).toHaveLength(2);
+  expect(x.connected()).toBe(1);
+});
+test("cancelled or mismatched Microsoft login never falls back to requesting a password", async () => {
+  const x = made({ "account plan": { success: true, kind: "microsoft_oauth", provider: "outlook" },
+    "account microsoft": { success: true, account: { email: "other@example.org" }, stored: "keychain" } });
+  await x.send("address", "me@corp.example");
+  expect((await x.send("microsoft")).next).toBe("address");
+  expect(x.connected()).toBe(0);
+  await x.send("address", "me@corp.example");
+  x.s.stop();
+  expect((await x.send("microsoft")).next).toBe("address");
+  expect(x.calls).toHaveLength(3);
+});
