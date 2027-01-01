@@ -56,7 +56,7 @@ Homebrew 大约每个月会在安装后顺带清理一次，可能要几分钟�
 
 先准备好 Claude Code 或 Codex 并登录，用 Ollama、LM Studio 或 magpie 也行。Codex 的登录，Windows 只在开了开发者模式时才能共用。没开、又没有别的 AI 可用时，安装过程会打开 Codex 登录，单独给式神登录一次，你原来的登录不变。用飞书的还要装好 `lark-cli.exe` 并登录。中文回复还需要 `stop-slop.exe`，电脑上没有的话，安装和更新时会自动装好。没有它，写好的中文回复不会发，留着等你看。然后运行 `shikigami oncall install`，没有飞书就运行 `shikigami oncall prepare`。不在项目目录里也可以，不需要管理员权限。
 
-**没有飞书**时，可以连 Slack（`shikigami slack connect`）、Telegram（`shikigami telegram connect`）或钉钉（装好 `dws.exe`，运行 `dws auth login`）。之后都在终端里操作，接管用 `shikigami oncall 接管小林`，看状态用 `status`，停下和恢复用 `暂停` 和 `恢复`，答复会话的请示用 `answer`。也可以让会话替你运行，只有 `answer` 必须你自己来。**这三个在 Windows 上还没有人试过**，自动测试只确认了没有飞书时值班能启动。微信和 WhatsApp 在 Windows 上还接不了。遇到问题请在 [#220](https://github.com/leeguooooo/shikigami/issues/220) 说一声，不要写人名和聊天内容。
+**没有飞书**时，可以连 Slack（`shikigami slack connect`）、Telegram（`shikigami telegram connect`）或钉钉（装好 `dws.exe`，运行 `dws auth login`）。之后都在终端里操作，接管用 `shikigami oncall 接管小林`，看状态用 `status`，停下和恢复用 `暂停` 和 `恢复`，答复会话的请示用 `answer`。也可以让会话替你运行，只有 `answer` 必须你自己来。**这三个在 Windows 上还没有人试过**，自动测试只确认了没有飞书时值班能启动。Windows x64 上可以在自己的终端运行 `shikigami whatsapp connect` 连接 [WhatsApp](platforms.zh-CN.md#whatsapp)。同意后式神会下载并校验 wacli。Windows 测试用的是模拟账号。暂不支持微信。遇到问题请在 [#220](https://github.com/leeguooooo/shikigami/issues/220) 说一声，不要写人名和聊天内容。
 
 值班是任务计划程序里你自己的一个任务，登录期间一直在后台运行，没有窗口。退出后几秒内会重新启动，更新时不用停。电脑睡眠时不回消息。`shikigami oncall uninstall` 会删掉这个任务。出错记录在 `~\.shikigami\oncall\error.log`。
 
@@ -64,7 +64,7 @@ Homebrew 大约每个月会在安装后顺带清理一次，可能要几分钟�
 
 **有人回复会叫醒会话**，用 `shikigami lark send` 发消息的会话和跟进群的会话都行。要先装 [ocs](https://github.com/leeguooooo/open-cross-session)。查看回复的程序在后台运行，不开窗口。它要是崩了，会话下次发消息时会重新启动它；有会话跟进的群，值班也会把它启动起来。运行 `shikigami lark autostart on`，登录 Windows 时就自动启动。这些用假飞书测过。钉钉、Slack 和 Telegram 用的是同一个程序，在 Windows 上还没有人试过。
 
-还不支持 Rex 标签、微信，也不能给外部群发消息。App 有[试用包可以下载](../app/README.md#windows)，没有签名，打开时 Windows 会警告，而且只能看值班，不能改。会话的请示，有飞书就发到飞书；没有飞书就用 `shikigami oncall answer` 看和答，也会发到[你和自己的聊天](#没有飞书时发到你和自己的聊天)提醒你。
+暂不支持 Rex 标签和微信。飞书接口拒绝向外部聊天发消息时，请在飞书里手动发送。lark-use 暂无 Windows 版。App 有[试用包可以下载](../app/README.md#windows)，没有签名，打开时 Windows 会警告，而且只能看值班，不能改。会话的请示，有飞书就发到飞书；没有飞书就用 `shikigami oncall answer` 看和答，也会发到[你和自己的聊天](#没有飞书时发到你和自己的聊天)提醒你。
 
 ## Linux
 
@@ -1064,6 +1064,10 @@ Codex 单独确认项目和钩子。式神为聊天打开 Rex 标签后，如果
 - 值班读消息时卡住，十分钟没有进展就自己重启，几秒内接着读。`shikigami oncall status` 的 `stuck` 记着上次卡在哪一步。App 上说「值班没有在运行」时，点「启动值班」也会重启它。
 - 登录身份会记住一分钟，只用于读消息。每次发消息前都重新核对，换了账号就不发。
 - 群里已有会话跟进时由它优先回复。全局接管期间，本机的会话掉线后由值班接上。
+- **Mac 卡顿时只查 Rex**，手动运行一次 `shikigami doctor --rex`。即使配置了任务服务，也会跳过账号和任务检查。只需保留这一行 JSON，别贴完整日志或进程截图。它不启动或重启 Rex，不采样、不监控、不上传。
+  - `shikigami`、`installedApp`、`macOS`、`rex` 分别是当前命令、常用安装目录里的 App、系统和正在响应的服务版本。读不到的值为 `null`。`status` 为 `timeout` 表示查询超时，`unavailable` 表示拿不到有效状态，都不能证明服务卡死。
+  - `uptimeMinutes` 是服务已运行的整分钟数。若明显长于距升级过去的时间，说明它在升级前就已启动。重启后只能看到新服务，无法还原之前的现场。
+  - `attribution` 表示 macOS 当前把服务算在谁名下。自己是 `self`，式神是 `shikigami`，其他程序是 `other`，查不到是 `unknown`。归属不能证明谁启动了服务，也不能解释 CPU 升高。若在式神名下，先保存工作，等所有会话结束后再手动重启 Rex 服务，重新检查归属和卡顿是否仍然出现。
 - `shikigami doctor` 一次查完值班为什么不回：服务在不在跑、每个聊天软件登没登录、有没有暂停或只在试写、AI 能不能用，不通的写一条修复命令。Mac 上装了 Rex 的，还会写 Rex server 从什么时候开始运行、macOS 把它算在谁名下，电脑卡的时候好查。它不修，输出里没有人名、聊天名和账号，可以直接贴进 issue。App 最近一周的出错也会列出最后几条，只有时间、哪个操作和错误码；原因记在 `~/.shikigami/oncall/app.log`，只有你能读，不超过 64 KB。
 - `shikigami oncall status` 会列出最近一次轮询、接管范围、暂停的会话和过去 24 小时的正常分钟数。记录存在 `~/.shikigami/oncall`，事件保留七天。
 

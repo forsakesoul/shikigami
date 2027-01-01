@@ -55,7 +55,7 @@ export class Wecom {
   again(chat: string): boolean {
     return this.change((s) => {
       const i = s.items.find((x) => x.chat === chat);
-      if (!i || i.run || i.why === "unread") return false;
+      if (!i || i.run || i.why === "unread" || i.why === "who") return false;
       Object.assign(i, { tried: undefined, draft: undefined, why: undefined, copied: undefined });
       return true;
     });
@@ -107,27 +107,37 @@ export class Wecom {
   }
 }
 
-const line = (r: Row): Line => ({ id: r.id, at: r.at, from: r.from, ...(r.mine ? { mine: true as const } : {}), text: r.kind === "text" ? r.text : "", ...(r.kind === "text" ? {} : { kind: r.kind }) });
+function line(r: Row, c: Seen): Line {
+  // A display name alone cannot tell an outgoing message from an incoming one.
+  const from = r.from || (r.mine === false && c.group === false && c.name !== c.chat ? c.name : "");
+  const uncertain = r.mine === undefined || (!r.mine && !from);
+  return {
+    id: r.id, at: r.at, from, ...(r.mine ? { mine: true } : {}), ...(uncertain ? { uncertain: true } : {}),
+    text: r.kind === "text" || r.kind === "link" ? r.text : "",
+    ...(r.kind === "text" ? {} : { kind: r.kind || "other" }),
+  };
+}
 /** Takes in what was read in one chat. */
 export function take(s: State, chat: string, rows: Row[], more: boolean): void {
   const c = s.chats.find((x) => x.chat === chat);
-  if (!c) return;
+  if (!c || (c.group !== false && !c.on)) return;
   const whole = (at: number) => Math.floor(at / 1000) * 1000, from = whole(c.read);
   const fresh = rows.filter((r) => r.at >= from && r.at >= whole(s.since) && !c.ids.includes(r.id) && r.kind !== "system");
   mark(c, rows);
   if (fresh.length === 0) return;
-  if (fresh.some((r) => r.kind === "reminder") && !fresh.some((r) => r.kind === "text")) s.found = "reminder";
-  else if (fresh.some((r) => r.kind === "text")) s.found = "some";
+  if (fresh.some((r) => r.kind === "text" || r.kind === "link")) s.found = "some";
+  else if (fresh.some((r) => r.kind === "reminder")) s.found = "reminder";
   const old = s.items.find((i) => i.chat === chat), mine = fresh.findLastIndex((r) => r.mine === true), open = fresh.slice(mine + 1);
   // The user answered: what was before that waits no more.
   if (mine >= 0) s.items = s.items.filter((i) => i.chat !== chat);
   if (open.length === 0) return;
   // Copied: they most likely answered up to there. WeChat may never show that they did.
-  const kept = mine >= 0 || old?.copied !== undefined ? [] : old?.lines ?? [], lines = [...kept, ...open.map(line)], first = lines[0]!.id;
-  const place = rows.findIndex((r) => r.id === first), before = place >= 0 ? rows.slice(0, place).filter((r) => r.kind !== "system").map(line) : old?.before ?? [];
+  const kept = mine >= 0 || old?.copied !== undefined ? [] : old?.lines ?? [], lines = [...kept, ...open.map((r) => line(r, c))], first = lines[0]!.id;
+  const place = rows.findIndex((r) => r.id === first), before = place >= 0 ? rows.slice(0, place).filter((r) => r.kind !== "system").map((r) => line(r, c)) : old?.before ?? [];
   const item: Item = { chat, before: before.slice(-LINES), lines: lines.slice(-LINES), at: open.at(-1)!.at, ...(more || lines.length > LINES || (kept.length > 0 && old?.more) ? { more: true as const } : {}) };
-  if (open.some((r) => r.mine === undefined && r.from === "")) item.why = "who";
-  else if (item.lines.every((l) => l.text === "")) item.why = "unread";
+  const last = item.lines.at(-1)!;
+  if (item.lines.some((l) => l.uncertain) || (kept.length && old?.why === "who")) item.why = "who";
+  else if (last.kind || !last.text) item.why = "unread";
   if (item.why) item.tried = item.at;
   s.items = [item, ...s.items.filter((i) => i.chat !== chat)];
 }

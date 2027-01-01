@@ -25,7 +25,7 @@ import { closeSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { LOCALES, type Locale } from "../../../i18n.ts";
 import { reportMessages } from "../../../report.ts";
 import { topicsOn } from "../../../things.ts";
-import { larkMessages } from "../i18n.ts";
+import { externalOnWindows, larkMessages } from "../i18n.ts";
 import { autostartState, disableAutostart, enableAutostart, type AutostartPlan } from "../../../lan-autostart.ts";
 import { pollerLogPath, readState, updateState } from "../../../wake.ts";
 import { CHAT_ID_RE, LARK_EMOJI_TYPES, larkChatSource, MESSAGE_ID_RE, larkCliPath, larkEmojiTypeLike, larkCliRunner, larkDir, parseLarkJson, isExternalChatError, larkExtRunner, type LarkMessage, type LarkRun, type LarkState } from "../chat.ts";
@@ -511,7 +511,7 @@ export async function partyCommand(rest: string[], parsed: Parsed, lang: Locale,
   // (nothing is sent); a send is never retried with other flags.
   if (!result.ok && isExternalChatError(result)) {
     const runExt = larkExtRunner(env);
-    if (runExt === null) console.error(L.partyExtMissing);
+    if (runExt === null) console.error(process.platform === "win32" ? externalOnWindows[L.locale] : L.partyExtMissing);
     else {
       const rich = extSupportsMentions((await runExt(["--version"])).stdout);
       const raw = await runExt(rich

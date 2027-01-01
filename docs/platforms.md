@@ -95,7 +95,7 @@ shikigami wecom done 1
 - Company-wide groups of more than 2,000 people are not passed on by WeCom. Customers and external groups are not supported.
 - It is not on the paired phone yet, and the daily report leaves it out.
 
-**Not tried with a real account.** It was built and tested with made-up messages. Not known yet: how messages of the plugin can be told from others in WeChat, whether they arrive while WeCom is open on a computer, and whether your own answers show. Until wechat-use can recognise them it finds none. If both switches are set and nothing comes, please say so in [#221](https://github.com/leeguooooo/shikigami/issues/221), without any chat content.
+One direct message and one group message were successfully read through the plugin. Both were link cards. Shikigami shows previews without opening links. If the latest message is a card or the speaker is unclear, you get a reminder without a draft. Drafts for text messages have only been tested with simulated data. Whether forwarding continues with WeCom open on a computer and whether your own replies appear are still unverified. If both switches are set and nothing comes, please say so in [#221](https://github.com/leeguooooo/shikigami/issues/221), without any chat content.
 
 ## Slack
 

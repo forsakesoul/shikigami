@@ -150,13 +150,26 @@ export const LARK_CHAT: ChatPlatform = {
   source: larkChatSource,
 };
 
+// A copy of the Windows environment can have only Path. Do not add Unix
+// directories there: /usr/local/bin would be relative to the current drive.
+function larkDirs(env: NodeJS.ProcessEnv, bin?: string): string[] {
+  const win = process.platform === "win32";
+  const dirs = (env.PATH ?? (win ? env.Path : undefined) ?? "").split(delimiter);
+  if (bin) dirs.push(dirname(bin));
+  dirs.push(join(homedir(), ".local", "bin"));
+  if (!win) {
+    dirs.push("/opt/homebrew/bin", "/usr/local/bin");
+    if (bin) dirs.push("/usr/bin", "/bin");
+  }
+  return [...new Set(dirs.filter(Boolean))];
+}
+
 /** lark-cli path: $OCS_LARK_CLI, else PATH, else the usual install dirs (launchd gives a bare PATH). */
 export function larkCliPath(env: NodeJS.ProcessEnv = process.env): string | null {
   const explicit = env.OCS_LARK_CLI;
   if (typeof explicit === "string" && explicit !== "") return existsSync(explicit) && (process.platform !== "win32" || /\.exe$/i.test(explicit)) ? explicit : null;
-  const dirs = [...(env.PATH ?? "").split(delimiter), join(homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"];
+  const dirs = larkDirs(env);
   for (const dir of dirs) {
-    if (dir === "") continue;
     if (process.platform === "win32") {
       // The npm wrapper is a .cmd file. Invoke its native payload directly.
       for (const path of [join(dir,"lark-cli.exe"),join(dir,"node_modules","@larksuite","cli","bin","lark-cli.exe")])
@@ -171,8 +184,9 @@ export function larkCliPath(env: NodeJS.ProcessEnv = process.env): string | null
 
 /** lark-cli is a `#!/usr/bin/env node` script: under launchd/systemd (bare PATH) node must be found next to it. */
 export function larkChildEnv(bin: string, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const dirs = [...(env.PATH ?? "").split(delimiter), dirname(bin), join(homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"];
-  return { ...env, PATH: [...new Set(dirs.filter((d) => d !== ""))].join(delimiter) };
+  const child: NodeJS.ProcessEnv = { ...env, PATH: larkDirs(env, bin).join(delimiter) };
+  if (process.platform === "win32") delete child.Path;
+  return child;
 }
 
 /** The program that does the work, behind the scripts that may stand in front of it: lark-use's shim and npm's node
@@ -233,9 +247,8 @@ export function isExternalChatError(json: LarkJson): boolean {
 export function larkExtPath(env: NodeJS.ProcessEnv = process.env): string | null {
   const explicit = env.OCS_LARK_EXT;
   if (typeof explicit === "string" && explicit !== "") return existsSync(explicit) && (process.platform !== "win32" || /\.exe$/i.test(explicit)) ? explicit : null;
-  const dirs = [...(env.PATH ?? "").split(delimiter), join(homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"];
+  const dirs = larkDirs(env);
   for (const name of ["lark-use", "lark-cli-ext"]) for (const dir of dirs) {
-    if (dir === "") continue;
     const candidate = join(dir, process.platform === "win32" ? name + ".exe" : name);
     if (existsSync(candidate)) return candidate;
   }

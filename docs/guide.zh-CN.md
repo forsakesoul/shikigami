@@ -52,7 +52,7 @@
 
 **微信账号有被处置的风险。** 据报道，微信 2026 年 12 月 3 日公告把自动回复和账号多开列为外挂，式神在微信里两样都沾，重要的微信号别用，见[值班说明](oncall.zh-CN.md#微信)。
 
-值班装在 macOS 上，也可以装在 [Linux](oncall.zh-CN.md#linux) 和 [Windows](oncall.zh-CN.md#windows) 上（试用版）。在 Windows 上，Slack、Telegram 和钉钉还没有人试过，微信和 WhatsApp 还接不了。Mac 休眠、断网或登录过期时，值班会中断。安装方法和限制见[值班说明](oncall.zh-CN.md)。微信里可以[挑几个聊天让它回](oncall.zh-CN.md#微信)，[钉钉](oncall.zh-CN.md#钉钉)能代答私聊和群，[Slack](oncall.zh-CN.md#slack) 能代答私聊，[Telegram](oncall.zh-CN.md#telegram) 和 [WhatsApp](oncall.zh-CN.md#whatsapp) 能代答私聊和你选的群，都还在试用。这几个不装飞书也能用。
+值班装在 macOS 上，也可以装在 [Linux](oncall.zh-CN.md#linux) 和 [Windows](oncall.zh-CN.md#windows) 上（试用版）。在 Windows 上，Slack、Telegram 和钉钉还没有人试过，暂不支持微信。Windows x64 可在终端连接 WhatsApp。Mac 休眠、断网或登录过期时，值班会中断。安装方法和限制见[值班说明](oncall.zh-CN.md)。微信里可以[挑几个聊天让它回](oncall.zh-CN.md#微信)，[钉钉](oncall.zh-CN.md#钉钉)能代答私聊和群，[Slack](oncall.zh-CN.md#slack) 能代答私聊，[Telegram](oncall.zh-CN.md#telegram) 和 [WhatsApp](oncall.zh-CN.md#whatsapp) 能代答私聊和你选的群，都还在试用。这几个不装飞书也能用。
 
 如果需要客户端和服务端一起查，可以[加入现有联调群](party.md)，也可以用下面的命令新建飞书私有群。执行后会直接邀请指定成员。
 

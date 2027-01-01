@@ -139,7 +139,7 @@ export const ko: typeof zh = {
   device: [
     ["Mac", "모든 기능. Mac 앱은 macOS 13 이상", "매일 쓰고 있습니다"],
     ["Linux", "시험판. 앱 없이 명령으로 씁니다. Lark, Slack, Telegram, DingTalk를 지원하고 WeChat은 안 됩니다", "설치, 재시작, 업데이트는 자동 테스트를 거쳤습니다. 실제 컴퓨터에서 며칠씩 돌려 본 적은 없습니다"],
-    ["Windows x64", "시험판. Lark, Slack, Telegram, DingTalk를 지원하고 WeChat과 WhatsApp은 안 됩니다. 앱은 보기만 되고, 답이 와도 아직 세션을 깨우지 못합니다", "가짜 Lark로만 테스트했고 실제 컴퓨터에서는 돌려 보지 않았습니다"],
+    ["Windows x64", "시험판. Lark, Slack, Telegram, DingTalk, WhatsApp을 지원합니다. WeChat은 아직 지원하지 않습니다. ocs를 설치하면 Lark 답장이 세션을 깨웁니다. 앱에서는 당직 상태만 볼 수 있습니다", "Lark, WhatsApp, ocs는 모의 환경에서 테스트했습니다. 실제 계정으로는 확인하지 않았습니다"],
     ["iPhone", "답장 켜고 끄기, 결정, 일일 보고서. Mac과 연결해서 씁니다", "TestFlight에서 시험 중이며 아직 App Store에는 없습니다"],
   ],
 

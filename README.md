@@ -88,7 +88,7 @@ irm https://shikigami.leeguoo.com/install.ps1 | iex
 
 If that address does not answer, the same script is on GitHub: `irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | iex`
 
-Reopen the terminal and run `shikigami oncall install`, or `shikigami oncall prepare` without Lark. You run it by commands, and WeChat and WhatsApp cannot be connected. [What works on Windows](docs/oncall.md#windows)
+Reopen the terminal and run `shikigami oncall install`, or `shikigami oncall prepare` without Lark. On Windows x64, try `shikigami whatsapp connect` in your terminal. WeChat is unavailable. [What works on Windows](docs/oncall.md#windows)
 
 **Linux** (trial):
 

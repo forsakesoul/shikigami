@@ -6,7 +6,7 @@ import { LOCALES } from "../src/i18n.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { checkup, runs, type Seen } from "../src/platforms/oncall-doctor.ts";
-import { rexServer } from "../src/platforms/rex-server.ts";
+import { readRexStatus, rexCheck, rexServer } from "../src/platforms/rex-server.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -129,7 +129,7 @@ test("the Rex server: since when, and in whose name, which is no fault of on-cal
 test.if(process.platform === "darwin")("the Rex server is asked and never started", async () => {
   const dir = tempDir("rex-"), rex = join(dir, "rex");
   const fake = (does: string) => { writeFileSync(rex, '#!/bin/sh\necho "$REX_SERVER|$*" > "' + dir + '/asked"\n' + does + "\n"); chmodSync(rex, 0o755); };
-  const answer = "echo '" + JSON.stringify({ pid: process.pid, started_at: "2026-12-30T01:05:00Z", rex_version: "1.0.1" }) + "'";
+  const answer = "echo '" + JSON.stringify({ pid: 42, started_at: "2026-12-30T01:05:00Z", rex_version: "1.0.1" }) + "'";
   const before = process.env.REX_SERVER;
   process.env.REX_SERVER = "tailnet://elsewhere";
   try {
@@ -137,7 +137,6 @@ test.if(process.platform === "darwin")("the Rex server is asked and never starte
     const since = Date.parse("2026-12-30T01:05:00Z");
     expect(await rexServer(rex, async (pid) => pid)).toEqual({ version: "1.0.1", since, owner: null });
     expect(readFileSync(join(dir, "asked"), "utf8")).toBe("|--autostart=false server status --json\n");
-    expect(await rexServer(rex, async () => 1)).toEqual({ version: "1.0.1", since, owner: "launchd" });
     expect(await rexServer(rex, async () => null)).toMatchObject({ owner: "?" });
     fake("exit 1"); expect(await rexServer(rex)).toBeUndefined();
     fake("exec sleep 5"); expect(await rexServer(rex, undefined, 200)).toBe("silent");
@@ -158,4 +157,46 @@ test("the last errors in the app are listed without their reasons, and old ones 
   expect(text).toContain("What went wrong last in the app:");
   expect(text).toMatch(/ act:pp-set failed\n.* confirm late/);
   expect(text).not.toMatch(/Alex|said no|old|nonsense/);
+});
+
+test("Rex report only exposes versions, elapsed minutes and attribution categories", async () => {
+  const since = Date.UTC(2026, 11, 30), clock = () => since + 125_000;
+  const read = {
+    mac: true, app: () => "0.47.0", macOS: () => "15.6",
+    server: async () => ({ since, version: "1.2.3", owner: "Shikigami-arm64" }),
+  };
+  expect(await rexCheck("0.103.0", read, clock)).toEqual({
+    shikigami: "0.103.0", installedApp: "0.47.0", macOS: "15.6",
+    status: "responding", rex: "1.2.3", uptimeMinutes: 2, attribution: "shikigami",
+  });
+  const rex = { since, version: "1.2.3\nPRIVATE", owner: "/private/PRIVATE" };
+  const result = await rexCheck("PRIVATE", { ...read, app: () => "v1.2-PRIVATE", macOS: () => { throw Error("PRIVATE"); }, server: async () => rex }, () => since - 1);
+  expect(result).toEqual({ shikigami: null, installedApp: null, macOS: null, status: "responding", rex: null, uptimeMinutes: null, attribution: "other" });
+  for (const l of LOCALES) expect(checkup(main, seen({ rex }), l, env).text).not.toContain("PRIVATE");
+});
+
+test("Rex report distinguishes a timeout, missing information and unsupported systems", async () => {
+  const fail = () => { throw Error("PRIVATE"); };
+  const read = { mac: true, app: fail, macOS: fail, server: async () => fail() };
+  expect(await rexCheck("1.2.3", read)).toMatchObject({ status: "unavailable", attribution: "unknown", uptimeMinutes: null });
+  expect(await rexCheck("1.2.3", { ...read, server: async () => "silent" as const })).toMatchObject({ status: "timeout" });
+  let calls = 0;
+  const unused = () => { calls++; return undefined; };
+  expect(await rexCheck("1.2.3", { mac: false, server: async () => unused(), macOS: unused, app: unused })).toMatchObject({ status: "unsupported" });
+  expect(calls).toBe(0);
+});
+
+test("Rex status requests no autostart and rejects malformed PIDs before attribution", async () => {
+  const looked: number[] = [];
+  const read = (pid: number) => readRexStatus(async (args) => {
+    expect(args).toEqual(["--autostart=false", "server", "status", "--json"]);
+    return { code: 0, stdout: JSON.stringify({ pid, started_at: "2026-12-30T01:05:00Z", rex_version: "1.0.1" }), stderr: "PRIVATE" };
+  }, async (p) => { looked.push(p); return p; }, () => { throw Error("unexpected lookup"); });
+  for (const pid of [0, -1, 0.5, 2 ** 31]) expect(await read(pid)).toBeUndefined();
+  expect(await read(42)).toMatchObject({ owner: null, version: "1.0.1" });
+  expect(looked).toEqual([42]);
+  const other = await readRexStatus(async () => ({
+    code: 0, stdout: JSON.stringify({ pid: 42, started_at: "2026-12-30T01:05:00Z", rex_version: "1.0.1" }), stderr: "",
+  }), async () => 81, (pid) => pid === 81 ? "launchd" : "?");
+  expect(other).toEqual({ version: "1.0.1", since: Date.parse("2026-12-30T01:05:00Z"), owner: "launchd" });
 });

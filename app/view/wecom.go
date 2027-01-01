@@ -189,8 +189,11 @@ func (m *Model) wecomItem(w desk.RelayItem) {
 					if text = t.Kinds[l.Kind]; text == "" {
 						text = t.Kinds["other"]
 					}
+					if l.Kind == "link" && l.Text != "" {
+						text += " " + l.Text
+					}
 				}
-				if w.Group && l.From != "" {
+				if l.From != "" && (w.Group || l.From != w.Name) {
 					text = l.From + ": " + text
 				}
 				ui.Text(text).Style(normal).Selectable()

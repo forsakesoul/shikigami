@@ -34,7 +34,7 @@ export async function cmdWecom(parsed: { positional: string[]; flags: Map<string
     if (back) { d.cover(group(back[1]!.trim()), false); return say(standing(d, lang)); }
     if (op === "waiting" && alone) {
       const s = d.state();
-      return say(order(s).map((i, n) => ({ n: n + 1, chat: s.chats.find((c) => c.chat === i.chat)?.name ?? "", at: new Date(i.at).toISOString(), messages: i.lines.map((l) => ({ from: l.from, text: l.kind ? "[" + l.kind + "]" : l.text })), draft: i.draft ?? null, ...(i.why ? { why: i.why } : {}), ...(i.copied ? { copied: true } : {}) })));
+      return say(order(s).map((i, n) => ({ n: n + 1, chat: s.chats.find((c) => c.chat === i.chat)?.name ?? "", at: new Date(i.at).toISOString(), messages: i.lines.map((l) => ({ from: l.from, text: l.kind ? "[" + l.kind + "]" + (l.text ? " " + l.text : "") : l.text })), draft: i.draft ?? null, ...(i.why ? { why: i.why } : {}), ...(i.copied ? { copied: true } : {}) })));
     }
     if (op === "done" && rest.length === 1) {
       const i = /^[1-9]\d{0,2}$/.test(rest[0]!) ? order(d.state())[Number(rest[0]) - 1] : undefined;

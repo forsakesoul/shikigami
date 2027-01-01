@@ -16,7 +16,7 @@ import { progress } from "./lark/sweep.ts";
 import type { Paused } from "./lark/oncall-controls.ts";
 import type { Standing } from "./oncall-apps.ts";
 import { connectHelp } from "./oncall-any.ts";
-import { rexServer, type RexServer } from "./rex-server.ts";
+import { attribution, rexServer, rexVersion, type RexServer } from "./rex-server.ts";
 import { lookAtTools } from "../keep-tools.ts";
 import { copySaid, shortSaid, type Short } from "../tool-needs.ts";
 import { toolState } from "../tool-state.ts";
@@ -119,9 +119,12 @@ export function checkup(main: Desk, seen: Seen, l: Locale, env: NodeJS.ProcessEn
   for (const x of seen.copies ?? []) out.push({ mark: "·", text: copySaid(x, l) });
   // Says nothing about on-call itself: for reports of a slow or stuck Mac (#643).
   if (seen.rex === "silent") out.push({ mark: "·", text: w.rexSilent });
-  else if (seen.rex) out.push({ mark: seen.rex.owner === null ? "✓" : "·", text: w.rex(seen.rex.version, new Date(seen.rex.since).toLocaleString("sv-SE").slice(0, 16)) + sep + (seen.rex.owner === null ? w.rexOwn : w.rexOther(seen.rex.owner)) });
-  if (seen.rex && seen.rex !== "silent" && /^shikigami(?:-arm64|-x64)?$/i.test(seen.rex.owner ?? "")) {
-    out.push({ mark: "·", text: rexAdvice[l] });
+  else if (seen.rex) {
+    const { owner, since, version } = seen.rex, by = attribution(owner);
+    const other = { en: "another program", zh: "其他程序", ja: "別のプログラム", es: "otro programa" };
+    const label = by === "other" ? other[l] : by === "unknown" ? "?" : "shikigami";
+    out.push({ mark: by === "self" ? "✓" : "·", text: w.rex(rexVersion(version) ?? "?", new Date(since).toLocaleString("sv-SE").slice(0, 16)) + sep + (by === "self" ? w.rexOwn : w.rexOther(label)) });
+    if (by === "shikigami") out.push({ mark: "·", text: rexAdvice[l] });
   }
   const wrong = appErrors(env, now);
   const ok = !none && out.every((x) => x.mark !== "✗");
