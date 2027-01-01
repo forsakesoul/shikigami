@@ -5,7 +5,7 @@ import type { Kind, Matters, Thing, Why } from "./matters.ts";
 export type NodeKind = "matter" | Kind;
 export interface Node { kind: NodeKind; ref: string; name: string; /** How many matters it is in. */ n: number; line?: string; state?: Thing["state"]; waits?: string; at?: number }
 /** recent: one of those in mind of late. together: both are in n matters. */
-export interface Line { why: Why | "recent" | "together"; at: number; n?: number }
+export interface Line { why: Why | "assigned" | "recent" | "together"; at: number; n?: number }
 export interface Near extends Node { tie: Line; /** 0 to 1. */ close: number }
 export interface Far extends Node { /** What it hangs on, by its place in near. */ of: (Line & { i: number })[] }
 export interface Around {
@@ -46,8 +46,18 @@ export function around(m: Matters, kind: string, ref: string, now = Date.now()):
   const rare = (key: string) => { const n = of.get(key)?.length ?? 1; return n === 1 ? 0.5 : 1 / (1 + Math.log(n)); };
   const worth = (t: Tie) => SAYS[t.why] * fresh(t.at, now);
   type Found = { key: string; score: number; line: Line };
+  const direct = new Map<string, Found[]>();
+  for (const link of m.recordingOwners()) {
+    const person = keyOf("person", link.person), recording = keyOf("recording", link.recording);
+    for (const [from, to] of [[person, recording], [recording, person]] as const) {
+      const edges = direct.get(from) ?? [];
+      edges.push({ key: to, score: 2 * fresh(link.at, now), line: { why: "assigned", at: link.at } });
+      direct.set(from, edges);
+    }
+  }
   /** What a matter has, or in what matters a thing is. */
-  const next = (key: string): Found[] => (of.get(key) ?? []).map((t) => (key.startsWith("matter\n") ? { key: t.key, score: worth(t) * rare(t.key), line: { why: t.why, at: t.at } } : { key: keyOf("matter", t.matter), score: worth(t), line: { why: t.why, at: t.at } }));
+  const throughMatter = (key: string): Found[] => (of.get(key) ?? []).map((t) => (key.startsWith("matter\n") ? { key: t.key, score: worth(t) * rare(t.key), line: { why: t.why, at: t.at } } : { key: keyOf("matter", t.matter), score: worth(t), line: { why: t.why, at: t.at } }));
+  const next = (key: string): Found[] => [...throughMatter(key), ...(direct.get(key) ?? [])];
   const beside = (key: string): Found[] => {
     const n = new Map<string, Found & { line: { n: number } }>();
     for (const a of of.get(key) ?? []) for (const b of of.get(keyOf("matter", a.matter)) ?? []) if (b.key !== key) {

@@ -160,3 +160,23 @@ test("nothing of a forgotten matter is left in the files", () => {
   expect(all()).not.toMatch(/quokka|zebrafish/);
   m.close();
 });
+
+import { around } from "../src/around.ts";
+import type { Meeting } from "../src/meetings.ts";
+test("recordings and task owners lead to each other only for an unambiguous name", () => {
+  const people = [GU];
+  const meetings: Meeting[] = [{id:"rec1",version:"1",title:"周会",at:T,exact:true,place:"",app:"wetype",read:T,
+    items:[{kind:"task",id:"i",text:"发通知",who:"老顾",due:"",quote:"老顾发通知"}]}];
+  const m = new Matters(":memory:", { reports:()=>[], people:()=>people, meetings:()=>meetings,
+    notes:()=>[], sessions:()=>[], said:()=>new Map(), mentions:()=>false });
+  m.sync(T);
+  const list = () => around(m,"person",GU.key,T)?.near.map(n=>n.ref);
+  expect(list()).toEqual(["rec1"]);
+  expect(around(m,"recording","rec1",T)?.near[0]?.ref).toBe(GU.key);
+  people.push({...GU,key:"other",keys:["other"]});
+  m.sync(T,0);
+  expect(list()).toEqual([]);
+  people.pop(); meetings.pop(); m.sync(T,0);
+  expect(list()).toEqual([]);
+  m.close();
+});
