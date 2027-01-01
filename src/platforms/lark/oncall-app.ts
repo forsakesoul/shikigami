@@ -3,6 +3,7 @@
 // decided by perform(), as on the on-call tab. The app only gets a question and hands its ID back.
 import { dm } from "../../deliver.ts";
 import type { Step } from "../step.ts";
+import type { BackField } from "../back.ts";
 import { chooseVoice, chosenPath, dropVoice, fileStamp, voiceCandidates, voiceOf, type Candidate, skillsStamp } from "../../voice.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync, writeSync } from "node:fs";
@@ -316,6 +317,8 @@ export interface Joining {
   where(l: Locale): { live: boolean; about: string; more?: { label: string; next: string } };
   connect(key: string, field: string | undefined, l: Locale): Promise<Step>;
   disconnect(l: Locale): Promise<{ done: boolean; text: string }>;
+  /** Signs in to the account from before, for a phone that the app on this Mac asked for a face or finger. */
+  back?(field: BackField, l: Locale): Promise<Step>;
 }
 /** The chat apps that the app shows. One from before it said which cannot name the newer ones. */
 const KNOWN: readonly string[] = ["lark", "wechat", "dingtalk"];
@@ -668,6 +671,7 @@ export class AppSession {
     if (!this.withPeople || to === undefined) throw new Refused("unknown");
     await this.allowed();
     if (m.step === "where") return to.where(l);
+    if (m.step === "back") return this.back(text(m.app), to, text(m.field), l);
     if (m.step !== "connect" && m.step !== "disconnect") throw new Refused("unknown");
     // Most steps change nothing yet, and somebody scanning a code must not wait for whatever else is under way.
     if (m.step === "connect") {
@@ -683,6 +687,18 @@ export class AppSession {
       this.changed();
       return got;
     });
+  }
+  /** Asked for by the app on this Mac alone, once a phone signed for it: app/pair/seal.go. A phone itself never gets here. */
+  private async back(app: string, to: Joining, field: string, l: Locale): Promise<Step> {
+    if (!this.inFront || !to.back || (field !== "begin" && field !== "wait" && field !== "stop")) throw new Refused("unknown");
+    if (field === "begin") {
+      const c = this.apps().find((x) => x.app === app);
+      if (!c?.connected || c.state !== "signin") throw new Refused("gone");
+    }
+    let got: Step;
+    try { got = await to.back(field, l); } catch (e) { throw because(e); }
+    if (got.done) await this.inTurn(async () => { await this.lookAtApps(); this.changed(); });
+    return got;
   }
   private people: People;
   /** Only for an app with a page of them, never for a phone: its greeting is written anew without this. */

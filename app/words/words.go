@@ -58,6 +58,7 @@ type Text struct {
 	Same      Same
 	SignIn    SignIn
 	Seal      Seal
+	Back      Back
 	InForce   InForce
 	NoMore    NoMore
 	Receive   Receive

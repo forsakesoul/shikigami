@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -57,6 +58,11 @@ func (m *Model) agreeHere(id string, all bool) {
 			slip, err = x.Slip(ctx, id)
 		}
 		m.post(func() {
+			if app, back := strings.CutPrefix(id, desk.BackAsk("")); back && errors.Is(err, desk.ErrGone) {
+				// It is signed in meanwhile, or the app on the Mac is from before this.
+				m.say(ui.Toast{Title: m.T.Back.OnMac(m.appPlain(desk.App(app))), Timeout: 8 * time.Second})
+				return
+			}
 			if err != nil {
 				m.sealFail(err)
 				return

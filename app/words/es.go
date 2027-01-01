@@ -94,7 +94,7 @@ var es = Text{
 	Heard:   heardEs,
 	Stuck:   stuckEs,
 	Origin:  originEs,
-	Allowed: allowedEs, Same: sameEs, SignIn: signInEs, Seal: sealEs,
+	Allowed: allowedEs, Same: sameEs, SignIn: signInEs, Seal: sealEs, Back: backEs,
 	InForce: inForceEs, NoMore: noMoreEs, Receive: receiveEs,
 	Calm: calmEs, WxNews: weChatEs, Awake: awakeEs, Folder: folderEs, Island: islandEs,
 	Daily:  dailyEs,

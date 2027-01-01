@@ -413,6 +413,13 @@ From then on the phone shows what you agree to, as the Mac wrote it down, before
 - After you add or change a face or fingerprint the phone has to be registered again. Android needs version 9 or later.
 - **You lost the phone**: under Settings > Devices and backup on the Mac, choose **No longer let it agree** or **Disconnect**. Away from the Mac, write "shikigami I lost my phone" in your chat with yourself. No phone can agree to these any more, registered or not, and the sign-ins and kinds of work agreed to on phones are taken back. The phones stay paired. Register them again to go on.
 
+**Signing in to a chat app again from the phone.** When the sign-in to Lark, DingTalk or WhatsApp has expired, the phone's Overview has **Sign in again**. It takes your face or fingerprint on a registered phone every time. Then:
+
+- Lark and DingTalk: tap **Open the sign-in page**, agree with the account from before, and come back to Shikigami. For DingTalk, choose the same organization too.
+- WhatsApp: the phone shows a code. In WhatsApp, under Linked devices, choose to link with your phone number and enter it.
+- Only the account from before can be signed in to. Covered chats and your settings stay as they are. Another account is signed out again, and the phone says why. Connecting a new app, disconnecting and changing accounts are done on the Mac, and so is signing in to Telegram, Slack and WeChat.
+- The Mac has to be on, with the Shikigami app open. One look at your face lasts for 15 minutes at most; after a cancel or a failed try it is asked for again.
+
 ### Your other Macs
 
 With Shikigami on several Macs, connect them once and look at any of them from the others. On the Mac to connect to, choose Settings > Devices and backup > Show code and link, then Copy link. On the other one, choose Paste link under Settings > Devices and backup. Both show six digits. Allow it on the first Mac, or in your Lark chat, and confirm on the second that the numbers are the same. The first Mac saves the grant when you allow it. The second saves the connection after confirmation. If pairing stops, it tries to revoke the grant. If the first Mac is unreachable, remove the grant there under Devices.

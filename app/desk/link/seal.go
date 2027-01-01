@@ -82,12 +82,27 @@ func (c *Client) Sign(ctx context.Context, x desk.Slip, choice, why string) erro
 	return c.askMac(ctx, map[string]any{"do": "sign", "nonce": x.Nonce, "choice": choice, "sig": sig}, &struct{}{})
 }
 
+func (c *Client) Back(ctx context.Context, app desk.App, stop bool) (x desk.Joined, err error) {
+	err = c.askMac(ctx, map[string]any{"do": "renew", "app": app, "stop": stop}, &x)
+	return x, err
+}
+
+// SignBack is a step of signing in to a chat app again for a phone; pair.Host
+// saw to it that the user signed for that.
+func (c *Client) SignBack(ctx context.Context, app desk.App, step string) (j desk.Joined, err error) {
+	err = c.join(ctx, map[string]any{"step": "back", "app": app, "field": step}, &j)
+	return j, err
+}
+
 // Asked finds a request that waits for the user, as the service says it.
 func (c *Client) Asked(id string) (desk.Ask, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.snap == nil {
 		return desk.Ask{}, false
+	}
+	if app, ok := c.snap.SignedOut(id); ok {
+		return desk.Ask{ID: id, Back: app}, true
 	}
 	i := slices.IndexFunc(c.snap.Asks, func(a desk.Ask) bool { return a.ID == id && !a.Calm && !a.Left })
 	if i < 0 {
@@ -98,6 +113,10 @@ func (c *Client) Asked(id string) (desk.Ask, bool) {
 
 // Agreed is a yes that a paired phone signed; pair.Host saw to that.
 func (c *Client) Agreed(ctx context.Context, seen desk.Ask, choice string, now time.Time, name, key string) error {
+	if seen.Back != "" {
+		_, err := c.SignBack(ctx, seen.Back, "begin")
+		return err
+	}
 	if c.Grants == nil {
 		return desk.ErrReadOnly
 	}

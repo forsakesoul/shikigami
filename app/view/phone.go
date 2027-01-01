@@ -161,6 +161,7 @@ func (m *Model) Phone(r Remote) {
 		m.signInDialog()
 		m.shareDialog()
 		m.sealDialog()
+		m.backDialog()
 	})
 }
 

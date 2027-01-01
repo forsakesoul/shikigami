@@ -411,6 +411,8 @@ type Ask struct {
 	Same Routine
 	// Site is set where a session wants to sign in to a website.
 	Site LoginAsk
+	// Back is set where a phone wants to sign in to a chat app again.
+	Back App
 }
 
 // PluginRun is what became of a plugin run that the user agreed to. State is
@@ -1392,6 +1394,7 @@ type Joined struct {
 	Next  string
 	Wrong string // what went wrong; the step stays
 	QR    string // to be scanned
+	Code  string // to be typed in, on the page or in the chat app
 	Ask   []Blank
 	Link  *Link
 

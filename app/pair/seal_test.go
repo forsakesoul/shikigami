@@ -429,3 +429,79 @@ func TestSealGreeting(t *testing.T) {
 		}
 	})
 }
+
+// A phone that signed for it can go on with one sign-in to a chat app: no other
+// app, no other phone, not for long, and each try is signed for anew.
+func TestSignInAgain(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		b := sealed(t)
+		defer b.end()
+		steps := make(chan string, 20)
+		b.h.Renew = func(app desk.App, step string) (desk.Joined, error) {
+			steps <- string(app) + " " + step
+			return desk.Joined{Next: "wait", Code: "ABCD"}, nil
+		}
+		b.asks["back:lark"] = desk.Ask{ID: "back:lark", Back: desk.Lark}
+		one, two := b.one(), b.one()
+		k, raw := aKey(t)
+		how := func(c io.ReadWriter, app string, stop bool) string {
+			t.Helper()
+			line, _ := json.Marshal(map[string]any{"id": 1, "do": "renew", "app": app, "stop": stop})
+			var got struct {
+				OK    desk.Joined
+				Error string
+			}
+			if err := json.Unmarshal([]byte(talk(t, c, string(line))), &got); err != nil {
+				t.Fatal(err)
+			}
+			return got.OK.Code + got.Error
+		}
+		if _, why := b.do(one, map[string]any{"do": "slip", "ask": "back:lark"}); why != "readonly" {
+			t.Errorf("before it is registered: %q", why)
+		}
+		b.register(one, raw)
+		if got := how(one, "lark", false); got != "gone" {
+			t.Errorf("nothing was signed for: %q", got)
+		}
+		sign := func() {
+			t.Helper()
+			x := b.slip(one, "back:lark")
+			if x.Back != desk.Lark {
+				t.Fatal(x)
+			}
+			if why := b.sign(one, k, x.Nonce, x.Raw, "once", "once"); why != "" {
+				t.Fatal(why)
+			}
+		}
+		sign()
+		if a, b, c := how(one, "lark", false), how(one, "slack", false), how(two, "lark", false); a != "ABCD" || b != "gone" || c != "gone" {
+			t.Errorf("%q, another app %q, another phone %q", a, b, c)
+		}
+		if a, b := how(one, "lark", true), how(one, "lark", false); a != "ABCD" || b != "gone" {
+			t.Errorf("stopped: %q, %q", a, b)
+		}
+		sign()
+		b.h.mu.Lock()
+		b.h.back.till = b.h.now()
+		b.h.mu.Unlock()
+		if got := how(one, "lark", false); got != "gone" {
+			t.Errorf("much later: %q", got)
+		}
+		sign()
+		if err := b.h.Unseal(""); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		if got := how(one, "lark", false); got != "gone" {
+			t.Errorf("a phone that was lost: %q", got)
+		}
+		close(steps)
+		var all []string
+		for x := range steps {
+			all = append(all, x)
+		}
+		if got := strings.Join(all, ", "); got != "lark wait, lark stop, lark stop" {
+			t.Error(got)
+		}
+	})
+}
