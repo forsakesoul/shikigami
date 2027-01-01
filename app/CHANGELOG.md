@@ -2,7 +2,7 @@
 
 ## 0.48.0
 
-- Open People and Memory on your phone from Overview. Search daily report topics and progress, or see related work on a person’s card.
+- Open People and Memory on your phone from Overview. Search daily report topics and progress, or see related work on a person’s card. Tap a card to see impressions, current phone numbers, email addresses and birthdays. Quotes and recordings stay on the Mac.
 - The memory map links recordings to named attendees and task owners. Uncertain items remain open.
 - When a website needs manual verification, check the site and purpose on the phone and complete verification on the original page.
 - WeChat Moments can reply to simple compliments after a successful manual reply. The switch is off by default. Uncertain replies stay blocked after a restart.
