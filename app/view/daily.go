@@ -48,9 +48,18 @@ func (m *Model) Day(day string) {
 	m.readDay(day)
 }
 
-// dayOf shows the report that is only about one, of the last day with something
-// where it does not say which.
+// dayOf leads to the report that is only about one, of the last day with
+// something where it does not say which.
 func (m *Model) dayOf(of subject, day string) {
+	m.jump(func() {
+		if m.page.Peek() != pageDaily {
+			m.leadTo(pageDaily)
+		}
+		m.dayAbout(of, day)
+	})
+}
+
+func (m *Model) dayAbout(of subject, day string) {
 	m.day.Set(dayView{Of: of})
 	m.readDay(day)
 }
@@ -152,15 +161,20 @@ func (m *Model) daily() {
 
 func (m *Model) days() {
 	t := m.T.Daily
-	column(t.Title, nil)
-	sheet(func() {
+	ui.DynamicOn(func() bool { return m.day.Get().Of.Key != "" }, func(one bool) {
+		var up func()
+		if one {
+			up = func() { m.dayAbout(subject{}, m.day.Peek().Day) }
+		}
+		m.below(t.Title, up, nil)
+	})
+	m.sheet(func() {
 		ui.DynamicOn(func() subject { return m.day.Get().Of }, func(of subject) {
 			if of.Key == "" {
 				m.problemLine()
 				return
 			}
 			ui.Row().Style(s.Gap(12), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-				iconButton(icons.ChevronLeft, m.T.Tools.Back, func() { m.dayOf(subject{}, m.day.Peek().Day) })
 				m.pictured(of, 40)
 				ui.Text(of.Name).Style(s.FontSize(18), s.FontWeight(s.Semibold), oneLine, s.Grow(1), s.MinWidth(0))
 			})
@@ -211,7 +225,7 @@ func (m *Model) onYou(all []desk.Handled, x dayView) {
 					ui.Text(m.sentence(k)).Style(normal)
 					ui.Text(dotted(cmp.Or(x.Names[k.Project], k.Project), cmp.Or(k.Name, k.SessionName), m.whenOf(k.From, x))).Style(small)
 				})
-				if label := m.T.OpenChat[k.App]; !m.afar() && k.Session != "" {
+				if label := m.T.OpenChat[k.App]; m.sessionOpens() && k.Session != "" {
 					button(m.T.OpenSession, nil, primary, func() { m.Do(desk.Action{Do: desk.Open, ID: k.Session, Name: k.SessionName}) })
 				} else if m.chatOpens(k.App) && label != "" && k.Chat != "" {
 					button(label, nil, primary, func() { m.Do(desk.Action{Do: desk.OpenChat, ID: k.Chat, App: k.App, Name: k.Name}) })
@@ -289,7 +303,7 @@ func (m *Model) also(x dayView) {
 	if x.Of.Key != "" { // there it is among the rest
 		life = nil
 	}
-	if len(x.Decided)+len(x.Lapsed)+len(x.Steps)+len(life)+len(minor)+len(open) == 0 {
+	if len(x.Meetings)+len(x.Decided)+len(x.Lapsed)+len(x.Steps)+len(life)+len(minor)+len(open) == 0 {
 		return
 	}
 	section(t.Besides, func() {
@@ -313,6 +327,15 @@ func (m *Model) also(x dayView) {
 		}
 		put(t.Smaller, icons.Ellipsis, toneQuiet, t.SmallerSub, len(minor), list(minor))
 		put(t.Open, icons.Hourglass, toneWait, t.OpenSub, len(open), list(open))
+		var met string
+		if len(x.Meetings) > 0 {
+			met = x.Meetings[0].Title
+		}
+		put(t.Meetings, icons.Mic, toneAccent, met, len(x.Meetings), func() {
+			for _, k := range x.Meetings {
+				m.recordedMeeting(k)
+			}
+		})
 		var sub string
 		if len(x.Decided) > 0 {
 			sub = x.Decided[0].Text
@@ -471,7 +494,7 @@ func (m *Model) origin(k desk.Handled) {
 		if label := m.T.OpenChat[k.App]; label != "" && k.Chat != "" && m.chatOpens(k.App) {
 			button(label, icons.ExternalLink, plain, func() { m.Do(desk.Action{Do: desk.OpenChat, ID: k.Chat, App: k.App, Name: k.Name}) })
 		}
-		if k.Session != "" && !m.afar() {
+		if k.Session != "" && m.sessionOpens() {
 			button(m.T.OpenSession, icons.SquareTerminal, plain, func() { m.Do(desk.Action{Do: desk.Open, ID: k.Session, Name: k.SessionName}) })
 		}
 	})
@@ -515,6 +538,32 @@ func (m *Model) finish(state string, k desk.Fate, name string) {
 	if onPhone {
 		b.Style(s.Width(40), s.Height(40))
 	}
+}
+
+// recordedMeeting is a recorded meeting, with the way to all that came of it.
+func (m *Model) recordedMeeting(k desk.Met) {
+	t := m.T.Rec
+	when := words.Clock(k.At.Local())
+	if !k.Exact {
+		when = t.Made(when)
+	}
+	about := []string{when}
+	if k.Tasks > 0 {
+		about = append(about, t.Tasks(k.Tasks))
+	}
+	if k.Open > 0 {
+		about = append(about, t.Undecided(k.Open))
+	}
+	ui.Row().Style(s.Gap(12), s.Padding(6, 0), s.Align(s.Start)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			ui.Text(k.Title).Style(strong).Selectable()
+			for _, said := range k.Decided {
+				ui.Text(said).Style(normal).Selectable()
+			}
+			ui.Text(dotted(about...)).Style(small, digits)
+		})
+		button(t.Open, nil, plain, func() { m.openHit(desk.Hit{Kind: "recording", Ref: k.ID, Title: k.Title}) }).Label(t.Open + " " + k.Title)
+	})
 }
 
 func (m *Model) decided(k desk.Decided) {

@@ -485,7 +485,8 @@ test("the look runs in the background, once for everybody who comes in that hour
   expect(keepCurrent(env, NOW, self, bin)).toBe(true);
   expect(keepCurrent(env, NOW + 1, self, bin)).toBe(false);
   for (let i = 0; i < 100 && !existsSync(mark); i++) await Bun.sleep(20);
-  expect(readFileSync(mark, "utf8")).toBe("_update-check\n");
+  for (let i = 0; i < 100 && readFileSync(mark, "utf8").split("\n").length < 3; i++) await Bun.sleep(20);
+  expect(readFileSync(mark, "utf8").trim().split("\n").sort()).toEqual(["_keep-tools", "_update-check"]); // this version has not looked at the tools yet
   noteFound(env, { next_at: NOW + 3600 });
   expect(keepCurrent(env, NOW + 3601, self, bin)).toBe(true);
 });

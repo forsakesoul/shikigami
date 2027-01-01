@@ -67,9 +67,11 @@ import { douyinAccounts, followDouyin } from "../oncall-douyin.ts";
 import { followWecom, wecomPage } from "../oncall-wecom.ts";
 import { followFront, frontPage } from "../oncall-front.ts";
 import { notesPage } from "../oncall-notes.ts";
+import { meetingsIn } from "../../meetings.ts";
 import { receivePage } from "../oncall-receive.ts";
 import { toolsPage } from "../oncall-tools.ts";
 import { followMail, mailRound } from "../oncall-mail.ts";
+import { followRefused } from "./ai-refused.ts";
 import { datesPage, followDates } from "../oncall-dates.ts";
 import { followAnswers } from "../answer.ts";
 import { followTry } from "../try-one.ts";
@@ -77,7 +79,7 @@ import { followAssistant } from "../assistant.ts";
 import { followWaiting } from "../waiting.ts";
 import { followGivings } from "../give.ts";
 import { followSides } from "../sides.ts";
-import { moveHost, moveMatter } from "../move.ts";
+import { moveDeps, moveHost, moveMatter } from "../move.ts";
 import { followTodos, todosPage } from "../oncall-todos.ts";
 import { dailyPage, followDaily } from "../oncall-daily.ts";
 import { memoryPage, recallCommand } from "../oncall-memory.ts";
@@ -179,7 +181,7 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     return;
   }
   const skip = args[0] === "app" && args[1] === "skip" /* a word: an older one ends at a flag that it does not know */ ? (args[2] ?? "").split(",") : [];
-  if (args[0] === "app") return app((at) => withApps(new Desk(undefined, undefined, party), undefined, true, at, skip), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk), (desk, told) => standings(desk, asks(skip), told), (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage(), helping, frontPage(), todosPage(), (desk) => memoryPage(() => desk), (desk) => backupPage(() => desk), skip, (desk) => notesPage(desk), receivePage());
+  if (args[0] === "app") return app((at) => withApps(new Desk(undefined, undefined, party), undefined, true, at, skip), douyinAccounts(), mailRound(() => receiverRunning()), datesPage(), (desk) => dailyPage(() => desk, undefined, undefined, undefined, undefined, () => meetingsIn(process.env)), (desk, told) => standings(desk, asks(skip), told), (desk) => toolsPage(desk, douyinAccounts(), wecomPage()), joining, wecomPage(), helping, frontPage(), todosPage(), (desk) => memoryPage(() => desk), (desk) => backupPage(() => desk), skip, (desk) => notesPage(desk), receivePage());
   if (args[0] === "recall") { process.exitCode = recallCommand(args.slice(1), detectLang(), () => withApps(new Desk(undefined, undefined, party))); return; }
   const desk = withApps(new Desk(undefined, undefined, party));
   if (from !== "" && asksFirst(from)) desk.set(SET_UP_IN, from);
@@ -196,11 +198,12 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
     void followWecom(desk);
     followFront(desk);
     void followMail(desk);
+    void followRefused(desk);
     void followDates(desk);
     void followWaiting(desk);
     const crew = async () => { const data = await who(process.env, () => askOcs(process.env), { need: [] }); return data && roster(data)?.sessions; };
     void followGivings(desk, async () => { const all = await crew(); return all ? (owner) => all.find((s) => s.keys.includes(owner.toLowerCase()))?.busy === true : undefined; },
-      (g) => (g.kind === "thing" ? moveMatter(g.app, g.id, g.to) : moveHost(g.app, g.chat, g.to, undefined, g.group)));
+      (g) => { const d = moveDeps(g.app, localeOf(desk.get("locale"))); return g.kind === "thing" ? moveMatter(g.app, g.id, g.to, d) : moveHost(g.app, g.chat, g.to, d, g.group); });
     void followSides(desk, async () => { const all = await crew(); return all ? (owner) => all.some((s) => s.keys.includes(owner.toLowerCase())) : undefined; });
     void followAnswers(desk);
     void followTry(desk);

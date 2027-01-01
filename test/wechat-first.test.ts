@@ -1,0 +1,61 @@
+// The first use of WeChat says what it waits for, and an upgrade says that it is one (#802). All invented.
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { LOCALES } from "../src/i18n.ts";
+import { asks } from "../src/platforms/oncall-apps.ts";
+import { stepOf, WechatApi, WechatDesk, wechatTrouble } from "../src/platforms/oncall-wechat.ts";
+import { maintenance } from "../src/platforms/wechat/hold.ts";
+import { wechatSetup } from "../src/platforms/wechat/wechat-setup.ts";
+import { holdPath, whileUpgrading } from "../src/tool-hold.ts";
+import { autoCleanupTempDirs, tempDir } from "./tmp";
+autoCleanupTempDirs();
+
+const own = { home: process.env.HOME, shikigami: process.env.SHIKIGAMI_HOME };
+beforeEach(() => { process.env.HOME = tempDir("wx-first-home-"); process.env.SHIKIGAMI_HOME = tempDir("wx-first-"); });
+afterEach(() => { for (const [k, v] of [["HOME", own.home], ["SHIKIGAMI_HOME", own.shikigami]] as const) if (v === undefined) delete process.env[k]; else process.env[k] = v; });
+
+const ACTIVE = { subscription: "active", clone_ready: true }, OPEN = { wechat_running: true };
+test("each step of the set-up has its name, in the order of its window", () => {
+  for (const [v, step] of [
+    [{ subscription: "missing", clone_ready: false }, "code"], [{ subscription: "needs_renewal", clone_ready: true }, "renew"],
+    [{ subscription: "active", clone_ready: false }, "copy"], [{ ...ACTIVE, service: { wechat_running: false } }, "shut"],
+    [{ ...ACTIVE, service: { ...OPEN, logged_in: false } }, "scan"], [{ ...ACTIVE, service: { ...OPEN, logged_in: true, data_ready: false } }, "finish"],
+    [{ ...ACTIVE, service: { ...OPEN, logged_in: true, data_ready: true } }, undefined], [{ ...ACTIVE, service: null }, undefined],
+    [{ subscription: "unavailable", clone_ready: true }, undefined], [{}, undefined],
+  ] as const) expect([v, stepOf(v)]).toEqual([v, step]);
+});
+test("where it stands comes with the step; what is not known stays unclear, and nothing is asked while it works", async () => {
+  let says: object = { subscription: "missing", clone_ready: false }, works = false, looked = 0;
+  const api = new WechatApi("wechat-use", async () => { looked++; return { code: 0, stderr: "", stdout: JSON.stringify(says) }; },
+    () => { if (works) return { expected_account: "wxid_me" }; throw wechatTrouble("", "错误：请先激活"); });
+  const d = new WechatDesk(api, tempDir("wx-first-desk-")), look = () => asks().wechat!(d);
+  try {
+    expect(await look()).toEqual({ state: "signin", step: "code" });
+    says = { ...ACTIVE, service: { ...OPEN, logged_in: false } };
+    expect(await look()).toMatchObject({ state: "signin", step: "scan" });
+    says = {};
+    await expect(look()).rejects.toThrow();
+    // During an upgrade it is not asked, so that what was known before holds.
+    says = { subscription: "missing" };
+    await whileUpgrading(["wechat-use"], 60_000, async () => { await expect(look()).rejects.toThrow(); });
+    looked = 0; works = true;
+    expect([await look(), looked]).toEqual([{ state: "ready" }, 0]);
+  } finally { d.db.close(); }
+});
+test("an upgrade by Shikigami holds WeChat for as long as it takes, also when it fails, and only that of wechat-use", async () => {
+  await whileUpgrading(["mail-use"], 60_000, async () => expect(maintenance()).toBeFalse());
+  await expect(whileUpgrading(["mail-use", "wechat-use"], 60_000, async () => { expect(maintenance()).toBeTrue(); throw Error("no network"); })).rejects.toThrow("no network");
+  expect([maintenance(), existsSync(holdPath())]).toEqual([false, false]);
+  writeFileSync(holdPath(), JSON.stringify({ schema: "wechat-use/maintenance/v1", until_unix_ms: Date.now() - 1 })); // whoever wrote it is gone
+  expect(maintenance()).toBeFalse();
+});
+test("an old wechat-use is upgraded before the window opens, a new one is left alone", () => {
+  for (const l of LOCALES) for (const [version, upgrades] of [["1.19.51", true], ["1.9.9", true], ["1.19.52", false], ["1.20.0", false]] as const) {
+    const bin = tempDir("wx-first-bin-"), log = join(bin, "log");
+    writeFileSync(join(bin, "wechat-use"), "#!/bin/sh\n[ \"$1\" = --version ] && echo \"wechat " + version + "\" && exit 0\necho $1 >> '" + log + "'\n[ $1 != upgrade ]\n", { mode: 0o755 });
+    const r = spawnSync("sh", [], { input: wechatSetup(l, bin + ":/usr/bin:/bin"), env: { HOME: bin }, encoding: "utf8" });
+    expect([version, r.stderr, readFileSync(log, "utf8")]).toEqual([version, "", upgrades ? "upgrade\nsetup\n" : "setup\n"]); // it goes on when that failed
+  }
+});

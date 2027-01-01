@@ -127,7 +127,7 @@ One is enough, and none needs another.
 The four on trial have not yet run with a real account. [Tell us how it goes](https://github.com/leeguooooo/shikigami/issues) if you try one. Which direct chats and groups each can cover is in the [on-call guide](docs/oncall.md).
 
 > [!WARNING]
-> **WeChat may penalise your account.** It reportedly announced on December 3, 2026 that automatic replies and running several WeChats count as banned tools. Shikigami does both there, so do not use a WeChat account that matters to you. [Telegram](docs/oncall.md#telegram) and [WhatsApp](docs/oncall.md#whatsapp) may restrict an account too.
+> **WeChat may penalise your account.** It reportedly announced on December 3, 2026 that automatic replies and running several WeChats count as banned tools. Shikigami does both there, so do not use a WeChat account that matters to you. Read [how to lower the risk](docs/oncall.md#using-it-with-less-risk) first. WeChat also needs an activation code, which you ask for in Telegram and a person approves within 1 to 24 hours. [Telegram](docs/oncall.md#telegram) and [WhatsApp](docs/oncall.md#whatsapp) may restrict an account too.
 
 ## How it works
 

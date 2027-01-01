@@ -44,7 +44,7 @@ func TestSensitiveToolIsShownFirst(t *testing.T) {
 	if b.m.toolOn.Peek() != x.ID || !b.tt.HasText(x.Sees[0]) {
 		t.Fatalf("%q", b.tt.Texts())
 	}
-	b.click(b.m.T.Tools.Back)
+	b.goBack()
 	if b.m.toolOn.Peek() != "" {
 		t.Error("did not go back")
 	}
@@ -138,6 +138,60 @@ func TestToolColorsThatAreNone(t *testing.T) {
 }
 
 // TOOL_SHOTS=dir draws the pages, to look at.
+// A tool too old for something is said wherever that is, with an update to
+// press only where pressing helps.
+func TestToolTooOldIsSaid(t *testing.T) {
+	b := open(t, demo.Normal, pageTools)
+	w := b.m.T.Tools
+	old := func(why string) {
+		b.alter(func(s *desk.Snapshot) {
+			box := *s.Tools
+			box.Short = []desk.ShortTool{{ID: "mail-use", Have: "1.3.2", Least: "1.4.0", Why: why, Text: "mail-use 1.3.2 is too old", For: []string{"mailbox"}}}
+			s.Tools = &box
+		})
+	}
+	for _, why := range []string{"soon", "unreleased", "busy", "off", "failed"} {
+		old(why)
+		b.has("mail-use 1.3.2 is too old")
+		if got, want := b.tt.HasText(w.Now), why == "off" || why == "failed"; got != want {
+			t.Errorf("%s: a button is %v", why, got)
+		}
+	}
+	b.m.showTool("mail-use")
+	b.settle()
+	old("off") // opening a page has the tools looked at anew
+	b.has("mail-use 1.3.2 is too old")
+	b.m.showTool("chrome-use")
+	b.settle()
+	old("off")
+	if b.tt.HasText("mail-use 1.3.2 is too old") {
+		t.Error("said on the page of another tool")
+	}
+	b.m.showTool("")
+	b.settle()
+	old("off")
+	b.click(w.Now + " mail-use")
+	if x := b.tool("mail-use"); x.Behind {
+		t.Error("not updated")
+	}
+}
+
+// What the AI reads about a tool was left alone by an update: it is said, and
+// replaced on a press.
+func TestToolOldCopyIsReplaced(t *testing.T) {
+	b := open(t, demo.Normal, pageTools)
+	b.alter(func(s *desk.Snapshot) {
+		box := *s.Tools
+		box.Copies = []desk.ToolCopies{{ID: "ocs", Text: "the old text about ocs"}}
+		s.Tools = &box
+	})
+	b.has("the old text about ocs")
+	b.click(b.m.T.Tools.NewCopy + " ocs")
+	if b.tt.HasText("the old text about ocs") {
+		t.Error("still there")
+	}
+}
+
 func TestToolShots(t *testing.T) {
 	dir := os.Getenv("TOOL_SHOTS")
 	if dir == "" {
@@ -167,6 +221,14 @@ func TestToolShots(t *testing.T) {
 				b.tt.SetDark(dark)
 				b.tt.SetScale(2)
 				b.settle()
+				if x.id == "" {
+					b.alter(func(s *desk.Snapshot) {
+						box := *s.Tools
+						box.Short = []desk.ShortTool{{ID: "mail-use", Why: "off", Text: "mail-use 1.3.2 太旧，查新邮件要 1.4.0。自动更新关着"}, {ID: "chrome-use", Why: "unreleased", Text: "chrome-use 1.3.9 太旧，替会话登录网站要 1.4.0。这一版还没发布，发布后会自动装上"}}
+						box.Copies = []desk.ToolCopies{{ID: "ocs", Text: "ocs 给 AI 看的使用说明还是旧的：你这份和官方发布的不一样，可能有人改过，所以更新时没动它。换成新的会把旧的留一份备份。"}}
+						s.Tools = &box
+					})
+				}
 				b.tt.Advance(2 * time.Second)
 				look := map[bool]string{false: "light", true: "dark"}[dark]
 				shoot(t, filepath.Join(dir, x.name+"-"+lang+"-"+look+".png"), b.tt.Image())

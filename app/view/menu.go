@@ -150,6 +150,8 @@ type trouble struct {
 	do  desk.Action
 	// lead is the app whose own window leads through signing in, instead of do.
 	lead desk.App
+	// back is the app that a phone signs in to again, instead of do.
+	back desk.App
 	// set is the setting where the step is taken, instead of do.
 	set string
 }
@@ -177,6 +179,8 @@ func (m *Model) trouble() *trouble {
 			out.sub, out.fix = how, t.Apps.Again
 		} else if !m.afar() {
 			out.lead = desk.Lark
+		} else if m.seals() != nil {
+			out.fix, out.back = t.Back.Yes, desk.Lark
 		}
 		return out
 	default:
@@ -190,12 +194,24 @@ func (m *Model) trouble() *trouble {
 			continue
 		}
 		out := &trouble{title: t.Menu.Unread(name(c.App)), sub: t.Menu.Expired, do: desk.Action{Do: desk.Connect, App: c.App}}
+		if c.Step == "held" {
+			continue // mood says it, and there is nothing to mend
+		}
 		switch c.State {
 		case "signin":
 			// What the service says names a command here, and the button needs none.
 			out.fix = t.Menu.SignIn(name(c.App))
 			if c.App == desk.WeChat {
 				out.sub, out.fix = t.Apps.WeChatShut, t.Apps.OpenWeChat
+				if at := t.WxSteps.At[c.Step]; at != "" {
+					out.sub = at
+				}
+				switch c.Step {
+				case "renew", "copy", "finish", "code":
+					out.fix = t.Apps.SetUp
+				case "scan":
+					out.sub = t.WxSteps.Scan // the other button is in the settings
+				}
 			}
 			if slices.Contains(windowed, c.App) {
 				out.lead = c.App
@@ -209,7 +225,12 @@ func (m *Model) trouble() *trouble {
 			continue
 		}
 		if m.afar() {
-			out.fix = "" // that is done at the Mac
+			out.fix, out.lead = "", "" // that is done at the Mac
+			if c.State == "signin" && m.seals() != nil && slices.Contains(desk.Backs, c.App) {
+				out.fix, out.back = t.Back.Yes, c.App
+			} else if c.State == "signin" && onPhone {
+				out.sub += "\n" + t.Back.OnMac(name(c.App))
+			}
 		}
 		return out
 	}
@@ -261,6 +282,10 @@ func (m *Model) Mend(open func()) {
 	if x.lead != "" {
 		open()
 		m.connect(x.lead)
+		return
+	}
+	if x.back != "" {
+		m.agreeHere(desk.BackAsk(x.back), false)
 		return
 	}
 	if x.set != "" {
@@ -344,6 +369,8 @@ func (m *Model) Glance() Glance {
 			g.Icon = icons.DutyPaused
 		case x.Trial:
 			g.Icon = icons.DutyTrying
+		case now.tone == toneWait:
+			g.Icon = icons.DutyPaused
 		case now.tone == toneQuiet:
 			g.Icon = icons.DutyNone
 		default:

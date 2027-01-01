@@ -58,10 +58,12 @@ type Text struct {
 	Same      Same
 	SignIn    SignIn
 	Seal      Seal
+	Back      Back
 	InForce   InForce
 	NoMore    NoMore
 	Receive   Receive
 	WxNews    WeChatNews
+	WxSteps   WeChatSteps
 	Awake     Awake
 	Folder    Folder
 	Away      Away
@@ -95,6 +97,7 @@ type Text struct {
 	Memory    Memory
 	Notes     Notes
 	Bring     Bring
+	Rec       Recordings
 	Net       Net
 	Tune      Tune
 	AI        AI

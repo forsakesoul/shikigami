@@ -127,7 +127,7 @@ curl -fsSL https://shikigami.leeguoo.com/install.sh | sh
 标「试用」的四个还没用真实账号跑过，[欢迎试了告诉我们](https://github.com/leeguooooo/shikigami/issues)。每个软件能接哪些私聊和群，见[值班说明](docs/oncall.zh-CN.md)。
 
 > [!WARNING]
-> **微信账号有被处置的风险。** 据报道，微信 2026 年 12 月 3 日公告把自动回复和账号多开列为外挂，式神在微信里两样都沾，重要的微信号别用。[Telegram](docs/oncall.zh-CN.md#telegram) 和 [WhatsApp](docs/oncall.zh-CN.md#whatsapp) 也可能限制账号。
+> **微信账号有被处置的风险。** 据报道，微信 2026 年 12 月 3 日公告把自动回复和账号多开列为外挂，式神在微信里两样都沾，重要的微信号别用。用之前先看[怎么用风险小一些](docs/oncall.zh-CN.md#怎么用风险小一些)。微信还要一个激活码，在 Telegram 里申请，人工审核 1 到 24 小时。[Telegram](docs/oncall.zh-CN.md#telegram) 和 [WhatsApp](docs/oncall.zh-CN.md#whatsapp) 也可能限制账号。
 
 ## 它怎么工作
 

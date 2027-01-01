@@ -113,9 +113,8 @@ func TestEverySettingIsFound(t *testing.T) {
 	if b.m.aim.Peek() != "" {
 		t.Error("it still stands out")
 	}
-	b.click(w.Made.Back)
-	b.has(w.Appearance)
-	b.click(w.Made.Back)
+	b.goBack()
+	b.has(w.Notify.Quiet) // with what was looked for
 	b.click(w.Shelves.Find)
 	b.tt.Type("zzzz")
 	b.settle()

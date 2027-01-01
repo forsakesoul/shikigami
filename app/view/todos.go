@@ -26,7 +26,7 @@ func (m *Model) todos() desk.Todos {
 // decided is on the Overview, and the page says so.
 func (m *Model) todo() {
 	t := m.T.Todos
-	column(t.Title, nil)
+	m.column(t.Title, nil)
 	some := func(is func(desk.Todo) bool) func() []desk.Todo {
 		return func() []desk.Todo {
 			return slices.DeleteFunc(slices.Clone(m.todos().Items), func(x desk.Todo) bool { return !is(x) })
@@ -37,7 +37,7 @@ func (m *Model) todo() {
 			section(func() string { return dotted(title, itoa(len(of()))) }, func() { rows(of, m.duty) })
 		})
 	}
-	sheet(func() {
+	m.sheet(func() {
 		ui.Column().Style(card).Children(func() {
 			setting(t.Switch, m.todoSub, func() {
 				m.options(t.Switch, func() int {
@@ -102,8 +102,7 @@ func (m *Model) toReminders(how string) {
 		switch how {
 		case "none":
 			button(t.Get, nil, plain, func() {
-				m.Go(pageTools)
-				m.toolOn.Set(remindersTool)
+				m.jump(func() { m.leadTo(pageTools); m.toolOn.Set(remindersTool) })
 			})
 		case "access":
 			button(t.Allow, nil, primary, m.press(desk.TodoAllow, "", "")).Disabled(m.locked)
@@ -115,6 +114,9 @@ func (m *Model) toReminders(how string) {
 func (m *Model) duty(x desk.Todo) {
 	t := m.T.Todos
 	ink, icon := toneAccent, icons.Mail
+	if x.Recording != "" {
+		icon = icons.Mic
+	}
 	switch {
 	case x.Done:
 		ink, icon = toneGood, icons.Check
@@ -168,6 +170,9 @@ func (m *Model) duty(x desk.Todo) {
 						}
 						m.press(do, x.ID, x.Title)()
 					}).Label(m.T.Round.Look + " " + x.Title).Disabled(m.locked)
+				}
+				if x.Recording != "" {
+					button(m.T.Rec.Open, icons.Mic, plain, func() { m.openHit(desk.Hit{Kind: "recording", Ref: x.Recording, Title: x.Where}) }).Label(m.T.Rec.Open + " " + x.Title)
 				}
 				if !x.Done {
 					press(t.Drop, nil, bare, desk.TodoDrop)

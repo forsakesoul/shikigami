@@ -38,7 +38,7 @@ import { heardIn, type Heard } from "./waiting.ts";
 import type { StyleSource } from "./lark/style.ts";
 import { Desk, home, receiverRunning } from "./lark/oncall.ts";
 import type { Hit } from "./lark/oncall-menu.ts";
-import { cannotQuote, Moved, needsQuote, NotQuoted, QUOTES_FROM, stillThere, withoutMentions } from "./oncall-wechat-quote.ts";
+import { cannotQuote, Moved, needsQuote, NotQuoted, stillThere, withoutMentions } from "./oncall-wechat-quote.ts";
 import { cliRunner } from "./run.ts";
 import type { OwnChat } from "./own-chat.ts";
 import type { CliRun } from "./types.ts";
@@ -49,6 +49,7 @@ import { later } from "./later.ts";
 import { answered, LOOK_MS, Silent } from "./look.ts";
 import { maintenance, STALLED, UNCONFIRMED } from "./wechat/hold.ts";
 import { WECHAT_CHAT, WECHAT_CHAT_RE, WECHAT_MESSAGE_RE, WECHAT_SELF, accountsOf, isObject, json, toWechatMessage, wechatCliPath, wechatToMe } from "./wechat/chat.ts";
+import { least } from "../tool-needs.ts";
 
 /** Accounts that are not a person. */
 const SYSTEM = /^(?:gh_.*|filehelper|weixin|fmessage|medianote|floatbottle|newsapp|notifymessage|qqmail|tmessage)$/;
@@ -94,6 +95,20 @@ export function wechatTrouble(stdout: string, stderr: string): WechatTrouble {
   return new WechatTrouble((l) => setup[l].wechatTool(detail.slice(0, 120)), false, named);
 }
 const reasonOf = (e: unknown, l: Locale): string => (e instanceof WechatTrouble ? e.text(l) : e instanceof Error ? e.message.slice(0, 100) : "check WeChat");
+/** code: no activation code yet, renew: it ran out, copy: no second WeChat yet, shut: that is closed, scan: nobody signed in there, finish: signed in
+ * and not readable yet. The app is told "held" too, while it is being upgraded. */
+export type WechatStep = "code" | "renew" | "copy" | "shut" | "scan" | "finish";
+const STEP_MS = 3_000;
+/** From `wechat-use setup --json`, in the order in which its window goes. */
+export function stepOf(v: Record<string, unknown>): WechatStep | undefined {
+  const s = isObject(v.service) ? v.service : {};
+  if (v.subscription === "missing") return "code";
+  if (v.subscription === "needs_renewal") return "renew";
+  if (v.clone_ready === false) return "copy";
+  if (s.wechat_running === false) return "shut";
+  if (s.wechat_running !== true) return undefined;
+  return s.logged_in === false ? "scan" : s.logged_in === true && s.data_ready === false ? "finish" : undefined;
+}
 type Session = Target & { at: number; type: unknown };
 
 /** Some of its databases cannot be opened now, so messages may be missing. */
@@ -188,6 +203,12 @@ export class WechatApi implements DeskApi {
     const r = json(await this.run(["setup", "--json"])), service = r.ok && isObject(r.value) ? r.value.service : undefined;
     return isObject(service) && typeof service.wechat_running === "boolean" ? service.wechat_running : undefined;
   }
+  /** What its setting up, or signing in to it, still waits for. Undefined when wechat-use does not say so soon. */
+  async step(): Promise<WechatStep | undefined> {
+    if (this.pin) return undefined;
+    const r = await Promise.race([this.quick(["setup", "--json"]), Bun.sleep(STEP_MS)]), v = r ? json(r) : undefined;
+    return v?.ok && isObject(v.value) ? stepOf(v.value) : undefined;
+  }
   /** Opens that WeChat, never the user's main one, and not while wechat-use keeps it closed. */
   async open(front = false): Promise<boolean> {
     // wechat-use tells the path of the first copy only.
@@ -268,7 +289,7 @@ export class WechatApi implements DeskApi {
   /** Comments of others below the user's own posts in Moments. What friends say to each other there is not for the user. */
   async comments(from: number, known: ReadonlySet<string>): Promise<Comment[] | undefined> {
     const rows = await this.rows("sns-notifications", "-n", "200");
-    if (rows.some((x) => !("comment_id" in x))) return undefined; // from before wechat-use 1.19.56
+    if (rows.some((x) => !("comment_id" in x))) return undefined; // wechat-use is older than "wechat-comments" in tool-needs.ts
     const word = (v: unknown): string => (typeof v === "string" ? v.trim() : ""), ID = /^[\w-]{1,64}$/;
     const out = rows.flatMap((x): Comment[] => {
       const post = word(x.post_id), comment = word(x.comment_id), by = word(x.from_wxid), to = word(x.reply_to_wxid), text = word(x.content), at = (Number(x.create_time) || 0) * 1000;
@@ -280,7 +301,7 @@ export class WechatApi implements DeskApi {
     const names = await this.remarks([...new Set(out.map((c) => c.who))]).catch(() => new Map<string, string>());
     return out.map((c) => ({ ...c, name: names.get(c.who) ?? c.name, said: (said.get(c.post) ?? "").slice(0, 300) }));
   }
-  async answersComments(): Promise<boolean> { return this.atLeast("1.19.57"); }
+  async answersComments(): Promise<boolean> { return this.atLeast(least("wechat-comment-answer")); }
   /** Below the user's own post, to somebody else's comment. wechat-use keeps the request by its id, and one that went out or may
    *  have is never sent again. */
   async answerComment(c: Comment, text: string, key: string): Promise<"sent" | "failed" | "gone" | "unsupported" | "unsure"> {
@@ -463,7 +484,7 @@ export class WechatApi implements DeskApi {
   private async apart(chat: string, id: string | undefined): Promise<LarkMessage[] | undefined> {
     if (!chat.endsWith("@chatroom") || id === undefined || !WECHAT_MESSAGE_RE.test(id) || BigInt(id) >= 2n ** 63n) return undefined;
     const { messages } = await this.read({ chat, scope: "group", name: "", since: 0 }, true);
-    return needsQuote(messages, id) && (await this.atLeast(QUOTES_FROM)) ? messages : undefined;
+    return needsQuote(messages, id) && (await this.atLeast(least("wechat-quote"))) ? messages : undefined;
   }
   /** WeChat refused the quote and sent nothing. The group is read again: where it is still at that, the answer goes out without
    * a quote, with a real mention if there can be one. Otherwise it is not sent. */
@@ -473,7 +494,7 @@ export class WechatApi implements DeskApi {
     catch (e) { throw new NotSent("Not sent. " + (e instanceof Error ? e.message : "The chat could not be read again")); }
     if (!stillThere(seen, messages, id)) throw new Moved("Not sent. WeChat could not quote that message, and the group has gone on to other things");
     const from = messages.find((m) => m.message_id === id)?.sender?.id, who = wxid ?? (from && from !== this.owner ? this.memberId(from) : undefined);
-    if (who !== undefined && validMember(who) && (await this.atLeast("1.19.49"))) {
+    if (who !== undefined && validMember(who) && (await this.atLeast(least("wechat-mention")))) {
       // Only a clear refusal leads on to the text alone.
       try { return await this.deliver(chat, text, randomUUID(), approved, who); } catch (e) { if (!(e instanceof NotSent)) throw e; }
     }
@@ -500,8 +521,8 @@ export class WechatApi implements DeskApi {
     if (!chat.endsWith("@chatroom") || !validMember(wxid)) throw new NotSent("Expected a WeChat group and member wxid");
     try { this.check(chat); } catch (e) { throw new NotSent(e instanceof Error ? e.message : "WeChat preflight failed"); }
     // Older or private builds may replace a mention with a visual prefix.
-    if (!(await this.atLeast("1.19.49")))
-      throw new NotSent("Not sent. WeChat mentions require a public wechat-use build (1.19.49 or newer)");
+    if (!(await this.atLeast(least("wechat-mention"))))
+      throw new NotSent("Not sent. WeChat mentions require a public wechat-use build (" + least("wechat-mention") + " or newer)");
     await this.deliver(chat, text, randomUUID(), false, wxid);
   }
   async say(chat: string, text: string): Promise<void> {

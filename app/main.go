@@ -144,6 +144,11 @@ func main() {
 				defer cancel()
 				return a.link.Agreed(ctx, x, choice, time.Now(), by.Name, by.Key)
 			}
+			a.host.Renew = func(app desk.App, step string) (desk.Joined, error) {
+				ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+				defer cancel()
+				return a.link.SignBack(ctx, app, step)
+			}
 			a.host.Prove = func(name string) error {
 				return prove(words.For(mygo.App.Locale()).Macs.Prove(name))
 			}
@@ -169,7 +174,7 @@ func main() {
 	// Not a build of one's own, nor one that cannot be written to.
 	updating := !*made && !quietly && mygo.Updater.Enabled()
 	if *page != "" {
-		a.m.Go(*page)
+		a.m.Visit(*page)
 	}
 	switch *theme {
 	case "light":

@@ -29,7 +29,7 @@ func open(t *testing.T, scene demo.Scene, page string) *bench {
 	b := &bench{T: t, d: demo.New(scene, "zh-Hans"), todo: make(chan func(), 64)}
 	b.d.Delay = 0
 	b.m = NewModel(b.d, words.For("zh-Hans"), func(fn func()) { b.todo <- fn })
-	b.m.Go(page)
+	b.m.Visit(page)
 	b.m.chatTab.Set(1)                        // all chats
 	b.m.MemoryList.Set(1)                     // around_test.go has the map
 	b.tt = ui.NewTester(b.m.Main, 1080, 2800) // the page of dates has up to 24 hours
@@ -52,7 +52,7 @@ func within(t *testing.T, scene demo.Scene, page string) *bench {
 // turn goes to a page of the settings.
 func (b *bench) turn(page string) {
 	b.Helper()
-	b.m.Go(pageSettings)
+	b.m.Visit(pageSettings)
 	b.m.enter(page)
 	b.settle()
 }

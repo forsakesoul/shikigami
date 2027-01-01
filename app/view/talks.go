@@ -202,9 +202,23 @@ func (m *Model) spotted() string {
 // give has another session answer in a chat, or see to a matter in one.
 func (m *Model) give(w carried, to string) {
 	if to == w.from {
+		m.stays(w, to)
 		return
 	}
 	m.giving(desk.Action{Do: w.do, ID: w.id, App: w.app, Name: w.name, Text: to}, w, to)
+}
+
+// stays says that it is with them already, so that a press is never without an
+// answer, and what keeps on-call from writing there.
+func (m *Model) stays(w carried, to string) {
+	ui.Untrack(func() struct{} {
+		say := ui.Toast{Title: m.T.Talks.Same(w.name, m.calls(to, desk.Chat{}))}
+		if to == desk.OnCall && m.snap.Get().Paused {
+			say.Description, say.Action, say.OnAction = m.T.Talks.Paused, m.T.ResumeAll, m.goOn
+		}
+		m.say(say)
+		return struct{}{}
+	})
 }
 
 func (m *Model) giving(a desk.Action, w carried, to string) {
@@ -226,7 +240,9 @@ func (m *Model) giving(a desk.Action, w carried, to string) {
 				m.say(ui.Toast{Title: t.Opening})
 			case got.Later:
 				m.say(ui.Toast{Title: t.Then})
-			case got.From != to:
+			case got.From == to:
+				m.stays(w, to)
+			default:
 				back := w
 				back.from = to
 				m.say(ui.Toast{Title: t.Gave(w.name, ui.Untrack(func() string { return m.calls(to, desk.Chat{}) })), Description: t.Told, Timeout: 8 * time.Second,
@@ -449,8 +465,8 @@ func (m *Model) hall() {
 				case spotPast:
 					m.sessions()
 				case spotWaits:
-					column(m.T.Waits.Tab, nil)
-					sheet(m.whoWaits)
+					m.column(m.T.Waits.Tab, nil)
+					m.sheet(m.whoWaits)
 				default:
 					m.talksOf(spot)
 				}
@@ -594,7 +610,7 @@ func (m *Model) hands(follow func(carried, ui.Point)) {
 				iconButton(icons.Search, t.FindOld, func() { m.spot.Set(spotPast) })
 			}
 		})
-		ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+		ui.ScrollView().TrackScroll(m.scrolled("hands")).Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 			ui.Column().Style(s.Padding(2, 8, 20, 8), s.Gap(1)).Children(func() {
 				plainRow(spotAll, "", icons.MessagesSquare, t.All, func() int { return len(m.snap.Get().Chats) })
 				waits := func() int { x := m.snap.Get(); return len(x.Decide) + len(waitsOf(x.Waiting, false)) }
@@ -639,7 +655,7 @@ func (m *Model) handMenu(menu *ui.Menu, h desk.Hand) {
 	}
 	id := cmp.Or(x.ID, h.ID)
 	do := func(v desk.Verb) func() { return func() { m.Do(desk.Action{Do: v, ID: id, Name: h.Name}) } }
-	if !m.afar() {
+	if m.sessionOpens() {
 		menu.Item(t.OpenSession).OnClick(do(desk.Open))
 	}
 	if x.ID == "" {
@@ -662,7 +678,7 @@ func (m *Model) handMenu(menu *ui.Menu, h desk.Hand) {
 // talksOf is the right side: the chats of a spot.
 func (m *Model) talksOf(spot string) {
 	t := m.T.Talks
-	query, scope := ui.NewSignal(""), m.talkScope
+	query, scope := stays(m, "find", ui.NewSignal("")), m.talkScope
 	title := func() string {
 		switch spot {
 		case spotAll:
@@ -676,6 +692,7 @@ func (m *Model) talksOf(spot string) {
 		return m.calls(spot, desk.Chat{})
 	}
 	ui.Row().DragWindow().Style(s.Height(barHeight), s.NoShrink(true), s.Align(s.Center), s.Gap(6), besideButtons(22, 18, func() float32 { return 0 })).Children(func() {
+		m.backButton(nil)
 		ui.Text(title).Style(heading, oneLine, s.Grow(1), s.MinWidth(0))
 		iconButton(icons.SlidersHorizontal, t.Filter, nil).Menu(func(menu *ui.Menu) {
 			for i, x := range []string{m.T.AllTab, m.T.PersonTab, m.T.GroupTab} {
@@ -689,7 +706,7 @@ func (m *Model) talksOf(spot string) {
 		}))
 		ui.SearchField(query).Placeholder(t.Find).Label(m.T.SearchChats).Style(s.Height(30), s.Width(180), s.NoShrink(true))
 	})
-	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+	ui.ScrollView().TrackScroll(m.scrolled("page")).Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 		ui.Column().Style(s.Padding(2, 12, 40, 12), s.Gap(16)).Children(func() {
 			if spot != spotAll && spot != spotNobody && spot != desk.OnCall {
 				m.aboutHand(spot)
@@ -731,10 +748,10 @@ func (m *Model) aboutHand(id string) {
 					return dotted(parts...)
 				}).Style(small, oneLine)
 			})
-			if !m.afar() {
+			if m.sessionOpens() {
 				ui.Show(func() bool { return now().State != desk.Waiting }, func() { button(m.T.OpenSession, icons.ExternalLink, plain, open) })
 			}
-			ui.Show(func() bool { return !m.afar() || !m.narrow() && m.threadOf(id).ID != "" }, func() {
+			ui.Show(func() bool { return m.sessionOpens() }, func() {
 				iconButton(icons.Ellipsis, m.T.More+" "+m.handTitle(ui.Untrack(now)), nil).Menu(func(menu *ui.Menu) { m.handMenu(menu, ui.Untrack(now)) })
 			})
 		})
@@ -747,7 +764,7 @@ func (m *Model) aboutHand(id string) {
 					}
 					return t.Waits
 				}).Style(strong, s.Grow(1), s.MinWidth(0), s.MaxLines(4))
-				if !m.afar() {
+				if m.sessionOpens() {
 					button(m.T.OpenSession, icons.ExternalLink, plain, open)
 				}
 			})
