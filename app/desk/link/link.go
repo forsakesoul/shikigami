@@ -49,8 +49,14 @@ type Client struct {
 	// Prove has the user prove that this Mac is theirs, before such a yes.
 	Prove   func(project, work string) error
 	passing sync.Mutex
-	telling sync.Mutex
-	looking sync.Mutex
+	// Grants and ProveSite are the same for signing in to websites.
+	Grants    Grants
+	ProveSite func(at desk.LoginAsk, choice string) error
+	// Signer, on a phone, agrees with the phone's own key.
+	Signer   Signer
+	granting sync.Mutex
+	telling  sync.Mutex
+	looking  sync.Mutex
 	// Notices, when set, shows notifications on this Mac.
 	Notices *Notices
 	// Renews, when set, tells whether an old shikigami may be brought up to
@@ -93,6 +99,8 @@ type Pairing struct {
 	// Open is asked for a link, and Answer is the user's word on a phone.
 	Open   func() error
 	Answer func(key string, yes bool)
+	// Lost is told that the user lost a phone.
+	Lost func()
 }
 
 type Pair struct {
@@ -141,12 +149,16 @@ type answer struct {
 	Talk *desk.Assist
 	// With the event "phone": a link is wanted, or the user answered.
 	Want   bool
+	Lost   bool
 	Answer *struct {
 		Key string
 		Yes bool
 	}
-	// Drop comes with the event "same": what the user took back.
+	// Drop comes with the events "same" and "site": what the user took back.
 	Drop []string
+	// With the event "site": it was used, at that time.
+	Used string
+	When int64
 	// Step comes with the event "step", before the first answer.
 	Step string
 	// With the events "notify" and "unnotify".
@@ -377,6 +389,7 @@ func (c *Client) talk(ctx context.Context, p *proc, how Command) (why desk.Fault
 	}
 	go c.Tell()
 	go c.tellPasses()
+	go c.tellSites()
 	c.mu.Lock()
 	away := c.away
 	c.mu.Unlock()
@@ -429,6 +442,9 @@ func (c *Client) greeting(lang string) map[string]any {
 	}
 	if c.Passes != nil {
 		m["shares"] = true
+	}
+	if c.Grants != nil {
+		m["sites"] = true
 	}
 	if c.Notices != nil {
 		m["notifies"] = true
@@ -507,6 +523,9 @@ func (c *Client) read(p *proc, out io.Reader) {
 					}
 				}()
 			}
+			if a.Lost && c.Pairing.Lost != nil {
+				go c.Pairing.Lost()
+			}
 			if a.Answer != nil {
 				go c.Pairing.Answer(a.Answer.Key, a.Answer.Yes)
 			}
@@ -517,6 +536,10 @@ func (c *Client) read(p *proc, out io.Reader) {
 				_ = c.Passes.Drop(a.Drop) // gone for this run also when the keychain does not answer
 				c.tellPasses()
 			}()
+			continue
+		}
+		if a.Event == "site" && c.Grants != nil {
+			go c.sited(a.Drop, a.Used, a.When)
 			continue
 		}
 		if a.Event == "state" && a.State != nil {

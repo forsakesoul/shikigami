@@ -222,6 +222,12 @@ type Giving struct{ To, State, Why string }
 type Hand struct {
 	ID, Name, Project, Asks string
 	State                   Session
+	// Untitled: Name says only that it is a session. Then Agent is the AI
+	// (claude, codex or pi), Began when it started, if that is known, and there
+	// is no Project where it runs in the home folder or a temporary one.
+	Untitled bool
+	Agent    string
+	Began    time.Time
 }
 
 // LastWord is the last message of a chat; Last is nil where there is none to show.
@@ -316,6 +322,8 @@ type Allowed struct {
 	Kind, ID, Who, Text, To string
 	At, Until, Last         time.Time
 	Count                   int
+	// Phone is the one that it was agreed to on, if not on the Mac.
+	Phone string
 }
 
 // Plugin is a program of the user's that sessions can hand a job to. It is not
@@ -373,14 +381,36 @@ type Ask struct {
 	Left bool
 	// Calm: a question without hurry. It is answered with Reply.
 	Calm bool
+	// Question is set where a session noted what it waits for. It is answered
+	// with Reply: the letter of one of Picks, or words. Next is what the
+	// session does then.
+	Question, Next string
+	// Picks is the choices, a line each. Best is the one it advises and Took
+	// the one it went ahead with as nobody answered, counted from 1; 0 is none.
+	Picks      string
+	Best, Took int
+	// Making: the user said that they are there, and the session makes a code
+	// that is good for a short while. CodeText is that code, to be scanned with
+	// CodeQR, until CodeTill. It is only shown, and kept nowhere.
+	Making   bool
+	CodeText string
+	CodeQR   bool
+	CodeTill time.Time
 	// Once: one yes is enough where all of Text shows. The service decides
 	// that, and again when the yes comes.
 	Once bool
+	// Heavy: it deletes, spends, gives access or goes live. A phone agrees to it
+	// with Seals alone.
+	Heavy bool
+	// Sealable: it would be Heavy, but no phone is registered yet, so a tap does.
+	Sealable bool
 	// Final is what of it cannot be undone, in the session's words.
 	Final string
 	// Same is the kind of work that the user can agree to as well; empty where
 	// they cannot, as on a phone.
 	Same Routine
+	// Site is set where a session wants to sign in to a website.
+	Site LoginAsk
 }
 
 // PluginRun is what became of a plugin run that the user agreed to. State is
@@ -494,6 +524,12 @@ type Pending struct {
 	Next  string
 	// Answered: they have written since.
 	Answered bool
+	// For is who waits for this from the user's side. Ready: it is done, and
+	// they have not been told.
+	For   string
+	Ready bool
+	// Due is when somebody said it would be done, or zero.
+	Due time.Time
 }
 
 // Mail is a mail that a session waits for: an answer to one, or with New any
@@ -969,6 +1005,7 @@ type Row struct {
 	Kind, Ref, Title, Line, State string
 	App                           App
 	At                            time.Time
+	Origins                       []Whence
 }
 
 type Whom struct {
@@ -1110,7 +1147,7 @@ const (
 	AgreeOnce Verb = "agree-once"
 	Refuse    Verb = "refuse"
 	Later     Verb = "later" // asks again in the morning
-	Reply     Verb = "reply" // answers a Calm one with Text
+	Reply     Verb = "reply" // answers a Calm one, or one with a Question, with Text
 
 	Trust    Verb = "trust"
 	Distrust Verb = "distrust"
@@ -1307,6 +1344,9 @@ type Service interface {
 	// words that the user saw. The request is as they saw it: the service
 	// refuses if its text or project is another one by now.
 	Share(ctx context.Context, seen Ask, text string, until time.Time) error
+	// Enter says yes to signing in to a website, once, today until then, always
+	// or for the whole project. The request is as the user saw it, as with Share.
+	Enter(ctx context.Context, seen Ask, choice string, until time.Time) error
 	// Give is Do for GiveChat, GiveThing and GiveNow: it says who had it before.
 	Give(ctx context.Context, a Action) (Gave, error)
 	// Said are the last messages of chats, on this Mac only. One that is left out

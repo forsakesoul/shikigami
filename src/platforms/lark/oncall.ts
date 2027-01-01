@@ -50,6 +50,7 @@ import {
   intent,
   transition,
   permitted,
+  type Intent,
   byAi,
   classify,
   readable,
@@ -58,6 +59,7 @@ import {
   type Target,
 } from "./oncall-policy.ts";
 import { commitmentHits } from "./commitment.ts";
+import { lostPhone, lostSaid, lostWords } from "./oncall-phone.ts";
 import { leaveView, welcome } from "./leave-back.ts";
 import { askingView, noteAsking } from "./asked-of-me.ts";
 import type { Comment } from "../moments.ts";
@@ -1060,9 +1062,10 @@ export class Desk {
     let showMenu = false;
     let text: string;
     try {
-      const request = intent(m.content);
+      const lost = lostSaid(m.content), request: Intent = lost ? { action: "help" } : intent(m.content);
       this.set("locale", lang);
-      if (request.action === "follow") text = await byMessage(this, request, lang);
+      if (lost) { lostPhone(this, now()); text = lostWords[lang]; }
+      else if (request.action === "follow") text = await byMessage(this, request, lang);
       else if (request.action === "help") text = c.help;
       else {
         const before = this.rooms().sort((a, b) => b.at - a.at);

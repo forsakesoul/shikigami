@@ -397,6 +397,22 @@ On an iPhone, tap the microphone beside the field of the assistant and talk. Aft
 
 There is no public download of the phone's app yet. The [app's README](../app/README.md#the-phone) says how to build it.
 
+#### Agreeing to high-risk work on the phone
+
+When a session wants to sign in to a website, or a request is about deleting, spending, access or keys, going live, or something that cannot be undone, you can agree on the phone with your face or fingerprint. Register the phone once:
+
+1. Agree to such a request on the phone, or tap **Register** at **Agree to high-risk work on this phone** in its settings. The phone shows 12 digits.
+2. Open Shikigami on the Mac, check that it shows the same digits, choose **Allow**, and confirm with Touch ID or the password of the Mac. The digits are valid for 10 minutes.
+
+**Once one phone is registered**, these take a face or fingerprint on all your phones. A tap no longer does, also after you take the registration back. As long as none was ever registered, a tap does as before, except for website sign-ins, with **Register this phone** beside it.
+
+From then on the phone shows what you agree to, as the Mac wrote it down, before it asks for your face. The signature counts for that request and that phone alone, once, within 30 minutes. A sign-in agreed to for the whole project on a phone ends after 7 days at the latest. Sites with money or passwords are asked about every time, as on the Mac.
+
+- Only the Mac can let a phone in. A yes in Lark or in a chat does not count for this.
+- On another phone without a face or fingerprint, or without the registration, agree to these on the Mac. All other requests work on the phone as before. If the app on the Mac is older, nothing changes.
+- After you add or change a face or fingerprint the phone has to be registered again. Android needs version 9 or later.
+- **You lost the phone**: under Settings > Devices and backup on the Mac, choose **No longer let it agree** or **Disconnect**. Away from the Mac, write "shikigami I lost my phone" in your chat with yourself. No phone can agree to these any more, registered or not, and the sign-ins agreed to on phones are taken back. The phones stay paired. Register them again to go on.
+
 ### Your other Macs
 
 With Shikigami on several Macs, connect them once and look at any of them from the others. On the Mac to connect to, choose Settings > Devices and backup > Show code and link, then Copy link. On the other one, choose Paste link under Settings > Devices and backup. Both show six digits. Allow it on the first Mac, or in your Lark chat, and confirm on the second that the numbers are the same. The first Mac saves the grant when you allow it. The second saves the connection after confirmation. If pairing stops, it tries to revoke the grant. If the first Mac is unreachable, remove the grant there under Devices.
@@ -613,6 +629,12 @@ The request appears at the top of the on-call tab. When you are at the Mac it co
 - `shikigami oncall asked <id>` shows the recorded answer, so a session need not take another agent's word for it.
 - `shikigami oncall asked --others [<words>]` lists what you agreed to in all sessions within the last two weeks: the request, for which sessions, and until when. It is only to look at. A yes stays with the session it was given to, unless you agreed to the kind of work as below. No command adds to the list. It does not prove that you answered yourself: sessions run under your account on this Mac, see below.
 - **One yes for the same work in every session of a project.** With `--same '<the kind of work>'` a session proposes what else you could agree to. The window of the Mac app then has **Agree to all like it today…** at the request. It shows the project, the work and the end, today by default and at most 7 days. You can make the text narrower first. After that a session that wants to do such work goes by your yes instead of asking, with `oncall ask --under <id> --undo '<how>' '<what>'`. Each use is noted with the yes it went by, and stands in the daily report.
+- **A session asks before it signs in to a website.** At a sign-in page it runs `oncall signin <session of chrome-use> --why '<what for>'`. The first time, the request waits for you with the site, the account (masked), the project and the reason. Only a yes in the window of the Mac app counts, confirmed with Touch ID or your password, or one on a [registered phone](#agreeing-to-high-risk-work-on-the-phone) with your face or fingerprint. A reply in a chat does not. You can agree once, for today, always, or for the whole project. With the whole project, new sites are not asked about, and the first sign-in at each stands in the daily report. Sites with money or passwords are asked about every time. They are recognised by their domain, so some can be missed.
+  - What you allow is for sessions that were opened in that project. A session cannot name another one. If its folder is no project, you can agree for this time only.
+  - Without an answer the request stays until you are back, and your yes then wakes the session. After a no it is not asked again that day.
+  - In the normal course the AI does not see the password: chrome-use fills it in from Bitwarden or 1Password. After a sign-in that did not work, nobody signs in to that site by itself for an hour. If the site says that the password is wrong, your yes for that account ends. A yes for the whole project then leaves this site out until you agree again.
+  - Where the site wants a code or another step from a person, the session stops and tells you.
+  - What you agreed to is under Settings > Trust and rules > In force now, and you can take it back there. It ends after 90 days without use.
   - Only the window of the signed Mac app gives such a yes, and you confirm it with Touch ID or the password of the Mac. A click alone is not enough, since a program that may control the Mac can click too. Canceled or not possible means not agreed. The app keeps it in the keychain and is asked every time. An answer in Lark, on the tab, in a chat, on the phone or in the window of another Mac holds for the one request. If the app does not run, you are asked as always.
   - Shikigami refuses it for whatever names deleting, spending, access or keys, for work without a way back, for another project, after the end, and for production unless your text says so. It goes by the words of the session. Whether the work really is inside the scope the session judges, and is told to ask in doubt.
   - **Rules in force** lists it, with how often it was used. **Take back** there, also on the phone, ends it at once.
@@ -643,6 +665,25 @@ shikigami oncall board add 'Check the fields' --waits Nora --next 'then change t
 shikigami oncall board set 0b1e --waits me   # now it waits for you
 shikigami oncall board done 0b1e
 ```
+
+**A session that waits for somebody notes it with one command: whom, for what, and what it does after the answer.**
+
+```sh
+shikigami oncall wait 'Which subject for the mail' --for me --option 'This week' --option 'See you Friday' --recommend B --undo 'put the old subject back' --then 'write it into the draft'
+shikigami oncall wait 'Check the fields' --for Nora --chat oc_xxx --then 'change the script'
+shikigami oncall wait                        # what this session waits for
+shikigami oncall wait done 0b1e
+```
+
+- What waits for you is one sentence with choices to press, on the Overview of the Mac and the phone. You can also write a sentence, or answer "A" in the chat. That wakes the session and reminds it of the step it noted.
+- The same matter does not come to you twice. The session is told that it waits already, or what you answered.
+- **With Free hand on**, a session that gave its advice and how to undo it goes ahead with that when nobody answered for 30 minutes. Nothing rings and no message is sent. The card then says so, and **Change** lets you choose something else: the session undoes it first. Without Free hand, without a way back, or where the words read like deleting data, spending or giving access, it waits for you for as long as it takes. Whether it can be undone is what the session says; Shikigami can only go by the words.
+- After Claude Code compacted the context of a session, Shikigami tells it once more what it has not finished. When a session is closed, a new one in the same project sees what it left with `oncall wait`, takes it over with `oncall wait take <id>`, and gets the answers from then on.
+- **Those who wait for us stand here too.** Somebody asked for something or reported a problem, and it was not done at the time: the session notes it with `oncall wait 'Export as CSV' --from Nora --chat oc_xxx --under om_xxx --when '#12'`. Once that issue on GitHub is closed and a release came out after it, Shikigami wakes the session to tell them, under their message. Without an issue, the session says `wait ready <id>` when it is done. The Overview shows "done, but Nora has not been told", and the session can tick it off only with a message that really went out; you can with ✓. An issue is looked at every 15 minutes, with the login of `gh` on this Mac; with one closed as not planned, the session asks you whether to tell them.
+- **A colleague is asked again only in their working hours.** After a full day at work without an answer, Shikigami wakes the session to ask once more, then after every two more days, and the third time to ask you what to do. Working hours are Monday to Friday, 9:00 to 18:00 in the city they are known to live in, else yours. Whoever is on leave is not asked before they are back. Public holidays are not known. It is the session that is told; whether and how a message goes out follows the usual rules of that chat.
+- **A code that expires is made when you are there.** The session notes it with `--code`, and the card says **I am here, make it now**. Only then is it made, and shown in the app with the time it has left. After that the button is back. The code is in a temporary file that only you can read, removed when its time is over or the matter is done, and not in this list, a log or a backup. The session itself does see the code, so codes sent to you by SMS do not belong here.
+- When all a session has is waiting for somebody, it is told to end its turn and switch off its own timers. Only the session can do that; Shikigami cannot from outside.
+- What waits for others is one line on the Overview until you open it.
 
 - **You fill in nothing.** Sessions write it. What Shikigami sees itself is there on its own and goes away on its own: a message nobody answered, a request that waits for you, a session that was stopped.
 - **A question that nobody answered** stands there with its words. In a direct chat of Lark it stays for a week, in the other apps and in groups for as long as a session waits for the answer, which is a day unless it said more. After four hours the session is told once, when it next runs a command of its own accord. Nobody is woken for it, and nothing is sent to anybody. Whether to ask again is up to you: "ask Nora again tomorrow at nine" notes a [follow-up](#follow-ups-ask-somebody-later).

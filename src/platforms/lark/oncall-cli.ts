@@ -399,7 +399,9 @@ export async function oncall(args: string[], party?: PartyActions, session?: (ex
   if (op === "asked") return asked(desk, rest);
   if (op === "job") return (await import("../job.ts")).jobCommand(desk, rest);
   if (op === "board") return board(desk, rest, session);
+  if (op === "wait") { if (!session) throw Error("Only for a session"); return (await import("./wait.ts")).wait(desk, rest, session); }
   if (op === "delegate") return delegate(desk, rest, () => { if (!session) throw Error("Only for a session"); return session(); });
+  if (op === "signin") return (await import("./signin.ts")).signin(desk, rest, () => { if (!session) throw Error("Only for a session"); return session(); });
   if (op === "start") {
     if (rest.length !== 1) throw Error("start <id>, right before you begin with what oncall ask was about");
     const a = await begin(desk, rest[0]!);

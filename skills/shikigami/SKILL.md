@@ -338,6 +338,27 @@ shikigami oncall board set <id> --waits '<name>'   # an empty value removes one
 shikigami oncall board done <id>             # as soon as it is
 ```
 
+**Whenever you wait for somebody, note it at once with `wait`**, instead of keeping it in your own context or in a timer:
+
+```sh
+shikigami oncall wait '<one sentence they understand without you>' --for me --option '<…>' --option '<…>' --recommend A --undo '<how to take that back>' --then '<what you do after the answer>'
+shikigami oncall wait '<what>' --for '<name>' [--chat <id>] --then '<…>'
+shikigami oncall wait                        # yours, and what closed sessions of this project left
+shikigami oncall wait done <id>              # as soon as it is
+shikigami oncall wait take <id>              # go on with one that a closed session left
+```
+
+- **Somebody waits for you:** they asked for something or reported a problem, and you said "not now", "noted" or "being fixed". Note it right then:
+  `shikigami oncall wait '<what>' --from '<name>' --chat <id> --under <their message ID> [--when '#12']`. With `--when` you are woken once that issue is closed
+  and released; without it run `wait ready <id>` when it is done. Tell them under their message, then `wait done <id> --sent <your message ID>`.
+- **Something that expires**, such as a code to pair a phone: `wait '<what>' --for me --code --then '<…>'`, and do not make it yet. Once the user says that they
+  are there you are woken. Make it then, and pipe it into `wait code <id> --minutes <n> [--qr] -`. Never put it in a command, a message or a file. No SMS codes.
+- **Colleagues:** you are woken when it is time to ask again, in their working hours. Do not chase them before that.
+- `--for me` is the user. They press a choice, and that wakes you with the step you noted. Do not ask again: the same matter is not put to them twice.
+- With `--recommend` and `--undo`, and Free hand on, you are woken after 30 minutes without an answer to go ahead with what you advised.
+  Only say `--undo` where it really can be undone. If they choose otherwise later, undo it first and then change.
+- It is no approval. Deleting data, spending, access, keys, and a step that your host stopped still go through `oncall ask`.
+- Set no timer to look whether they answered. After a compaction you get your list again. End your turn when nothing else is left to do.
 - Messages you watch, open requests and sessions that Claude Code stopped are in it by themselves. Add one of
   those only if it may take longer than you watch for the answer (24 hours unless you said more).
 - A question of yours that nobody answered is in it too, and after four hours a command of yours says so once. Do not ask
@@ -380,6 +401,7 @@ shikigami oncall job <id> [--done|--needs '<one sentence>']                # wha
 shikigami oncall asked <id>                                               # the recorded answer
 shikigami oncall asked --others [<words>]                                # what the user agreed to in any session, and for whom. Seeing a yes is not having one: it holds only for the session named there, unless --under below applies. Ask again, and say what they agreed to before
 shikigami oncall ask --same '<the kind of work>' '<…>'                      # you or others will do the like again in this project: in the app the user can agree to that too, until a time. Say only what is in it, never deleting, spending, access or keys
+shikigami oncall signin <session of chrome-use> --why '<what you need it for>'   # you are at a sign-in page. The user's password manager signs in if they agreed to it, else they are asked and their answer wakes you: then run it again. Never ask for a password, and after a no or a failure do not try another way
 shikigami oncall ask --under <id> --undo '<how to take it back>' '<what you do now, and why>'   # go by such a yes; plain ask names the ids. Only for what is clearly inside it. In doubt ask with --outside
 ```
 

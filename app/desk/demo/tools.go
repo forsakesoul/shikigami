@@ -94,6 +94,9 @@ func (d *Service) toolDetail(a desk.Action) string {
 		return ""
 	}
 	x, w := d.s.Tools.Items[i], words.For(d.lang).Tools
+	if a.Do == desk.ToolGuard {
+		return ""
+	}
 	if a.Do == desk.ToolRemove {
 		return "~/.local/bin/" + x.ID
 	}
@@ -129,6 +132,8 @@ func (d *Service) tool(a desk.Action) error {
 	switch a.Do {
 	case desk.ToolAdd, desk.ToolUpgrade, desk.ToolFix:
 		t.State, t.Step, t.Version, t.Behind = desk.ToolReady, "", t.Latest, false
+	case desk.ToolGuard:
+		t.Open = false
 	case desk.ToolRemove:
 		t.State, t.Step, t.Version, t.Uses, t.Behind = desk.ToolNone, "", "", nil, false
 	case desk.ToolTry:

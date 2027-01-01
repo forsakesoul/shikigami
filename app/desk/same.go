@@ -19,6 +19,10 @@ type Pass struct {
 	Until   time.Time `json:"until"`
 }
 
+func (p Pass) Key() string { return p.ID }
+
+func (p Pass) Holds(now time.Time) bool { return p.Until.After(now) }
+
 // AgreeSame gives a Pass; see Service.Share.
 const AgreeSame Verb = "sm-give"
 

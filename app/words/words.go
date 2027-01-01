@@ -56,6 +56,8 @@ type Text struct {
 	Origin    Origin
 	Allowed   Allowed
 	Same      Same
+	SignIn    SignIn
+	Seal      Seal
 	InForce   InForce
 	NoMore    NoMore
 	Receive   Receive

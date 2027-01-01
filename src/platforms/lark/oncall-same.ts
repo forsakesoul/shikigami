@@ -143,4 +143,4 @@ export class Shares {
   }
 }
 /** Only a plain question about work of a session. */
-export const canShare = (a: Ask): boolean => a.same !== undefined && !a.final && !a.blocked && !a.mandate && !a.message_for && !a.run_for && !a.phone && !a.leave && !a.inbound && !a.follow && !a.reply && !a.to && !a.calm && !a.left && !never(a.text);
+export const canShare = (a: Ask): boolean => a.same !== undefined && !a.site && !a.final && !a.blocked && !a.mandate && !a.message_for && !a.run_for && !a.phone && !a.leave && !a.inbound && !a.follow && !a.reply && !a.to && !a.calm && !a.left && !never(a.text);

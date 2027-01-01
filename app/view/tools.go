@@ -371,6 +371,11 @@ func (m *Model) tool(id string) {
 	sheet(func() {
 		ui.DynamicOn(func() toolSeen { return m.seen(id) }, func(at toolSeen) { m.toolHead(ui.Untrack(now), at) })
 		m.toolTrouble(id)
+		ui.Show(func() bool { return now().Open }, func() {
+			notice(t.Open, func() {
+				button(t.Guard, nil, plain, m.press(desk.ToolGuard, id, ui.Untrack(now).Title)).Disabled(func() bool { return m.locked.Get() || m.box().Job != nil })
+			})
+		})
 		page := func() *desk.ToolPage { return now().Page }
 		ui.DynamicOn(func() string {
 			if p := page(); p != nil {

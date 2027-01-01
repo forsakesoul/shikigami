@@ -1,5 +1,6 @@
 // What the user says to the assistant in the app, and what came of it. The app writes a sentence down here and the service of
 // on-call does it (assistant.ts), so it is done although the phone went to sleep meanwhile. The Mac and the phone show the same.
+import type { Origin } from "../memory-origin.ts";
 import { APPS, type ChatApp, type Locale } from "../i18n.ts";
 import type { Refusal } from "../confined.ts";
 import type { Draft } from "../draft.ts";
@@ -11,7 +12,7 @@ export type Look = "covered" | "person";
 export type Day = "today" | "yesterday" | "week";
 export interface Thing { id: string; app: ChatApp; name: string; /** In a list to pick from: covered or off. */ is?: string }
 /** A line of an answer, and what it is taken from. A phone is not told where to find it. */
-export interface Row { kind?: "matter" | "date" | "session" | "docs"; ref?: string; title: string; line?: string; app?: ChatApp; at?: string; state?: string }
+export interface Row { kind?: "matter" | "date" | "session" | "docs"; ref?: string; title: string; line?: string; app?: ChatApp; at?: string; state?: string; /** Where it comes from; never a note or a recording. */ origins?: (Omit<Origin, "at"> & { at: string })[] }
 /** One card. It has no words of its own: the app has them, in the language it shows.
  * waiting, covered: a list. did: it is done. ask: it needs a yes. pick: which one is meant. nobody: no such name.
  * already: nothing to do. failed: it did not work. unclear: not understood, and why. page: that is done on its own page.
