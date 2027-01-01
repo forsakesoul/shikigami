@@ -124,6 +124,7 @@ func (m *Model) appRows(r *risk, wecom bool) {
 		})
 		if c.App == desk.WeChat {
 			m.askRisk(r)
+			m.advice()
 		}
 	})
 }
@@ -153,6 +154,8 @@ func (m *Model) appRow(app desk.App, r *risk, manage bool) {
 			return m.T.Stuck.Skipped
 		case c.State == "unfit":
 			return t.Unfit
+		case app == desk.WeChat && c.State == "signin" && m.T.WxSteps.At[c.Step] != "":
+			return m.T.WxSteps.At[c.Step]
 		case app == desk.WeChat && c.State == "signin":
 			return t.WeChatShut
 		case c.Connected && c.State == "signin":
@@ -203,7 +206,9 @@ func (m *Model) appRow(app desk.App, r *risk, manage bool) {
 	do := func(v desk.Verb) func() { return func() { m.Do(desk.Action{Do: v, App: app}) } }
 	ui.Row().Style(row, s.Gap(12)).Children(func() {
 		ui.DynamicOn(func() string {
-			if c := now(); c.Connected && (c.State == "trouble" || c.State == "signin") {
+			if c := now(); c.Step == "held" {
+				return "held"
+			} else if c.Connected && (c.State == "trouble" || c.State == "signin") {
 				return "trouble"
 			} else if c.Connected {
 				return "on"
@@ -213,6 +218,8 @@ func (m *Model) appRow(app desk.App, r *risk, manage bool) {
 			return ""
 		}, func(k string) {
 			switch k {
+			case "held":
+				glyph(icons.RefreshCw, toneWait, 32)
 			case "unfit":
 				glyph(icons.Info, toneQuiet, 32)
 			case "trouble":
@@ -238,6 +245,12 @@ func (m *Model) appRow(app desk.App, r *risk, manage bool) {
 			if c.State == "unfit" {
 				return "" // nothing to press helps
 			}
+			if c.Step == "held" {
+				return "" // it goes on by itself
+			}
+			if c.Step == "code" && m.afar() { // that can be asked for anywhere
+				return "apply"
+			}
 			if c.State == "skipped" {
 				if m.afar() { // it was skipped on the Mac, and is taken back there
 					return ""
@@ -259,6 +272,12 @@ func (m *Model) appRow(app desk.App, r *risk, manage bool) {
 			}
 			if app == desk.WeChat && !m.afar() { // each of them leads on
 				switch {
+				case c.Step == "code":
+					return "code"
+				case c.Step == "renew", c.Step == "copy", c.Step == "finish":
+					return "setup"
+				case c.Step == "scan":
+					return "scanning"
 				case c.State == "signin":
 					return "open"
 				case c.State == "missing":
@@ -292,6 +311,14 @@ func (m *Model) appRow(app desk.App, r *risk, manage bool) {
 			case "see":
 				button(t.See, icons.ExternalLink, plain, func() { openGuide(app) }).Label(t.See + " " + label)
 			case "open":
+				button(t.OpenWeChat, nil, primary, do(desk.Connect)).Disabled(m.locked)
+			case "apply":
+				button(m.T.WxSteps.Apply, icons.ExternalLink, plain, func() { openLink(weChatCode) })
+			case "code":
+				button(m.T.WxSteps.Apply, icons.ExternalLink, plain, func() { openLink(weChatCode) })
+				button(t.SetUp, nil, primary, do(desk.Connect)).Label(t.SetUp + " " + label).Disabled(m.locked)
+			case "scanning":
+				button(m.T.WxSteps.Stuck, nil, plain, func() { m.Do(desk.Action{Do: desk.Connect, App: app, Text: "stuck"}) }).Disabled(m.locked)
 				button(t.OpenWeChat, nil, primary, do(desk.Connect)).Disabled(m.locked)
 			case "own":
 				button(m.T.First.Install, nil, primary, func() {

@@ -10,6 +10,38 @@ import (
 
 const weChatReport = "https://ithome.com/1/036/601.htm"
 
+// weChatCode is the bot that activation codes are asked of.
+const weChatCode = "https://t.me/WechatCliBot"
+
+// weChatHeld tells that replies in WeChat wait for the end of an upgrade.
+func (m *Model) weChatHeld() bool {
+	c := find(m.snap.Get().Apps, func(c desk.Connection) bool { return c.App == desk.WeChat })
+	return c.Connected && c.Step == "held" && m.looksAfter(desk.WeChat)
+}
+
+// advice is how to use WeChat and what remains of the risk, for whoever wants
+// to read it again.
+func (m *Model) advice() {
+	t, open := m.T.WxSteps, ui.NewSignal(false)
+	usable := func() bool {
+		c := find(m.snap.Get().Apps, func(c desk.Connection) bool { return c.App == desk.WeChat })
+		return c.State != "unfit" && c.State != "skipped"
+	}
+	ui.Show(usable, func() {
+		ui.Column().Style(s.Padding(0, 16, 12, 60), s.Gap(8), s.Align(s.Start)).Children(func() {
+			button(t.Advice, nil, bare, func() { open.Set(!open.Peek()) })
+			ui.Show(open.Get, func() {
+				for _, x := range t.Advised {
+					ui.Row().Style(s.Gap(8), s.Align(s.Start)).Children(func() {
+						ui.Text("·").Style(small, s.NoShrink(true))
+						ui.Text(x).Style(small, s.Grow(1), s.MinWidth(0))
+					})
+				}
+			})
+		})
+	})
+}
+
 // weChatNews tells once what WeChat announced. Whoever connects it now reads
 // that before.
 func (m *Model) weChatNews() {

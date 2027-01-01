@@ -10,6 +10,7 @@ import type { Sessions } from "./sessions/index.ts";
 import { taskSession } from "./sessions/task.ts";
 import type { CliRun } from "./platforms/types.ts";
 import { working } from "./auto-update.ts";
+import { whileUpgrading } from "./tool-hold.ts";
 import { autoUpdates, cacheDir, type Env } from "./update-state.ts";
 import { compareVersions, parseVersion } from "./upgrade.ts";
 import type { Locale } from "./i18n.ts";
@@ -401,7 +402,7 @@ export class Tools {
       if (able || (await this.deps.bring())) {
         const until = this.deps.now() + PATIENCE_MS;
         for (;;) {
-          const { code, out } = await this.say(args, 9 * 60_000);
+          const run = () => this.say(args, 9 * 60_000), { code, out } = await (job.doing === "upgrade" ? whileUpgrading([job.id], 10 * 60_000, run) : run());
           if (code !== BUSY || this.deps.now() >= until) {
             ok = out !== null && (code === 0 || (job.doing === "upgrade" && renewed(out, job.id)));
             if (!ok) why = whyNot(out, job.id);
@@ -463,7 +464,7 @@ export async function keepTools(env: Env = process.env, deps: Pick<ToolDeps, "us
   if (deps.now() - (was.at ?? 0) < 24 * 3_600_000 && (was.at ?? 0) <= deps.now()) return "rests";
   if (busy()) return "busy"; // on-call may be reading or sending with one of them
   const have = list((await say("status", "--json")).out?.clis).map((c) => str(c.name)).filter((n) => n && !["shikigami", "lark-use", "lark-cli-ext"].includes(n));
-  if (have.length > 0 && (await say("upgrade", ...have, "--json")).code === BUSY) return "busy"; // with the next look, in an hour
+  if (have.length > 0 && (await whileUpgrading(have, 20 * 60_000, () => say("upgrade", ...have, "--json"), env)).code === BUSY) return "busy"; // with the next look, in an hour
   note(env, { at: deps.now() });
   return "done";
 }

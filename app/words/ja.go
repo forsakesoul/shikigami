@@ -91,7 +91,7 @@ var ja = Text{
 	Origin:  originJa,
 	Allowed: allowedJa, Same: sameJa, SignIn: signInJa,
 	InForce: inForceJa, NoMore: noMoreJa, Receive: receiveJa,
-	Calm: calmJa, WxNews: weChatJa, Awake: awakeJa, Folder: folderJa, Island: islandJa,
+	Calm: calmJa, WxNews: weChatJa, WxSteps: weChatStepsJa, Awake: awakeJa, Folder: folderJa, Island: islandJa,
 	Daily:  dailyJa,
 	Year:   yearJa,
 	Update: updateJa, Menu: menuJa, Macs: macsJa,

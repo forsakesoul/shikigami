@@ -94,6 +94,20 @@ export function wechatTrouble(stdout: string, stderr: string): WechatTrouble {
   return new WechatTrouble((l) => setup[l].wechatTool(detail.slice(0, 120)), false, named);
 }
 const reasonOf = (e: unknown, l: Locale): string => (e instanceof WechatTrouble ? e.text(l) : e instanceof Error ? e.message.slice(0, 100) : "check WeChat");
+/** code: no activation code yet, renew: it ran out, copy: no second WeChat yet, shut: that is closed, scan: nobody signed in there, finish: signed in
+ * and not readable yet. The app is told "held" too, while it is being upgraded. */
+export type WechatStep = "code" | "renew" | "copy" | "shut" | "scan" | "finish";
+const STEP_MS = 3_000;
+/** From `wechat-use setup --json`, in the order in which its window goes. */
+export function stepOf(v: Record<string, unknown>): WechatStep | undefined {
+  const s = isObject(v.service) ? v.service : {};
+  if (v.subscription === "missing") return "code";
+  if (v.subscription === "needs_renewal") return "renew";
+  if (v.clone_ready === false) return "copy";
+  if (s.wechat_running === false) return "shut";
+  if (s.wechat_running !== true) return undefined;
+  return s.logged_in === false ? "scan" : s.logged_in === true && s.data_ready === false ? "finish" : undefined;
+}
 type Session = Target & { at: number; type: unknown };
 
 /** Some of its databases cannot be opened now, so messages may be missing. */
@@ -187,6 +201,12 @@ export class WechatApi implements DeskApi {
     if (this.pin) return undefined; // what follows only knows the first copy of WeChat
     const r = json(await this.run(["setup", "--json"])), service = r.ok && isObject(r.value) ? r.value.service : undefined;
     return isObject(service) && typeof service.wechat_running === "boolean" ? service.wechat_running : undefined;
+  }
+  /** What its setting up, or signing in to it, still waits for. Undefined when wechat-use does not say so soon. */
+  async step(): Promise<WechatStep | undefined> {
+    if (this.pin) return undefined;
+    const r = await Promise.race([this.quick(["setup", "--json"]), Bun.sleep(STEP_MS)]), v = r ? json(r) : undefined;
+    return v?.ok && isObject(v.value) ? stepOf(v.value) : undefined;
   }
   /** Opens that WeChat, never the user's main one, and not while wechat-use keeps it closed. */
   async open(front = false): Promise<boolean> {

@@ -96,7 +96,7 @@ var es = Text{
 	Origin:  originEs,
 	Allowed: allowedEs, Same: sameEs, SignIn: signInEs,
 	InForce: inForceEs, NoMore: noMoreEs, Receive: receiveEs,
-	Calm: calmEs, WxNews: weChatEs, Awake: awakeEs, Folder: folderEs, Island: islandEs,
+	Calm: calmEs, WxNews: weChatEs, WxSteps: weChatStepsEs, Awake: awakeEs, Folder: folderEs, Island: islandEs,
 	Daily:  dailyEs,
 	Year:   yearEs,
 	Update: updateEs, Menu: menuEs, Macs: macsEs,
