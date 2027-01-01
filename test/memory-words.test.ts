@@ -84,6 +84,16 @@ test("around a word: its matters and what comes along with it; the newest and th
   expect(got.near.filter((n) => n.kind === "matter").map((n) => n.ref).slice(0, 3)).toEqual(["m0", "m1", "m2"]);
   expect([got.more, got.rest.length, got.centre.n, got.centre.with]).toEqual([5, 5, 11, ["回调"]]);
 });
+test("around somebody: what still runs with them first, and no word that is in every matter", () => {
+  const gu = { who: "ou_gu", name: "顾言", words: ["网关"], session: "claude-1", sessionName: "脚本" };
+  list = [...Array.from({ length: 4 }, (_, i) => matter("d" + i, "办完 " + i, { ...gu, to: T - i * DAY })), matter("o", "没办完", { ...gu, state: "open", to: T - 5 * DAY }), matter("q", "早就没动静", { ...gu, state: "open", to: T - 20 * DAY })];
+  const got = around(setup().m, "person", "wechat:wx_gu", T)!, all = [...got.near, ...got.rest];
+  expect(got.near.find((n) => n.kind === "matter")).toMatchObject({ ref: "o" });
+  expect(all.map((n) => n.kind)).toContain("session");
+  expect(all.map((n) => n.kind)).not.toContain("word");
+  expect(got.far.map((n) => n.name)).toContain("网关");
+  expect(all.findIndex((n) => n.ref === "q")).toBeGreaterThan(all.findIndex((n) => n.ref === "d0"));
+});
 test("it opens with what is not over, and with nothing at all it is empty", () => {
   expect(around(setup().m, "", "", T)).toMatchObject({ near: [], far: [], more: 0, centre: { n: 0 } });
   list = [matter("done", "办完的", { to: T }), ...Array.from({ length: 6 }, (_, i) => matter("o" + i, "在办 " + i, { state: "open", to: T - (i + 1) * 3_600_000, topic: "支付" }))];

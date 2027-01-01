@@ -973,6 +973,7 @@ type Row struct {
 	Kind, Ref, Title, Line, State string
 	App                           App
 	At                            time.Time
+	Origins                       []Whence
 }
 
 type Whom struct {

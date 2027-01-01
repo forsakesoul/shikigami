@@ -57,10 +57,26 @@ func (d *Service) Around(ctx context.Context, kind, ref string) (desk.Around, er
 		}
 	}
 	matter := func(t desk.Thing) desk.Mote {
-		return desk.Mote{Kind: "matter", Ref: t.ID, ID: t.ID, Name: t.Title, N: 1, Line: t.Outcome, State: t.State, Waits: t.Waits, At: desk.Moment{Time: t.To}}
+		return desk.Mote{Kind: "matter", Ref: t.ID, ID: t.ID, Name: t.Title, N: 1, Line: t.Outcome, State: t.State, Waits: t.Waits, At: desk.Moment{Time: t.To}, Origins: t.Origins}
 	}
 	thing := func(l desk.Tie) desk.Mote {
-		return desk.Mote{Kind: l.Kind, Ref: l.Ref, ID: l.ID, Name: l.Name, N: len(in[l.Kind+l.Ref]), At: desk.Moment{Time: l.At}}
+		x := desk.Mote{Kind: l.Kind, Ref: l.Ref, ID: l.ID, Name: l.Name, N: len(in[l.Kind+l.Ref]), At: desk.Moment{Time: l.At}}
+		switch l.Kind {
+		case "person":
+			for _, t := range in[l.Kind+l.Ref] {
+				for _, o := range t.Origins {
+					if !slices.ContainsFunc(x.Origins, func(y desk.Whence) bool { return y.Kind == o.Kind && y.Ref == o.Ref }) {
+						x.Origins = append(x.Origins, o)
+					}
+				}
+			}
+			x.Origins = x.Origins[:min(3, len(x.Origins))]
+		case "word", "project":
+			x.Origins = reported(in[l.Kind+l.Ref][0])
+		default:
+			x.Origins = []desk.Whence{d.origin(l)}
+		}
+		return x
 	}
 	out := desk.Around{}
 	for k := range d.over {
@@ -126,6 +142,9 @@ func (d *Service) Around(ctx context.Context, kind, ref string) (desk.Around, er
 			return desk.Around{}, errGone
 		}
 		for _, o := range order {
+			if kind == "person" && (o.Kind == "word" || o.Kind == "project") {
+				continue
+			}
 			near(thing(o), desk.Bond{Why: "together", N: together[o.Kind+o.Ref], At: desk.Moment{Time: o.At}})
 			if o.Kind == "word" {
 				out.Centre.With = append(out.Centre.With, o.Name)
