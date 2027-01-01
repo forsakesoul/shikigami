@@ -208,7 +208,7 @@ async function open(desk: Desk, chat: string, name: string, run: Exec, handover:
   const { block } = made;
   desk.set("session:" + chat, { block, ...kept } satisfies Session);
   desk.event(chat, "session");
-  if (command[0] === "claude") atDoor(desk, chat, { block, cwd, name: title });
+  if (command[0] === "claude" || command[0] === "codex") atDoor(desk, chat, { block, cwd, name: title, host: command[0] });
   await made.name(title);
   return block;
 }
