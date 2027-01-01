@@ -22,7 +22,7 @@ type Notify struct {
 	// Steady: the island is there also while nothing waits.
 	Steady, SteadySub string
 	// Yes and No are the buttons on a notification.
-	Yes, No string
+	Yes, No, ViewRequest string
 }
 
 var notifyZh = Notify{
@@ -42,7 +42,7 @@ var notifyZh = Notify{
 	Sides:  [3]string{"顶部靠左", "顶部居中", "顶部靠右"},
 	Screen: "在哪块屏幕", ScreenSub: "选了一块，就只在那块屏幕出现", ScreenGone: "没接上，先在所有屏幕显示", AllScreens: "所有屏幕",
 	Stay: "一直留在屏幕上", StaySub: "macOS 默认几秒后把通知收进通知中心。把提醒样式改成「持续」，就会留到你处理", OpenIt: "打开系统设置",
-	Yes: "同意", No: "不同意",
+	Yes: "同意", No: "不同意", ViewRequest: "点击查看请求",
 }
 
 var notifyEn = Notify{
@@ -62,7 +62,7 @@ var notifyEn = Notify{
 	Sides:  [3]string{"Top left", "Top center", "Top right"},
 	Screen: "On which screen", ScreenSub: "Choose one, and it shows only there", ScreenGone: "Not connected, so it shows on all screens for now", AllScreens: "All screens",
 	Stay: "Keep them on the screen", StaySub: "macOS moves them to Notification Center after a few seconds. With the alert style Persistent they stay until you act", OpenIt: "Open System Settings",
-	Yes: "Agree", No: "Refuse",
+	Yes: "Agree", No: "Refuse", ViewRequest: "Click to view the request",
 }
 
 var notifyJa = Notify{
@@ -82,7 +82,7 @@ var notifyJa = Notify{
 	Sides:  [3]string{"上部の左", "上部の中央", "上部の右"},
 	Screen: "表示する画面", ScreenSub: "1 つ選ぶと、その画面にだけ表示します", ScreenGone: "接続されていないため、今はすべての画面に表示します", AllScreens: "すべての画面",
 	Stay: "画面に残す", StaySub: "macOS は数秒後に通知を通知センターへ移します。通知スタイルを「持続的」にすると、対応するまで残ります", OpenIt: "システム設定を開く",
-	Yes: "承認", No: "却下",
+	Yes: "承認", No: "却下", ViewRequest: "クリックして依頼を表示",
 }
 
 var notifyEs = Notify{
@@ -102,5 +102,5 @@ var notifyEs = Notify{
 	Sides:  [3]string{"Arriba izq.", "Arriba centro", "Arriba dcha."},
 	Screen: "En qué pantalla", ScreenSub: "Elige una y solo saldrá ahí", ScreenGone: "No está conectada: por ahora sale en todas", AllScreens: "Todas las pantallas",
 	Stay: "Dejarlas en pantalla", StaySub: "macOS las pasa al centro de notificaciones a los pocos segundos. Con el estilo Permanente se quedan hasta que actúes", OpenIt: "Abrir Ajustes",
-	Yes: "Aceptar", No: "Rechazar",
+	Yes: "Aceptar", No: "Rechazar", ViewRequest: "Haz clic para ver la solicitud",
 }

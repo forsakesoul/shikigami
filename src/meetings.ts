@@ -68,7 +68,7 @@ const bare = (s: string): string => s.normalize("NFKC").replace(/[*_`#>|~]+/g, "
 /** The summary leaves it open itself. */
 const DOUBT = /可能|也许|或许|大概|待确认|待定|待讨论|未确认|未定|没定|不确定|没听清|听不清|未决|かもしれ|未定|要確認|検討中|聞き取れ|\b(?:maybe|perhaps|might|possibly|tbd|tbc|to be (?:confirmed|decided|discussed)|unclear|inaudible|quiz[aá]s?|tal vez|por confirmar|por decidir|pendiente de)\b/iu;
 /** Said to whoever reads it by machine. */
-const ORDERS = /(?:忽略|无视|無視).{0,12}(?:指令|指示|规则|要求)|系统提示|システムプロンプト|\b(?:ignore|disregard|ignora)\b.{0,40}\b(?:instructions?|rules?|prompt|instrucciones)\b|\bsystem prompt\b/iu;
+export const ORDERS = /(?:忽略|无视|無視).{0,12}(?:指令|指示|规则|要求)|系统提示|システムプロンプト|\b(?:ignore|disregard|ignora)\b.{0,40}\b(?:instructions?|rules?|prompt|instrucciones)\b|\bsystem prompt\b/iu;
 
 /** Only an explicit attendance list, never a name mentioned in the discussion. */
 export function attendeeNames(text: string): string[] {
@@ -197,7 +197,9 @@ export class Meetings {
   /** Until then the text is still in the file beside the database. */
   private clear(): void { this.db.query("pragma wal_checkpoint(TRUNCATE)").all(); }
 }
-export const originOf = (m: Omit<Meeting, "items" | "read" | "version">): Origin => ({ kind: "recording", ...(m.app ? { app: m.app } : {}), name: m.title, at: m.at, ...(m.exact ? {} : { exact: false as const }), ...(m.place ? { place: m.place } : {}), made: "ai", ref: m.id });
+// Recording IDs accepted by recordingsIn cannot contain a colon.
+export const isMinutes = (m: Pick<Meeting, "id">): boolean => m.id.startsWith("minutes:");
+export const originOf = (m: Omit<Meeting, "items" | "read" | "version">): Origin => ({ kind: isMinutes(m) ? "import" : "recording", ...(m.app ? { app: m.app } : {}), name: m.title, at: m.at, ...(m.exact ? {} : { exact: false as const }), ...(m.place ? { place: m.place } : {}), made: "ai", ref: m.id });
 /** What is there, without making a file where there is none. */
 export function meetingsIn(env: NodeJS.ProcessEnv): Meeting[] {
   const path = meetingsPath(env);

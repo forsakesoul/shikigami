@@ -1,6 +1,9 @@
 // What a session waits for: noted once, answered with one press, brought back after a compaction, and with a free hand
 // not standing still. All invented.
 import { afterEach, beforeEach, expect, setSystemTime, spyOn, test } from "bun:test";
+import { chatDay, countWait } from "../src/wait-stats.ts";
+import { compareWake } from "../src/wake-receipts.ts";
+import { updateState } from "../src/wake.ts";
 import { join } from "node:path";
 import { finish, items, put, unasked } from "../src/platforms/lark/board.ts";
 import { OncallApi } from "../src/platforms/lark/oncall-api.ts";
@@ -232,4 +235,61 @@ test("the answer covers the post-compaction list too", async () => {
   await pollAsks(desk, later(MIN));
   await bringBack(desk, later(2 * MIN), () => ({ size: 1000, compacted: T + MIN, from: 0 }));
   expect(woken).toHaveLength(1);
+});
+
+test("weekly stats compare adjacent UTC weeks, including only observed days and actual answers", async () => {
+  const day = 86_400_000, end = Math.floor(T / day) * day + 7 * day;
+  await run(MAIL);
+  await run(MAIL);
+  await bringBack(desk, T + 2 * MIN, () => ({ size: 1000, compacted: T + MIN, from: 0 }));
+  const id = stored()[0]!.id;
+  expect(decide(desk, id, "yes", "tab", undefined, T + 3 * MIN)).toBe(true);
+  expect(decide(desk, id, "yes", "tab", undefined, T + 4 * MIN)).toBe(false);
+  finish(desk, items(desk)[0]!.id);
+  await run(MAIL, S, T + 5 * MIN);
+  await run([...MAIL, "--again"], S, T + 6 * MIN);
+  decide(desk, openAsks(desk)[0]!.id, "expired", undefined, undefined, T + 7 * MIN);
+  for (let i = 14; i >= 1; i--) countWait(desk, end - i * day);
+  updateState(process.env, state => {
+    for (let i = 20; i >= 0; i--) chatDay(state, end - i * day);
+    compareWake(state, true, end - 14 * day);
+    compareWake(state, true, end - 7 * day - 1);
+    compareWake(state, false, end - 7 * day);
+    compareWake(state, true, end);
+    expect(Object.keys(state.chatDays!)).toHaveLength(15);
+  });
+  await run(["--stats", "--weekly"], S, end + MIN);
+  const report = JSON.parse(out.at(-1)!);
+  expect(report.previous.until).toBe(report.recent.from);
+  expect(report.previous.metrics).toMatchObject({ chatCandidates: 2, merged: 2, answers: 0, meanAnswerMs: null });
+  expect(report.recent.metrics).toEqual({ chatCandidates: 1, merged: 0, alreadyWaiting: 1, alreadyAnswered: 1,
+    answers: 1, meanAnswerMs: 3 * MIN, restoreCandidates: 1, allWaiting: 1, actualEmptyWakes: null });
+  expect(report.delta).toMatchObject({ merged: -2, alreadyAnswered: 1, meanAnswerMs: null, actualEmptyWakes: null });
+  expect(out.at(-1)).not.toContain(MAIL[0]!);
+  expect(out.at(-1)).not.toContain(S);
+});
+
+test("weekly stats do not infer missing days from lifetime totals or another source", async () => {
+  const day = 86_400_000;
+  updateState(process.env, state => { state.wakeCounts = { candidates: 50, merged: 9 }; });
+  for (let i = 14; i > 0; i--) if (i !== 4) countWait(desk, T - i * day);
+  await wait(desk, ["--stats", "--weekly"], () => { throw Error("no session"); }, { at: T });
+  const report = JSON.parse(out.at(-1)!);
+  expect(report.previous.metrics).toMatchObject({ merged: null, allWaiting: 0 });
+  expect(report.recent.observedDays).toEqual({ chat: 0, wait: 6 });
+  expect(Object.values(report.recent.metrics).every(x => x === null)).toBe(true);
+  expect(Object.values(report.delta).every(x => x === null)).toBe(true);
+});
+
+test("weekly duration weights each answer equally, even across uneven days", async () => {
+  const day = 86_400_000;
+  for (let i = 14; i > 0; i--) countWait(desk, T - i * day, row => {
+    if (i === 8) { row.answers = 1; row.answerMs = 6000; }
+    if (i === 7) { row.answers = 2; row.answerMs = 3000; }
+    if (i === 1) { row.answers = 1; row.answerMs = 9000; }
+  });
+  await run(["--stats", "--weekly"]);
+  const report = JSON.parse(out.at(-1)!);
+  expect(report.recent.metrics).toMatchObject({ answers: 3, meanAnswerMs: 4000 });
+  expect(report.delta).toMatchObject({ answers: 2, meanAnswerMs: -2000 });
 });

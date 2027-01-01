@@ -186,6 +186,7 @@ type Model struct {
 	// is none.
 	Picture func() ([]byte, error)
 
+	preview  *ui.Signal[string]
 	question *ui.Signal[*desk.Question]
 	// packing is the file with everything that is being saved or opened.
 	packing *ui.Signal[*packing]
@@ -367,6 +368,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		agenda: ui.NewSignalFunc(calendar{}, nil), moved: map[string]string{},
 		aloud: newAloud(), saying: ui.NewSignal(""), outbox: ui.NewSignalFunc([]outgoing(nil), nil),
 		day: ui.NewSignalFunc(dayView{}, sameDay), dayOpen: ui.NewSignalFunc(map[string]bool{}, nil), yearOn: ui.NewSignal(0), dayGo: ui.NewSignal(""),
+		preview:  ui.NewSignal(""),
 		question: ui.NewSignal[*desk.Question](nil), wanting: ui.NewSignal[*desk.Action](nil), swapping: ui.NewSignal[*desk.Action](nil), rexFor: ui.NewSignal[*desk.Action](nil), bridge: ui.NewSignal[*bridge](nil), rexKnown: ui.NewSignal(false), steps: ui.NewSignal[*stepped](nil), sending: ui.NewSignal(false), starting: ui.NewSignal(starting{}), finding: command.NewState(),
 		chosen: ui.NewSignalFunc(map[string]bool{}, nil), Calendar: ui.NewSignal(""), AskCalendar: func() {},
 		MacShown: ui.NewSignal(false), MacAccess: ui.NewSignal(""), KeepMac: func(bool) {}, AskMac: func() {}, AllowNotices: func() {},

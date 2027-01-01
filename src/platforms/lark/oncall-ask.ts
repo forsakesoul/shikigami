@@ -1,6 +1,7 @@
 // Decisions that a session needs from the user: a production release, deleting data and the like. The request goes to
 // the user's own Lark chat and onto the on-call tab. Only the user's own answer counts, it goes back to that
 // session, and it holds for that one request. The host's permission checks stay as they are.
+import { countWait } from "../../wait-stats.ts";
 import { randomUUID } from "node:crypto";
 import { dm } from "../../deliver.ts";
 import { tabAnswers } from "./answer-tab.ts";
@@ -562,6 +563,9 @@ export function decide(desk: Desk, id: string, state: Exclude<Ask["state"], "ope
       if (a.wait.code && (p.state === "yes" || p.picked === 0)) { const { heard: _, made: _made, tried: _tried, ...w } = a.wait; save(desk, { ...a, wait: { ...w, wanted: at } }); return true; }
       const quiet = a.wait.took !== undefined && (state === "expired" || p.picked === a.wait.took.best && (p.words === undefined || p.words === option(a.choice!, p.picked)));
       save(desk, { ...a, ...p, via, decided: at, ...(state === "expired" ? { lapsed: true as const } : {}), ...(quiet ? { told: true } : {}) });
+      if (!a.wait.code && state !== "expired" && Number.isSafeInteger(at - a.at) && at >= a.at) {
+        countWait(desk, at, row => { row.answers++; row.answerMs += at - a.at; });
+      }
       // It waits for the user no longer; the session ticks it off when it is done.
       if (items(desk).some((x) => x.id === a.wait!.item)) put(desk, a.wait.item, { waits: null }, at);
       return true;

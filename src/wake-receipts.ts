@@ -1,5 +1,6 @@
 // Only a confirmed handoff can cover another source. A cursor, a current
 // group binding, or a failed attempt says nothing about who saw an answer.
+import { chatDay } from "./wait-stats.ts";
 import { createHash } from "node:crypto";
 import type { WakeState } from "./wake.ts";
 
@@ -26,7 +27,10 @@ export function coveredBy(s: WakeState, source: Source, owner: string, chat: str
 }
 
 // Count whole candidate notifications, not individual messages in a batch.
-export function compareWake(s: WakeState, merged: boolean): void {
+export function compareWake(s: WakeState, merged: boolean, at = Date.now()): void {
+  const daily = chatDay(s, at);
+  daily.candidates++;
+  if (merged) daily.merged++;
   const counts = s.wakeCounts ??= { candidates: 0, merged: 0 };
   counts.candidates++;
   if (merged) counts.merged++;

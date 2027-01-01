@@ -48,6 +48,7 @@ func (m *Model) Main() {
 // dialogs are those of this Mac. They show whichever is looked at: the menus
 // open them too.
 func (m *Model) dialogs() {
+	m.requestDialog()
 	m.asking()
 	m.shareDialog()
 	m.signInDialog()

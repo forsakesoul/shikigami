@@ -2,7 +2,7 @@
 // the list of what waits for somebody, and the day's meetings into the daily report. Nobody is written to. It is put together anew
 // each time something was read or changed, so what is taken out of a recording goes here as well.
 import { dayOf } from "../dates.ts";
-import type { Item, Meeting, Meetings } from "../meetings.ts";
+import { isMinutes, type Item, type Meeting, type Meetings } from "../meetings.ts";
 import { change, jot, look, withdraw } from "../todos.ts";
 import { readState } from "../wake.ts";
 import { items } from "./lark/board.ts";
@@ -51,7 +51,7 @@ export function told(desk: Desk, env: NodeJS.ProcessEnv, store: Meetings, tasks:
 }
 
 export function spread(desk: Desk, env: NodeJS.ProcessEnv, store: Meetings, own = ownIn(env), now = Date.now()): void {
-  const all = store.list().flatMap((m) => m.items.filter((x) => x.kind === "task").map((x) => ({ m, x, by: whose(store, x, own), fresh: m.at >= now - WEEK })));
+  const all = store.list().filter((m) => !isMinutes(m)).flatMap((m) => m.items.filter((x) => x.kind === "task").map((x) => ({ m, x, by: whose(store, x, own), fresh: m.at >= now - WEEK })));
   const todo = all.filter((t) => t.by !== "other"), keep = new Set(todo.map((t) => SOURCE + ":" + t.x.id));
   if (todo.length > 0 || look(env, now).todos.some((t) => t.source === SOURCE && t.state === "open")) change(env, now, (s) => {
     for (const { m, x, by, fresh } of todo) {
@@ -70,6 +70,6 @@ export function spread(desk: Desk, env: NodeJS.ProcessEnv, store: Meetings, own 
 }
 
 /** For the daily report. */
-export const metOn = (all: readonly Meeting[], from: number, to: number): object[] => all.filter((m) => m.at >= from && m.at < to).sort((a, b) => a.at - b.at).map((m) => ({
+export const metOn = (all: readonly Meeting[], from: number, to: number): object[] => all.filter((m) => !isMinutes(m) && m.at >= from && m.at < to).sort((a, b) => a.at - b.at).map((m) => ({
   id: m.id, title: m.title, at: new Date(m.at).toISOString(), exact: m.exact, decided: m.items.filter((x) => x.kind === "decided").map((x) => x.text), tasks: m.items.filter((x) => x.kind === "task").length, open: m.items.filter((x) => x.kind === "open").length,
 }));

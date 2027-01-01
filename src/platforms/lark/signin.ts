@@ -63,7 +63,20 @@ export async function look(run: CliRun, session: string, manager: Manager, item?
   if (d.needs) return { state: "failed", why: "manual verification is still required. Never request a code" };
   if (Array.isArray(d.candidates)) return { state: "several", items: d.candidates.filter(isObject).map((c: Json) => ({ id: text(c.id, 100), name: text(c.name, 80) })).filter((c) => c.id !== "").slice(0, 20) };
   if (d.confirmation_required === true) return { state: "failed", why: "chrome-use asks the user first whether it may work on this site, in its side panel" };
-  if (d.alreadySignedIn === true) return { state: "in" };
+  if (d.alreadySignedIn === true) {
+    // chrome-use may return only the final URL on pages with no form. Check
+    // that final location as well as the origin supplied before navigation.
+    if (expected) {
+      const mismatch = { state: "failed" as const, why: "the original site could not be confirmed" };
+      if (d.url === undefined && d.origin !== expected) return mismatch;
+      if (d.url !== undefined) {
+        try {
+          if (typeof d.url !== "string" || new URL(d.url).origin !== expected) return mismatch;
+        } catch { return mismatch; }
+      }
+    }
+    return { state: "in" };
+  }
   const site = { host: place(d.origin), ...(d.frame ? { frame: place(d.frame) } : {}), manager, item: text(d.item, 100), name: text(d.name, 80) };
   return isSite(site) && typeof d.origin === "string" ? { state: "form", site, origin: d.origin, ...(typeof d.frame === "string" && d.frame ? { frame: d.frame } : {}) } : { state: "failed", why: "chrome-use did not say which site this is" };
 }
@@ -136,7 +149,7 @@ export async function signin(desk: Desk, args: string[], session: () => string, 
   }
   const page = await look(run, browser, manager, item);
   if (page.state === "failed") throw Error("Not signed in: " + page.why);
-  if (page.state === "in") return print("There is no sign-in form: this page is signed in already.");
+  if (page.state === "in") return print("No sign-in form was found. Check access on the original page before continuing.");
   if (page.state === "several") throw Error("Not signed in: there are several logins for this site. Ask the user which one, then add --item <id>:\n" + page.items.map((x) => x.id + "  " + x.name).join("\n"));
   const { site, origin, frame } = page;
   const verify = verifyWords[l](site.host + (site.frame ? " (" + site.frame + ")" : ""), why);

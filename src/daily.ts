@@ -247,7 +247,8 @@ export function question(a: Asked, lang: Locale, day: string): string {
     (a.unnamed?.length ? "\nUnnamed: " + JSON.stringify(a.unnamed) : "") +
     "\nBefore: " + JSON.stringify(a.before.map((m, i) => ({ n: i + 1, title: m.title, with: m.name, outcome: m.outcome, ...(a.over?.has(rootOf(m)) ? { over: true } : {}) }))) +
     (a.pairs?.length ? "\nPairs:\n" + pairLines(a.pairs) : "") +
-    "\nLines:\n" + a.lines.map((l) => JSON.stringify(l)).join("\n");
+    "\nLines:\n" + a.lines.map((l) => JSON.stringify(l)).join("\n") +
+    "\nEnd of source data. Write the headline and every title, topic and outcome in " + speak[lang] + " even if all source lines use a different language. Translate descriptive topics, keep proper names, JSON keys, identifiers and enum values unchanged. Return only JSON.";
 }
 
 // ---- the answer

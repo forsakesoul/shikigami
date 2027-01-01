@@ -214,8 +214,14 @@ test("verification survives restart and changed wording, accepts no secrets and 
   await expect(go()).rejects.toThrow("not confirmed");
   page = { success: true, data: { alreadySignedIn: true, origin: "https://" + OTHER.host } };
   await expect(go()).rejects.toThrow("not confirmed");
-  page = { success: true, data: { alreadySignedIn: true } };
+  for (const data of [{}, {url: "not a URL"}, {url: "https://" + OTHER.host}, {origin: "https://" + HUB.host, url: "https://" + OTHER.host}]) {
+    page = { success: true, data: { alreadySignedIn: true, ...data } };
+    await expect(go()).rejects.toThrow("not confirmed");
+    expect(desk.get<Ask>("ask:" + a.id)?.verification?.checked).toBeUndefined();
+  }
+  page = { success: true, data: { alreadySignedIn: true, url: "https://" + HUB.host + "/home?private=sample" } };
   expect(await go()).toContain("original site");
+  expect(JSON.stringify(out)).not.toContain("private=sample");
   expect(calls.slice(-3).every(c => c.includes("--check") && c.at(-1) === "https://" + HUB.host)).toBe(true);
   expect(calls.filter(c => !c.includes("--check"))).toHaveLength(1);
   expect(desk.get<Ask>("ask:" + a.id)?.verification?.checked).toBe(true);
@@ -263,7 +269,7 @@ test("what the browser says is not believed blindly, and the question is there i
   page = { success: true, data: { candidates: [{ id: "a", name: "Work" }, { id: "b", name: "Private" }] } };
   await expect(go()).rejects.toThrow("a  Work\nb  Private");
   page = { success: true, data: { alreadySignedIn: true } };
-  expect(await go()).toContain("signed in already");
+  expect(await go()).toContain("Check access");
   for (const data of [{}, { item: "a", name: "n", origin: "https://x y" }, { item: "a", name: "n", origin: "ftp://a.com" }, { name: "n", origin: "https://a.com" }]) { page = { success: true, data }; await expect(go()).rejects.toThrow("did not say which site"); }
   page = { success: true, data: { confirmation_required: true, site: "a.com" } };
   await expect(go()).rejects.toThrow("side panel");

@@ -158,3 +158,12 @@ test("one person with two accounts is one", () => {
   const c = { sent: 2, people: ["ou_mina", "wechat:mina", "ou_lea"], hours: [], last: 0 };
   expect(peopleOf(undefined, c, (k) => (k.endsWith("mina") ? "mina" : k))).toEqual(["mina", "ou_lea"]);
 });
+
+test("the selected report language has the last word after foreign source material", () => {
+  const a = lay([ai("The Android package was sent")], [], []);
+  for (const [lang, language] of [["zh", "Chinese"], ["ja", "Japanese"], ["es", "Spanish"], ["en", "English"]] as const) {
+    const q = question(a, lang, DAY);
+    expect(q.split("\n").at(-2)).toContain("The Android package was sent");
+    expect(q.split("\n").at(-1)).toContain("headline and every title, topic and outcome in " + language);
+  }
+});

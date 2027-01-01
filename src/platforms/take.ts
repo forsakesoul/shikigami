@@ -133,6 +133,13 @@ export type Why = "empty" | "unread" | "roster" | "gone" | "undone" | "said";
 class Halt extends Error { constructor(message: string, readonly why: Why, readonly detail = "") { super(message); } }
 /** Set by that program. The line it then finds among what went wrong. */
 export const TELLS = "SHIKIGAMI_TELLS_WHY", MARK = "shikigami-why ";
+// A newly signed-in copy can have no local history even for an active chat.
+export const wechatEmpty: Record<Locale, string> = {
+  zh: "专用微信里这个聊天最近七天没有消息，暂时交不出去。刚登录时历史消息可能没同步。等专用微信里出现一条新消息，再试一次交接。没有改动。",
+  en: "The second WeChat shows no messages from the last seven days here. History may be missing after sign-in. Wait for a new message there, then retry the handoff. Nothing changed.",
+  ja: "専用の WeChat では、このチャットに過去 7 日間のメッセージがありません。ログイン直後は履歴が同期されていないことがあります。新しいメッセージが表示されたら、もう一度引き継ぎを試してください。何も変えていません。",
+  es: "El otro WeChat no muestra mensajes de los últimos siete días en este chat. Puede faltar el historial al iniciar sesión. Cuando aparezca un mensaje nuevo, vuelve a intentar el traspaso. Nada cambió.",
+};
 /** Read by sessions. What the user sees is in the App. */
 export const takeTexts = (lang: Locale): Texts => (lang === "zh" ? zh : en);
 
@@ -216,7 +223,7 @@ export async function take(d: TakeDeps, what: string, o: { all?: boolean; to?: s
   if (d.me.length > 0 && before !== undefined && !mineIs(before.owner, d.me)) throw Error(T.held(before.owner, app, chat));
   const all = group && (o.all === true || (o.all === undefined && before?.sole?.all === true)), now = Date.now(), source = P.source(d.run), self = await d.self();
   const rows = await recent(source, chat, now, T), top = rows.findLast((m) => P.ids.message.test(m.message_id!));
-  if (top === undefined) throw new Halt(T.empty(app), "empty");
+  if (top === undefined) throw new Halt(app === "wechat" ? wechatEmpty[d.lang] : T.empty(app), "empty");
   const theirs = group ? undefined : rows.findLast((m) => m.sender?.id !== undefined && !self.includes(m.sender.id))?.sender;
   const name = (to.name || theirs?.name || "").replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim() || chat, peer = to.peer ?? theirs?.id;
   const waiting = await openOnes(source, rows, self, group, all, now), position = Number(top.message_position), at = Number.isFinite(position) ? position : null;

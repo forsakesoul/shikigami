@@ -24,6 +24,9 @@ test("each step of the set-up has its name, in the order of its window", () => {
     [{ ...ACTIVE, service: { ...OPEN, logged_in: true, account_matches: false, data_ready: false } }, "account"],
     [{ ...ACTIVE, service: { ...OPEN, logged_in: true, initialization_state: "failed", data_ready: false } }, "repair"],
     [{ ...ACTIVE, service: { ...OPEN, logged_in: true, initialization_failure: { message: "private" } } }, "repair"],
+    // A setup failure does not establish why sign-in has not completed.
+    [{ ...ACTIVE, service: { ...OPEN, logged_in: false, initialization_state: "failed" } }, "scan"],
+    [{ ...ACTIVE, service: { ...OPEN, initialization_state: "failed" } }, undefined],
     [{ ...ACTIVE, service: { ...OPEN, logged_in: false, account_matches: false } }, "scan"],
     [{ ...ACTIVE, service: { ...OPEN, logged_in: false } }, "scan"], [{ ...ACTIVE, service: { ...OPEN, logged_in: true, data_ready: false } }, "finish"],
     [{ ...ACTIVE, service: { ...OPEN, logged_in: true, data_ready: true } }, undefined], [{ ...ACTIVE, service: null }, undefined],

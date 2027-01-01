@@ -3,6 +3,7 @@
 //
 // Three things keep a matter from being lost while the user is away: a session gets its own list back after its context was
 // compacted, a new session can take over from one that is gone, and with a free hand what can be undone goes on by itself.
+import { countWait, weekly } from "../../wait-stats.ts";
 import { claudeMemory } from "../../claude-context.ts";
 import { LETTERS, option, read, type Choice } from "../../choices.ts";
 import { dm } from "../../deliver.ts";
@@ -145,6 +146,7 @@ const looked = new WeakMap<Desk, { at: number; tried: Map<string, number> }>();
 export async function bringBack(desk: Desk, at = Date.now(), memory: (owner: string) => Context | null = claudeMemory): Promise<void> {
   const was = looked.get(desk) ?? { at: 0, tried: new Map<string, number>() };
   if (at - was.at < LOOK_MS) return;
+  countWait(desk, at);
   looked.set(desk, { ...was, at });
   const told = desk.get<Told | null>(TOLD) ?? {}, by = new Map<string, Item[]>();
   for (const x of items(desk)) if (x.owner.startsWith("claude-")) by.set(x.owner, [...(by.get(x.owner) ?? []), x]);
@@ -161,6 +163,7 @@ export async function bringBack(desk: Desk, at = Date.now(), memory: (owner: str
       if ((skipped[owner] ?? 0) >= c.compacted) continue;
       desk.set("waits-skipped", Object.fromEntries([...Object.entries(skipped).filter(([k]) => k !== owner), [owner, c.compacted]].slice(-100)));
     }
+    countWait(desk, at, row => { row.candidates++; if (quiet) row.allWaiting++; });
     const n = counts(desk);
     desk.set(COUNTS, { candidates: n.candidates + 1, allWaiting: n.allWaiting + Number(quiet) });
     if (quiet) continue;
@@ -172,6 +175,7 @@ export async function bringBack(desk: Desk, at = Date.now(), memory: (owner: str
 }
 
 const USAGE = `shikigami oncall wait --stats                  anonymous wake counts
+shikigami oncall wait --stats --weekly         compare two complete 7-day periods (UTC)
 shikigami oncall wait                          what this session waits for
 shikigami oncall wait "<what>" --for me|<name> --then "<what you do after the answer>" [--chat <id>]
   for the user, with 2 to 4 choices: --option "<…>" --option "<…>" [--recommend <A-D>] [--undo "<how to take back what you recommend>"]
@@ -191,6 +195,10 @@ const runs = (all: ReadonlySet<string>, owner: string): boolean => [...all].some
 
 /** `shikigami oncall wait` */
 export async function wait(desk: Desk, args: string[], session: () => string, o: { live?: Live; dir?: string; at?: number; read?: () => Promise<string> } = {}): Promise<void> {
+  if (args.length === 2 && args[0] === "--stats" && args[1] === "--weekly") {
+    console.log(JSON.stringify(weekly(desk, o.at ?? Date.now())));
+    return;
+  }
   if (args.length === 1 && args[0] === "--stats") {
     const { candidates, merged } = desk.wake().wakeCounts ?? { candidates: 0, merged: 0 };
     const n = counts(desk);
@@ -292,6 +300,7 @@ export async function wait(desk: Desk, args: string[], session: () => string, o:
   if (code) options.push(...codeChoice[localeOf(desk.get("locale"))]);
   const alike = left(desk, owner).find((x) => (x.waits === "me") === (whom === "me") && x.waits !== undefined && sameWords(x.what, what));
   if (alike && !again) {
+    if (whom === "me") countWait(desk, at, row => row.alreadyWaiting++);
     const h = Math.round((at - alike.since) / 3_600_000);
     console.log((zh ? "没有再记：这件已经在等了（" + alike.id + "，" + (h > 0 ? h + " 小时" : "不到一小时") + "）：" + alike.what + "。用户看得到，不要再问。确实是另一件，就加 --again。\n" : "Not noted again: this waits already (" + alike.id + ", " + (h > 0 ? h + " h" : "less than an hour") + "): " + alike.what + ". It is in front of them, so do not ask again. If it is another matter, add --again.\n") + list());
     return;
@@ -302,7 +311,11 @@ export async function wait(desk: Desk, args: string[], session: () => string, o:
     return;
   }
   const had = again ? undefined : all(desk).filter((a) => a.wait && sameWho(a.owner, owner) && a.state !== "open" && a.state !== "expired" && at - (a.decided ?? 0) < RECENT_MS && sameWords(a.text, what)).at(-1);
-  if (had) { console.log((zh ? "没有再问：用户已经答过。真的要再问，就加 --again。\n" : "Not asked again: the user has answered this. If you must ask again, add --again.\n") + waitNote(undefined, had, detectLang())); return; }
+  if (had) {
+    countWait(desk, at, row => row.alreadyAnswered++);
+    console.log((zh ? "没有再问：用户已经答过。真的要再问，就加 --again。\n" : "Not asked again: the user has answered this. If you must ask again, add --again.\n") + waitNote(undefined, had, detectLang()));
+    return;
+  }
   const choice: Choice | undefined = options.length > 0 ? { background: "", options, best, otherwise: "" } : undefined;
   const sure = goesAhead({ text: what, choice, wait: { item: "", next, ...(opts.undo ? { undo: opts.undo } : {}) } }) && isFree(desk, at);
   // What can be looked up is not for the user. What goes on by itself anyway may stand here.
