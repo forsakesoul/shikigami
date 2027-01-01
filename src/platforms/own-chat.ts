@@ -13,6 +13,7 @@ import { isGrave } from "./lark/oncall-delegate.ts";
 import { welcome } from "./lark/leave-back.ts";
 import { endOwn, leaveNow, ownSaid, planAlone, setText, ten, words as leaveWords, type Said } from "./lark/own-leave.ts";
 import { amend, asleep, awayOn, choice, notices, pastLark, toSelf, type Notice } from "./lark/notify.ts";
+import { lostPhone, lostSaid, lostWords } from "./lark/oncall-phone.ts";
 import { withoutIds } from "./lark/no-ids.ts";
 import type { Desk } from "./lark/oncall.ts";
 import { wroteHere } from "./oncall-gate.ts";
@@ -61,7 +62,7 @@ export function answerIn(text: string): { state: "yes" | "no" | "words"; n?: num
 /** May a few words in a chat settle it? Not what is risky or cannot be undone, not what changes a setting, and not
  * the start of a program: the chat does not show all of its task. */
 export const answerable = (a: Ask): boolean =>
-  !(a.phone || a.leave || a.inbound || a.mandate || a.final || a.left || a.blocked || a.widen || a.reply || a.to || a.run_for) && !isGrave(a.text) && !(a.short !== undefined && isGrave(a.short));
+  !(a.site || a.phone || a.leave || a.inbound || a.mandate || a.final || a.left || a.blocked || a.widen || a.reply || a.to || a.run_for) && !isGrave(a.text) && !(a.short !== undefined && isGrave(a.short));
 
 /** Does the user use this app with on-call? An app that only stands there is left alone. */
 const used = (d: Desk): boolean => { const p = d.plan() as ReturnType<Desk["plan"]> | undefined; return !!p && (p.allSince > 0 || Object.keys(p.targets).length > 0 || p.excluded.length > 0 || d.rooms().length > 0); };
@@ -195,9 +196,11 @@ async function hear(main: Desk, at: number): Promise<void> {
       const heard = main.get<string[]>("own-heard") ?? [], key = app + ":" + m.id, x = answerIn(m.text);
       const wish = x === undefined && m.at >= begun && /^(?:式神|shikigami)[\s,，:：]/i.test(m.text) ? wanted(m.text) : undefined;
       const off = x === undefined && !wish && m.at >= begun ? ownSaid(m.text, m.at) : undefined;
-      if ((!x && !wish && !off) || heard.includes(key)) continue;
+      const lost = x === undefined && m.at >= begun && lostSaid(m.text);
+      if ((!x && !wish && !off && !lost) || heard.includes(key)) continue;
       main.set("own-heard", [...heard, key].slice(-HEARD)); // before it counts: never twice
       if (wish) { const text = await byMessage(main, wish, language(m.text), at).catch(() => undefined); if (text) await chat.send(text, randomUUID()).catch(() => {}); }
+      if (lost) { lostPhone(main, at); await chat.send(lostWords[language(m.text)], randomUUID()).catch(() => {}); continue; }
       if (off) await leaveSaid(main, desk.app as Side, off, (text) => chat.send(text, randomUUID()).catch(() => {}), at);
       if (!x) continue;
       // As it stood when they wrote. Some apps only know whole seconds.

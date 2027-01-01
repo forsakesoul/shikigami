@@ -33,6 +33,12 @@ func (m *Model) allows(x desk.Allowed) (title, about string) {
 		return t.Reads, t.ReadsSub
 	case "same":
 		return m.T.Same.Row, dotted(x.To, x.Text)
+	case "site":
+		if x.Text == "" {
+			return m.T.SignIn.RowAll, dotted(x.To, m.T.SignIn.RowAllSub)
+		}
+		host, name, _ := strings.Cut(x.Text, " · ")
+		return m.T.SignIn.Row(host), dotted(x.To, name)
 	case "note":
 		return t.Note(x.Text), t.NoteTo(x.To)
 	}
@@ -48,7 +54,11 @@ func (m *Model) allowedFor(x desk.Allowed) string {
 	if x.Count > 0 {
 		used = t.Used(x.Count)
 	}
-	return dotted(x.Who, until, used)
+	by := ""
+	if x.Phone != "" {
+		by = m.T.Seal.By(x.Phone)
+	}
+	return dotted(x.Who, by, until, used)
 }
 
 // wakes is which messages wake the session that follows a chat.

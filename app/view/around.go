@@ -58,6 +58,17 @@ func spotSize(x desk.Mote, ring int) (w, h float32) {
 	default:
 		w, h = min(w+52, 190), 28
 	}
+	if ring > 0 && x.Kind != "person" { // the mark of its kind
+		switch x.Kind {
+		case "matter":
+			w, h = min(wideAt(x.Name, points)+60, 216), 34
+			if running(x) && x.Waits != "" {
+				h = 46
+			}
+		case "word":
+			w, h = min(wideAt(x.Name, points)+52, 190), 28
+		}
+	}
 	even := func(n float32) float32 { return float32(math.Ceil(float64(n)/2) * 2) }
 	return even(w), even(h)
 }
@@ -173,10 +184,20 @@ func fitting(a desk.Around, width, height float32) (desk.Around, []berth) {
 	a.Far = a.Far[:min(len(a.Far), max(3, int(width*height/46000)))]
 	for {
 		all := berths(a, width, height)
-		if len(a.Far) == 0 || !tight(all, width) {
+		switch {
+		case !tight(all, width):
+			return a, all
+		case len(a.Far) > 0:
+			a.Far = a.Far[:len(a.Far)-1]
+		case len(a.Near) > 4: // the list beside the map still has it; what runs stays
+			i := len(a.Near) - 1
+			for i > 0 && running(a.Near[i]) {
+				i--
+			}
+			a.Near = slices.Delete(slices.Clone(a.Near), i, i+1)
+		default:
 			return a, all
 		}
-		a.Far = a.Far[:len(a.Far)-1]
 	}
 }
 
@@ -313,7 +334,10 @@ func (m *Model) stepTo(x stop) {
 
 // back goes one step back.
 func (m *Model) back() {
-	if way := m.memo.Peek().Way; len(way) > 0 {
+	x := m.memo.Peek()
+	if way := x.Way; len(way) == 1 && x.Card != "" {
+		m.showPerson(x.Card)
+	} else if len(way) > 0 {
 		m.along(way[:len(way)-1])
 	}
 }
@@ -447,6 +471,13 @@ func (m *Model) drawAround(width, height float32, more *ui.Signal[bool]) {
 		lines  []strand
 	}
 	kept := map[string]*placed{}
+	// What moves is made once, here: made while the map changes, it would stop
+	// with the next change, and whatever stays would never get to its new place.
+	type pair struct{ x, y *ui.Animated }
+	var pairs [2 * 32]pair
+	for i := range pairs {
+		pairs[i] = pair{ui.NewAnimated(0, ui.Smooth), ui.NewAnimated(0, ui.Smooth)}
+	}
 	lay := func(a desk.Around) *drawing {
 		if a.Centre.Ref == "" { // where it opens
 			c := *a.Centre
@@ -461,6 +492,14 @@ func (m *Model) drawAround(width, height float32, more *ui.Signal[bool]) {
 		a = d.of
 		d.lines = strands(a, d.berths)
 		came, before := map[string]*placed{}, len(kept) > 0
+		free := slices.DeleteFunc(slices.Clone(pairs[:]), func(p pair) bool {
+			for _, x := range kept {
+				if x.x == p.x {
+					return true
+				}
+			}
+			return false
+		})
 		put := func(x desk.Mote, ring, from int) {
 			at := d.berths[len(d.all)]
 			p := &placed{spot: x, ring: ring, w: at.w, h: at.h}
@@ -472,7 +511,9 @@ func (m *Model) drawAround(width, height float32, more *ui.Signal[bool]) {
 					o := d.all[from]
 					ox, oy = o.x.Peek()+(o.w-at.w)/2, o.y.Peek()+(o.h-at.h)/2
 				}
-				p.x, p.y = ui.NewAnimated(ox, ui.Smooth), ui.NewAnimated(oy, ui.Smooth)
+				p.x, p.y, free = free[0].x, free[0].y, free[1:]
+				p.x.Jump(ox)
+				p.y.Jump(oy)
 			}
 			p.x.Set(at.x - at.w/2)
 			p.y.Set(at.y - at.h/2)
@@ -489,10 +530,10 @@ func (m *Model) drawAround(width, height float32, more *ui.Signal[bool]) {
 		kept = came
 		return d
 	}
-	get := func() desk.Around { return m.memo.Get().Map }
+	get := m.shownMap
 	now := ui.NewSignalFunc(lay(ui.Untrack(get)), func(a, b *drawing) bool { return a == b })
 	over := ui.NewSignal("")
-	ui.Watch(func() string { return fmt.Sprint(m.memo.Get().Turn) }, func(string, string) {
+	ui.Watch(func() string { return fmt.Sprint(m.memo.Get().Turn, m.only.Get()) }, func(string, string) {
 		if a := ui.Untrack(get); a.Centre != nil {
 			over.Set("")
 			now.Set(lay(a))
@@ -567,7 +608,8 @@ func (m *Model) drawAround(width, height float32, more *ui.Signal[bool]) {
 			ui.Text(text).Style(s.FontSize(labelPt), s.FontWeight(s.Medium), s.TextColor(s.LightDark(s.Hex("#ffffff"), s.Hex("#16181c"))), oneLine)
 		})
 	})
-	m.way()
+	m.way(width)
+	m.sieve(width)
 	ui.Show(func() bool { return get().More > 0 }, func() {
 		ui.Row().Style(s.Position(s.Absolute), s.Left(0), s.Width(s.Fill), s.Bottom(12), s.Justify(s.Center)).Children(func() {
 			ui.ButtonBase().Label(func() string { return t.More(get().More) }).OnClick(func() { more.Set(!more.Peek()) }).Style(s.Height(30), s.Padding(0, 14), s.Radius(15), s.Background(quiet), s.Hover(s.Background(quietOver)), s.Align(s.Center)).Children(func() {
@@ -603,7 +645,7 @@ func (m *Model) drawAround(width, height float32, more *ui.Signal[bool]) {
 }
 
 // way is how one got here, each step of it a way back.
-func (m *Model) way() {
+func (m *Model) way(width float32) {
 	t := m.T.Memory
 	ui.DynamicOn(func() string { return fmt.Sprint(m.memo.Get().Way) }, func(string) {
 		way := ui.Untrack(m.memo.Get).Way
@@ -611,7 +653,7 @@ func (m *Model) way() {
 			return
 		}
 		const last = 3
-		ui.Row().Style(s.Position(s.Absolute), s.Left(12), s.Top(10), s.Right(12), s.Gap(2), s.Align(s.Center)).Children(func() {
+		ui.Row().Style(s.Position(s.Absolute), s.Left(12), s.Top(10), s.Right(m.sieveWide(width)+20), s.Gap(2), s.Align(s.Center)).Children(func() {
 			iconButton(icons.ChevronLeft, t.Back, m.back)
 			step := func(name, label string, to int) {
 				if to == len(way) {
@@ -658,6 +700,9 @@ func (m *Model) drawSpot(x desk.Mote, ring int, w, h float32, at ui.AnimatedPose
 			if over.Get() != id {
 				return dotted(t.Kind[x.Kind], name)
 			}
+			if from := m.whence(x.Origins); from != "" {
+				return dotted(t.Kind[x.Kind], name, why()) + "\n" + from
+			}
 			return dotted(t.Kind[x.Kind], name, why())
 		})
 	}
@@ -685,8 +730,9 @@ func (m *Model) drawSpot(x desk.Mote, ring int, w, h float32, at ui.AnimatedPose
 			ink = softInk
 		}
 	}
-	if ring > 0 && (x.Kind == "matter" || x.Kind == "word") { // their shape tells
-		icon = nil
+	if ring > 0 && x.Kind == "matter" {
+		m.markedSpot(b, x, ring, h)
+		return
 	}
 	b.Style(s.Direction(s.Horizontal), s.Gap(6), s.Padding(0, 12), s.Radius(h/2), s.Background(fill))
 	if x.Kind == "matter" && ring > 0 {
@@ -713,15 +759,15 @@ func (m *Model) moteRow(x desk.Mote) {
 		if x.Kind == "person" {
 			m.portrait(x.ID, x.Name, false, 24)
 		} else {
-			look := spotInks[x.Kind]
-			if x.Kind == "matter" {
-				look = toneQuiet
-			}
-			glyph(spotIcons[x.Kind], look, 24)
+			icon, look := markOf(x)
+			glyph(icon, look, 24)
 		}
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-			ui.Text(x.Name).Style(strong, oneLine)
+			ui.Text(x.Name).Style(strong, oneLine, s.When(over(x), s.FontWeight(400), s.TextColor(softInk)))
 			ui.Text(func() string { return dotted(m.T.Memory.Kind[x.Kind], m.because(x.Tie)) }).Style(s.FontSize(labelPt), s.LineHeight(1.4), s.TextColor(s.Palette.TextMuted), oneLine).TooltipTruncated()
+			if !slices.ContainsFunc(x.Origins, func(o desk.Whence) bool { return o.Kind == x.Kind }) { // a chat comes from itself
+				m.originLine(x.Origins)
+			}
 		})
 	})
 }
@@ -729,7 +775,7 @@ func (m *Model) moteRow(x desk.Mote) {
 func (m *Model) moteRows(title string, list func() []desk.Mote) {
 	ui.Show(func() bool { return len(list()) > 0 }, func() {
 		section(title, func() {
-			ui.For(list, func(x desk.Mote) string { return fmt.Sprint(spotKey(x), x.Name, x.Tie) }, func(x desk.Mote) {
+			ui.For(list, func(x desk.Mote) string { return fmt.Sprint(spotKey(x), x.Name, x.Tie, originKey(x.Origins)) }, func(x desk.Mote) {
 				between(func() bool { l := list(); return len(l) == 0 || spotKey(l[0]) == spotKey(x) })
 				m.moteRow(x)
 			})
@@ -741,10 +787,10 @@ func (m *Model) moteRows(title string, list func() []desk.Mote) {
 func (m *Model) beyond(more *ui.Signal[bool]) {
 	t := m.T.Memory
 	ui.Row().Style(s.Align(s.Center)).Children(func() {
-		ui.Text(func() string { return t.More(m.memo.Get().Map.More) }).Style(heading, s.Grow(1))
+		ui.Text(func() string { return t.More(m.shownMap().More) }).Style(heading, s.Grow(1))
 		iconButton(icons.X, m.T.Notes.Close, func() { more.Set(false) })
 	})
-	m.moteRows(t.Rest, func() []desk.Mote { return m.memo.Get().Map.Rest })
+	m.moteRows(t.Rest, func() []desk.Mote { return m.shownMap().Rest })
 }
 
 // aboutSpot is what there is to say of the thing in the middle, and the ways
@@ -822,8 +868,9 @@ func (m *Model) aboutSpot() {
 			})
 		})
 	})
+	m.cameFrom(func() []desk.Whence { return now().Origins })
 	m.nameless(t.AlsoCalled, t.PartWord, func() []desk.Term { return now().Also })
-	m.moteRows(t.Linked, func() []desk.Mote { return m.memo.Get().Map.Near })
+	m.moteRows(t.Linked, func() []desk.Mote { return runningFirst(m.shownMap().Near) })
 	// What else fits, after a search went to the best of it.
 	m.landed()
 }

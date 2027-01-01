@@ -4,6 +4,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -23,7 +25,7 @@ func (m *Model) recordingsRow(x *desk.Recordings) {
 	if x == nil || x.Shown {
 		return
 	}
-	t := m.T.Recordings
+	t := m.T.Rec
 	sub := t.Old // one that cannot say yet how many there are
 	if x.Count > 0 {
 		sub = dotted(t.Count(x.Count), t.AllRead)
@@ -46,7 +48,7 @@ func (m *Model) recordings(x *desk.Recordings) {
 	if x == nil || !x.Shown {
 		return
 	}
-	t := m.T.Recordings
+	t := m.T.Rec
 	busy := x.Doing != nil
 	off := func() bool { return busy || m.locked.Get() }
 	section(t.Title[x.App], func() {
@@ -64,7 +66,8 @@ func (m *Model) recordings(x *desk.Recordings) {
 				ui.Icon(icons.CircleAlert).Style(s.Width(16), s.Height(16), s.TextColor(amber), s.NoShrink(true))
 				said := t.Troubles[x.Trouble.What]
 				if why := t.Whys[x.Trouble.Why]; why != "" {
-					said += m.T.Space + why
+					r, n := utf8.DecodeRuneInString(why)
+					said += m.T.Space + string(unicode.ToUpper(r)) + why[n:]
 				}
 				ui.Text(said).Style(normal, s.Grow(1), s.MinWidth(0))
 				button(m.T.Notes.Close, nil, bare, m.recording(desk.RecCalm, "")).Disabled(m.locked)
@@ -132,7 +135,7 @@ func (m *Model) recordings(x *desk.Recordings) {
 
 // recordingRow is one of them: to tick it, and what came of it.
 func (m *Model) recordingRow(r desk.Recording, off func() bool) {
-	t := m.T.Recordings
+	t := m.T.Rec
 	ui.Row().Style(row).Children(func() {
 		if r.State == "skipped" {
 			ui.Box().Style(s.Width(16), s.NoShrink(true))
@@ -195,6 +198,6 @@ func (m *Model) recordingRow(r desk.Recording, off func() bool) {
 				button(t.Drop, nil, bare, m.recording(desk.RecDrop, y.ID)).Label(t.Drop + " " + y.Text).Disabled(m.locked)
 			})
 		}
-		ui.Text(r.From).Style(small).Selectable()
+		ui.Text(m.originOf(desk.Whence{Kind: "recording", App: r.App, At: desk.Moment{Time: r.At}, Exact: &r.Exact, Place: r.Place, Made: "ai", Ref: r.ID})).Style(small).Selectable()
 	})
 }

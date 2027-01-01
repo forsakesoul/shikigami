@@ -50,6 +50,8 @@ func (m *Model) Main() {
 func (m *Model) dialogs() {
 	m.asking()
 	m.shareDialog()
+	m.signInDialog()
+	m.sealAsking()
 	m.choosing()
 	m.packed()
 	m.rexDialog()

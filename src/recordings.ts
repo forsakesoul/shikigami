@@ -6,8 +6,7 @@ import { join } from "node:path";
 import type { Asker, Refusal } from "./confined.ts";
 import type { Locale } from "./i18n.ts";
 import { dayOf } from "./dates.ts";
-import { Meetings, originOf, readOne, recordingsIn, type Recording } from "./meetings.ts";
-import { originLine } from "./memory-origin.ts";
+import { Meetings, readOne, recordingsIn, type Recording } from "./meetings.ts";
 import type { Fault } from "./recommended.ts";
 import type { Asks } from "./tools.ts";
 
@@ -105,7 +104,7 @@ export class Recordings {
       ...(this.doing ? { doing: this.doing } : {}), ...(this.trouble ? { trouble: this.trouble } : {}),
       ...(this.shown ? { list: list.slice(0, SHOWN).map((r) => { const state = this.state(r, had), items = had.has(r.id) ? store.items(r.id) : []; return {
         id: r.id, title: r.title, at: at(Date.parse(r.at)), exact: r.exact, seconds: r.seconds ?? 0, place: r.place ?? "", app: r.source.app, state, on: this.ticked.has(r.id), count: items.length,
-        ...(state === "failed" ? { why: this.failed.get(r.id)!.why } : {}), ...(this.open.has(r.id) && had.has(r.id) ? { open: true, items, from: originLine(originOf({ id: r.id, title: "", at: Date.parse(r.at), exact: r.exact, place: r.place ?? "", app: r.source.app }), this.deps.lang()) } : {}) }; }) } : {}),
+        ...(state === "failed" ? { why: this.failed.get(r.id)!.why } : {}), ...(this.open.has(r.id) && had.has(r.id) ? { open: true, items } : {}) }; }) } : {}),
     };
   }
 

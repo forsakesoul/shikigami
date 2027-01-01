@@ -117,6 +117,7 @@ func (w *webbing) card(id string) {
 	})
 	things := w.matters(id)
 	w.recall(now)
+	w.theirMap(things, id, func() string { return now().Name })
 	w.reach(now)
 	w.about(now)
 	w.unsettled(things)

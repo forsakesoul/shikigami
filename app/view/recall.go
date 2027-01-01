@@ -292,8 +292,8 @@ func (w *webbing) addReach(now func() desk.Known) {
 }
 
 // matters are those with somebody, read once for the whole card.
-func (w *webbing) matters(id string) *ui.Signal[desk.Things] {
-	got := ui.NewSignalFunc(desk.Things{}, func(a, b desk.Things) bool { return reflect.DeepEqual(a, b) })
+func (w *webbing) matters(id string) *ui.Signal[dealings] {
+	got := ui.NewSignalFunc(dealings{}, func(a, b dealings) bool { return reflect.DeepEqual(a, b) })
 	if !ui.Untrack(w.remembers) {
 		return got
 	}
@@ -302,19 +302,27 @@ func (w *webbing) matters(id string) *ui.Signal[desk.Things] {
 	r := w.rememberer()
 	go func() {
 		x, err := r.Things(ctx, id)
+		if err != nil {
+			return
+		}
+		now := dealings{Things: x, Read: true}
+		if x.Total > 0 { // an older shikigami has no map: the list alone, then
+			now.Map, _ = r.Around(ctx, "person", id)
+		}
 		w.post(func() {
-			if err == nil && ctx.Err() == nil {
-				got.Set(x)
+			if ctx.Err() == nil {
+				got.Set(now)
 			}
 		})
 	}()
 	return got
 }
 
-// unsettled is what is still open with somebody: whom it waits for, and since when.
-func (w *webbing) unsettled(got *ui.Signal[desk.Things]) {
+// unsettled is what is still open with somebody and not on the small map: whom
+// it waits for, and since when.
+func (w *webbing) unsettled(got *ui.Signal[dealings]) {
 	open := func() []desk.Thing {
-		l := slices.DeleteFunc(slices.Clone(got.Get().Matters), func(x desk.Thing) bool { return x.State != "waits" || x.Quiet })
+		l := slices.DeleteFunc(got.Get().undrawn(), func(x desk.Thing) bool { return x.State != "waits" || x.Quiet })
 		return l[:min(3, len(l))]
 	}
 	ui.Show(func() bool { return len(open()) > 0 }, func() {

@@ -150,12 +150,15 @@ func TestMemorySearch(t *testing.T) {
 func TestMemoryOfSomebody(t *testing.T) {
 	b := open(t, demo.Normal, pageHome)
 	w := b.m.T.Memory
+	b.m.MemoryList.Set(0)
 	b.m.showPerson("p1")
 	b.settleFor(80 * time.Millisecond)
 	b.settle()
-	b.click(b.m.T.Recall.Rest)
-	b.has(w.With("林知夏"), "导出接口改成每页 50 条")
+	b.has(w.With("林知夏"))
+	b.click(w.OpenMap)
+	b.settleFor(80 * time.Millisecond)
 	b.click("导出接口改成每页 50 条")
+	b.click(w.Story)
 	b.has(w.Came)
 	if b.m.Page() != pageMemory {
 		t.Fatalf("on %s", b.m.Page())
@@ -165,8 +168,9 @@ func TestMemoryOfSomebody(t *testing.T) {
 		t.Fatalf("on %s", b.m.Page())
 	}
 	b.settleFor(80 * time.Millisecond)
-	b.click(b.m.T.Recall.Rest)
-	b.click(w.All)
+	b.m.MemoryList.Set(1) // whoever likes the list better gets that
+	b.click(w.OpenMap)
+	b.settleFor(80 * time.Millisecond)
 	if x := b.m.memo.Peek(); x.Who != "p1" || len(x.List.Matters) != 2 {
 		t.Errorf("shows %+v", x.List)
 	}

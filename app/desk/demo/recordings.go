@@ -9,11 +9,11 @@ import (
 
 func recorded(now time.Time) *desk.Recordings {
 	return &desk.Recordings{App: "wetype", Count: 4, Fresh: 2, List: []desk.Recording{
-		{ID: "r1", Title: "Tea shop weekly", At: now.Add(-3 * time.Hour), Exact: true, Seconds: 1860, State: "new"},
-		{ID: "r2", Title: "Call with the printer", At: now.Add(-26 * time.Hour), State: "new"},
-		{ID: "r3", Title: "Opening day", At: now.Add(-9 * 24 * time.Hour), Exact: true, Seconds: 2400, State: "read", Count: 1, From: "From: WeType · place not known · put together from a recording",
+		{App: "wetype", ID: "r1", Title: "Tea shop weekly", At: now.Add(-3 * time.Hour), Exact: true, Seconds: 1860, State: "new"},
+		{App: "wetype", ID: "r2", Title: "Call with the printer", At: now.Add(-26 * time.Hour), State: "new"},
+		{App: "wetype", ID: "r3", Title: "Opening day", At: now.Add(-9 * 24 * time.Hour), Exact: true, Seconds: 2400, State: "read", Count: 1,
 			Items: []desk.RecordedItem{{ID: "i0", Kind: "decided", Text: "Open at nine", Quote: "The shop opens at nine"}}},
-		{ID: "r4", Title: "Doctor", At: now.Add(-20 * 24 * time.Hour), State: "skipped"},
+		{App: "wetype", ID: "r4", Title: "Doctor", At: now.Add(-20 * 24 * time.Hour), State: "skipped"},
 	}}
 }
 
@@ -51,7 +51,7 @@ func (d *Service) recording(x *desk.Notes, a desk.Action) bool {
 	case desk.RecRead:
 		for i := range r.List {
 			if y := &r.List[i]; y.On {
-				y.On, y.Open, y.State, y.Count, y.From = false, true, "read", 2, "From: WeType · place not known · put together from a recording"
+				y.On, y.Open, y.State, y.Count = false, true, "read", 2
 				y.Items = []desk.RecordedItem{{ID: y.ID + "a", Kind: "decided", Text: "The menu has twelve teas", Quote: "Twelve teas on the menu"}, {ID: y.ID + "b", Kind: "task", Text: "Send the menu to the printer", Who: "Kim", Due: d.Now().AddDate(0, 0, 3).Format("2006-01-02"), Quote: "Kim sends the menu to the printer"}}
 			}
 		}

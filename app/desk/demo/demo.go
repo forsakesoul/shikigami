@@ -70,6 +70,7 @@ type Service struct {
 	over      map[string]bool   // what the user said of a matter in a report
 	called    map[string]string // and what they call one
 	n         int
+	sealed    int  // how often the Mac was asked about this phone
 	begun     bool // the first use, in the scene of it
 	scans     int
 	asked     []string
@@ -355,7 +356,7 @@ func (d *Service) needs(a desk.Action) (detail string, yes bool) {
 		return d.noteOf(a.ID), true
 	case desk.SetAway:
 		return d.awayCard(a), true
-	case desk.ToolAdd, desk.ToolRemove, desk.ToolTry:
+	case desk.ToolAdd, desk.ToolRemove, desk.ToolTry, desk.ToolGuard:
 		return d.toolDetail(a), true
 	case desk.NotesStart, desk.NotesNew, desk.NotesConnect, desk.BringTake, desk.BringUndo, desk.RecRead, desk.RecLocal:
 		return "", true
@@ -1071,7 +1072,7 @@ func (d *Service) apply(a desk.Action) error {
 		return d.relay(a)
 	case desk.FrontCover, desk.FrontUncover, desk.FrontLevel, desk.FrontFileAdd, desk.FrontFileOff, desk.FrontRepo, desk.FrontIssue, desk.FrontNoIssue, desk.FrontDirect, desk.FrontFixer, desk.FrontAgain, desk.FrontDone, desk.FrontSend, desk.FrontBack:
 		return d.front(a)
-	case desk.ToolsList, desk.ToolLook, desk.ToolAdd, desk.ToolUpgrade, desk.ToolRemove, desk.ToolFix, desk.ToolTry, desk.ToolEnd, desk.ToolCalm:
+	case desk.ToolsList, desk.ToolLook, desk.ToolAdd, desk.ToolUpgrade, desk.ToolRemove, desk.ToolFix, desk.ToolGuard, desk.ToolTry, desk.ToolEnd, desk.ToolCalm:
 		return d.tool(a)
 	case desk.NotesOpen:
 	case desk.NotesStart, desk.NotesUpdate, desk.NotesSync, desk.NotesRepos, desk.NotesNew, desk.NotesConnect, desk.NotesStop, desk.NotesCalm,

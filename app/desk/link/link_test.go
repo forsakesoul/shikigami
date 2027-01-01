@@ -141,6 +141,14 @@ func fake(kind string) {
 			switch m.Act["do"] {
 			case "all":
 				say(`{"id":%d,"ask":{"question":"q-7","name":"的确是它","detail":"全文"}}`, m.ID)
+			case "st-give":
+				if !strings.Contains(in.Text(), `"host":"a.example"`) || !strings.Contains(in.Text(), `"request":"sign in"`) {
+					say(`{"id":%d,"error":"gone","message":""}`, m.ID)
+				} else if strings.Contains(in.Text(), `"choice":"once"`) {
+					say(`{"id":%d,"ok":{}}`, m.ID)
+				} else {
+					say(`{"id":%d,"ok":{"id":"new","project":"x","site":{"host":"a.example","manager":"bitwarden","item":"i","name":"n"},"at":"2027-01-01T00:00:00Z"}}`, m.ID)
+				}
 			case "sm-give":
 				if m.Act["project"] != "x" || m.Act["request"] != "deploy 1.4" {
 					say(`{"id":%d,"error":"gone"}`, m.ID)
@@ -196,6 +204,11 @@ func fake(kind string) {
 				say(`{"id":%d,"ok":{}}`, m.ID)
 			} else {
 				say(`{"id":%d,"error":"expired","message":""}`, m.ID)
+			}
+		case "sites":
+			say(`{"id":%d,"ok":{}}`, m.ID)
+			if strings.Contains(in.Text(), `"id":"old"`) {
+				say(`{"event":"site","drop":["old"],"used":"kept","when":5000}`)
 			}
 		case "same":
 			say(`{"id":%d,"ok":{}}`, m.ID)

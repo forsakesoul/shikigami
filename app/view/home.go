@@ -209,7 +209,9 @@ func (m *Model) forYou() {
 				between(func() bool { l := awaits(); return len(stopped()) == 0 && (len(l) == 0 || l[0].ID == b.ID) })
 				m.awaiting(b)
 			})
-			ui.For(of, func(a desk.Ask) string { return fmt.Sprint(a.ID, a.Later.Unix(), a.CanLater, a.WaitsFor, a.Took) }, func(a desk.Ask) {
+			ui.For(of, func(a desk.Ask) string {
+				return fmt.Sprint(a.ID, a.Later.Unix(), a.CanLater, a.WaitsFor, a.Took, a.Making, a.CodeText, a.CodeTill.Unix())
+			}, func(a desk.Ask) {
 				between(func() bool { l := of(); return len(stopped())+len(awaits()) == 0 && (len(l) == 0 || l[0].ID == a.ID) })
 				if a.Question != "" {
 					m.decision(a)
@@ -322,7 +324,13 @@ func (m *Model) ask(a desk.Ask) {
 	if a.To != "" {
 		icon, title = icons.Send, t.WantsToSend(a.From, a.To)
 	}
+	if a.Site.Host != "" {
+		icon, title = icons.Globe, t.SignIn.Wants(a.From, a.Site.Host)
+	}
 	first, _, _ := strings.Cut(a.Text, "\n")
+	if a.Site.Host != "" { // the first line says what the title does
+		first = dotted(a.Site.Project, a.Site.Name)
+	}
 	if !a.Later.IsZero() {
 		first = t.AsksAgain(a.Later) + " · " + first
 	}
@@ -334,7 +342,17 @@ func (m *Model) ask(a desk.Ask) {
 			iconButton(icons.Clock, t.AskTomorrow, func() { m.Do(desk.Action{Do: desk.Later, ID: a.ID}) }).Disabled(m.locked)
 		}
 		button(t.Refuse, nil, plain, func() { m.Do(desk.Action{Do: desk.Refuse, ID: a.ID}) }).Disabled(m.locked)
-		button(t.AgreeDots, nil, primary, func() { m.Do(desk.Action{Do: desk.Agree, ID: a.ID, Name: a.From}) }).Disabled(m.locked)
+		if a.Site.Host != "" {
+			m.signInButton(a)
+			return
+		}
+		button(t.AgreeDots, nil, primary, func() {
+			if m.weighty(a) {
+				m.agreeHere(a.ID)
+				return
+			}
+			m.Do(desk.Action{Do: desk.Agree, ID: a.ID, Name: a.From})
+		}).Disabled(m.locked)
 	}
 	if onPhone {
 		ui.Column().Style(s.Padding(14, 16), s.Gap(6)).Children(func() {
@@ -344,6 +362,9 @@ func (m *Model) ask(a desk.Ask) {
 				ui.Text(m.ago(a.At)).Style(small, s.NoWrap(true), s.Grow(1))
 				answers()
 			})
+			if a.Sealable && m.seals() != nil {
+				m.sealOffer()
+			}
 		})
 		return
 	}

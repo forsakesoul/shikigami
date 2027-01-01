@@ -28,7 +28,7 @@ type RecordingsDoing struct {
 }
 
 type Recording struct {
-	ID, Title string
+	ID, App, Title string
 	// At is when it began, or without Exact only when its summary was made.
 	At      time.Time
 	Exact   bool
@@ -40,7 +40,6 @@ type Recording struct {
 	On, Open   bool
 	Count      int // of what came of it
 	Items      []RecordedItem
-	From       string // where it is from, in one line
 }
 
 // RecordedItem is one thing that came of it. Kind is decided, task or open.

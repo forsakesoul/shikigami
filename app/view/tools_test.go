@@ -50,6 +50,37 @@ func TestSensitiveToolIsShownFirst(t *testing.T) {
 	}
 }
 
+// A vault that gives passwords to anybody is said on its page, and one press changes it.
+func TestOpenVaultIsSaid(t *testing.T) {
+	b := open(t, demo.Normal, pageTools)
+	w, x := b.m.T.Tools, b.tool("bitwarden-use")
+	b.m.showTool(x.ID)
+	b.tt.Frame()
+	if b.tt.HasText(w.Open) {
+		t.Fatal("said without a reason")
+	}
+	b.click(w.Install)
+	b.click(b.m.T.Ask[desk.ToolAdd].Yes)
+	b.alter(func(s *desk.Snapshot) {
+		box := *s.Tools
+		box.Items = append([]desk.Tool(nil), box.Items...)
+		for i := range box.Items {
+			if box.Items[i].ID == x.ID {
+				box.Items[i].Open = true
+			}
+		}
+		s.Tools = &box
+	})
+	if !b.tt.HasText(w.Open) {
+		t.Fatalf("not said: %q", b.tt.Texts())
+	}
+	b.click(w.Guard)
+	b.click(b.m.T.Ask[desk.ToolGuard].Yes)
+	if b.tt.HasText(w.Open) || b.tool(x.ID).Open {
+		t.Fatal("still open")
+	}
+}
+
 // With a reason from use the page tells that, and does not blame the network.
 func TestToolTroubleSaysWhy(t *testing.T) {
 	b := open(t, demo.Normal, pageTools)

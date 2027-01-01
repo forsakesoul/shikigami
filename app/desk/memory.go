@@ -53,9 +53,26 @@ type Thing struct {
 	Steps              []Turn
 	Links              []Tie
 	Words              []Tie // words and projects
+	Origins            []Whence
 }
 
 type Someone struct{ ID, Name string }
+
+// Whence is where something that is remembered comes from. What is not known is
+// empty.
+type Whence struct {
+	Kind string // recording, chat, mail, session, note, report, import or user
+	App  string
+	Name string
+	Who  string // who said it; the user is "me"
+	At   Moment
+	// Exact is false when only the time it was written down is known.
+	Exact *bool
+	Place string
+	Made  string // said: their own words; ai: put together by an AI; user
+	// Ref is as in a Tie, and ID opens a session.
+	Ref, ID string
+}
 
 // Turn is what came of it on one day.
 type Turn struct {
@@ -99,6 +116,7 @@ type Mote struct {
 	N             int    // how many matters it is in
 	Line          string // what came of it, or what it is
 	State, Waits  string // of a matter, as a Thing has them
+	Origins       []Whence
 	At            Moment
 	// Of a word in the middle: others that often come along, and what else is
 	// called the same, by the user's choice.
@@ -125,7 +143,8 @@ type Hit struct {
 	Kind, Ref, Title, Line string
 	At                     Moment
 	// Weak: only one word of the question fits.
-	Weak bool
+	Weak    bool
+	Origins []Whence
 }
 
 type Hits struct{ Hits []Hit }

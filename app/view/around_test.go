@@ -148,7 +148,7 @@ func TestMapOfOlder(t *testing.T) {
 	t.Cleanup(func() { b.m.Stop(); b.tt.Close() })
 	b.settle()
 	b.has(b.m.T.Memory.Settled)
-	if b.tt.HasText(b.m.T.Net.AsMap) {
+	if slices.Contains(b.tt.Texts(), b.m.T.Net.AsMap) { // a group may have the word in its name
 		t.Error("offers a map")
 	}
 }
@@ -160,6 +160,9 @@ func fullMap(turn int) desk.Around {
 	a := desk.Around{Centre: &desk.Mote{Kind: kinds[turn%8], Ref: fmt.Sprint("c", turn), Name: "八月流水少的 3 笔查清了"}}
 	for i := range 8 {
 		a.Near = append(a.Near, desk.Mote{Kind: kinds[(i+turn)%8], Ref: fmt.Sprint("n", turn+i), Name: name[(i*3+turn)%8], Close: 1 - float32(i)*.1, Tie: desk.Bond{Why: "together", N: 4}})
+		if a.Near[i].Kind == "matter" {
+			a.Near[i].State, a.Near[i].Waits = "waits", "me"
+		}
 	}
 	for i := range 14 {
 		x := desk.Mote{Kind: kinds[(i*5+turn)%8], Ref: fmt.Sprint("f", turn+i), Name: name[(i+turn*3)%8], Of: []desk.Bond{{I: (i * 3) % 8, Why: "given"}}}

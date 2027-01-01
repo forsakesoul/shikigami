@@ -17,7 +17,7 @@ import (
 func TestPickRecordings(t *testing.T) {
 	b := open(t, demo.Normal, pageMemory)
 	w := b.m.T
-	r := w.Recordings
+	r := w.Rec
 	title := r.Title["wetype"]
 	b.has(title, r.Count(4)+" · "+r.Fresh(2))
 	b.click(r.Go + " " + title)
@@ -26,7 +26,7 @@ func TestPickRecordings(t *testing.T) {
 	b.click(r.Read(1))
 	b.has(w.Ask[desk.RecRead].Title("1"))
 	b.click(w.Ask[desk.RecRead].Yes)
-	b.has("The menu has twelve teas", "“Kim sends the menu to the printer”", r.Kinds["task"], r.Found(2))
+	b.has("The menu has twelve teas", "“Kim sends the menu to the printer”", r.Kinds["task"], r.Found(2), w.Memory.Whence.Nowhere)
 	b.click(r.Drop + " The menu has twelve teas")
 	if b.tt.HasText("“Twelve teas on the menu”") {
 		t.Error("what was taken out is still there")
@@ -41,7 +41,7 @@ func TestPickRecordings(t *testing.T) {
 func TestNoRecordings(t *testing.T) {
 	b := open(t, demo.Empty, pageMemory)
 	b.startNotes()
-	for _, x := range b.m.T.Recordings.Title {
+	for _, x := range b.m.T.Rec.Title {
 		if b.tt.HasText(x) {
 			t.Errorf("%q shows where nobody records", x)
 		}
@@ -51,7 +51,7 @@ func TestNoRecordings(t *testing.T) {
 // Everything the service calls something has words in every language.
 func TestRecordingsWords(t *testing.T) {
 	for _, l := range words.Tags {
-		r := words.For(l).Recordings
+		r := words.For(l).Rec
 		for name, x := range map[string]struct {
 			m    map[string]string
 			keys []string
@@ -76,12 +76,12 @@ func manyRecordings() *desk.Recordings {
 		Doing: &desk.RecordingsDoing{What: "read", N: 2, Of: 5, Title: "Tea shop weekly, with the printer and the baker"}, Trouble: &desk.NotesTrouble{What: "read", Why: "quota"}}
 	states := []string{"new", "read", "changed", "failed", "skipped"}
 	for i := range 26 {
-		r := desk.Recording{ID: "r" + itoa(i), Title: "Tea shop weekly, with the printer and the baker " + itoa(i), At: time.Date(2026, 12, 28-i, 9, 30, 0, 0, time.Local), Exact: i%2 == 0, State: states[i%5], Why: "answer"}
+		r := desk.Recording{App: "wetype", ID: "r" + itoa(i), Title: "Tea shop weekly, with the printer and the baker " + itoa(i), At: time.Date(2026, 12, 28-i, 9, 30, 0, 0, time.Local), Exact: i%2 == 0, State: states[i%5], Why: "answer"}
 		if r.Exact {
 			r.Seconds = 613
 		}
 		if r.State == "read" {
-			r.Count, r.Open, r.From = 2, i == 1, "From: WeType · 2026-12-27 09:30 · place not known · put together from a recording"
+			r.Count, r.Open = 2, i == 1
 			r.Items = []desk.RecordedItem{{ID: "a", Kind: "task", Text: "Send the menu to the printer", Who: "Kim", Due: "2026-12-30", Quote: "Kim sends the menu to the printer by Wednesday"}, {ID: "b", Kind: "open", Text: "Whether there is room for twelve tables upstairs", Quote: "Twelve tables upstairs, to be confirmed"}}
 		}
 		x.List = append(x.List, r)
@@ -91,7 +91,7 @@ func manyRecordings() *desk.Recordings {
 
 func TestManyRecordings(t *testing.T) {
 	b := open(t, demo.Normal, pageMemory)
-	r := b.m.T.Recordings
+	r := b.m.T.Rec
 	b.noted(&desk.Notes{State: "synced", Repo: "kim/my-notes", Count: 3, Recordings: manyRecordings()})
 	b.has(r.Progress(3, 5, "Tea shop weekly, with the printer and the baker"), r.Stop, r.Whys["answer"], r.Synced, r.More(14))
 	b.click(r.More(14))

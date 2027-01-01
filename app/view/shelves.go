@@ -207,11 +207,12 @@ func (m *Model) knobs(t *words.Text) (out []knob) {
 
 	switch w := t.Macs; {
 	case onPhone:
+		add(m.seals() != nil, setDevices, "seal", t.Seal.Row, t.Seal.Title, t.Seal.On, t.Seal.Off)
 		add(m.paired == nil, setDevices, "pair", t.MacSection, t.Unpair, t.UnpairSub)
 	case m.host != nil:
 		add(true, setDevices, "pair", w.Section, w.Rename, w.Part)
 	case m.Phones != nil:
-		add(m.devices() > 0, setDevices, "paired", w.Section, w.Rename, w.Part, w.AllLet)
+		add(m.devices() > 0, setDevices, "paired", w.Section, w.Rename, w.Part, w.AllLet, t.Seal.Can, t.Seal.Back)
 		if m.Macs == nil {
 			add(true, setDevices, "pair", t.ConnectPhone, t.ConnectPhoneSub)
 			break
@@ -548,6 +549,7 @@ func (m *Model) trustPage() {
 func (m *Model) devicesPage() {
 	switch {
 	case onPhone:
+		m.sealSection()
 		m.macSection()
 	case m.host != nil:
 		m.farSection()
