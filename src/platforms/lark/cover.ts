@@ -1,3 +1,5 @@
+import { detectLang } from "../../i18n.ts";
+import { externalOnWindows } from "./i18n.ts";
 import { conversationBrief } from "../../conversation-brief.ts";
 import { Database } from "bun:sqlite";
 import { execFileSync } from "node:child_process";
@@ -273,7 +275,7 @@ export async function cover(
       const fallback = external && isExternalChatError(sent);
       if (fallback) {
         const ext = larkExtRunner();
-        if (!ext) throw Error("External chat requires lark-use");
+        if (!ext) throw Error(process.platform === "win32" ? externalOnWindows[detectLang()] : "External chat requires lark-use");
         const matches = await ext(["search", "--query", external!]);
         if (matches.code !== 0) throw Error("Cannot verify external contact");
         const people = JSON.parse(matches.stdout).results?.filter(

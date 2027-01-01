@@ -88,7 +88,7 @@ irm https://shikigami.leeguoo.com/install.ps1 | iex
 
 这个网址打不开时，用 GitHub 上的同一个脚本：`irm https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.ps1 | iex`
 
-装完重新打开终端，运行 `shikigami oncall install`，没有飞书就运行 `shikigami oncall prepare`。Windows 上主要用命令操作，微信和 WhatsApp 还接不了。[Windows 上能用什么](docs/oncall.zh-CN.md#windows)
+装完重新打开终端，运行 `shikigami oncall install`，没有飞书就运行 `shikigami oncall prepare`。Windows x64 上可在自己的终端运行 `shikigami whatsapp connect` 试用 WhatsApp。暂不支持微信。[Windows 上能用什么](docs/oncall.zh-CN.md#windows)
 
 **Linux**（试用版）：
 

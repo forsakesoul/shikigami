@@ -138,7 +138,7 @@ export const ja: typeof zh = {
   device: [
     ["Mac", "すべての機能。Mac アプリは macOS 13 以降", "毎日使っています"],
     ["Linux", "試用版。アプリはなく、コマンドで使います。Lark、Slack、Telegram、DingTalk に対応し、WeChat は使えません", "インストール、再起動、更新は自動テスト済み。実際のパソコンで何日も動かしたことはありません"],
-    ["Windows x64", "試用版。Lark、Slack、Telegram、DingTalk に対応し、WeChat と WhatsApp は使えません。アプリは表示だけで、返事が来てもまだセッションを起こせません", "架空の Lark でのテストだけで、実際のパソコンでは動かしていません"],
+    ["Windows x64", "試用版。Lark、Slack、Telegram、DingTalk、WhatsApp に対応。WeChat は未対応です。ocs を入れると Lark の返信でセッションが起きます。アプリは当番の確認のみです", "Lark、WhatsApp、ocs は模擬環境でテスト済み。実際のアカウントでは未確認です"],
     ["iPhone", "返信のオンとオフ、判断、日報。Mac とペアリングして使います", "TestFlight で試験中。App Store にはまだありません"],
   ],
 

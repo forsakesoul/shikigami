@@ -138,7 +138,7 @@ export const es: typeof zh = {
   device: [
     ["Mac", "Todo. La app necesita macOS 13", "En uso diario"],
     ["Linux", "A prueba, sin app, con comandos. Lark, Slack, Telegram y DingTalk, pero no WeChat", "Pruebas automáticas de instalación, reinicio y actualización; no durante días en un ordenador de verdad"],
-    ["Windows x64", "A prueba. Lark, Slack, Telegram y DingTalk, pero no WeChat ni WhatsApp. La app solo muestra y no cambia nada, y las respuestas aún no despiertan sesiones", "Probado con un Lark inventado, no en el ordenador de nadie"],
+    ["Windows x64", "Versión de prueba para Lark, Slack, Telegram, DingTalk y WhatsApp. WeChat aún no está disponible. Con ocs, las respuestas de Lark despiertan las sesiones. La app solo permite consultar la guardia", "Pruebas con Lark, WhatsApp y ocs simulados. Faltan pruebas con cuentas reales"],
     ["iPhone", "Activa y detiene las respuestas, recoge tus decisiones y muestra el informe diario. Se empareja con tu Mac", "En TestFlight, no en la App Store"],
   ],
 

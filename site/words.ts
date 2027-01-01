@@ -139,7 +139,7 @@ export const zh = {
   device: [
     ["Mac", "全部功能。Mac App 要 macOS 13", "平时就在用"],
     ["Linux", "试用版，没有 App，用命令操作。能接飞书、Slack、Telegram 和钉钉，微信不行", "自动测试跑过安装、崩溃重启和更新，没在真人的电脑上连续跑过"],
-    ["Windows x64", "试用版。能接飞书、Slack、Telegram 和钉钉，微信和 WhatsApp 不行。App 只能看，不能改。有人回复时还不能叫醒会话", "只用假飞书测过，没在真人的电脑上跑过"],
+    ["Windows x64", "试用版。支持飞书、Slack、Telegram、钉钉和 WhatsApp，暂不支持微信。装好 ocs 后，飞书回复能叫醒会话。App 只能查看值班", "飞书、WhatsApp 和 ocs 用模拟数据测试，未验证真实账号"],
     ["iPhone", "开关代答、答复请示、看日报。要和 Mac 配对", "TestFlight 内测，没有上架"],
   ],
 
@@ -307,7 +307,7 @@ export const en: typeof zh = {
   device: [
     ["Mac", "Everything. The Mac app needs macOS 13", "In daily use"],
     ["Linux", "Trial version without the app, run by commands. Lark, Slack, Telegram and DingTalk, but not WeChat", "Automatic tests of installing, restarting and updating, not for days on anybody's own computer"],
-    ["Windows x64", "Trial version. Lark, Slack, Telegram and DingTalk, but not WeChat or WhatsApp. The app only looks and changes nothing, and replies do not wake sessions yet", "Tested with a made-up Lark, not on anybody's own computer"],
+    ["Windows x64", "Trial for Lark, Slack, Telegram, DingTalk and WhatsApp. WeChat is unavailable. With ocs, Lark replies wake sessions. The app shows on-call in read-only mode", "Tested with simulated Lark, WhatsApp and ocs. Real accounts remain untested"],
     ["iPhone", "Turns answering on and off, takes your decisions, shows daily reports. Pairs with your Mac", "In TestFlight, not in the App Store"],
   ],
 

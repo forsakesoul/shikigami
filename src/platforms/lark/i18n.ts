@@ -3,6 +3,14 @@ import { cutLine, lateLine, repeatLine, sentAt } from "../../local-time.ts";
 import type { AlsoHere, NoteText, Topic } from "../../wake.ts";
 import type { Locale } from "../../i18n.ts";
 import { wakeMessages, type WakeNames } from "../../i18n-wake.ts";
+
+export const externalOnWindows: Record<Locale, string> = {
+  en: "Lark refused this external chat. There is no Windows release of lark-use yet. Send the message in Lark.",
+  zh: "飞书接口拒绝了这条外部聊天消息。lark-use 暂无 Windows 版，请在飞书里手动发送。",
+  ja: "Lark API が外部チャットへの送信を拒否しました。lark-use の Windows 版はまだありません。Lark で直接送信してください。",
+  es: "Lark rechazó el envío a este chat externo. Aún no hay una versión de lark-use para Windows. Envía el mensaje desde Lark.",
+};
+
 const also = (others: readonly AlsoHere[]): string => others.map((x) => x.owner + " (" + x.id + sentAt(x.at).replace(/^ \(/, ", ").replace(/\)$/, "") + ")").join(", ");
 /** Sessions a message could be for, and what each works on: as in its own list, cut short. */
 const maybe = (others: Topic["others"]): string => others.map((x) => x.owner + " (" + x.project + (x.doing ? ": " + [...x.doing.replace(/\s+/g, " ").trim()].slice(0, 60).join("") : "") + ")").join("; ");

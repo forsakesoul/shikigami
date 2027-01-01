@@ -7,6 +7,7 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readF
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { version } from "../../package.json";
+import { larkChildEnv, larkCliPath, larkExtPath } from "../../src/platforms/lark/chat.ts";
 import { taskName } from "../../src/platforms/lark/oncall-task.ts";
 
 const built = resolve(process.argv[2]!), next = process.argv[3]!, root = realpathSync.native(mkdtempSync(join(tmpdir(), "式神 on-call ")));
@@ -53,6 +54,17 @@ const serving = () => processes().filter((p) => /lark oncall serve/.test(p.Comma
 const setUser = (k: string, v: string | null) => ps("[Environment]::SetEnvironmentVariable($env:K, $(if ($env:V) { $env:V } else { $null }), 'User')", { K: k, V: v ?? "" });
 
 try {
+  const mixed = { Path: bin + ";" + tools };
+  const cli = join(tools, "lark-cli.exe");
+  check("find Lark with only Path", larkCliPath(mixed) === cli);
+  const child = larkChildEnv(cli, mixed);
+  check("one child PATH keeps both directories", child.Path === undefined && child.PATH?.startsWith(mixed.Path + ";") === true);
+  const ext = join(root, "lark-use.exe");
+  writeFileSync(ext, "fixture for path lookup only");
+  check("find the optional external sender with only Path", larkExtPath({ Path: root }) === ext);
+  const wrapper = join(root, "wrapper.txt");
+  writeFileSync(wrapper, "not an executable");
+  check("explicit configuration must be native", larkExtPath({ Path: root, OCS_LARK_EXT: wrapper }) === null);
   release("old.zip", version);
   // Not what its checksum says: left out, and Shikigami is installed all the same.
   copyFileSync(join(built, slop), join(releases, slop));
