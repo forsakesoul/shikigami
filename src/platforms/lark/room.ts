@@ -68,9 +68,9 @@ export const readFirst = (room: Room, lang: Locale): string => room.project === 
 export const confirmCommand = ["claude", ...OWN, "/exit"];
 
 const KEY = "at-door:", SHOWS_MS = 2 * 60_000;
-type Door = { block: string; cwd: string; name: string; at: number };
+type Door = { host?: "claude" | "codex"; block: string; cwd: string; name: string; at: number };
 /** A session was opened in a folder that is not trusted: the service looks whether it stands at the question. */
-export function atDoor(desk: Desk, chat: string, door: Omit<Door, "at">): void { if (!trusted(door.cwd)) desk.set(KEY + chat, { ...door, at: Date.now() } satisfies Door); }
+export function atDoor(desk: Desk, chat: string, door: Omit<Door, "at">): void { if (door.host === "codex" || !trusted(door.cwd)) desk.set(KEY + chat, { ...door, at: Date.now() } satisfies Door); }
 
 const words: Record<Locale, { title: string; body: string; text: (name: string) => string }> = {
   zh: { title: "会话在等你确认文件夹", body: "点开那个标签，选「Yes」开头的那项，回车", text: (n) => "「" + n + "」的会话停在 Claude Code 的确认页，还没开始干活。到 Mac 上打开那个标签，选「Yes」开头的那项，回车。" },
@@ -78,22 +78,34 @@ const words: Record<Locale, { title: string; body: string; text: (name: string) 
   ja: { title: "セッションがフォルダーの確認を待っています", body: "タブを開いて Yes で始まる項目を選び、Enter を押してください", text: (n) => "「" + n + "」のセッションが Claude Code の確認画面で止まっていて、まだ始まっていません。Mac でそのタブを開き、Yes で始まる項目を選んで Enter を押してください。" },
   es: { title: "Una sesión espera que confirmes una carpeta", body: "Haz clic para abrir su pestaña, elige la respuesta que empieza por Yes y pulsa Intro", text: (n) => "La sesión de " + n + " está parada en una pregunta de Claude Code y no ha empezado. Abre su pestaña en el Mac, elige la respuesta que empieza por Yes y pulsa Intro." },
 };
+// Codex decides folder and hook trust independently of Claude. Never choose for the user.
+const codexWords: typeof words = {
+  zh: { title: "Codex 等你确认", body: "打开标签，检查文件夹或钩子后再决定", text: n => "「" + n + "」的 Codex 会话正在等你检查文件夹或钩子。请在 Mac 的会话标签里决定是否信任。" },
+  en: { title: "Codex needs your decision", body: "Open the tab to review the folder or hooks", text: n => "Codex is waiting in the tab for " + n + ". Review the folder or hooks on your Mac before deciding whether to trust them." },
+  ja: { title: "Codex が確認を待っています", body: "タブでフォルダやフックを確認してください", text: n => "「" + n + "」の Codex が待っています。Mac のタブでフォルダやフックを確認し、信頼するか決めてください。" },
+  es: { title: "Codex espera tu decisión", body: "Abre la pestaña para revisar la carpeta o los hooks", text: n => "Codex espera en la pestaña de " + n + ". Revisa la carpeta o los hooks en el Mac antes de decidir si confías en ellos." },
+};
 /** Whether the question is on the screen of this tab; null when the tab is gone. */
-export async function asks(block: string, run: Exec): Promise<boolean | null> {
+export async function asks(block: string, run: Exec, codex = false): Promise<boolean | null> {
   const screen = await run("rex", "block", "capture", "-b", block, "-s", block, "--unwrap");
   if (screen === null) return null;
   const text = screen.replace(/\s+/g, " ");
+  if (codex) return (text.includes("Trust this folder?") && text.includes("Trust and continue") && text.includes("Back to Agent Command Center")) ||
+    (text.includes("Hooks need review") && text.includes("Review hooks") && text.includes("Continue without trusting"));
   return text.includes("No, exit") && YES.some((x) => text.includes(x));
 }
-export const tellDoor = (main: Desk, lang: Locale, id: string, name: string, block: string): Promise<void> =>
-  tell(main, words[lang].text(name), { id, tier: "fault", title: words[lang].title, body: words[lang].body, open: { block } });
+export const tellDoor = (main: Desk, lang: Locale, id: string, name: string, block: string, codex = false): Promise<void> => {
+  const w = (codex ? codexWords : words)[lang];
+  return tell(main, w.text(name), { id, tier: "fault", title: w.title, body: w.body, open: { block } });
+};
 /** One look of the service at the sessions that were opened in a folder not trusted then. */
 export async function lookAtDoors(main: Desk, desk: Desk, lang: Locale, run: Exec, now = Date.now()): Promise<void> {
   for (const { k, v } of desk.db.query("select k,v from local where k glob '" + KEY + "*'").all() as { k: string; v: string }[]) {
-    const door = JSON.parse(v) as Door, id = "door:" + door.block, at = await asks(door.block, run);
-    if (at === true && !trusted(door.cwd)) { await tellDoor(main, lang, id, door.name, door.block); continue; }
+    const door = JSON.parse(v) as Door, id = "door:" + door.block, codex = door.host === "codex", at = await asks(door.block, run, codex);
+    const waiting = codex || !trusted(door.cwd);
+    if (at === true && waiting) { await tellDoor(main, lang, id, door.name, door.block, codex); continue; }
     // Not there yet, unless it has been long enough.
-    if (at === false && !trusted(door.cwd) && now - door.at < SHOWS_MS) continue;
+    if (at === false && waiting && now - door.at < SHOWS_MS) { if (codex) clear(main, id); continue; }
     desk.db.run("delete from local where k=? and v=?", [k, v]);
     clear(main, id);
   }
