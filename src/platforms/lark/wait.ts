@@ -12,7 +12,7 @@ import type { Context } from "../../told.ts";
 import { projectOf } from "../../sessions/history.ts";
 import { reaches } from "../../sessions/put-state.ts";
 import { handBack, backText, sameWords } from "./ask-less.ts";
-import { finish, items, put, sameWho, type Item } from "./board.ts";
+import { finish, items, put, sameWho, type Back, type Item } from "./board.ts";
 import type { Desk } from "./oncall.ts";
 import { all, ask, openAsks, save, type Ask } from "./oncall-ask.ts";
 import { isGrave } from "./oncall-delegate.ts";
@@ -41,7 +41,7 @@ export function picked(a: Ask, state: Ask["state"], said: string | undefined): {
 }
 
 const left = (desk: Desk, owner: string, but?: string): Item[] => items(desk).filter((x) => x.id !== but && sameWho(x.owner, owner));
-const line = (x: Item, zh: boolean): string => "- " + x.id + " " + x.what + (x.waits === undefined ? (zh ? "（没在等人）" : " (waits for nobody)") : (zh ? "，在等" : ", waits for ") + (x.waits === "me" ? (zh ? "用户" : "the user") : x.waits)) + (x.next ? (zh ? "。答了以后：" : ". Then: ") + x.next : "");
+const line = (x: Item, zh: boolean): string => "- " + x.id + " " + x.what + (x.back ? (x.back.ready ? (zh ? "，做好了，还没告诉 " + x.back.to : ": done, " + x.back.to + " has not been told") : (zh ? "，" + x.back.to + " 在等，做好了要告诉对方" : ": " + x.back.to + " waits for it and is to be told")) : x.waits === undefined ? (zh ? "（没在等人）" : " (waits for nobody)") : (zh ? "，在等" : ", waits for ") + (x.waits === "me" ? (zh ? "用户" : "the user") : x.waits)) + (x.next ? (zh ? "。答了以后：" : ". Then: ") + x.next : "");
 const quoted = (text: string) => text.split("\n").map((l) => "> " + l).join("\n");
 
 /** What the session is told of the answer: what to do now, and what else of its own is open. */
@@ -91,6 +91,46 @@ export async function ahead(desk: Desk, at = Date.now()): Promise<void> {
   }
 }
 
+const GH_MS = 15 * 60_000, TELL_TRIES = 3;
+const checked = new WeakMap<Desk, number>();
+/** What somebody waits for from us: is it out? Then its session tells them, under their message. */
+export async function tellBack(desk: Desk, at = Date.now()): Promise<void> {
+  const open = items(desk).filter((x) => x.back);
+  const set = (id: string, to: (b: Back) => Back) => desk.db.transaction(() => { const x = items(desk).find((i) => i.id === id); if (x?.back) put(desk, id, { back: to(x.back) }, x.at); }).immediate();
+  const pends = (x: Item) => x.back!.when !== undefined && !x.back!.ready && !x.back!.off;
+  if (open.some(pends) && at - (checked.get(desk) ?? 0) >= GH_MS) {
+    checked.set(desk, at);
+    for (const x of open.filter(pends)) { const how = await outcome(desk, x.back!.when!); if (how) set(x.id, (b) => ({ ...b, [how]: at })); }
+  }
+  for (const x of items(desk)) {
+    const b = x.back;
+    if (!(b?.ready ?? b?.off) || !b || (b.tries ?? 0) >= TELL_TRIES || at - (b.woken ?? 0) < (b.tries ? AGAIN_MS : 0) || !x.owner || reached(b)) continue;
+    const zh = promptLocale(localeOf(desk.get("locale"))) === "zh", me = selfTyped(), done = me + " oncall wait done " + x.id;
+    const where = [x.chat && (zh ? "聊天 " : "chat ") + x.chat, b.under && (zh ? "对方的原消息 " : "their message ") + b.under].filter(Boolean).join(zh ? "，" : ", ");
+    const out = await dm(desk.exec, x.owner, b.off ? (zh
+      ? "式神：" + b.to + " 之前在等的「" + x.what + "」（" + x.id + "），" + b.when + " 关掉了，写的是不做。要不要告诉对方由用户定：" + me + " oncall wait '…' --for me --option … --then …。告诉了就 " + done + " --sent <消息 ID>，不说就 " + done + " --no-need。"
+      : "Shikigami: " + b.when + ", which " + b.to + " is waiting for (" + x.id + "): " + x.what + ", was closed as not planned. Whether to tell them is for the user: " + me + " oncall wait '…' --for me --option … --then …. Once they are told: " + done + " --sent <message ID>; if not: " + done + " --no-need.") : zh
+      ? "式神：" + b.to + " 之前在等的事做好了（" + x.id + "）：" + x.what + (b.when ? "（" + b.when + " 已关闭并发布）" : "") + "。去告诉对方一声" + (where ? "，" + where : "") + "。有原消息就在那条下面回。先看一眼对方要的是不是这个，是不是已经有人说过。发出去以后划掉：" + done + " --sent <你发的消息 ID>。不用说了就 " + done + " --no-need。平时发消息要用户同意的，这条也一样。"
+      : "Shikigami: what " + b.to + " was waiting for is done (" + x.id + "): " + x.what + (b.when ? " (" + b.when + " is closed and released)" : "") + ". Tell them" + (where ? ", " + where : "") + ". Reply under their message if there is one. First look whether this is what they asked for, and whether somebody told them already. Once it is sent, tick it off: " + done + " --sent <the ID of your message>. If they need not be told: " + done + " --no-need. Where your messages need the user's yes, this one does too.").catch(() => null);
+    const ok = reaches(out, x.owner);
+    set(x.id, (now) => ({ ...now, woken: at, tries: ok ? TELL_TRIES : (now.tries ?? 0) + 1 }));
+  }
+}
+const reached = (b: Back): boolean => (b.tries ?? 0) >= TELL_TRIES;
+/** Closed as done, and in a release that came after that. A repository without releases has it as soon as it is closed. */
+async function outcome(desk: Desk, when: string): Promise<"ready" | "off" | undefined> {
+  const m = ISSUE.exec(when);
+  if (!m) return undefined;
+  const get = async (path: string): Promise<Record<string, unknown> | null> => { try { return JSON.parse((await desk.exec("gh", "api", "repos/" + m[1] + "/" + path)) ?? "") as Record<string, unknown>; } catch { return null; } };
+  const issue = await get("issues/" + m[2]), closed = Date.parse(String(issue?.closed_at));
+  if (issue?.state !== "closed" || Number.isNaN(closed)) return undefined;
+  if (issue.state_reason === "not_planned" || issue.state_reason === "duplicate") return "off";
+  const all = await get("releases?per_page=10") as unknown;
+  if (!Array.isArray(all)) return undefined; // it could not be read: later
+  return all.length === 0 || (all as { draft?: boolean; published_at?: unknown }[]).some((r) => !r.draft && Date.parse(String(r.published_at)) > closed) ? "ready" : undefined;
+}
+const ISSUE = /^([\w.-]+\/[\w.-]+)#(\d{1,7})$/;
+
 type Told = Record<string, number>;
 const heard = (desk: Desk, owner: string, at: number): void => { const t = desk.get<Told | null>(TOLD) ?? {}; desk.set(TOLD, Object.fromEntries([...Object.entries(t).filter(([k]) => k !== owner), [owner, at]].slice(-100))); };
 const looked = new WeakMap<Desk, { at: number; tried: Map<string, number> }>();
@@ -116,7 +156,10 @@ export async function bringBack(desk: Desk, at = Date.now(), memory: (owner: str
 const USAGE = `shikigami oncall wait                          what this session waits for
 shikigami oncall wait "<what>" --for me|<name> --then "<what you do after the answer>" [--chat <id>]
   for the user, with 2 to 4 choices: --option "<…>" --option "<…>" [--recommend <A-D>] [--undo "<how to take back what you recommend>"]
-shikigami oncall wait done <id>
+somebody waits for us, and is to be told once it is done:
+shikigami oncall wait "<what>" --from <name> [--chat <id>] [--under <id of their message>] [--when <#issue or owner/repo#issue>]
+shikigami oncall wait ready <id>               it is done now (with --when this is seen by itself)
+shikigami oncall wait done <id>                [--sent <id of the message that told them> | --no-need]
 shikigami oncall wait take <id>                one that a closed session of this project left`;
 
 /** The sessions that run now, by every address they answer to. null: it cannot be told. */
@@ -127,10 +170,11 @@ const runs = (all: ReadonlySet<string>, owner: string): boolean => [...all].some
 /** `shikigami oncall wait` */
 export async function wait(desk: Desk, args: string[], session: () => string, o: { live?: Live; dir?: string; at?: number } = {}): Promise<void> {
   const owner = session(), at = o.at ?? Date.now(), dir = o.dir ?? projectOf(process.cwd()).dir, zh = promptLocale(detectLang()) === "zh", opts: Record<string, string> = {}, options: string[] = [], rest: string[] = [];
-  let again = false;
+  let again = false, noNeed = false;
   for (let i = 0; i < args.length; i++) {
-    const m = /^--(for|then|chat|option|recommend|undo)$/.exec(args[i]!);
+    const m = /^--(for|then|chat|option|recommend|undo|from|under|when|sent)$/.exec(args[i]!);
     if (args[i] === "--again") again = true;
+    else if (args[i] === "--no-need") noNeed = true;
     else if (m) { const v = args[++i]?.replace(/\s+/g, " ").trim(); if (!v) throw Error(USAGE); if (m[1] === "option") options.push(v); else opts[m[1]!] = v; }
     else if (args[i]!.startsWith("--")) throw Error(USAGE);
     else rest.push(args[i]!);
@@ -146,11 +190,24 @@ export async function wait(desk: Desk, args: string[], session: () => string, o:
     if (over.length > 0) console.log((zh ? "\n这个项目里已经关掉的会话留下的，要接着做就运行 oncall wait take <编号>：\n" : "\nLeft by closed sessions of this project. To go on with one: oncall wait take <id>\n") + over.map((x) => line(x, zh)).join("\n"));
     return;
   }
-  if ((rest[0] === "done" || rest[0] === "take") && rest.length === 2 && plain) {
+  if (noNeed && rest[0] !== "done") throw Error(USAGE);
+  if ((rest[0] === "done" || rest[0] === "take" || rest[0] === "ready") && rest.length === 2 && (plain || (rest[0] === "done" && Object.keys(opts).join() === "sent"))) {
     const id = rest[1]!, x = items(desk).find((i) => i.id === id);
     if (!x) throw Error("No such item: " + id);
+    if (rest[0] !== "take" && !sameWho(x.owner, owner)) throw Error("That one is of another session (" + x.owner + "). If that is closed: oncall wait take " + id);
+    if (rest[0] === "ready") {
+      if (!x.back) throw Error("Nobody waits for that one. Tick it off: oncall wait done " + id);
+      put(desk, id, { back: { ...x.back, ready: x.back.ready ?? at, tries: TELL_TRIES } }, at); // whoever says so knows it
+      console.log(zh ? "记下了。现在去告诉 " + x.back.to + (x.back.under ? "，在 " + x.back.under + " 下面回" : "") + "，发出去以后：oncall wait done " + id + " --sent <消息 ID>" : "Noted. Now tell " + x.back.to + (x.back.under ? ", under " + x.back.under : "") + ", and then: oncall wait done " + id + " --sent <message ID>");
+      return;
+    }
     if (rest[0] === "done") {
-      if (!sameWho(x.owner, owner)) throw Error("That one is of another session (" + x.owner + "). If that is closed: oncall wait take " + id);
+      if (!x.back && (noNeed || opts.sent)) throw Error(USAGE);
+      if (x.back && !noNeed) {
+        if (!opts.sent) throw Error("Not ticked off: " + x.back.to + " is to be told. Once your message is out: oncall wait done " + id + " --sent <its ID>. If they need not be told: --no-need");
+        const s = [desk, ...desk.others].map((d) => { try { return d.wake().senders?.[opts.sent!]; } catch { return undefined; } }).find((y) => y && !y.got);
+        if (!s || (x.chat && s.chat !== x.chat)) throw Error("Not ticked off: no message with that ID was sent " + (x.chat ? "in " + x.chat : "by a session") + ". Look whether it went out");
+      }
       finish(desk, id, at);
       console.log((zh ? "已划掉。" : "Ticked off. ") + list());
       return;
@@ -169,6 +226,19 @@ export async function wait(desk: Desk, args: string[], session: () => string, o:
     return;
   }
   const what = rest[0]!.replace(/\s+/g, " ").trim(), whom = opts.for, next = opts.then;
+  if (opts.sent) throw Error(USAGE);
+  if (opts.from) {
+    if (rest.length !== 1 || !what || what.length > MOST_WHAT || opts.from.length > 60 || whom || next || opts.recommend || opts.undo || options.length > 0 || (opts.under && !/^[\w@.:=+/-]{1,200}$/.test(opts.under))) throw Error(USAGE);
+    let when = opts.when;
+    if (when?.startsWith("#")) when = ((await desk.exec("gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner").catch(() => null)) ?? "").trim() + when;
+    if (when !== undefined && !ISSUE.test(when)) throw Error("Which issue is that? Write it as --when owner/repo#12");
+    const had = left(desk, owner).find((x) => x.back?.to === opts.from && sameWords(x.what, what));
+    if (had && !again) { console.log((zh ? "已经记过了（" + had.id + "）。\n" : "Noted already (" + had.id + ").\n") + list()); return; }
+    const x = put(desk, undefined, { what, owner, chat: opts.chat ?? null, dir, back: { to: opts.from, ...(opts.under ? { under: opts.under } : {}), ...(when ? { when } : {}) } }, at);
+    console.log((zh ? "记下了（" + x.id + "）。" + (when ? when + " 关闭并发布以后会叫醒你去告诉对方。" : "做好了运行 oncall wait ready " + x.id + "。") : "Noted (" + x.id + "). " + (when ? "Once " + when + " is closed and released you are woken to tell them. " : "When it is done: oncall wait ready " + x.id + ". ")) + "\n" + list());
+    return;
+  }
+  if (opts.under || opts.when) throw Error(USAGE);
   if (rest.length !== 1 || !what || !whom || !next || what.length > MOST_WHAT || next.length > MOST_NEXT || (opts.undo?.length ?? 0) > MOST_UNDO) throw Error(USAGE);
   const best = opts.recommend === undefined ? -1 : LETTERS.indexOf(opts.recommend.toUpperCase());
   if (options.length === 1 || options.length > LETTERS.length || options.some((x) => x.length > MOST_OPTION) || (opts.recommend !== undefined && (opts.recommend.length !== 1 || best < 0 || best >= options.length)) || (opts.undo !== undefined && best < 0) || (whom !== "me" && options.length > 0)) throw Error(USAGE);
