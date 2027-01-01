@@ -3,6 +3,7 @@ package view
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -42,7 +43,7 @@ func (r *bridged) tabs() []desk.FarTab {
 	return append([]desk.FarTab(nil), r.shown...)
 }
 
-func over(t *testing.T, tag string, again time.Duration) (*bench, *Model, *fenced, *bridged) {
+func bridging(t *testing.T, tag string, again time.Duration) (*bench, *Model, *fenced, *bridged) {
 	t.Helper()
 	was := bridgeAgain
 	bridgeAgain = again
@@ -56,7 +57,7 @@ func over(t *testing.T, tag string, again time.Duration) (*bench, *Model, *fence
 // A session of another Mac shows in the Rex of this one, from every page that
 // has a way to it, and this Mac is asked only for the tab.
 func TestSessionThere(t *testing.T) {
-	b, m, f, r := over(t, "zh-Hans", time.Hour)
+	b, m, f, r := bridging(t, "zh-Hans", time.Hour)
 	m.Do(desk.Action{Do: desk.Open, ID: "s1"})
 	b.settle()
 	if got := r.tabs(); len(got) != 1 || got[0].Session != "s1" || got[0].Join != "" {
@@ -85,7 +86,7 @@ func TestSessionThere(t *testing.T) {
 // the tab opens by itself once that is done.
 func TestBridge(t *testing.T) {
 	for _, tag := range []string{"zh-Hans", "en", "ja", "es"} {
-		b, m, _, r := over(t, tag, time.Hour)
+		b, m, _, r := bridging(t, tag, time.Hour)
 		w := b.m.T.Macs
 		link := ""
 		openLink = func(url string) { link = url }
@@ -101,6 +102,9 @@ func TestBridge(t *testing.T) {
 			m.Do(desk.Action{Do: desk.Open, ID: "s1"})
 			b.settle()
 			b.has(x.title, x.body)
+			if dir := os.Getenv("SHOTS"); dir != "" {
+				shoot(t, dir+"/bridge-"+x.why.Why+"-"+tag+".png", b.tt.Image())
+			}
 			b.click(w.RexSettings)
 			if link != rexSettings {
 				t.Errorf("opened %q", link)
@@ -115,6 +119,9 @@ func TestBridge(t *testing.T) {
 		m.Do(desk.Action{Do: desk.Open, ID: "s1"})
 		b.settle()
 		b.has(w.RexApart("Studio"), w.RexJoinSub("Studio"))
+		if dir := os.Getenv("SHOTS"); dir != "" {
+			shoot(t, dir+"/bridge-join-"+tag+".png", b.tt.Image())
+		}
 		for _, x := range r.tabs() {
 			if x.Join != "" {
 				t.Fatalf("joined unasked: %v", x)
@@ -137,7 +144,7 @@ func TestBridge(t *testing.T) {
 }
 
 func TestBridgeGoesOn(t *testing.T) {
-	b, m, _, r := over(t, "zh-Hans", 400*time.Millisecond) // longer than settle takes for quiet
+	b, m, _, r := bridging(t, "zh-Hans", 400*time.Millisecond) // longer than settle takes for quiet
 	r.set(&desk.NoBridge{Why: "blocked"})
 	m.Do(desk.Action{Do: desk.Open, ID: "s1"})
 	b.settle()
