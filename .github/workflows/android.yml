@@ -1,0 +1,17 @@
+name: Android build check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04 # has the SDK, the NDK and a JDK
+    defaults:
+      run:
+        working-directory: app/phone
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: app/go.mod, cache-dependency-path: app/go.sum }
+      - run: go tool mygo build -platform android/arm64
