@@ -52,9 +52,11 @@ type Client struct {
 	// Grants and ProveSite are the same for signing in to websites.
 	Grants    Grants
 	ProveSite func(at desk.LoginAsk, choice string) error
-	granting  sync.Mutex
-	telling   sync.Mutex
-	looking   sync.Mutex
+	// Signer, on a phone, agrees with the phone's own key.
+	Signer   Signer
+	granting sync.Mutex
+	telling  sync.Mutex
+	looking  sync.Mutex
 	// Notices, when set, shows notifications on this Mac.
 	Notices *Notices
 	// Renews, when set, tells whether an old shikigami may be brought up to
@@ -97,6 +99,8 @@ type Pairing struct {
 	// Open is asked for a link, and Answer is the user's word on a phone.
 	Open   func() error
 	Answer func(key string, yes bool)
+	// Lost is told that the user lost a phone.
+	Lost func()
 }
 
 type Pair struct {
@@ -145,6 +149,7 @@ type answer struct {
 	Talk *desk.Assist
 	// With the event "phone": a link is wanted, or the user answered.
 	Want   bool
+	Lost   bool
 	Answer *struct {
 		Key string
 		Yes bool
@@ -517,6 +522,9 @@ func (c *Client) read(p *proc, out io.Reader) {
 						c.tell(err)
 					}
 				}()
+			}
+			if a.Lost && c.Pairing.Lost != nil {
+				go c.Pairing.Lost()
 			}
 			if a.Answer != nil {
 				go c.Pairing.Answer(a.Answer.Key, a.Answer.Yes)

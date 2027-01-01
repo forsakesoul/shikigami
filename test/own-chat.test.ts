@@ -327,6 +327,14 @@ test("slack: an answer counts only once Slack was seen to name the app on what w
   expect([state(a).state, reads]).toEqual(["open", 0]);
   expect(rows).toHaveLength(2);
 });
+test("a lost phone can be said in the user's own chat of any app", async () => {
+  use("slack");
+  await pass();
+  add("shikigami I lost my phone");
+  await pass(); await pass();
+  expect(rows.filter((r) => r.text.includes("disconnect it there"))).toHaveLength(1);
+  expect(main.get("phone:lost")).toBeNumber();
+});
 test("an app where the user can answer comes first", async () => {
   asShipped = true;
   use("wechat");
