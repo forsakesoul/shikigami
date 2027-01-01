@@ -39,6 +39,10 @@ func (d *Service) tied(t desk.Thing) (out []desk.Tie) {
 }
 
 func (d *Service) Around(ctx context.Context, kind, ref string) (desk.Around, error) {
+	return d.around(ctx, kind, ref, false)
+}
+
+func (d *Service) around(ctx context.Context, kind, ref string, phone bool) (desk.Around, error) {
 	all, err := d.recall(ctx)
 	if err != nil {
 		return desk.Around{}, err
@@ -52,6 +56,9 @@ func (d *Service) Around(ctx context.Context, kind, ref string) (desk.Around, er
 	in := map[string][]desk.Thing{}
 	for _, t := range all {
 		ties[t.ID] = append(slices.Clone(t.Links), d.tied(t)...)
+		if phone {
+			ties[t.ID] = slices.DeleteFunc(ties[t.ID], func(l desk.Tie) bool { return l.Kind != "person" && l.Kind != "word" && l.Kind != "project" })
+		}
 		for _, l := range ties[t.ID] {
 			in[l.Kind+l.Ref] = append(in[l.Kind+l.Ref], t)
 		}
@@ -91,6 +98,9 @@ func (d *Service) Around(ctx context.Context, kind, ref string) (desk.Around, er
 	switch kind {
 	case "":
 		out.Centre = &desk.Mote{Kind: "matter", N: len(all)}
+		if phone {
+			out.Centre.Kind = "home"
+		}
 		for _, open := range []bool{true, false} {
 			for _, t := range all {
 				if (t.State != "done" && !t.Quiet) == open {

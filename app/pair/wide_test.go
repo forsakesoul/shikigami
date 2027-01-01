@@ -146,8 +146,10 @@ func TestEveryRequest(t *testing.T) {
 	}
 	other := map[string]string{
 		"hello": "written anew", "act": "goes by the verb", "shift": "has a line of its own",
-		"phone-memory": "only a phone asks for summaries",
-		"folks":        "for a phone, this one has the whole page", "person": "for a phone too",
+		"phone-memory":  "only a phone asks for summaries",
+		"phone-edit":    "edits from paired phones only",
+		"phone-library": "only a phone asks for these projections",
+		"folks":         "for a phone, this one has the whole page", "person": "for a phone too",
 		"same":  "a yes to a kind of work is given and kept on the Mac itself",
 		"sites": "a yes to signing in is given and kept on the Mac itself",
 		"join":  "signs in to an app", "phones": "the pairing is that of the Mac itself", "notified": "notifications show on the Mac itself",
@@ -359,6 +361,53 @@ func TestPhoneDetailFields(t *testing.T) {
 		out, _ := sift([]byte(raw))
 		if strings.Contains(string(out), "details") != strings.Contains(raw, "details") || strings.Contains(string(out), "quote") || strings.Contains(string(out), "recordings") {
 			t.Fatal(string(out))
+		}
+	}
+}
+
+func TestPhoneLibrary(t *testing.T) {
+	for _, tt := range []struct {
+		by, params string
+		fields     int
+	}{
+		{"list", `"key":"p","query":"x","from":30`, 6},
+		{"detail", `"key":"m"`, 4},
+		{"map", `"key":"m","kind":"matter"`, 5},
+		{"map", `"key":"","kind":""`, 5},
+		{"look", `"query":"x"`, 4},
+		{"answer", `"query":"x"`, 4},
+	} {
+		in := []byte(`{"id":1,"do":"phone-library","by":"` + tt.by + `",` + tt.params + `,"people":true,"act":{"do":"mm-forget"},"raw":true,"around":{}}`)
+		on, answer := sift(in)
+		var m map[string]any
+		if answer != nil || json.Unmarshal(on, &m) != nil || len(m) != tt.fields || m["by"] != tt.by || m["act"] != nil || m["people"] != nil || m["raw"] != nil || m["around"] != nil {
+			t.Fatalf("unexpected projection %s", on)
+		}
+		if wide(in) != nil {
+			t.Fatal("phone request reached remote desktop interface")
+		}
+	}
+	for _, bad := range []string{`"by":"edit"`, `"by":"list","from":-1`, `"by":"map","kind":"matter"`, `"by":"detail"`, `"by":"answer"`} {
+		if on, _ := sift([]byte(`{"id":1,"do":"phone-library",` + bad + `}`)); on != nil {
+			t.Fatal(string(on))
+		}
+	}
+}
+
+func TestPhoneEditIsSeparate(t *testing.T) {
+	for _, verb := range []string{"pp-set", "pp-link", "pp-part", "mm-name", "mm-same", "mm-two", "mm-split", "mm-forget"} {
+		in := []byte(`{"id":5,"do":"phone-edit","act":{"do":"` + verb + `","id":"a","person":"b","tag":"call","text":"test","app":"lark","extra":true},"people":true}`)
+		out, _ := sift(in)
+		if out == nil || wide(in) != nil || strings.Contains(string(out), "extra") || strings.Contains(string(out), "lark") || strings.Contains(string(out), "people") {
+			t.Fatal(verb, string(out))
+		}
+		if any, _ := sift([]byte(strings.Replace(string(in), "phone-edit", "act", 1))); any != nil {
+			t.Fatal("normal action let through", verb)
+		}
+	}
+	for _, verb := range []string{"pp-mark", "pp-learn", "pp-hand", "mm-cut", "reply", "send", "close"} {
+		if out, _ := sift([]byte(`{"id":2,"do":"phone-edit","act":{"do":"` + verb + `","id":"x"}}`)); out != nil {
+			t.Fatal(verb)
 		}
 	}
 }

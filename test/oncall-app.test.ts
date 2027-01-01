@@ -854,8 +854,8 @@ test("sessions and their chats: who is at what, without a word from the messages
 });
 
 test("a person's WeChat is read only where the user switches it on, and never without WeChat", async () => {
-  await act("pp-say", { text: "微信里的林秋是我妈妈" });
   await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  await act("pp-say", { text: "微信里的林秋是我妈妈" });
   const mum = () => (s.state() as any).people.people.find((p: any) => p.name === "林秋").sides[0];
   const key = mum().key;
   expect(await act("pp-learn", { id: key, text: "on" })).toMatchObject({ error: "gone" });
@@ -1740,4 +1740,140 @@ test("paired phone can only ask for a read-only page, not Mac memory or AI answe
   expect(seen).toEqual([["", "refund", 30]]);
   await send({ id: 5, do: "hello", protocol: PROTOCOL });
   expect(await send({ id: 6, do: "phone-memory" })).toMatchObject({ error: "unknown" });
+});
+
+test("phone-library requires a phone hello and never falls back to desktop memory", async () => {
+  const seen: unknown[] = [];
+  const memory = { library(request: { key: string }) {
+    seen.push(request);
+    if (request.key === "missing") return;
+    if (request.key === "broken") throw Error("/private/path");
+    return { matters: [], total: 0 };
+  } } as unknown as NonNullable<Deps["memory"]>;
+  s = new AppSession(desk, { ...deps, memory });
+  const list = { id: 2, do: "phone-library", by: "list" };
+  expect(await send(list)).toMatchObject({ error: "unknown" });
+  for (const hello of [{ protocol: 0, folks: true }, { protocol: PROTOCOL, people: true, folks: true }, { protocol: PROTOCOL }]) {
+    await send({ id: 1, do: "hello", ...hello });
+    expect(s.state()).not.toHaveProperty("phoneLibrary");
+    expect(await send(list)).toMatchObject({ error: "unknown" });
+  }
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, folks: true });
+  expect(s.state()).toMatchObject({ phoneLibrary: true });
+  expect(s.state()).not.toHaveProperty("memory");
+  for (const bad of [{ by: "forget" }, { by: "detail" }, { by: "map", kind: "session", key: "a" },
+    { by: "map", key: "a" }, { by: "answer", query: " " }, { key: null }, { key: " " }, { query: [] },
+    { query: "x".repeat(101) }, { from: -1 }, { from: 1.2 }]) {
+    expect(await send({ ...list, ...bad })).toMatchObject({ error: "unknown" });
+  }
+  expect(await send({ ...list, query: "test", from: 30 })).toMatchObject({ ok: { total: 0 } });
+  expect(seen).toEqual([{ by: "list", key: "", kind: "", query: "test", from: 30 }]);
+  expect(await send({ ...list, key: "missing" })).toMatchObject({ error: "gone" });
+  expect(await send({ ...list, key: "broken" })).toMatchObject({ error: "failed", message: "failed" });
+  await send({ id: 3, do: "hello", protocol: PROTOCOL });
+  expect(await send(list)).toMatchObject({ error: "unknown" });
+});
+
+const phoneHello = (more: object = {}) => send({ id: 1, do: "hello", protocol: PROTOCOL, folks: true, ...more });
+const edit = (act: object) => send({ id: 7, do: "phone-edit", act });
+const city = { do: "pp-set", id: "ou_lin", tag: "city", text: "杭州" };
+
+test("phone-edit requires a writable paired phone and never falls through to act", async () => {
+  expect(await edit(city)).toHaveProperty("error");
+  for (const hello of [{ protocol: 0 }, { people: true }, { far: true }, { folks: false }]) {
+    await phoneHello(hello);
+    expect(s.state()).not.toHaveProperty("phoneEdit");
+    expect(await edit(city)).toHaveProperty("error");
+  }
+  may = false;
+  await phoneHello();
+  expect(s.state()).not.toHaveProperty("phoneEdit");
+  expect(await edit(city)).toMatchObject({ error: "readonly" });
+  may = true;
+  await phoneHello();
+  expect(s.state()).toMatchObject({ phoneEdit: true });
+  for (const verb of ["pp-set", "pp-say", "pp-link", "pp-part", "pp-unlink", "pp-undo", "mm-name", "mm-forget"])
+    expect(await act(verb, { id: city.id, tag: city.tag, text: city.text })).toHaveProperty("error");
+  for (const bad of [{ tag: "care" }, { tag: "gist" }, { tag: "moment" }, { tag: "own" }, { tag: "contact" },
+    { id: "ou_lin,ou_lin" }, { id: "gone" }, { text: null }, { text: "x".repeat(201) }, { person: "ou_lin" }, { confirmed: true }])
+    expect(await edit({ ...city, ...bad })).toHaveProperty("error");
+});
+
+test("phone-edit writes the card and confirms only the unchanged value once", async () => {
+  await phoneHello();
+  const parts = async () => (await send({ id: 3, do: "person", key: city.id, details: true })).ok.person.sides[0].parts;
+  for (const [tag, text] of [["recall", "一起去过杭州"], ["phone", "13812345678"], ["email", "lin@example.com"], ["birthday", "5月8日"], ["city", city.text]])
+    expect(await edit({ ...city, tag, text }), tag).toEqual({ id: 7, ok: {} });
+  expect(await parts()).toContainEqual(expect.objectContaining({ what: "city", text: city.text }));
+  const clear = async () => (await edit({ ...city, text: "  " })).ask!.question;
+  const stale = await clear();
+  await edit({ ...city, text: "上海" });
+  expect(await confirm(stale)).toHaveProperty("error");
+  const q = await clear();
+  expect(await parts()).toContainEqual(expect.objectContaining({ text: "上海" }));
+  expect(await confirm(q, { act: city })).toEqual({ id: 2, ok: {} });
+  expect(await confirm(q)).toMatchObject({ error: "expired" });
+  expect(await parts()).not.toContainEqual(expect.objectContaining({ what: "city" }));
+});
+
+test("phone-edit joins two real cards and detaches only a second account on the same card", async () => {
+  desk.set("plan", { ...plan, targets: { ...plan.targets, oc_b: { ...lin, chat: "oc_b", peer: "ou_b", name: "小白" } } });
+  await phoneHello();
+  const pair = { id: "ou_lin", person: "ou_b" };
+  const join = () => edit({ do: "pp-link", ...pair }), part = () => edit({ do: "pp-part", ...pair });
+  const count = async () => (await send({ do: "folks" })).ok.total;
+  expect(await part()).toHaveProperty("error");
+  const q = (await join()).ask!;
+  expect(await count()).toBe(2);
+  expect(await confirm(q.question)).toHaveProperty("ok");
+  expect(await count()).toBe(1);
+  expect(await join()).toHaveProperty("error");
+  const apart = (await part()).ask!;
+  expect(await count()).toBe(1);
+  expect(await confirm(apart.question)).toHaveProperty("ok");
+  expect(await count()).toBe(2);
+});
+
+test("phone-edit gates memory changes, rechecks permission, expiry and greeting, and hides failures", async () => {
+  const applied: string[] = [];
+  deps.memory = { editPhone: (a: { do: string; id: string }) => ({ name: "计划", apply() {
+    if (a.id === "broken") throw Error("private note");
+    if (a.id === "stale") return false;
+    applied.push(a.do);
+    return true;
+  } }) } as unknown as NonNullable<Deps["memory"]>;
+  await phoneHello();
+  const request = (verb = "mm-forget", id = "opaque") => edit({ do: verb, id, text: verb === "mm-split" ? "step" : "" });
+  expect(await request("mm-cut")).toHaveProperty("error");
+  expect(await edit({ do: "mm-name", id: "opaque", text: "行程" })).toHaveProperty("ok");
+  for (const verb of ["mm-forget", "mm-same", "mm-two", "mm-split", "mm-name"]) {
+    const n = applied.length, q = (await request(verb)).ask!;
+    expect(applied).toHaveLength(n);
+    expect(await confirm(q.question)).toHaveProperty("ok");
+    expect(applied[n]).toBe(verb);
+  }
+  const q = (await request()).ask!;
+  may = false;
+  expect(await confirm(q.question)).toMatchObject({ error: "readonly" });
+  may = true;
+  await phoneHello();
+  const old = (await request()).ask!;
+  now += 120_001;
+  expect(await confirm(old.question)).toMatchObject({ error: "expired" });
+  const next = (await request()).ask!;
+  await phoneHello();
+  expect(await confirm(next.question)).toMatchObject({ error: "expired" });
+  expect(await confirm((await request("mm-forget", "stale")).ask!.question)).toHaveProperty("error");
+  expect(await confirm((await request("mm-forget", "broken")).ask!.question)).toEqual({ id: 2, error: "failed", message: "failed" });
+  expect(applied).toHaveLength(6);
+});
+
+test("phone-edit expires even when permission checks finish after the deadline", async () => {
+  await phoneHello();
+  await edit(city);
+  const q = (await edit({ ...city, text: "" })).ask!;
+  deps.mayAct = async () => { now += 120_001; return true; };
+  expect(await confirm(q.question)).toMatchObject({ error: "expired" });
+  const card = await send({ do: "person", key: city.id });
+  expect(card.ok.person.sides[0].parts).toContainEqual(expect.objectContaining({ text: city.text }));
 });

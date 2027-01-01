@@ -8,6 +8,7 @@ import (
 // Memory is what the page of it says: matters, and what belongs to them.
 type Memory struct {
 	PhoneSearch, PhoneWaiting        string
+	PhoneAsk, PhoneScope, PhoneFind  string
 	Title, Ask, Open, Settled, Where string
 	None, NoneSub, NoneWith          string
 	With                             func(name string) string
@@ -58,6 +59,7 @@ type Whence struct {
 }
 
 var memoryZh = Memory{
+	PhoneFind: "搜索", PhoneAsk: "搜索与提问", PhoneScope: "只查摘要，不传原话和录音。",
 	PhoneSearch: "搜索事项和进展", PhoneWaiting: "等回复",
 	Title: "记忆", Ask: "问一句，比如「退款那个超时最后怎么定的」", Open: "还没完的", Settled: "最近定下来的", Where: "每天从日报整理一次，只存在这台电脑上。",
 	None: "还没有记下的事", NoneSub: "式神日报每天整理一次，有了日报，这里就会有。", NoneWith: "还没有相关的事",
@@ -85,6 +87,7 @@ var memoryZh = Memory{
 }
 
 var memoryEn = Memory{
+	PhoneFind: "Search", PhoneAsk: "Search or ask", PhoneScope: "Only summaries are searched. Quotes and recordings stay on the Mac.",
 	PhoneSearch: "Search topics and progress", PhoneWaiting: "Waiting",
 	Title: "Memory", Ask: "Ask, such as “what did we decide about the refund timeout”", Open: "Still open", Settled: "Settled lately", Where: "Put together once a day from the daily report. It stays on this computer.",
 	None: "Nothing kept yet", NoneSub: "It comes from the daily report, once a day.", NoneWith: "Nothing with them yet",
@@ -115,6 +118,7 @@ var memoryEn = Memory{
 }
 
 var memoryJa = Memory{
+	PhoneFind: "検索", PhoneAsk: "検索・質問", PhoneScope: "要約だけを検索します。発言の原文や録音は送信しません。",
 	PhoneSearch: "件名や経過を検索", PhoneWaiting: "返答待ち",
 	Title: "記憶", Ask: "例：「返金のタイムアウトは結局どうなった？」", Open: "続いている件", Settled: "最近決まったこと", Where: "日報から 1 日 1 回まとめます。このパソコンにだけ保存します。",
 	None: "まだ記録がありません", NoneSub: "日報ができると、ここに表示されます。", NoneWith: "この人に関する件はまだありません",
@@ -144,6 +148,7 @@ var memoryJa = Memory{
 }
 
 var memoryEs = Memory{
+	PhoneFind: "Buscar", PhoneAsk: "Buscar o preguntar", PhoneScope: "Solo se consultan resúmenes. Las citas y grabaciones se quedan en el Mac.",
 	PhoneSearch: "Buscar asuntos y avances", PhoneWaiting: "En espera",
 	Title: "Memoria", Ask: "Pregunta, por ejemplo «¿qué decidimos sobre los reembolsos?»", Open: "Sin terminar", Settled: "Decidido hace poco", Where: "Se prepara una vez al día a partir del informe diario. No sale de este ordenador.",
 	None: "Aún no hay nada guardado", NoneSub: "Sale del informe diario, una vez al día.", NoneWith: "Aún no hay nada con esta persona",

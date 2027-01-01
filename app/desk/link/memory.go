@@ -3,6 +3,7 @@ package link
 import (
 	"context"
 	"encoding/json"
+	"errors"
 
 	"github.com/leeguooooo/shikigami/app/desk"
 )
@@ -48,4 +49,54 @@ func (c *Client) PhoneMatters(ctx context.Context, who, query string, from int) 
 	}
 	err = json.Unmarshal(got.OK, &x)
 	return x, err
+}
+
+func (c *Client) Library(ctx context.Context, by, key, kind, query string, from int) (x desk.LibraryPage, err error) {
+	got, err := c.call(ctx, map[string]any{"do": "phone-library", "by": by, "key": key, "kind": kind, "query": query, "from": from})
+	if err != nil {
+		return x, err
+	}
+	return readLibrary(by, got.OK)
+}
+
+func readLibrary(by string, data []byte) (x desk.LibraryPage, err error) {
+	var target any
+	switch by {
+	case "list":
+		target = &x.Things
+	case "detail":
+		target = &x.Thing
+	case "map":
+		target = &x.Around
+	case "look":
+		target = &x.Hits
+	case "answer":
+		target = &x.Said
+	default:
+		return x, errors.New("unknown phone library request")
+	}
+	err = json.Unmarshal(data, target)
+	return x, err
+}
+
+func (c *Client) EditPhone(ctx context.Context, a desk.Action) (*desk.Question, error) {
+	// Omitting text and explicitly clearing a field must stay distinct.
+	act := map[string]string{"do": string(a.Do), "id": a.ID, "tag": a.Tag, "text": a.Text, "person": a.Person}
+	got, err := c.call(ctx, map[string]any{"do": "phone-edit", "act": act})
+	if err != nil {
+		return nil, err
+	}
+	if got.Ask == nil {
+		if len(got.OK) == 0 {
+			return nil, desk.ErrExpired
+		}
+		return nil, nil
+	}
+	if got.Ask.Question == "" {
+		return nil, desk.ErrExpired
+	}
+	if got.Ask.Name != "" {
+		a.Name = got.Ask.Name
+	}
+	return &desk.Question{PhoneEdit: true, ID: got.Ask.Question, Action: a, Detail: got.Ask.Detail}, nil
 }

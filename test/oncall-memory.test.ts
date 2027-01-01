@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Asker } from "../src/confined.ts";
-import { dailyPath, Ledger, type Matter } from "../src/daily.ts";
+import { dayAt, dailyPath, Ledger, type Matter } from "../src/daily.ts";
 import { mark, rootOf } from "../src/daily-ends.ts";
 import { Matters, type Hit } from "../src/matters.ts";
 import { originLine } from "../src/memory-origin.ts";
@@ -123,6 +123,12 @@ test("the app asks before it forgets, and gets nothing for a paired phone or wit
   expect(person.id).not.toBe("wechat:wx_gu");
   const related = await call({ do: "phone-memory", key: person.id, query: "退款" });
   expect(related.ok).toMatchObject({ total: 1, matters: [{ title: "退款超时" }] });
+  const library = await call({do:"phone-library", by:"list", key:person.id, query:"退款"});
+  expect(library.ok).toMatchObject({total:1,matters:[{title:"退款超时"}]});
+  const detail = await call({do:"phone-library",by:"detail",key:library.ok.matters[0].id});
+  expect(detail.ok.people[0].name).toBe("顾言");
+  expect((await call({do:"person",key:detail.ok.people[0].id})).ok.person.name).toBe("顾言");
+  expect(JSON.stringify(detail.ok)).not.toContain("wechat:wx_gu");
   expect(Object.keys(related.ok.matters[0]).sort()).toEqual(["outcome", "state", "title", "to"]);
   expect(await call({ do: "memory" })).toMatchObject({ error: "unknown" });
   await call({ do: "hello", protocol: 1, locale: "zh", people: true });
@@ -243,4 +249,110 @@ test("local matter detail cites a later meeting and the chat without putting mee
     expect(JSON.stringify(detail)).not.toContain("private");
     expect(JSON.stringify(local.view(""))).not.toContain("退款超时讨论");
   } finally { local.renew?.(); }
+});
+
+const phoneRead = (key = "") => page.library!({ by: key ? "detail" : "list", key, kind: "", query: "", from: 0 }, []) as any;
+const prepare = (verb: string, id: string, text = "") => page.editPhone!({ do: verb, id, text, tag: "", person: "" });
+
+test("phone rename and forget are deferred, one-shot and bound to the original matter", () => {
+  const id = phoneRead().matters[0].id;
+  expect(prepare("mm-forget", "a1")).toBeUndefined();
+  for (const text of ["", "/private/path", "ｐａｓｓｗｏｒｄ: hidden", "wechat:wx_gu", "x".repeat(61)])
+    expect(prepare("mm-name", id, text)).toBeUndefined();
+  const stale = prepare("mm-forget", id)!;
+  const rename = prepare("mm-name", id, "退款进度")!;
+  expect(page.title("a1")).toBe("退款超时");
+  expect(rename.apply()).toBeTrue();
+  expect(rename.apply()).toBeFalse();
+  expect(stale.apply()).toBeFalse();
+  expect(phoneRead(id).title).toBe("退款进度");
+  const forget = prepare("mm-forget", id)!;
+  expect(forget.name).toBe("退款进度");
+  expect(page.title("a1")).toBe("退款进度");
+  expect(forget.apply()).toBeTrue();
+  expect(phoneRead(id)).toBeUndefined();
+});
+
+function suggest() {
+  const l = new Ledger(dailyPath(env)), now = Date.now(), r = l.report("2026-12-28")!;
+  const first = { ...r.matters[0]!, state: "open" as const, from: now - 1000, to: now - 500 };
+  l.put({ ...r, matters: [] });
+  l.put({ ...r, day: dayAt(now), matters: [first,
+    { ...first, id: "raw-second", title: "渠道退款", outcome: "已联系渠道", from: now, to: now }] });
+  l.db.query("insert into pairs values(?,?,'unsure',?)").run("a1", "raw-second", now);
+  l.close();
+  return phoneRead().pair;
+}
+
+test("phone uses the current desktop suggestion and can split the merged step", () => {
+  const pair = suggest();
+  expect(pair.id).not.toBe("a1:raw-second");
+  expect(prepare("mm-same", "a1:raw-second")).toBeUndefined();
+  const merge = prepare("mm-same", pair.id)!;
+  expect(phoneRead().total).toBe(2);
+  expect(merge.apply()).toBeTrue();
+  expect(phoneRead().total).toBe(1);
+  expect(phoneRead().pair).toBeUndefined();
+  const step = phoneRead(pair.a.id).steps.find((s: { apart: boolean }) => s.apart);
+  expect(prepare("mm-split", pair.a.id, "raw-second")).toBeUndefined();
+  expect(prepare("mm-split", pair.b.id, step.id)).toBeUndefined();
+  const apart = prepare("mm-split", pair.a.id, step.id)!;
+  expect(phoneRead().total).toBe(1);
+  expect(apart.apply()).toBeTrue();
+  expect(phoneRead().total).toBe(2);
+  expect(prepare("mm-split", pair.a.id, step.id)).toBeUndefined();
+});
+
+test("phone rejects changed pair sides and withdrawn suggestions", () => {
+  const pair = suggest();
+  const stale = prepare("mm-same", pair.id)!;
+  page.rename("a1", "退款进度");
+  expect(stale.apply()).toBeFalse();
+  const merge = prepare("mm-same", pair.id)!, two = prepare("mm-two", pair.id)!;
+  expect(phoneRead().pair.id).toBe(pair.id);
+  expect(two.apply()).toBeTrue();
+  expect(phoneRead().pair).toBeUndefined();
+  expect(merge.apply()).toBeFalse();
+  expect(phoneRead().total).toBe(2);
+});
+
+test("phone forget rechecks even hidden new steps before writing", () => {
+  const id = phoneRead().matters[0].id;
+  const forget = prepare("mm-forget", id)!;
+  const l = new Ledger(dailyPath(env)), r = l.report("2026-12-28")!;
+  l.put({ ...r, day: "2026-12-29", matters: [{ ...r.matters[0]!, id: "raw-new", first: "a1", outcome: "/private/path", to: T + 1 }] });
+  l.close();
+  expect(forget.apply()).toBeFalse();
+  expect(phoneRead(id).steps).toHaveLength(1);
+  expect(page.title("a1")).toBe("退款超时");
+});
+
+test("phone preparation and apply contain local errors", () => {
+  const db = open();
+  page = memoryPage(() => desk, env, undefined, () => db);
+  const id = phoneRead().matters[0].id;
+  const edit = prepare("mm-forget", id)!;
+  db.everyLink = () => { throw Error("/private/path"); };
+  expect(prepare("mm-forget", id)).toBeUndefined();
+  expect(edit.apply()).toBeFalse();
+  expect(db.get("a1")?.title).toBe("退款超时");
+  db.close();
+});
+
+test("paired phone changes the local index only after the right confirmation", async () => {
+  const may = true;
+  const make = () => new AppSession(desk, { now: () => T, mayAct: async () => may, run: async () => null, running: () => true, touched: () => {}, tabs: () => new Map(), hasRex: () => false, sessions: () => ({}) as never, doing: () => undefined, names: () => new Map(), memory: page } as never);
+  const s = make(), call = (m: object) => s.handle(JSON.stringify({id:1,...m})) as Promise<any>;
+  await call({do:"hello",protocol:1,folks:true});
+  const first = (await call({do:"phone-library",by:"list"})).ok.matters[0];
+  const edit = (verb:string,text="") => call({do:"phone-edit",act:{do:verb,id:first.id,text}});
+  expect(await edit("mm-name","退款时间")).toHaveProperty("ok");
+  expect(page.title("a1")).toBe("退款时间");
+  const ask = (await edit("mm-forget")).ask;
+  expect(ask.name).toBe("退款时间");
+  expect(await call({do:"confirm",question:"wrong"})).toHaveProperty("error");
+  expect(page.title("a1")).toBe("退款时间");
+  expect(await call({do:"confirm",question:ask.question})).toHaveProperty("ok");
+  expect(await call({do:"confirm",question:ask.question})).toHaveProperty("error");
+  expect(page.title("a1")).toBeUndefined();
 });

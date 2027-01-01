@@ -21,6 +21,7 @@ import (
 type folkList struct {
 	list   []desk.Known
 	total  int
+	next   int  // number of server rows consumed, including overlaps
 	read   bool // there was an answer
 	failed string
 }
@@ -28,22 +29,21 @@ type folkList struct {
 // folkCircles are what the list can be narrowed to.
 var folkCircles = []desk.Circle{"", desk.Work, desk.Life}
 
-// folks is the page of people on a phone: a list to look somebody up in, read a
-// page at a time, and one card. Nothing is changed or kept here.
-func (m *Model) folks() {
-	t := m.T.Net
-	query, circle := ui.NewSignal(""), ui.NewSignal(0)
-	got := ui.NewSignalFunc(folkList{}, func(a, b folkList) bool { return reflect.DeepEqual(a, b) })
-	busy, who, open := ui.NewSignal(false), ui.NewSignal(""), ui.NewSignal(false)
+// The list and the merge picker page through the same phone-safe results.
+func (m *Model) fetchFolks(query *ui.Signal[string], circle, page *ui.Signal[int]) (got *ui.Signal[*folkList], busy *ui.Signal[bool], read func(bool)) {
+	got, busy = ui.NewSignal(&folkList{}), ui.NewSignal(false)
 	stop := func() {}
 	ui.OnCleanup(func() { stop() })
-	read := func(more bool) {
+	read = func(more bool) {
 		stop()
 		ctx, cancel := context.WithCancel(context.Background())
 		stop = cancel
 		ask := desk.FolksAsk{Query: strings.TrimSpace(query.Peek()), Circle: folkCircles[circle.Peek()]}
 		if more {
-			ask.From = len(got.Peek().list)
+			ask.From = got.Peek().next
+		} else {
+			page.Set(0)
+			got.Set(&folkList{})
 		}
 		busy.Set(true)
 		go func() {
@@ -57,15 +57,16 @@ func (m *Model) folks() {
 				}
 				busy.Set(false)
 				if err != nil {
-					was := got.Peek()
+					was := *got.Peek()
 					was.read, was.failed = true, m.words(err)
 					if !more {
 						was.list, was.total = nil, 0
 					}
-					got.Set(was)
+					got.Set(&was)
 					return
 				}
 				list := x.People
+				next := ask.From + len(x.People)
 				if more { // somebody may have moved up meanwhile
 					list = slices.Clone(got.Peek().list)
 					for _, k := range x.People {
@@ -74,28 +75,20 @@ func (m *Model) folks() {
 						}
 					}
 					if len(x.People) == 0 {
-						x.Total = len(list)
+						next = x.Total
 					}
 				}
-				got.Set(folkList{list: list, total: x.Total, read: true})
+				got.Set(&folkList{list: list, total: x.Total, next: next, read: true})
 			})
 		}()
 	}
 	read(false)
-	ui.Watch(func() string { return fmt.Sprint(circle.Get(), query.Get()) }, func(string, string) { read(false) })
-	ui.Column().Style(s.Gap(12), s.NoShrink(true)).Children(func() {
-		ui.SearchField(query).Placeholder(t.Search).Label(t.Search).Style(s.Height(34))
-		ui.Segmented(circle, t.All, t.Work, t.Life).Label(m.T.People)
-	})
-	list := func() []desk.Known { return got.Get().list }
-	ui.Show(func() bool { return len(list()) > 0 }, func() {
-		ui.Column().Style(card).Children(func() {
-			ui.For(list, func(k desk.Known) string { return fmt.Sprintf("%+v", k) }, func(k desk.Known) {
-				between(func() bool { l := list(); return len(l) == 0 || l[0].ID == k.ID })
-				m.folkRow(k, func() { who.Set(k.ID); open.Set(true) })
-			})
-		})
-	})
+	ui.Watch(func() string { return fmt.Sprintf("%d/%d/%s", m.phoneRevision.Get(), circle.Get(), query.Get()) }, func(string, string) { read(false) })
+	return
+}
+
+func (m *Model) folkPaging(got *ui.Signal[*folkList], busy *ui.Signal[bool], read func(bool)) {
+	t := m.T.Net
 	ui.Show(func() bool { x := got.Get(); return x.failed != "" && !busy.Get() }, func() {
 		ui.Column().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.Text(func() string { return got.Get().failed }).Style(small, s.TextAlign(s.Center))
@@ -105,16 +98,63 @@ func (m *Model) folks() {
 	ui.Show(busy.Get, func() {
 		ui.Row().Style(s.Justify(s.Center), s.Padding(8)).Children(func() { ui.Spinner().Style(s.Width(16), s.Height(16)) })
 	})
-	ui.Show(func() bool { x := got.Get(); return !busy.Get() && x.failed == "" && len(x.list) < x.total }, func() {
+	ui.Show(func() bool { x := got.Get(); return !busy.Get() && x.failed == "" && x.next < x.total }, func() {
 		ui.Row().Style(s.Justify(s.Center)).Children(func() {
-			button(func() string { x := got.Get(); return m.T.Folks.More(x.total - len(x.list)) }, nil, plain, func() { read(true) })
+			button(func() string { x := got.Get(); return m.T.Folks.More(x.total - x.next) }, nil, plain, func() { read(true) })
 		})
 	})
+}
+
+func (m *Model) folks() {
+	t := m.T.Net
+	query, circle := ui.NewSignal(""), ui.NewSignal(0)
+	mode, ring, page := ui.NewSignal(0), ui.NewSignal(-1), ui.NewSignal(0)
+	who, open := ui.NewSignal(""), ui.NewSignal(false)
+	got, busy, read := m.fetchFolks(query, circle, page)
+	ui.Column().Style(s.Gap(12), s.NoShrink(true)).Children(func() {
+		ui.SearchField(query).Placeholder(t.Search).Label(t.Search).Style(s.Height(34))
+		ui.Segmented(circle, t.All, t.Work, t.Life).Label(m.T.People).Style(s.Height(38))
+		ui.Segmented(mode, t.AsList, t.AsMap).Label(m.T.Folks.Title).Style(s.Height(38))
+		m.phoneRingFilter(ring, page)
+	})
+	show := func(k desk.Known) { who.Set(k.ID); open.Set(true) }
+	type selection struct {
+		data               *folkList
+		ring, mode, circle int
+	}
+	ui.DynamicOn(func() selection { return selection{got.Get(), ring.Get(), mode.Get(), circle.Get()} }, func(x selection) {
+		if len(x.data.list) == 0 {
+			return
+		}
+		list := phonePeople(x.data.list, x.ring)
+		if x.mode == 1 {
+			list = phoneMapPeople(list, folkCircles[x.circle])
+		}
+		ui.Column().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
+			ui.Text(m.T.Folks.Scope(len(list), len(x.data.list), x.data.total)).Style(small)
+			switch {
+			case len(list) == 0:
+				ui.Text(m.T.Folks.NoMatch).Style(small, s.TextAlign(s.Center))
+			case x.mode == 1:
+				m.phonePeopleMap(list, folkCircles[x.circle], page, show)
+			default:
+				ui.Column().Style(card).Children(func() {
+					for i, k := range list {
+						if i > 0 {
+							line()
+						}
+						m.folkRow(k, func() { show(k) })
+					}
+				})
+			}
+		})
+	})
+	m.folkPaging(got, busy, read)
 	ui.Show(func() bool {
 		x := got.Get()
 		return x.read && !busy.Get() && x.failed == "" && len(x.list) == 0
 	}, func() {
-		ui.DynamicOn(func() bool { return strings.TrimSpace(query.Get()) != "" }, func(sought bool) {
+		ui.DynamicOn(func() bool { return strings.TrimSpace(query.Get()) != "" || circle.Get() != 0 }, func(sought bool) {
 			if sought {
 				nothing(icons.Users, m.T.Folks.NotFound, "", nil)
 				return
@@ -177,6 +217,11 @@ func (m *Model) folkSheet(id string) {
 	if id == "" {
 		return
 	}
+	// Dispose the previous request and drafts even if the returned card is identical.
+	ui.DynamicOn(m.phoneRevision.Get, func(int) { m.readFolkCard(id) })
+}
+
+func (m *Model) readFolkCard(id string) {
 	type page struct {
 		card   desk.Card
 		failed string
@@ -231,18 +276,28 @@ func (m *Model) folkCard(x desk.Card) {
 			}
 		})
 	})
-	ui.Text(func() string { return w.terms(k) }).Style(small, s.Padding(8, 0, 0, 0))
+	ui.Text(func() string {
+		terms := w.terms(k)
+		if k.Talk != nil && k.Groups > 0 && (k.Talk.Last != "" || k.Talk.Group != "" || k.Talk.Days > 0) {
+			terms = dotted(terms, t.Net.Together(k.Groups))
+		}
+		return dotted(t.Net.Rings[ringOf(k)], terms)
+	}).Style(small, s.Padding(8, 0, 0, 0))
 	tab := ui.NewSignal(0)
-	ui.Show(func() bool { return m.snap.Get().PhoneMemory }, func() {
+	hasMemory := func() bool { x := m.snap.Get(); return x.PhoneMemory || x.PhoneLibrary }
+	ui.Show(hasMemory, func() {
 		ui.Segmented(tab, t.Recall.About, t.Memory.Title).Label(k.Name).Style(s.Height(40), s.NoShrink(true))
 	})
-	related := func() bool { return m.snap.Get().PhoneMemory && tab.Get() == 1 }
+	related := func() bool { return hasMemory() && tab.Get() == 1 }
 	ui.Show(related, func() { m.phoneMatters(k.ID) })
 	ui.Show(func() bool { return !related() }, func() { m.folkDetails(x) })
 }
 
 func (m *Model) folkDetails(x desk.Card) {
 	w, k, t := &webbing{Model: m}, x.Person, m.T
+	if slices.ContainsFunc(k.Sides, func(side desk.Side) bool { return side.Key != "" }) {
+		ui.Show(m.canEditFolk, func() { m.editFolk(k) })
+	}
 	fact := func(label string, text func() string) {
 		ui.Row().Style(s.Gap(12), s.Padding(4, 0), s.Align(s.Start), s.NoShrink(true)).Children(func() {
 			ui.Text(label).Style(normal, s.TextColor(s.Palette.TextMuted), s.Width(92), s.NoShrink(true))
@@ -293,13 +348,16 @@ func (m *Model) folkDetails(x desk.Card) {
 				habits = append(habits, o)
 			}
 		}
-		if len(side.Parts)+len(side.Duties)+len(habits) == 0 {
+		if len(side.Parts)+len(side.Duties)+len(habits) == 0 && side.Name == "" && side.Circle == "" && t.Net.Apps[side.App] == "" {
 			continue
 		}
 		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Margin(16, 0, 2, 0), s.NoShrink(true)).Children(func() {
 			ui.Text(w.circleName(side.Circle)).Style(strong)
 			ui.Text(t.Net.Apps[side.App]).Style(small)
 		})
+		if side.Name != "" && side.Name != k.Name {
+			ui.Text(side.Name).Style(normal)
+		}
 		for _, p := range side.Parts {
 			text := cmp.Or(w.names(p.What)[p.Text], p.Text)
 			switch {
@@ -324,7 +382,11 @@ func (m *Model) folkDetails(x desk.Card) {
 			fact(label, say(text))
 		}
 		for _, o := range habits {
-			fact(t.Recall.Whats["habit"], say(dotted(o.Text, o.At.Local().Format(time.DateOnly))))
+			text := o.Text
+			if !o.At.IsZero() {
+				text = dotted(text, o.At.Local().Format(time.DateOnly))
+			}
+			fact(t.Recall.Whats["habit"], say(text))
 		}
 	}
 	if x.More {

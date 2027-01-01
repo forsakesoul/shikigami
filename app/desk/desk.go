@@ -863,8 +863,10 @@ type Snapshot struct {
 	// Decide is what the sessions of others ask the user.
 	Decide []Dilemma
 	// Folks: people can be asked for a page at a time. Only a phone gets this.
-	Folks       bool
-	PhoneMemory bool
+	Folks        bool
+	PhoneMemory  bool
+	PhoneLibrary bool
+	PhoneEdit    bool
 	// Waiting is who waits for an answer, the longest first. It is nil when
 	// shikigami is too old to say.
 	Waiting       []Wait
@@ -1319,8 +1321,9 @@ type Action struct {
 // Question is what the service wants to hear a yes to before it acts. The
 // service decides what needs one, so no client can leave it out.
 type Question struct {
-	ID     string
-	Action Action
+	PhoneEdit bool
+	ID        string
+	Action    Action
 	// Detail is the full text the yes is about, if any.
 	Detail string
 	// Why a session is not closed or opened at once: working, chat, unknown

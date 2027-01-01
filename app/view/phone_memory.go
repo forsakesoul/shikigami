@@ -15,12 +15,12 @@ import (
 const phoneMemoryPage = "phone-memory"
 
 func (m *Model) phoneLibrary() {
-	ui.Show(func() bool { x := m.snap.Get(); return x.Folks || x.PhoneMemory }, func() {
+	ui.Show(func() bool { x := m.snap.Get(); return x.Folks || x.PhoneMemory || x.PhoneLibrary }, func() {
 		ui.Row().Style(s.Gap(10), s.NoShrink(true)).Children(func() {
 			ui.Show(func() bool { return m.snap.Get().Folks }, func() {
 				button(m.T.Folks.Title, icons.Users, plain, func() { m.Go(pagePeople) }).Style(s.Grow(1), s.Basis(0), s.Height(44))
 			})
-			ui.Show(func() bool { return m.snap.Get().PhoneMemory }, func() {
+			ui.Show(func() bool { x := m.snap.Get(); return x.PhoneMemory || x.PhoneLibrary }, func() {
 				button(m.T.Memory.Title, icons.Brain, plain, func() { m.Go(phoneMemoryPage) }).Style(s.Grow(1), s.Basis(0), s.Height(44))
 			})
 		})
@@ -34,11 +34,32 @@ func (m *Model) phoneMemory() {
 
 // Results belong to this view, not to the snapshot or the phone's offline cache.
 func (m *Model) phoneMatters(who string) {
-	service, ok := m.svc.(desk.PhoneReader)
-	if !ok {
-		ui.Text(m.T.Memory.None).Style(small)
-		return
+	// Dispose the entire shelf on edits or a capability change. This also
+	// cancels pending reads and drops the sheet's cached visits and drafts.
+	type shelfKey struct {
+		library, edit bool
+		revision      int
 	}
+	ui.DynamicOn(func() shelfKey {
+		x := m.snap.Get()
+		return shelfKey{x.PhoneLibrary, x.PhoneEdit, m.phoneRevision.Get()}
+	}, func(key shelfKey) {
+		if service, ok := m.svc.(desk.PhoneLibrary); key.library && ok {
+			ui.Column().Style(s.Gap(12), s.NoShrink(true)).Children(func() {
+				(&phoneShelf{Model: m, service: service}).browse(who)
+			})
+			return
+		}
+		service, ok := m.svc.(desk.PhoneReader)
+		if !ok {
+			ui.Text(m.T.Memory.None).Style(small)
+			return
+		}
+		m.phoneList(who, service.PhoneMatters, nil)
+	})
+}
+
+func (m *Model) phoneList(who string, list func(context.Context, string, string, int) (desk.Things, error), detail func(string)) {
 	t := m.T.Memory
 	query := ui.NewSignal("")
 	data := ui.NewSignalFunc(desk.Things{}, nil)
@@ -63,7 +84,7 @@ func (m *Model) phoneMatters(who string) {
 			if !more && !typed(ctx, term) {
 				return
 			}
-			page, err := service.PhoneMatters(ctx, who, term, len(prev.Matters))
+			page, err := list(ctx, who, term, len(prev.Matters))
 			m.post(func() {
 				if ctx.Err() != nil {
 					return
@@ -74,6 +95,9 @@ func (m *Model) phoneMatters(who string) {
 					return
 				}
 				page.Matters = append(prev.Matters, page.Matters...)
+				if more {
+					page.Pair = prev.Pair
+				}
 				data.Set(page)
 			})
 		}()
@@ -81,6 +105,13 @@ func (m *Model) phoneMatters(who string) {
 	ui.SearchField(query).Placeholder(t.PhoneSearch).Label(t.PhoneSearch).Style(s.Height(36))
 	ui.Watch(query.Get, func(string, string) { read(false) })
 	read(false)
+	if who == "" && detail != nil && m.snap.Peek().PhoneEdit {
+		ui.DynamicOn(func() *desk.Pair { return data.Get().Pair }, func(pair *desk.Pair) {
+			if pair != nil && pair.ID != "" {
+				m.phonePair(*pair, detail)
+			}
+		})
+	}
 	ui.DynamicOn(func() string { return fmt.Sprintf("%+v", data.Get().Matters) }, func(string) {
 		groups := phoneGroups(data.Peek().Matters)
 		for i, rows := range groups {
@@ -97,15 +128,33 @@ func (m *Model) phoneMatters(who string) {
 					if j > 0 {
 						line()
 					}
-					ui.Column().Style(s.Padding(12, 14), s.Gap(5), s.NoShrink(true)).Children(func() {
-						ui.Row().Style(s.Align(s.Start), s.Gap(8)).Children(func() {
-							ui.Text(v.Title).Style(strong, s.Grow(1), s.MinWidth(0)).Selectable()
-							ui.Text(v.To.Local().Format(time.DateOnly)).Style(small, s.NoShrink(true))
+					content := func() {
+						ui.Column().Style(s.Padding(12, 14), s.Gap(5), s.NoShrink(true), s.Width(s.Fill)).Children(func() {
+							ui.Row().Style(s.Align(s.Start), s.Gap(8)).Children(func() {
+								title := ui.Text(v.Title).Style(strong, s.Grow(1), s.MinWidth(0))
+								if detail == nil {
+									title.Selectable()
+								}
+								if !v.To.IsZero() {
+									ui.Text(v.To.Local().Format(time.DateOnly)).Style(small, s.NoShrink(true))
+								}
+							})
+							if v.Outcome != "" {
+								out := ui.Text(v.Outcome).Style(normal)
+								if detail == nil {
+									out.Selectable()
+								}
+							}
+							if detail != nil {
+								m.originLine(phoneOrigins(v.Origins))
+							}
 						})
-						if v.Outcome != "" {
-							ui.Text(v.Outcome).Style(normal).Selectable()
-						}
-					})
+					}
+					if detail != nil && v.ID != "" {
+						ui.ButtonBase().Label(v.Title).OnClick(func() { detail(v.ID) }).Style(s.Width(s.Fill), s.NoShrink(true)).Children(content)
+					} else {
+						content()
+					}
 				}
 			})
 		}

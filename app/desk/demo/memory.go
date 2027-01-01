@@ -193,3 +193,45 @@ func (d *Service) PhoneMatters(ctx context.Context, who, query string, from int)
 	from = min(max(0, from), len(rows))
 	return desk.Things{Matters: rows[from:min(len(rows), from+30)], Total: len(rows)}, nil
 }
+
+// Library uses the same fictional reports as the desktop. Only the links
+// that the phone can follow appear on a matter.
+func (d *Service) Library(ctx context.Context, by, key, kind, query string, from int) (x desk.LibraryPage, err error) {
+	switch by {
+	case "list":
+		var list desk.Things
+		list, err = d.Things(ctx, key)
+		q := strings.ToLower(strings.TrimSpace(query))
+		if q == "" && from == 0 {
+			x.Things.Pair = list.Pair
+		}
+		for _, v := range list.Matters {
+			if !strings.Contains(strings.ToLower(v.Title+" "+v.Outcome), q) {
+				continue
+			}
+			if x.Things.Total >= from && len(x.Things.Matters) < 30 {
+				v.Links = nil
+				v.Origins = nil
+				v.Steps = nil
+				x.Things.Matters = append(x.Things.Matters, v)
+			}
+			x.Things.Total++
+		}
+	case "detail":
+		x.Thing, err = d.Thing(ctx, key)
+		x.Thing.Links = slices.DeleteFunc(x.Thing.Links, func(l desk.Tie) bool { return l.Kind != "person" })
+		x.Thing.Origins = nil
+		for i, s := range x.Thing.Steps {
+			x.Thing.Steps[i] = desk.Turn{At: s.At, Text: s.Text}
+		}
+	case "map":
+		x.Around, err = d.around(ctx, kind, key, true)
+	case "look":
+		x.Hits, err = d.Look(ctx, query)
+	case "answer":
+		x.Said, err = d.Answer(ctx, query)
+	default:
+		err = errGone
+	}
+	return x, err
+}

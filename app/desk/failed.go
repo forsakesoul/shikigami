@@ -145,7 +145,7 @@ func ReasonOf(err error) string {
 // another one asked for.
 func Changes(m map[string]any) bool {
 	switch m["do"] {
-	case "act", "confirm", "shift":
+	case "act", "confirm", "shift", "phone-edit":
 		return true
 	case "join":
 		return m["step"] != "where"

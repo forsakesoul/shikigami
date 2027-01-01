@@ -239,11 +239,12 @@ func sift(line []byte) (on, answer []byte) {
 		From     int             `json:"from"`
 		Question string          `json:"question"`
 		Act      struct {
-			Do   string `json:"do"`
-			ID   string `json:"id"`
-			App  string `json:"app"`
-			Tag  string `json:"tag"`
-			Text string `json:"text"`
+			Do     string `json:"do"`
+			Person string `json:"person"`
+			ID     string `json:"id"`
+			App    string `json:"app"`
+			Tag    string `json:"tag"`
+			Text   string `json:"text"`
 		} `json:"act"`
 	}
 	refuse := func(why string) (on, answer []byte) {
@@ -277,6 +278,67 @@ func sift(line []byte) (on, answer []byte) {
 		out["day"], out["kind"], out["key"], out["by"], out["span"] = m.Day, m.Kind, m.Key, m.By, m.Span
 	case "year":
 		out["year"] = m.Year
+	case "phone-edit":
+		a := m.Act
+		if a.Do == "pp-set" || a.Do == "mm-name" {
+			var fields struct{ Act struct{ Text *string } }
+			if json.Unmarshal(line, &fields) != nil || fields.Act.Text == nil {
+				return refuse("unknown")
+			}
+		}
+		if a.ID == "" {
+			return refuse("unknown")
+		}
+		// This goes to the dedicated phone handler. Desktop actions stay blocked.
+		act := map[string]string{"do": a.Do, "id": a.ID}
+		switch a.Do {
+		case "pp-set":
+			if a.Tag == "" {
+				return refuse("unknown")
+			}
+			act["tag"], act["text"] = a.Tag, a.Text
+			if a.Tag == "boss" && a.Person != "" {
+				act["person"] = a.Person
+			}
+		case "pp-link", "pp-part":
+			if a.Person == "" || a.Person == a.ID {
+				return refuse("unknown")
+			}
+			act["person"] = a.Person
+		case "mm-name", "mm-split":
+			act["text"] = a.Text
+		case "mm-forget", "mm-same", "mm-two":
+		default:
+			return refuse("readonly")
+		}
+		out["act"] = act
+	case "phone-library":
+		// Never pass arbitrary desktop memory fields through the phone link.
+		switch m.By {
+		case "list":
+			if m.From < 0 {
+				return refuse("unknown")
+			}
+			out["key"], out["query"], out["from"] = m.Key, m.Query, m.From
+		case "detail":
+			if m.Key == "" {
+				return refuse("unknown")
+			}
+			out["key"] = m.Key
+		case "map":
+			if (m.Kind == "") != (m.Key == "") {
+				return refuse("unknown")
+			}
+			out["kind"], out["key"] = m.Kind, m.Key
+		case "look", "answer":
+			if m.Query == "" {
+				return refuse("unknown")
+			}
+			out["query"] = m.Query
+		default:
+			return refuse("unknown")
+		}
+		out["by"] = m.By
 	case "phone-memory":
 		out["key"], out["query"], out["from"] = m.Key, m.Query, m.From
 	case "folks":

@@ -371,24 +371,30 @@ func (m *Model) ask(a desk.Ask) {
 		})
 		return
 	}
-	ui.Row().Style(row).Children(func() {
-		if a.To != "" {
-			m.addressee(a.Who, a.Chat, a.To, 32)
-		} else {
-			glyph(icon, toneWait, 32)
-		}
-		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-			ui.Row().Style(s.Gap(6)).Children(func() {
-				ui.Text(title).Style(strong, oneLine)
-				m.goneMark(a.Who)
-				ui.Text(m.ago(a.At)).Style(small, s.NoWrap(true), s.NoShrink(true))
+	// Keep the controls together below the request when translated
+	// labels would crowd out its title and preview.
+	ui.Row().Style(row, s.Wrap(true), s.Justify(s.End)).Children(func() {
+		ui.Row().Style(s.Basis(300), s.Grow(1), s.MinWidth(0), s.Align(s.Center), s.Gap(12)).Children(func() {
+			if a.To != "" {
+				m.addressee(a.Who, a.Chat, a.To, 32)
+			} else {
+				glyph(icon, toneWait, 32)
+			}
+			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+				ui.Row().Style(s.Gap(6)).Children(func() {
+					ui.Text(title).Style(strong, oneLine)
+					m.goneMark(a.Who)
+					ui.Text(m.ago(a.At)).Style(small, s.NoWrap(true), s.NoShrink(true))
+				})
+				ui.Text(first).Style(small, s.MaxLines(2))
 			})
-			ui.Text(first).Style(small, oneLine)
 		})
-		if a.CanOpen && m.sessionOpens() {
-			iconButton(icons.SquareTerminal, t.OpenSession, func() { m.Do(desk.Action{Do: desk.OpenSession, ID: a.ID}) })
-		}
-		answers()
+		ui.Row().Style(s.NoShrink(true), s.Align(s.Center), s.Gap(8)).Children(func() {
+			if a.CanOpen && m.sessionOpens() {
+				iconButton(icons.SquareTerminal, t.OpenSession, func() { m.Do(desk.Action{Do: desk.OpenSession, ID: a.ID}) })
+			}
+			answers()
+		})
 	})
 	if m.canShare(a) { // below, as a narrow window has no room beside them
 		ui.Row().Style(s.Justify(s.End), s.Padding(0, 16, 12, 16)).Children(func() {

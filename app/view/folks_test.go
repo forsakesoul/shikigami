@@ -1,9 +1,11 @@
 package view
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -138,12 +140,23 @@ func TestPhoneLibrary(t *testing.T) {
 			b.click(w.Memory.Title)
 			b.tt.Advance(time.Second)
 			b.settle()
+			draw("map")
+			b.click(w.Net.AsList)
+			b.tt.Advance(time.Second)
+			b.settle()
 			got, err := b.d.PhoneMatters(t.Context(), "", "", 0)
 			if err != nil || len(got.Matters) == 0 {
 				t.Fatal("missing demo matters")
 			}
 			b.has(got.Matters[0].Title)
 			draw("memory")
+			b.click(got.Matters[0].Title)
+			b.tt.Advance(time.Second)
+			b.settle()
+			draw("detail")
+			b.click(w.Memory.Back)
+			b.tt.Advance(time.Second)
+			b.settle()
 			if u := b.tt.Untracked(); len(u) > 0 {
 				t.Errorf("untracked: %v", u)
 			}
@@ -163,5 +176,140 @@ func TestPhoneGroups(t *testing.T) {
 	groups := phoneGroups([]desk.Thing{{State: "done"}, {Title: "first", State: "waits"}, {State: "open"}, {Title: "second", State: "waits"}})
 	if len(groups[0]) != 2 || groups[0][0].Title != "first" || groups[0][1].Title != "second" || len(groups[1]) != 1 || groups[1][0].State != "open" || len(groups[2]) != 1 || groups[2][0].State != "done" {
 		t.Fatal(groups)
+	}
+}
+
+func TestPhonePeopleRings(t *testing.T) {
+	work := []desk.Side{{Circle: desk.Work}}
+	list := []desk.Known{
+		{ID: "unknown", Sides: work},
+		{ID: "never", Sides: work, Talk: &desk.Talk{Ring: 3}},
+		{ID: "both", Sides: []desk.Side{{Circle: desk.Work}, {Circle: desk.Life}}, Left: "2026-01-01", Talk: &desk.Talk{Ring: 1}},
+		{ID: "left", Sides: work, Left: "2026-01-01"},
+	}
+	if got := phonePeople(list, 3); len(got) != 1 || got[0].ID != "never" {
+		t.Fatal(got)
+	}
+	if got := phonePeople(list, 0); len(got) != 2 || got[0].ID != "unknown" {
+		t.Fatal(got)
+	}
+	if len(phoneFrames(phonePeople(list, 2))) != 0 {
+		t.Fatal("invented a group")
+	}
+	got := phoneMapPeople(list, "")
+	if len(got) != 3 || got[0].ID != "both" || got[0].In(desk.Work) || !list[2].In(desk.Work) || got[2].ID != "unknown" {
+		t.Fatal(got)
+	}
+	if len(phoneMapPeople(list, desk.Work)) != 2 {
+		t.Fatal("included former coworkers")
+	}
+	frames := phoneFrames(append([]desk.Known{got[0], got[0], got[0], got[0], got[0], got[0]}, got...))
+	if len(frames) != 4 || len(frames[0]) != 6 || len(frames[1]) != 1 {
+		t.Fatal(frames)
+	}
+}
+
+func TestPhonePeopleMap(t *testing.T) {
+	for _, tag := range words.Tags {
+		t.Run(tag, func(t *testing.T) {
+			b := folksOf(t, tag)
+			w := b.m.T
+			data, err := b.d.Folks(t.Context(), desk.FolksAsk{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			often := phoneMapPeople(phonePeople(data.People, 1), "")
+			if len(often) == 0 {
+				t.Fatal("missing demo contacts")
+			}
+			b.click(w.Net.Rings[1])
+			b.click(w.Net.AsMap)
+			if dir := os.Getenv("SHOTS"); dir != "" {
+				shoot(t, filepath.Join(dir, "people-map-"+tag+".png"), b.tt.Image())
+			}
+			b.has(w.Net.Me, often[0].Name, w.Folks.Scope(len(often), len(data.People), data.Total))
+			b.click(w.Net.AsList)
+			b.has(often[0].Name)
+			b.click(w.Net.AsMap)
+			b.click(often[0].Name)
+			b.tt.Advance(2 * time.Second)
+			b.settle()
+			b.has(w.Recall.About, w.Memory.Title)
+			if u := b.tt.Untracked(); len(u) > 0 {
+				t.Fatal(u)
+			}
+		})
+	}
+}
+
+type folkEditFixture struct {
+	desk.Service
+	updated atomic.Bool
+}
+
+func (f *folkEditFixture) person() desk.Known {
+	k := desk.Known{ID: "merged", Name: "Robin", Sides: []desk.Side{
+		{Key: "work1", Name: "Robin", App: "lark", Parts: []desk.Part{{What: "city", Text: "Osaka", Sure: true}}},
+		{Key: "life1", Name: "Rob", App: "wechat"},
+	}}
+	if f.updated.Load() {
+		k.Name = "Robin Lee"
+		k.Sides[0].Parts[0].Text = "Tokyo"
+	}
+	return k
+}
+
+func (f *folkEditFixture) Folks(context.Context, desk.FolksAsk) (desk.Folks, error) {
+	return desk.Folks{People: []desk.Known{f.person(), {ID: "other", Name: "Alex", Sides: []desk.Side{{Key: "work2", Name: "Alex", App: "lark"}}}}, Total: 2}, nil
+}
+
+func (f *folkEditFixture) Card(_ context.Context, id string) (desk.Card, error) {
+	if id != "merged" {
+		return desk.Card{}, desk.ErrGone
+	}
+	return desk.Card{Person: f.person()}, nil
+}
+
+func TestPhoneFolkEditing(t *testing.T) {
+	for _, tag := range words.Tags {
+		t.Run(tag, func(t *testing.T) {
+			f := &folkEditFixture{}
+			b := phoneWith(t, demo.Normal, pageChats, tag, Remote{}, func(m *Model) { f.Service = m.svc; m.svc = f })
+			w := b.m.T
+			x := b.m.snap.Peek()
+			x.Net = nil
+			x.PhoneEdit = false
+			b.m.snap.Set(x)
+			b.settle()
+			b.click(w.Folks.Title)
+			b.tt.Advance(time.Second)
+			b.settle()
+			b.click("Robin")
+			b.tt.Advance(time.Second)
+			b.settle()
+			b.has("Osaka")
+			b.lacks(w.Folks.Edit)
+			x.PhoneEdit = true
+			b.m.snap.Set(x)
+			b.settle()
+			b.click(w.Folks.Edit)
+			b.has(w.Folks.Merge, w.Folks.Split, w.Net.Parts["boss"], dotted(w.Recall.Title, w.Recall.Note))
+			b.click(w.Net.Parts["call"])
+			b.has(w.Folks.Save)
+			b.click(w.Cancel)
+			b.lacks(w.Folks.Save)
+			b.click(w.Folks.Edit)
+			b.click(w.Folks.Merge)
+			b.has(dotted("Alex", w.Net.Apps["lark"]))
+			b.click(w.Cancel)
+			b.click(w.Folks.Edit)
+			b.click(w.Net.Parts["call"])
+			f.updated.Store(true)
+			b.m.phoneRevision.Set(b.m.phoneRevision.Peek() + 1)
+			b.settle()
+			b.has("Robin Lee", "Tokyo")
+			b.lacks("Osaka")
+			b.lacks(w.Folks.Save)
+		})
 	}
 }

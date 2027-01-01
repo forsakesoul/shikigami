@@ -194,6 +194,8 @@ func (m *Model) leave() { m.serve(m.paired, nil) }
 func (m *Model) serve(svc, paired desk.Service) {
 	m.quietAloud("", false)
 	m.Stop()
+	m.phoneEpoch++
+	m.phoneSaving = false
 	m.svc, m.paired, m.Demo = svc, paired, paired != nil
 	m.day.Set(dayView{})
 	m.outbox.Set(nil)

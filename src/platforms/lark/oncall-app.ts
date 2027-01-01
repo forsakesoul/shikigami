@@ -99,6 +99,8 @@ import { signInScript } from "../../confined.ts";
 import { leftIn } from "./left.ts";
 import { People, peopleView, type Contact, type Shown } from "./people-view.ts";
 import { appOf, keyOf } from "./people.ts";
+import { libraryPersonRef, libraryRequest, type LibraryPerson, type LibraryRequest } from "../phone-library.ts";
+import { editPeople, phoneAct, type PhoneAct, type PhoneChange } from "./phone-edit.ts";
 import { folk, folks } from "./folks.ts";
 import { BESIDE, today } from "./free.ts";
 import { agenda } from "./agenda.ts";
@@ -288,9 +290,12 @@ export interface DailyPage {
 }
 /** What can be looked up again, and what belongs together (docs/memory.md). Only the phone projection may be sent to a paired phone. */
 export interface MemoryPage {
+  /** Prepare only. apply must reject a changed or missing target. */
+  editPhone?(act: PhoneAct): PhoneChange | undefined;
   /** The file was replaced: it is opened anew. */
   renew?(): void;
   /** Matters, newest first; with a key those of that person. */
+  library?(request: LibraryRequest, people: readonly LibraryPerson[]): object | undefined;
   phone?(who: string, query: string, from: number): object;
   view(who: string): object;
   one(id: string): object | undefined;
@@ -576,11 +581,36 @@ export class AppSession {
       asked = m;
       id = typeof m.id === "number" || typeof m.id === "string" ? m.id : null;
       switch (m.do) {
-        case "hello": this.withPeople = m.people === true; this.far = m.far === true; this.withFolks = m.folks === true; this.seals = m.seal === true; this.sealsSoon = m.seal === "soon"; return { id, ok: await this.hello(m.protocol, m.locale, m.apps, m.cards) };
+        case "phone-edit": {
+          const ask = await this.phoneEdit(m.act);
+          return ask ? { id, ask } : { id, ok: {} };
+        }
+        case "hello":
+          this.greeting++;
+          this.phoneWritable = false;
+          this.withPeople = m.people === true && m.protocol === PROTOCOL;
+          this.far = m.far === true;
+          this.withFolks = m.folks === true && m.protocol === PROTOCOL;
+          this.seals = m.seal === true;
+          this.sealsSoon = m.seal === "soon";
+          return { id, ok: await this.hello(m.protocol, m.locale, m.apps, m.cards) };
         case "join": return { id, ok: await this.join(m) };
         case "find": return { id, ok: { items: await this.find(chatApp(m.app), m.scope === "group" ? "group" : "person", text(m.query)) } };
         case "folk": return { id, ok: await this.folk(chatApp(m.app), text(m.query)) };
         // Read only, and without what a phone does not get: see folks.ts.
+        case "phone-library": {
+          const page = this.deps.memory;
+          if (!this.withFolks || this.withPeople || !page?.library) throw new Refused("unknown");
+          const request = libraryRequest(m);
+          if (!request) throw new Refused("unknown");
+          let ok;
+          try {
+            const people = this.everybody().map(({ id, name, sides }) => ({ id, name, sides: sides.map(({ key }) => ({ key })) }));
+            ok = page.library(request, people);
+          } catch { throw new Refused("failed"); } // Local errors may include paths.
+          if (!ok) throw new Refused("gone");
+          return { id, ok };
+        }
         case "phone-memory": {
           const page = this.deps.memory;
           if (!this.withFolks || this.withPeople || !page?.phone) throw new Refused("unknown");
@@ -596,7 +626,9 @@ export class AppSession {
         }
         case "folks": return { id, ok: folks(this.everybody(), text(m.query, 100), text(m.circle, 10), Number(m.from)) };
         case "person": {
-          const got = folk(this.everybody(), text(m.key, 200), this.withFolks && !this.withPeople && m.details === true);
+          const all = this.everybody(), key = text(m.key, 200), phone = this.withFolks && !this.withPeople;
+          const card = phone && /^card-[a-f0-9]{24}$/.test(key) ? all.find(p => libraryPersonRef(p.id) === key) : undefined;
+          const got = folk(all, card?.id ?? key, phone && m.details === true);
           if (!got) throw new Refused("gone");
           return { id, ok: got };
         }
@@ -677,7 +709,9 @@ export class AppSession {
     if (typeof locale === "string" && Object.hasOwn(copy, locale)) this.locale = locale as Locale;
     this.cards = Array.isArray(cards) ? cards.filter((c): c is string => typeof c === "string") : undefined;
     this.knows = Array.isArray(apps) ? apps.filter((a): a is string => typeof a === "string") : KNOWN;
+    const greeting = this.greeting;
     const may = await this.deps.mayAct();
+    if (greeting === this.greeting) this.phoneWritable = this.phone && may;
     return { protocol: PROTOCOL, version, can: [...LOOKING, ...(may ? ACTING : [])] };
   }
 
@@ -732,6 +766,9 @@ export class AppSession {
   withPeople = false;
   /** It can ask for people one page at a time, as a phone does. */
   private withFolks = false;
+  private greeting = 0;
+  private phoneWritable = false;
+  private get phone(): boolean { return this.withFolks && !this.withPeople && !this.far; }
   /** A phone, and the app on this Mac can take what it signed (app/pair/seal.go). */
   private seals = false;
   /** The same, but no phone was registered yet: a tap does as it always did, and the phone offers to register. */
@@ -1128,10 +1165,43 @@ export class AppSession {
     if (!(verb === "mm-name" ? memory.rename(id, words) : memory.unlink(id, kind, words))) throw new Refused("gone");
     return undefined;
   }
+  private phoneEdit(raw: unknown): Promise<Asked | undefined> {
+    const act = phoneAct(raw), greeting = this.greeting;
+    if (!act || !this.phone) return Promise.reject(new Refused("unknown"));
+    const at = this.deps.now();
+    // The queue and the parent check may both take time. Check the greeting and deadline after both.
+    const fresh = <T>(work: () => T) => this.inTurn(async () => {
+      try {
+        await this.allowed();
+        if (greeting !== this.greeting || !this.phone || this.deps.now() - at > ASK_MS) throw new Refused("expired");
+        if (!this.phoneWritable) throw new Refused("readonly");
+        return work();
+      } catch (error) {
+        if (error instanceof Refused) throw new Refused(error.code);
+        throw new Refused("failed");
+      }
+    });
+    return fresh(() => {
+      const memory = this.deps.memory;
+      const change = act.do.startsWith("pp-") ? editPeople(act, this.people, () => this.everybody()) : memory?.editPhone?.(act);
+      if (!change) throw new Refused("gone");
+      const apply = () => {
+        if ((act.do.startsWith("mm-") && memory !== this.deps.memory) || !change.apply()) throw new Refused("expired");
+        if (act.do === "mm-forget") this.deps.backup?.forget();
+        this.done();
+      };
+      const noNick = (act.tag === "call" || act.tag === "mention") && act.text === "-";
+      if ((act.do === "pp-set" || act.do === "mm-name") && act.text && !noNick) {
+        apply();
+        return undefined;
+      }
+      return this.wonder(change.name, "", () => fresh(apply));
+    });
+  }
   private asking?: AbortController;
   private act(raw: unknown): Promise<Asked | { app: string; tty: string } | object | undefined> {
     const a = (raw ?? {}) as Record<string, unknown>;
-    const verb = [...LOOKING, ...ACTING].find((v) => v === a.do);
+    const greeting = this.greeting, verb = [...LOOKING, ...ACTING].find((v) => v === a.do);
     if (verb === undefined) return Promise.reject(new Refused("unknown"));
     const wish: Wish = { do: verb, id: text(a.id), app: chatApp(a.app), tag: text(a.tag, 16).trim(), rule: text(a.rule), person: text(a.person) };
     // Opening something takes long and does not wait for the switches.
@@ -1154,6 +1224,8 @@ export class AppSession {
     });
     return this.inTurn(async () => {
       await this.allowed();
+      if ((greeting !== this.greeting || !this.withPeople) && (verb.startsWith("mm-") || verb.startsWith("pp-")) &&
+          !(verb === "pp-mark" && a.tag === "chats") && !(verb === "pp-undo" && !this.withFolks)) throw new Refused("unknown");
       if (verb === "reopen") return this.open(wish);
       if (verb === "retry") return this.retry();
       if (verb.startsWith("mv-")) return this.give(verb as "mv-host", wish, text(a.text));
@@ -1609,7 +1681,7 @@ export class AppSession {
     const list = chosen ? chosen.flatMap((x) => all.find((p) => p.id === x || p.accounts.some((a) => a.key === x)) ?? []) : all.filter((p) => !p.left && (p.talk?.ring ?? 3) < 3 && p.accounts.some((a) => calendar(a.key))).slice(0, 2 * BESIDE + 2);
     return { chosen: chosen !== undefined, people: list.map((p) => ({ id: p.id, name: p.name, key: (p.accounts.find((a) => calendar(a.key)) ?? p.accounts[0]!).key })) };
   }
-  private async allowed(): Promise<void> { if (!(await this.deps.mayAct())) throw new Refused("readonly"); }
+  private async allowed(): Promise<void> { if (!(await this.deps.mayAct())) { this.phoneWritable = false; throw new Refused("readonly"); } }
 
   /** One step of changing the Mac that answers for an account (shift.ts). Only the user's own Macs may ask. */
   private async shift(m: Record<string, unknown>): Promise<object> {
@@ -2512,7 +2584,7 @@ export class AppSession {
       asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), ...(a.wait ? { question: a.text, next: a.wait.next, ...(a.choice ? { picks: a.choice.options.join("\n"), best: a.choice.best + 1 } : {}), ...(a.wait.took ? { took: a.wait.took.best + 1 } : {}), ...codeView(a, this.deps.now()) } : {}), from: this.sessionName(a.owner), at: iso(a.at), ...(this.withPeople && yesAtOnce(a) ? { once: true } : {}), ...((this.seals || this.sealsSoon) && heavy(a) ? (this.seals ? { heavy: true } : { sealable: true }) : {}), ...(this.withPeople && a.final ? { final: a.final } : {}), ...((this.shares || this.seals || this.sealsSoon) && canShare(a) ? { same: a.same } : {}), ...(a.site ? { site: { ...a.site.at, project: a.site.project, why: a.site.why, guarded: guarded(a.site.at), here: this.sites !== undefined } } : {}), canOpen: this.canOpen(a.owner, tabs),
         ...(a.message_for ? { to: this.shown({ name: a.message_for.title ?? this.nameOf(lark, a.message_for.chat) }).name, ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.stands(a) } : { text: this.stands(a) }) })),
       ...(this.withPeople && this.deps.outcomes ? { runs: this.deps.outcomes(agreedRuns(lark, this.deps.now())) } : {}),
-      chats: this.desks.filter(this.shows).flatMap((d) => this.chats(d, tabs)), crew: this.crew(), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), readings: readings(this.desk, this.deps.now()).map((r) => ({ ...r, ...(r.next ? { next: iso(r.next) } : {}), ...(r.until ? { until: iso(r.until) } : {}), ...(r.last ? { last: iso(r.last) } : {}) })), doubts: doubts(this.desk, this.deps.now()), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : this.withFolks ? { folks: true, ...(this.deps.memory?.phone ? { phoneMemory: true } : {}) } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), ...(this.withPeople && this.deps.todos ? { todos: this.deps.todos.view() } : {}), ...(this.withPeople && this.deps.memory ? { memory: {} } : {}), douyin: this.deps.accounts?.view(), ...(this.withPeople && this.deps.wecom ? { wecom: this.deps.wecom.view() } : {}), ...(this.withPeople && this.deps.front ? { front: this.fronted() } : {}),
+      chats: this.desks.filter(this.shows).flatMap((d) => this.chats(d, tabs)), crew: this.crew(), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), readings: readings(this.desk, this.deps.now()).map((r) => ({ ...r, ...(r.next ? { next: iso(r.next) } : {}), ...(r.until ? { until: iso(r.until) } : {}), ...(r.last ? { last: iso(r.last) } : {}) })), doubts: doubts(this.desk, this.deps.now()), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : this.withFolks ? { folks: true, ...(this.phone && this.phoneWritable ? { phoneEdit: true } : {}), ...(this.deps.memory?.phone ? { phoneMemory: true } : {}), ...(this.deps.memory?.library ? { phoneLibrary: true } : {}) } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), ...(this.withPeople && this.deps.todos ? { todos: this.deps.todos.view() } : {}), ...(this.withPeople && this.deps.memory ? { memory: {} } : {}), douyin: this.deps.accounts?.view(), ...(this.withPeople && this.deps.wecom ? { wecom: this.deps.wecom.view() } : {}), ...(this.withPeople && this.deps.front ? { front: this.fronted() } : {}),
       follow: this.follows(),
       delegates: this.deciders().flatMap((d) => settings(d).map((x) => ({ ...this.decides(d, x), grave: x.grave === true, at: iso(x.at), ...(x.by ? { by: this.sessionName(x.by) } : {}) }))),
       momentReplies: this.desks.filter(d => d.app === "wechat" && this.shows(d) && d.plan()).map(momentPanel),

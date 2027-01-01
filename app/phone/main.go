@@ -87,6 +87,18 @@ func main() {
 		m.KeptWaits = &keep.Waits{Path: filepath.Join(dir, "waits"), Key: keep.Secret("waits")}
 		m.KeptTalk = &keep.Talk{Path: filepath.Join(dir, "talk"), Key: keep.Secret("talk")}
 	}
+	if !m.Demo {
+		var list bool
+		preferences.Get("memory-as-list", &list)
+		if list {
+			m.MemoryList.Set(1)
+		}
+		m.KeepMemoryList = func(list bool) {
+			if err := preferences.Set("memory-as-list", list); err != nil {
+				m.Wrong(err)
+			}
+		}
+	}
 	m.Ear = hear()
 	var aloud struct {
 		Voice string

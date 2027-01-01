@@ -1,5 +1,13 @@
 # Shikigami for Mac
 
+## 0.50.0
+
+- On your phone, switch between a list and a map of the people you talk with. Filter by work, private life or how often you talk.
+- Follow a daily report matter through its timeline, people, topics and projects. Search or ask a question to see matching summaries with sources.
+- Edit a card or rename a matter from a paired phone. Confirm before clearing, forgetting, merging or splitting.
+- Tested with fictional data in four languages. Pairing and navigation on a physical phone remain unverified.
+- Needs shikigami 0.106.0.
+
 ## 0.49.0
 
 - WeChat distinguishes an incomplete history from a chat with no recent messages.

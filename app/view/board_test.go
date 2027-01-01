@@ -9,6 +9,7 @@ import (
 
 	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/desk/demo"
+	"github.com/leeguooooo/shikigami/app/words"
 )
 
 func TestBoard(t *testing.T) {
@@ -156,5 +157,25 @@ func TestShut(t *testing.T) {
 	b.has("在 Rex 的窗口「工作」里，第 5 个标签「分页」", b.m.T.Blocked)
 	if got := b.m.T.Board.Where("", 2, ""); got != "在 Rex 里，第 2 个标签" {
 		t.Error(got)
+	}
+}
+
+func TestRequestActionsFollowWidth(t *testing.T) {
+	b := open(t, demo.Normal, pageHome)
+	b.d.Speak("es")
+	b.m.Speak(words.For("es"))
+	a := desk.Ask{ID: "release", From: "Publicar Starmap", Text: "Publicar Starmap v1.8.2 en producción.", At: time.Now(), CanOpen: true, CanLater: true}
+	b.alter(func(x *desk.Snapshot) { x.Asks = []desk.Ask{a} })
+	for _, width := range []float32{760, 1120} {
+		b.tt.Resize(width, 900)
+		b.settle()
+		preview, ok := b.tt.Find(a.Text)
+		agree, found := b.tt.Find(b.m.T.AgreeDots)
+		if !ok || !found {
+			t.Fatalf("missing preview or approval at width %v", width)
+		}
+		if below := agree.Y >= preview.Y+preview.H; below != (width == 760) {
+			t.Errorf("width %v: preview %v, approval %v", width, preview, agree)
+		}
 	}
 }

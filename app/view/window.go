@@ -402,6 +402,9 @@ func (m *Model) skeleton() {
 func (m *Model) asking() {
 	ui.DialogFor(m.question, func(q *desk.Question, panel ui.Element) {
 		w := m.T.Ask[q.Action.Do]
+		if q.PhoneEdit {
+			w = m.T.PhoneQuestion(q.Action)
+		}
 		if gives := q.Action.Do == desk.GiveChat || q.Action.Do == desk.GiveThing; gives && q.Why == "cover" {
 			w = m.T.Ask[desk.Cover]
 		} else if gives {
