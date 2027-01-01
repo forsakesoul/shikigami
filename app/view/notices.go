@@ -137,3 +137,43 @@ func (m *Model) pick(label string, of []string, width float32, now func() string
 	ui.Watch(m.undone.Get, func(_, _ int) { v.Set(ui.Untrack(now)) })
 	ui.SelectNamed(v, of, name).Label(label).Disabled(m.locked).Style(s.Width(width)).OnChange(func() { choose(v.Peek()) })
 }
+
+// PreviewRequest handles a tray click in the read-only trial. Both nt-open
+// and asking for confirmation require write access. Use only the snapshot.
+func (m *Model) PreviewRequest(id string) bool {
+	// A click can arrive before the first snapshot reveals the trial.
+	if id == "" || (!m.locked.Peek() && m.phase.Peek() != loading) {
+		m.preview.Set("") // another notification replaces the previous preview
+		return false
+	}
+	m.Go(pageHome)
+	m.preview.Set(id)
+	return true
+}
+
+func (m *Model) requestDialog() {
+	ui.DialogFor(m.preview, func(id string, panel ui.Element) {
+		t := m.T
+		panel.Label(t.ForYou).Style(s.Width(440), s.Padding(24), s.Gap(10), s.Radius(14))
+		ui.Text(t.ForYou).Style(heading)
+		ui.ScrollView().Style(s.MaxHeight(260), s.Padding(12, 14), s.Radius(10), s.Background(quiet)).Children(func() {
+			ui.Text(func() string {
+				if m.phase.Get() == loading {
+					return t.Loading
+				}
+				for _, a := range m.snap.Get().Asks {
+					if a.ID == id && !a.Left && a.Later.IsZero() {
+						title := t.WantsTo(a.From)
+						if a.To != "" {
+							title = t.WantsToSend(a.From, a.To)
+						}
+						return title + "\n" + a.Text
+					}
+				}
+				return t.Gone
+			}).Style(normal).Selectable()
+		})
+		ui.Show(m.locked.Get, func() { ui.Text(t.ReadOnlySub).Style(small) })
+		button(t.Update.Close, nil, plain, func() { m.preview.Set("") }).Focus()
+	})
+}

@@ -1,6 +1,7 @@
 // Why a chat could not go to another session, from the command that says so to the words in the app. All invented.
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { moveHost, stopped, type MoveDeps, type Stopped } from "../src/platforms/move.ts";
+import { holder, readState } from "../src/wake.ts";
 import { TELEGRAM_CHAT } from "../src/platforms/telegram/chat.ts";
 import type { CliRun } from "../src/platforms/types.ts";
 import { MARK, takeCommand, TELLS, type TakeDeps } from "../src/platforms/take.ts";
@@ -46,7 +47,9 @@ test("the user reads the reason and what to do next, in each language", async ()
     const env = { ...process.env, SHIKIGAMI_HOME: tempDir("why-") };
     return moveHost("wechat", "wxid_kim", A, { env, lang, live: async () => live, deliver: async () => 0, self: async () => got }).then(() => "", (e: Error) => e.message);
   };
-  expect(await say("zh", { why: "empty" })).toContain("最近七天没有消息");
+  for (const [lang, action] of [["zh", "再试一次交接"], ["en", "retry the handoff"], ["ja", "もう一度引き継ぎ"], ["es", "vuelve a intentar el traspaso"]] as const) {
+    expect(await say(lang, { why: "empty" })).toContain(action);
+  }
   expect(await say("zh", { why: "unread", detail: "not signed in" })).toMatch(/读不到这个聊天：not signed in。到「设置 > 连接」看看微信/);
   expect(await say("zh", {}, null)).toContain("ocs");
   expect(await say("zh", { detail: "disk full" })).toBe("没换成：disk full。没有改动。");
@@ -57,22 +60,40 @@ test("the user reads the reason and what to do next, in each language", async ()
 });
 
 import { WECHAT_CHAT } from "../src/platforms/wechat/chat.ts";
-test("an empty WeChat DM reaches the app as empty, without attempting a delivery", async () => {
-  const env = { ...process.env, SHIKIGAMI_HOME: tempDir("wechat-empty-"), [TELLS]: "1" };
+test("WeChat handoff waits for visible history, then a retry delivers exactly once", async () => {
+  const env = { ...process.env, SHIKIGAMI_HOME: tempDir("wechat-empty-"), OCS_HOME: tempDir("wechat-ocs-"), [TELLS]: "1" };
   process.env.SHIKIGAMI_HOME = env.SHIKIGAMI_HOME;
   const live = async () => new Map([[A, A]]), chat = "wxid_example";
-  const log: string[] = [], calls: string[] = [];
+  const since: number[] = [], deliveries: string[] = [];
+  let history: object = { rows: [] };
   const run: CliRun = async args => {
-    calls.push(args[0]!);
-    return { code: 0, stderr: "", stdout: JSON.stringify(args[0] === "accounts" ? { accounts: [] } : { rows: [] }) };
+    if (args[0] === "history") since.push(Number(args[args.indexOf("--since") + 1]));
+    return { code: 0, stderr: "", stdout: JSON.stringify(args[0] === "accounts" ? { accounts: [] } : history) };
   };
-  const d: TakeDeps = { env, P: WECHAT_CHAT, lang: "zh", run, live, deliver: async () => { throw Error("unexpected delivery"); },
+  const d: TakeDeps = { env, P: WECHAT_CHAT, lang: "zh", run, live, deliver: async owner => { deliveries.push(owner); return 0; },
     me: [], self: async () => ["wxid_owner"], find: async () => undefined, say: () => {} };
-  const spy = spyOn(console, "error").mockImplementation(x => { log.push(String(x)); });
-  try { await expect(takeCommand(d, "handoff", [chat], { all: false, to: A })).rejects.toThrow("最近七天没有消息"); }
-  finally { spy.mockRestore(); }
-  expect(calls).toContain("history");
-  const result = stopped(log.join("\n"));
-  expect(result.why).toBe("empty");
-  await expect(moveHost("wechat", chat, A, { env, lang: "zh", live, deliver: d.deliver, self: async () => result })).rejects.toThrow("最近七天没有消息");
+  const move = () => moveHost("wechat", chat, A, { env, lang: "zh", live, deliver: d.deliver, self: async args => {
+    expect(args).toEqual(["wechat", "handoff", chat, "--to", A]);
+    const log: string[] = [], spy = spyOn(console, "error").mockImplementation(x => { log.push(String(x)); });
+    try { await takeCommand(d, args[1]!, [args[2]!], { all: false, to: args[4]! }); return true; }
+    catch { return stopped(log.join("\n")); }
+    finally { spy.mockRestore(); }
+  } });
+  await expect(move()).rejects.toThrow(/最近七天没有消息.*没同步.*新消息.*再试一次交接/);
+  expect(since).toHaveLength(2);
+  expect(Math.abs(since[1]! - (Date.now() / 1000 - 7 * 86400))).toBeLessThan(5);
+  for (const bad of [
+    {}, { rows: [{ server_id: "invalid" }] },
+    { rows: [], meta: { status: "possibly_stale_unavailable_shards" } },
+    { rows: [], meta: { unavailable_shards: [1] } },
+  ]) {
+    history = bad;
+    await expect(move()).rejects.toThrow("读不到这个聊天");
+  }
+  expect(deliveries).toEqual([]);
+  expect(holder(readState(env, WECHAT_CHAT), chat)).toBeUndefined();
+  history = { rows: [{ server_id_str: "12345", create_time: Math.floor(Date.now() / 1000), sender_wxid: chat, display_text: "hello" }] };
+  await move();
+  expect(deliveries).toEqual([A]);
+  expect(holder(readState(env, WECHAT_CHAT), chat)?.owner).toBe(A);
 });

@@ -86,9 +86,19 @@ export async function history(run: CliRun, chat: string, sinceSeconds: number, c
     const r = json(await run(["history", chat, "--since", String(Math.floor(sinceSeconds)), ...(until !== null ? ["--until", String(until)] : []),
       "--json", "-n", String(LIMIT), "--no-images", "--no-transcribe"]));
     if (!r.ok) return r;
-    const rows = (isObject(r.value) && Array.isArray(r.value.rows) ? r.value.rows : Array.isArray(r.value) ? r.value : []).filter(isObject);
+    const raw = isObject(r.value) ? r.value.rows : r.value;
+    const meta = isObject(r.value) && isObject(r.value.meta) ? r.value.meta : {};
+    // Missing rows or a partial search cannot establish that the chat is empty.
+    const missing = meta.unavailable_shards;
+    const partial = (typeof meta.status === "string" && meta.status.startsWith("possibly_stale")) ||
+      (Array.isArray(missing) ? missing.length > 0 : typeof missing === "number" && missing > 0);
+    if (!Array.isArray(raw) || (raw.length === 0 && partial)) {
+      return { ok: false, error: { type: "wechat-use", subtype: "history", message: "incomplete history" } };
+    }
+    const rows = raw.filter(isObject);
     const self = account || rows.map((x) => (x.sender_is_self === true ? x.sender_wxid : undefined)).find((x): x is string => typeof x === "string" && x !== "") || first?.id || ownerIn(firstDesk()) || "";
     for (const m of rows.map((x) => { const m = toWechatMessage(x, called); return m !== null && m.sender?.id !== WECHAT_SELF && wechatToMe(x, self) ? { ...m, to_me: true } : m; })) if (m !== null) byId.set(String(m.message_id), account && m.sender?.id && m.sender.id !== WECHAT_SELF ? { ...m, sender: { ...m.sender, id: joinChat(account, m.sender.id) } } : m);
+    if (raw.length > 0 && byId.size === 0) return { ok: false, error: { type: "wechat-use", subtype: "history", message: "no usable message id" } };
     if (rows.length < LIMIT) return { ok: true, value: { messages: sorted(byId), hasMore: false } };
     const oldest = Math.min(...rows.map((x) => Number(x.create_time)).filter(Number.isFinite));
     // --until is exclusive: a page of one second only would never move on.

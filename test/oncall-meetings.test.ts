@@ -69,3 +69,11 @@ test("the daily report has the meetings of that day, in order", () => {
   const from = new Date(2026, 11, 15).getTime();
   expect(metOn(store.list(), from, from + DAY)).toMatchObject([{ id: "early", decided: [] }, { id: "late", decided: ["九点开门"], tasks: 1, open: 1 }]);
 });
+
+test("imported Minutes stay out of to-dos and promises even beside a recording", () => {
+  store.put(rec("minutes:sample"), [task("订茶叶", "林知夏"), task("订杯子", "阿青")], NOW);
+  store.put(rec("a"), [task("交菜单", "林知夏")], NOW);
+  pass();
+  expect(todos()).toEqual([["交菜单", ""]]);
+  expect(waits()).toEqual([]);
+});

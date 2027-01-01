@@ -47,6 +47,27 @@ What looks like a password or key stays out, and so does what has the number of 
 
 Every note says where it came from. A whole import can be taken back. Notes that you edited stay, and those that were replaced hold again. If your notes are synced, the history of the repository still has them.
 
+### Import a Lark Minutes summary
+
+Save only the generated summary as a UTF-8 text file. Check it for private details and leave out transcripts and audio. Put the title first, then any of the headings Summary, Decisions, Action items and Open questions on separate lines. Use one item per line, 4–120 characters each, without colons in the title or items. The limits are 40 items and 32 KiB.
+
+```text
+Tea shop meeting
+Decisions
+Open in March
+Action items
+Prepare the opening menu
+```
+
+Supply the meeting time with its time zone and confirm the file contains only the summary. The same title and time replace the previous import.
+
+```sh
+shikigami minutes import 2026-12-11T12:00:00+08:00 --summary-only < summary.txt
+shikigami minutes list
+```
+
+Use an ID from the list with `shikigami minutes show <id>` to see the source and items or `shikigami minutes forget <id>` to remove the import. The original file stays intact. Local memory search reflects changes on its next refresh. General summary lines and uncertain items stay open. No recording or Lark sign-in is needed. The entries stay out of the answer model, daily reports, to-dos and promises.
+
 ### Choose recordings
 
 The AI recorder of WeType writes a summary of every recording. Press Choose on the same page to list them all, with when they were made, how long they are and whether they were read. Tick one, several or all. Under each recording you then see what was decided, who does what and what is still open, each with the words of the summary.

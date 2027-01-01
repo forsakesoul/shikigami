@@ -51,6 +51,11 @@ const rexOnly = process.argv[2] === "doctor" && process.argv.slice(3).some((arg)
 async function main() {
   // On-call is there for every chat app. Its command was `shikigami lark oncall` first, and that goes on working.
   const said = process.argv.slice(2), [cmd, ...args] = said[0] === "oncall" ? ["lark", ...said] : said[0] === "recall" ? ["lark", "oncall", ...said] : said;
+  if (cmd === "minutes") {
+    const { minutes } = await import("./minutes.ts");
+    console.log(JSON.stringify(minutes(args, process.env)));
+    return;
+  }
   // This narrow report also works with a task worker. Skip accounts, notices and updates.
   if (rexOnly) {
     if (args.length === 3 && args[0] === "--rex" && args[1] === "--watch" && /^\d+$/.test(args[2]!)) {
@@ -383,7 +388,7 @@ main().catch((e) => {
   console.error(rexOnly ? "shikigami doctor --rex [--watch <1-1440 minutes on macOS>]" : String(e));
   process.exitCode = 1;
 }).then(() => {
-  if (rexOnly) return;
+  if (rexOnly || process.argv[2] === "minutes") return;
   const notice = reportNotice(process.argv.slice(2), process.exitCode, process.stderr.isTTY === true, detectLang());
   if (notice !== null) console.error(notice);
 });

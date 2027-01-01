@@ -50,6 +50,16 @@ func (a *app) notices() {
 	}
 	mygo.App.OnNotificationClick(func(id string) {
 		if id, ok := strings.CutPrefix(id, ours); ok {
+			if runtime.GOOS == "windows" {
+				mygo.RunOnMain(func() {
+					if a.m.PreviewRequest(trayRequest(id)) {
+						a.open()
+						return
+					}
+					a.follow(id)
+				})
+				return
+			}
 			a.follow(id)
 		}
 	})
@@ -73,6 +83,9 @@ func (a *app) notify(n desk.Notice) {
 	}
 	if n.Island && slices.ContainsFunc(a.isles, func(x *isle) bool { return x.Film() }) {
 		n.List = true // without a word while a film or a talk is on
+	}
+	if runtime.GOOS == "windows" {
+		n = trayNotice(n, a.t.Notify.ViewRequest)
 	}
 	o := mygo.NotificationOptions{ID: ours + n.ID, Title: n.Title, Body: n.Text, Silent: !n.Sound, Group: n.Group}
 	if n.List {

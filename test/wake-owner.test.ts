@@ -79,6 +79,7 @@ test("a watch skips a confirmed follow-up and records only successful deliveries
   await w.round();
   expect(w.who()).toEqual([]);
   expect(readState(w.env).wakeCounts).toEqual({ candidates: 1, merged: 1 });
+  expect(readState(w.env).chatDays?.[Math.floor(w.now() / 86_400_000)]).toEqual({ candidates: 1, merged: 1 });
   w.said("om_answer2", "Next", { reply_to: "om_sent1" });
   w.codes([1, 0]);
   await w.round();

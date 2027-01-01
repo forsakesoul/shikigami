@@ -785,7 +785,7 @@ async function answered(main: Desk, desk: Desk, f: Followup, answers: LarkMessag
           if (status === "unknown" || follow === "unknown") unknown = true;
           else if (status === "new" && follow === "new") fresh.push(m);
         }
-        if (!unknown || fresh.length) compareWake(s, !fresh.length);
+        if (!unknown || fresh.length) compareWake(s, !fresh.length, at);
         const result = render(fresh);
         claimFollow(s, owner, f.chat, result.ids, at);
         return result;

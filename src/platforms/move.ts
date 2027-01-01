@@ -13,7 +13,7 @@ import { chatPlatform } from "./index.ts";
 import { endWhole, handed } from "./lark/absent-holder.ts";
 import { shutIn } from "./shut.ts";
 import { wishFor } from "./sides.ts";
-import { MARK, readCommand, sendCommand, takeTexts, TELLS, type Why } from "./take.ts";
+import { MARK, readCommand, sendCommand, takeTexts, TELLS, wechatEmpty, type Why } from "./take.ts";
 
 const words: Record<Locale, Record<"gone" | "over" | "off" | "back" | "left" | "idle" | "empty" | "roster" | "failed", string> & { unread: (app: string, why: string) => string; why: (why: string) => string }> = {
   en: { gone: "That session is not running. Nothing changed.", over: "This is already settled. Nothing changed.", off: "This chat is switched off. Nothing changed.", back: "The message did not reach that session. Everything is as it was. Open the session and see whether it waits for an answer, or choose another one.", left: "This message is not waiting any more.", idle: "On-call does not answer in this chat now. Nothing changed.",
@@ -56,7 +56,7 @@ const brief = (s: string): string => { const t = [...s.replace(/[\p{Cc}\p{Cf}\s]
 function reason(app: ChatApp, lang: Locale, x: Stopped): string {
   const T = words[lang];
   switch (x.why) {
-    case "empty": return T.empty;
+    case "empty": return app === "wechat" ? wechatEmpty[lang] : T.empty;
     case "roster": return T.roster;
     case "gone": return T.gone;
     case "undone": return T.back;

@@ -994,7 +994,7 @@ export async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], membe
         deps.log("party: fallback for "+member.owner+" in "+member.chat);return [];
       }
     }
-    if (pending.length || (fresh.length && !waits && !uncertain)) compareWake(state, !pending.length);
+    if (pending.length || (fresh.length && !waits && !uncertain)) compareWake(state, !pending.length, deps.now());
     for (const { message: m } of pending) claimChat(state, keyOf(m), member.owner, member.chat, String(m.message_id));
     state.inflight.push(...pending.map((x) => keyOf(x.message)));
     return pending;

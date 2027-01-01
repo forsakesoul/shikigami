@@ -122,3 +122,36 @@ func TestNoticeShots(t *testing.T) {
 		shoot(t, filepath.Join(dir, x.name+".png"), b.tt.Image())
 	}
 }
+
+func TestTrayRequestPreview(t *testing.T) {
+	b := open(t, demo.Normal, pageChats)
+	if b.m.PreviewRequest("second") {
+		t.Fatal("intercepted a writable service")
+	}
+	b.m.phase.Set(loading)
+	if !b.m.PreviewRequest("first") || b.m.PreviewRequest("") || b.m.preview.Peek() != "" {
+		t.Fatal("a summary must clear a pending preview")
+	}
+	b.m.phase.Set(ready)
+	b.m.locked.Set(true)
+	b.alter(func(s *desk.Snapshot) {
+		s.Asks = []desk.Ask{{ID: "first", From: "A", Text: "One\nFirst detail"}, {ID: "second", From: "B", Text: "Two\nSecond detail"}}
+	})
+	if b.m.PreviewRequest("") || !b.m.PreviewRequest("second") {
+		t.Fatal("wrong request route")
+	}
+	b.settle()
+	b.has(b.m.T.WantsTo("B") + "\nTwo\nSecond detail")
+	b.m.PreviewRequest("first")
+	b.settle()
+	b.has(b.m.T.WantsTo("A") + "\nOne\nFirst detail")
+	b.alter(func(s *desk.Snapshot) { s.Asks = s.Asks[1:] })
+	b.has(b.m.T.Gone)
+	if b.m.Page() != pageHome || b.m.question.Peek() != nil {
+		t.Fatal("a preview must not start a confirmation")
+	}
+	b.click(b.m.T.Update.Close)
+	if b.m.preview.Peek() != "" {
+		t.Fatal("preview still open")
+	}
+}

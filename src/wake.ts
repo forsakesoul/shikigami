@@ -1,3 +1,4 @@
+import { chatDay, type ChatDays } from "./wait-stats.ts";
 import { chatStatus, claimChat, compareWake, followStatus, recordWake, type FollowFlights, type Receipts } from "./wake-receipts.ts";
 import { track, type Carried } from "./deliver.ts";
 import { conversationBrief } from "./conversation-brief.ts";
@@ -198,6 +199,7 @@ export interface WakeState {
   receipts?: Receipts;
   chatFlights?: Record<string, string>;
   followFlights?: FollowFlights;
+  chatDays?: ChatDays;
   wakeCounts?: { candidates: number; merged: number };
   inflight: string[];
   /** Those of them that ocs was called with. `by`: the message id by which the wake is found in its channel. */
@@ -875,7 +877,7 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
         return false;
       }
       const merged = status === "received";
-      compareWake(state, merged);
+      compareWake(state, merged, now());
       if (merged) { state.handled.push(id); answered(state, watch.id, now()); return false; }
       claimChat(state, id, watch.owner, watch.chat, id);
     }
@@ -997,6 +999,7 @@ export async function pollOnce(deps: PollDeps): Promise<PollReport> {
   const after = (position: number, cursor: number) => (platform.positionsMayTie === true ? position >= cursor : position > cursor);
   const report: PollReport = { delivered: 0, failed: 0, errors: [], watches: 0 };
   const pruned = updateState(env, platform, (state) => {
+    if (platform.id === "lark") chatDay(state, now());
     const before = state.watches.length;
     const ended = state.watches.filter((w) => w.expires <= now());
     state.watches = state.watches.filter((w) => w.expires > now());
