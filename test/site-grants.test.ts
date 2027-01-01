@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { decide, type Ask } from "../src/platforms/lark/oncall-ask.ts";
+import { answerNote, decide, type Ask } from "../src/platforms/lark/oncall-ask.ts";
 import { covering, endGrant, entries, grants, guarded, heldUntil, HOLD_MS, IDLE_MS, isSite, mayEnter, Sites, type Choice, type Grant, type Site } from "../src/platforms/lark/site-grants.ts";
 import { openedIn, projectHere } from "../src/sessions/folder.ts";
 import { didSignIn, signin, siteWords } from "../src/platforms/lark/signin.ts";
@@ -16,7 +16,7 @@ autoCleanupTempDirs();
 
 const ONE = "claude-aaaa0001", TWO = "claude-bbbb0002", MIN = 60_000, DAY = 86_400_000, before = process.env.OCS_HOME;
 const HUB: Site = { host: "app.example.com", manager: "bitwarden", item: "id-1", name: "Example" }, OTHER: Site = { ...HUB, host: "wiki.example.org", item: "id-2" }, BANK: Site = { ...HUB, host: "www.my-bank.example", item: "id-3" };
-let desk: Desk, app: Sites, kept: Grant[], page: Record<string, unknown>, result: Record<string, unknown>, calls: string[][], out: string[];
+let directory: string, desk: Desk, app: Sites, kept: Grant[], page: Record<string, unknown>, result: Record<string, unknown>, calls: string[][], out: string[];
 /** The app: keeps what was given, and says it again after a change. */
 const told = () => app.told(JSON.parse(JSON.stringify(kept)));
 const say = (m: object) => { const x = m as { drop?: string[]; used?: string; when?: number }; kept = kept.filter((g) => !x.drop?.includes(g.id)).map((g) => (g.id === x.used ? { ...g, last: x.when! } : g)); told(); };
@@ -24,14 +24,16 @@ const fresh = () => { app = new Sites(desk, { now: Date.now, mayAct: async () =>
 const later = (ms: number) => setSystemTime(new Date(Date.now() + ms));
 const tick = async (ms: number) => { later(ms); await app.look(); };
 const run: CliRun = async (args) => { calls.push([...args]); return { code: 0, stdout: JSON.stringify(args.includes("--check") ? page : result), stderr: "" }; };
-const go = async (o: { me?: string; project?: string } = {}) => { out = []; await signin(desk, ["tab1", "--why", "to read the build log"], () => o.me ?? ONE, { here: o.project ?? "Atlas", run, now: Date.now, wait: tick, print: (s) => out.push(s), manager: "bitwarden" }); return out.join("\n"); };
+const go = async (o: { me?: string; project?: string; why?: string } = {}) => { out = []; await signin(desk, ["tab1", "--why", o.why ?? "to read the build log"], () => o.me ?? ONE, { here: o.project ?? "Atlas", run, now: Date.now, wait: tick, print: (s) => out.push(s), manager: "bitwarden" }); return out.join("\n"); };
 const open = () => (desk.db.query("select v from local where k glob 'ask:*' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Ask).filter((a) => a.state === "open");
 const at = (s: Site) => { const web = (h: string) => (h.startsWith("http://") ? h : "https://" + h); page = { success: true, data: { host: "whatever", ...(s.frame ? { frame: web(s.frame) } : {}), item: s.item, name: s.name, origin: web(s.host) } }; };
 const give = (a: Ask, choice: Choice, seen: Partial<{ project: string; site: Site; request: string }> = {}) => { const g = app.give(a.id, { project: a.site!.project, site: a.site!.at, request: a.text, ...seen }, (x) => x.text, choice, choice === "today" ? Date.now() + 60 * MIN : 0); if (typeof g === "object") { kept.push(g); told(); } return g; };
 beforeEach(() => {
   setSystemTime(new Date(2026, 11, 30, 10));
   process.env.OCS_HOME = tempDir("site-ocs-");
-  desk = new Desk(undefined, tempDir("site-"));
+  directory = tempDir("site-");
+  desk = new Desk(undefined, directory);
+  desk.api.identity = () => "";
   desk.set("plan", { owner: "ou_me", epoch: "one", allSince: 0, targets: {}, excluded: [] });
   desk.set("locale", "en");
   desk.exec = async () => "{}";
@@ -153,8 +155,8 @@ test("a form in a frame: chrome-use is held to the frame that the user saw", asy
 test("a wrong password ends a yes for the whole project at that site alone, and other messages end nothing", async () => {
   await go(); give(open()[0]!, "project");
   const says = (m: string) => { result = { success: false, error: 'auth login --bwu: the sign-in was not confirmed. The page says: "' + m + '". Read the page (`snapshot -i`) before running auth login again.' }; };
-  says("Too many requests, try again later");
-  await expect(go()).rejects.toThrow('try again later". Nobody signs in there by itself for an hour');
+  says("Too many requests, try again later 456789");
+  await expect(go()).rejects.toThrow('the sign-in was not confirmed. Nobody signs in there by itself for an hour');
   await app.look(); later(HOLD_MS + MIN);
   says("用户名或密码错误");
   await expect(go()).rejects.toThrow("agree to this login anew");
@@ -183,6 +185,59 @@ test("where the site waits for a person nothing is held, and the session tells t
   await app.look();
   expect(entries(desk)).toMatchObject([{ result: "person" }]);
   expect([heldUntil(desk, HUB.host), kept.length]).toEqual([undefined, 1]);
+});
+test("verification survives restart and changed wording, accepts no secrets and resumes with a pinned check only", async () => {
+  const why = "build １２３-４５６";
+  await go({ why });
+  expect(open()[0]!.site!.why).toBe("the current task");
+  give(open()[0]!, "always");
+  result = { success: true, data: { needs: "challenge", signedIn: true } };
+  await expect(go({ why })).rejects.toThrow("waits for the user");
+  const a = open()[0]!;
+  expect(a.text).toContain("the current task");
+  expect(JSON.stringify(a)).not.toMatch(/１２３|challenge|id-1|tab1/);
+  await app.look();
+  desk.db.close();
+  desk = new Desk(undefined, directory);
+  desk.api.identity = () => "";
+  desk.exec = async () => "{}";
+  fresh();
+  desk.set("locale", "ja");
+  await expect(go({ why: "another purpose" })).rejects.toThrow(a.id);
+  await expect(go({ me: TWO })).rejects.toThrow("Another session");
+  expect(decide(desk, a.id, "words", "lark", "987654")).toBe(false);
+  expect(open()).toHaveLength(1);
+  expect(decide(desk, a.id, "yes", "tab", "987654")).toBe(true);
+  const answered = desk.get<Ask>("ask:" + a.id)!;
+  expect(JSON.stringify(answered)).not.toContain("987654");
+  for (const l of LOCALES) expect(answerNote(answered, l)).toContain("oncall signin");
+  await expect(go()).rejects.toThrow("not confirmed");
+  page = { success: true, data: { alreadySignedIn: true, origin: "https://" + OTHER.host } };
+  await expect(go()).rejects.toThrow("not confirmed");
+  page = { success: true, data: { alreadySignedIn: true } };
+  expect(await go()).toContain("original site");
+  expect(calls.slice(-3).every(c => c.includes("--check") && c.at(-1) === "https://" + HUB.host)).toBe(true);
+  expect(calls.filter(c => !c.includes("--check"))).toHaveLength(1);
+  expect(desk.get<Ask>("ask:" + a.id)?.verification?.checked).toBe(true);
+});
+test("verification refusal or expiry prevents another submission", async () => {
+  await go(); give(open()[0]!, "always");
+  result = { success: true, data: { needs: true } };
+  for (const state of ["no", "expired"] as const) {
+    await expect(go()).rejects.toThrow("waits for the user");
+    expect(decide(desk, open()[0]!.id, state, "tab")).toBe(true);
+    const count = calls.length;
+    await expect(go()).rejects.toThrow("declined or expired");
+    expect(calls).toHaveLength(count);
+    await app.look(); later(DAY);
+  }
+});
+test("verification errors never echo browser messages", async () => {
+  await go(); give(open()[0]!, "always");
+  result = { success: false, error: 'The page says: "Enter 456789"' };
+  await expect(go()).rejects.toThrow(/^Not signed in: the sign-in was not confirmed\. Nobody/);
+  page = { success: false, error: "456789" };
+  await expect(go()).rejects.toThrow(/^Not signed in: chrome-use cannot confirm the sign-in page$/);
 });
 test("one at a time at the same site; one that never said how it went counts as failed", async () => {
   await go(); give(open()[0]!, "always");
