@@ -2,7 +2,7 @@
 import { beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
 import type { Answer } from "../src/confined.ts";
-import { dailyPath, Ledger, make, type Deps, type Matter, type Word } from "../src/daily.ts";
+import { after, dayAt, dailyPath, Ledger, make, type Deps, type Matter, type Word } from "../src/daily.ts";
 import { ends, mark, rootOf, standings } from "../src/daily-ends.ts";
 import { doubtful, plain, settle, split, told, wondered } from "../src/daily-kin.ts";
 import { Matters } from "../src/matters.ts";
@@ -121,8 +121,8 @@ test("the page: one matter with all its days, the user's name and cuts kept, par
   l = new Ledger(dailyPath(env));
   const one = (id: string, ago: number, title: string, more: Partial<Matter> = {}) => m(id, 1, title, { from: now - ago * DAY, to: now - ago * DAY, ...more });
   const file = (d: string, ...matters: Matter[]) => l.put({ day: d, made: now, headline: "", matters, decided: [], open: [], tries: 1 });
-  file("2026-12-01", one("a", 4, "退款接口超时"));
-  file("2026-12-02", one("b", 3, "退款渠道响应慢", { chat: "oc_two" }), one("z", 3, "搬办公室", { chat: "oc_z", session: "", who: "" }));
+  file(after(dayAt(now), -4), one("a", 4, "退款接口超时"));
+  file(after(dayAt(now), -3), one("b", 3, "退款渠道响应慢", { chat: "oc_two" }), one("z", 3, "搬办公室", { chat: "oc_z", session: "", who: "" }));
   const desk = { db: l.db, get: () => "zh" } as never, sources = { ...sourcesOf(() => desk, env, (() => ({ list: () => [], share: () => new Map(), says: () => false })) as never, () => null), people: () => [] };
   const page = memoryPage(() => desk, env, undefined, () => new Matters(join(home, "m.sqlite"), sources));
   type View = { matters: { id: string; title: string }[]; pair?: { id: string; a: { title: string }; b: { title: string } } };
