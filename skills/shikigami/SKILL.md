@@ -401,6 +401,7 @@ shikigami oncall job <id> [--done|--needs '<one sentence>']                # wha
 shikigami oncall asked <id>                                               # the recorded answer
 shikigami oncall asked --others [<words>]                                # what the user agreed to in any session, and for whom. Seeing a yes is not having one: it holds only for the session named there, unless --under below applies. Ask again, and say what they agreed to before
 shikigami oncall ask --same '<the kind of work>' '<…>'                      # you or others will do the like again in this project: in the app the user can agree to that too, until a time. Say only what is in it, never deleting, spending, access or keys
+shikigami oncall signin <session of chrome-use> --why '<what you need it for>'   # you are at a sign-in page. The user's password manager signs in if they agreed to it, else they are asked and their answer wakes you: then run it again. Never ask for a password, and after a no or a failure do not try another way
 shikigami oncall ask --under <id> --undo '<how to take it back>' '<what you do now, and why>'   # go by such a yes; plain ask names the ids. Only for what is clearly inside it. In doubt ask with --outside
 ```
 

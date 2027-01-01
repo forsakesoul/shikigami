@@ -18,6 +18,7 @@ import { gist, tell } from "./lark/notify.ts";
 import { all, openAsks, titles, type Ask } from "./lark/oncall-ask.ts";
 import { didBetween, type Did, type Names } from "./lark/oncall-mandate.ts";
 import { didSame } from "./lark/oncall-same.ts";
+import { didSignIn } from "./lark/signin.ts";
 import type { DailyPage, Split } from "./lark/oncall-app.ts";
 import type { Desk } from "./lark/oncall.ts";
 import { circleOf, HOME, keyOf, metIn, personOf, persons, workNames } from "./lark/people.ts";
@@ -369,7 +370,7 @@ export function dailyPage(desk: () => Desk, open: () => Ledger = () => new Ledge
       const near = (chat?: string) => { const m = chat ? whole?.matters.find((x) => x.chat === chat) : undefined; return m ? of(m) : { person: "", room: "" }; };
       const r = whole && kind !== undefined ? { ...whole, matters: whole.matters.filter(mine), decided: whole.decided.filter((x) => by(x.session)), lapsed: whole.lapsed?.filter((x) => by(x.session)), open: whole.open.filter((x) => by(x.session) || (kind === "group" && x.chat !== undefined && its(x.chat))) } : whole;
       const live = day === today ? { decided: decisions(all(desk()), startOf(today), now(), () => "").filter((x) => by(x.session)).map((x) => ({ ...x, words: x.words ?? "", at: time(x.at) })), lapsed: lapses(all(desk()), startOf(today), now(), () => "").filter((x) => by(x.session)).map((x) => ({ ...x, at: time(x.at) })) } : {};
-      const did = [...didBetween(desk(), startOf(day), startOf(after(day)) - 1), ...didSame(desk(), startOf(day), startOf(after(day)) - 1)].sort((a, b) => a.at - b.at).filter((d) => by(d.by)), worked = new Map(did.length > 0 ? l.work(day).map((w) => [w.id, w.name]) : []);
+      const did = [...didBetween(desk(), startOf(day), startOf(after(day)) - 1), ...didSame(desk(), startOf(day), startOf(after(day)) - 1), ...didSignIn(desk(), startOf(day), startOf(after(day)) - 1)].sort((a, b) => a.at - b.at).filter((d) => by(d.by)), worked = new Map(did.length > 0 ? l.work(day).map((w) => [w.id, w.name]) : []);
       const steps = did.length === 0 ? [] : named((names) => { const who = new Map([...new Set(did.map((d) => d.by))].map((by) => [by, worked.get(by) || names(by) || ""])); return did.map((d: Did & { under?: string }) => ({ text: d.what, undo: d.undo, ...(d.under ? { under: d.under } : {}), at: time(d.at), session: d.by, name: who.get(d.by)! })); });
       const got = {
         steps, day, today, names: l.names(), first: l.mark("first") ?? today, days, year: reviewAt(day, today, Object.keys(days)),

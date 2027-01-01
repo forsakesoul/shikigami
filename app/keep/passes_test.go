@@ -75,3 +75,38 @@ func TestPasses(t *testing.T) {
 		t.Fatal("no word of the keychain")
 	}
 }
+
+func TestGrants(t *testing.T) {
+	now := time.Date(2027, 1, 1, 9, 0, 0, 0, time.UTC)
+	p := &Grants{Store: &drawer{}, Now: func() time.Time { return now }}
+	for _, x := range []desk.Grant{{ID: "always", At: now}, {ID: "today", At: now, Until: now.Add(time.Hour)}} {
+		if err := p.Keep(x); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ids := func() (out string) {
+		list, _ := p.List()
+		for _, x := range list {
+			out += x.ID + " "
+		}
+		return out
+	}
+	now = now.Add(80 * 24 * time.Hour)
+	if ids() != "always " {
+		t.Fatal(ids())
+	}
+	if err := p.Change("always", func(g desk.Grant) desk.Grant { g.Last = now; return g }); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Change("gone", func(g desk.Grant) desk.Grant { t.Error("there is none"); return g }); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(80 * 24 * time.Hour)
+	if ids() != "always " {
+		t.Fatal("use does not count")
+	}
+	now = now.Add(11 * 24 * time.Hour)
+	if ids() != "" {
+		t.Fatal("holds although nobody used it")
+	}
+}
