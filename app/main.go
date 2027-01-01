@@ -125,6 +125,7 @@ func main() {
 			a.host.Did = (&record{path: filepath.Join(dir, "Shikigami", "other-macs.jsonl")}).add
 		}
 		a.host.Picture = a.link.Picture
+		a.host.Thumbnail = a.link.ContactThumbnail
 		a.link.Pairing = a.pairing()
 		if owner.Can { // else nobody can prove who they are, and nothing is offered
 			a.link.Passes = &keep.Passes{Store: keep.Secret("agreed"), Now: time.Now}

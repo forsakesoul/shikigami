@@ -624,7 +624,11 @@ export class AppSession {
           if (who === undefined || (key && !who)) throw new Refused("gone");
           return { id, ok: page.phone(who, text(m.query, 100), Number(m.from)) };
         }
-        case "folks": return { id, ok: folks(this.everybody(), text(m.query, 100), text(m.circle, 10), Number(m.from)) };
+        case "folks": {
+          const view = peopleView(this.desk, this.known(), this.deps.now(), this.locale);
+          const page = folks(view.people as Shown[], text(m.query, 100), text(m.circle, 10), Number(m.from));
+          return { id, ok: { ...page, ...(view.counted.state === "done" ? { often: view.counted.often } : {}) } };
+        }
         case "person": {
           const all = this.everybody(), key = text(m.key, 200), phone = this.withFolks && !this.withPeople;
           const card = phone && /^card-[a-f0-9]{24}$/.test(key) ? all.find(p => libraryPersonRef(p.id) === key) : undefined;

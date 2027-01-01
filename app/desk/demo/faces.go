@@ -2,6 +2,7 @@ package demo
 
 import (
 	"bytes"
+	"context"
 	"image"
 	"image/color"
 	"image/png"
@@ -65,4 +66,14 @@ func portraits(x *desk.Net) {
 			x.Faces[k.Accounts[0].Key] = k.Accounts[0].Key + ".png"
 		}
 	}
+}
+
+func (d *Service) PhoneThumbnail(ctx context.Context, id string) []byte {
+	d.mu.Lock()
+	file := d.s.Net.ThumbnailFile(id)
+	d.mu.Unlock()
+	if file == "" || ctx.Err() != nil {
+		return nil
+	}
+	return desk.Thumbnail(d.Picture(file))
 }

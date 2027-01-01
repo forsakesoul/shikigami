@@ -178,6 +178,7 @@ type Gist struct{ Key, Text, By string }
 
 // Impression is one thing to remember somebody by, and the lines it rests on.
 type Impression struct {
+	Day      string // A phone receives the day only, never the time or source.
 	ID, Text string
 	At       time.Time
 	By       string // said (by the user) or read

@@ -45,10 +45,17 @@ func (d *Service) Folks(ctx context.Context, ask desk.FolksAsk) (desk.Folks, err
 		return desk.Folks{}, err
 	}
 	var x desk.Folks
+	d.mu.Lock()
+	if d.s.Net != nil {
+		x.Often = d.s.Net.Counted.Often
+	}
+	d.mu.Unlock()
 	q := strings.ToLower(strings.TrimSpace(ask.Query))
 	for _, k := range all {
 		if k.In(ask.Circle) && strings.Contains(strings.ToLower(k.Name), q) {
-			x.People = append(x.People, onPhone(k, "call", "mention", "title", "relation"))
+			v := onPhone(k, "call", "mention", "title", "relation", "team")
+			v.Seldom = k.Seldom && q == ""
+			x.People = append(x.People, v)
 		}
 	}
 	slices.SortStableFunc(x.People, func(a, b desk.Known) int { return turn(a) - turn(b) })
@@ -90,7 +97,7 @@ func (d *Service) Card(ctx context.Context, id string) (desk.Card, error) {
 		if strings.ContainsAny(i.Text, `"“”「」『』«»`) {
 			continue
 		}
-		x.Moments = append(x.Moments, desk.Impression{Text: i.Text, Sure: i.Sure})
+		x.Moments = append(x.Moments, desk.Impression{Text: i.Text, Sure: i.Sure, Day: i.At.Local().Format("2006-01-02")})
 	}
 	for _, n := range k.Contacts {
 		if !n.Old && (n.What == "phone" || n.What == "email") {
