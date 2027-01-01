@@ -18,6 +18,7 @@ export const NEEDS = {
   "notes": { tool: "memory-use", from: "0.14.0", what: { zh: "在这台电脑上记笔记", en: "notes on this computer", ja: "このパソコンでのメモ", es: "las notas en este equipo" } },
   "notes-import": { tool: "memory-use", from: "0.15.0", what: { zh: "导入别处的笔记", en: "importing notes from elsewhere", ja: "ほかのメモの取り込み", es: "importar notas de otros sitios" } },
   "recordings": { tool: "memory-use", from: "0.16.0", what: { zh: "读录音的总结", en: "reading summaries of recordings", ja: "録音の要約を読むこと", es: "leer los resúmenes de grabaciones" } },
+  "mail-microsoft": { tool: "mail-use", from: "4.4.0", what: { zh: "在浏览器里连接微软邮箱", en: "connecting Microsoft mail in a browser", ja: "ブラウザでの Microsoft メール接続", es: "conectar el correo de Microsoft desde el navegador" } },
   "mailbox": { tool: "mail-use", from: "4.2.0", what: { zh: "在式神里添加邮箱", en: "adding a mailbox in Shikigami", ja: "式神でのメールアドレスの追加", es: "añadir un correo en Shikigami" } },
   "site-vault": { tool: "bitwarden-use", from: "0.13.0", what: { zh: "用 Bitwarden 登录网站", en: "signing in with Bitwarden", ja: "Bitwarden でのログイン", es: "iniciar sesión con Bitwarden" } },
   "site-signin": { tool: "chrome-use", from: "1.7.13", what: { zh: "替会话登录网站", en: "signing in to websites for a session", ja: "セッションのためのサイトへのログイン", es: "entrar en sitios web para una sesión" } },

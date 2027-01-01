@@ -57,7 +57,7 @@ const text = (v: unknown): string => (typeof v === "string" ? v : "");
 
 export const mailSignInDeps = (env: NodeJS.ProcessEnv, newer?: Promise<unknown>): MailSignInDeps => ({
   // One that is too old is updated first, and then goes on with what was asked.
-  mail: async (args, input) => { await (newer ??= ready("mailbox", env).catch(() => undefined)); const bin = mailCliPath(env); if (bin === null) return null; const r = await run(bin, [...args, "--json"], { ...env, MAIL_USE_BROWSER_AUTH: "1" }, input, args[1] === "microsoft" ? 300_000 : 120_000); return json(r.out) ?? { success: false, error_code: "no_answer", error: saidBy(r.err, input ?? "") }; },
+  mail: async (args, input) => { await (newer ??= ready("mail-microsoft", env).catch(() => undefined)); const bin = mailCliPath(env); if (bin === null) return null; const r = await run(bin, [...args, "--json"], { ...env, MAIL_USE_BROWSER_AUTH: "1" }, input, args[1] === "microsoft" ? 300_000 : 120_000); return json(r.out) ?? { success: false, error_code: "no_answer", error: saidBy(r.err, input ?? "") }; },
   bring: () => byUse("mail-use", env, toolDeps(env), mailCliPath(env) === null ? "install" : "upgrade"),
   async profile() {
     const at = [".agents", ".claude"].map((d) => join(env.HOME || homedir(), d, "skills", "profile-use", "scripts", "profile_use.py")).find((p) => existsSync(p));
