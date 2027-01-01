@@ -16,7 +16,7 @@ func TestSteps(t *testing.T) {
 	t.Cleanup(func() { stepEvery = old })
 	var pages []string
 	copy, off := pasteboard(t, &pages)
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setLinks)
 	const app = desk.DingTalk
 	a, w := b.m.T.Apps, b.m.T.Apps.Steps
 	now := func(step string) {

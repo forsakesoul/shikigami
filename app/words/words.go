@@ -62,6 +62,7 @@ type Text struct {
 	NoMore    NoMore
 	Receive   Receive
 	WxNews    WeChatNews
+	Awake     Awake
 	Folder    Folder
 	Away      Away
 	Leaves    Leave
@@ -75,6 +76,9 @@ type Text struct {
 	Prons     Pron
 	Hide      Hide
 	Fit       Fit
+	Shelves   Shelves
+	Pace      Pace
+	Support   Support
 	Recall    Recall
 	Island    Island
 	Daily     Daily

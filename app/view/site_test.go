@@ -46,7 +46,7 @@ func TestSignIn(t *testing.T) {
 	if b.m.entering.Peek() != nil {
 		t.Fatal("the question is still there")
 	}
-	b.m.Go(pageSettings)
+	b.turn(setAllowed)
 	b.tt = ui.NewTester(b.m.Main, 1080, 6000)
 	b.settle()
 	b.has(w.RowAll, "星图 · "+w.RowAllSub)

@@ -42,6 +42,8 @@ const (
 	partFolder    = "home:folder"
 	partNotices   = "home:no notices"
 	partCount     = "home:count"
+	partAwake     = "home:awake"
+	partSleep     = "settings:awake"
 	partRex       = "home:rex"
 	partMeet      = "home:meet"
 	partWaits     = "home:who waits"
@@ -74,7 +76,7 @@ var goesBy = map[string][]bond{
 	pageDates:  {anyChat, byMail, byCalendar},
 	pageMail:   {byMail}, pageDouyin: {byDouyin}, pageWeCom: {byWeCom}, pageFront: {byFront},
 
-	partNews: {anyChat}, partFolder: {anything}, partNotices: {anything}, partCount: {anything}, partRex: {anything},
+	partNews: {anyChat}, partFolder: {anything}, partNotices: {anything}, partCount: {anything}, partAwake: {anyChat}, partSleep: {anyChat}, partRex: {anything},
 	partMeet: {anyChat}, partWaits: {anyChat}, partLeave: {anyChat}, partDays: {anyChat, byMail}, partSwitches: {anyChat, byDouyin}, partCalm: {anything},
 	partAll: {byLark}, partTrust: {anyChat}, partMarks: {anyChat}, partDelegates: {anyChat}, partVoice: {anyChat, byMail}, partLearn: {anyChat},
 	partHooks: {byLark}, partNotes: {byNotes}, partWork: {byLark, bond(desk.DingTalk), bond(desk.Slack), byWeCom},
@@ -187,7 +189,7 @@ func (m *Model) connectFirst() {
 				ui.Text(t.FirstSub).Style(small)
 			})
 			if !m.narrow() { // it is connected on the Mac
-				button(t.Go, nil, primary, func() { m.Go(pageSettings) })
+				button(t.Go, nil, primary, func() { m.toSetting(setLinks) })
 			}
 		})
 	})
@@ -196,17 +198,19 @@ func (m *Model) connectFirst() {
 // connections is the one place with all that can be connected, each with what
 // it adds. What is connected and not wanted is put away here too.
 func (m *Model) connections() {
-	section(m.T.Apps.Title, func() {
+	plate(func() {
 		ui.Text(m.T.Fit.Lead).Style(small, s.Padding(12, 16))
 		ui.Show(func() bool { return m.snap.Get().Apps != nil }, func() {
 			line()
 			m.appRows(newRisk(), true)
 		})
-		m.siteRow()
-		m.mailRow()
-		m.calendarRow()
-		m.notesRow()
-		m.postsRow()
+		m.itemIf("douyin", m.siteRow)
+		m.itemIf("mail", m.mailRow)
+		m.itemIf("calendar", m.calendarRow)
+		m.itemIf("notes", m.notesRow)
+		// With chrome-use there, it is among those received from login on.
+		posts := func() bool { x := m.receive().X; return x != nil && x.Browser == "" }
+		ui.Show(posts, func() { m.item("posts", m.postsRow) })
 	})
 }
 

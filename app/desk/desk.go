@@ -114,6 +114,9 @@ type Chat struct {
 	// Share is how much of what was said in this group today an AI wrote for the
 	// user, nil where nobody counted.
 	Share *Share
+	// Spare tells whether the second AI may write here, "on" or "off"; empty
+	// where there is none.
+	Spare string
 	Last  time.Time
 	// Until is when a chat that is Yours goes on by itself.
 	Until time.Time
@@ -219,6 +222,12 @@ type Giving struct{ To, State, Why string }
 type Hand struct {
 	ID, Name, Project, Asks string
 	State                   Session
+	// Untitled: Name says only that it is a session. Then Agent is the AI
+	// (claude, codex or pi), Began when it started, if that is known, and there
+	// is no Project where it runs in the home folder or a temporary one.
+	Untitled bool
+	Agent    string
+	Began    time.Time
 }
 
 // LastWord is the last message of a chat; Last is nil where there is none to show.
@@ -372,12 +381,29 @@ type Ask struct {
 	Left bool
 	// Calm: a question without hurry. It is answered with Reply.
 	Calm bool
+	// Question is set where a session noted what it waits for. It is answered
+	// with Reply: the letter of one of Picks, or words. Next is what the
+	// session does then.
+	Question, Next string
+	// Picks is the choices, a line each. Best is the one it advises and Took
+	// the one it went ahead with as nobody answered, counted from 1; 0 is none.
+	Picks      string
+	Best, Took int
+	// Making: the user said that they are there, and the session makes a code
+	// that is good for a short while. CodeText is that code, to be scanned with
+	// CodeQR, until CodeTill. It is only shown, and kept nowhere.
+	Making   bool
+	CodeText string
+	CodeQR   bool
+	CodeTill time.Time
 	// Once: one yes is enough where all of Text shows. The service decides
 	// that, and again when the yes comes.
 	Once bool
 	// Heavy: it deletes, spends, gives access or goes live. A phone agrees to it
 	// with Seals alone.
 	Heavy bool
+	// Sealable: it would be Heavy, but no phone is registered yet, so a tap does.
+	Sealable bool
 	// Final is what of it cannot be undone, in the session's words.
 	Final string
 	// Same is the kind of work that the user can agree to as well; empty where
@@ -469,6 +495,10 @@ type PutAway struct {
 	Minutes int
 }
 
+// Awake: On keeps the Mac from sleeping by itself while it is plugged in. Ask:
+// the user was not asked yet.
+type Awake struct{ On, Ask bool }
+
 // Halted is an open session that the AI's own check stopped. Only what the user
 // says in its tab lets it go on.
 type Halted struct {
@@ -476,6 +506,9 @@ type Halted struct {
 	// Text is what the session says it wants to do.
 	Text string
 	At   time.Time
+	// Can: it can be answered from here. Picks are its choices, a line each.
+	Can   bool
+	Picks string
 }
 
 // Pending is something that is not finished: who has it and whom it waits for.
@@ -491,6 +524,12 @@ type Pending struct {
 	Next  string
 	// Answered: they have written since.
 	Answered bool
+	// For is who waits for this from the user's side. Ready: it is done, and
+	// they have not been told.
+	For   string
+	Ready bool
+	// Due is when somebody said it would be done, or zero.
+	Due time.Time
 }
 
 // Mail is a mail that a session waits for: an answer to one, or with New any
@@ -627,9 +666,15 @@ type Update struct {
 	Latest  string
 	Checked time.Time
 	Failed  bool // several times in a row
+	// News is the main thing in each version after the installed one, the newest
+	// first, in the user's language.
+	News []Brought
 	// Late is said once, on the overview: it is far behind, or cannot look.
 	Late *Late
 }
+
+// Brought is what one version of shikigami brings. Day is when it came out.
+type Brought struct{ Version, Day, Text string }
 
 // Late is in the user's language already. Can: the button for it helps.
 type Late struct {
@@ -713,6 +758,8 @@ type Snapshot struct {
 	// WeChatNews: the user connected WeChat and was not told yet what it
 	// announced about automatic replies.
 	WeChatNews bool
+	// Awake is whether the Mac may fall asleep while on-call answers. Nil: not told, or no Mac.
+	Awake *Awake
 	// Folder is set while the folder for sessions of chats is not confirmed yet:
 	// "needed" when the next one would wait for that, else "open".
 	Folder string
@@ -933,6 +980,7 @@ type Row struct {
 	Kind, Ref, Title, Line, State string
 	App                           App
 	At                            time.Time
+	Origins                       []Whence
 }
 
 type Whom struct {
@@ -1074,7 +1122,7 @@ const (
 	AgreeOnce Verb = "agree-once"
 	Refuse    Verb = "refuse"
 	Later     Verb = "later" // asks again in the morning
-	Reply     Verb = "reply" // answers a Calm one with Text
+	Reply     Verb = "reply" // answers a Calm one, or one with a Question, with Text
 
 	Trust    Verb = "trust"
 	Distrust Verb = "distrust"
@@ -1166,6 +1214,9 @@ const (
 	WeChatSeen Verb = "wx-seen"
 	// LateSeen says that the user read that shikigami is behind.
 	LateSeen Verb = "up-seen"
+	// StayAwake keeps the Mac from sleeping while it is plugged in.
+	StayAwake Verb = "wk-on"
+	MaySleep  Verb = "wk-off"
 	// TryOne has a first draft written that is only shown, TryNext one for
 	// another message.
 	TryOne  Verb = "tr-one"
@@ -1180,6 +1231,8 @@ const (
 	Tick Verb = "bd-done"
 	// SeenWait takes a session that waits off the list, until it stops anew.
 	SeenWait Verb = "aw-seen"
+	// SayWait answers it: Text goes to the session, Tag is when it asked.
+	SayWait Verb = "aw-say"
 	// MarkDone says that something in a daily report is over, MarkOpen that it
 	// is not, whatever was found.
 	MarkDone Verb = "dd-done"

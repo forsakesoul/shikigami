@@ -26,6 +26,13 @@ type sealBench struct {
 	took  []string
 	proof error
 	open  []io.Closer
+	lines []*lasting
+}
+
+// lasting is a phone that connects anew when the Mac ends its connection.
+type lasting struct {
+	io.ReadWriter
+	again func() io.ReadWriter
 }
 
 func sealed(t *testing.T) *sealBench {
@@ -56,12 +63,25 @@ func (b *sealBench) one() io.ReadWriter {
 	if err := join(b.T, b.h, m, true); err != nil {
 		b.Fatal(err)
 	}
-	c, err := m.Dial(b.Context())
-	if err != nil {
-		b.Fatal(err)
+	dial := func() io.ReadWriter {
+		c, err := m.Dial(b.Context())
+		if err != nil {
+			b.Fatal(err)
+		}
+		b.open = append(b.open, c)
+		return c
 	}
-	b.open = append(b.open, c)
-	return c
+	l := &lasting{dial(), dial}
+	b.lines = append(b.lines, l)
+	return l
+}
+
+// back lets all phones connect anew.
+func (b *sealBench) back() {
+	synctest.Wait()
+	for _, l := range b.lines {
+		l.ReadWriter = l.again()
+	}
 }
 
 // end lets all goroutines go.
@@ -103,8 +123,12 @@ func (b *sealBench) register(c io.ReadWriter, key []byte) {
 	if got, why := b.do(c, map[string]any{"do": "seal", "key": key, "first": true}); got["state"] != "wait" {
 		b.Fatal(got, why)
 	}
+	first := !b.h.strict && !b.h.kept.Strict
 	if err := b.h.Seal(SealCode(key), true); err != nil {
 		b.Fatal(err)
+	}
+	if first {
+		b.back()
 	}
 	if got, why := b.do(c, map[string]any{"do": "seal", "key": key}); got["state"] != "on" {
 		b.Fatal(got, why)
@@ -296,6 +320,23 @@ func TestSealOfOthers(t *testing.T) {
 	})
 }
 
+// A phone that was lost before any was registered cannot tap a yes of weight
+// either.
+func TestLostBeforeSealed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		b := sealed(t)
+		defer b.end()
+		c := b.one()
+		if err := b.h.Unseal(""); err != nil {
+			t.Error(err)
+		}
+		b.back()
+		if got := talk(t, c, `{"id":1,"do":"hello","protocol":1}`); !strings.Contains(got, `"seal":true`) {
+			t.Error(got)
+		}
+	})
+}
+
 type shut struct{ memory }
 
 func (*shut) Save([]byte) error { return io.ErrClosedPipe }
@@ -340,15 +381,45 @@ func TestSealAsksFewTimes(t *testing.T) {
 	})
 }
 
-// The service hears that yeses of weight are signed only where they can be.
+// The service hears that yeses of weight are signed only where they can be, and
+// only once a phone was registered: nobody loses the tap by an update.
 func TestSealGreeting(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		b := sealed(t)
 		defer b.end()
-		c := b.one()
+		c, other := b.one(), b.one() // the other knows nothing of seals
 		hello := `{"id":1,"do":"hello","protocol":1,"seal":false}`
-		if got := talk(t, c, hello); !strings.Contains(got, `"seal":true`) {
-			t.Error(got)
+		says := func(when, want string) {
+			t.Helper()
+			for _, x := range []io.ReadWriter{c, other} {
+				if got := talk(t, x, hello); !strings.Contains(got, `"seal":`+want) {
+					t.Errorf("%s: %s", when, got)
+				}
+			}
+		}
+		says("before", `"soon"`)
+		_, raw := aKey(t)
+		b.do(c, map[string]any{"do": "seal", "key": raw, "first": true})
+		if err := b.h.Seal(SealCode(raw), false); err != nil {
+			t.Error(err)
+		}
+		says("after a no", `"soon"`)
+		b.register(c, raw) // which ends both connections
+		says("registered", "true")
+		if err := b.h.Unseal(b.h.Status().Phones[0].Key); err != nil {
+			t.Error(err)
+		}
+		says("taken back", "true")
+		if err := b.h.Remove(b.h.Status().Phones[0].Key); err != nil {
+			t.Error(err)
+		}
+		c = other
+		says("removed", "true")
+		b.h.mu.Lock()
+		b.h.kept, b.h.strict = nil, false // opened anew
+		b.h.mu.Unlock()
+		if err := b.h.load(); err != nil || !b.h.kept.Strict {
+			t.Error("forgotten", err)
 		}
 		b.h.mu.Lock()
 		b.h.Give = nil

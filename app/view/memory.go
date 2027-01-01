@@ -36,6 +36,9 @@ type memoed struct {
 	Way           []stop
 	Turn          int
 	Landed, Hurry string
+	// Card is whose card the map was opened from: one step back from its
+	// beginning leads there.
+	Card string
 }
 
 func trimmed(x *ui.Signal[string]) string { return strings.TrimSpace(x.Peek()) }
@@ -45,7 +48,9 @@ func (x *memoed) mapped(way []stop, a desk.Around) {
 	if n := len(way); n > 0 && a.Centre != nil { // a word may have another name by now
 		way = append(slices.Clone(way[:n-1]), stop{a.Centre.Kind, a.Centre.Ref, a.Centre.Name})
 	}
-	x.Way = way
+	if x.Way = way; len(way) == 0 {
+		x.Card = ""
+	}
 	if !reflect.DeepEqual(x.Map, a) {
 		x.Map = a
 		x.Turn++
@@ -128,6 +133,7 @@ func middle(ctx context.Context, r desk.Rememberer, way []stop) (desk.Around, er
 
 // along shows the end of a way. What shows stays until that is there.
 func (m *Model) along(way []stop) {
+	m.only.Set(0)
 	m.recall(func(ctx context.Context, r desk.Rememberer) (func(x *memoed), error) {
 		got, err := middle(ctx, r, way)
 		return func(x *memoed) { x.mapped(way, got) }, err
@@ -142,6 +148,19 @@ func (m *Model) With(who, name string) {
 		m.readMemory()
 		return
 	}
+	m.Go(pageMemory)
+}
+
+// mapOf shows the map with somebody in the middle, or the list with them for
+// those who like that better.
+func (m *Model) mapOf(who, name string) {
+	if m.root().MemoryList.Peek() == 1 {
+		m.With(who, name)
+		return
+	}
+	m.memoAsk.Set("")
+	m.only.Set(0)
+	m.memo.Set(memoed{Card: who, Way: []stop{{"person", who, name}}})
 	m.Go(pageMemory)
 }
 
@@ -251,7 +270,7 @@ func (m *Model) noReport() {
 		case "paused":
 			notice(t.OffPaused, func() { button(m.T.ResumeAll, nil, plain, m.Toggle).Disabled(m.locked) })
 		case "ai":
-			notice(t.OffAI, func() { button(t.ChooseAI, nil, plain, func() { m.Go(pageSettings) }) })
+			notice(t.OffAI, func() { button(t.ChooseAI, nil, plain, func() { m.toSetting("which ai") }) })
 		}
 	})
 }
@@ -302,7 +321,7 @@ func (m *Model) allThings() {
 		ui.Show(func() bool { return len(part.list()) > 0 }, func() {
 			section(part.title, func() {
 				ui.For(part.list, func(x desk.Thing) string {
-					return fmt.Sprint(x.ID, x.Title, x.Outcome, x.State, x.Quiet, x.Waits, x.To.Unix())
+					return fmt.Sprint(x.ID, x.Title, x.Outcome, x.State, x.Quiet, x.Waits, x.To.Unix(), originKey(x.Origins))
 				}, func(x desk.Thing) {
 					between(func() bool { l := part.list(); return len(l) == 0 || l[0].ID == x.ID })
 					m.thingRow(x)
@@ -372,6 +391,7 @@ func (m *Model) thingRow(x desk.Thing) {
 				}
 			})
 			ui.Text(x.Outcome).Style(small, oneLine)
+			m.originLine(x.Origins)
 		})
 		for _, p := range x.People {
 			face(p.Name, false, 22)
@@ -411,6 +431,7 @@ func (m *Model) lookedUp(ask func(), beside bool) {
 					button(h.Title, nil, bare, func() { m.goTo(h, beside) })
 				})
 			})
+			ui.For(func() []desk.Hit { return now().Said.From }, func(h desk.Hit) string { return h.Kind + h.Ref }, func(h desk.Hit) { m.originLine(h.Origins) })
 		})
 	})
 	ui.Show(func() bool { return len(now().Hits) > 0 }, func() {
@@ -439,6 +460,7 @@ func (m *Model) hitRow(h desk.Hit, beside bool) {
 			if h.Line != "" {
 				ui.Text(h.Line).Style(small, oneLine)
 			}
+			m.originLine(h.Origins)
 		})
 		pill(t.Kind[h.Kind], toneQuiet)
 		if !beside {
@@ -549,6 +571,7 @@ func (m *Model) thing(id string) {
 					})
 				})
 			})
+			m.cameFrom(func() []desk.Whence { return now().Origins })
 			for _, part := range []struct{ kind, title string }{{"person", t.People}, {"chat", t.Places}, {"date", t.Dates}, {"session", t.Sessions}, {"note", t.Notes}, {"word", t.Words}} {
 				list := func() (out []desk.Tie) {
 					x := now()
@@ -608,16 +631,27 @@ func (m *Model) tie(matter string, l desk.Tie) {
 	})
 }
 
-// shared is on somebody's card: the last matters with them, and the way to all.
-func (w *webbing) shared(got *ui.Signal[desk.Things], id string, name func() string) {
-	ui.Show(func() bool { return got.Get().Total > 0 }, func() {
+// shared is on somebody's card: the last matters with them that the small map
+// does not have, and the way to all.
+func (w *webbing) shared(got *ui.Signal[dealings], id string, name func() string) {
+	first := func() []desk.Thing {
+		x := got.Get()
+		l := x.undrawn()
+		return l[:min(3, len(l))]
+	}
+	ui.Show(func() bool { return len(first()) > 0 }, func() {
 		t := w.T.Memory
 		ui.Row().Style(s.Align(s.Center), s.Margin(18, 0, 4, 0)).Children(func() {
 			ui.Text(func() string { return t.With(name()) }).Style(s.FontSize(14), s.FontWeight(s.Semibold), s.Grow(1), s.MinWidth(0), oneLine)
-			button(t.All, nil, bare, func() { w.With(id, ui.Untrack(name)) })
+			button(t.All, nil, bare, func() {
+				if n := ui.Untrack(name); ui.Untrack(got.Get).Map.Centre != nil {
+					w.mapOf(id, n)
+				} else {
+					w.With(id, n)
+				}
+			})
 		})
 		ui.Column().Style(card).Children(func() {
-			first := func() []desk.Thing { l := got.Get().Matters; return l[:min(3, len(l))] }
 			ui.For(first, func(x desk.Thing) string { return x.ID }, func(x desk.Thing) {
 				between(func() bool { l := first(); return len(l) == 0 || l[0].ID == x.ID })
 				pressable(x.Title, func() { w.openThing(x.ID) }, func() {

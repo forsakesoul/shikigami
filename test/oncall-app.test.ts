@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { tabAnswers } from "../src/platforms/lark/answer-tab.ts";
 import { mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -194,6 +195,23 @@ test("who waits: which session got it and whether it works, only as far as that 
   expect(given()).toEqual({ name: "", at, state: "" });
   hear(desk, [{ chat: "oc_lin", scope: "person", name: "小林", mine: true, who: "", text: "", type: "text", at: now }]);
   expect((s.state() as any).waiting).toEqual([]);
+});
+
+test("a session without a title says where it runs, which AI it is and since when, and never its id", async () => {
+  const asked: string[][] = [], hand = (kind: string, id: string, cwd: string, name = id, pid = 0) => ({ kind, id, name, cwd, project: cwd.split("/").at(-1), status: "idle", capabilities: { wake: "available" }, ...(pid ? { pid } : {}) });
+  const entries = [hand("claude", "claude-1a2b3c4d", "/work/ledger", undefined, process.pid), hand("codex", "codex-1a2b3c4d", homedir()), hand("pi", "pi-1a2b3c4d", "/private/tmp/x"), hand("claude", "claude-9f8e7d6c", "/work/ledger", "八月对账")];
+  s = new AppSession(desk, { ...deps, run: async (...c) => { if (c[0] === "ps") asked.push(c); return c[0] === "ocs" ? JSON.stringify({ entries }) : c[0] === "ps" ? "  " + process.pid + "  1-02:03:04\n" : ""; } });
+  rmSync(join(process.env.OCS_HOME!, "lark", "who.json"), { force: true });
+  await s.lookAtSessions(); await s.lookAtSessions();
+  const crew = s.shown(s.state() as any).crew, word = crew[0].name;
+  const began = process.platform === "win32" ? {} : { began: new Date(now - ((26 * 60 + 3) * 60 + 4) * 1000).toISOString() };
+  expect(crew).toEqual([
+    { id: "claude-1a2b3c4d", name: word, project: "ledger", state: "idle", untitled: true, agent: "claude", ...began },
+    { id: "codex-1a2b3c4d", name: word, project: "", state: "idle", untitled: true, agent: "codex" },
+    { id: "pi-1a2b3c4d", name: word, project: "", state: "idle", untitled: true, agent: "pi" },
+    { id: "claude-9f8e7d6c", name: "八月对账", project: "ledger", state: "idle" },
+  ]);
+  expect([word.includes("1a2b"), asked.length]).toEqual([false, process.platform === "win32" ? 0 : 1]); // since when is asked once
 });
 
 test("whatever perform() wants confirmed comes back as a question, and only its ID does it, once", async () => {
@@ -1237,6 +1255,24 @@ test("the user chooses among the AIs that are there, and what rested goes on", a
     expect(ai()).toMatchObject({ on: "claude", chosen: true, saves: false });
     expect(await act("ai-small", { text: "on" })).toEqual({ id: 1, ok: {} });
     expect(ai().saves).toBeTrue();
+    // A second one for when the allowance is used up: only one that is ready, and never the first itself.
+    expect(ai().spare).toBeUndefined();
+    for (const id of ["pi", "claude", "codex"]) expect(await act("ai-spare", { id })).toMatchObject({ error: "gone" });
+    expect(await act("ai-spare", { id: "ollama", text: "b" })).toEqual({ id: 1, ok: {} });
+    expect(ai().spare).toEqual({ id: "ollama", name: "Ollama", model: "b" });
+    // A chat can be kept to the first one; a phone is not told of any of it.
+    const inGroup = () => (s.state() as any).chats.filter((c: any) => c.spare !== undefined);
+    const one = inGroup()[0];
+    if (one) {
+      expect(one.spare).toBe("on");
+      expect(await act("ch-spare", { id: one.id, app: one.app, text: "maybe" })).toMatchObject({ error: "unknown" });
+      expect(await act("ch-spare", { id: one.id, app: one.app, text: "off" })).toEqual({ id: 1, ok: {} });
+      expect(inGroup().find((c: any) => c.id === one.id).spare).toBe("off");
+    }
+    expect(one).toBeDefined();
+    expect(await act("ai-spare", { id: "" })).toEqual({ id: 1, ok: {} });
+    expect(inGroup()).toEqual([]);
+    expect(ai().spare).toBeUndefined();
     expect(ai().sort).toBe("hint"); // whose a message is: nothing is set at first
     expect(await act("ai-sort", { text: "maybe" })).toMatchObject({ error: "unknown" });
     for (const to of ["off", "auto", "hint"]) { expect(await act("ai-sort", { text: to })).toEqual({ id: 1, ok: {} }); expect(ai().sort).toBe(to); }
@@ -1295,6 +1331,31 @@ test("a direct chat in which a session waits for an answer is in the list with t
   expect(await act("hold", { id: "oc_nora" })).toEqual({ id: 1, ok: {} });
   expect(readState().watches).toEqual([]);
   expect(chat("oc_nora")).toMatchObject({ state: "held" }); // stays in the list, to be switched on again
+});
+
+test("a session that stopped for the user gets their answer once, marked as passed on; one that goes on gets none", async () => {
+  const sent: string[][] = [], at = now - 60_000;
+  let waits = [{ id: "claude-bbbbbbbb", title: "分页", text: "选一种分页", at, picks: ["1. 按页", "2. 按游标"] }], out: string | null = '{"v":1,"wake":"accepted","channel":"dm-x","seq":1}';
+  s = new AppSession(desk, { ...deps, run: async (...c: string[]) => { if (c[0] === "ocs" && c[1] === "dm") { sent.push(c); return out; } return null; }, blocked: () => [{ id: "x1", title: "对账", text: "想跑一次", at }], awaits: async () => waits });
+  await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+  await s.lookAtSessions();
+  expect((s.state() as any).awaits).toMatchObject([{ id: "claude-bbbbbbbb", can: true, picks: "1. 按页\n2. 按游标" }]);
+  expect((s.state() as any).blocked[0].can).toBeUndefined();
+  const say = (id: string, tag: number, words = "2. 按游标") => act("aw-say", { id, tag: String(tag), text: words });
+  expect(await say("claude-bbbbbbbb", at - 1)).toMatchObject({ error: "gone" }); // it asked something else before
+  expect(await say("x1", at)).toMatchObject({ error: "gone" }); // a permission check is not answered from here
+  expect(sent).toEqual([]);
+  out = '{"v":1,"wake":"failed"}';
+  expect(await say("claude-bbbbbbbb", at)).toMatchObject({ error: "failed" });
+  expect((s.state() as any).awaits).toHaveLength(1);
+  out = '{"v":1,"wake":"accepted","channel":"dm-x","seq":2}';
+  expect((await say("claude-bbbbbbbb", at)).error).toBeUndefined();
+  expect(sent).toHaveLength(2);
+  expect(sent[1]!.at(-1)).toMatch(/2\. 按游标[\s\S]*oncall asked [0-9a-f]{8}/);
+  expect(tabAnswers(desk)).toMatchObject([{ owner: "claude-bbbbbbbb", words: "2. 按游标", via: "app" }]);
+  expect((s.state() as any).awaits).toEqual([]);
+  waits = [];
+  expect(await say("claude-bbbbbbbb", at)).toMatchObject({ error: "gone" });
 });
 
 test("what a session cannot do without the user, and what is open, are in the state; one of a session can be ticked off", async () => {

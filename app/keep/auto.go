@@ -33,11 +33,44 @@ func (a Auto) On() bool {
 	return err == nil && json.Unmarshal(b, &old) == nil && old.AutomaticDownloads
 }
 
-func (a Auto) Set(on bool) error {
+func (a Auto) Set(on bool) error { return a.put("auto", on) }
+
+// Steady: only versions that have been out for three days, and at once what
+// repairs something serious.
+func (a Auto) Steady() bool { on, _ := a.all()["steady"].(bool); return on }
+
+func (a Auto) SetSteady(on bool) error {
+	if on { // as shikigami upgrade --auto first left it
+		_ = os.Remove(filepath.Join(a.Home, "update-first"))
+	}
+	return a.put("steady", on)
+}
+
+// Reopens: the app starts again by itself once a new version is installed.
+// That is so until the user says otherwise.
+func (a Auto) Reopens() bool { on, chosen := a.all()["reopen"].(bool); return on || !chosen }
+
+func (a Auto) SetReopens(on bool) error { return a.put("reopen", on) }
+
+func (a Auto) all() map[string]any {
+	all := map[string]any{}
+	if b, err := os.ReadFile(a.path()); err == nil {
+		_ = json.Unmarshal(b, &all)
+	}
+	if all == nil { // the file says null
+		all = map[string]any{}
+	}
+	return all
+}
+
+// put changes one choice, and leaves the others as they are.
+func (a Auto) put(key string, on bool) error {
 	if err := os.MkdirAll(a.Home, 0o700); err != nil {
 		return err
 	}
-	b, err := json.Marshal(map[string]bool{"auto": on})
+	all := a.all()
+	all[key] = on
+	b, err := json.Marshal(all)
 	if err != nil {
 		return err
 	}

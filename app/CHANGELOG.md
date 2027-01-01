@@ -1,11 +1,37 @@
 # Shikigami for Mac
 
+## 0.45.0
+
+- **The settings are sorted in six groups:** General, Connections, AI and replies, Trust and rules, Devices and backup, About and help. Each line says how it stands, and what needs you, such as a sign-in that ran out, a permission that is missing or an update that failed, is said there. The search above finds a setting in any of the four languages, says where it is and leads straight to it. Every other page that sent you to the settings now does so, too. A phone and another Mac have the same groups with what is there. No setting changed what it does (#747).
+- **Support Shikigami,** a line under About and help, has the codes for WeChat Pay and Alipay and the link to GitHub Sponsors. Every feature stays free, nothing asks for it, and nobody counts who opens it. The phone apps do not have it.
+- **Answer a session that stopped for you** on the Overview, on the Mac or on the phone: press one of the choices it gave, or write a sentence. It goes on without you being at its tab. The session is told that the answer was passed on and not typed there, so it lifts no permission check; those are still answered in the tab. The phone lists these sessions now, too (#762).
+- **The Mac can stay awake for you.** With **Keep the Mac awake while plugged in** under Settings, General it no longer falls asleep by itself while chats are covered. The screen still turns off, and closing the lid still puts it to sleep. It is off until you say so; the Overview asks once (#762).
+- **After a time in which nothing was read,** because the Mac slept, was offline or a chat app was shut for ten minutes or more, one notification says from when to when, and who wrote to you. Nothing comes when nobody did (#762).
+- **A second AI for replies.** Choose one under Settings, AI and replies, and it writes the replies while the allowance of the first is used up. Off until you choose; single chats can be kept out (#762).
+- **Not certain whether a reply went out?** On-call looks for it in the chat for two minutes before it asks you, and goes on by itself when it turns up later or you have answered there yourself.
+- **Requests you never answered** are listed in the daily report of the day they lapsed, instead of vanishing. A report missed because the AI's allowance was used up is written once it is back.
+- **WeChat window left in front?** When nobody is at the Mac, on-call brings the Finder forward so that replies go out, instead of giving up after 30 minutes.
+- **When Lark is signed out,** what went wrong is told in your own chat in another app you use, instead of waiting on the Mac. When the phone cannot reach the Mac, it also says that the Mac may have restarted with nobody signed in.
+- **On-call moves to the background only while you are at the Mac,** the first time and after it got stuck, so that a question from macOS does not wait for hours.
+- **Learning from older chats** no longer leaves out what could not be read while the Mac was offline or the learning was paused.
+- Needs shikigami 0.101.0.
+
 ## 0.44.0
 
-- **Comments in WeChat Moments.** What others write below your own posts is in the list of who waits, with the post it is about. The AI drafts an answer in your tone with that person when you press Draft a reply; you copy it and paste it in WeChat. It cannot be sent from here yet. It takes wechat-use 1.19.56 or newer (#755).
+- **Memory is a map now.** One matter, person, word, session, note or date is in the middle, around it what belongs to it, and further out, fainter, what that brings to mind. Point at one and its line says why it is linked and since when; press it and it goes to the middle. The way you took stands above, and Esc or ⌘[ goes one step back. Mention something in the field at the top and press Return to begin there. The list is one press away, and the app remembers which of the two you use (#758).
+- **Words on the map** can get another name, also that of another word, which makes them one. A word you do not want goes away for good, from the daily report too. Both can be taken back (#758).
+- Another of your Macs that allows everything shows the map as well. A phone does not get it.
+- **People are known within about a day.** The first pass over WeChat and the other apps reads those you talk with most first, groups included, and long chats from early to recent. A card says whether a chat still waits, could not be read, or did not show the relation. A slow or closed WeChat no longer counts against the people in it, and older chats moved over from the phone are read by themselves. If you used this before, press the button under People, Reading once for the rest (#774).
+- **Somebody you chose can say go by themselves,** in the group or the direct chat: the session goes ahead without asking again. Overview, Decided for you, shows the result, who agreed and when, when it was done and how to undo it. High-risk matters need your switch first, for a leave per person, and what cannot be undone is still asked about (#763).
+- **New Year greetings together.** Direct chats with nothing but good wishes stand in one group in the list of who waits, in every chat app. One button has a draft written for each, by what they are to you, what you call them and what they wrote; you change them, and one click sends those you ticked. What looks sent to many is marked and not ticked. The service on the Mac sends them one by one, 15 seconds apart and at most 20 an hour in each app, also with the app closed, and stops at 22:00. Nothing is sent that you did not press (#764).
+- **Talk with the assistant on an iPhone.** Tap the microphone, say it, and pause: it is sent, and the answer is read to you. Start to talk, and the reading stops. When the answer takes a moment, it says "Let me look" once. What was understood stands in the field and can be corrected. It uses the speech recognition and the voices of iOS, without a key or costs. No sound is kept or sent to the Mac; if a language needs Apple's servers, you are asked first. Covering somebody and resuming always need a tap when they were spoken; stopping and pausing are done at once. Not on Android or in the Mac app (#493).
+- **Comments in WeChat Moments.** What others write below your own posts is in the list of who waits, with the post it is about. The AI drafts an answer in your tone with that person when you press Draft a reply. With wechat-use 1.19.57 or newer it can be sent from here, after ten seconds in which you can take it back; with 1.19.56 you copy it (#755).
 - **One group on the People page.** Pick it at the top, or click its purple name in the graph, and the graph and the list keep only the people you know there. The search finds groups by name too. Names of Lark groups appear once on-call has read the group again (#760).
 - **Unsorted** has a place of its own at the top of People while there is anybody. Clients on WeChat, Telegram or WhatsApp can go with work, one by one or several at once. That is for this page only: your chats with them stay private, and no session for work sees them (#760).
 - **A search in the graph** lays out those who match anew, also the ones that were not drawn. "N more people" now counts only the circle you look at (#760).
+- **A session chosen in the folded group Idle** stays where it is, and the list no longer jumps. Thanks to PointMountain (#775).
+- **Codex sessions of the desktop app and the editors** show their title in Chats, no longer "a session". Thanks to PointMountain (#776).
+- Needs shikigami 0.100.0.
 
 ## 0.43.0
 

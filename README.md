@@ -143,7 +143,7 @@ A chat app that you connect starts on trial and only shows drafts. Once it answe
 <details>
 <summary><strong>Will my colleagues know that it is an AI?</strong></summary>
 
-That is up to you. By default there is no mark, and a message looks like one of yours. To say so, choose the mark under **Settings > Messages an AI sends for me**: messages then start with "[sent by AI]". You can also set it for one person or one chat. When somebody seriously asks whether an AI is writing, it does not deny it and leaves the answer to you. [What is marked and what cannot be](docs/oncall.md#say-that-an-ai-wrote-it)
+That is up to you. By default there is no mark, and a message looks like one of yours. To say so, choose the mark under **Settings > AI and replies > Messages an AI sends for me**: messages then start with "[sent by AI]". You can also set it for one person or one chat. When somebody seriously asks whether an AI is writing, it does not deny it and leaves the answer to you. [What is marked and what cannot be](docs/oncall.md#say-that-an-ai-wrote-it)
 
 </details>
 
@@ -157,7 +157,7 @@ No. It uses the Claude Code or Codex you are signed in to, and counts towards yo
 <details>
 <summary><strong>Does it answer while my computer is off?</strong></summary>
 
-No. It stops while the computer sleeps, is offline or has an expired login. To be covered around the clock, use one that stays awake.
+No. It stops while the computer sleeps, is offline or has an expired login. The app can keep a Mac awake while it is plugged in and chats are covered, and afterwards tells you who wrote while nothing was read. To be covered around the clock, use one that stays awake.
 
 </details>
 

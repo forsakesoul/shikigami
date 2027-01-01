@@ -42,6 +42,7 @@ import { cannotQuote, Moved, needsQuote, NotQuoted, QUOTES_FROM, stillThere, wit
 import { cliRunner } from "./run.ts";
 import type { OwnChat } from "./own-chat.ts";
 import type { CliRun } from "./types.ts";
+import { atMac } from "../presence.ts";
 import { sayTrouble, stopWaiting, TROUBLE_MS, withoutClosed } from "./side-faults.ts";
 import { FIRST, ORIGINAL, accountWords, as, firstOf, joinChat, toName, splitChat, title, told, type Account, unclear, type Told } from "./wechat/accounts.ts";
 import { later } from "./later.ts";
@@ -528,12 +529,16 @@ export class WechatApi implements DeskApi {
   ours: (text: string) => boolean = () => false;
   /** One of our own with a real mention reads as it was sent. What the user typed stays as it is. */
   private plain(text: string): string { const rest = withoutMentions(text).trim(); return rest !== text && this.ours(unmark(rest)) ? rest : text; }
+  /** The window was in the way. What waits is tried again soon. */
+  stepBack: () => Promise<unknown> = async () => {};
   private async deliver(chat: string, text: string, id: string, approved = false, mention?: string, quote?: string): Promise<void> {
     this.wrote(unmark(text));
     const result = await this.run(["send", "--text=" + outgoing(text, { chat, person: chat.endsWith("@chatroom") ? undefined : "wechat:" + chat, approved }), "--wxid", this.raw(chat), ...(mention ? ["--mention", mention] : []), ...(quote ? ["--quote", quote] : []), "--request-id", id, "--json"]);
     let out: unknown;
     try { out = JSON.parse(result.stdout); } catch { /* judged by the exit code */ }
     const sure = refusedFor(result.code, out, id);
+    const front = async () => { await this.stepBack().catch(() => {}); return new NotSent("Not sent: the WeChat window is in front. Switch to another window and send again (wechat_in_foreground)"); };
+    if (sure === "wechat_in_foreground") throw await front();
     if (sure !== undefined && quote && cannotQuote(sure)) throw new NotQuoted("Not sent. WeChat cannot quote that message (" + sure + ")");
     if (sure !== undefined && (mention || quote) && COMPOSE.includes(sure)) throw new NotSent("Not sent. WeChat refused it before submission (" + sure + "). Request " + id);
     if (mention) {
@@ -559,7 +564,7 @@ export class WechatApi implements DeskApi {
       const reason = isObject(out.error) ? out.error.code : out.reason;
       const state = out.submission_state;
       if (state === undefined || state === "not_submitted") {
-        if (reason === "wechat_in_foreground") throw new NotSent("Not sent: the WeChat window is in front. Switch to another window and send again (wechat_in_foreground)");
+        if (reason === "wechat_in_foreground") throw await front();
         const rejected = out.status === "send_failed" && out.sent === false && out.submitted === undefined
           && typeof reason === "string" && ["invalid_send_request", "invalid_expected_account", "send_account_mismatch",
             "send_resource_budget_refused", "native_mentions_unsupported", "mention_membership_refused"].includes(reason);
@@ -630,6 +635,7 @@ export class WechatDesk extends Desk {
     this.acct = api.account;
     api.before = () => this.plan()?.owner ?? "";
     api.ours = (text) => this.ours().includes(print(text));
+    api.stepBack = () => this.stepBack();
     api.wrote = (text) => { this.set("ours", [...this.ours().filter((x) => x !== print(text)), print(text)].slice(-1000)); };
   }
   override holds(chat: string): boolean { return splitChat(chat).account === this.acct; }
@@ -648,6 +654,12 @@ export class WechatDesk extends Desk {
   bundle: string | undefined = ORIGINAL;
   front = frontBundle;
   waitForWindow = () => Bun.sleep(2000);
+  /** Somebody is at this Mac. */
+  here = () => atMac(this.exec);
+  /** Its window stayed in front when the user left: the Finder comes before it. While they are there the window is theirs. */
+  async stepBack(): Promise<void> {
+    if (this.bundle !== undefined && this.front() === this.bundle && !(await this.here())) await this.exec("/usr/bin/open", "-b", "com.apple.finder");
+  }
 
   // Wait before the first send, outside the quota transaction. No replay of a request.
   async waitBeforeSay(chat: string) {
@@ -664,6 +676,7 @@ export class WechatDesk extends Desk {
       return JSON.stringify(messages.map(m => [m.message_id, m.sender?.id, m.content, m.deleted]));
     };
     const before = await snapshot();
+    await this.stepBack().catch(() => {});
     for (let i = 0; i < 15; i++) {
       await this.waitForWindow();
       const front = this.front();

@@ -10,7 +10,6 @@ import (
 
 	"github.com/leeguooooo/shikigami/app/desk"
 	"github.com/leeguooooo/shikigami/app/icons"
-	"github.com/leeguooooo/shikigami/app/words"
 )
 
 // pair is a switch's two actions.
@@ -24,15 +23,35 @@ func (m *Model) pair(on, off desk.Verb, app desk.App) func(bool) {
 	}
 }
 
+// settings are sorted in groups, see shelves.go. madeOn says which page shows.
 func (m *Model) settings() {
+	if !m.narrow() {
+		// The first page tells of all of them what is wrong there.
+		m.reread()
+		if m.host == nil {
+			m.LookPermits()
+			ui.OnCleanup(func() { m.Permits.Set(nil) })
+		}
+		if ui.Untrack(m.past.Get).PutAway == nil {
+			m.remember(0)
+		}
+	}
 	ui.DynamicOn(m.madeOn.Get, func(at string) {
-		if what, place, _ := strings.Cut(at, ":"); what == madeRules {
+		switch what, place, _ := strings.Cut(at, ":"); what {
+		case madeRules:
 			m.rulesPage(place)
 			return
+		case madeShelf:
+			if x := shelfOf(place); x.id != "" {
+				under(x.name(m.T), m.T.Made.Back, func() { m.goUp(x.id) })
+				sheet(func() { x.draw(m) })
+				return
+			}
+			at = ""
 		}
 		switch at {
 		case "":
-			m.allSettings()
+			m.settingsHome()
 		case madeAll:
 			m.madePage()
 		case madeInside:
@@ -43,116 +62,11 @@ func (m *Model) settings() {
 	})
 }
 
-// rulesRow leads to all rules in force.
-func (m *Model) rulesRow() {
-	ui.Column().Style(card).Children(func() {
-		m.inRow(m.T.InForce.Title, m.T.InForce.Sub, func() { m.madeOn.Set(madeRules) })
-	})
-}
-
-func (m *Model) allSettings() {
-	t := m.T
-	at := m.snap.Get
-	column(t.Settings, nil)
-	sheet(func() {
-		if onPhone {
-			m.rulesRow()
-			m.lookSection()
-			m.aloudSection()
-			m.sealSection()
-			m.macSection()
-			m.aboutSection()
-			return
-		}
-		if m.narrow() {
-			m.twiceNote()
-			m.farSection()
-			m.onlyThere()
-			m.aboutSection()
-			return
-		}
-		m.reread()
-		m.twiceNote()
-		if m.host != nil {
-			m.farSection()
-		}
-		m.rulesRow()
-		if m.host == nil {
-			m.lookSection()
-		}
-		m.connections()
-		m.receiveSection()
-		if m.host == nil {
-			m.deviceSection()
-		}
-		m.noticeSection()
-		if m.host == nil {
-			m.permitSection()
-		}
-		ui.Show(func() bool { return at().Free != nil || m.fits(partTrust) }, func() {
-			m.trustSection()
-		})
-		m.allowed()
-		m.where(partMarks, func() { ui.Show(func() bool { return at().Marks != nil }, m.markSection) })
-		m.where(partDelegates, m.delegateSection)
-		section(t.LearnSection, func() {
-			m.aiSetting()
-			m.where(partFolder, m.folderSetting)
-			m.where(partVoice, m.voiceSetting)
-			m.where(partLearn, m.learnSetting)
-			ui.Show(func() bool { return !m.fits(partLearn) && at().Learning.Known == 0 }, seamless)
-			ui.Show(func() bool { return at().Learning.Known > 0 }, func() {
-				ui.Show(func() bool { return m.fits(partLearn) }, line)
-				setting(t.ForgetAll, t.ForgetSub, func() {
-					button(t.Forget, nil, danger, func() { m.Do(desk.Action{Do: desk.Forget}) }).Disabled(m.locked)
-				})
-			})
-		})
-		if m.Updater != nil {
-			m.updateSection()
-		}
-		m.backupSection()
-		m.problemSection()
-		m.putAway()
-		m.onlyThere()
-		m.aboutSection()
-		if m.Demo {
-			ui.Text(t.Demo).Style(small, s.TextAlign(s.Center))
-		}
-	})
-}
-
-// trustSection is what goes ahead without asking.
-func (m *Model) trustSection() {
-	t, at := m.T, m.snap.Get
-	section(t.TrustSection, func() {
-		ui.Show(func() bool { return at().Free != nil }, func() {
-			setting(t.FreeHand, func() string {
-				if f := at().Free; f != nil && f.On {
-					return t.FreeDone(f.Done)
-				}
-				return t.FreeSub
-			}, func() {
-				m.toggle(t.FreeHand, func() bool { f := at().Free; return f != nil && f.On }, m.pair(desk.Free, desk.Unfree, desk.Lark))
-			})
-			m.where(partTrust, line)
-		})
-		m.where(partAll, func() {
-			setting(t.TrustAll, t.TrustAllSub, func() {
-				m.toggle(t.TrustAll, func() bool { return at().TrustAll }, m.pair(desk.TrustAll, desk.DistrustAll, desk.Lark))
-			})
-			line()
-			m.exceptions()
-		})
-		m.where(partTrust, m.trustedList)
-	})
-}
-
 // markSection is how an AI writes for the user: told apart by a mark, or as the
 // user themselves, each with what others see then.
 func (m *Model) markSection() {
 	t := m.T.Net
-	section(t.MarkTitle, func() {
+	plate(func() {
 		type seen struct {
 			on     bool
 			undone int
@@ -179,65 +93,52 @@ func (m *Model) markSection() {
 	})
 }
 
-func (m *Model) lookSection() {
-	t := m.T
-	section(t.Look2, func() {
-		ui.Row().Style(row).Children(func() {
-			ui.Icon(icons.Globe).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
-			ui.Text(t.Tongue()).Style(strong, s.Grow(1))
-			ui.SelectNamed(m.Language, append([]string{""}, words.Tags...), func(tag string) string {
-				if tag == "" {
-					return t.Appearances[0]
-				}
-				return words.Names[tag]
-			}).Label(t.Language).Style(s.Width(200)).OnChange(func() { m.Choose(m.Language.Peek()) })
-		})
-		line()
-		ui.Row().Style(row).Children(func() {
-			ui.Text(t.Appearance).Style(strong, s.Grow(1))
-			ui.Segmented(m.Appearance, t.Appearances[:]...).Label(t.Appearance)
-		})
-		m.countSetting()
-	})
-}
-
 func (m *Model) aboutSection() {
 	t, at := m.T, m.snap.Get
-	section(t.About, func() {
-		fact := func(name string, value func() string) {
-			ui.Row().Style(row).Children(func() {
-				ui.Text(name).Style(strong, s.Grow(1))
-				ui.Text(value).Style(normal, digits, s.TextColor(s.Palette.TextMuted)).Selectable()
+	plate(func() {
+		fact := func(id, name string, value func() string) {
+			m.item(id, func() {
+				ui.Row().Style(row).Children(func() {
+					ui.Text(name).Style(strong, s.Grow(1))
+					ui.Text(value).Style(normal, digits, s.TextColor(s.Palette.TextMuted)).Selectable()
+				})
 			})
 		}
 		if m.Updater == nil {
 			if m.AppVersion != "" {
-				fact(t.AppVersion, func() string { return m.AppVersion })
+				fact("app version", t.AppVersion, func() string { return m.AppVersion })
 				line()
 			}
-			fact(t.Version, func() string { return at().Version })
+			fact("version", t.Version, func() string { return at().Version })
 			line()
 		}
-		fact(t.Running, func() string {
+		fact("running", t.Running, func() string {
 			if at().Started.IsZero() {
 				return "—"
 			}
 			return t.Since(at().Started)
 		})
 		line()
-		fact(t.Health, func() string {
+		fact("health", t.Health, func() string {
 			if at().Healthy < 0 {
 				return "—"
 			}
 			return i18n.FormatNumber(t.Locale, at().Healthy, i18n.NumberOptions{Percent: true, MinFractionDigits: 1, MaxFractionDigits: 1})
 		})
 		line()
-		setting(t.Made.Title, t.Made.Sub, func() { button(t.Made.See, nil, plain, m.madeWith).Label(t.Made.Title) })
-		line()
-		ui.Row().Style(row).Children(func() {
-			ui.Text(t.Privacy).Style(strong, s.Grow(1))
-			button(t.ReadIt, icons.ExternalLink, plain, func() { m.website("privacy/") }).Label(t.Privacy)
+		m.item("made", func() {
+			setting(t.Made.Title, t.Made.Sub, func() { button(t.Made.See, nil, plain, m.madeWith).Label(t.Made.Title) })
 		})
+		line()
+		m.item("privacy", func() {
+			ui.Row().Style(row).Children(func() {
+				ui.Text(t.Privacy).Style(strong, s.Grow(1))
+				button(t.ReadIt, icons.ExternalLink, plain, func() { m.website("privacy/") }).Label(t.Privacy)
+			})
+		})
+		if !m.narrow() {
+			m.countSetting()
+		}
 	})
 }
 
@@ -252,11 +153,11 @@ func (m *Model) website(page string) {
 	}
 }
 
-func (m *Model) trustedList() {
+// trustedPage is whom the user trusts one by one.
+func (m *Model) trustedPage() {
 	t := m.T
 	of := func() []desk.Trusted { return m.snap.Get().Trusts }
-	ui.Column().Style(s.Padding(12, 16), s.Gap(8)).Children(func() {
-		ui.Text(t.TrustedList).Style(strong)
+	ui.Column().Style(card, s.Padding(12, 16), s.Gap(8)).Children(func() {
 		ui.Row().Style(s.Wrap(true), s.Gap(8)).Children(func() {
 			ui.For(of, func(x desk.Trusted) string { return x.ID }, func(x desk.Trusted) {
 				ui.Row().Style(s.Gap(6), s.Height(30), s.Padding(0, 2, 0, 5), s.Radius(15), s.Background(quiet), s.NoShrink(true)).Children(func() {

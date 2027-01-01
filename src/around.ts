@@ -70,7 +70,11 @@ export function around(m: Matters, kind: string, ref: string, now = Date.now()):
   if (open) {
     const list = m.ranked(undefined, now), on = [...list.filter((t) => t.state !== "done" && !t.quiet), ...list.filter((t) => t.state === "done"), ...list.filter((t) => t.quiet)];
     all = on.map((t) => ({ key: keyOf("matter", t.id), score: fresh(t.to, now), line: { why: "recent", at: t.to } }));
-  } else all = [...next(mid), ...(kind === "matter" ? [] : beside(mid))].sort((a, b) => b.score - a.score);
+  } else {
+    // Around somebody stands what they and the user went through: what still runs first, and no words, which are everywhere. Those are further out.
+    const who = kind === "person", runs = (x: Found) => { const t = x.key.startsWith("matter\n") ? things.get(x.key.slice(7)) : undefined; return !!t && t.state !== "done" && !m.quiet(t, now); };
+    all = [...next(mid), ...(kind === "matter" ? [] : beside(mid).filter((x) => !who || !/^(?:word|project)\n/.test(x.key)))].map((x) => (who && runs(x) ? { ...x, score: x.score * 2 } : x)).sort((a, b) => b.score - a.score);
+  }
   all = all.filter((x) => node(x.key));
   const chosen = open ? all.slice(0, MIND) : pick(all, NEAR, (k) => (kind === "matter" ? 3 : k === "matter" ? 5 : 2)), top = Math.max(...chosen.map((x) => x.score), 1e-9), inside = new Set([mid, ...chosen.map((x) => x.key)]);
   const near = (x: Found): Near => ({ ...node(x.key)!, tie: x.line, close: Math.round((x.score / top) * 100) / 100 });

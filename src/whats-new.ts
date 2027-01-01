@@ -52,16 +52,17 @@ export async function ask(env: Env = process.env, timeoutMs = 5000): Promise<Sai
 /** What the website said last. */
 export function kept(env: Env = process.env): Said { try { return understood(JSON.parse(readFileSync(path(env), "utf8"))); } catch { return { versions: {} }; } }
 
-export interface Brings { /** Since the first newer version came out; 0 when that is not known. */ days: number; /** At most three, for the user. */ titles: Lines[]; /** Every line for an agent, the newest first. */ news: { version: string; line: Lines }[] }
+export interface Brings { /** Since the first newer version came out; 0 when that is not known. */ days: number; /** At most three, for the user. */ titles: Lines[]; /** The main thing in each version, the newest first. */ all: { version: string; day: string; title: Lines }[]; /** Every line for an agent, the newest first. */ news: { version: string; line: Lines }[] }
 /** What whoever has `current` gets with `latest`. Of many versions those with something new come before those that repair. */
 export function brings(said: Said, current: string, latest: string, now = Date.now() / 1000): Brings {
-  if (!parts(current) || !parts(latest)) return { days: 0, titles: [], news: [] };
+  if (!parts(current) || !parts(latest)) return { days: 0, titles: [], all: [], news: [] };
   const newer = Object.keys(said.versions).filter((v) => order(v, current) > 0 && order(v, latest) <= 0).sort((a, b) => order(b, a));
   const first = newer.at(-1), out = first ? Date.parse(said.versions[first]!.day + "T00:00:00Z") / 1000 : NaN;
   const ranked = [...newer.filter((v) => v.endsWith(".0")), ...newer.filter((v) => !v.endsWith(".0"))];
   return {
     days: Number.isFinite(out) ? Math.max(0, Math.floor((now - out) / DAY)) : 0,
     titles: ranked.flatMap((v) => said.versions[v]!.title ?? []).slice(0, 3),
+    all: newer.flatMap((v) => { const { day, title } = said.versions[v]!; return title ? [{ version: v, day, title }] : []; }),
     news: newer.flatMap((v) => { const line = said.versions[v]!.news; return line ? [{ version: v, line }] : []; }),
   };
 }

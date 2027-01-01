@@ -30,6 +30,8 @@ func TestSealShots(t *testing.T) {
 		b.m.sealing.Set(&sealing{at: "wait", code: "4821 0937 5516", over: make(chan struct{})})
 		shot(b, tag+"-2")
 		b.m.sealing.Set(nil)
+		b.d.SignIn(desk.Ask{ID: "w0", From: "atlas-7", At: time.Now(), Text: "Delete the old backups on the test server.", Sealable: true})
+		shot(b, tag+"-0")
 		b.d.SignIn(signingIn("w1"))
 		b.d.SignIn(desk.Ask{ID: "w2", From: "atlas-7", At: time.Now(), Text: "Delete the old backups on the test server. How to undo: they cannot be restored.", Heavy: true})
 		b.settle()

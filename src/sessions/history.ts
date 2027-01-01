@@ -3,9 +3,10 @@
 // there, and only what was added to a transcript since the last look is read.
 import { constants, Database } from "bun:sqlite";
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, sep } from "node:path";
 import { redact } from "../report.ts";
+import { picksIn } from "./picks.ts";
 import { codexAddress } from "./address.ts";
 
 export type Agent = "claude" | "codex";
@@ -35,7 +36,7 @@ export interface Doing {
   stood?: Stood;
 }
 /** A line `[ocs-status: done] why` at the end of a turn. */
-export interface Stood { state: string; text: string; at: number }
+export interface Stood { state: string; text: string; at: number; /** The choices it gave with a question. */ picks?: string[] }
 export interface Roots { claude: string; codex: string; db: string }
 export const roots = (env: NodeJS.ProcessEnv = process.env, home = homedir()): Roots => ({
   claude: env.CLAUDE_CONFIG_DIR || join(home, ".claude"), codex: env.CODEX_HOME || join(home, ".codex"),
@@ -74,7 +75,7 @@ function statusIn(said: string, at: number, into: Found): void {
   const reason = [...said.matchAll(/^\[ocs-status: ?[a-z-]+\][ \t]*(\S.*)$/gm)].at(-1)?.[1];
   if (reason) (into.now ??= {}).status = { text: flat(reason), at };
   const last = [...said.matchAll(/^\[ocs-status: ?([a-z-]+)\](.*)$/gm)].at(-1);
-  if (last) into.stood = { state: last[1]!, text: flat(last[2]!), at };
+  if (last) { const picks = last[1] === "needs-user" ? picksIn(said) : []; into.stood = { state: last[1]!, text: flat(last[2]!), at, ...(picks.length > 0 ? { picks } : {}) }; }
 }
 const slug = (dir: string) => dir.replace(/[^a-zA-Z0-9]/g, "-");
 
@@ -448,7 +449,7 @@ export class History {
     // A name given a moment ago is not in the list yet.
     const tab = (this.db.query("select name from tabs where id=?").get(p.id) as { name: string } | null)?.name, title = (!readable(tab ?? "") && readable(oneLine(got.title ?? ""))) || p.title;
     return { id: p.id, title: redact(title).text, dir: p.dir, text: redact(said?.text ?? "").text, from, at: said?.at ?? 0, last, stale: from !== "" && from !== "prompt" && holds === undefined,
-      ...(got.stood && last - got.stood.at < 1_000 ? { stood: { ...got.stood, text: redact(got.stood.text).text } } : {}) };
+      ...(got.stood && last - got.stood.at < 1_000 ? { stood: { ...got.stood, text: redact(got.stood.text).text, ...(got.stood.picks ? { picks: got.stood.picks.map((x) => redact(x).text) } : {}) } } : {}) };
   }
 
   private stands = new Map<string, { to: number; size: number; mtime: number; print: string; list: Stood[] }>();
@@ -514,9 +515,9 @@ export class History {
   }
 
   /** What a session waits for the user with, by the last line of its turn. */
-  awaits(id: string, now = Date.now()): { text: string; at: number } | undefined {
+  awaits(id: string, now = Date.now()): { text: string; at: number; picks?: string[] } | undefined {
     const s = this.doing(id, now, true)?.stood;
-    return s?.state === "needs-user" && s.text !== "" ? { text: s.text, at: s.at } : undefined;
+    return s?.state === "needs-user" && s.text !== "" ? { text: s.text, at: s.at, ...(s.picks ? { picks: s.picks } : {}) } : undefined;
   }
 
   /** When the user last typed something in it, in ms; 0 when the end of its transcript does not tell. */
@@ -570,4 +571,10 @@ export function projectOf(dir: string, closed = asksFirst(dir) && dir !== here()
   if (projects.size > 5_000) projects.clear();
   projects.set(dir, p);
   return p;
+}
+/** Is that a project at all? Not the home folder, nor one for things that do not last. */
+export function inProject(cwd: string, home = homedir()): boolean {
+  const { dir } = projectOf(cwd), plain = (d: string) => d.replace(/^\/private(?=\/)/, "").replace(/[\\/]+$/, "");
+  const at = plain(dir);
+  return at !== "" && at !== plain(home) && !["/tmp", "/var/tmp", "/var/folders", plain(tmpdir())].some((t) => at === t || at.startsWith(t + sep));
 }

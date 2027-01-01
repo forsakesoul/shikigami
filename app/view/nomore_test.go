@@ -41,7 +41,7 @@ func TestRulesOnPhone(t *testing.T) {
 	b.d.Allow("c2", "对账脚本", "改测试环境", "net.md#VPN", "只报结论")
 	b.settle()
 	w := b.m.T.InForce
-	b.click(w.Title)
+	b.click(b.m.T.Shelves.Names[setTrust]) // it leads straight to them
 	b.has(w.OnMac, b.m.T.Allowed.Mandate)
 	for _, r := range ui.Untrack(b.m.inForce) {
 		if r.where == ofPerson {

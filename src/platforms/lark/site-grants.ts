@@ -40,7 +40,7 @@ const isGrant = (x: unknown): x is Grant => {
 /** The same login at the same place. The whole host counts, and a frame that was not there before is another place. */
 const sameSite = (a: Site, b: Site): boolean => a.host === b.host && a.frame === b.frame && a.manager === b.manager && a.item === b.item;
 export const holds = (g: Grant, at: number): boolean => (g.until !== undefined ? g.until > at : at - Math.max(g.at, g.last ?? 0) < IDLE_MS);
-const key = (desk: Desk, project: string): string => projectKey(projectOf(desk, project));
+export const key = (desk: Desk, project: string): string => projectKey(projectOf(desk, project));
 /** The one that covers this. What is about money needs a yes each time, whatever is in the list. */
 export function covering(list: readonly Grant[], desk: Desk, project: string, site: Site, at: number): Grant | undefined {
   if (guarded(site) || projectKey(project) === "") return undefined;

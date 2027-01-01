@@ -16,7 +16,7 @@ import (
 // The copies are in the settings, each with a way back that says first what
 // changes and what does not. The way back can be gone back on.
 func TestBackup(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setDevices)
 	w := b.m.T.Backup
 	b.tt = ui.NewTester(b.m.Main, 1080, 5000)
 	b.settle()
@@ -57,7 +57,7 @@ func TestBackupFile(t *testing.T) {
 	defer func() { copyFrom, copyTo = from, to }()
 	copyFrom = func(string, string) string { return "/Users/nora/old.sgbackup" }
 	copyTo = func(_, _, name string) string { return "/Users/nora/" + name }
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setDevices)
 	w := b.m.T.Backup
 	b.tt = ui.NewTester(b.m.Main, 1080, 5000)
 	b.settle()
@@ -110,7 +110,7 @@ func TestBackupShots(t *testing.T) {
 		t.Skip("SHOTS is not set")
 	}
 	for _, lang := range []string{"zh-Hans", "es"} {
-		b := open(t, demo.Normal, pageSettings)
+		b := within(t, demo.Normal, setDevices)
 		b.d.Speak(lang)
 		b.m.Speak(words.For(lang))
 		b.m.unfold("backup")

@@ -80,7 +80,7 @@ func (b *bench) pages() (out []string) {
 // the overview and of the settings. Who adds one decides that here.
 func TestEveryPartSaysWhatItGoesBy(t *testing.T) {
 	files, set := map[string]*ast.File{}, token.NewFileSet()
-	for _, name := range []string{"model.go", "fit.go", "home.go", "settings.go"} {
+	for _, name := range []string{"model.go", "fit.go", "home.go", "shelves.go"} {
 		x, err := parser.ParseFile(set, name, nil, 0)
 		if err != nil {
 			t.Fatal(err)
@@ -115,10 +115,21 @@ func TestEveryPartSaysWhatItGoesBy(t *testing.T) {
 	}
 	// These say themselves whether there is something to show, whatever is connected.
 	always := map[string][]string{
-		"home":        {"hero", "twiceNote", "behind", "late", "connectFirst", "forYou", "loosened", "handing", "whenFree", "board", "stuck", "onlyThere"},
-		"allSettings": {"rulesRow", "lookSection", "aloudSection", "sealSection", "macSection", "aboutSection", "twiceNote", "farSection", "onlyThere", "reread", "connections", "receiveSection", "deviceSection", "noticeSection", "permitSection", "trustSection", "allowed", "aiSetting", "updateSection", "backupSection", "problemSection", "putAway"},
+		"home": {"hero", "twiceNote", "behind", "late", "connectFirst", "forYou", "loosened", "handing", "whenFree", "board", "stuck", "onlyThere"},
+		// What is on the pages of the settings has to be in knobs, too: see TestEverySettingHasAPlace.
+		"generalPage": {"item", "Choose", "updateSection", "aloudSection", "doors"},
+		"linksPage":   {"connections", "doors"},
+		"aiPage":      {"aiSetting", "doors"},
+		"learnPage":   {"item"},
+		"trustPage":   {"item", "toggle", "doors"},
+		"devicesPage": {"sealSection", "macSection", "farSection", "deviceSection", "backupSection"},
+		"aboutPage":   {"aboutSection", "doors", "putAway"},
 	}
-	for file, fn := range map[string]string{"home.go": "home", "settings.go": "allSettings"} {
+	for fn := range always {
+		file := "shelves.go"
+		if fn == "home" {
+			file = "home.go"
+		}
 		for _, d := range files[file].Decls {
 			f, ok := d.(*ast.FuncDecl)
 			if !ok || f.Name.Name != fn {
@@ -168,14 +179,18 @@ func TestShowsWhatIsConnected(t *testing.T) {
 		if got, want := b.tt.HasText(w.Fit.First), len(x.on) == 0; got != want {
 			t.Errorf("%s: asks to connect one: %v", x.name, got)
 		}
-		b.m.Go(pageSettings)
 		b.tt = ui.NewTester(b.m.Main, 1080, 5200)
-		b.settle()
+		b.turn(setLinks)
 		// All that can be connected is listed, with what it adds.
-		b.has(w.Apps.Title, w.Fit.Lead, w.Dates.MacTitle, w.Mail, w.Notes.Title, w.WeCom.Name, w.Douyin.Name)
+		b.has(w.Shelves.Names[setLinks], w.Fit.Lead, w.Dates.MacTitle, w.Mail, w.Notes.Title, w.WeCom.Name, w.Douyin.Name)
 		chat := slices.ContainsFunc(x.on, func(a string) bool { return slices.Contains(desk.Apps, desk.App(a)) })
 		for text, want := range map[string]bool{w.TrustAll: slices.Contains(x.on, "lark"), w.TrustedList: chat, w.DelegateSection: chat, w.Net.MarkTitle: chat, w.KeepLearning: chat, w.Voice.Setting: chat || slices.Contains(x.on, "mail")} {
-			if got := b.tt.HasExactText(text); got != want {
+			got := false
+			for _, page := range []string{setAI, setTrust, setLearn} {
+				b.turn(page)
+				got = got || b.tt.HasExactText(text)
+			}
+			if got != want {
 				t.Errorf("%s: %q shows: %v", x.name, text, got)
 			}
 		}
@@ -258,7 +273,7 @@ func TestGoesAndComesBack(t *testing.T) {
 // What is connected and not wanted is put away where it was connected. The
 // search still finds it.
 func TestPutAside(t *testing.T) {
-	b := open(t, demo.Normal, pageSettings)
+	b := within(t, demo.Normal, setLinks)
 	b.tt = ui.NewTester(b.m.Main, 1080, 5200)
 	b.settle()
 	w := b.m.T
@@ -291,8 +306,8 @@ func TestFitShots(t *testing.T) {
 				if look == 0 {
 					continue
 				}
-				for page, high := range map[string]float32{pageHome: 1000, pageSettings: 2600, pageChats: 760} {
-					b := open(t, demo.Normal, page)
+				for page, high := range map[string]float32{pageHome: 1000, setLinks: 2600, pageChats: 760} {
+					b := within(t, demo.Normal, page)
 					b.speak(tag)
 					b.m.Appearance.Set(look)
 					b.only(x.on...)
