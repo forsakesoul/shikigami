@@ -28,6 +28,14 @@ const AI_SIGN_IN: Partial<Record<AiId, string>> = { codex: "codex login", claude
 const OWN_CODEX = 'CODEX_HOME="${SHIKIGAMI_HOME:-$HOME/.shikigami}/oncall/codex" codex login';
 const DAY = 864e5;
 
+// Attribution is observable. Whether it caused a stall is not (#643).
+const rexAdvice: Record<Locale, string> = {
+  zh: "Rex 仍在式神名下。更新式神不会替换已运行的 Rex。先保存工作，等所有会话结束后再手动重启 Rex 服务，然后重新检查。仅凭这一项不能确定卡顿原因。",
+  en: "Rex is still attributed to Shikigami. Updating Shikigami leaves that server running. Save your work, wait for all sessions to end, then restart the Rex server manually and check again. This alone does not explain a slowdown.",
+  ja: "Rex は式神のプロセスとして扱われています。式神を更新しても起動中の Rex は変わりません。作業を保存し、すべてのセッションが終わってから Rex サーバーを手動で再起動して確認してください。これだけでは遅延の原因は分かりません。",
+  es: "macOS sigue atribuyendo Rex a Shikigami. Al actualizar Shikigami, el servidor sigue en marcha. Guarda el trabajo y espera a que terminen todas las sesiones antes de reiniciar manualmente el servidor de Rex. Vuelve a comprobarlo. Este dato por sí solo no explica la lentitud.",
+};
+
 const words: Record<Locale, {
   run: string; ago: (s: number) => string; never: string; up: (when: string) => string; down: string; still: (when: string) => string; itself: string; starting: string; learning: (apps: string) => string;
   ready: string; signin: string; wechat: string; unclear: string; later: string; approval: string; unused: string; paused: string; nobody: string; trial: string;
@@ -112,6 +120,9 @@ export function checkup(main: Desk, seen: Seen, l: Locale, env: NodeJS.ProcessEn
   // Says nothing about on-call itself: for reports of a slow or stuck Mac (#643).
   if (seen.rex === "silent") out.push({ mark: "·", text: w.rexSilent });
   else if (seen.rex) out.push({ mark: seen.rex.owner === null ? "✓" : "·", text: w.rex(seen.rex.version, new Date(seen.rex.since).toLocaleString("sv-SE").slice(0, 16)) + sep + (seen.rex.owner === null ? w.rexOwn : w.rexOther(seen.rex.owner)) });
+  if (seen.rex && seen.rex !== "silent" && /^shikigami(?:-arm64|-x64)?$/i.test(seen.rex.owner ?? "")) {
+    out.push({ mark: "·", text: rexAdvice[l] });
+  }
   const wrong = appErrors(env, now);
   const ok = !none && out.every((x) => x.mark !== "✗");
   return { ok, text: ["shikigami " + version + " · " + (seen.os ?? process.platform + " " + process.arch),
