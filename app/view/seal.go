@@ -65,6 +65,14 @@ func (m *Model) agreeHere(id string) {
 	}()
 }
 
+// sealOffer stands at a request that a tap still does for, until a phone is
+// registered.
+func (m *Model) sealOffer() {
+	ui.Row().Style(s.Justify(s.End)).Children(func() {
+		button(m.T.Seal.Offer, nil, bare, func() { m.sealing.Set(&sealing{over: make(chan struct{})}) }).Disabled(m.locked)
+	})
+}
+
 func (m *Model) sealFail(err error) {
 	t := m.T.Seal
 	switch {

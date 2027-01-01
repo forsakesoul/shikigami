@@ -163,8 +163,13 @@ test("a phone's plain yes does for small things alone, where the Mac can take a 
   expect(no.message).toContain("phone's settings"); // where to register
   expect((await act(told, { do: "agree", id: "small" })).ask.question).toBeString();
   expect((await act(told, { do: "refuse", id: "bad" })).error).toBeUndefined();
+  // No phone registered yet: a tap does as it always did, for an old phone app as well, and a new one is told that it could be more.
+  const soon = await hello({ folks: true, seal: "soon" });
+  expect((soon.state() as any).asks.filter((a: any) => a.id === "big").map((a: any) => [a.sealable, a.heavy])).toEqual([[true, undefined]]);
+  expect((await act(soon, { do: "agree", id: "big" })).ask.question).toBeString();
   // On a Mac that cannot take a signature all stays as it was.
   const plain = await hello({ folks: true });
+  expect((plain.state() as any).asks.some((a: any) => a.sealable || a.heavy)).toBe(false);
   expect((await act(plain, { do: "agree", id: "big" })).ask.question).toBeString();
   // The signed one comes from the app's window alone, and to what stood there.
   expect((await act(told, { do: "sealed", id: "big", request: "Delete the old backups" })).error).toBe("readonly");

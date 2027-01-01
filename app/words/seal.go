@@ -6,9 +6,11 @@ package words
 type Seal struct {
 	// The question on the phone, before the first yes of this kind.
 	Title, Sub, Start, Later string
-	Code, CodeSub            string
-	No, Done                 string
-	NoFace, MacOld           string
+	// Offer leads there while a tap still does.
+	Offer          string
+	Code, CodeSub  string
+	No, Done       string
+	NoFace, MacOld string
 	// The row in the phone's settings.
 	Row, On, Off string
 	// Work is the title over a request, and Yes its button. Week stands where a
@@ -27,7 +29,8 @@ type Seal struct {
 
 var sealZh = Seal{
 	Title:   "先登记这台手机",
-	Sub:     "让会话登录网站，或者同意删数据、花钱、给权限和密钥、发生产，都要确认是你本人。登记一次就行：点「登记」，再到 Mac 上打开式神，核对同一串码。以后每次同意都要刷脸或按指纹。不登记也可以在 Mac 上同意，别的请示照常在手机上点。",
+	Sub:     "登记以后，刷脸或按指纹就能让会话登录网站。删数据、花钱、给权限和密钥、发生产，也要这样确认是你本人才算同意，在你所有手机上都一样。点「登记」，再到 Mac 上打开式神，核对同一串码，只做一次。别的请示照常在手机上点，在 Mac 上也都能同意。",
+	Offer:   "登记这台手机，以后刷脸同意",
 	Start:   "登记",
 	Later:   "以后再说",
 	Code:    "到 Mac 上核对这串码",
@@ -38,7 +41,7 @@ var sealZh = Seal{
 	MacOld:  "Mac 上的式神还不能登记手机。先更新它，或者直接在 Mac 上同意。",
 	Row:     "在手机上同意高风险的事",
 	On:      "已登记，每次都要刷脸或按指纹。要收回，在 Mac 的「设置 > 设备和备份」里点。",
-	Off:     "登录网站、删数据、花钱、给权限和密钥、发生产。要先登记这台手机，在 Mac 上核对一次。",
+	Off:     "刷脸或按指纹同意登录网站、删数据、花钱、给权限和密钥、发生产。先登记这台手机，在 Mac 上核对一次。",
 	Work:    "同意这件事？",
 	Yes:     "同意",
 	Week:    "7 天内，这个项目的会话登别的网站也不用问，新网站第一次登会写进日报。跟钱或密码有关的网站除外。随时能收回。",
@@ -55,7 +58,8 @@ var sealZh = Seal{
 
 var sealEn = Seal{
 	Title:   "Register this phone first",
-	Sub:     "Signing in to websites, deleting, spending, giving access or keys, and going live all need to be confirmed by you in person. You register once: tap Register, open Shikigami on the Mac, and compare the code. After that each yes takes your face or fingerprint. You can also agree on the Mac, and other requests work here as before.",
+	Sub:     "Once registered, your face or fingerprint lets sessions sign in to websites. Deleting, spending, giving access or keys, and going live then need it too, on all your phones. Tap Register, open Shikigami on the Mac, and compare the code. You do this once. Other requests work here as before, and you can always agree on the Mac.",
+	Offer:   "Register this phone to agree with your face",
 	Start:   "Register",
 	Later:   "Not now",
 	Code:    "Compare this code on the Mac",
@@ -66,7 +70,7 @@ var sealEn = Seal{
 	MacOld:  "Shikigami on the Mac cannot register phones yet. Update it, or agree on the Mac.",
 	Row:     "Agree to high-risk work on this phone",
 	On:      "Registered. Each yes takes your face or fingerprint. To take this back, open Settings > Devices and backup on the Mac.",
-	Off:     "Website sign-ins, deleting, spending, access and keys, going live. Register this phone first, with one check on the Mac.",
+	Off:     "Your face or fingerprint for website sign-ins, deleting, spending, access and keys, going live. Register this phone first, with one check on the Mac.",
 	Work:    "Agree to this?",
 	Yes:     "Agree",
 	Week:    "For 7 days, sessions in this project can sign in to other sites too without asking. The first time at a new site is in the daily report. Sites with money or passwords are left out. You can take it back at any time.",
@@ -85,7 +89,8 @@ var sealEn = Seal{
 
 var sealJa = Seal{
 	Title:   "先にこのスマホを登録してください",
-	Sub:     "サイトへのログイン、データの削除、支払い、権限や鍵の付与、本番への反映は、本人の確認が必要です。登録は 1 回だけです。「登録」を押し、Mac で式神を開いて同じコードか確かめてください。以後は承認のたびに顔か指紋で確認します。登録しなくても Mac で承認でき、ほかの依頼はこれまでどおりスマホで答えられます。",
+	Sub:     "登録すると、顔か指紋でセッションのサイトへのログインを承認できます。データの削除、支払い、権限や鍵の付与、本番への反映も、すべてのスマホで同じ確認が必要になります。「登録」を押し、Mac で式神を開いて同じコードか確かめてください。1 回だけで済みます。ほかの依頼はこれまでどおりスマホで答えられ、Mac ではいつでも承認できます。",
+	Offer:   "このスマホを登録して、顔で承認",
 	Start:   "登録",
 	Later:   "あとで",
 	Code:    "Mac でこのコードを確かめてください",
@@ -115,7 +120,8 @@ var sealJa = Seal{
 
 var sealEs = Seal{
 	Title:   "Primero registra este móvil",
-	Sub:     "Iniciar sesión en sitios, borrar datos, gastar, dar acceso o claves y publicar en producción requieren que confirmes que eres tú. Se registra una sola vez: toca Registrar, abre Shikigami en el Mac y compara el código. Después, cada aceptación pide tu cara o tu huella. También puedes aceptar en el Mac, y las demás peticiones siguen igual aquí.",
+	Sub:     "Una vez registrado, tu cara o tu huella deja que las sesiones entren en sitios. Borrar datos, gastar, dar acceso o claves y publicar en producción también la pedirán, en todos tus móviles. Toca Registrar, abre Shikigami en el Mac y compara el código. Se hace una sola vez. Las demás peticiones siguen igual aquí, y en el Mac siempre puedes aceptar.",
+	Offer:   "Registrar este móvil para aceptar con la cara",
 	Start:   "Registrar",
 	Later:   "Ahora no",
 	Code:    "Compara este código en el Mac",

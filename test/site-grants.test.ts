@@ -1,7 +1,10 @@
 // Signing in to websites with the user's yes (#748). The browser, the password manager and all logins are made up.
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { decide, type Ask } from "../src/platforms/lark/oncall-ask.ts";
 import { covering, endGrant, entries, grants, guarded, heldUntil, HOLD_MS, IDLE_MS, isSite, mayEnter, Sites, type Choice, type Grant, type Site } from "../src/platforms/lark/site-grants.ts";
+import { openedIn, projectHere } from "../src/sessions/folder.ts";
 import { didSignIn, signin, siteWords } from "../src/platforms/lark/signin.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { lostPhone } from "../src/platforms/lark/oncall-phone.ts";
@@ -21,7 +24,7 @@ const fresh = () => { app = new Sites(desk, { now: Date.now, mayAct: async () =>
 const later = (ms: number) => setSystemTime(new Date(Date.now() + ms));
 const tick = async (ms: number) => { later(ms); await app.look(); };
 const run: CliRun = async (args) => { calls.push([...args]); return { code: 0, stdout: JSON.stringify(args.includes("--check") ? page : result), stderr: "" }; };
-const go = async (o: { me?: string; project?: string } = {}) => { out = []; await signin(desk, ["tab1", "--why", "to read the build log", "--project", o.project ?? "Atlas"], () => o.me ?? ONE, { run, now: Date.now, wait: tick, print: (s) => out.push(s), manager: "bitwarden" }); return out.join("\n"); };
+const go = async (o: { me?: string; project?: string } = {}) => { out = []; await signin(desk, ["tab1", "--why", "to read the build log"], () => o.me ?? ONE, { here: o.project ?? "Atlas", run, now: Date.now, wait: tick, print: (s) => out.push(s), manager: "bitwarden" }); return out.join("\n"); };
 const open = () => (desk.db.query("select v from local where k glob 'ask:*' order by rowid").all() as { v: string }[]).map((r) => JSON.parse(r.v) as Ask).filter((a) => a.state === "open");
 const at = (s: Site) => { const web = (h: string) => (h.startsWith("http://") ? h : "https://" + h); page = { success: true, data: { host: "whatever", ...(s.frame ? { frame: web(s.frame) } : {}), item: s.item, name: s.name, origin: web(s.host) } }; };
 const give = (a: Ask, choice: Choice, seen: Partial<{ project: string; site: Site; request: string }> = {}) => { const g = app.give(a.id, { project: a.site!.project, site: a.site!.at, request: a.text, ...seen }, (x) => x.text, choice, choice === "today" ? Date.now() + 60 * MIN : 0); if (typeof g === "object") { kept.push(g); told(); } return g; };
@@ -190,7 +193,7 @@ test("nobody answers: it stays; a no holds for the day; and without the app nobo
   await expect(go({ me: TWO })).rejects.toThrow("said no");
   later(DAY);
   expect(await go()).toContain("The user is asked");
-  await expect(signin(desk, ["tab1", "--why", "x", "--project", "Atlas"], () => ONE, { run, now: Date.now, wait: async (ms) => later(ms), manager: "bitwarden" })).rejects.toThrow("does not answer");
+  await expect(signin(desk, ["tab1", "--why", "x"], () => ONE, { here: "Atlas", run, now: Date.now, wait: async (ms) => later(ms), manager: "bitwarden" })).rejects.toThrow("does not answer");
 });
 test("what the browser says is not believed blindly, and the question is there in every language", async () => {
   page = { success: true, data: { candidates: [{ id: "a", name: "Work" }, { id: "b", name: "Private" }] } };
@@ -222,4 +225,37 @@ test("a yes for a whole project from a phone ends after seven days at the latest
   expect(grants(desk).map((x) => x.id)).toEqual(["mac"]);
   await app.look();
   expect(kept.map((x) => x.id)).toEqual(["mac"]); // the app forgot it
+});
+test("a session uses what was allowed for its own project, not for one that it names", async () => {
+  await go();
+  give(open()[0]!, "project");
+  const names = (here: string, ...named: string[]) => { out = []; return signin(desk, ["tab1", "--why", "x", ...(named[0] ? ["--project", named[0]] : [])], () => ONE, { here, run, now: Date.now, wait: tick, print: (s) => out.push(s), manager: "bitwarden" }); };
+  calls = [];
+  await expect(names("Nimbus", "Atlas")).rejects.toThrow("opened in the project Nimbus");
+  expect(open()).toHaveLength(0);
+  await names("atlas", "Atlas"); // the same one, written another way
+  expect(out.join()).toContain("Signed in");
+  // Its folder is no project: what it names is shown, and good for one time only.
+  await names("", "Atlas");
+  expect(out.join()).toContain("The user is asked");
+  const [a] = open();
+  expect(a!.site!.project).toBe("");
+  expect(a!.text).toContain("Project: Atlas (only the session says so");
+  for (const c of ["today", "always", "project"] as const) expect(give(a!, c)).toBe("never");
+  expect(give(a!, "once")).toBe("once");
+  await names("", "Atlas");
+  expect(out.join()).toContain("Signed in");
+  await names("", "Atlas");
+  expect(out.join()).toContain("The user is asked");
+});
+test("the project of a session is that of the folder it was opened in, wherever its command runs", () => {
+  const claude = tempDir("site-claude-"), repo = join(import.meta.dir, "..");
+  mkdirSync(join(claude, "sessions"));
+  writeFileSync(join(claude, "sessions", "77.json"), JSON.stringify({ pid: 77, sessionId: "aaaa0001-1111-4222-8333-444444444444", cwd: claude }));
+  writeFileSync(join(claude, "sessions", "78.json"), "{");
+  expect(openedIn(ONE, claude)).toBe(claude);
+  expect(projectHere(ONE, repo, claude)).toBe(""); // it went there, and is not from there
+  expect(openedIn(TWO, claude)).toBeUndefined();
+  expect(projectHere(TWO, repo, claude)).not.toBe("");
+  expect(openedIn("codex-aaaa0001", claude)).toBeUndefined();
 });

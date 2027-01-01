@@ -360,6 +360,9 @@ func (m *Model) ask(a desk.Ask) {
 				ui.Text(m.ago(a.At)).Style(small, s.NoWrap(true), s.Grow(1))
 				answers()
 			})
+			if a.Sealable && m.seals() != nil {
+				m.sealOffer()
+			}
 		})
 		return
 	}

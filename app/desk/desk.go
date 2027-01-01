@@ -395,6 +395,8 @@ type Ask struct {
 	// Heavy: it deletes, spends, gives access or goes live. A phone agrees to it
 	// with Seals alone.
 	Heavy bool
+	// Sealable: it would be Heavy, but no phone is registered yet, so a tap does.
+	Sealable bool
 	// Final is what of it cannot be undone, in the session's words.
 	Final string
 	// Same is the kind of work that the user can agree to as well; empty where
