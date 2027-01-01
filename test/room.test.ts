@@ -22,7 +22,7 @@ let n = 0;
 const trust = (...dirs: string[]) => writeFileSync(config, JSON.stringify({ n: "x".repeat(++n), projects: Object.fromEntries(dirs.map((d) => [d, { hasTrustDialogAccepted: true }])) }));
 const had = existsSync(claude);
 beforeEach(() => { rmSync(join(process.env.SHIKIGAMI_HOME!, "oncall", "ai.json"), { force: true }); trust(); if (!had) { mkdirSync(dirname(claude), { recursive: true }); writeFileSync(claude, ""); chmodSync(claude, 0o755); } });
-afterEach(() => { rmSync(config, { force: true }); if (!had) rmSync(claude, { force: true }); rmSync(OURS, { recursive: true, force: true }); });
+afterEach(() => { rmSync(join(process.env.SHIKIGAMI_HOME!, "oncall", "ai.json"), { force: true }); rmSync(config, { force: true }); if (!had) rmSync(claude, { force: true }); rmSync(OURS, { recursive: true, force: true }); });
 const folder = () => realpathSync(tempDir("room-"));
 
 test("a folder is trusted by itself or through one above it, the home folder never", () => {
