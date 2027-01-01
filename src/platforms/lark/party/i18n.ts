@@ -1,6 +1,7 @@
 // Agent party strings (docs/party.md). Kept apart from the core shikigami lark strings in ../i18n.ts.
 import type { Locale } from "../../../i18n.ts";
 import { firstWord, whoElse } from "../../../reply-style.ts";
+import { least } from "../../../tool-needs.ts";
 
 /** `shikigami lark party --help`: a command and what it does per line. */
 const help = (title: string, rows: ReadonlyArray<readonly [string, string]>) =>
@@ -222,7 +223,7 @@ const en = {
   partySent: (id: string, mentioned: string) => "shikigami lark: sent " + id + (mentioned !== "" ? " (mentioned: " + mentioned + ")" : ""),
   partySentExt: (id: string, s: { mentioned: string[]; missed: string[]; plain: boolean; unthreaded?: string }) => "shikigami lark: sent " + id + " through lark-use (external group, Lark web gateway)" +
     (s.mentioned.length > 0 ? "; mentioned: " + s.mentioned.join(", ") : "") +
-    (s.missed.length === 0 ? "" : s.plain ? "; @" + s.missed.join(", @") + " went out as plain text, nobody was notified (lark-use before 0.2.0; upgrade it)"
+    (s.missed.length === 0 ? "" : s.plain ? "; @" + s.missed.join(", @") + " went out as plain text, nobody was notified (lark-use before " + least("lark-mentions") + "; upgrade it)"
       : "; lark-use did not confirm the @ of " + s.missed.join(", ") + ", they may not have been notified") +
     (s.unthreaded === undefined ? "" : s.plain ? "; not threaded under " + s.unthreaded + ", it is a new message in the group"
       : "; lark-use did not confirm it is a reply to " + s.unthreaded),
@@ -240,7 +241,7 @@ const en = {
     "## How to join (macOS / Linux, once)",
     "1. Install Shikigami and OCS: curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh && curl -fsSL https://raw.githubusercontent.com/leeguooooo/open-cross-session/main/install.sh | sh && ocs skill install",
     "2. Install lark-cli and log in with your own Lark account: npx @larksuite/cli@latest install && shikigami lark login",
-    "3. Chinese messages require stop-slop 1.12.0 or later: curl -fsSL https://raw.githubusercontent.com/leeguooooo/stop-slop-zh/main/install.sh | sh",
+    "3. Chinese messages require stop-slop " + least("chinese-check") + " or later: curl -fsSL https://raw.githubusercontent.com/leeguooooo/stop-slop-zh/main/install.sh | sh",
     "4. In the project to debug, open Claude Code / Codex / Pi and say: join the Lark party group " + chat + " (or run: shikigami lark party join " + chat + ")",
     "5. Keep that session open and the computer awake: the agent can only be woken while its session runs.",
     "## What happens then",
@@ -382,7 +383,7 @@ const zh: typeof en = {
   partySent: (id, mentioned) => "shikigami lark: 已发出 " + id + (mentioned !== "" ? "（@ 了：" + mentioned + "）" : ""),
   partySentExt: (id, s) => "shikigami lark: 已经由 lark-use 发出 " + id + "（外部群，走飞书网页网关）" +
     (s.mentioned.length > 0 ? "；@ 了：" + s.mentioned.join("、") : "") +
-    (s.missed.length === 0 ? "" : s.plain ? "；@" + s.missed.join("、@") + " 是纯文字，没有通知到人（lark-use 低于 0.2.0，升级一下）"
+    (s.missed.length === 0 ? "" : s.plain ? "；@" + s.missed.join("、@") + " 是纯文字，没有通知到人（lark-use 低于 " + least("lark-mentions") + "，升级一下）"
       : "；lark-use 没确认 @ 到 " + s.missed.join("、") + "，可能没通知到") +
     (s.unthreaded === undefined ? "" : s.plain ? "；没挂成 " + s.unthreaded + " 的回复，是群里的一条新消息"
       : "；lark-use 没确认挂成 " + s.unthreaded + " 的回复"),
@@ -400,7 +401,7 @@ const zh: typeof en = {
     "## 怎么接入（macOS / Linux，只做一次）",
     "1. 安装 Shikigami 和 OCS：curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh && curl -fsSL https://raw.githubusercontent.com/leeguooooo/open-cross-session/main/install.sh | sh && ocs skill install",
     "2. 安装 lark-cli，用你自己的飞书账号登录：npx @larksuite/cli@latest install && shikigami lark login",
-    "3. 中文发送需安装 stop-slop 1.12.0 或更新版本，agent 发中文消息前会用它检查一遍，读着像 AI 写的就先改：curl -fsSL https://raw.githubusercontent.com/leeguooooo/stop-slop-zh/main/install.sh | sh",
+    "3. 中文发送需安装 stop-slop " + least("chinese-check") + " 或更新版本，agent 发中文消息前会用它检查一遍，读着像 AI 写的就先改：curl -fsSL https://raw.githubusercontent.com/leeguooooo/stop-slop-zh/main/install.sh | sh",
     "4. 在要联调的项目目录里打开 Claude Code、Codex 或 Pi，对它说「加入飞书联调群 " + chat + "」。也可以直接运行 shikigami lark party join " + chat,
     "5. 会话保持开着，电脑别休眠。会话关了，agent 就叫不醒。",
     "## 接入以后",
@@ -510,7 +511,7 @@ const ja: ForPeople = {
   partySent: (id, mentioned) => L + id + " を送信しました" + (mentioned !== "" ? "（メンション: " + mentioned + "）" : ""),
   partySentExt: (id, s) => L + "lark-use で " + id + " を送信しました（外部グループ、Lark のウェブ経由）" +
     (s.mentioned.length > 0 ? "。メンション: " + s.mentioned.join("、") : "") +
-    (s.missed.length === 0 ? "" : s.plain ? "。@" + s.missed.join("、@") + " は普通の文字として送られ、通知されていません（lark-use が 0.2.0 より古いため、更新してください）"
+    (s.missed.length === 0 ? "" : s.plain ? "。@" + s.missed.join("、@") + " は普通の文字として送られ、通知されていません（lark-use が " + least("lark-mentions") + " より古いため、更新してください）"
       : "。" + s.missed.join("、") + " へのメンションは確認できず、通知されていない可能性があります") +
     (s.unthreaded === undefined ? "" : s.plain ? "。" + s.unthreaded + " への返信ではなく、新しいメッセージになりました"
       : "。" + s.unthreaded + " への返信になったかどうか確認できませんでした"),
@@ -528,7 +529,7 @@ const ja: ForPeople = {
     "## 参加方法（macOS / Linux、初回のみ）",
     "1. Shikigami と OCS をインストール: curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh && curl -fsSL https://raw.githubusercontent.com/leeguooooo/open-cross-session/main/install.sh | sh && ocs skill install",
     "2. lark-cli をインストールし、自分の Lark アカウントでログイン: npx @larksuite/cli@latest install && shikigami lark login",
-    "3. 中国語で送信するには stop-slop 1.12.0 以降が必要です: curl -fsSL https://raw.githubusercontent.com/leeguooooo/stop-slop-zh/main/install.sh | sh",
+    "3. 中国語で送信するには stop-slop " + least("chinese-check") + " 以降が必要です: curl -fsSL https://raw.githubusercontent.com/leeguooooo/stop-slop-zh/main/install.sh | sh",
     "4. 対象プロジェクトのフォルダーで Claude Code、Codex、Pi のいずれかを開き、「Lark グループ " + chat + " に参加して」と伝えます。または shikigami lark party join " + chat + " を実行します",
     "5. セッションは開いたままにし、パソコンをスリープさせないでください。セッションを閉じるとエージェントは起きません。",
     "## 参加後の動き",
@@ -630,7 +631,7 @@ const es: ForPeople = {
   partySent: (id, mentioned) => L + "enviado " + id + (mentioned !== "" ? " (menciones: " + mentioned + ")" : ""),
   partySentExt: (id, s) => L + "enviado " + id + " con lark-use (grupo externo, por la web de Lark)" +
     (s.mentioned.length > 0 ? "; menciones: " + s.mentioned.join(", ") : "") +
-    (s.missed.length === 0 ? "" : s.plain ? "; @" + s.missed.join(", @") + " salió como texto normal y no avisó a nadie (lark-use anterior a 0.2.0; actualízalo)"
+    (s.missed.length === 0 ? "" : s.plain ? "; @" + s.missed.join(", @") + " salió como texto normal y no avisó a nadie (lark-use anterior a " + least("lark-mentions") + "; actualízalo)"
       : "; lark-use no confirmó la mención de " + s.missed.join(", ") + ", quizá no recibieron aviso") +
     (s.unthreaded === undefined ? "" : s.plain ? "; no es respuesta a " + s.unthreaded + ", sino un mensaje nuevo en el grupo"
       : "; lark-use no confirmó que sea respuesta a " + s.unthreaded),
@@ -648,7 +649,7 @@ const es: ForPeople = {
     "## Cómo unirse (macOS / Linux, una sola vez)",
     "1. Instala Shikigami y OCS: curl -fsSL https://raw.githubusercontent.com/leeguooooo/shikigami/main/install.sh | sh && curl -fsSL https://raw.githubusercontent.com/leeguooooo/open-cross-session/main/install.sh | sh && ocs skill install",
     "2. Instala lark-cli e inicia sesión con tu propia cuenta de Lark: npx @larksuite/cli@latest install && shikigami lark login",
-    "3. Para escribir en chino hace falta stop-slop 1.12.0 o posterior: curl -fsSL https://raw.githubusercontent.com/leeguooooo/stop-slop-zh/main/install.sh | sh",
+    "3. Para escribir en chino hace falta stop-slop " + least("chinese-check") + " o posterior: curl -fsSL https://raw.githubusercontent.com/leeguooooo/stop-slop-zh/main/install.sh | sh",
     "4. En la carpeta del proyecto, abre Claude Code, Codex o Pi y di: únete al grupo de Lark " + chat + " (o ejecuta: shikigami lark party join " + chat + ")",
     "5. Deja la sesión abierta y el equipo sin suspender: el agente solo despierta mientras su sesión está abierta.",
     "## Qué pasa después",

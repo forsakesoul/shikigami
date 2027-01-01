@@ -6,7 +6,8 @@ import { choose } from "../src/ai.ts";
 import { workCommand } from "../src/platforms/lark/oncall-session.ts";
 import { Sessions, systemDeps } from "../src/sessions/index.ts";
 import { chooseAuto } from "../src/update-state.ts";
-import { keepTools, openVault, said, toolDeps, Tools, type Asks, type ToolDeps } from "../src/tools.ts";
+import { keepTools } from "../src/keep-tools.ts";
+import { openVault, said, toolDeps, Tools, type Asks, type ToolDeps } from "../src/tools.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -221,8 +222,10 @@ const kept = (over: object, env: Record<string, string>) => {
     if (args.includes("--members")) state.members = args[1] === "enable";
     return { code: 0, stderr: "", stdout: JSON.stringify(args[0] === "auto" ? state : { clis: [{ name: "mail-use" }, { name: "shikigami" }, { name: "lark-use" }, { name: "lark-cli-ext" }] }) };
   };
-  return { calls, state, go: (at = 1e12) => keepTools(env, { use: () => run, now: () => at }) };
+  return { calls, state, go: (at = 1e12) => keepTools(env, { ...still, use: () => run, now: () => at }) };
 };
+/** No tool is here, and nothing is going on. */
+const still = { have: async () => null, slop: async () => undefined, busy: () => false, quiet: 0, bring: async () => false, wait: async () => {} };
 const place = () => { const HOME = tempDir("tools-home-"); mkdirSync(HOME, { recursive: true }); return { HOME, SHIKIGAMI_HOME: HOME + "/.shikigami", XDG_CACHE_HOME: HOME + "/.cache" }; };
 
 test("the tools are upgraded once a day with Shikigami, which is not asked to upgrade itself", async () => {
@@ -251,7 +254,7 @@ test("the user's own schedule is left alone", async () => {
   chooseAuto("off", env);
   expect(await k.go()).toBe("theirs");
   expect(k.calls).toEqual([["auto", "status", "--json"]]);
-  expect(await keepTools({ ...env, CI: "1" }, { use: () => null, now: () => 0 })).toBe("none");
+  expect(await keepTools({ ...env, CI: "1" }, { ...still, use: () => null, now: () => 0 })).toBe("none");
 });
 
 // ---- the first look at the page ----

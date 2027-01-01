@@ -80,6 +80,9 @@ func (m *Model) wecom() {
 			return x.Trouble
 		}, func(why string) {
 			text := t.Troubles[why]
+			if why == "old" && len(ui.Untrack(m.box).Short) > 0 {
+				text = "" // said below, with what comes next
+			}
 			if text == "" {
 				return
 			}
@@ -89,6 +92,7 @@ func (m *Model) wecom() {
 				}
 			})
 		})
+		m.short("wechat-use", "wecom")
 		ui.Column().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
 			ui.Column().Style(card).Children(func() {
 				setting(t.Switch, t.SwitchSub, func() {

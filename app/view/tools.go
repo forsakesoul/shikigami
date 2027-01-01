@@ -67,6 +67,8 @@ func (m *Model) toolbox() {
 	m.column(t.Title, nil)
 	m.sheet(func() {
 		m.toolTrouble("")
+		m.short("", "")
+		m.oldCopies("")
 		m.restExtras()
 		ui.DynamicOn(func() string { // drawn anew only when there are other tools, not when one of them stands otherwise
 			var ids strings.Builder
@@ -137,6 +139,48 @@ func (m *Model) toolTrouble(id string) {
 		if text != "" {
 			notice(text, func() { button(t.Close, nil, bare, m.press(desk.ToolCalm, "", "")).Disabled(m.locked) })
 		}
+	})
+}
+
+// short says of tools that are too old what does not work for that, with the
+// update to press where nobody else will do it. Empty is every tool, and
+// every feature.
+func (m *Model) short(tool, feature string) {
+	t := m.T.Tools
+	now := func() []desk.ShortTool {
+		var out []desk.ShortTool
+		for _, x := range m.box().Short {
+			if (tool == "" || x.ID == tool) && (feature == "" || slices.Contains(x.For, feature)) {
+				out = append(out, x)
+			}
+		}
+		return out
+	}
+	ui.For(now, func(x desk.ShortTool) string { return x.ID + x.Why + x.Text }, func(x desk.ShortTool) {
+		ui.DynamicOn(func() string { return m.toolJob(x.ID) }, func(job string) {
+			notice(x.Text, func() {
+				switch {
+				case job != "":
+					ui.Spinner().Style(s.Width(14), s.Height(14), s.NoShrink(true))
+					ui.Text(job).Style(small)
+				case x.Why == "off" || x.Why == "failed":
+					button(t.Now, nil, plain, m.press(desk.ToolUpgrade, x.ID, x.ID)).Label(t.Now + " " + x.ID).Disabled(func() bool { return m.locked.Get() || m.box().Job != nil })
+				}
+			})
+		})
+	})
+}
+
+// oldCopies says of which tools the AI still reads the old text, and replaces
+// it on a press. Empty is every tool.
+func (m *Model) oldCopies(tool string) {
+	t := m.T.Tools
+	ui.For(func() []desk.ToolCopies {
+		return slices.DeleteFunc(slices.Clone(m.box().Copies), func(x desk.ToolCopies) bool { return tool != "" && x.ID != tool })
+	}, func(x desk.ToolCopies) string { return x.ID + x.Text }, func(x desk.ToolCopies) {
+		notice(x.Text, func() {
+			button(t.NewCopy, nil, plain, m.press(desk.ToolCopy, x.ID, x.ID)).Label(t.NewCopy + " " + x.ID).Disabled(func() bool { return m.locked.Get() || m.box().Job != nil })
+		})
 	})
 }
 
@@ -375,6 +419,8 @@ func (m *Model) tool(id string) {
 	m.sheet(func() {
 		ui.DynamicOn(func() toolSeen { return m.seen(id) }, func(at toolSeen) { m.toolHead(ui.Untrack(now), at) })
 		m.toolTrouble(id)
+		m.short(id, "")
+		m.oldCopies(id)
 		ui.Show(func() bool { return now().Open }, func() {
 			notice(t.Open, func() {
 				button(t.Guard, nil, plain, m.press(desk.ToolGuard, id, ui.Untrack(now).Title)).Disabled(func() bool { return m.locked.Get() || m.box().Job != nil })

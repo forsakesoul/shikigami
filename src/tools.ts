@@ -3,14 +3,15 @@
 // there; here is only what is asked before something changes, and how it stands.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { sessionAi } from "./ai.ts";
 import { ownRunner } from "./own-process.ts";
 import type { Sessions } from "./sessions/index.ts";
 import { taskSession } from "./sessions/task.ts";
 import type { CliRun } from "./platforms/types.ts";
-import { working } from "./auto-update.ts";
-import { autoUpdates, cacheDir, type Env } from "./update-state.ts";
+import { copySaid, shortSaid, type Short } from "./tool-needs.ts";
+import { toolEnv } from "./tool-state.ts";
+import { cacheDir, type Env } from "./update-state.ts";
 import { compareVersions, parseVersion } from "./upgrade.ts";
 import type { Locale } from "./i18n.ts";
 /** The published list as of this version (showcase.json and catalog.json of github.com/leeguooooo/plugins), for the first look. */
@@ -18,7 +19,10 @@ import SHIPPED from "./tools-list.json";
 
 const RAW = "https://raw.githubusercontent.com/leeguooooo/plugins/main/";
 /** use says with this that somebody else installs or upgrades. */
+/** Has use replace a skill too that somebody seems to have changed. It keeps a backup. */
+const COPIES = "--replace-copies";
 export const BUSY = 75;
+export { toolEnv };
 const HOME = "https://github.com/leeguooooo/";
 const AGAIN_MS = 5_000, PATIENCE_MS = 10 * 60_000, FILM_MAX = 12 * 1024 * 1024, FRESH_MS = 60_000;
 
@@ -36,11 +40,6 @@ const json = (s: string): Obj | null => { try { const v = JSON.parse(s.slice(Mat
 const list = (v: unknown): Obj[] => (Array.isArray(v) ? v.filter(isObject) : []);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
-/** Programs that installers put in the usual places are found too: a service has no PATH of a shell. */
-export function toolEnv(env: Env): NodeJS.ProcessEnv {
-  const home = env.HOME || homedir(), had = (env.PATH ?? "").split(delimiter).filter(Boolean);
-  return { ...env, PATH: [...new Set([...had, join(home, ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"])].join(delimiter) } as NodeJS.ProcessEnv;
-}
 function plainRunner(bin: string, env: NodeJS.ProcessEnv, ms: number): CliRun {
   return async (args) => {
     const p = Bun.spawn([bin, ...args], { env, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: ms });
@@ -93,6 +92,15 @@ export interface ToolDeps {
   /** What the last look found, kept on this computer. */
   kept?: () => Obj | null;
   keep?: (list: Obj) => void;
+  /** The tools that are too old for something in Shikigami: tool-needs.ts. */
+  short?: () => Short[];
+  /** Those whose skill an update left alone: keep-tools.ts. */
+  copies?: () => string[];
+  /** Finds out which those are, and after an update what came of it. */
+  lookShort?: () => Promise<unknown>;
+  raised?: (id: string, out: Obj | null) => Promise<unknown>;
+  /** Updates one that use does not look after. */
+  raise?: (id: string) => Promise<unknown>;
 }
 export const toolDeps = (env: Env = process.env, cwd: () => string = () => env.HOME || homedir(), look: ToolDeps["look"] = () => null, sessions?: Sessions): ToolDeps => {
   const full = toolEnv(env), runner = (bin: string, ms: number) => ownRunner(bin, full, ms, plainRunner(bin, full, ms));
@@ -232,7 +240,7 @@ export class Tools {
   }
   private keep(): void { this.deps.keep?.({ groups: this.groups, tools: this.shown, ready: [...this.ready.values()] }); }
   /** Reads the list before anybody opens the page, unless that was done lately. */
-  async warm(): Promise<void> { if (this.read === 0 && !this.job) await this.look(); }
+  async warm(): Promise<void> { void this.deps.lookShort?.().then(() => this.changed(), () => {}); if (this.read === 0 && !this.job) await this.look(); }
 
   // ---- what there is ----
 
@@ -299,6 +307,8 @@ export class Tools {
     return {
       asked: this.asked, looking: this.reading !== undefined, ...(this.trouble ? { trouble: this.trouble } : {}), ...(this.job ? { job: this.job } : {}),
       groups: said(this.groups, l),
+      short: (this.deps.short?.() ?? []).map((x) => ({ id: x.tool, have: x.have, least: x.least, for: x.stops, why: x.why, text: shortSaid(x, l, undefined, true) })),
+      copies: (this.deps.copies?.() ?? []).map((id) => ({ id, text: copySaid(id, l) })),
       items: this.shown.map((t) => {
         const id = str(t.name), r = this.ready.get(id), state = this.state(t), have = str(r?.version), latest = str(t.version), page = this.pages.get(id);
         const a = parseVersion(have), b = parseVersion(latest);
@@ -324,6 +334,14 @@ export class Tools {
     if (verb === "tl-calm") { this.trouble = undefined; return undefined; }
     if (verb === "tl-end") { this.tried = undefined; return undefined; }
     const t = this.shown.find((x) => x.name === id);
+    if (!t && verb === "tl-upgrade" && this.deps.raise && this.deps.short?.().some((x) => x.tool === id)) {
+      if (this.job) return "failed";
+      const job: Job = (this.job = { id, doing: "upgrade" });
+      this.changed();
+      // What came of it is said where it was said to be too old.
+      void this.deps.raise(id).catch(() => {}).then(() => { if (this.job === job) this.job = undefined; this.changed(); });
+      return undefined;
+    }
     if (!t) return "gone";
     const title = str(said(t.title, l));
     if (verb === "tl-look") {
@@ -336,7 +354,7 @@ export class Tools {
       return { name: say, do: async () => { this.open(id, say, title, say + w.end); return undefined; } };
     }
     if (this.job) return "failed"; // the page has no button for it then
-    if (["tl-install", "tl-remove", "tl-upgrade", "tl-fix"].includes(verb)) {
+    if (["tl-install", "tl-remove", "tl-upgrade", "tl-copy", "tl-fix"].includes(verb)) {
       const was = this.state(t);
       await this.fresh(t);
       if (this.job) return "failed"; // another press meanwhile
@@ -355,6 +373,7 @@ export class Tools {
       if (id !== VAULT || !this.bare || !this.deps.guard) return "gone";
       return { name: title, do: async () => { const ok = await this.deps.guard!().catch(() => false); await this.check([id]); this.changed(); return ok && !this.bare ? undefined : "failed"; } };
     }
+    if (verb === "tl-copy") { void this.work({ id, doing: "upgrade" }, ["upgrade", id, COPIES, "--json"]); return undefined; }
     if (verb === "tl-upgrade") { void this.work({ id, doing: "upgrade" }, ["upgrade", id, "--json"]); return undefined; }
     if (verb === "tl-fix") {
       const step = str(this.ready.get(id)?.step);
@@ -394,7 +413,7 @@ export class Tools {
   /** One at a time. While something else installs it waits, and says so. */
   private async work(job: Job, args: string[]): Promise<void> {
     this.job = job; this.trouble = undefined; this.changed();
-    let ok = false, why = "";
+    let ok = false, why = "", again = false, done: Obj | null = null;
     try {
       // use brings what the family needs. One without a list is too old for --agents and uninstall as well.
       const able = this.deps.use(1) !== null && (await this.say(["catalog", "--help"], 15_000)).code === 0;
@@ -402,6 +421,9 @@ export class Tools {
         const until = this.deps.now() + PATIENCE_MS;
         for (;;) {
           const { code, out } = await this.say(args, 9 * 60_000);
+          // A use from before it could do that is updated itself, and asked again.
+          if (code === 2 && out === null && args.includes(COPIES) && !again) { again = true; await this.say(["upgrade", "--json"], 9 * 60_000); continue; }
+          if (code !== BUSY) done = out;
           if (code !== BUSY || this.deps.now() >= until) {
             ok = out !== null && (code === 0 || (job.doing === "upgrade" && renewed(out, job.id)));
             if (!ok) why = whyNot(out, job.id);
@@ -420,6 +442,7 @@ export class Tools {
       // An install that ended well and left nothing did not work, whatever it said.
       if (job.doing === "remove" ? there : !there) ok = false;
     } catch { ok = false; }
+    if (job.doing !== "open") await this.deps.raised?.(job.id, done).catch(() => {});
     this.keep();
     if (!ok) this.trouble = { what: job.doing, id: job.id, ...(why ? { said: why } : {}) };
     if (this.job === job) this.job = undefined;
@@ -429,41 +452,4 @@ export class Tools {
     const now: Try = (this.tried = { id, say, state: "starts", text: "", address: "" });
     void this.deps.start(title, task).catch(() => null).then((address) => { now.state = address === null ? "failed" : "works"; now.address = address ?? ""; this.changed(); });
   }
-}
-
-// ---- kept up to date with Shikigami --------------------------------------------------------------------------------
-
-type Note = { at?: number; off?: boolean };
-const notePath = (env: Env) => join(cacheDir(env), "tools.json");
-const readNote = (env: Env): Note => { try { const v = JSON.parse(readFileSync(notePath(env), "utf8")); return isObject(v) ? v : {}; } catch { return {}; } };
-function note(env: Env, change: Note) {
-  mkdirSync(cacheDir(env), { recursive: true });
-  const next = notePath(env) + "." + process.pid + ".tmp";
-  writeFileSync(next, JSON.stringify({ ...readNote(env), ...change }) + "\n");
-  renameSync(next, notePath(env));
-}
-/** One switch for Shikigami and the tools: on, they are upgraded once a day; off, they do not update themselves either. Whoever
- * set up use's own schedule keeps it as it is. Called by the process that looks for a new Shikigami. */
-export async function keepTools(env: Env = process.env, deps: Pick<ToolDeps, "use" | "now"> = toolDeps(env), busy = () => working(env)): Promise<"none" | "theirs" | "off" | "rests" | "busy" | "done"> {
-  if (env.CI || env.USE_NO_AUTOUPDATE || env.USE_NO_UPDATE_CHECK) return "none";
-  const run = deps.use(20 * 60_000);
-  if (run === null) return "none";
-  const say = async (...args: string[]) => { const r = await run(args); return { code: r.code, out: json(r.stdout) }; };
-  const now = await say("auto", "status", "--json");
-  if (now.code !== 0 || !isObject(now.out?.config)) return "none";
-  if (now.out.config.enabled === true) return "theirs";
-  const was = readNote(env);
-  if (!autoUpdates(env)) {
-    // Off is only noted as ours when it was on: a user who turned the tools off by hand finds them off later too.
-    if (now.out.members === true && (await say("auto", "disable", "--members", "--json")).code === 0) note(env, { off: true });
-    return "off";
-  }
-  if (was.off) { if ((await say("auto", "enable", "--members", "--json")).code === 0) note(env, { off: false }); }
-  else if (now.out.members === false) return "off";
-  if (deps.now() - (was.at ?? 0) < 24 * 3_600_000 && (was.at ?? 0) <= deps.now()) return "rests";
-  if (busy()) return "busy"; // on-call may be reading or sending with one of them
-  const have = list((await say("status", "--json")).out?.clis).map((c) => str(c.name)).filter((n) => n && !["shikigami", "lark-use", "lark-cli-ext"].includes(n));
-  if (have.length > 0 && (await say("upgrade", ...have, "--json")).code === BUSY) return "busy"; // with the next look, in an hour
-  note(env, { at: deps.now() });
-  return "done";
 }

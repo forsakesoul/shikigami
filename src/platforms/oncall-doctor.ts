@@ -17,6 +17,9 @@ import type { Paused } from "./lark/oncall-controls.ts";
 import type { Standing } from "./oncall-apps.ts";
 import { connectHelp } from "./oncall-any.ts";
 import { rexServer, type RexServer } from "./rex-server.ts";
+import { lookAtTools } from "../keep-tools.ts";
+import { copySaid, shortSaid, type Short } from "../tool-needs.ts";
+import { toolState } from "../tool-state.ts";
 
 /** How each chat app is signed in to again. For WeChat there is no command. */
 const SIGN_IN: Record<Exclude<ChatApp, "wechat">, string> = { lark: "shikigami lark login", dingtalk: "shikigami dingtalk connect", slack: "shikigami slack connect", telegram: "shikigami telegram connect", whatsapp: "shikigami whatsapp connect" };
@@ -54,7 +57,7 @@ const words: Record<Locale, {
 };
 
 type Line = { mark: "✓" | "✗" | "·"; text: string; /** A command. */ run?: string; /** What to do where there is none. */ how?: string };
-export interface Seen { running: boolean; apps: readonly ({ app: string; connected: boolean; unclear?: boolean } & Standing)[]; ais: readonly FoundAi[]; rex?: RexServer | "silent"; now?: number; os?: string }
+export interface Seen { running: boolean; apps: readonly ({ app: string; connected: boolean; unclear?: boolean } & Standing)[]; ais: readonly FoundAi[]; rex?: RexServer | "silent"; tools?: readonly Short[]; copies?: readonly string[]; now?: number; os?: string }
 
 function aiLine(ais: readonly FoundAi[], l: Locale, env: NodeJS.ProcessEnv, windows: boolean): Line {
   const w = words[l], id = choiceOf(env)?.id ?? firstOf(ais)?.id ?? ais[0]?.id, ai = ais.find((x) => x.id === id);
@@ -104,6 +107,8 @@ export function checkup(main: Desk, seen: Seen, l: Locale, env: NodeJS.ProcessEn
   const stuck = [main, ...main.others].flatMap((d) => d.rooms()).filter((r) => r.status === "review" && now - r.at < DAY).sort((a, b) => b.at - a.at)[0];
   const why = troubleIn({ trouble: stuck?.why });
   if (why && why !== "failed") out.push({ mark: "✗", text: w.last(troubleSaid(l, why, env)) + (why === "old" && oldAi(env)?.lacks ? " [" + oldAi(env)!.lacks!.join(" ") + "]" : "") });
+  for (const x of seen.tools ?? []) out.push({ mark: x.why === "off" || x.why === "failed" ? "✗" : "·", text: shortSaid(x, l) });
+  for (const x of seen.copies ?? []) out.push({ mark: "·", text: copySaid(x, l) });
   // Says nothing about on-call itself: for reports of a slow or stuck Mac (#643).
   if (seen.rex === "silent") out.push({ mark: "·", text: w.rexSilent });
   else if (seen.rex) out.push({ mark: seen.rex.owner === null ? "✓" : "·", text: w.rex(seen.rex.version, new Date(seen.rex.since).toLocaleString("sv-SE").slice(0, 16)) + sep + (seen.rex.owner === null ? w.rexOwn : w.rexOther(seen.rex.owner)) });
@@ -125,7 +130,7 @@ export async function runs(main: Desk, running: () => boolean, sleep: (ms: numbe
 }
 export async function doctor(l: Locale): Promise<boolean> {
   const [{ Desk, receiverRunning }, { standings, withApps }] = await Promise.all([import("./lark/oncall.ts"), import("./oncall-apps.ts")]);
-  const main = withApps(new Desk()), { text, ok } = checkup(main, { running: await runs(main, receiverRunning), apps: await standings(main), ais: findAis(process.env), rex: await rexServer() }, l);
+  const main = withApps(new Desk()), { text, ok } = checkup(main, { running: await runs(main, receiverRunning), apps: await standings(main), ais: findAis(process.env), rex: await rexServer(), tools: await lookAtTools(), copies: Object.keys(toolState().copies) }, l);
   console.log(text);
   return ok;
 }

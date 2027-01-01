@@ -130,6 +130,8 @@ func (d *Service) tool(a desk.Action) error {
 	}
 	t := &x.Items[i]
 	switch a.Do {
+	case desk.ToolCopy:
+		x.Copies = slices.DeleteFunc(slices.Clone(x.Copies), func(c desk.ToolCopies) bool { return c.ID == a.ID })
 	case desk.ToolAdd, desk.ToolUpgrade, desk.ToolFix:
 		t.State, t.Step, t.Version, t.Behind = desk.ToolReady, "", t.Latest, false
 	case desk.ToolGuard:

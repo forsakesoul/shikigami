@@ -8,6 +8,8 @@ import { projectKey } from "./duty.ts";
 import { projectHere } from "../../sessions/folder.ts";
 import { entries, guarded, key, heldUntil, isSite, mayEnter, type Manager, type Result, type Site } from "./site-grants.ts";
 import type { Desk } from "./oncall.ts";
+import { ready } from "../../keep-tools.ts";
+import { shortSaid } from "../../tool-needs.ts";
 
 export const USAGE = "signin <browser session of chrome-use> --why '<what you need it for, at most 200 characters>' [--item <id>] [--project <name>]";
 const WHY = 200, FLAG: Record<Manager, string> = { bitwarden: "--bwu", "1password": "--1password" }, CALLED: Record<Manager, string> = { bitwarden: "Bitwarden", "1password": "1Password" };
@@ -49,7 +51,7 @@ export async function look(run: CliRun, session: string, manager: Manager, item?
   const r = await run(["--session", session, "--json", "auth", "login", FLAG[manager], "--check", ...(item ? ["--item", item] : [])]);
   if (r.code === 127) return { state: "failed", why: "chrome-use is not installed" };
   const got = answer(r), d = got.data;
-  // Before 1.7.13 it does not know --check, refuses it and has not touched the page.
+  // One that is older than "site-signin" in tool-needs.ts does not know --check, refuses it and has not touched the page.
   if (got.success !== true && text(got.error, 300).includes("'--check'")) return { state: "failed", why: "chrome-use on this Mac is too old for this. Tell the user: update it on the Tools page of Shikigami, then this works. Everything else they agree to does not need it" };
   if (got.success !== true || !isObject(d)) return { state: "failed", why: text(got.error, 300) || "chrome-use cannot look at the sign-in page. It may need an update" };
   if (d.alreadySignedIn === true) return { state: "in" };
@@ -85,6 +87,7 @@ export async function signin(desk: Desk, args: string[], session: () => string, 
   if (named !== undefined && project !== "" && key(desk, named) !== key(desk, project)) throw Error("Not signed in: this session was opened in the project " + project + ", not in " + named.slice(0, 80) + ". Leave --project out");
   const bin = around.run ? "" : chromeUsePath(process.env, "OCS_CHROME_USE_CLI");
   if (bin === null) throw Error("chrome-use is not installed: github.com/leeguooooo/chrome-use");
+  if (!around.run) { const old = await ready("site-signin"); if (old) throw Error("Not signed in, and the page was not touched. " + shortSaid(old, localeOf(desk.get("locale")), "site-signin")); }
   const run = around.run ?? chromeRunner(bin, process.env), page = await look(run, rest[0]!, around.manager ?? (process.env.AGENT_BROWSER_AUTO_LOGIN?.toLowerCase() === "1password" ? "1password" : "bitwarden"), item);
   if (page.state === "failed") throw Error("Not signed in: " + page.why);
   if (page.state === "in") return print("There is no sign-in form: this page is signed in already.");
