@@ -1,4 +1,4 @@
-import { compareWake, coveredBy, recordWake, type Receipts } from "./wake-receipts.ts";
+import { chatStatus, claimChat, compareWake, followStatus, recordWake, type FollowFlights, type Receipts } from "./wake-receipts.ts";
 import { track, type Carried } from "./deliver.ts";
 import { conversationBrief } from "./conversation-brief.ts";
 // Message wake: wake the agent that sent a chat message when someone answers it (docs/lark.md, docs/platforms.md).
@@ -196,6 +196,8 @@ export interface WakeState {
   threads: Record<string, number>;
   handled: string[];
   receipts?: Receipts;
+  chatFlights?: Record<string, string>;
+  followFlights?: FollowFlights;
   wakeCounts?: { candidates: number; merged: number };
   inflight: string[];
   /** Those of them that ocs was called with. `by`: the message id by which the wake is found in its channel. */
@@ -863,9 +865,19 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
       return false;
     }
     if (platform.id === "lark") {
-      const merged = coveredBy(state, "follow", watch.owner, watch.chat, id, now());
+      // Party uses a prefixed flight key. It may already have reserved this same reply.
+      if (chatStatus(state, watch.owner, watch.chat, id, now()) === "busy") return "hold";
+      const status = followStatus(state, watch.owner, watch.chat, id, now());
+      if (status === "busy") return "hold";
+      if (status === "unknown") {
+        unclear(state, [id], watch.owner, now(), watch.id);
+        state.handled.push(id);
+        return false;
+      }
+      const merged = status === "received";
       compareWake(state, merged);
       if (merged) { state.handled.push(id); answered(state, watch.id, now()); return false; }
+      claimChat(state, id, watch.owner, watch.chat, id);
     }
     state.inflight.push(id);
     const talk = state.talks?.[watch.owner + "@" + watch.chat];
@@ -915,7 +927,7 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
     repeated(state, [id]);
     state.handled.push(id);
     if (!retry) {
-      if (platform.id === "lark" && code === 0 && state.parked[watch.owner] === undefined) recordWake(state, "chat", watch.owner, watch.chat, [id], now());
+      if (platform.id === "lark" && (code === 0 || code === "deferred") && state.parked[watch.owner] === undefined) recordWake(state, "chat", watch.owner, watch.chat, [id], now());
       noteGiven(state, watch.chat, watch.owner, id, now());
       thingCame(state, id, watch.chat, watch.owner, message.content ?? "", { answers: watch.id, begins: watch.p2p === true && begins(message.content ?? "") }, now());
     }

@@ -1,3 +1,4 @@
+import { addReceipts } from "./wake-receipts.ts";
 // What a poller that was ended in the middle of a round left on its way to a session.
 //
 // A message is noted as in flight when the round takes it up, and again ("out") right before ocs is called with it. After a
@@ -25,7 +26,7 @@ export function markOut(env: NodeJS.ProcessEnv, platform: ChatPlatform, keys: re
 /** Not on its way any more, whatever became of it. */
 export function landed(state: WakeState, keys: readonly string[]): void {
   state.inflight = state.inflight.filter((x) => !keys.includes(x));
-  for (const k of keys) delete state.out?.[k];
+  for (const k of keys) { delete state.out?.[k]; delete state.chatFlights?.[k]; }
 }
 /** It is over: the next one does not say that it may be a repetition. */
 export function told(state: WakeState, keys: readonly string[]): void {
@@ -33,11 +34,11 @@ export function told(state: WakeState, keys: readonly string[]): void {
 }
 /** A wake whose result did not come in time. It is never sent again blindly: it stays noted here until its channel or a late
  * answer of ocs says that it arrived, and what one answer would settle (`--once`) stays open until then (#400). */
-export interface Unclear { at: number; owner: string; by?: string; /** The watch that the message belongs to. */ watch?: string }
+export interface Unclear { receipt?: string; at: number; owner: string; by?: string; /** The watch that the message belongs to. */ watch?: string }
 const UNCLEAR_MS = 7 * 86_400_000, UNCLEAR_KEEP = 200;
 /** ocs did not answer in time. Before landed(), which forgets by what the wake is found. */
 export function unclear(state: WakeState, keys: readonly string[], owner: string, now: number, watch?: string): void {
-  const all = { ...state.unclear, ...Object.fromEntries(keys.map((k) => [k, { ...(state.out?.[k] ?? { at: now, owner }), ...(watch !== undefined ? { watch } : {}) }])) };
+  const all = { ...state.unclear, ...Object.fromEntries(keys.map((k) => [k, { ...(state.out?.[k] ?? { at: now, owner }), ...(state.chatFlights?.[k] ? { receipt: state.chatFlights[k] } : {}), ...(watch !== undefined ? { watch } : {}) }])) };
   state.unclear = Object.fromEntries(Object.entries(all).filter(([, x]) => now - x.at < UNCLEAR_MS).slice(-UNCLEAR_KEEP));
 }
 /** One answer has surely reached its session: with `--once` that is all it waited for. */
@@ -63,6 +64,7 @@ export function settleUnclear(env: NodeJS.ProcessEnv, log: (line: string) => voi
 export function arrived(state: WakeState, key: string, now: number): boolean {
   const x = state.unclear?.[key];
   if (x === undefined) return false;
+  if (x.receipt) addReceipts(state, [{ key: x.receipt, source: "chat", at: now }], now);
   delete state.unclear![key];
   answered(state, x.watch, now);
   return true;
@@ -116,6 +118,8 @@ export function settleInflight(env: NodeJS.ProcessEnv, log: (line: string) => vo
   }
   if (arrived.length + again.length + unsure.length + kept.length === 0) return waits;
   updateState(env, platform, (state) => {
+    const receipts = arrived.flatMap((k) => state.chatFlights?.[k] ? [{ key: state.chatFlights[k], source: "chat" as const, at: now }] : []);
+    if (receipts.length) addReceipts(state, receipts, now);
     landed(state, [...arrived, ...again, ...unsure, ...kept]);
     told(state, arrived);
     state.handled.push(...kept, ...arrived.flatMap((k) => (k.startsWith("p:") ? [k, idOf(k)] : [k])).filter((k) => !state.handled.includes(k)));

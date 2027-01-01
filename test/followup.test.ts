@@ -16,7 +16,8 @@ import { move as moveCircle } from "../src/platforms/lark/people.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
 import { textHash } from "../src/platforms/lark/sent-log.ts";
 import { control } from "../src/platforms/lark/routing.ts";
-import { readState, updateState } from "../src/wake.ts";
+import { larkMessages } from "../src/platforms/lark/i18n.ts";
+import { claimWatch, readState, updateState, wakeFor, type PollDeps } from "../src/wake.ts";
 import { notices } from "../src/platforms/lark/notify.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
@@ -549,4 +550,129 @@ test("a handled answer must not hide a fresh answer in the same group batch", as
   expect(woken[0]?.text).toContain("Correction");
   expect(woken[0]?.text).not.toContain("Earlier");
   expect(coveredBy(readState(), "follow", S, team.chat, "om_b", t(24, 9, 5))).toBe(true);
+});
+
+// Interleave the two real dispatch paths inside the mock delivery, before either receipt exists.
+async function overlap() {
+  add("tomorrow 9am", "check", S, team);
+  await round(t(24, 9));
+  write("om_q1", ME, "Question", t(24, 9));
+  write("om_a", "ou_lin", "First", t(24, 9, 1), { chat_id: team.chat, reply_to: "om_q1", message_position: "2" });
+  const first = chat[0]!, now = () => t(24, 9, 3);
+  return (deliver: PollDeps["deliver"], owner = S) => wakeFor({
+    env: process.env, now, log: () => {}, selfIds: {}, text: larkMessages("en"), deliver,
+    run: async () => ({ code: 1, stdout: "", stderr: "" }),
+  }, { delivered: 0, failed: 0 }, first, claimWatch(readState(), { id: "om_q1", chat: team.chat, owner, at: now() }, "user"), false);
+}
+
+test("overlap: follow-up starts first, watch waits for confirmation", async () => {
+  const watch = await overlap(), calls: string[] = [];
+  const send = async () => { calls.push("watch"); return 0; };
+  let first;
+  desk.exec = async () => { calls.push("follow"); first = await watch(send); return wake; };
+  await run(t(24, 9, 3));
+  await watch(send);
+  expect(calls).toEqual(["follow"]);
+  expect(first).toBe("retry");
+});
+
+test("overlap: watch starts first, follow-up stays open until the result", async () => {
+  const watch = await overlap();
+  let during;
+  await watch(async () => { await run(t(24, 9, 3)); during = get().state; return 0; });
+  await run(t(24, 9, 5));
+  expect(woken).toHaveLength(0);
+  expect(during).toBe("waiting");
+  expect(get().result).toBe("answered");
+});
+
+test("overlap: definite failures free the other path in either order", async () => {
+  const watch = await overlap();
+  await watch(async () => { await run(t(24, 9, 3)); return 1; });
+  expect(get().state).toBe("waiting");
+  let blocked, sent = 0;
+  const send = async () => { sent++; return 0; };
+  desk.exec = async (...args) => {
+    if (args[0] === "ocs") blocked = await watch(send);
+    return null;
+  };
+  await run(t(24, 9, 5));
+  expect(blocked).toBe("retry");
+  expect(sent).toBe(0);
+  await watch(send);
+  expect(sent).toBe(1);
+});
+
+test("overlap: a timed out watch does not suppress a new ID with identical text", async () => {
+  const watch = await overlap();
+  await watch(async () => { await run(t(24, 9, 3)); return "timeout"; });
+  write("om_b", "ou_lin", "First", t(24, 9, 4), { reply_to: "om_q1" });
+  await run(t(24, 9, 5));
+  expect(woken).toHaveLength(1);
+  expect(woken[0]!.text.match(/> First/g)).toHaveLength(1);
+  const state = readState();
+  expect(state.unclear?.om_a).toBeDefined();
+  expect(coveredBy(state, "follow", S, team.chat, "om_a", t(24, 9, 6))).toBe(false);
+  expect(coveredBy(state, "follow", S, team.chat, "om_b", t(24, 9, 6))).toBe(true);
+});
+
+test("overlap: unknown follow-up outcome neither resends nor confirms delivery", async () => {
+  const watch = await overlap();
+  wake = '{"v":1,"wake":"unknown"}';
+  await run(t(24, 9, 3));
+  let sent = 0;
+  await watch(async () => { sent++; return 0; });
+  const state = readState();
+  expect(sent).toBe(0);
+  expect(state.unclear?.om_a).toBeDefined();
+  expect(state.receipts ?? []).toEqual([]);
+});
+
+test("overlap: a different recipient can receive the same ID immediately", async () => {
+  const watch = await overlap(), sent: string[] = [];
+  desk.exec = async () => {
+    await watch(async (owner) => { sent.push(owner); return 0; }, "claude-bbbb0002");
+    return wake;
+  };
+  await run(t(24, 9, 3));
+  expect(sent).toEqual(["claude-bbbb0002"]);
+  expect(readState().receipts).toHaveLength(2);
+});
+
+test("overlap: late confirmation covers a poll that began before the receipt", async () => {
+  const watch = await overlap();
+  let late: ((code: number | null) => void) | undefined;
+  await watch(async (_owner, _note, _later, notify) => { late = notify; return "timeout"; });
+  late!(0);
+  await run(t(24, 9, 2));
+  expect(readState().unclear?.om_a).toBeUndefined();
+  expect(get().result).toBe("answered");
+  expect(woken).toEqual([]);
+});
+
+test("overlap: late proof of no storage frees the follow-up", async () => {
+  const watch = await overlap();
+  updateState(process.env, (s) => { s.chats["user:" + team.chat] = 2; });
+  let late: ((code: number | null) => void) | undefined;
+  await watch(async (_owner, _note, _later, notify) => { late = notify; return "timeout"; });
+  late!(1);
+  await run(t(24, 9, 5));
+  expect(readState().unclear?.om_a).toBeUndefined();
+  expect(woken).toHaveLength(1);
+});
+
+test("overlap: a queued watch already owns the handoff", async () => {
+  const watch = await overlap();
+  await watch(async () => { await run(t(24, 9, 3)); return "deferred"; });
+  await run(t(24, 9, 5));
+  expect(get().result).toBe("answered");
+  expect(woken).toEqual([]);
+});
+
+test("a confirmed follow-up receipt also covers another pending follow-up for the same answer",async()=>{
+  await overlap();
+  updateState(process.env,s=>recordWake(s,"follow",S,team.chat,["om_a"],t(24,9,2)));
+  await run(t(24,9,4));
+  expect(woken).toHaveLength(0);
+  expect(get().result).toBe("answered");
 });
