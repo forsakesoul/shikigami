@@ -1,6 +1,6 @@
 // The map on the page of memory (docs/memory.md): one thing in the middle, around it what belongs to it, and further out what
 // that brings to mind. Every line has its reason, and nothing is drawn without one. No AI is asked.
-import type { Kind, Matters, Thing, Why } from "./matters.ts";
+import { meetingAbout, type Kind, type Matters, type Thing, type Why } from "./matters.ts";
 
 export type NodeKind = "matter" | Kind;
 export interface Node { kind: NodeKind; ref: string; name: string; /** How many matters it is in. */ n: number; line?: string; state?: Thing["state"]; waits?: string; at?: number }
@@ -54,18 +54,14 @@ export function around(m: Matters, kind: string, ref: string, now = Date.now()):
       direct.set(from, edges);
     }
   };
-  const norm = (s: string) => s.normalize("NFKC").trim().toLowerCase();
   for (const link of m.recordingOwners()) {
     const person = keyOf("person", link.person), recording = keyOf("recording", link.recording);
     connect(person, recording, link.at, link.attended ? "attended" : "assigned");
     // A person can have many unrelated chats. Only join an explicitly named
     // matter with that same person close in time. Its chats are one step away.
-    const title = norm(link.title);
     for (const tie of of.get(person) ?? []) {
       const t = things.get(tie.matter);
-      if (!t || link.at < t.from - 7 * DAY || link.at > t.to + 7 * DAY) continue;
-      const subject = norm(t.title);
-      if ([...subject].length >= 4 && title.includes(subject)) connect(recording, keyOf("matter", t.id), link.at, "about");
+      if (t && meetingAbout(t, link)) connect(recording, keyOf("matter", t.id), link.at, "about");
     }
   }
   /** What a matter has, or in what matters a thing is. */

@@ -51,6 +51,8 @@ type Thing struct {
 	From, To           time.Time
 	People             []Someone
 	Steps              []Turn
+	Newer              string // chat or recording, only when their summaries differ
+	FollowUp           []Whence
 	Links              []Tie
 	Words              []Tie // words and projects
 	Origins            []Whence

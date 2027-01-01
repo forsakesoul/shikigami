@@ -197,3 +197,33 @@ test("an explicitly named attendee leads to a related matter and its chat, not o
     expect(map().near).toEqual([]);
   } finally { m.close(); }
 });
+
+test("meeting follow-up orders local references without copying statements or assuming uncertain dates", () => {
+  const item = { id: "d", kind: "decided" as const, text: "等十秒", quote: "private quote", who: "", due: "" };
+  const meeting: Meeting = { id: "m", version: "1", at: T, exact: true, title: "退款超时讨论", app: "wetype", place: "", read: T, items: [item], attendees: ["老顾"] };
+  const meetings = [meeting];
+  const m = new Matters(":memory:", { reports: refund, people: () => [GU], meetings: () => meetings, notes: () => [], sessions: () => [], said: () => new Map(), mentions: () => false });
+  const follow = () => { m.sync(T, 0); return m.followUp(m.get("a1")!); };
+  try {
+    expect(follow()).toMatchObject({ newer: "chat", sources: [{ kind: "chat", ref: "lark:oc_pay" }, { kind: "recording", ref: "m" }] });
+    expect(JSON.stringify(follow())).not.toContain(item.quote);
+    expect(JSON.stringify(follow())).not.toContain(item.text);
+    meeting.at = T + DAY;
+    expect(follow()).toMatchObject({ newer: "recording", sources: [{ ref: "m" }, { ref: "lark:oc_pay" }] });
+    meeting.exact = false;
+    expect(follow()?.newer).toBe("");
+    meeting.exact = true;
+    meeting.at = T + 3_600_000;
+    expect(follow()?.newer).toBe("");
+    meeting.at = T;
+    meeting.items = [{ ...item, kind: "open" }];
+    expect(follow()?.newer).toBe("");
+    meeting.items = [{ ...item, text: "渠道响应慢" }];
+    expect(follow()?.newer).toBe("");
+    meeting.attendees = [];
+    expect(follow()).toBeUndefined();
+    meeting.attendees = ["老顾"];
+    meetings.pop();
+    expect(follow()).toBeUndefined();
+  } finally { m.close(); }
+});

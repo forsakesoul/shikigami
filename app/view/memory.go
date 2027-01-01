@@ -562,6 +562,15 @@ func (m *Model) thing(id string) {
 			})
 		})
 		ui.Show(func() bool { return now().ID != "" }, func() {
+			ui.Show(func() bool { return now().Newer != "" }, func() {
+				ui.Text(func() string {
+					if now().Newer == "chat" {
+						return t.ChatNewer
+					}
+					return t.MeetingNewer
+				}).Style(strong).Selectable()
+			})
+			m.sourceSection(t.Related, func() []desk.Whence { return now().FollowUp })
 			section(t.Came, func() {
 				ui.Column().Style(s.Padding(14, 16), s.Gap(4)).Children(func() {
 					ui.Text(func() string { return now().Outcome }).Style(strong, s.FontSize(14)).Selectable()

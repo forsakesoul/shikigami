@@ -211,3 +211,36 @@ test("a date from any chat app is linked, without what was said", () => {
   expect(page.find("上线")).toMatchObject({ hits: [{ kind: "date", line: "2099-01-05 · 顾言" }] });
   expect(JSON.stringify([one, page.find("上线")])).not.toContain("quokka");
 });
+
+test("local recording hits never reach the answer prompt, even alongside a matter", async () => {
+  const m = open();
+  try {
+    m.sync();
+    const rec: Hit = { kind: "recording", title: "private title", line: "private excerpt", ref: "private id", at: T };
+    const prompts: string[] = [];
+    const ask: Asker = async (q) => { prompts.push(q); return { ok: false, why: "slow" }; };
+    await answer(m, "退款", [rec], "zh", ask, NONE);
+    expect(prompts).toHaveLength(0);
+    await answer(m, "退款", [rec, ...m.search("退款")], "zh", ask, NONE);
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]).not.toContain("private");
+  } finally { m.close(); }
+});
+
+test("local matter detail cites a later meeting and the chat without putting meeting content in the list or detail", () => {
+  const sources = sourcesOf(() => desk, env, () => history, () => notes);
+  sources.meetings = () => [{
+    id: "rec", title: "退款超时讨论", version: "1", at: T + 60000, read: T + 90000, exact: true, place: "", app: "wetype",
+    attendees: ["老顾"], items: [{ id: "d", kind: "decided", text: "private decision", quote: "private words", who: "", due: "" }],
+  }];
+  const local = memoryPage(() => desk, env, undefined, () => new Matters(":memory:", sources));
+  try {
+    const detail = local.one("a1");
+    expect(detail).toMatchObject({ newer: "recording", followUp: [
+      { kind: "recording", ref: "rec", name: "退款超时讨论", at: new Date(T + 60000).toISOString() },
+      { kind: "chat", ref: "wechat:wx_gu" },
+    ] });
+    expect(JSON.stringify(detail)).not.toContain("private");
+    expect(JSON.stringify(local.view(""))).not.toContain("退款超时讨论");
+  } finally { local.renew?.(); }
+});
