@@ -4,6 +4,9 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "Read a Lark Minutes summary locally": { zh: "在本机导入飞书妙记摘要", ja: "飛書の議事録の要約をローカルで取り込む", es: "Importa un resumen de Lark Minutes en tu Mac", ko: "Lark Minutes 요약을 로컬에서 가져오기" },
+  "A clearer handoff in WeChat": { zh: "微信聊天交接失败时，知道下一步怎么做", ja: "WeChat の引き継ぎで困ったときに", es: "Cómo continuar un traspaso en WeChat", ko: "WeChat 대화 인계 안내" },
+  "Fewer duplicate wakeups and a weekly comparison": { zh: "减少重复唤醒，按周对比", ja: "重複する通知を減らして週ごとに比較", es: "Menos avisos duplicados y cifras semanales", ko: "중복 알림 감소와 주간 비교" },
   "Microsoft mail sign-in on the Mac": { zh: "在 Mac 上登录微软邮箱", ja: "Mac で Microsoft メールにログイン", es: "Acceso al correo de Microsoft en el Mac", ko: "Mac에서 Microsoft 메일 로그인" },
   "Smaller changes in 0.104.1": { zh: "0.104.1 的其他改动", ja: "0.104.1 のその他の変更", es: "Otros cambios en 0.104.1", ko: "0.104.1의 다른 변경 사항" },
   "People and Memory on your phone": { zh: "在手机上查人脉和记忆", ja: "スマホで人脈と記憶を確認", es: "Personas y Memoria en el móvil", ko: "휴대폰에서 인맥과 기억 찾기" },
@@ -130,6 +133,9 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "Read a Lark Minutes summary locally": { ko: "`shikigami minutes import`로 제목과 항목이 있는 요약 파일을 가져옵니다. 기억에서 검색하고 명령줄에서 확인하거나 삭제할 수 있습니다. 오디오, 로그인, AI 없이 선택한 파일만 읽으며 요약은 휴대폰에 보내지 않습니다." },
+  "A clearer handoff in WeChat": { ko: "WeChat에서 기록을 다 읽지 못한 경우와 7일 동안 메시지가 없는 경우를 구분합니다. 로그인 직후에는 새 메시지를 기다렸다가 다시 시도하세요. Windows 알림을 클릭하면 해당 요청이 열리며 체험판에서는 읽기만 가능합니다." },
+  "Fewer duplicate wakeups and a weekly comparison": { ko: "같은 답변의 알림이 전송 중이면 결과를 기다립니다. `shikigami oncall wait --stats --weekly`로 두 주를 비교합니다. 자료가 없으면 빈칸으로 남깁니다. Mac에서는 `shikigami doctor --rex --watch 720`으로 CPU와 Rex 상태를 12시간 기록합니다. 수동 인증 후 원래 사이트를 확인합니다." },
   "Microsoft mail sign-in on the Mac": { ko: "Outlook이나 Microsoft 365를 추가할 때 브라우저에서 권한을 직접 확인하고 승인하세요. mail-use 4.4.0이 필요하며 인증 정보는 Mac 키체인에 저장됩니다. 회사 정책에 따라 수신만 가능할 수 있습니다. 모의 계정으로만 테스트했습니다." },
   "Smaller changes in 0.104.1": { ko: "shikigami doctor --rex 명령으로 재시작 없이 상태를 확인할 수 있습니다. WeCom 링크 카드는 초안에 사용하지 않습니다. Windows에서 Path 변수도 인식합니다." },
   "People and Memory on your phone": { ko: "개요에서 인맥과 기억을 열어 일일 보고서의 주제와 진행 상황을 검색하거나 인물 카드에서 관련된 일을 확인하세요. 카드에는 인상, 전화번호, 메일 주소, 생일도 표시됩니다. 대화 원문은 Mac에 남습니다. 연결한 Mac이 온라인이어야 합니다. 두 앱은 0.48.0으로, Mac 명령줄 도구는 0.104.0으로 업데이트하세요. 녹음이나 개인 메모는 표시하지 않습니다." },

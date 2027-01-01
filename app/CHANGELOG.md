@@ -1,5 +1,13 @@
 # Shikigami for Mac
 
+## 0.49.0
+
+- WeChat distinguishes an incomplete history from a chat with no recent messages.
+- WeCom link cards show their titles and sender when available. A missing sender or a card alone no longer starts a draft.
+- On Windows, click a notification to see the corresponding request in the read-only trial.
+- Tested with simulated messages and notifications. Live delivery and native notification clicks are unverified.
+- Needs shikigami 0.105.0.
+
 ## 0.48.0
 
 - Open People and Memory on your phone from Overview. Search daily report topics and progress, or see related work on a person’s card. Tap a card to see impressions, current phone numbers, email addresses and birthdays. Quotes and recordings stay on the Mac.
