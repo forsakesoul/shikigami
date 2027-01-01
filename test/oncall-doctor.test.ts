@@ -116,6 +116,13 @@ test("the Rex server: since when, and in whose name, which is no fault of on-cal
   const since = new Date(2026, 11, 30, 9, 5).getTime(), rex = { version: "1.0.1", since, owner: null };
   expect(look({ rex }).text).toContain("✓ Rex: server 1.0.1, running since 2026-12-30 09:05, macOS counts it as its own program");
   for (const l of LOCALES) expect(checkup(main, seen({ rex: { ...rex, owner: "shikigami" } }), l, env)).toMatchObject({ ok: true, text: expect.stringMatching(/· Rex.*1\.0\.1.*2026-12-30 09:05.*shikigami/) });
+  for (const owner of ["Shikigami", "shikigami-arm64", "shikigami-x64"]) {
+    const result = look({ rex: { ...rex, owner } });
+    expect(result.ok).toBe(true);
+    expect(result.text).toContain("wait for all sessions to end");
+    expect(result.text).toContain("does not explain a slowdown");
+  }
+  for (const owner of [null, "?", "launchd", "not-shikigami"]) expect(look({ rex: { ...rex, owner } }).text).not.toContain("restart the Rex server");
   expect(look({ rex: "silent" })).toMatchObject({ ok: true, text: expect.stringContaining("· Rex: the server does not answer") });
 });
 

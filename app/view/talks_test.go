@@ -256,3 +256,21 @@ func TestReadOnlyGives(t *testing.T) {
 		t.Errorf("with %q", x)
 	}
 }
+
+// Exercise the menu entry itself. Calling give directly cannot catch a missing
+// click handler or a checkmark that prevents the item being selected.
+func TestGiveWeChatAlreadyOnCall(t *testing.T) {
+	b := open(t, demo.Normal, pageChats)
+	c := b.m.chatOf("c6")
+	if c.App != desk.WeChat || c.Scope != desk.Person || c.By != desk.OnCall {
+		t.Fatal("expected a covered WeChat direct chat")
+	}
+	w := b.m.T.Talks
+	b.click(b.whoOf(c.ID))
+	b.has(w.NewHand)
+	b.click(w.OnCall)
+	b.has(w.Same(c.Name, w.OnCall))
+	if b.m.question.Peek() != nil {
+		t.Fatal("asked for a second approval")
+	}
+}

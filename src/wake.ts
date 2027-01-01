@@ -1,3 +1,4 @@
+import { compareWake, coveredBy, recordWake, type Receipts } from "./wake-receipts.ts";
 import { track, type Carried } from "./deliver.ts";
 import { conversationBrief } from "./conversation-brief.ts";
 // Message wake: wake the agent that sent a chat message when someone answers it (docs/lark.md, docs/platforms.md).
@@ -194,6 +195,8 @@ export interface WakeState {
   /** thread id → last handled thread position. */
   threads: Record<string, number>;
   handled: string[];
+  receipts?: Receipts;
+  wakeCounts?: { candidates: number; merged: number };
   inflight: string[];
   /** Those of them that ocs was called with. `by`: the message id by which the wake is found in its channel. */
   out?: Record<string, { at: number; owner: string; by?: string }>;
@@ -859,6 +862,11 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
       deps.log(id + " waits: " + whole.owner + " is gone");
       return false;
     }
+    if (platform.id === "lark") {
+      const merged = coveredBy(state, "follow", watch.owner, watch.chat, id, now());
+      compareWake(state, merged);
+      if (merged) { state.handled.push(id); answered(state, watch.id, now()); return false; }
+    }
     state.inflight.push(id);
     const talk = state.talks?.[watch.owner + "@" + watch.chat];
     if (watch.p2p === true && whole === undefined && talk?.hinted !== true) aside = deps.aside?.(state, watch, (talk !== undefined && now() - talk.at < TALK_MS ? talk.n : 0) + 1);
@@ -907,6 +915,7 @@ export async function wakeFor(deps: PollDeps, report: Pick<PollReport, "delivere
     repeated(state, [id]);
     state.handled.push(id);
     if (!retry) {
+      if (platform.id === "lark" && code === 0 && state.parked[watch.owner] === undefined) recordWake(state, "chat", watch.owner, watch.chat, [id], now());
       noteGiven(state, watch.chat, watch.owner, id, now());
       thingCame(state, id, watch.chat, watch.owner, message.content ?? "", { answers: watch.id, begins: watch.p2p === true && begins(message.content ?? "") }, now());
     }

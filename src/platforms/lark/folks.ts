@@ -30,11 +30,27 @@ export function folks(all: readonly Shown[], query: string, circle: string, from
 }
 
 /** One card. more: there are things on the Mac that are not in it. */
-export function folk(all: readonly Shown[], id: string) {
+export function folk(all: readonly Shown[], id: string, details = false) {
   const p = all.find((x) => x.id === id);
   if (!p) return undefined;
-  const habits = (p.own ?? []).filter((o) => o.what === "habit" && !o.old), kept = !!p.gist || (p.moments ?? []).length > 0 || (p.contacts ?? []).length > 0 || (p.own ?? []).some((o) => o.what !== "habit");
-  return { person: { ...slim(p, ON_CARD), ...(p.zone ? { zone: p.zone, ...(p.zoneGuess ? { zoneGuess: true as const } : {}) } : {}),
+  const habits = (p.own ?? []).filter(o => !o.old && (o.what === "habit" || (details && o.what === "birthday")));
+  const kept = (!details && (!!p.gist || !!p.moments?.length || !!p.contacts?.length)) ||
+    (p.own ?? []).some(o => o.what !== "habit" && (!details || o.what !== "birthday"));
+  // Never spread a source object here. Quotes, chat names, account identifiers
+  // and other profile fields must not accompany a summary or contact value.
+  const quotes = details ? (p.moments ?? []).flatMap(m => m.quote ?? []).map(q => plain(q.text)).filter(Boolean) : [];
+  const summary = (value: string) => {
+    const line = plain(value);
+    return line !== "" && !/["“”「」『』«»]/u.test(line) &&
+      !quotes.some(q => line === q || (q.length >= 6 && line.includes(q)) || (line.length >= 6 && q.includes(line)));
+  };
+  const extra = details ? {
+    ...(p.gist?.text && summary(p.gist.text) ? { gist: { text: p.gist.text } } : {}),
+    moments: (p.moments ?? []).filter(m => summary(m.text)).map(({ text, sure }) => ({ text, sure })),
+    contacts: (p.contacts ?? []).filter(c => !c.old && (c.what === "email" || c.what === "phone"))
+      .map(({ what, text, sure }) => ({ what, text, sure })),
+  } : {};
+  return { person: { ...slim(p, ON_CARD), ...extra, ...(p.zone ? { zone: p.zone, ...(p.zoneGuess ? { zoneGuess: true as const } : {}) } : {}),
     ...(habits.length ? { own: habits.map((o) => ({ id: o.id, what: o.what, text: o.text, sure: o.sure, by: o.by, app: o.app, at: o.at })) } : {}),
     sides: p.sides.map((s) => ({ ...side(s, ON_CARD), ...((d) => (d.length ? { duties: d } : {}))(((s as { duties?: { id: string; text: string; sure: boolean }[] }).duties ?? []).map((d) => ({ id: d.id, text: d.text, sure: d.sure }))) })) }, ...(kept ? { more: true as const } : {}) };
 }

@@ -40,3 +40,12 @@ func (c *Client) Answer(ctx context.Context, query string) (x desk.Said, err err
 	err = c.recall(ctx, map[string]any{"query": query, "answer": true}, &x)
 	return x, err
 }
+
+func (c *Client) PhoneMatters(ctx context.Context, who, query string, from int) (x desk.Things, err error) {
+	got, err := c.call(ctx, map[string]any{"do": "phone-memory", "key": who, "query": query, "from": from})
+	if err != nil {
+		return x, err
+	}
+	err = json.Unmarshal(got.OK, &x)
+	return x, err
+}

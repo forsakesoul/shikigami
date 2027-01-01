@@ -22,7 +22,7 @@ let n = 0;
 const trust = (...dirs: string[]) => writeFileSync(config, JSON.stringify({ n: "x".repeat(++n), projects: Object.fromEntries(dirs.map((d) => [d, { hasTrustDialogAccepted: true }])) }));
 const had = existsSync(claude);
 beforeEach(() => { rmSync(join(process.env.SHIKIGAMI_HOME!, "oncall", "ai.json"), { force: true }); trust(); if (!had) { mkdirSync(dirname(claude), { recursive: true }); writeFileSync(claude, ""); chmodSync(claude, 0o755); } });
-afterEach(() => { rmSync(config, { force: true }); if (!had) rmSync(claude, { force: true }); rmSync(OURS, { recursive: true, force: true }); });
+afterEach(() => { rmSync(join(process.env.SHIKIGAMI_HOME!, "oncall", "ai.json"), { force: true }); rmSync(config, { force: true }); if (!had) rmSync(claude, { force: true }); rmSync(OURS, { recursive: true, force: true }); });
 const folder = () => realpathSync(tempDir("room-"));
 
 test("a folder is trusted by itself or through one above it, the home folder never", () => {
@@ -149,7 +149,7 @@ test("the app says that the folder is to be confirmed, opens the tab for it, and
   const state = () => (s.state() as { folder?: string }).folder;
   await send({ do: "hello", protocol: PROTOCOL, people: true });
   expect(state()).toBe("needed");
-  choose(process.env, { id: "codex" }); // it does not ask, and it is what opens
+  choose(process.env, { id: "codex" }); // the folder setup button is for Claude Code
   expect(state()).toBeUndefined();
   rmSync(join(process.env.SHIKIGAMI_HOME!, "oncall", "ai.json"));
   expect(state()).toBe("needed");
@@ -186,4 +186,29 @@ test("the app says that the folder is to be confirmed, opens the tab for it, and
   expect(ran[0]).toContain("block:9");
   expect(ran.some((c) => c[1] === "window" && c[2] === "focus")).toBe(true);
   desk.db.close();
+});
+
+test("Codex folder and hook prompts need the user's decision, even in a project Claude trusts", async () => {
+  choose(process.env, { id: "codex" });
+  const screen = { text: "Folder access\n/demo\nTrust this folder? Codex can read, edit, and run files here.\n› 1. Trust and continue\n  2. Back to Agent Command Center" };
+  const { desk, rex, runs } = setup(screen), dir = folder();
+  try {
+    trust(dir);
+    setProject(desk, dir);
+    await sessionFor(desk, "oc_example", "Example", rex);
+    expect(runs[0]).toContain("codex");
+    const check = () => lookAtDoors(desk, desk, "en", rex);
+    const open = () => notices(desk).filter(x => !x.over);
+    await check(); await check();
+    expect(open()).toMatchObject([{ open: { block: "block:1" } }]);
+    expect(open()[0]!.text).toContain("Codex");
+    expect(open()[0]!.text).not.toContain("Yes");
+    screen.text = "Hooks need review\n› 1. Review hooks\n  2. Trust all and continue\n  3. Continue without trusting";
+    await check();
+    expect(open()).toHaveLength(1);
+    screen.text = "Working";
+    await check();
+    expect(open()).toEqual([]);
+    expect(runs).toHaveLength(1);
+  } finally { desk.db.close(); }
 });

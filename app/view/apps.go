@@ -277,7 +277,7 @@ func (m *Model) appRow(app desk.App, r *risk, manage bool) {
 				switch {
 				case c.Step == "code":
 					return "code"
-				case c.Step == "renew", c.Step == "copy", c.Step == "finish":
+				case c.Step == "renew", c.Step == "copy", c.Step == "finish", c.Step == "account", c.Step == "repair":
 					return "setup"
 				case c.Step == "scan":
 					return "scanning"

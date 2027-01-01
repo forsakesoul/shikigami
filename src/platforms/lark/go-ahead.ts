@@ -127,7 +127,7 @@ export async function heard(desk: Desk, owner: string, wish: Wish, at = Date.now
     const list = all(desk), near = (a: Ask) => a.to?.chat === word.chat || a.to?.posts.some((p) => p.chat === word.chat) === true || (wish.project !== undefined && projectKey(projectOf(desk, a.to?.project ?? "")) === projectKey(projectOf(desk, wish.project)));
     if (list.some((a) => a.to?.said?.message === wish.message)) bad.push("used");
     const own = list.find((a) => a.state === "open" && a.owner === owner && a.text === what);
-    if (own?.moved?.no) return { user: "not them" }; // somebody objected to it, and the user was asked
+    if (own?.verification || own?.site || own?.moved?.no) return { user: "not them" }; // somebody objected to it, and the user was asked
     if (list.some((a) => a.state === "open" && a.id !== own?.id && a.to !== undefined && near(a) && sameKind(a.short ?? a.text, what))) bad.push("several");
     if (bad.length > 0) return { unclear: bad, word };
     const to: Asked = { key: setting.key, scope: setting.scope, people: setting.people, set: setting.at, ...(grave ? { grave: true } : {}), ...(wish.project ? { project: wish.project } : {}), ...(word.side ? { ref: ref!, account: word.side.plan()!.owner } : {}), ...(word.group ? { chat: word.chat, title: setting.scope.kind === "group" ? setting.scope.title : found.title ?? word.chat } : {}),

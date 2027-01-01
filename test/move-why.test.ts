@@ -55,3 +55,24 @@ test("the user reads the reason and what to do next, in each language", async ()
     expect(new Set(all).size).toBe(6); expect(all).not.toContain("");
   }
 });
+
+import { WECHAT_CHAT } from "../src/platforms/wechat/chat.ts";
+test("an empty WeChat DM reaches the app as empty, without attempting a delivery", async () => {
+  const env = { ...process.env, SHIKIGAMI_HOME: tempDir("wechat-empty-"), [TELLS]: "1" };
+  process.env.SHIKIGAMI_HOME = env.SHIKIGAMI_HOME;
+  const live = async () => new Map([[A, A]]), chat = "wxid_example";
+  const log: string[] = [], calls: string[] = [];
+  const run: CliRun = async args => {
+    calls.push(args[0]!);
+    return { code: 0, stderr: "", stdout: JSON.stringify(args[0] === "accounts" ? { accounts: [] } : { rows: [] }) };
+  };
+  const d: TakeDeps = { env, P: WECHAT_CHAT, lang: "zh", run, live, deliver: async () => { throw Error("unexpected delivery"); },
+    me: [], self: async () => ["wxid_owner"], find: async () => undefined, say: () => {} };
+  const spy = spyOn(console, "error").mockImplementation(x => { log.push(String(x)); });
+  try { await expect(takeCommand(d, "handoff", [chat], { all: false, to: A })).rejects.toThrow("最近七天没有消息"); }
+  finally { spy.mockRestore(); }
+  expect(calls).toContain("history");
+  const result = stopped(log.join("\n"));
+  expect(result.why).toBe("empty");
+  await expect(moveHost("wechat", chat, A, { env, lang: "zh", live, deliver: d.deliver, self: async () => result })).rejects.toThrow("最近七天没有消息");
+});
