@@ -122,7 +122,7 @@ func TestEveryPartSaysWhatItGoesBy(t *testing.T) {
 		"aiPage":      {"aiSetting", "doors"},
 		"learnPage":   {"item"},
 		"trustPage":   {"item", "toggle", "doors"},
-		"devicesPage": {"macSection", "farSection", "deviceSection", "backupSection"},
+		"devicesPage": {"sealSection", "macSection", "farSection", "deviceSection", "backupSection"},
 		"aboutPage":   {"aboutSection", "doors", "putAway"},
 	}
 	for fn := range always {

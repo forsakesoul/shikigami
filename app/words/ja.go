@@ -89,7 +89,7 @@ var ja = Text{
 	Heard:   heardJa,
 	Stuck:   stuckJa,
 	Origin:  originJa,
-	Allowed: allowedJa, Same: sameJa, SignIn: signInJa,
+	Allowed: allowedJa, Same: sameJa, SignIn: signInJa, Seal: sealJa,
 	InForce: inForceJa, NoMore: noMoreJa, Receive: receiveJa,
 	Calm: calmJa, WxNews: weChatJa, Awake: awakeJa, Folder: folderJa, Island: islandJa,
 	Daily:  dailyJa,

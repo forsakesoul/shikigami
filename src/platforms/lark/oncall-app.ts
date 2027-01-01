@@ -33,7 +33,7 @@ import { CHAT_APPS, chatApp, detectLang, localeOf, type ChatApp } from "../../i1
 import { keepCurrent, readLate, updateView } from "../../auto-update.ts";
 import { keepCounted } from "../../stats.ts";
 import { program } from "../../brew.ts";
-import { agreedRuns, openAsks, decide, dropDrafts, marks, toChat, waitsFor, yesAtOnce, type Ask } from "./oncall-ask.ts";
+import { agreedRuns, openAsks, decide, dropDrafts, marks, toChat, waitsFor, heavy, yesAtOnce, type Ask } from "./oncall-ask.ts";
 import { cardLine, cardOf, traitsIn } from "./card.ts";
 import { delegateWords, settingOf, settings, wishes, type Person, type Scope } from "./oncall-delegate.ts";
 import { confirmText } from "../side-deputy.ts";
@@ -143,7 +143,13 @@ const STARTS_MS = 90_000, WANTED_MS = 2 * 60_000;
 const LISTED = 1_000;
 
 /** Why nothing happened. The app has its own words for each. */
-type Code = "never" | "password" | "file" | "newer" | "expired" | "gone" | "readonly" | "blocked" | "protocol" | "unknown" | "failed" | "moved" | "unsure" | "rex" | "unclear";
+type Code = "never" | "password" | "file" | "newer" | "expired" | "gone" | "readonly" | "blocked" | "protocol" | "unknown" | "failed" | "moved" | "unsure" | "rex" | "unclear" | "seal";
+const sealWords: Record<Locale, string> = {
+  zh: "这件事要先登记手机才能在手机上同意。手机和 Mac 上的式神都更新到最新版，在手机的「设置」里点「登记」，再到 Mac 上核对。也可以直接在 Mac 上同意。",
+  en: "To agree to this on a phone, register the phone first. Update Shikigami on both, tap Register in the phone's settings, and confirm on the Mac. You can also agree on the Mac.",
+  ja: "この件をスマホで承認するには、先にスマホの登録が必要です。両方の式神を最新版にし、スマホの「設定」で「登録」を押して、Mac で確認してください。Mac で承認することもできます。",
+  es: "Para aceptar esto en el móvil, primero regístralo. Actualiza Shikigami en ambos, toca Registrar en los ajustes del móvil y confírmalo en el Mac. También puedes aceptarlo en el Mac.",
+};
 const rewriteWords: Record<Locale, (card: string) => string> = {
   zh: (c) => "先别发这条。按下面的资料重写一遍，再用同样的办法给我看。" + (c || "这个人的资料我刚清掉了，按不了解对方来写。"),
   en: (c) => "Do not send this one. Write it anew by the notes below and show it to me the same way. " + (c || "I cleared the notes about this person: write as to somebody you do not know."),
@@ -189,7 +195,7 @@ const WECHAT_NEWS = "wechat-news";
 const ASIDE = "aside", CAN_ASIDE = ["mail", "douyin", "wecom", "front"];
 /** Opens something on this Mac and changes nothing about on-call. */
 const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
-const ACTING = ["mv-host", "mv-thing", "mv-now", "mv-no", "pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "unhold", "off", "admit", "leave", "review", "direct", "limit", "level", "ch-voice", "ch-wish", "ch-back", "ch-keep", "ch-plain", "pm-end", "sm-give", "st-give", "pl-drop", "unexcept", "ch-usual", "ch-learn", "reopen", "agree", "agree-once", "refuse", "later", "reply",
+const ACTING = ["mv-host", "mv-thing", "mv-now", "mv-no", "pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "unhold", "off", "admit", "leave", "review", "direct", "limit", "level", "ch-voice", "ch-wish", "ch-back", "ch-keep", "ch-plain", "pm-end", "sm-give", "st-give", "sealed", "pl-drop", "unexcept", "ch-usual", "ch-learn", "reopen", "agree", "agree-once", "refuse", "later", "reply",
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-calm", "ml-cut", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "fu-move", "fu-skip", "fu-cancel", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow", "dt-new",
   "wk-on", "wk-off",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
@@ -553,7 +559,7 @@ export class AppSession {
       asked = m;
       id = typeof m.id === "number" || typeof m.id === "string" ? m.id : null;
       switch (m.do) {
-        case "hello": this.withPeople = m.people === true; this.far = m.far === true; this.withFolks = m.folks === true; return { id, ok: await this.hello(m.protocol, m.locale, m.apps, m.cards) };
+        case "hello": this.withPeople = m.people === true; this.far = m.far === true; this.withFolks = m.folks === true; this.seals = m.seal === true; this.sealsSoon = m.seal === "soon"; return { id, ok: await this.hello(m.protocol, m.locale, m.apps, m.cards) };
         case "join": return { id, ok: await this.join(m) };
         case "find": return { id, ok: { items: await this.find(chatApp(m.app), m.scope === "group" ? "group" : "person", text(m.query)) } };
         case "folk": return { id, ok: await this.folk(chatApp(m.app), text(m.query)) };
@@ -683,6 +689,11 @@ export class AppSession {
   withPeople = false;
   /** It can ask for people one page at a time, as a phone does. */
   private withFolks = false;
+  /** A phone, and the app on this Mac can take what it signed (app/pair/seal.go). */
+  private seals = false;
+  /** The same, but no phone was registered yet: a tap does as it always did, and the phone offers to register. */
+  private sealsSoon = false;
+  private sealed(a: Ask): void { if (this.seals && heavy(a)) throw new Refused("seal", sealWords[this.lang()]); }
   /** The app is on another Mac of the user: it gets the same, but for what is done in front of this one. */
   far = false;
   private get inFront(): boolean { return this.withPeople && !this.far; }
@@ -1207,11 +1218,18 @@ export class AppSession {
         this.done();
         return { ...got, at: iso(got.at), until: iso(got.until) };
       }
+      if (verb === "sealed") { // the app has checked what the user's phone signed
+        if (!this.sites) throw new Refused("readonly");
+        const x = sessionAsks(this.desk).find((y) => y.id === wish.id);
+        if (!x || x.site || this.stands(x) !== text(a.request, 100_000) || !decide(this.desk, x.id, "yes", "tab", undefined, this.deps.now())) throw new Refused("gone");
+        this.done();
+        return undefined;
+      }
       if (verb === "st-give") {
         const choice = text(a.choice, 8) as Choice, seen = a.site;
         if (!this.sites) throw new Refused("readonly");
         if (!["once", "today", "always", "project"].includes(choice) || !isSite(seen)) throw new Refused("unknown");
-        const got = this.sites.give(wish.id, { project: typeof a.project === "string" ? a.project : "", site: seen, request: text(a.request, 20_000) }, (x) => this.request(x, x.text), choice, choice === "today" ? Date.parse(text(a.until)) : 0);
+        const got = this.sites.give(wish.id, { project: typeof a.project === "string" ? a.project : "", site: seen, request: text(a.request, 20_000) }, (x) => this.request(x, x.text), choice, choice === "today" || (choice === "project" && a.until) ? Date.parse(text(a.until)) : 0);
         if (got === "gone" || got === "never") throw new Refused(got);
         this.done();
         return got === "once" ? {} : { ...got, at: iso(got.at), ...(got.until !== undefined ? { until: iso(got.until) } : {}) };
@@ -1575,6 +1593,7 @@ export class AppSession {
     return this.inTurn(async () => {
       await this.allowed();
       if (this.plans() !== q.plans) throw new Refused("expired", "Something else changed");
+      for (const { act } of q.parts) if (act.do === "answer" && act.yes) { const a = sessionAsks(this.desk).find((x) => x.id === act.id); if (a) this.sealed(a); }
       this.desk.activeService = this.deps.running();
       let failed: unknown;
       try {
@@ -1688,6 +1707,8 @@ export class AppSession {
     }, w.about?.subject || [w.match?.from, w.match?.subject].filter(Boolean).join(", "));
   }
   /** A request with what else the user should know before they agree, such as that the session's own check stopped it. */
+  /** The request as the app shows it. */
+  private stands(a: Ask): string { return a.message_for ? this.request(a, this.message(a)) : a.calm && !a.wait ? a.text : this.request(a, a.reply ? firstLine(a.text) : a.text); }
   private request(a: Ask, text: string): string { const l = this.locale ?? localeOf(this.desk.get("locale")); return [this.follow(a, text, l), ...marks(a, l)].join("\n\n"); }
   /** On-call wrote what is around a follow-up's text in its own language. The text itself is shown as it goes out. */
   private follow(a: Ask, text: string, l: Locale): string {
@@ -1776,6 +1797,7 @@ export class AppSession {
       case "agree": case "refuse": {
         const a = sessionAsks(lark).find((x) => x.id === w.id);
         if (!a) throw new Refused("gone", "Already answered");
+        if (w.do === "agree") this.sealed(a);
         return { parts: [{ desk: lark, act: { do: "answer", id: a.id, yes: w.do === "agree" } }], name: this.sessionName(a.owner), detail: this.request(a, a.message_for ? toChat(a.message_for.title ?? this.nameOf(lark, a.message_for.chat), this.locale ?? localeOf(lark.get("locale"))) + "\n\n" + this.message(a) : a.text) };
       }
       case "later": {
@@ -2375,8 +2397,8 @@ export class AppSession {
       trial: busy.length > 0 ? busy.every((d) => d.trial()) : (lark.plan() ? lark : this.desks[0] ?? lark).trial(),
       apps: this.apps(), ...(this.withPeople ? { aside: this.desk.get<string[]>(ASIDE) ?? [] } : {}), ...(this.inFront && this.first() ? { first: this.first(), ...(this.first() === "done" ? { try: tryView(this.desk, this.deps.now()) } : {}) } : {}),
       loosened: this.loosened(),
-      asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), ...(a.wait ? { question: a.text, next: a.wait.next, ...(a.choice ? { picks: a.choice.options.join("\n"), best: a.choice.best + 1 } : {}), ...(a.wait.took ? { took: a.wait.took.best + 1 } : {}), ...codeView(a, this.deps.now()) } : {}), from: this.sessionName(a.owner), at: iso(a.at), ...(this.withPeople && yesAtOnce(a) ? { once: true } : {}), ...(this.withPeople && a.final ? { final: a.final } : {}), ...(this.shares && canShare(a) ? { same: a.same } : {}), ...(a.site ? { site: { ...a.site.at, project: a.site.project, why: a.site.why, guarded: guarded(a.site.at), here: this.sites !== undefined } } : {}), canOpen: this.canOpen(a.owner, tabs),
-        ...(a.message_for ? { to: this.shown({ name: a.message_for.title ?? this.nameOf(lark, a.message_for.chat) }).name, ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.request(a, this.message(a)) } : { text: a.calm && !a.wait ? a.text : this.request(a, a.reply ? firstLine(a.text) : a.text) }) })),
+      asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), ...(a.wait ? { question: a.text, next: a.wait.next, ...(a.choice ? { picks: a.choice.options.join("\n"), best: a.choice.best + 1 } : {}), ...(a.wait.took ? { took: a.wait.took.best + 1 } : {}), ...codeView(a, this.deps.now()) } : {}), from: this.sessionName(a.owner), at: iso(a.at), ...(this.withPeople && yesAtOnce(a) ? { once: true } : {}), ...((this.seals || this.sealsSoon) && heavy(a) ? (this.seals ? { heavy: true } : { sealable: true }) : {}), ...(this.withPeople && a.final ? { final: a.final } : {}), ...(this.shares && canShare(a) ? { same: a.same } : {}), ...(a.site ? { site: { ...a.site.at, project: a.site.project, why: a.site.why, guarded: guarded(a.site.at), here: this.sites !== undefined } } : {}), canOpen: this.canOpen(a.owner, tabs),
+        ...(a.message_for ? { to: this.shown({ name: a.message_for.title ?? this.nameOf(lark, a.message_for.chat) }).name, ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.stands(a) } : { text: this.stands(a) }) })),
       ...(this.withPeople && this.deps.outcomes ? { runs: this.deps.outcomes(agreedRuns(lark, this.deps.now())) } : {}),
       chats: this.desks.filter(this.shows).flatMap((d) => this.chats(d, tabs)), crew: this.crew(), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), readings: readings(this.desk, this.deps.now()).map((r) => ({ ...r, ...(r.next ? { next: iso(r.next) } : {}), ...(r.until ? { until: iso(r.until) } : {}), ...(r.last ? { last: iso(r.last) } : {}) })), doubts: doubts(this.desk, this.deps.now()), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : this.withFolks ? { folks: true } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), ...(this.withPeople && this.deps.todos ? { todos: this.deps.todos.view() } : {}), ...(this.withPeople && this.deps.memory ? { memory: {} } : {}), douyin: this.deps.accounts?.view(), ...(this.withPeople && this.deps.wecom ? { wecom: this.deps.wecom.view() } : {}), ...(this.withPeople && this.deps.front ? { front: this.fronted() } : {}),
       follow: this.follows(),
