@@ -12,6 +12,7 @@ interface Need { tool: Tool; /** The first release that can do it. One that is n
 
 export const NEEDS = {
   "session-inbox": { tool: "ocs", from: "0.9.61", what: { zh: "让会话直接收到式神的消息", en: "letting sessions take messages from Shikigami", ja: "セッションが式神のメッセージを受け取ること", es: "que las sesiones reciban mensajes de Shikigami" } },
+  "idle-after-result": { tool: "ocs", from: "0.9.64", what: { zh: "会话刚汇报过结果时省去空闲通知", en: "skipping an idle notice after a session reports its result", ja: "結果報告直後の待機通知の省略", es: "evitar el aviso de inactividad tras comunicar un resultado" } },
   "calm-wakes": { tool: "ocs", from: "0.9.53", what: { zh: "等会话忙完再送不急的消息", en: "holding back what is not urgent until a session is free", ja: "急がないメッセージをセッションの手が空くまで待たせること", es: "retener lo no urgente hasta que una sesión quede libre" } },
   "ghostty": { tool: "ocs", from: "0.9.63", what: { zh: "在 Ghostty 里开 Codex 会话", en: "opening Codex sessions in Ghostty", ja: "Ghostty で Codex のセッションを開くこと", es: "abrir sesiones de Codex en Ghostty" } },
   "notes": { tool: "memory-use", from: "0.14.0", what: { zh: "在这台电脑上记笔记", en: "notes on this computer", ja: "このパソコンでのメモ", es: "las notas en este equipo" } },
