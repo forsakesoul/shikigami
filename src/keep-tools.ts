@@ -105,6 +105,11 @@ export async function ready(f: Feature, env: Env = process.env, { asked = false,
   const m = toolState(env).marks[tool];
   return { tool, have: now!, ...gone, why: m?.why ?? "off", ...(m?.said ? { said: m.said } : {}) };
 }
+/** The user pressed for it. */
+export async function raiseTool(tool: string, env: Env = process.env, d: KeepDeps = keepDeps(env)): Promise<void> {
+  const t = RAISED.find((x) => x === tool), v = t && (await d.have(t)), gone = t && v ? lacks(t, v) : undefined;
+  if (gone) await raise(t!, v!, gone.least, env, d, { asked: true });
+}
 /** After an update that the user pressed for. */
 export async function checkTool(tool: string, env: Env, out: Record<string, unknown> | null = null, d: KeepDeps = keepDeps(env)): Promise<void> {
   noteUpgraded(env, out, d.now());

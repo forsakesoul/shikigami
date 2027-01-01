@@ -95,6 +95,8 @@ export interface ToolDeps {
   /** Finds out which those are, and after an update what came of it. */
   lookShort?: () => Promise<unknown>;
   raised?: (id: string, out: Obj | null) => Promise<unknown>;
+  /** Updates one that use does not look after. */
+  raise?: (id: string) => Promise<unknown>;
 }
 export const toolDeps = (env: Env = process.env, cwd: () => string = () => env.HOME || homedir(), look: ToolDeps["look"] = () => null, sessions?: Sessions): ToolDeps => {
   const full = toolEnv(env), runner = (bin: string, ms: number) => ownRunner(bin, full, ms, plainRunner(bin, full, ms));
@@ -327,6 +329,14 @@ export class Tools {
     if (verb === "tl-calm") { this.trouble = undefined; return undefined; }
     if (verb === "tl-end") { this.tried = undefined; return undefined; }
     const t = this.shown.find((x) => x.name === id);
+    if (!t && verb === "tl-upgrade" && this.deps.raise && this.deps.short?.().some((x) => x.tool === id)) {
+      if (this.job) return "failed";
+      const job: Job = (this.job = { id, doing: "upgrade" });
+      this.changed();
+      // What came of it is said where it was said to be too old.
+      void this.deps.raise(id).catch(() => {}).then(() => { if (this.job === job) this.job = undefined; this.changed(); });
+      return undefined;
+    }
     if (!t) return "gone";
     const title = str(said(t.title, l));
     if (verb === "tl-look") {

@@ -138,6 +138,41 @@ func TestToolColorsThatAreNone(t *testing.T) {
 }
 
 // TOOL_SHOTS=dir draws the pages, to look at.
+// A tool too old for something is said wherever that is, with an update to
+// press only where pressing helps.
+func TestToolTooOldIsSaid(t *testing.T) {
+	b := open(t, demo.Normal, pageTools)
+	w := b.m.T.Tools
+	old := func(why string) {
+		b.alter(func(s *desk.Snapshot) {
+			box := *s.Tools
+			box.Short = []desk.ShortTool{{ID: "mail-use", Have: "1.3.2", Least: "1.4.0", Why: why, Text: "mail-use 1.3.2 is too old", For: []string{"mailbox"}}}
+			s.Tools = &box
+		})
+	}
+	for _, why := range []string{"soon", "unreleased", "busy", "off", "failed"} {
+		old(why)
+		b.has("mail-use 1.3.2 is too old")
+		if got, want := b.tt.HasText(w.Now), why == "off" || why == "failed"; got != want {
+			t.Errorf("%s: a button is %v", why, got)
+		}
+	}
+	b.m.showTool("mail-use")
+	b.settle()
+	b.has("mail-use 1.3.2 is too old")
+	b.m.showTool("chrome-use")
+	b.settle()
+	if b.tt.HasText("mail-use 1.3.2 is too old") {
+		t.Error("said on the page of another tool")
+	}
+	b.m.showTool("")
+	b.settle()
+	b.click(w.Now + " mail-use")
+	if x := b.tool("mail-use"); x.Behind {
+		t.Error("not updated")
+	}
+}
+
 func TestToolShots(t *testing.T) {
 	dir := os.Getenv("TOOL_SHOTS")
 	if dir == "" {

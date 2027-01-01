@@ -64,7 +64,7 @@ test("after an update of Shikigami a tool that is too old is brought up at once,
   const t = there();
   expect(toolsDue(t.env, t.x.now)).toBe(true);
   await t.go();
-  expect([t.x.have, t.why()]).toEqual(["0.16.0", undefined]);
+  expect(t.x.have).toBe("0.16.0"); expect(t.why()).toBeUndefined();
   expect(toolState(t.env).renewed["memory-use"]).toEqual({ version: "0.16.0", at: t.x.now });
   expect(toolsDue(t.env, t.x.now)).toBe(false);
   noteTools(t.env, (s) => { s.by = "0.1.0"; });

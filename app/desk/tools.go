@@ -11,6 +11,15 @@ type Toolbox struct {
 	Groups  []ToolGroup
 	Items   []Tool
 	Tried   *Tried
+	// Short is the tools that are too old for something in Shikigami.
+	Short []ShortTool
+}
+
+// ShortTool is too old for the features For. Text says so to the user, and
+// what comes next; Why is soon, off, unreleased, failed or busy.
+type ShortTool struct {
+	ID, Have, Least, Why, Text string
+	For                        []string
 }
 
 type ToolTrouble struct {
