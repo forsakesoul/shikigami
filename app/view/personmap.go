@@ -302,7 +302,7 @@ func (w *webbing) smallMap(a desk.Around, open func()) {
 				w.smallSpot(x)
 			}
 			ui.Box().Style(s.Position(s.Absolute), s.Left(smallWide/2-27), s.Top(mid-27), s.Radius(27), s.Padding(3), s.Background(paper)).Children(func() {
-				w.portrait(a.Centre.ID, a.Centre.Name, false, 48)
+				w.contactPortrait(a.Centre.ID, a.Centre.Name, 48)
 			})
 		})
 	})
@@ -311,7 +311,7 @@ func (w *webbing) smallMap(a desk.Around, open func()) {
 func (w *webbing) smallSpot(x smallSpot) {
 	if x.Kind == "person" {
 		ui.Column().Style(s.Position(s.Absolute), s.Left(x.x-30), s.Top(x.y-24), s.Width(60), s.Align(s.Center), s.Gap(2)).Children(func() {
-			ui.Box().Style(s.Radius(17), s.Padding(2), s.Background(paper)).Children(func() { w.portrait(x.ID, x.Name, false, 30) })
+			ui.Box().Style(s.Radius(17), s.Padding(2), s.Background(paper)).Children(func() { w.contactPortrait(x.ID, x.Name, 30) })
 			ui.Text(x.Name).Style(s.FontSize(11), s.MaxWidth(60), oneLine)
 		})
 		return

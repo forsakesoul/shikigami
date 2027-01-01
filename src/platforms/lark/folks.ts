@@ -1,23 +1,25 @@
 // The people for a phone: a page of a list, and one person at a time. A phone gets lost more easily, so what goes to it
 // is written anew from the few things below. Whatever a card gets later stays on the Mac until it is added here.
+import { KINDS, type Kind } from "./relation.ts";
+import { dayOf } from "./talk.ts";
 import type { Shown } from "./people-view.ts";
 
 const PAGE = 50;
 /** What is added here also has to be named in site/privacy.ts, which test/folks.test.ts checks.
  *  For the list: what somebody is called and what they are. For the card: also where they are and how to write to them. */
-const IN_LIST: readonly string[] = ["call", "mention", "title", "relation"];
-export const ON_CARD: readonly string[] = [...IN_LIST, "team", "boss", "city", "office", "near", "tone", "met", "about", "pron"];
+const IN_LIST: readonly string[] = ["call", "mention", "title", "relation", "team"];
+export const ON_CARD: readonly string[] = [...IN_LIST, "boss", "city", "office", "near", "tone", "met", "about", "pron"];
 
 type Side = Shown["sides"][number];
-type Part = { what: string; text: string; sure?: boolean; by?: string; to?: string };
+type Part = { kind?: Kind; what: string; text: string; sure?: boolean; by?: string; to?: string };
 const parts = (s: Side, allowed: readonly string[]) => (s.parts as Part[]).filter((p) => allowed.includes(p.what) && p.text !== "")
-  .map((p) => ({ what: p.what, text: p.text, sure: p.sure === true, by: p.by, ...(p.to === "me" ? { to: "me" } : {}) }));
+  .map((p) => ({ what: p.what, text: p.text, sure: p.sure === true, by: p.by, ...(p.what === "relation" && p.kind && KINDS.includes(p.kind) ? {kind:p.kind} : {}), ...(p.to === "me" ? { to: "me" } : {}) }));
 const side = (s: Side, allowed: readonly string[]) => ({ circle: s.circle, ...((s as { unsorted?: true }).unsorted ? { unsorted: true as const } : {}), app: s.app, key: s.key, name: s.name, parts: parts(s, allowed) });
 const slim = (p: Shown, allowed: readonly string[]) => ({ id: p.id, name: p.name, ...(p.talk ? { talk: p.talk } : {}), ...(p.groups ? { groups: p.groups } : {}), ...(p.left ? { left: p.left } : {}), sides: p.sides.map((s) => side(s, allowed)) });
 
 const plain = (s: string) => s.normalize("NFKC").toLowerCase().trim();
 /** Looks only through what the phone may show, so that finding somebody tells no more than their card does. */
-const fits = (p: Shown, q: string) => q === "" || [p.name, ...p.sides.flatMap((s) => [s.name, ...parts(s, [...IN_LIST, "team", "city"]).filter((x) => x.text !== "-").map((x) => x.text)])].some((x) => plain(x).includes(q));
+const fits = (p: Shown, q: string) => q === "" || [p.name, ...p.sides.flatMap((s) => [s.name, ...parts(s, [...IN_LIST, "city"]).filter((x) => x.text !== "-").map((x) => x.text)])].some((x) => plain(x).includes(q));
 const within = (p: Shown, circle: string) => circle === "" || p.sides.some((s) => s.circle === circle && !(s as { unsorted?: true }).unsorted);
 const fan = (p: Shown) => p.sides.length > 0 && p.sides.every((s) => s.circle === "fans");
 
@@ -26,7 +28,7 @@ export function folks(all: readonly Shown[], query: string, circle: string, from
   const q = plain(query), last = (p: Shown) => p.talk?.last ?? p.talk?.group ?? "", turn = (p: Shown) => (p.left ? 5 : fan(p) ? 4 : p.talk?.ring ?? 3);
   const list = all.filter((p) => within(p, circle) && fits(p, q)).sort((a, b) => turn(a) - turn(b) || (b.talk?.days ?? 0) - (a.talk?.days ?? 0) || (last(a) < last(b) ? 1 : last(a) > last(b) ? -1 : 0));
   const at = Number.isInteger(from) && from > 0 ? from : 0;
-  return { people: list.slice(at, at + PAGE).map((p) => slim(p, IN_LIST)), total: list.length };
+  return { people: list.slice(at, at + PAGE).map((p) => ({ ...slim(p, IN_LIST), ...(p.seldom && !q ? { seldom: true } : {}) })), total: list.length };
 }
 
 /** One card. more: there are things on the Mac that are not in it. */
@@ -46,7 +48,7 @@ export function folk(all: readonly Shown[], id: string, details = false) {
   };
   const extra = details ? {
     ...(p.gist?.text && summary(p.gist.text) ? { gist: { text: p.gist.text } } : {}),
-    moments: (p.moments ?? []).filter(m => summary(m.text)).map(({ text, sure }) => ({ text, sure })),
+    moments: (p.moments ?? []).filter(m => summary(m.text)).map(({ text, sure, at }) => ({ text, sure, ...(Number.isFinite(Date.parse(at)) ? { day: dayOf(Date.parse(at)) } : {}) })),
     contacts: (p.contacts ?? []).filter(c => !c.old && (c.what === "email" || c.what === "phone"))
       .map(({ what, text, sure }) => ({ what, text, sure })),
   } : {};

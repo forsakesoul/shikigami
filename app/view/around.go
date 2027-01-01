@@ -557,28 +557,11 @@ func (m *Model) drawAround(width, height float32, more *ui.Signal[bool]) {
 	ground := ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(s.Fill), s.Height(s.Fill))
 	ground.Draw(func(p *ui.Painter, r ui.Rect) {
 		d, id := now.Peek(), over.Peek()
-		p.FillRadialGradient(r, ui.RadialGradient{Stops: []ui.GradientStop{{Color: circleGround[desk.Work], At: 0}, {Color: paper, At: 1}}}, 0)
 		at := func(i int) berth {
 			x := d.all[i]
 			return berth{r.X + x.x.Peek() + x.w/2, r.Y + x.y.Peek() + x.h/2, x.w, x.h}
 		}
-		for _, last := range []bool{false, true} { // those of what is pointed at lie on top
-			for _, l := range d.lines {
-				on := hot(d, l, id)
-				if on != last {
-					continue
-				}
-				a, b := at(l.from), at(l.to)
-				ink, thick := s.Color(webInk), l.thick
-				if l.from > 0 {
-					ink = webFaint
-				}
-				if on {
-					ink, thick = accent, max(thick, 2.2)
-				}
-				p.StrokePath((&ui.Path{}).MoveTo(a.x, a.y).QuadTo((a.x+b.x)/2-(b.y-a.y)*l.bend, (a.y+b.y)/2+(b.x-a.x)*l.bend, b.x, b.y), thick, ink)
-			}
-		}
+		drawStrands(p, r, d.lines, at, func(l strand) bool { return hot(d, l, id) })
 	})
 	ui.Effect(func() { // the lines go along with what they hold
 		over.Get()
@@ -602,9 +585,7 @@ func (m *Model) drawAround(width, height float32, more *ui.Signal[bool]) {
 		if text == "" || !near {
 			return
 		}
-		ui.Row().Style(s.Position(s.Absolute), s.Left(float32(int(at.x-at.w/2))), s.Top(float32(int(at.y-at.h/2))), s.Width(at.w), s.Height(at.h), s.Radius(12), s.Background(accent), s.Align(s.Center), s.Justify(s.Center), s.Padding(0, 8)).Children(func() {
-			ui.Text(text).Style(s.FontSize(labelPt), s.FontWeight(s.Medium), s.TextColor(s.LightDark(s.Hex("#ffffff"), s.Hex("#16181c"))), oneLine)
-		})
+		reasonLabel(text, at)
 	})
 	m.way(width)
 	m.sieve(width)
@@ -703,10 +684,15 @@ func (m *Model) drawSpot(x desk.Mote, ring int, w, h float32, at ui.AnimatedPose
 			return dotted(t.Kind[x.Kind], name, why())
 		})
 	}
+	m.spotBody(b, x, ring, w, h, func(d float32) { m.portrait(x.ID, name, false, d) })
+}
+
+func (m *Model) spotBody(b ui.Element, x desk.Mote, ring int, w, h float32, portrait func(float32)) {
+	name := x.Name
 	if x.Kind == "person" {
 		d := faceIn[ring]
 		b.Style(s.Direction(s.Vertical), s.Gap(3)).Children(func() {
-			ui.Box().Style(s.Radius(d/2+2), s.Padding(2), s.Background(paper)).Children(func() { m.portrait(x.ID, name, false, d) })
+			ui.Box().Style(s.Radius(d/2+2), s.Padding(2), s.Background(paper)).Children(func() { portrait(d) })
 			ui.Text(name).Style(s.FontSize(12), s.LineHeight(1.2), s.Background(paper), s.Radius(6), s.Padding(0, 3), s.When(ring < 2, s.FontWeight(s.Semibold)), s.When(ring == 2, s.TextColor(softInk)), oneLine, s.MaxWidth(w))
 		})
 		return
@@ -908,5 +894,32 @@ func (m *Model) nameless(title, back string, list func() []desk.Term) {
 				})
 			})
 		})
+	})
+}
+
+func drawStrands(p *ui.Painter, r ui.Rect, lines []strand, at func(int) berth, hot func(strand) bool) {
+	p.FillRadialGradient(r, ui.RadialGradient{Stops: []ui.GradientStop{{Color: circleGround[desk.Work], At: 0}, {Color: paper, At: 1}}}, 0)
+	for _, last := range []bool{false, true} { // those of what is pointed at lie on top
+		for _, l := range lines {
+			on := hot(l)
+			if on != last {
+				continue
+			}
+			a, b := at(l.from), at(l.to)
+			ink, thick := s.Color(webInk), l.thick
+			if l.from > 0 {
+				ink = webFaint
+			}
+			if on {
+				ink, thick = accent, max(thick, 2.2)
+			}
+			p.StrokePath((&ui.Path{}).MoveTo(a.x, a.y).QuadTo((a.x+b.x)/2-(b.y-a.y)*l.bend, (a.y+b.y)/2+(b.x-a.x)*l.bend, b.x, b.y), thick, ink)
+		}
+	}
+}
+
+func reasonLabel(text string, at berth) {
+	ui.Row().Style(s.Position(s.Absolute), s.Left(float32(int(at.x-at.w/2))), s.Top(float32(int(at.y-at.h/2))), s.Width(at.w), s.Height(at.h), s.Radius(12), s.Background(accent), s.Align(s.Center), s.Justify(s.Center), s.Padding(0, 8)).Children(func() {
+		ui.Text(text).Style(s.FontSize(labelPt), s.FontWeight(s.Medium), s.TextColor(s.LightDark(s.Hex("#ffffff"), s.Hex("#16181c"))), oneLine)
 	})
 }

@@ -11,6 +11,7 @@ type FolksAsk struct {
 // Folks is a page of them, and how many there are in all. Of what is noted
 // each has only the names and what they are.
 type Folks struct {
+	Often  int // The desktop threshold, absent on older Macs.
 	People []Known
 	Total  int
 }

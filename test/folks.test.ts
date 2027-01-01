@@ -95,3 +95,27 @@ test("a source quote does not travel inside an impression summary",()=>{
   const got=folk([p],p.id,true);
   expect(JSON.stringify(got)).not.toMatch(/留在电脑|original line/);
 });
+
+test("impressions on the card show the calendar day without the original time or source", () => {
+  const person = { ...full, moments: [{ ...full.moments![0]!, at: new Date(2026,11,3,1,4).toISOString() }] };
+  expect(folk([person], person.id, true)!.person).toHaveProperty("moments", [{text:"SECRET-moment",sure:undefined,day:"2026-12-03"}]);
+  expect(folk([person],person.id)!.person).not.toHaveProperty("moments");
+});
+
+test("the graph leaves infrequent group contacts in the list until searched for", () => {
+  const all = [known("guest", "Ada", { seldom: true })];
+  expect(folks(all, "", "", 0).people[0]?.seldom).toBe(true);
+  expect(folks(all, "Ada", "", 0).people[0]).not.toHaveProperty("seldom");
+});
+
+test("graph groups use known relation kinds and team labels without the evidence", () => {
+  const p = known("id", "Alex", {}, [part("relation", "Sibling", {kind:"family", why:{days:["private-day"]}}),
+    part("title","Tester",{kind:"friend"}), part("team","Atlas"), part("relation","Other",{kind:"unlisted"})]);
+  const list = folks([p],"","",0);
+  const parts = list.people[0]!.sides[0]!.parts;
+  expect(parts[0]).toHaveProperty("kind","family");
+  expect(parts[1]).not.toHaveProperty("kind");
+  expect(parts[2]!.text).toBe("Atlas");
+  expect(parts[3]).not.toHaveProperty("kind");
+  expect(JSON.stringify(list)).not.toContain("private-day");
+});

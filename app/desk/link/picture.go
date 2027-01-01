@@ -4,10 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"github.com/leeguooooo/shikigami/app/desk"
 	"image"
 	_ "image/gif"
 	_ "image/jpeg"
-	_ "image/png"
+	"image/png"
 	"io"
 	"os"
 	"path/filepath"
@@ -74,4 +75,39 @@ func sound(data []byte) []byte {
 		return nil
 	}
 	return data
+}
+
+// ContactThumbnail is called only on the paired Mac. A request contains a
+// person identifier, never a file name or a location supplied by the phone.
+func (c *Client) ContactThumbnail(id string) []byte {
+	if c.Dial != nil {
+		return nil
+	}
+	c.mu.Lock()
+	s := c.snap
+	c.mu.Unlock()
+	if s == nil {
+		return nil
+	}
+	name := s.Net.ThumbnailFile(id)
+	if name == "" {
+		return nil
+	}
+	return desk.Thumbnail(c.Picture(name))
+}
+
+func (c *Client) PhoneThumbnail(ctx context.Context, id string) []byte {
+	if c.Dial == nil || id == "" {
+		return nil
+	}
+	got, err := c.call(ctx, map[string]any{"do": "phone-thumbnail", "key": id})
+	var reply struct{ Thumbnail []byte }
+	if err != nil || len(got.OK) > 65536 || json.Unmarshal(got.OK, &reply) != nil {
+		return nil
+	}
+	cfg, err := png.DecodeConfig(bytes.NewReader(reply.Thumbnail))
+	if err != nil || cfg.Width != cfg.Height || cfg.Width > desk.ThumbnailSide {
+		return nil
+	}
+	return reply.Thumbnail
 }

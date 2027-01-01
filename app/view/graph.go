@@ -602,7 +602,7 @@ func (w *webbing) drawn(first *laid) {
 	}
 	ui.DynamicOn(func() pt { return pt{now.Get().cx, now.Get().cy} }, func(at pt) {
 		ui.ButtonBase().Label(w.T.Net.Me).OnClick(func() { w.choose("") }).Style(place(at.x-meR-3, at.y-meR-3), s.Radius(meR+3), s.Padding(3), s.Background(paper)).
-			Children(func() { w.portrait("me", w.T.Net.Me, false, meR*2) })
+			Children(func() { w.contactPortrait("me", w.T.Net.Me, meR*2) })
 	})
 	ui.For(func() []seat {
 		c := now.Get()
@@ -749,7 +749,7 @@ func (w *webbing) node(x seat, bright func() bool, over *ui.Signal[string]) {
 				return circleInk[in].ink
 			}
 			return paper
-		})).Children(func() { w.portrait(id, x.name, false, x.r*2) })
+		})).Children(func() { w.contactPortrait(id, x.name, x.r*2) })
 	}
 	words := func() {
 		weight, points := s.Weight(s.Semibold), float32(12.5)

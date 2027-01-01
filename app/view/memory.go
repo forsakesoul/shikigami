@@ -16,6 +16,10 @@ import (
 	"github.com/leeguooooo/shikigami/app/icons"
 )
 
+// Capture the desktop text scale before ForPhone switches the app defaults.
+// The same rows and answer cards should fit the same number of lines.
+var memoryStrong, memorySmall = strong, small
+
 // memoed is what the page of it shows: everything, what was found, or one matter.
 type memoed struct {
 	Who, Name string // those of one person
@@ -361,6 +365,10 @@ func (m *Model) allThings() {
 
 // alike asks whether two matters are one. It waits for nothing: left alone, it goes away by itself.
 func (m *Model) alike(p desk.Pair) {
+	m.pairSection(p, m.openThing, func(do desk.Verb) { m.Do(desk.Action{Do: do, ID: p.ID}) })
+}
+
+func (m *Model) pairSection(p desk.Pair, open func(string), answer func(desk.Verb)) {
 	t := m.T.Memory
 	section(t.Same, func() {
 		for i, x := range []struct {
@@ -370,18 +378,18 @@ func (m *Model) alike(p desk.Pair) {
 			if i > 0 {
 				line()
 			}
-			pressable(x.title, func() { m.openThing(x.id) }, func() {
+			pressable(x.title, func() { open(x.id) }, func() {
 				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
-					ui.Text(x.title).Style(strong, oneLine)
-					ui.Text(x.outcome).Style(small, oneLine)
+					ui.Text(x.title).Style(memoryStrong, oneLine)
+					ui.Text(x.outcome).Style(memorySmall, oneLine)
 				})
-				ui.Text(m.ago(x.to)).Style(small, s.NoWrap(true), s.NoShrink(true))
+				ui.Text(m.ago(x.to)).Style(memorySmall, s.NoWrap(true), s.NoShrink(true))
 			})
 		}
 		line()
 		ui.Row().Style(row, s.Gap(8), s.Justify(s.End)).Children(func() {
-			button(t.SameNo, nil, plain, func() { m.Do(desk.Action{Do: desk.OtherThing, ID: p.ID}) }).Disabled(m.locked)
-			button(t.SameYes, nil, plain, func() { m.Do(desk.Action{Do: desk.SameThing, ID: p.ID}) }).Disabled(m.locked)
+			button(t.SameNo, nil, plain, func() { answer(desk.OtherThing) }).Disabled(m.locked)
+			button(t.SameYes, nil, plain, func() { answer(desk.SameThing) }).Disabled(m.locked)
 		})
 	})
 }
@@ -395,21 +403,29 @@ func (m *Model) waitsFor(who string) string {
 }
 
 func (m *Model) thingRow(x desk.Thing) {
-	pressable(x.Title, func() { m.openThing(x.ID) }, func() {
+	m.thingRowTo(x, m.openThing)
+}
+
+func (m *Model) thingRowTo(x desk.Thing, open func(string)) {
+	pressable(x.Title, func() { open(x.ID) }, func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-				ui.Text(x.Title).Style(strong, oneLine, s.MinWidth(0))
+				ui.Text(x.Title).Style(memoryStrong, oneLine, s.MinWidth(0))
 				if x.Waits != "" && x.State != "done" {
 					pill(m.waitsFor(x.Waits), toneWait)
 				}
 			})
-			ui.Text(x.Outcome).Style(small, oneLine)
+			ui.Text(x.Outcome).Style(memorySmall, oneLine)
 			m.originLine(x.Origins)
 		})
 		for _, p := range x.People {
-			face(p.Name, false, 22)
+			if onPhone {
+				m.contactPortrait(p.ID, p.Name, 22)
+			} else {
+				face(p.Name, false, 22)
+			}
 		}
-		ui.Text(m.ago(x.To)).Style(small, s.NoWrap(true), s.NoShrink(true))
+		ui.Text(m.ago(x.To)).Style(memorySmall, s.NoWrap(true), s.NoShrink(true))
 	})
 }
 
@@ -421,8 +437,11 @@ func pressable(label string, do func(), fn func()) {
 // lookedUp is what was found. Beside the map it is narrow, and what is chosen
 // goes to the middle.
 func (m *Model) lookedUp(ask func(), beside bool) {
+	m.searchResults(ask, beside, func() memoed { return m.memo.Get() }, func(h desk.Hit) { m.goTo(h, beside) })
+}
+
+func (m *Model) searchResults(ask func(), beside bool, now func() memoed, follow func(desk.Hit)) {
 	t := m.T.Memory
-	now := func() memoed { return m.memo.Get() }
 	sure := func() bool { x := now(); return len(x.Hits) > 0 && !x.Hits[0].Weak }
 	// An answer takes an AI, so it comes only when it is asked for.
 	ui.Show(func() bool { return sure() && now().Answered == "" }, func() {
@@ -437,11 +456,17 @@ func (m *Model) lookedUp(ask func(), beside bool) {
 	})
 	ui.Show(func() bool { return now().Answered != "" && sure() }, func() {
 		ui.Column().Style(card, s.Padding(14, 16), s.Gap(6)).Children(func() {
-			ui.Text(func() string { return cmp.Or(now().Said.Text, t.NoAnswer) }).Style(strong, s.FontSize(14)).Selectable()
+			ui.Text(func() string { return cmp.Or(now().Said.Text, t.NoAnswer) }).Style(memoryStrong, s.FontSize(14)).Selectable()
 			ui.Row().Style(s.Gap(6), s.Wrap(true), s.Align(s.Center)).Children(func() {
-				ui.Show(func() bool { return len(now().Said.From) > 0 }, func() { ui.Text(t.From).Style(small) })
+				ui.Show(func() bool { return len(now().Said.From) > 0 }, func() { ui.Text(t.From).Style(memorySmall) })
 				ui.For(func() []desk.Hit { return now().Said.From }, func(h desk.Hit) string { return h.Kind + h.Ref }, func(h desk.Hit) {
-					button(h.Title, nil, bare, func() { m.goTo(h, beside) })
+					if onPhone {
+						ui.ButtonBase().Label(h.Title).OnClick(func() { follow(h) }).Style(ghost, s.Height(30), s.Padding(0, 12), s.MaxWidth(s.Fill), s.Align(s.Center)).Children(func() {
+							ui.Text(h.Title).Style(memoryStrong, s.TextColor(s.Palette.TextMuted), oneLine, s.MinWidth(0))
+						})
+					} else {
+						button(h.Title, nil, bare, func() { follow(h) })
+					}
 				})
 			})
 			ui.For(func() []desk.Hit { return now().Said.From }, func(h desk.Hit) string { return h.Kind + h.Ref }, func(h desk.Hit) { m.originLine(h.Origins) })
@@ -456,7 +481,7 @@ func (m *Model) lookedUp(ask func(), beside bool) {
 		}, func() {
 			ui.For(func() []desk.Hit { return now().Hits }, func(h desk.Hit) string { return fmt.Sprint(h) }, func(h desk.Hit) {
 				between(func() bool { l := now().Hits; return len(l) == 0 || l[0].Kind+l[0].Ref == h.Kind+h.Ref })
-				m.hitRow(h, beside)
+				m.hitRowTo(h, beside, follow)
 			})
 		})
 	})
@@ -466,18 +491,22 @@ func (m *Model) lookedUp(ask func(), beside bool) {
 }
 
 func (m *Model) hitRow(h desk.Hit, beside bool) {
+	m.hitRowTo(h, beside, func(h desk.Hit) { m.goTo(h, beside) })
+}
+
+func (m *Model) hitRowTo(h desk.Hit, beside bool, follow func(desk.Hit)) {
 	t := m.T.Memory
-	pressable(t.Kind[h.Kind]+" "+h.Title, func() { m.goTo(h, beside) }, func() {
+	pressable(t.Kind[h.Kind]+" "+h.Title, func() { follow(h) }, func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
-			ui.Text(h.Title).Style(strong, oneLine)
+			ui.Text(h.Title).Style(memoryStrong, oneLine)
 			if h.Line != "" {
-				ui.Text(h.Line).Style(small, oneLine)
+				ui.Text(h.Line).Style(memorySmall, oneLine)
 			}
 			m.originLine(h.Origins)
 		})
 		pill(t.Kind[h.Kind], toneQuiet)
 		if !beside {
-			ui.Text(m.ago(h.At.Time)).Style(small, s.NoWrap(true), s.NoShrink(true))
+			ui.Text(m.ago(h.At.Time)).Style(memorySmall, s.NoWrap(true), s.NoShrink(true))
 		}
 	})
 }
@@ -571,24 +600,7 @@ func (m *Model) thing(id string) {
 				}).Style(strong).Selectable()
 			})
 			m.sourceSection(t.Related, func() []desk.Whence { return now().FollowUp })
-			section(t.Came, func() {
-				ui.Column().Style(s.Padding(14, 16), s.Gap(4)).Children(func() {
-					ui.Text(func() string { return now().Outcome }).Style(strong, s.FontSize(14)).Selectable()
-					ui.Text(func() string {
-						x, note := now(), t.Going
-						switch {
-						case x.State == "done":
-							return t.Done
-						case x.Waits != "":
-							note = m.waitsFor(x.Waits)
-						}
-						if x.Quiet {
-							return dotted(note, t.Quiet)
-						}
-						return note
-					}).Style(small)
-				})
-			})
+			m.outcomeSection(now)
 			ui.Show(func() bool { return len(now().Steps) > 1 }, func() {
 				section(t.Steps, func() {
 					ui.For(func() []desk.Turn { return now().Steps }, func(x desk.Turn) string { return fmt.Sprint(x) }, func(x desk.Turn) {
@@ -698,6 +710,30 @@ func (w *webbing) shared(got *ui.Signal[dealings], id string, name func() string
 					})
 				})
 			})
+		})
+	})
+}
+
+func (m *Model) outcomeSection(now func() desk.Thing) {
+	t := m.T.Memory
+	section(t.Came, func() {
+		ui.Column().Style(s.Padding(14, 16), s.Gap(4)).Children(func() {
+			ui.Text(func() string { return now().Outcome }).Style(memoryStrong, s.FontSize(14)).Selectable()
+			ui.Text(func() string {
+				x, note := now(), t.Going
+				switch {
+				case x.State == "done":
+					return t.Done
+				case x.Waits != "":
+					note = m.waitsFor(x.Waits)
+				case x.State == "waits":
+					note = t.PhoneWaiting
+				}
+				if x.Quiet {
+					return dotted(note, t.Quiet)
+				}
+				return note
+			}).Style(memorySmall)
 		})
 	})
 }

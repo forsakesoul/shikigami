@@ -64,6 +64,16 @@ func TestPhonePeople(t *testing.T) {
 							t.Fatal("contact source on phone")
 						}
 					}
+					count := 0
+					for _, n := range card.Person.Moments {
+						if n.Text != "" && n.Text != card.Person.Gist.Text {
+							count++
+						}
+					}
+					if count > momentsShown {
+						b.click(b.m.T.Recall.More(count - momentsShown))
+						shown = strings.Join(b.tt.Texts(), "\n")
+					}
 					for _, n := range card.Person.Moments {
 						if !strings.Contains(shown, n.Text) {
 							t.Error("missing impression")
@@ -101,6 +111,7 @@ func TestPhonePeopleShots(t *testing.T) {
 		}
 		draw("chats")
 		b = folksOf(t, tag)
+		b.click(b.m.T.Net.List)
 		draw("list")
 		all, _ := b.d.Load(t.Context())
 		for _, k := range all.Net.People {
@@ -109,11 +120,11 @@ func TestPhonePeopleShots(t *testing.T) {
 				b.tt.Advance(2 * time.Second)
 				b.settle()
 				draw("card")
-				b.click(b.m.T.Memory.Title)
+				b.click(b.m.T.Memory.OpenMap)
 				b.tt.Advance(time.Second)
 				b.settle()
 				draw("related")
-				b.click(b.m.T.Recall.About)
+				b.click(b.m.T.Memory.Back)
 				b.has(k.Contacts[0].Text)
 				break
 			}
@@ -193,7 +204,7 @@ func TestPhonePeopleRings(t *testing.T) {
 	if got := phonePeople(list, 0); len(got) != 2 || got[0].ID != "unknown" {
 		t.Fatal(got)
 	}
-	if len(phoneFrames(phonePeople(list, 2))) != 0 {
+	if len(phonePeople(list, 2)) != 0 {
 		t.Fatal("invented a group")
 	}
 	got := phoneMapPeople(list, "")
@@ -203,10 +214,7 @@ func TestPhonePeopleRings(t *testing.T) {
 	if len(phoneMapPeople(list, desk.Work)) != 2 {
 		t.Fatal("included former coworkers")
 	}
-	frames := phoneFrames(append([]desk.Known{got[0], got[0], got[0], got[0], got[0], got[0]}, got...))
-	if len(frames) != 4 || len(frames[0]) != 6 || len(frames[1]) != 1 {
-		t.Fatal(frames)
-	}
+
 }
 
 func TestPhonePeopleMap(t *testing.T) {
@@ -222,19 +230,19 @@ func TestPhonePeopleMap(t *testing.T) {
 			if len(often) == 0 {
 				t.Fatal("missing demo contacts")
 			}
-			b.click(w.Net.Rings[1])
-			b.click(w.Net.AsMap)
+			b.tt.Advance(time.Second)
+			b.settle()
 			if dir := os.Getenv("SHOTS"); dir != "" {
 				shoot(t, filepath.Join(dir, "people-map-"+tag+".png"), b.tt.Image())
 			}
-			b.has(w.Net.Me, often[0].Name, w.Folks.Scope(len(often), len(data.People), data.Total))
-			b.click(w.Net.AsList)
+			b.has(w.Net.Me, often[0].Name, w.Net.Work, w.Net.Life)
+			b.click(w.Net.List)
 			b.has(often[0].Name)
-			b.click(w.Net.AsMap)
+			b.click(w.Net.Graph)
 			b.click(often[0].Name)
 			b.tt.Advance(2 * time.Second)
 			b.settle()
-			b.has(w.Recall.About, w.Memory.Title)
+			b.has(w.Memory.With(often[0].Name), w.Memory.OpenMap)
 			if u := b.tt.Untracked(); len(u) > 0 {
 				t.Fatal(u)
 			}
@@ -284,6 +292,7 @@ func TestPhoneFolkEditing(t *testing.T) {
 			b.click(w.Folks.Title)
 			b.tt.Advance(time.Second)
 			b.settle()
+			b.click(w.Net.List)
 			b.click("Robin")
 			b.tt.Advance(time.Second)
 			b.settle()

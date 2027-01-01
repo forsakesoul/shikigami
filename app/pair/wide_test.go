@@ -411,3 +411,32 @@ func TestPhoneEditIsSeparate(t *testing.T) {
 		}
 	}
 }
+
+func TestPhoneThumbnail(t *testing.T) {
+	h := &Host{kept: &kept{Phones: []Phone{{Key: "paired"}, {Key: "desktop", Mac: true}}}}
+	calls := 0
+	h.Thumbnail = func(id string) []byte {
+		calls++
+		if id != "person" {
+			t.Fatal("not requested by person")
+		}
+		return []byte("small")
+	}
+	for _, key := range []string{"", "missing", "desktop", "paired"} {
+		raw := []byte(`{"id":1,"do":"phone-thumbnail","key":"person","file":"secret.png"}`)
+		b, ok := h.thumbnail(key, raw)
+		var result struct{ OK struct{ Thumbnail []byte } }
+		if !ok || json.Unmarshal(b, &result) != nil || (string(result.OK.Thumbnail) == "small") != (key == "paired") {
+			t.Fatal(key)
+		}
+		if on, _ := sift(raw); on != nil {
+			t.Fatal("forwarded to command line")
+		}
+	}
+	if calls != 1 {
+		t.Fatal(calls)
+	}
+	if out, _ := sift([]byte(`{"id":1,"do":"picture","file":"secret.png"}`)); out != nil {
+		t.Fatal("original allowed")
+	}
+}

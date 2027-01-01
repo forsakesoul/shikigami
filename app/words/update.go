@@ -127,6 +127,7 @@ var updateEn = Update{
 	Fresh: "Updated", What: "What this version brought", See: "Show", This: "This version",
 	Brew: "Switch", BrewSub: "Homebrew is on this Mac. It can keep Shikigami and the app up to date. Settings and covered chats stay; on-call restarts once.", Brewing: "Switching to Homebrew…", Brewed: "Homebrew looks after the updates now", BrewFailed: "That did not work. Updates go on as before",
 	News: map[string]string{
+		"0.51.0": "home: See the desktop contact graph and memory links on your phone",
 		"0.50.0": "home: Explore people and memory maps on your phone",
 		"0.49.0": "chats: See why WeChat history could not be handed over\nhome: See the title and sender of a WeCom card",
 		"0.48.0": "home: Open People and Memory from Overview on your phone\nmemory: Find recordings by task owner on the map\nchats: Turn on replies to compliments in Moments after a manual reply succeeds",
@@ -213,6 +214,7 @@ var updateZh = Update{
 	Fresh: "更新好了", What: "这一版多了什么", See: "查看", This: "这一版",
 	Brew: "换过去", BrewSub: "这台 Mac 装了 Homebrew，可以改由它更新式神和 App。设置和接管范围不变，值班会重启一次。", Brewing: "正在换到 Homebrew…", Brewed: "换好了，以后由 Homebrew 更新", BrewFailed: "没换成，还是照原来的方式更新，不影响使用",
 	News: map[string]string{
+		"0.51.0": "home: 手机人脉和记忆沿用桌面关系图，点连线上的节点查看关联",
 		"0.50.0": "home: 手机上看人脉图和记忆图，追踪事项进展",
 		"0.49.0": "chats: 微信历史不完整和最近没有消息会分别提示\nhome: 企业微信链接卡片显示标题和发言人",
 		"0.48.0": "home: 在手机总览直接打开人脉和记忆\nmemory: 从负责人的记忆图找到相关录音\nchats: 手动回复成功后，可以开启朋友圈留言自动回",
@@ -299,6 +301,7 @@ var updateJa = Update{
 	Fresh: "更新しました", What: "この版で増えたこと", See: "見る", This: "この版",
 	Brew: "切り替える", BrewSub: "この Mac には Homebrew があります。式神とアプリの更新を任せられます。設定と対応範囲はそのままで、当番が一度だけ再起動します。", Brewing: "Homebrew に切り替えています…", Brewed: "切り替えました。これからは Homebrew が更新します", BrewFailed: "切り替えられませんでした。更新は今までどおり続きます",
 	News: map[string]string{
+		"0.51.0": "home: スマホでもデスクトップと同じ人脈と記憶のマップを表示",
 		"0.50.0": "home: スマホで人脈と記憶のマップを表示",
 		"0.49.0": "chats: WeChat の履歴が不足した場合に理由を表示\nhome: WeCom カードのタイトルと送信者を表示",
 		"0.48.0": "home: スマホの概要から人脈と記憶を開けます\nmemory: 担当者のマップで録音を確認できます\nchats: 手動返信後にモーメンツの自動返信を有効にできます",
@@ -385,6 +388,7 @@ var updateEs = Update{
 	Fresh: "Actualizada", What: "Qué trae esta versión", See: "Ver", This: "Esta versión",
 	Brew: "Cambiar", BrewSub: "Este Mac tiene Homebrew, que puede mantener al día Shikigami y la app. Los ajustes y los chats cubiertos no cambian; la guardia se reinicia una vez.", Brewing: "Cambiando a Homebrew…", Brewed: "Ahora Homebrew se encarga de actualizar", BrewFailed: "No se pudo cambiar. Las actualizaciones siguen como antes",
 	News: map[string]string{
+		"0.51.0": "home: Explora en el móvil los mapas de personas y recuerdos del escritorio",
 		"0.50.0": "home: Consulta los mapas de personas y recuerdos en el móvil",
 		"0.49.0": "chats: WeChat indica cuándo el historial está incompleto\nhome: Las tarjetas de WeCom muestran título y remitente",
 		"0.48.0": "home: Abre Personas y Memoria desde el resumen del móvil\nmemory: Busca grabaciones en el mapa del responsable\nchats: Activa las respuestas a elogios tras enviar una respuesta manual",

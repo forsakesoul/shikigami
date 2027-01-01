@@ -44,3 +44,27 @@ func TestPicture(t *testing.T) {
 		t.Error("read for another machine")
 	}
 }
+
+func TestContactThumbnail(t *testing.T) {
+	file := strings.Repeat("b", 32) + ".png"
+	dir := t.TempDir()
+	var raw bytes.Buffer
+	if err := png.Encode(&raw, image.NewRGBA(image.Rect(0, 0, 200, 120))); err != nil {
+		t.Fatal(err)
+	}
+	raw.WriteString("private")
+	if err := os.WriteFile(filepath.Join(dir, file), raw.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	c := &Client{snap: &desk.Snapshot{Net: &desk.Net{People: []desk.Known{{ID: "p", Accounts: []desk.Handle{{Key: "account"}}}}, Pictures: dir, Faces: map[string]string{"account": file}}}}
+	for _, id := range []string{file, "../" + file, "account", "unknown", ""} {
+		if c.ContactThumbnail(id) != nil {
+			t.Fatal("unlisted person")
+		}
+	}
+	small := c.ContactThumbnail("p")
+	size, err := png.DecodeConfig(bytes.NewReader(small))
+	if err != nil || size.Width != 96 || size.Height != 96 || bytes.Contains(small, []byte("private")) {
+		t.Fatal("not a thumbnail")
+	}
+}
