@@ -5,7 +5,7 @@ import { messageTime } from "../wake.ts";
 import { calledBy, greets, massy, plainOf, wishes } from "./greetings.ts";
 import { ownNames } from "./lark/routing.ts";
 import { mannerOf } from "./lark/manner.ts";
-import { commentOf, commentsIn, lookForComments, markComment, tidyComments } from "./moments.ts";
+import { autoSince, commentOf, commentsIn, lookForComments, markComment, tidyComments } from "./moments.ts";
 import type { LarkMessage } from "./lark/chat.ts";
 import type { Target } from "./lark/oncall-policy.ts";
 import type { Desk } from "./lark/oncall.ts";
@@ -98,7 +98,12 @@ export function wantWaiting(main: Desk, now: number): void { if (now - (main.get
 
 /** One look at the apps that are due. */
 export async function lookForWaiting(main: Desk, now = Date.now()): Promise<void> {
-  if (now - (main.get<number>(WANTED) ?? 0) > WANTED_MS) return;
+  if (now - (main.get<number>(WANTED) ?? 0) > WANTED_MS) {
+    if (!main.get("paused")) for (const d of [main, ...main.others]) {
+      if (d.app === "wechat" && autoSince(d) && !d.get("paused")) await lookForComments(d, now).catch(() => {});
+    }
+    return;
+  }
   const all = [main, ...main.others];
   // Beside the chats, which wait for nothing here.
   const comments = all.map(async (d) => { if (d.plan()) await lookForComments(d, now).catch(() => {}); });

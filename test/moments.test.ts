@@ -150,3 +150,47 @@ test("the same words keep their request, other words are another one", async () 
 test("an older or private wechat-use is never asked to send", async () => {
   for (const b of [release("1.19.56"), release("1.19.57", { publicRelease: false }), {}]) { const r = await through([], b); expect([r.how, r.sent]).toEqual([["unsupported"], []]); }
 });
+
+import { momentPanel, toggleMoments } from "../src/platforms/moments.ts";
+
+async function enabled() {
+  const sent: string[] = [];
+  (d.api as DeskApi).answersComments = async () => true;
+  (d.api as DeskApi).answerComment = async c => { sent.push(c.comment); return "sent"; };
+  await look();
+  expect(toggleMoments(d, true, NOW)).toBe(false);
+  await written();
+  const token = pressAnswer(d, id(1), "Here", NOW)!;
+  goAnswer(d, id(1), token, NOW);
+  await answers(d);
+  expect(momentPanel(d)).toMatchObject({ ready: true, enabled: false });
+  expect(toggleMoments(d, true, NOW)).toBe(true);
+  reply = { reply: "谢谢呀", why: "" };
+  notes = ["漂亮！", "明天有时间吗", "借点钱", "住在哪", "真棒"].map((content, i) => note(i + 2, { content, create_time: NOW / 1000 + (i === 4 ? -10 : 30) }));
+  setSystemTime(NOW + 360000);
+  await lookForWaiting(main);
+  await answers(d); await answers(d);
+  return sent;
+}
+test("only a new simple reaction gets a reply in the background, once", async () => {
+  const sent = await enabled();
+  await answers(d); await answers(d);
+  expect(sent).toEqual(["1", "2"]);
+  expect(momentPanel(d).history).toMatchObject([{text:"谢谢呀", unsure:false}]);
+});
+test("switching off invalidates a reply before it leaves", async () => {
+  const sent = await enabled();
+  toggleMoments(d, false, Date.now());
+  await answers(d);
+  expect(sent).toEqual(["1"]);
+});
+test("an uncertain automatic reply stays blocked even after its draft is dismissed", async () => {
+  const sent = await enabled();
+  (d.api as DeskApi).answerComment = async c => { sent.push(c.comment); return "unsure"; };
+  await answers(d);
+  dropAnswer(d, id(2), Date.now());
+  expect(askAnswer(d, id(2), Date.now())).toBe(false);
+  await answers(d);
+  expect(sent).toEqual(["1","2"]);
+  expect(momentPanel(d).history[0]?.unsure).toBe(true);
+});

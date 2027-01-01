@@ -4,10 +4,11 @@ import "fmt"
 
 // Waits is the list of who waits for the user's answer.
 type Waits struct {
-	Tab, See, None, NoneSub, Skip string
-	Many, Idle                    func(n int) string
-	Why                           map[string]string
-	Old                           func(ago string) string
+	AutoMoments, ManualFirst, StopMoments, OnlySimple string
+	Tab, See, None, NoneSub, Skip                     string
+	Many, Idle                                        func(n int) string
+	Why                                               map[string]string
+	Old                                               func(ago string) string
 	// Given says when which session got the message, Now goes on with what that
 	// one does.
 	Given func(when, session string) string
@@ -40,6 +41,7 @@ func noDraft(plain, format string) func(string) string {
 }
 
 var waitsZh = Waits{
+	AutoMoments: "开启朋友圈留言自动回", ManualFirst: "先在这里手动回复一条朋友圈留言，发送成功后才能开启", StopMoments: "关闭朋友圈留言自动回", OnlySimple: "只回自己动态下的新夸奖和祝贺。其他留言留给你。下方显示最近七天的回复。",
 	Moments: "微信朋友圈", ToMine: "回复了你的评论", Copy: "复制", Answered: "回过了", PutAway: "你收起了", MaybeOut: "不确定有没有发出去，去微信看一眼", Post: named("你发的：%s"),
 	Tab: "等你回", See: "看列表", None: "没有人在等你回", NoneSub: "别人最后说了话、你还没回的聊天，会列在这里", Skip: "不用回",
 	Many: oneOrMany("1 个聊天等你回", "%d 个聊天等你回"), Idle: oneOrMany("1 个不用回", "%d 个不用回"),
@@ -56,6 +58,7 @@ var waitsZh = Waits{
 }
 
 var waitsEn = Waits{
+	AutoMoments: "Turn on automatic replies in Moments", ManualFirst: "Send a reply here manually first. Once it succeeds, you can turn this on.", StopMoments: "Turn off automatic replies in Moments", OnlySimple: "Only new compliments and congratulations on your own posts get a reply. The rest wait for you. Replies from the last seven days appear below.",
 	Moments: "WeChat Moments", ToMine: "Answers your comment", Copy: "Copy", Answered: "Answered", PutAway: "you put it away", MaybeOut: "It may have been sent. Look in WeChat", Post: named("Your post: %s"),
 	Tab: "Waiting", See: "Show", None: "Nobody is waiting for you", NoneSub: "Chats where the other side spoke last show up here", Skip: "No reply",
 	Many: oneOrMany("1 chat waits for your reply", "%d chats wait for your reply"), Idle: oneOrMany("1 needs no reply", "%d need no reply"),
@@ -72,6 +75,7 @@ var waitsEn = Waits{
 }
 
 var waitsJa = Waits{
+	AutoMoments: "コメントに自動返信する", ManualFirst: "まずここで手動で返信してください。送信に成功すると有効にできます。", StopMoments: "自動返信を停止", OnlySimple: "自分の投稿への新しい褒め言葉やお祝いにだけ返信します。その他は自分で確認してください。過去7日間の返信を表示します。",
 	Moments: "WeChat モーメンツ", ToMine: "自分のコメントへの返信", Copy: "コピー", Answered: "返信済み", PutAway: "片付けました", MaybeOut: "送れたかどうか不明です。WeChat で確認してください", Post: named("自分の投稿：%s"),
 	Tab: "返信待ち", See: "見る", None: "返信待ちはありません", NoneSub: "相手の発言で止まっているチャットがここに並びます", Skip: "返信不要",
 	Many: oneOrMany("1 件のチャットが返信待ち", "%d 件のチャットが返信待ち"), Idle: oneOrMany("返信不要 1 件", "返信不要 %d 件"),
@@ -88,6 +92,7 @@ var waitsJa = Waits{
 }
 
 var waitsEs = Waits{
+	AutoMoments: "Activar respuestas automáticas en Momentos", ManualFirst: "Primero envía una respuesta manual aquí. Si se entrega, podrás activar la opción.", StopMoments: "Desactivar respuestas automáticas", OnlySimple: "Solo se responde a elogios y felicitaciones nuevos en tus publicaciones. Los demás comentarios quedan para ti. Aquí verás las respuestas de los últimos siete días.",
 	Moments: "Momentos de WeChat", ToMine: "Responde a tu comentario", Copy: "Copiar", Answered: "Ya respondí", PutAway: "lo guardaste", MaybeOut: "Quizá se envió. Míralo en WeChat", Post: named("Tu publicación: %s"),
 	Tab: "Esperan", See: "Ver", None: "Nadie espera tu respuesta", NoneSub: "Aquí salen los chats en los que la otra persona habló la última", Skip: "Sin respuesta",
 	Many: oneOrMany("1 chat espera tu respuesta", "%d chats esperan tu respuesta"), Idle: oneOrMany("1 no necesita respuesta", "%d no necesitan respuesta"),
