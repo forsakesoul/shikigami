@@ -62,7 +62,7 @@ beforeEach(() => {
 });
 afterEach(() => { desk.db.close(); wechat.db.close(); if (before === undefined) delete process.env.OCS_HOME; else process.env.OCS_HOME = before; });
 
-type Answer = { id: unknown; ok?: any; ask?: { question: string; name: string; detail?: string }; error?: string };
+type Answer = { id: unknown; ok?: any; ask?: { question: string; name: string; detail?: string }; error?: string; message?: string };
 const send = (m: object) => s.handle(JSON.stringify(m)) as Promise<Answer>;
 const act = (what: string, more: object = {}) => send({ id: 1, do: "act", act: { do: what, ...more } });
 const confirm = (question: unknown, more: object = {}) => send({ id: 2, do: "confirm", question, ...more });
