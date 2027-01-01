@@ -102,7 +102,7 @@ function page(list: Recording[], more: Partial<RecordingsDeps> = {}) {
     },
     put: async () => { ran.push("put"); state.old = false; return undefined; },
     ask: async (q) => { asked.push(q); return { ok: true, text: say({ kind: "decided", text: "3月20日开业", quote: "3月20日正式开业" }) }; },
-    ai: () => "Codex", store: () => store, hints: () => true, lang: () => "zh", kept: () => {}, now: () => state.now, ...more,
+    ai: () => "Codex", store: () => store, hints: () => true, lang: () => "zh", kept: () => {}, whose: () => "open", claim: () => {}, now: () => state.now, ...more,
   });
   const v = () => p.view() as any, settle = async () => { for (let i = 0; i < 200 && v()?.doing; i++) await Bun.sleep(2); };
   const act = async (verb: string, words = "") => { const r = await p.act(verb, words, "zh"); await settle(); return r; };

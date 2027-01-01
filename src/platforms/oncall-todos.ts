@@ -55,7 +55,7 @@ export function todosPage(env: NodeJS.ProcessEnv = process.env, mail: Deps["mail
           // Where they show besides here. Empty: not known yet, as nothing was to be written.
           reminders: s.app?.trouble === "none" && process.platform !== "darwin" ? "" : s.app?.trouble ?? (s.app?.list ? "ok" : ""), list: s.app?.list ?? "",
           items: shown(s, now()).map((t) => ({
-            id: t.id, title: t.title, who: t.who, where: t.where, source: t.source, due: t.due ?? "", at: iso(t.at), done: t.state === "done", held: t.held ?? "", wants: t.wants ?? [], canOpen: t.place !== undefined, seems: t.seems !== undefined,
+            id: t.id, title: t.title, who: t.who, where: t.where, source: t.source, due: t.due ?? "", at: iso(t.at), done: t.state === "done", held: t.held ?? "", wants: t.wants ?? [], canOpen: t.place !== undefined && t.source !== "recording", ...(t.source === "recording" && t.place ? { recording: t.place.id } : {}), seems: t.seems !== undefined,
             ...(t.ended ? { ended: { by: t.ended.by, at: iso(t.ended.at), why: t.ended.why ?? "" } } : {}),
           })),
           ...(open ? { open } : {}),
@@ -69,7 +69,7 @@ export function todosPage(env: NodeJS.ProcessEnv = process.env, mail: Deps["mail
       if (said) return change(env, now(), (s) => decide(s, id, said, now())) ? undefined : "gone";
       if (verb === "td-open") {
         const t = look(env, now()).todos.find((x) => x.id === id), cli = mail();
-        if (!t?.place) return "gone";
+        if (!t?.place || t.source === "recording") return "gone";
         const got = cli === null ? "failed" : await reopen(cli, { ...t.place, at: t.at });
         if (typeof got === "string") return got;
         open = { id, text: got.text };

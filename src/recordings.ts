@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { Asker, Refusal } from "./confined.ts";
 import type { Locale } from "./i18n.ts";
 import { dayOf } from "./dates.ts";
-import { Meetings, readOne, recordingsIn, type Recording } from "./meetings.ts";
+import { Meetings, readOne, type Item, recordingsIn, type Recording } from "./meetings.ts";
 import type { Fault } from "./recommended.ts";
 import type { Asks } from "./tools.ts";
 
@@ -25,7 +25,11 @@ export interface RecordingsDeps {
   hints: () => boolean;
   lang: () => Locale;
   /** What is remembered changed. */
-  kept: () => void;
+  kept: (store: Meetings) => void;
+  /** Who is to do it: me, other or open. */
+  whose: (store: Meetings, x: Item) => string;
+  /** The user says that it is theirs, or is not. */
+  claim: (store: Meetings, x: Item) => void;
   now: () => number;
 }
 export const hasWeType = (home = homedir()): boolean => process.platform === "darwin" && existsSync(join(home, "Library", "Application Support", "WeType", "VoiceRecorderSessions"));
@@ -104,7 +108,7 @@ export class Recordings {
       ...(this.doing ? { doing: this.doing } : {}), ...(this.trouble ? { trouble: this.trouble } : {}),
       ...(this.shown ? { list: list.slice(0, SHOWN).map((r) => { const state = this.state(r, had), items = had.has(r.id) ? store.items(r.id) : []; return {
         id: r.id, title: r.title, at: at(Date.parse(r.at)), exact: r.exact, seconds: r.seconds ?? 0, place: r.place ?? "", app: r.source.app, state, on: this.ticked.has(r.id), count: items.length,
-        ...(state === "failed" ? { why: this.failed.get(r.id)!.why } : {}), ...(this.open.has(r.id) && had.has(r.id) ? { open: true, items } : {}) }; }) } : {}),
+        ...(state === "failed" ? { why: this.failed.get(r.id)!.why } : {}), ...(this.open.has(r.id) && had.has(r.id) ? { open: true, items: items.map((x) => (x.kind === "task" ? { ...x, by: this.deps.whose(store, x) } : x)) } : {}) }; }) } : {}),
     };
   }
 
@@ -135,7 +139,8 @@ export class Recordings {
         if (!ai) { this.trouble = { what: "ai" }; break; }
         return { name: String(ids.size), detail: w.read(ai), do: async () => { void this.read((this.all ?? []).filter((x) => ids.has(x.id) && !x.skipped), l); return undefined; } };
       }
-      case "drop": if (!store.drop(words)) return "gone"; this.deps.kept(); break;
+      case "drop": if (!store.drop(words)) return "gone"; this.deps.kept(store); break;
+      case "mine": { const x = store.item(words); if (x?.kind !== "task") return "gone"; this.deps.claim(store, x); this.deps.kept(store); break; }
       case "skip": {
         if (!r || this.doing) return r ? "failed" : "gone";
         const go = () => this.skip(r, true);
@@ -163,7 +168,7 @@ export class Recordings {
   private async skip(r: Recording, on: boolean): Promise<Ended> {
     if ((await this.deps.run(["recordings", on ? "skip" : "unskip", r.id], 120_000))?.code !== 0) { this.trouble = { what: "skip" }; this.changed(); return undefined; }
     r.skipped = on;
-    if (on) { this.ticked.delete(r.id); this.open.delete(r.id); this.failed.delete(r.id); if (this.kept().forget(r.id)) this.deps.kept(); }
+    if (on) { this.ticked.delete(r.id); this.open.delete(r.id); this.failed.delete(r.id); if (this.kept().forget(r.id)) this.deps.kept(this.kept()); }
     this.changed();
     return undefined;
   }
@@ -198,7 +203,7 @@ export class Recordings {
         if (got.ok) {
           // Marked not to be read, in the meantime.
           if (!r.skipped) { store.put(r, got.items, this.deps.now()); if (shown && this.open.size < OPENED) this.open.add(r.id); }
-          this.failed.delete(r.id); this.ticked.delete(r.id); this.deps.kept();
+          this.failed.delete(r.id); this.ticked.delete(r.id); this.deps.kept(store);
         } else {
           if (!EACH.has(got.why)) { if (shown) this.trouble = { what: "read", why: got.why }; todo.length = 0; }
           this.failed.set(r.id, { why: got.why, n: (this.failed.get(r.id)?.n ?? 0) + 1, at: this.deps.now() });

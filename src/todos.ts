@@ -45,6 +45,8 @@ export interface Todo {
   wants?: Want[];
   held?: Held;
   state: "open" | "done" | "dropped";
+  /** Taken back by whatever found it, not by the user: it may come again. */
+  withdrawn?: true;
   /** at: when it was done, which may be long before it was heard of. why: the words that say so. */
   ended?: { by: "reply" | "said" | "user"; at: number; why?: string };
   /** The user said it is not done: only what comes after this counts. */
@@ -162,6 +164,30 @@ export function offer(s: Todos, o: Offer, now: number): Todo | undefined {
   };
   s.todos.push(t);
   return t;
+}
+/** What the user is to do by something that they had read themselves, such as the notes of a meeting. Nobody wrote it to them, so it counts on no day
+ * and does not need the mails. key is its own. sure: it is theirs. fresh: it may come in anew. */
+export interface Jot { source: string; key: string; thread: string; who: string; where: string; title: string; due?: string; at: number; place?: Todo["place"]; sure: boolean; fresh: boolean }
+export function jot(s: Todos, x: Jot, now: number): void {
+  const key = x.source + ":" + x.key, t = s.todos.find((y) => y.key === key), thread = hash(x.thread), title = (y: string) => y.replace(/[\p{P}\p{S}\s]+/gu, "").toLowerCase();
+  if (t) {
+    if (t.state === "dropped" && t.withdrawn && x.fresh) { t.state = "open"; if (!x.sure) t.held = "unsure"; }
+    if (t.state !== "open") return;
+    delete t.withdrawn;
+    if (x.sure) delete t.held;
+    if (!t.theirs) { Object.assign(t, { title: x.title, who: x.who, where: x.where }); if (x.due) t.due = x.due; else delete t.due; }
+    return;
+  }
+  // Said in other words now, and the user is done with it.
+  if (!x.fresh || s.todos.some((y) => y.source === x.source && y.thread === thread && y.state !== "open" && !y.withdrawn && title(y.title) === title(x.title))) return;
+  s.todos.push({
+    id: randomUUID().slice(0, 8), key, source: x.source, thread, from: hash(x.source), asks: [hash(x.key)], who: x.who, where: x.where, title: x.title, ...(x.place ? { place: x.place } : {}), kind: "do", ...(x.due ? { due: x.due } : {}),
+    at: x.at, made: now, standing: "known", ...(x.sure ? {} : { held: "unsure" as const }), state: "open",
+  });
+}
+/** Those of a source that are no longer said there. What the user ticked off or changed stays as it is. */
+export function withdraw(s: Todos, source: string, keep: ReadonlySet<string>): void {
+  for (const t of s.todos) if (t.source === source && t.state === "open" && !t.theirs && !keep.has(t.key)) { t.state = "dropped"; t.withdrawn = true; }
 }
 /** After a round: notes what there is room for, the nearest date first. */
 export function fill(s: Todos, now: number): void {
