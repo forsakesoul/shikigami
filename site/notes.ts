@@ -4,6 +4,12 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "From recordings to your to-do list": { zh: "从录音里挑出待办", ja: "録音からやることを拾う", es: "De la grabación a las tareas", ko: "녹음에서 할 일 찾기" },
+  "Approve recurring work on your phone": { zh: "在手机上批准同类工作", ja: "同じ種類の作業をスマホで承認", es: "Aprueba tareas recurrentes desde el móvil", ko: "휴대폰에서 반복 작업 승인" },
+  "Go back without losing your place": { zh: "返回时保留筛选和位置", ja: "元の位置に戻る", es: "Vuelve al punto donde estabas", ko: "보던 위치로 돌아가기" },
+  "Choose a model and keep reading": { zh: "换个模型接着读", ja: "モデルを選んで読み続ける", es: "Elige un modelo y sigue leyendo", ko: "모델을 바꿔 계속 읽기" },
+  "Connecting WeChat for the first time": { zh: "第一次连接微信", ja: "WeChat の初回接続", es: "Primera conexión a WeChat", ko: "WeChat 처음 연결하기" },
+  "What still needs a live test": { zh: "还没在真机或真实账号上验证的部分", ja: "実機や実アカウントでの確認が必要な項目", es: "Pruebas pendientes con dispositivos y cuentas reales", ko: "실제 환경에서 확인할 항목" },
   "What waits for somebody, in one place": { zh: "在等谁、等什么，都列在一处", ja: "だれを待っているか、1 か所で分かる", es: "Qué espera y a quién, en un solo lugar", ko: "누구를 기다리는지 한곳에" },
   "People and memory lead to each other": { zh: "人脉和记忆互相能点过去", ja: "人脈と記憶がつながりました", es: "Las personas y la memoria, enlazadas", ko: "인맥과 기억이 이어집니다" },
   "Agree on the phone with your face": { zh: "手机上刷脸就能同意", ja: "スマホの顔認証で承認", es: "Acepta en el teléfono con la cara", ko: "휴대폰에서 얼굴로 허락" },
@@ -119,6 +125,12 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "From recordings to your to-do list": { ko: "WeType AI 녹음기의 녹음을 골라 결정 사항과 할 일을 원문과 함께 확인하세요. 내 일은 할 일 목록에, 다른 사람의 약속은 진행 중인 일에, 회의는 일일 보고서에 표시됩니다." },
+  "Approve recurring work on your phone": { ko: "등록한 휴대폰에서 얼굴이나 지문으로 한 프로젝트의 같은 작업을 최대 7일간 승인하고 언제든 취소할 수 있습니다. 삭제, 결제, 권한, 키는 매번 확인합니다. Lark, DingTalk, WhatsApp의 기존 계정에 다시 로그인할 수도 있습니다." },
+  "Go back without losing your place": { ko: "뒤로 가면 필터와 스크롤 위치가 유지됩니다. 다른 Mac의 Rex 세션을 지금 쓰는 Mac에서 열 수 있습니다." },
+  "Choose a model and keep reading": { ko: "AI 사용량이 부족해 멈추면 계속 읽거나 다른 모델을 고를 수 있습니다. 필요한 도구가 오래되면 업데이트하고, 실패하면 이유를 표시합니다." },
+  "Connecting WeChat for the first time": { ko: "각 단계에서 활성화 코드 받는 법과 로그인 실패 시 할 일을 안내합니다. 업데이트 중이거나 대화를 세션에 넘기지 못했을 때 이유를 알려 줍니다." },
+  "What still needs a live test": { ko: "휴대폰 생체 인증과 재로그인, 원격 Rex, 실제 녹음 분석, 모델 전환, 도구 자동 업데이트 및 WeChat 로그인 오류는 실제 환경에서 아직 확인하지 않았습니다." },
   "What waits for somebody, in one place": {
     ko: "세션이 무엇을, 누구에게서 기다리는지 적어 둡니다. 나를 기다리는 일은 개요와 휴대폰에 나오고, 선택지를 누르기만 하면 됩니다. '알아서 하기'를 켜 두면 30분 동안 답이 없을 때 되돌릴 수 있는 일만 추천대로 진행하고, 나중에 바꿀 수 있습니다. 삭제, 지출, 권한, 운영 배포는 항상 나를 기다립니다. 동료에게는 근무 시간에만 다시 묻고 휴가 중에는 묻지 않습니다. 누군가 부탁한 일이 끝나면 알려 주라고 세션에 전합니다. 공휴일은 아직 모릅니다. 대역으로 시험했고, 실제 세션으로 며칠 써 보지는 않았습니다.",
   },
