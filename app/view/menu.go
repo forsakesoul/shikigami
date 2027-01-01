@@ -207,7 +207,7 @@ func (m *Model) trouble() *trouble {
 					out.sub = at
 				}
 				switch c.Step {
-				case "renew", "copy", "finish", "code":
+				case "renew", "copy", "finish", "code", "account", "repair":
 					out.fix = t.Apps.SetUp
 				case "scan":
 					out.sub = t.WxSteps.Scan // the other button is in the settings

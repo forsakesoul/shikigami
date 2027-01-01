@@ -1,3 +1,4 @@
+import { compareWake, coveredBy, recordWake } from "../../../wake-receipts.ts";
 import type { Carried } from "../../../deliver.ts";
 import { conversationBrief } from "../../../conversation-brief.ts";
 import { investigationHint } from "../investigation.ts";
@@ -981,8 +982,14 @@ export async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], membe
         deps.log("party: fallback for "+member.owner+" in "+member.chat);return [];
       }
     }
-    state.inflight.push(...fresh.map((x) => keyOf(x.message)));
-    return fresh;
+    const pending = fresh.filter(({ message: m }) => {
+      if (!coveredBy(state, "follow", member.owner, member.chat, m.message_id, deps.now())) return true;
+      state.handled.push(keyOf(m), String(m.message_id));
+      return false;
+    });
+    if (fresh.length) compareWake(state, !pending.length);
+    state.inflight.push(...pending.map((x) => keyOf(x.message)));
+    return pending;
   });
   if(taken===null)return "retry";
   if (taken.length === 0) return waits ? "retry" : "done";
@@ -1031,6 +1038,7 @@ export async function deliverTo(deps: PartyPollDeps, all: readonly Kept[], membe
     for (const k of keys) delete state.attempts[k];
     repeated(state, keys);
     state.handled.push(...keys,...items.map(x=>String(x.message.message_id)));
+    if (code === 0 && state.parked[member.owner] === undefined) recordWake(state, "chat", member.owner, member.chat, items.map((x) => x.message.message_id ?? ""), deps.now());
     const sure = (code === 0 || code === "deferred") && state.parked[member.owner] === undefined ? { sure: true as const } : {}, t = topic === undefined ? undefined : state.things?.[topic.id];
     if (t?.topic !== undefined) {
       const was = t.topic.open?.to === member.owner ? t.topic.open : undefined;

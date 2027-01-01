@@ -135,7 +135,11 @@ async function outcome(desk: Desk, when: string): Promise<"ready" | "off" | unde
 const ISSUE = /^([\w.-]+\/[\w.-]+)#(\d{1,7})$/;
 
 type Told = Record<string, number>;
-const heard = (desk: Desk, owner: string, at: number): void => { const t = desk.get<Told | null>(TOLD) ?? {}; desk.set(TOLD, Object.fromEntries([...Object.entries(t).filter(([k]) => k !== owner), [owner, at]].slice(-100))); };
+export const heardList = (desk: Desk, owner: string, at: number): void => { const t = desk.get<Told | null>(TOLD) ?? {}; desk.set(TOLD, Object.fromEntries([...Object.entries(t).filter(([k]) => k !== owner), [owner, at]].slice(-100))); };
+const waiting = (x: Item): boolean => x.back ? x.back.ready === undefined && x.back.off === undefined : x.waits !== undefined;
+const COUNTS = "wait-wake-counts";
+type Counts = { candidates: number; allWaiting: number };
+const counts = (desk: Desk): Counts => desk.get<Counts | null>(COUNTS) ?? { candidates: 0, allWaiting: 0 };
 const looked = new WeakMap<Desk, { at: number; tried: Map<string, number> }>();
 /** A session whose context was compacted since it saw its list gets it again, once. */
 export async function bringBack(desk: Desk, at = Date.now(), memory: (owner: string) => Context | null = claudeMemory): Promise<void> {
@@ -149,14 +153,26 @@ export async function bringBack(desk: Desk, at = Date.now(), memory: (owner: str
     let c: Context | null = null;
     try { c = memory(owner); } catch { /* no transcript to read */ }
     if (!c || c.compacted <= (told[owner] ?? Math.min(...list.map((x) => x.at)))) continue;
+    const quiet = list.every(waiting);
+    // Count a skipped compaction once across polls and restarts. It has not
+    // been delivered: if work becomes actionable the list is still eligible.
+    if (quiet) {
+      const skipped = desk.get<Told | null>("waits-skipped") ?? {};
+      if ((skipped[owner] ?? 0) >= c.compacted) continue;
+      desk.set("waits-skipped", Object.fromEntries([...Object.entries(skipped).filter(([k]) => k !== owner), [owner, c.compacted]].slice(-100)));
+    }
+    const n = counts(desk);
+    desk.set(COUNTS, { candidates: n.candidates + 1, allWaiting: n.allWaiting + Number(quiet) });
+    if (quiet) continue;
     was.tried.set(owner, at);
     const zh = promptLocale(localeOf(desk.get("locale"))) === "zh", me = selfTyped();
     const out = await dm(desk.exec, owner, (zh ? "式神：你的上下文刚压缩过。你之前记下、还没完的事：\n" : "Shikigami: your context was compacted. What you noted before and have not finished:\n") + list.map((x) => line(x, zh)).join("\n") + (zh ? "\n接着手上的做，在等的不要再问一遍。办完就划掉：" + me + " oncall wait done <编号>" : "\nGo on with what you were doing, and do not ask again for what waits. Tick off what is done: " + me + " oncall wait done <id>")).catch(() => null);
-    if (reaches(out, owner)) heard(desk, owner, at);
+    if (reaches(out, owner)) heardList(desk, owner, at);
   }
 }
 
-const USAGE = `shikigami oncall wait                          what this session waits for
+const USAGE = `shikigami oncall wait --stats                  anonymous wake counts
+shikigami oncall wait                          what this session waits for
 shikigami oncall wait "<what>" --for me|<name> --then "<what you do after the answer>" [--chat <id>]
   for the user, with 2 to 4 choices: --option "<…>" --option "<…>" [--recommend <A-D>] [--undo "<how to take back what you recommend>"]
 somebody waits for us, and is to be told once it is done:
@@ -175,6 +191,12 @@ const runs = (all: ReadonlySet<string>, owner: string): boolean => [...all].some
 
 /** `shikigami oncall wait` */
 export async function wait(desk: Desk, args: string[], session: () => string, o: { live?: Live; dir?: string; at?: number; read?: () => Promise<string> } = {}): Promise<void> {
+  if (args.length === 1 && args[0] === "--stats") {
+    const { candidates, merged } = desk.wake().wakeCounts ?? { candidates: 0, merged: 0 };
+    const n = counts(desk);
+    console.log(JSON.stringify({ chat: { candidates, merged }, restore: { candidates: n.candidates, allWaiting: n.allWaiting } }));
+    return;
+  }
   const owner = session(), at = o.at ?? Date.now(), dir = o.dir ?? projectOf(process.cwd()).dir, zh = promptLocale(detectLang()) === "zh", opts: Record<string, string> = {}, options: string[] = [], rest: string[] = [];
   let again = false, noNeed = false, code = false, qr = false;
   for (let i = 0; i < args.length; i++) {
@@ -188,9 +210,9 @@ export async function wait(desk: Desk, args: string[], session: () => string, o:
     else rest.push(args[i]!);
   }
   /** Its whole list: what stands here need not be sent again after this. */
-  const list = () => { const mine = left(desk, owner); heard(desk, owner, at); return mine.length === 0 ? (zh ? "你没有记着在等的事。" : "You have noted nothing that is open.") : (zh ? "你记着的：\n" : "What you noted:\n") + mine.map((x) => line(x, zh)).join("\n")
+  const list = () => { const mine = left(desk, owner); heardList(desk, owner, at); return mine.length === 0 ? (zh ? "你没有记着在等的事。" : "You have noted nothing that is open.") : (zh ? "你记着的：\n" : "What you noted:\n") + mine.map((x) => line(x, zh)).join("\n")
     // A timer of its own can only be ended by the session itself.
-    + (mine.every((x) => x.waits !== undefined || (x.back && !x.back.ready)) ? (zh ? "\n这些都在等人。没有别的可做就结束这一轮，把自己设的定时提醒也关掉，有答复或到了该再问的时候会叫醒你。" : "\nAll of these wait for somebody. If you have nothing else to do, end your turn and switch off any timer or loop of your own: you are woken when there is an answer, or when it is time to ask again.") : ""); };
+    + (mine.every(waiting) ? (zh ? "\n这些都在等人。没有别的可做就结束这一轮，把自己设的定时提醒也关掉，有答复或到了该再问的时候会叫醒你。" : "\nAll of these wait for somebody. If you have nothing else to do, end your turn and switch off any timer or loop of your own: you are woken when there is an answer, or when it is time to ask again.") : ""); };
   const plain = Object.keys(opts).length === 0 && options.length === 0;
   if (rest.length === 0) {
     if (!plain) throw Error(USAGE);

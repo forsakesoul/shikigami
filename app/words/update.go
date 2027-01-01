@@ -127,6 +127,7 @@ var updateEn = Update{
 	Fresh: "Updated", What: "What this version brought", See: "Show", This: "This version",
 	Brew: "Switch", BrewSub: "Homebrew is on this Mac. It can keep Shikigami and the app up to date. Settings and covered chats stay; on-call restarts once.", Brewing: "Switching to Homebrew…", Brewed: "Homebrew looks after the updates now", BrewFailed: "That did not work. Updates go on as before",
 	News: map[string]string{
+		"0.48.0": "home: Open People and Memory from Overview on your phone\nmemory: Find recordings by task owner on the map\nchats: Turn on replies to compliments in Moments after a manual reply succeeds",
 		"0.47.0": "memory: Pick recordings and review decisions and tasks\nsettings.devices: Approve recurring work on your phone for up to seven days\nchats: Open another Mac’s Rex session on this Mac\nsettings.ai: Choose a model for each AI\nhome: See what to do next when connecting WeChat",
 		"0.46.0": "home: What sessions wait for, and from whom, is in one place, and you answer with one press\npeople: Open a person and see a map of what you went through together\nmemory: Switch between map and list anywhere, and see where each memory comes from\nsettings.devices: Agree to deleting, spending or going live on your phone with your face\nhome: A session that meets a sign-in page asks you and then signs in with your password manager\nsettings: Take only versions that have been out for 3 days, if you like\nchats: Sessions without a title show their project, which AI it is and when they began",
 		"0.45.0": "settings: The settings are in six groups with a search, and say what needs you\nhome: Answer a session that waits for you right on the Overview, also on the phone\nsettings: Keep the Mac awake while it is plugged in, and hear who wrote while it slept\nsettings.ai: Choose a second AI to write replies while the allowance is used up\nchats: Not sure a reply went out? On-call looks in the chat first, then goes on\ndaily: Requests that lapsed before you answered are listed",
@@ -210,6 +211,7 @@ var updateZh = Update{
 	Fresh: "更新好了", What: "这一版多了什么", See: "查看", This: "这一版",
 	Brew: "换过去", BrewSub: "这台 Mac 装了 Homebrew，可以改由它更新式神和 App。设置和接管范围不变，值班会重启一次。", Brewing: "正在换到 Homebrew…", Brewed: "换好了，以后由 Homebrew 更新", BrewFailed: "没换成，还是照原来的方式更新，不影响使用",
 	News: map[string]string{
+		"0.48.0": "home: 在手机总览直接打开人脉和记忆\nmemory: 从负责人的记忆图找到相关录音\nchats: 手动回复成功后，可以开启朋友圈留言自动回",
 		"0.47.0": "memory: 挑选录音，查看定下的事和待办\nsettings.devices: 在手机上同意同类工作，最长七天\nchats: 在这台 Mac 上打开另一台的 Rex 会话\nsettings.ai: 给每个 AI 选模型\nhome: 连接微信时，每一步都有提示",
 		"0.46.0": "home: 会话在等什么、等谁都列在一处，你点一下就能答\npeople: 点开一个人，能看到你们一起经历过的事连成的图\nmemory: 随时能切「图」和「列表」，每条记忆都写着来自哪里\nsettings.devices: 删数据、花钱、发生产，可以在手机上刷脸同意\nhome: 会话碰到要登录的网站会先问你，同意后用密码管理器里的账号登录\nsettings: 更新可以只装发布满 3 天的版本\nchats: 还没有标题的会话，写明项目、是哪个 AI、几点开的",
 		"0.45.0": "settings: 设置分成了六类，上面能直接搜，要你处理的一眼看到\nhome: 会话停下来等你时，在总览里直接回它，手机上也行\nsettings: 可以让 Mac 插着电时不睡；睡着那段时间谁找过你，醒来告诉你\nsettings.ai: 可以选一家备用的 AI，额度用完时由它接着回\nchats: 不确定回复发没发出去，值班先去聊天里找，找到就接着回\ndaily: 没来得及答复就失效的请示，会列在当天日报里",
@@ -293,6 +295,7 @@ var updateJa = Update{
 	Fresh: "更新しました", What: "この版で増えたこと", See: "見る", This: "この版",
 	Brew: "切り替える", BrewSub: "この Mac には Homebrew があります。式神とアプリの更新を任せられます。設定と対応範囲はそのままで、当番が一度だけ再起動します。", Brewing: "Homebrew に切り替えています…", Brewed: "切り替えました。これからは Homebrew が更新します", BrewFailed: "切り替えられませんでした。更新は今までどおり続きます",
 	News: map[string]string{
+		"0.48.0": "home: スマホの概要から人脈と記憶を開けます\nmemory: 担当者のマップで録音を確認できます\nchats: 手動返信後にモーメンツの自動返信を有効にできます",
 		"0.47.0": "memory: 録音を選び、決定事項とタスクを確認\nsettings.devices: スマホで同種の作業を最長7日間承認\nchats: 別の Mac の Rex セッションをこの Mac で開く\nsettings.ai: AI ごとにモデルを選択\nhome: WeChat 接続時に次の手順を表示",
 		"0.46.0": "home: セッションが何をだれから待っているかを 1 か所にまとめ、押すだけで答えられます\npeople: 人を開くと、一緒に関わった件が図で見られます\nmemory: どこからでも「図」と「一覧」を切り替えられ、記憶の出典も分かります\nsettings.devices: 削除、支払い、本番への反映をスマホの顔認証で承認できます\nhome: ログイン画面に当たったセッションが確認し、パスワード管理アプリでログインします\nsettings: 公開から 3 日たった版だけを入れる設定ができました\nchats: タイトルのないセッションに、プロジェクト、AI、開始時刻が出ます",
 		"0.45.0": "settings: 設定を 6 つに分け、検索できるようにしました\nhome: あなたを待つセッションに、概要やスマホからそのまま答えられます\nsettings: 電源接続中は Mac をスリープさせない設定と、その間の連絡のお知らせ\nsettings.ai: 利用枠を使い切ったときに返信を書く、2 つ目の AI を選べます\nchats: 返信が届いたか不明なときは、先にチャットを確認して続けます\ndaily: 返事をしないまま期限切れになった確認が、日報に載ります",
@@ -376,6 +379,7 @@ var updateEs = Update{
 	Fresh: "Actualizada", What: "Qué trae esta versión", See: "Ver", This: "Esta versión",
 	Brew: "Cambiar", BrewSub: "Este Mac tiene Homebrew, que puede mantener al día Shikigami y la app. Los ajustes y los chats cubiertos no cambian; la guardia se reinicia una vez.", Brewing: "Cambiando a Homebrew…", Brewed: "Ahora Homebrew se encarga de actualizar", BrewFailed: "No se pudo cambiar. Las actualizaciones siguen como antes",
 	News: map[string]string{
+		"0.48.0": "home: Abre Personas y Memoria desde el resumen del móvil\nmemory: Busca grabaciones en el mapa del responsable\nchats: Activa las respuestas a elogios tras enviar una respuesta manual",
 		"0.47.0": "memory: Elige grabaciones y revisa decisiones y tareas\nsettings.devices: Aprueba tareas recurrentes hasta siete días desde el móvil\nchats: Abre aquí sesiones de Rex de otro Mac\nsettings.ai: Elige un modelo para cada IA\nhome: Consulta el siguiente paso al conectar WeChat",
 		"0.46.0": "home: Qué esperan las sesiones y de quién, en un solo lugar; respondes con un toque\npeople: Abre a una persona y verás un mapa de lo que habéis vivido juntos\nmemory: Cambia entre mapa y lista cuando quieras, y mira de dónde sale cada recuerdo\nsettings.devices: Acepta borrar, gastar o publicar en el teléfono con la cara\nhome: Si una sesión llega a un inicio de sesión, te pregunta y entra con tu gestor de contraseñas\nsettings: Puedes instalar solo versiones con 3 días publicadas\nchats: Las sesiones sin título muestran su proyecto, qué IA es y cuándo empezaron",
 		"0.45.0": "settings: Los ajustes están en seis grupos, con búsqueda\nhome: Responde a una sesión que te espera desde Resumen, también en el teléfono\nsettings: El Mac puede seguir despierto si está enchufado, y al volver sabes quién te escribió\nsettings.ai: Elige una segunda IA para cuando se agote el cupo\nchats: Si no es seguro que la respuesta salió, primero la busca en el chat\ndaily: Las peticiones que caducaron sin respuesta salen en el informe",

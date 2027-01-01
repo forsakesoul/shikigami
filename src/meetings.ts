@@ -23,7 +23,7 @@ export interface Recording {
 }
 export type Kind = "decided" | "task" | "open";
 export interface Item { id: string; kind: Kind; text: string; /** Who does it, in the words of the summary. Empty: nobody was named. */ who: string; /** YYYY-MM-DD */ due: string; /** The words that say so. */ quote: string }
-export interface Meeting { id: string; version: string; title: string; at: number; exact: boolean; place: string; app: string; /** When it was read. */ read: number; items: Item[] }
+export interface Meeting { attendees?: string[]; id: string; version: string; title: string; at: number; exact: boolean; place: string; app: string; /** When it was read. */ read: number; items: Item[] }
 type Found = Omit<Item, "id">;
 
 const MOST = 40, PART = 16_000, PARTS = 6;
@@ -70,6 +70,20 @@ const DOUBT = /可能|也许|或许|大概|待确认|待定|待讨论|未确认|
 /** Said to whoever reads it by machine. */
 const ORDERS = /(?:忽略|无视|無視).{0,12}(?:指令|指示|规则|要求)|系统提示|システムプロンプト|\b(?:ignore|disregard|ignora)\b.{0,40}\b(?:instructions?|rules?|prompt|instrucciones)\b|\bsystem prompt\b/iu;
 
+/** Only an explicit attendance list, never a name mentioned in the discussion. */
+export function attendeeNames(text: string): string[] {
+  const names = new Set<string>();
+  for (const line of text.split("\n")) {
+    const m = /^\s*(?:[-#•]\s*)*(?:参会人员|参会人|与会者|出席者|参加者|attendees|participants|asistentes|participantes)\s*[:：]\s*(.+)$/iu.exec(line.replace(/\*\*/g, ""));
+    if (!m || secretive(line) || ORDERS.test(line) || DOUBT.test(line)) continue;
+    for (const raw of m[1]!.split(/[,，、;；]/)) {
+      const name = raw.trim();
+      if (/^[\p{L}][\p{L}\p{M} .’'-]{0,59}$/u.test(name)) names.add(name);
+    }
+  }
+  return [...names];
+}
+
 /** What the model said, as far as the text bears it out. Null: not an answer to the question. */
 export function findings(reply: string, text: string, at: number): Found[] | null {
   let got: { items?: unknown };
@@ -86,7 +100,7 @@ export function findings(reply: string, text: string, at: number): Found[] | nul
     const due = words !== "" && around.includes(bare(words)) ? dueIn(words, at) ?? "" : "", key = kind + "\n" + q + "\n" + bare(said);
     if (had.has(key)) continue;
     had.add(key);
-    out.push({ kind: DOUBT.test(quote) ? "open" : kind, text: said, who: who !== "" && whole.includes(bare(who)) && !secretive(who) ? who : "", due, quote });
+    out.push({ kind: DOUBT.test(around) ? "open" : kind, text: said, who: !DOUBT.test(around) && who !== "" && around.includes(bare(who)) && !secretive(who) ? who : "", due: DOUBT.test(around) ? "" : due, quote });
   }
   return out;
 }
@@ -105,7 +119,8 @@ export function parts(text: string): string[] {
 function own(r: Recording): Found[] {
   const day = (x: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(x)) ? String(x) : "");
   return [...r.decisions.map((d): Found => ({ kind: "decided", text: flat(String(d ?? ""), 120), who: "", due: "", quote: "" })),
-    ...r.tasks.filter((t) => t && t.status !== "done" && t.status !== "dropped").map((t): Found => ({ kind: "task", text: flat(String(t.text ?? ""), 120), who: typeof t.owner === "string" ? flat(t.owner, 40) : "", due: day(t.due), quote: "" }))].filter((x) => x.text !== "" && !secretive(x.text));
+    ...r.tasks.filter((t) => t && t.status !== "done" && t.status !== "dropped").map((t): Found => ({ kind: "task", text: flat(String(t.text ?? ""), 120), who: typeof t.owner === "string" ? flat(t.owner, 40) : "", due: day(t.due), quote: "" }))].filter(x => x.text !== "" && !secretive(x.text + "\n" + x.who) && !ORDERS.test(x.text))
+    .map(x => DOUBT.test(x.text) ? { ...x, kind: "open" as const, who: "", due: "" } : x);
 }
 export type Read = { ok: true; items: Found[] } | { ok: false; why: Refusal | "answer" | "long" };
 export async function readOne(r: Recording, ask: Asker, locale: Locale, signal: AbortSignal): Promise<Read> {
@@ -147,6 +162,8 @@ export class Meetings {
     this.db.transaction(() => {
       this.db.query("delete from item where meeting=?").run(r.id);
       this.db.query("insert or replace into meeting values(?,?,?,?,?,?,?,?)").run(r.id, r.version, secretive(r.title) ? "" : r.title, Date.parse(r.at), Number(r.exact), r.place ?? "", r.source.app, now);
+      const attendees = attendeeNames(r.text);
+      this.set("attendees:" + r.id, attendees.length ? JSON.stringify(attendees) : undefined);
       items.forEach((x, n) => {
         const id = hash(r.id + "\n" + x.kind + "\n" + bare(x.quote || x.text)).slice(0, 16);
         if (used.has(id) || this.db.query("select 1 from gone where id=?").get(id)) return;
@@ -159,7 +176,7 @@ export class Meetings {
   items(meeting: string): Item[] { return this.db.query("select id, kind, text, who, due, quote from item where meeting=? order by case kind when 'decided' then 0 when 'task' then 1 else 2 end, n").all(meeting) as Item[]; }
   item(id: string): Item | undefined { return (this.db.query("select id, kind, text, who, due, quote from item where id=?").get(id) as Item | null) ?? undefined; }
   /** The newest first. */
-  list(): Meeting[] { return (this.db.query("select * from meeting order by at desc").all() as Row[]).map((r) => ({ ...r, exact: r.exact === 1, items: this.items(r.id) })); }
+  list(): Meeting[] { return (this.db.query("select * from meeting order by at desc").all() as Row[]).map((r) => ({ ...r, attendees: JSON.parse(this.get("attendees:" + r.id) ?? "[]") as string[], exact: r.exact === 1, items: this.items(r.id) })); }
   /** Which were read, in which version. */
   versions(): Map<string, string> { return new Map((this.db.query("select id, version from meeting").all() as Row[]).map((r) => [r.id, r.version])); }
   /** Something in it was wrong. It does not come back. */
@@ -171,6 +188,7 @@ export class Meetings {
   }
   /** All that came of one. */
   forget(meeting: string): boolean {
+    this.set("attendees:" + meeting, undefined);
     this.db.query("delete from item where meeting=?").run(meeting);
     const had = this.db.query("delete from meeting where id=?").run(meeting).changes > 0;
     this.clear();

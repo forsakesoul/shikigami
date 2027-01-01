@@ -243,6 +243,29 @@ func (m *Model) folkCard(x desk.Card) {
 			return text
 		})
 	}
+	if k.Gist.Text != "" {
+		fact(t.Recall.Title, say(k.Gist.Text))
+	}
+	for _, n := range k.Contacts {
+		if !n.Old && (n.What == "phone" || n.What == "email") {
+			fact(t.Recall.Whats[n.What], say(n.Text))
+		}
+	}
+	for _, n := range k.Own {
+		if !n.Old && n.What == "birthday" {
+			fact(t.Recall.Whats[n.What], say(m.sayOf(n)))
+		}
+	}
+	for _, i := range k.Moments {
+		if i.Text == "" || i.Text == k.Gist.Text {
+			continue
+		}
+		label := t.Recall.Title
+		if !i.Sure {
+			label = dotted(label, t.Recall.Likely)
+		}
+		fact(label, say(i.Text))
+	}
 	for _, side := range k.Sides {
 		var habits []desk.Number
 		for _, o := range k.Own {
@@ -287,4 +310,10 @@ func (m *Model) folkCard(x desk.Card) {
 	if x.More {
 		ui.Text(t.Folks.OnMac).Style(small, s.Padding(18, 0, 0, 0))
 	}
+	ui.Show(func() bool { return m.snap.Get().PhoneMemory }, func() {
+		expand := ui.NewSignal(false)
+		button(t.Memory.With(k.Name), icons.Brain, plain, func() { expand.Set(!expand.Peek()) })
+		ui.Show(expand.Get, func() { m.phoneMatters(k.ID) })
+	})
+
 }

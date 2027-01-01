@@ -108,9 +108,13 @@ func (m *Model) toOrigin(o desk.Whence) (label string, do func()) {
 
 // cameFrom are all the places something comes from, each with the way back.
 func (m *Model) cameFrom(list func() []desk.Whence) {
+	m.sourceSection(m.T.Memory.Whence.From, list)
+}
+
+func (m *Model) sourceSection(title string, list func() []desk.Whence) {
 	key := func(o desk.Whence) string { return strings.Join([]string{o.Kind, o.Ref, o.Name, o.At.String()}, "\n") }
 	ui.Show(func() bool { return len(list()) > 0 }, func() {
-		section(m.T.Memory.Whence.From, func() {
+		section(title, func() {
 			ui.For(list, key, func(o desk.Whence) {
 				between(func() bool { l := list(); return len(l) == 0 || key(l[0]) == key(o) })
 				ui.Row().Style(row, s.Padding(8, 12), s.Gap(8)).Children(func() {

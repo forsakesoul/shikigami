@@ -146,7 +146,8 @@ func TestEveryRequest(t *testing.T) {
 	}
 	other := map[string]string{
 		"hello": "written anew", "act": "goes by the verb", "shift": "has a line of its own",
-		"folks": "for a phone, this one has the whole page", "person": "for a phone too",
+		"phone-memory": "only a phone asks for summaries",
+		"folks":        "for a phone, this one has the whole page", "person": "for a phone too",
 		"same":  "a yes to a kind of work is given and kept on the Mac itself",
 		"sites": "a yes to signing in is given and kept on the Mac itself",
 		"join":  "signs in to an app", "phones": "the pairing is that of the Mac itself", "notified": "notifications show on the Mac itself",
@@ -339,5 +340,25 @@ func TestWholeForReal(t *testing.T) {
 		}
 		t.Logf("connected %v, first state %v, the next %v, 50 pictures of 30 KB %v", up.Round(time.Millisecond), first.Round(time.Millisecond), again.Round(time.Millisecond), time.Since(at).Round(time.Millisecond))
 		_ = w.Close()
+	}
+}
+
+func TestPhoneMemory(t *testing.T) {
+	on, answer := sift([]byte(`{"id":2,"do":"phone-memory","key":"example","query":"budget","from":30,"answer":true,"map":true,"matter":"private","around":{},"people":true}`))
+	var got map[string]any
+	if answer != nil || json.Unmarshal(on, &got) != nil || len(got) != 5 || got["key"] != "example" || got["from"] != float64(30) || got["query"] != "budget" {
+		t.Fatalf("unexpected forwarded request: %s", on)
+	}
+	if on, _ := sift([]byte(`{"id":3,"do":"memory","answer":true}`)); on != nil {
+		t.Fatal("full memory request reached Mac")
+	}
+}
+
+func TestPhoneDetailFields(t *testing.T) {
+	for _, raw := range []string{`{"id":1,"do":"person","key":"abc","details":true,"quote":true,"recordings":true}`, `{"id":1,"do":"person","key":"abc"}`} {
+		out, _ := sift([]byte(raw))
+		if strings.Contains(string(out), "details") != strings.Contains(raw, "details") || strings.Contains(string(out), "quote") || strings.Contains(string(out), "recordings") {
+			t.Fatal(string(out))
+		}
 	}
 }

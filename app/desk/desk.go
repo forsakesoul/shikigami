@@ -863,7 +863,8 @@ type Snapshot struct {
 	// Decide is what the sessions of others ask the user.
 	Decide []Dilemma
 	// Folks: people can be asked for a page at a time. Only a phone gets this.
-	Folks bool
+	Folks       bool
+	PhoneMemory bool
 	// Waiting is who waits for an answer, the longest first. It is nil when
 	// shikigami is too old to say.
 	Waiting       []Wait

@@ -27,7 +27,7 @@ import { siteWords } from "./signin.ts";
 import type { Site } from "./site-grants.ts";
 import { tellLooser } from "./rule-news.ts";
 import { isHere, ruleNow } from "./rule-now.ts";
-import { ahead, bringBack, picked, tellBack, waitNote, type Wait } from "./wait.ts";
+import { ahead, bringBack, heardList, picked, tellBack, waitNote, type Wait } from "./wait.ts";
 import { items, put } from "./board.ts";
 import { codes } from "./wait-code.ts";
 import { nudge } from "./wait-nudge.ts";
@@ -80,6 +80,8 @@ export type Ask = {
   via?: "lark" | "tab" | "chat" | "standing" | "same";
   /** The kind of work that the session would do again: in the app's own window the user can agree to it for a while (oncall-same.ts). */
   same?: { project: string; text: string };
+  /** A manual check on the original tab. No credential, challenge or reply text. */
+  verification?: { tab: string; origin: string; checked?: true };
   /** A session wants to sign in to a website. Agreed to in the app's own window alone, after Touch ID (site-grants.ts). */
   site?: { project: string; at: Site; why: string };
   /** They did, with this text. */
@@ -234,7 +236,7 @@ export const toChat = (title: string, l: Locale): string => words[l].message(tit
 const lang = (desk: Desk): Locale => localeOf(desk.get("locale"));
 
 /** `relayed`: another session asks for the owner. Then what the user allowed the owner does not answer it, and it cannot be allowed for good. */
-export type About = { short?: string; calm?: boolean; readOnly?: boolean; final?: string; noWay?: string; blocked?: boolean; relayed?: boolean; follow?: string; reply?: Ask["reply"]; phone?: Ask["phone"]; mandate?: Ask["mandate"]; widen?: Widen; leave?: Plan; inbound?: true; choice?: Choice; checked?: string; advise?: string; run?: Ask["run_for"]; same?: Ask["same"]; site?: Ask["site"]; wait?: Wait; /** The work, where the question to them does not name it. */ what?: string };
+export type About = { short?: string; calm?: boolean; readOnly?: boolean; final?: string; noWay?: string; blocked?: boolean; relayed?: boolean; follow?: string; reply?: Ask["reply"]; phone?: Ask["phone"]; mandate?: Ask["mandate"]; widen?: Widen; leave?: Plan; inbound?: true; choice?: Choice; checked?: string; advise?: string; run?: Ask["run_for"]; same?: Ask["same"]; site?: Ask["site"]; verification?: Ask["verification"]; wait?: Wait; /** The work, where the question to them does not name it. */ what?: string };
 /** Only reads, and the user agreed to that beforehand. */
 export const stands = (desk: Desk, owner: string, about: About, at: number): boolean => about.readOnly === true && !about.blocked && ((!about.relayed && reads(desk, owner, at) !== undefined) || isFree(desk, at));
 /** Put a request to the user. The same open request of the same session is not sent twice. */
@@ -242,9 +244,10 @@ export async function ask(desk: Desk, owner: string, text: string, at = Date.now
   const p = about.phone && deviceWords(about.phone, lang(desk)), body = p ? p.text(about.phone!.name, about.phone!.code.slice(0, 3) + " " + about.phone!.code.slice(3)) : text.trim();
   if (body === "" || body.length > (to || about.run || about.follow || about.reply || about.leave ? 4 * MAX_ASK : MAX_ASK)) throw Error("ask <what you want to do, its effect and how to undo it, at most " + MAX_ASK + " characters> [<session>]");
   if (!desk.isSetUp()) throw Error("On-call is not set up: ask the user in this session");
-  const same = about.wait ? undefined : all(desk).find((a) => a.state === "open" && a.owner === owner && (a.text === body || a.parts?.some((x) => x.text === body)) && a.follow === about.follow && a.run_for?.hash === about.run?.hash);
+  const same = about.wait || about.verification ? undefined : all(desk).find((a) => a.state === "open" && a.owner === owner && !a.verification && !!a.site === !!about.site && (a.text === body || a.parts?.some((x) => x.text === body)) && a.follow === about.follow && a.run_for?.hash === about.run?.hash);
   if (same) return same;
   const a: Ask = { id: randomUUID().slice(0, 8), owner, text: body, at, state: "open", ...(about.short ? { short: about.short } : {}), ...(to ? { message_for: to } : {}), ...(about.follow ? { follow: about.follow } : {}), ...(about.reply ? { reply: about.reply } : {}), ...(about.inbound ? { inbound: true as const } : {}), ...(about.phone ? { phone: about.phone } : {}), ...(about.mandate ? { mandate: about.mandate } : {}), ...(about.final ? { final: about.final } : {}), ...(about.noWay ? { noWay: about.noWay } : {}), ...(about.readOnly ? { readOnly: true } : {}), ...(about.blocked ? { blocked: true } : {}), ...(about.widen ? { widen: about.widen } : {}), ...(about.leave ? { leave: about.leave } : {}), ...(about.checked ? { checked: about.checked } : {}), ...(about.advise ? { advise: about.advise } : {}), ...(about.run ? { run_for: about.run } : {}), ...(about.site ? { site: about.site } : {}), ...(about.same ? { same: about.same } : {}), ...(about.wait ? { wait: about.wait, ...(about.choice ? { choice: about.choice } : {}) } : {}) };
+  if (about.verification) a.verification = about.verification;
   if (about.calm) {
     if (openAsks(desk).filter((x) => x.calm && x.owner === owner).length >= CALM_MAX) throw Error("Not noted: " + CALM_MAX + " questions of this session wait already. Take back what is settled with oncall ask --drop <id>, or put related ones into one");
     save(desk, { ...a, calm: true });
@@ -258,7 +261,7 @@ export async function ask(desk: Desk, owner: string, text: string, at = Date.now
     return done;
   }
   if (own) a.offer = true;
-  const single = !p && !to && !about.follow && !about.reply && !about.mandate && !about.blocked && !about.widen && !about.leave && !about.inbound && !about.run && !about.site && !own;
+  const single = !p && !to && !about.follow && !about.reply && !about.mandate && !about.blocked && !about.widen && !about.leave && !about.inbound && !about.run && !about.site && !about.verification && !own;
   const free = !!about.final && !about.blocked && to === undefined && isFree(desk, at);
   if (about.final && single && !about.choice) return gathered(desk, free ? { ...a, left: true } : a, at);
   if (free) { save(desk, { ...a, left: true }); return { ...a, left: true }; }
@@ -400,12 +403,12 @@ export function noticeText(a: Ask, name: string, l: Locale): { title: string; te
 }
 /** May the notification itself take a yes? Only if it says all there is, and nothing about it is risky or hard to undo. */
 export function yesAtOnce(a: Ask): boolean {
-  if (a.state !== "open" || a.site || a.wait || a.phone || a.run_for || a.leave || a.inbound || a.mandate || a.final || a.blocked || a.widen || a.calm || a.to || a.left || a.reply || isGrave(a.text) || (a.short !== undefined && isGrave(a.short))) return false;
+  if (a.state !== "open" || a.site || a.verification || a.wait || a.phone || a.run_for || a.leave || a.inbound || a.mandate || a.final || a.blocked || a.widen || a.calm || a.to || a.left || a.reply || isGrave(a.text) || (a.short !== undefined && isGrave(a.short))) return false;
   return (a.short !== undefined && !a.message_for && !a.follow) || a.text.replace(/\s+/g, " ").trim().replace(/[。；;.]$/, "") === noticeText(a, "", "en").text.replace(/[。；;.]$/, "");
 }
 /** What deletes, spends, gives access or goes live. A phone that the Mac knows by a key of its own proves the user for it.
  *  What a session waits for is none: its answer says itself that it is no yes to such a thing (waitNote). */
-export const heavy = (a: Ask): boolean => !a.site && !a.wait && (a.final !== undefined || a.blocked === true || a.mandate !== undefined || a.inbound === true || (!a.message_for && (isGrave(a.text) || (a.short !== undefined && isGrave(a.short)))));
+export const heavy = (a: Ask): boolean => !a.site && !a.verification && !a.wait && (a.final !== undefined || a.blocked === true || a.mandate !== undefined || a.inbound === true || (!a.message_for && (isGrave(a.text) || (a.short !== undefined && isGrave(a.short)))));
 const replyHow: Record<Locale, string> = {
   zh: "直接回复这条消息，说怎么答，我来写好发过去。👍 是答应，👎 是不用回。",
   en: "Reply to this message with what to say, and I write it and send it. 👍 means yes to them, 👎 means no answer is needed.",
@@ -418,12 +421,13 @@ function alone(a: Ask, l: Locale): string {
   if (a.leave) return [a.text, "", leaveWords[l].how].join("\n");
   if (a.inbound) return ["🙋 " + a.text, "", inboundWords[l].how].join("\n");
   if (a.reply) return ["🙋 " + a.text, "", replyHow[l]].join("\n");
+  if (a.verification) return a.text;
   if (a.site) return [siteWords[l].title, "", a.text, "", siteWords[l].how].join("\n");
   return [w ? w.title(a.owner) : deviceWords(a.phone!, l).title, "", a.text, "", ...marks(a, l), a.wait && a.choice ? choiceWords[l].one : w ? w.how : deviceWords(a.phone!, l).how, ...(a.offer ? [askWords[l].always] : []), ...(a.widen ? [delegateWords[l].widen(a.widen)] : [])].join("\n");
 }
 
 /** Requests that are listed together: not those with an answer of their own kind. */
-const listed = (a: Ask) => !a.to && !a.site && !a.phone && !a.leave && !a.inbound && !a.run_for && !a.message_for && !a.follow && !a.reply && !a.mandate && !a.blocked && !a.offer && !a.widen && !a.left && !a.calm;
+const listed = (a: Ask) => !a.to && !a.site && !a.verification && !a.phone && !a.leave && !a.inbound && !a.run_for && !a.message_for && !a.follow && !a.reply && !a.mandate && !a.blocked && !a.offer && !a.widen && !a.left && !a.calm;
 const due = (desk: Desk, at: number): boolean => (leaveNow(desk, at) ? at >= ten(at) && (desk.get<number>("asked-at") ?? 0) < ten(at) && openAsks(desk).some((a) => listed(a) && a.pooled && a.at < ten(at)) : at - (desk.get<number>("asked-at") ?? 0) >= (openAsks(desk).some((a) => listed(a) && a.message && !a.later) ? UNANSWERED_MS : POOL_MS));
 const pool: Record<Locale, { title: (n: number) => string; how: string; part: (n: number) => string }> = {
   zh: { title: (n) => "🙋 有 " + n + " 件事等你决定", how: "👍 全部同意，👎 全部不同意。只同意几件，就回复编号，比如「1 3」，没写到的算不同意。都不急就回「明早再说」。", part: (n) => "（用户回复的是一条汇总，你的是第 " + n + " 件）" },
@@ -526,6 +530,8 @@ export function dropDrafts(desk: Desk, chat: string, at = Date.now()): void {
   desk.db.transaction(() => { for (const a of drafts(desk, chat)) save(desk, { ...a, state: "expired", decided: at, told: true, message_for: { ...a.message_for!, used: true } }); }).immediate();
 }
 
+const verificationAnswer = (words: string) => agrees(words) ? "yes" : /^(?:no|否|不同意|いいえ|👎)$/iu.test(words.trim()) ? "no" : undefined;
+
 /** The first answer counts. `always`: with a yes, the session need not ask for read-only work for a while. "wide": with a yes, the person of the direct chat decides there too, unless the setting it goes by has changed. */
 export function decide(desk: Desk, id: string, state: Exclude<Ask["state"], "open">, via?: "lark" | "tab" | "chat", said?: string, at = Date.now(), always: boolean | "wide" | /** From site-grants.ts alone. */ "site" = false, by?: By): boolean {
   return desk.db.transaction(() => {
@@ -533,6 +539,14 @@ export function decide(desk: Desk, id: string, state: Exclude<Ask["state"], "ope
     if (!a || a.state !== "open") return false;
     // A yes in a chat can come from a session. No is no, wherever it was said.
     if (a.site && state !== "no" && state !== "expired" && always !== "site") return false;
+    if (a.verification) {
+      if (state === "words") {
+        const answer = verificationAnswer(said ?? "");
+        if (!answer) return false;
+        state = answer;
+      }
+      said = undefined;
+    }
     // To a card with everything on it, words are a yes or they are not.
     if ((a.leave || a.inbound) && state === "words") { state = agrees(said ?? "") ? "yes" : "no"; said = undefined; }
     const wide = always === "wide" && state === "yes" && a.widen !== undefined && by === undefined;
@@ -606,6 +620,15 @@ export function answerNote(a: Ask, l: Locale): string {
   const quoted = a.text.split("\n").map((l) => "> " + l).join("\n");
   const said = (a.words ?? "").split("\n").map((l) => "> " + l).join("\n");
   const check = selfTyped() + " oncall asked " + a.id;
+  if (a.verification) {
+    const yes = a.state === "yes";
+    return "Shikigami (" + a.id + ") " + a.verification.origin + " — " + {
+      zh: yes ? "用户已确认。原样重跑 oncall signin，只检查原网站的登录状态。确认不代表登录成功，不要索取验证码。" : "验证已取消或失效。请停止登录。",
+      en: yes ? "Run the same oncall signin command to check the original site only. Confirmation is not proof of sign-in. Never request a code." : "Verification declined or expired. Stop signing in.",
+      ja: yes ? "同じ oncall signin で元のサイトの状態だけを確認してください。承認だけではログイン成功とは限りません。コードを求めないでください。" : "本人確認は拒否または期限切れです。ログインを中止してください。",
+      es: yes ? "Repite el mismo oncall signin para comprobar el sitio original. La confirmación no demuestra que hayas iniciado sesión. No pidas códigos." : "Verificación rechazada o caducada. Detén el inicio de sesión.",
+    }[l];
+  }
   if (a.to) return deputyNote(a, a.to, quoted, said, check, promptLocale(l));
   if (a.site) return {
     zh: "式神：你想登录 " + a.site.at.host + "（" + a.id + "），" + (a.state === "yes" ? "用户在 App 里同意了。登录页还开着的话，把刚才那条 " + selfTyped() + " oncall signin 命令原样再运行一次。" : a.state === "no" ? "用户不同意。不要登，也不要换别的办法登，今天不再问。" : "这条请求已失效，不要登。") + "核对：" + check + "\n" + quoted,
@@ -649,7 +672,6 @@ export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
   for (const a of open) if (!a.to && over(a)) decide(desk, a.id, "expired", undefined, undefined, at);
   release(desk, at);
   if (up) await ahead(desk, at).catch(() => {}); // next look
-  if (up) await bringBack(desk, at).catch(() => {});
   if (up) await tellBack(desk, at).catch(() => {});
   if (up) await nudge(desk, at).catch(() => {});
   if (up) await remindDue(desk, at).catch(() => {});
@@ -678,7 +700,7 @@ export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
     };
     for (const a of waiting.slice(0, 40)) {
       const places = a.shown ?? [{ id: a.message! }], place = (m: LarkMessage) => places.find((s) => s.id === (m as { reply_to?: string }).reply_to);
-      const reply = mine.find((m) => place(m) && !a.heard?.includes(m.message_id!) && m.sender?.id === me && !m.deleted && m.msg_type === "text" && m.content?.trim());
+      const reply = mine.find((m) => place(m) && (!a.verification || verificationAnswer(m.content ?? "")) && !a.heard?.includes(m.message_id!) && m.sender?.id === me && !m.deleted && m.msg_type === "text" && m.content?.trim());
       // Six digits that differ are a no, as is anything else that is not the number.
       if (reply && a.phone) { decide(desk, a.id, reply.content!.replace(/\s/g, "") === a.phone.code ? "yes" : "no", "lark", undefined, at); continue; }
       const later = reply && !a.follow && !a.reply ? put.get(reply.message_id!)?.at ?? postponed(reply.content!, at) : undefined;
@@ -724,7 +746,12 @@ export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
     if (a.state === "open") continue;
     if (at - (a.calm ? a.decided ?? a.at : a.at) > KEEP_MS && (a.decided ?? a.at) < from) { desk.db.run("delete from local where k=?", ["ask:" + a.id]); continue; }
     if (a.told || a.follow || a.reply || a.phone || a.inbound || (a.leave && a.owner === SELF) || (a.left && a.state === "expired") || (a.tries ?? 0) >= TRIES || at - (a.tried ?? 0) < AGAIN_MS) continue;
-    if (a.wait) { passedOn(desk, a, at, reaches(await dm(desk.exec, a.owner, waitNote(desk, a, lang(desk))), a.owner)); continue; }
+    if (a.wait) {
+      const told = reaches(await dm(desk.exec, a.owner, waitNote(desk, a, lang(desk))), a.owner);
+      passedOn(desk, a, at, told);
+      if (told) heardList(desk, a.owner, at); // waitNote includes the rest of this session's list
+      continue;
+    }
     if (a.calm) { calm.set(a.owner, [...(calm.get(a.owner) ?? []), a]); continue; }
     const out = await dm(desk.exec, a.owner, answerNote(a, lang(desk)));
     if (a.mandate && a.state === "yes" && !a.tries) for (const other of a.mandate.with) await dm(desk.exec, other, answerNote(a, lang(desk)));
@@ -735,6 +762,7 @@ export async function pollAsks(desk: Desk, at = Date.now()): Promise<void> {
     const out = await dm(desk.exec, owner, some.map((a) => answerNote(a, lang(desk))).join("\n\n"));
     for (const a of some) passedOn(desk, a, at, reaches(out, owner));
   }
+  if (up) await bringBack(desk, at).catch(() => {});
 }
 
 /** What came of telling the session, for that answer only: one given meanwhile still has to be told. */
@@ -784,7 +812,7 @@ const NOT_YOURS = "For information only. Each yes holds for the session it was g
 function agreed(desk: Desk, words: string): void {
   const wants = words.toLowerCase().split(/\s+/).filter(Boolean), day = (n: number) => new Date(n).toISOString();
   // The user's own yes to a session's question. Not a yes to one chat message or a phone, nor one given by somebody else or by a standing rule.
-  const list = all(desk).filter((a) => a.state === "yes" && a.via !== "standing" && a.via !== "same" && (a.by === undefined || a.by.who === "user") && !a.message_for && !a.run_for && !a.follow && !a.reply && !a.phone && !a.leave)
+  const list = all(desk).filter((a) => a.state === "yes" && !a.verification && a.via !== "standing" && a.via !== "same" && (a.by === undefined || a.by.who === "user") && !a.message_for && !a.run_for && !a.follow && !a.reply && !a.phone && !a.leave)
     .filter((a) => { const text = (a.text + "\n" + (a.short ?? "")).toLowerCase(); return wants.every((w) => text.includes(w)); }).sort((a, b) => (b.decided ?? b.at) - (a.decided ?? a.at)).slice(0, 30);
   console.log(JSON.stringify({ note: NOT_YOURS, agreed: list.map((a) => {
     const m = a.mandate ? active(desk).find((x) => x.id === a.id) : undefined;
@@ -799,6 +827,7 @@ export function asked(desk: Desk, args: string[]): void {
   const person = (b: By) => ({ who: b.who, openId: b.id, ...(b.name ? { name: b.name } : {}) });
   const rule = (to: Asked) => ({ scope: to.scope.kind, ...(to.scope.kind === "group" ? { chat: to.scope.chat, ...(to.scope.direct ? { directChatWith: to.scope.title } : { group: to.scope.title, counts: ONLY }) } : to.scope.kind === "project" ? { project: to.scope.project } : {}), people: to.people.map((p) => p.name), highRisk: to.grave === true, since: new Date(to.set).toISOString() });
   const show = (a: Ask) => ({ id: a.id, session: a.owner, answer: a.state === "open" ? null : a.state, words: a.words, via: a.via, ...(a.by ? { answeredBy: person(a.by) } : {}), ...(a.by?.who === "delegate" ? { under: rule(a.to!) } : {}), ...(a.begun ? { begun: new Date(a.begun).toISOString() } : {}),
+    ...(a.verification ? { note: "Manual verification only. No authorization or proof of sign-in." } : {}),
     ...(a.done ? { done: new Date(a.done.at).toISOString(), result: a.done.text } : {}),
     ...(a.objected ? { objection: { ...person(a.objected.by), words: a.objected.said } } : {}), ...(a.to?.said ? { saidUnasked: { message: a.to.said.message, words: a.to.said.text, undo: a.to.said.undo, ...(a.to.said.met ? { conditionMet: a.to.said.met } : {}) } } : {}), ...(a.before ? { noLongerCounts: { answer: a.before.state, words: a.before.words, ...(a.before.by ? { answeredBy: person(a.before.by) } : {}) } } : {}),
     ...(a.state === "open" ? { waitsFor: a.to ? { who: "delegate", people: a.to.people.map((p) => ({ ...p, asked: a.to!.posts.some((x) => x.message && x.to.includes(p.id)) })), where: a.to.chat ? { chat: a.to.chat, group: a.to.title } : "direct chat", under: rule(a.to) } : { who: "user" } } : {}),
