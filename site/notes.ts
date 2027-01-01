@@ -4,6 +4,8 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "Microsoft mail sign-in on the Mac": { zh: "在 Mac 上登录微软邮箱", ja: "Mac で Microsoft メールにログイン", es: "Acceso al correo de Microsoft en el Mac", ko: "Mac에서 Microsoft 메일 로그인" },
+  "Smaller changes in 0.104.1": { zh: "0.104.1 的其他改动", ja: "0.104.1 のその他の変更", es: "Otros cambios en 0.104.1", ko: "0.104.1의 다른 변경 사항" },
   "People and Memory on your phone": { zh: "在手机上查人脉和记忆", ja: "スマホで人脈と記憶を確認", es: "Personas y Memoria en el móvil", ko: "휴대폰에서 인맥과 기억 찾기" },
   "Replies to compliments in WeChat Moments": { zh: "回复朋友圈里的夸奖", ja: "モーメンツの褒め言葉に返信", es: "Respuestas a elogios en Momentos", ko: "모멘트 칭찬에 답하기" },
   "Smaller changes in 0.104": { zh: "0.104 的其他改动", ja: "0.104 のその他の変更", es: "Otros cambios en 0.104", ko: "0.104의 다른 변경 사항" },
@@ -128,6 +130,8 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "Microsoft mail sign-in on the Mac": { ko: "Outlook이나 Microsoft 365를 추가할 때 브라우저에서 권한을 직접 확인하고 승인하세요. mail-use 4.4.0이 필요하며 인증 정보는 Mac 키체인에 저장됩니다. 회사 정책에 따라 수신만 가능할 수 있습니다. 모의 계정으로만 테스트했습니다." },
+  "Smaller changes in 0.104.1": { ko: "shikigami doctor --rex 명령으로 재시작 없이 상태를 확인할 수 있습니다. WeCom 링크 카드는 초안에 사용하지 않습니다. Windows에서 Path 변수도 인식합니다." },
   "People and Memory on your phone": { ko: "개요에서 인맥과 기억을 열어 일일 보고서의 주제와 진행 상황을 검색하거나 인물 카드에서 관련된 일을 확인하세요. 카드에는 인상, 전화번호, 메일 주소, 생일도 표시됩니다. 대화 원문은 Mac에 남습니다. 연결한 Mac이 온라인이어야 합니다. 두 앱은 0.48.0으로, Mac 명령줄 도구는 0.104.0으로 업데이트하세요. 녹음이나 개인 메모는 표시하지 않습니다." },
   "Replies to compliments in WeChat Moments": { ko: "직접 답장을 보낸 뒤 자동 답장을 켤 수 있습니다. 기본은 꺼짐입니다. 내 게시물의 간단한 칭찬과 축하에만 답합니다. 전송이 불확실하면 다시 보내지 않습니다." },
   "Smaller changes in 0.104": { ko: "기억 지도에 녹음과 담당자를 연결하고 Codex가 확인을 기다리면 알려 줍니다. 로그인 전에 Bitwarden 도구 버전을 확인합니다. doctor는 Rex 권한의 귀속을 설명하며 --for keep으로 취소할 때까지 답장을 기다릴 수 있습니다." },
