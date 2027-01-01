@@ -52,6 +52,8 @@ export interface Work { id: string; name: string; project: string; text: string;
   /** Not from a session: a commit, or a merge and where to ("" where that is not said). */ commit?: true; merged?: string; /** The release it is in. */ tag?: string }
 /** What the user decided. how: yes, no or their own words. */
 export interface Decision { text: string; how: "yes" | "no" | "words"; words?: string; at: number; session: string; name: string }
+/** What waited for the user until it lapsed: it was not agreed to. at: when it lapsed. */
+export interface Lapse { text: string; at: number; session: string; name: string }
 export interface Open { text: string; /** Whom it waits for: "me" is the user. */ waits: string; session: string; name: string; since: number; /** When something was last written about it. */ last?: number; chat?: string; /** Of an item on the board. */ id?: string }
 
 export type State = "done" | "open" | "waits";
@@ -83,7 +85,7 @@ export interface Matter {
   first?: string;
 }
 export interface Report {
-  day: string; made: number; headline: string; matters: Matter[]; decided: Decision[]; open: Open[];
+  day: string; made: number; headline: string; matters: Matter[]; decided: Decision[]; lapsed?: Lapse[]; open: Open[];
   /** Why there are no matters although something was done. */
   trouble?: Refusal; tries: number;
   /** The day was not over: what there was until then. */
@@ -166,7 +168,7 @@ export class Ledger {
     return out;
   }
 }
-export const empty = (r: Report): boolean => r.matters.length + r.decided.length + r.open.length === 0;
+export const empty = (r: Report): boolean => r.matters.length + r.decided.length + (r.lapsed?.length ?? 0) + r.open.length === 0;
 
 // ---- the question
 
@@ -344,7 +346,7 @@ export function take(text: string, a: Asked, day: string, ledger: Pick<Ledger, "
 
 // ---- one day
 
-export interface Day { words: Word[]; work: Work[]; decided: Decision[]; open: Open[] }
+export interface Day { words: Word[]; work: Work[]; decided: Decision[]; lapsed?: Lapse[]; open: Open[] }
 export interface Deps {
   now: () => number; ledger: Ledger; ask: Asker; lang: () => Locale;
   /** Everything of a time: whole chats where an AI sent something. Null: it cannot be read now. */
@@ -362,14 +364,14 @@ export interface Deps {
   /** What was said and done since then around these matters. chats: read theirs too. */
   proofs?: (open: readonly Loose[], since: number, chats: boolean, signal: AbortSignal) => Promise<Proof[]>;
 }
-/** What the user puts right: the days wait for it, however often it was tried. */
-const MENDED: ReadonlySet<Refusal> = new Set<Refusal>(["key", "net", "signin", "old", "start"]);
+/** What the user puts right, or time does, like an allowance that is used up: the days wait for it, however often it was tried. */
+export const MENDED: ReadonlySet<Refusal> = new Set<Refusal>(["key", "net", "signin", "old", "start", "quota"]);
 /** Not over yet, or tried in vain often enough. The newest first: that is what the user waits for. */
 export function due(ledger: Ledger, first: string, now: number): string | undefined {
   const today = dayAt(now);
   for (let day = after(today, -1); day >= first; day = after(day, -1)) {
     const r = ledger.report(day);
-    if (r === undefined || r.partial || (r.trouble !== undefined && r.tries < TRIES && now - r.made > HOUR)) return day;
+    if (r === undefined || r.partial || (r.trouble !== undefined && (r.tries < TRIES || MENDED.has(r.trouble)) && now - r.made > HOUR)) return day;
   }
   return undefined;
 }
@@ -445,7 +447,7 @@ export async function make(d: Deps, day: string, signal: AbortSignal): Promise<R
   if (trouble !== undefined && old && !old.partial && old.trouble === undefined && !MENDED.has(trouble)) { const kept = { ...d.ledger.raw(day, day)[0]!, anew: (old.anew ?? 0) + 1 }; d.ledger.put(kept); return { ...kept, trouble }; }
   if (trouble !== undefined && old && !old.partial && old.trouble === undefined) return { ...old, trouble };
   carry(d.ledger, old, out);
-  const report: Report = { day, made: trouble !== undefined && seen > 0 ? seen : d.now(), way: WAY, headline: headline || (seen > 0 ? old!.headline : ""), matters: out, decided: within(got.decided).sort((a, b) => a.at - b.at), open: got.open.filter((x) => !x.chat || !out.some((m) => m.chat === x.chat && m.state !== "done")), tries: (old && !old.partial ? old.tries : 0) + (trouble !== undefined && MENDED.has(trouble) ? 0 : 1), ...(partial ? { partial } : {}), ...(trouble ? { trouble } : {}) };
+  const report: Report = { day, made: trouble !== undefined && seen > 0 ? seen : d.now(), way: WAY, headline: headline || (seen > 0 ? old!.headline : ""), matters: out, decided: within(got.decided).sort((a, b) => a.at - b.at), ...(got.lapsed?.length ? { lapsed: within(got.lapsed) } : {}), open: got.open.filter((x) => !x.chat || !out.some((m) => m.chat === x.chat && m.state !== "done")), tries: (old && !old.partial ? old.tries : 0) + (trouble !== undefined && MENDED.has(trouble) ? 0 : 1), ...(partial ? { partial } : {}), ...(trouble ? { trouble } : {}) };
   d.ledger.put(report);
   plain(d.ledger, d.now());
   return report;

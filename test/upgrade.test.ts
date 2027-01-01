@@ -36,7 +36,7 @@ test("--json and --check change nothing", async () => {
   fake("0.3.0");
   const j = await run("0.3.0", { check: false, json: true });
   expect(j.code).toBe(0);
-  expect(JSON.parse(j.out)).toEqual({ name: "shikigami", current: "0.3.0", latest: "0.4.0", update_available: true, days_behind: 0, brings: [], news: [], auto: true, skills: [] });
+  expect(JSON.parse(j.out)).toEqual({ name: "shikigami", current: "0.3.0", latest: "0.4.0", update_available: true, days_behind: 0, brings: [], versions: [], news: [], auto: true, steady: false, skills: [] });
   expect((await run("0.3.0", { check: true, json: false })).out).toBe("shikigami 0.3.0 -> 0.4.0\nall changes: https://shikigami.leeguoo.com/changelog/");
   expect((await run("0.4.0", { check: true, json: false })).out).toBe("shikigami 0.4.0 is up to date");
   expect(readFileSync(bin, "utf8")).toContain("0.3.0");

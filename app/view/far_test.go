@@ -146,9 +146,22 @@ func TestSettingsThere(t *testing.T) {
 	m.Go(pageSettings)
 	b.settle()
 	w := m.T
-	b.has(w.TrustSection, w.Apps.Title, w.Backup.Title, w.Macs.Elsewhere2)
-	for _, no := range []string{w.Look2, w.Permits.About[Calendar], w.Notify.Stay, w.Notify.Try, w.Macs.LetSub} {
-		if b.tt.HasText(no) {
+	b.has(w.Macs.Elsewhere2)
+	var all []string
+	for _, x := range shelves() {
+		if m.has(x.id) {
+			m.enter(x.id)
+			b.settle()
+			all = append(all, b.tt.Texts()...)
+		}
+	}
+	for _, yes := range []string{w.TrustAll, w.Fit.Lead, w.Backup.Title} {
+		if !slices.Contains(all, yes) {
+			t.Errorf("%q is missing", yes)
+		}
+	}
+	for _, no := range []string{w.Appearance, w.Permits.About[Calendar], w.Notify.Stay, w.Notify.Try, w.Macs.LetSub, w.Support.Title} {
+		if slices.Contains(all, no) {
 			t.Errorf("%q is about the screen in front of the user", no)
 		}
 	}

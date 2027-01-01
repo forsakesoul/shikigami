@@ -126,7 +126,7 @@ To bring replies closer to your own voice, let a session [learn from what you ty
 
 ### A Skill as your voice
 
-Choose one Skill (`SKILL.md`) of yours and replies are drafted in its wording and tone, in every language. In your own terminal, or in the Mac app under Settings:
+Choose one Skill (`SKILL.md`) of yours and replies are drafted in its wording and tone, in every language. In your own terminal, or in the Mac app under Settings > AI and replies:
 
 ```sh
 shikigami voice list                 # Skills of Claude Code, Codex, Pi and ~/.agents/skills

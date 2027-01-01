@@ -2,9 +2,9 @@
 
 English · [简体中文](memory.zh-CN.md)
 
-The Memory page of the [app](../app/README.md) shows your matters: what was settled, with whom, in which chat, in which session, and which of your notes belong to it. Ask in your own words, or open a person on the People page: their card has the matters with them.
+The Memory page of the [app](../app/README.md) shows your matters: what was settled, with whom, in which chat, in which session, and which of your notes belong to it. Ask in your own words, or open a person on the People page: their card has a small map with them in the middle. "Open the map" shows it large, and one step back is the card again. Where no daily report has a matter with them yet, the card says so.
 
-It opens as a map. One thing is in the middle, around it what belongs to it, and further out what that brings to mind. Point at one to read why it is linked, press it to go on from there, and go back with Esc or ⌘[. Mention something at the top and press Return to begin there. "List" shows everything one below the other. The page remembers which of the two you used last.
+It opens as a map. One thing is in the middle, around it what belongs to it, and further out what that brings to mind. Point at one to read why it is linked, press it to go on from there, and go back with Esc or ⌘[. At the top you can show only what is still open, only matters, only people, or only chats and sessions. What is still open has an outline and says for whom it waits, and what is done is paler. Mention something at the top and press Return to begin there. "List" shows everything one below the other. The page remembers which of the two you used last.
 
 ```sh
 shikigami recall                     # the matters, open ones first
@@ -60,6 +60,8 @@ Every note says where it came from. A whole import can be taken back. Notes that
 Words tie matters together as well: what the daily report files a matter under, up to three particular things that it names in it, and the project. Where such a word stands in the title or the outcome of another matter, that one gets it too. Spellings that differ only in case, spaces or hyphens are one word. Names of people, numbers, sums and whatever is private are never words, one that is in more than 12 matters and a tenth of them all is left out, and work and private life share none. The words come with the daily report and take no question of their own.
 
 Every link says why it is there. When Shikigami is not sure, it makes no link.
+
+Everything also says where it comes from: which chat in which app, which session or which note, who said it, and when. If it came up in several places, all of them are listed. What an AI put together and what you wrote are marked apart. What is not known is left out. `shikigami recall` shows the same.
 
 ## One matter under several names
 

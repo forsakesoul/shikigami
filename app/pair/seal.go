@@ -144,14 +144,21 @@ func (h *Host) sealable(key string) bool {
 	return h.Give != nil && h.ProveSeal != nil && h.at(key) >= 0
 }
 
-// greets adds to a phone's greeting that this app takes what it signs. Then the
-// service leaves a yes of weight to that.
+// greets adds to a phone's greeting that this app takes what it signs: true once
+// a phone was registered, and then the service leaves a yes of weight to that.
+// Before, it is "soon": a tap does as it always did, and the phone offers to
+// register. Taking it back does not go back to that.
 func (h *Host) greets(key string, line []byte) []byte {
 	var m map[string]json.RawMessage
 	if json.Unmarshal(line, &m) != nil || string(m["do"]) != `"hello"` || !h.sealable(key) {
 		return line
 	}
-	m["seal"] = json.RawMessage("true")
+	m["seal"] = json.RawMessage(`"soon"`)
+	h.mu.Lock()
+	if h.strict || h.kept != nil && h.kept.Strict {
+		m["seal"] = json.RawMessage("true")
+	}
+	h.mu.Unlock()
 	b, err := json.Marshal(m)
 	if err != nil {
 		return line
@@ -240,8 +247,26 @@ func (h *Host) Seal(code string, yes bool) error {
 	}
 	k := *h.kept
 	k.Phones = slices.Clone(k.Phones)
-	k.Phones[i].Seal, k.Phones[i].Sealed = x.seal, h.now()
-	return h.save(k)
+	k.Phones[i].Seal, k.Phones[i].Sealed, k.Strict = x.seal, h.now(), true
+	first := !h.strict && !h.kept.Strict
+	if err := h.save(k); err != nil {
+		return err
+	}
+	if first {
+		h.harden()
+	}
+	return nil
+}
+
+// harden ends the connections of the phones. They come back at once, and a tap
+// is no yes of weight then. It is called with mu held.
+func (h *Host) harden() {
+	h.strict = true
+	for key, c := range h.conns {
+		if h.at(key) >= 0 {
+			_ = c.Close()
+		}
+	}
 }
 
 // Unseal takes it back from one phone, or with an empty key from all, and with
@@ -258,6 +283,9 @@ func (h *Host) Unseal(key string) error {
 		h.Changed()
 	}()
 	h.forgetSeal(key)
+	if key == "" && !h.strict { // a lost phone agrees to nothing, registered or not
+		h.harden()
+	}
 	if unread != nil {
 		return unread
 	}
@@ -268,6 +296,7 @@ func (h *Host) Unseal(key string) error {
 			k.Phones[i].Seal, k.Phones[i].Sealed = "", time.Time{}
 		}
 	}
+	k.Strict = k.Strict || h.strict
 	h.kept = &k
 	return h.save(k)
 }

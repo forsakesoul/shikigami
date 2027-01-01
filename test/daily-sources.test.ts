@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { dayAt, Ledger, startOf, type Deps } from "../src/daily.ts";
-import { asked, dailyPage, dailyRound, decisions, firstDay, larkDay, opens } from "../src/platforms/oncall-daily.ts";
+import { asked, dailyPage, dailyRound, decisions, firstDay, lapses, larkDay, opens } from "../src/platforms/oncall-daily.ts";
 import { recordSent, sentBy } from "../src/platforms/lark/sent-log.ts";
 import { tempDir } from "./tmp.ts";
 
@@ -40,6 +40,8 @@ test("decided is what the user answered, and open is what waits, without what is
   const got = decisions([ask({}), ask({ state: "words", words: "blue", short: "Which picture?" }), ask({ via: "standing" }), ask({ by: { name: "Lea" } }), ask({ decided: TO }), ask({ state: "expired" }), ask({ phone: {} }), ask({ text: "Rotate the API key" })], FROM, TO, () => "Release");
   expect(got.map((d) => [d.how, d.words, d.name])).toEqual([["yes", undefined, "Release"], ["words", "blue", "Release"]]);
   expect(got[0]!.text).toContain("Release v2");
+  const late = lapses([ask({ state: "expired", lapsed: true, short: "Move the notes?" }), ask({ state: "expired" }), ask({ state: "expired", lapsed: true, decided: TO }), ask({ state: "expired", lapsed: true, text: "Rotate the API key" }), ask({})], FROM, TO, () => "Notes");
+  expect(late).toEqual([{ text: "Move the notes?", at: FROM + 1000, session: "claude-1", name: "Notes" }]);
   const line = (more: object) => ({ id: "", own: false, what: "Fields", owner: "claude-1", since: 5, at: 5, ...more }) as never;
   const list = [line({ waits: "me", since: 1 }), line({ waits: "me", since: 2 }), line({ own: true }), line({ own: true, waits: "Mina", chat: "oc_dm" }), line({ own: true, waits: "Mina", answered: 9 }), line({ chat: "wx_1", waits: "Mum" }), line({ what: "Rotate the API key sk-abcdefghijklmnopqrstuvwxyz123456" })];
   expect(opens(list, [ask({ at: 2, to: { people: [{ id: "x", name: "Lea" }] } })], () => "S").map((o) => [o.waits, o.chat, o.name])).toEqual([["me", undefined, "S"], ["Lea", undefined, "S"], ["", undefined, "S"], ["Mina", "oc_dm", "S"], ["", undefined, "S"]]);

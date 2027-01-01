@@ -2,16 +2,41 @@
 import { beforeEach, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type AppDeps, heldSince, holdApp, launcher, startByApp, tryAppAgain, usableApp, watchApp, watchHeld } from "../src/platforms/lark/by-app.ts";
+import { type AppDeps, heldSince, holdApp, launcher, noteByApp, startByApp, tryAppAgain, usableApp, watchApp, watchHeld } from "../src/platforms/lark/by-app.ts";
 import { rexArgs } from "../src/platforms/lark/oncall-jump.ts";
 import { BY_APP, rexInstead } from "../src/platforms/lark/rex-later.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp.ts";
 
 autoCleanupTempDirs();
 const MIN = 60_000;
-let notes: Map<string, unknown>, at: number, app: string | null, file: string, busy: boolean, d: AppDeps;
+let notes: Map<string, unknown>, at: number, app: string | null, file: string, busy: boolean, there: boolean, d: AppDeps;
 const desk = { get: <T>(k: string) => notes.get(k) as T | undefined, set: (k: string, v: unknown) => { notes.set(k, v); } };
-beforeEach(() => { notes = new Map(); at = 10 * 60 * MIN; app = "/x/Shikigami"; file = "1"; busy = false; d = { now: () => at, launcher: () => app, stamp: () => file, busy: () => busy }; });
+beforeEach(() => { notes = new Map(); at = 10 * 60 * MIN; app = "/x/Shikigami"; file = "1"; busy = false; there = true; d = { now: () => at, launcher: () => app, stamp: () => file, busy: () => busy, there: () => there }; });
+
+test("nobody at the Mac: on-call does not change over until somebody is back, as macOS may ask something", () => {
+  notes.set("by", null); there = false;
+  const due = watchApp(desk, d), look = (ms = 5000) => { at += ms; return due(); };
+  expect([usableApp(desk, d), look(), look(MIN), look(60 * MIN)]).toEqual([null, false, false, false]);
+  there = true;
+  expect([look(), look(MIN)]).toEqual([false, true]);
+});
+
+test("once it has worked with the app, on-call starts with it again whoever is there; after it stood still, somebody has to be there", () => {
+  notes.set("by", "app"); notes.set("round", null); there = false;
+  noteByApp(desk);
+  expect(usableApp(desk, d)).toBeNull(); // its first round has not ended
+  notes.set("round", 1);
+  expect(usableApp(desk, d)).toBe("/x/Shikigami"); // from before this was noted
+  noteByApp(desk);
+  notes.set("by", null); notes.set("round", null);
+  expect(usableApp(desk, d)).toBe("/x/Shikigami");
+  holdApp(desk, at); at += 61 * MIN;
+  expect(usableApp(desk, d)).toBeNull();
+  tryAppAgain(desk);
+  expect(usableApp(desk, d)).toBeNull();
+  there = true;
+  expect(usableApp(desk, d)).toBe("/x/Shikigami");
+});
 
 test("on-call in a tab moves to the app in a quiet moment, and stays in its tab without the app", () => {
   notes.set("by", null);

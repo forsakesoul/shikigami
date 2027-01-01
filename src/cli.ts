@@ -104,7 +104,7 @@ async function main() {
   }
   if (!cmd || ["help", "--help"].includes(cmd)) {
     console.log(
-      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json|--auto on|off|--brew] | sessions [" + text[detectLang()].words + "] | open <id> | who <name> | recall [<words>] | put-away on|off|status|now <id> | report … | app [install|no] | recommend [install] | stats [show|on|off] | backup [back <id>|save <file>|open <file>] | skill install|status|uninstall | voice status|show|list|set|off | plugin list|add|remove|run|runs|finish | pause | resume | stop-all | runs [--active] | attend <id> [--here|--rex] | background <id> | cancel <id> | oncall … | lark … | dingtalk … | wechat … | wecom … | front … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
+      "shikigami doctor | check-model | status | serve | once | upgrade [--check|--json|--auto on|off|steady|--brew] | sessions [" + text[detectLang()].words + "] | open <id> | who <name> | recall [<words>] | put-away on|off|status|now <id> | report … | app [install|no] | recommend [install] | stats [show|on|off] | backup [back <id>|save <file>|open <file>] | skill install|status|uninstall | voice status|show|list|set|off | plugin list|add|remove|run|runs|finish | pause | resume | stop-all | runs [--active] | attend <id> [--here|--rex] | background <id> | cancel <id> | oncall … | lark … | dingtalk … | wechat … | wecom … | front … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
         reportMessages(detectLang()).hint,
     );
     return;
@@ -128,7 +128,7 @@ async function main() {
     for (const k of spec.value) options[k] = { type: "string" };
     for (const k of spec.bool) options[k] = { type: "boolean" };
     // These read their own flags. The other on-call commands go on refusing any they do not know.
-    const free = cmd === "lark" && args[0] === "oncall" && ["ask", "act", "know", "delegate", "board", "leave", "recall"].includes(args[1] ?? "") || (args[0] === "oncall" && ["free", "say", "style", "delegate"].includes(args[args[1] === "--account" ? 3 : 1] ?? ""));
+    const free = cmd === "lark" && args[0] === "oncall" && ["ask", "act", "know", "delegate", "board", "wait", "leave", "recall"].includes(args[1] ?? "") || (args[0] === "oncall" && ["free", "say", "style", "delegate"].includes(args[args[1] === "--account" ? 3 : 1] ?? ""));
     const parse = () => { try { return parseArgs({ args, options, allowPositionals: true }); } catch (error) { throw flagError(error, detectLang()); } };
     const { positionals, values } = free ? { positionals: args.filter((a, i) => i !== args.indexOf("--")), values: {} } : parse();
     if (

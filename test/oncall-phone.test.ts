@@ -145,6 +145,7 @@ test("what weighs is told apart from the rest", () => {
   for (const t of ["把旧备份删掉", "续费一年域名", "给小林开仓库的管理员权限", "更换签名密钥", "发布到生产环境", "Delete the old backups", "Buy the domain for a year", "Deploy to production", "古いバックアップを削除する", "Borrar las copias antiguas"]) expect([t, heavy(of(t))]).toEqual([t, true]);
   for (const t of ["跑一遍单元测试", "把报表发到我自己的邮箱草稿里", "Run the tests again", "Read the build log"]) expect([t, heavy(of(t))]).toEqual([t, false]);
   expect(heavy(of("Run it", { final: "the old table is gone" }))).toBe(true);
+  expect(heavy(of("删掉哪一份旧备份", { wait: { item: "w1", next: "删掉它" } }))).toBe(false); // its answer is no yes to that
   expect(heavy(of("看测试环境的日志", { mandate: { hours: 4, with: [] } }))).toBe(true);
   // A message to somebody is read by the user as it goes out.
   expect(heavy(of("密码改好了，权限也开了", { message_for: { chat: "oc_x", hash: "h" } }))).toBe(false);
@@ -162,8 +163,13 @@ test("a phone's plain yes does for small things alone, where the Mac can take a 
   expect(no.message).toContain("phone's settings"); // where to register
   expect((await act(told, { do: "agree", id: "small" })).ask.question).toBeString();
   expect((await act(told, { do: "refuse", id: "bad" })).error).toBeUndefined();
+  // No phone registered yet: a tap does as it always did, for an old phone app as well, and a new one is told that it could be more.
+  const soon = await hello({ folks: true, seal: "soon" });
+  expect((soon.state() as any).asks.filter((a: any) => a.id === "big").map((a: any) => [a.sealable, a.heavy])).toEqual([[true, undefined]]);
+  expect((await act(soon, { do: "agree", id: "big" })).ask.question).toBeString();
   // On a Mac that cannot take a signature all stays as it was.
   const plain = await hello({ folks: true });
+  expect((plain.state() as any).asks.some((a: any) => a.sealable || a.heavy)).toBe(false);
   expect((await act(plain, { do: "agree", id: "big" })).ask.question).toBeString();
   // The signed one comes from the app's window alone, and to what stood there.
   expect((await act(told, { do: "sealed", id: "big", request: "Delete the old backups" })).error).toBe("readonly");

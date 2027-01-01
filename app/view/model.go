@@ -80,10 +80,14 @@ type Model struct {
 	page *ui.Signal[string]
 	// toolOn is the ID of the tool whose page is open, empty for all.
 	toolOn *ui.Signal[string]
-	// madeOn is which page about what Shikigami is made with is open in the
-	// settings, empty for none. The page of the rules in force is one, too:
-	// madeRules, with the place after a colon.
+	// madeOn is which page of the settings is open, empty for the first: one of
+	// shelves after madeShelf and a colon, madeRules, with the place after a colon,
+	// or one about what Shikigami is made with.
 	madeOn *ui.Signal[string]
+	// supporting: the window about supporting the project is open.
+	supporting *ui.Signal[bool]
+	// aim is the setting that one was just led to, which stands out for a moment.
+	aim *ui.Signal[string]
 	// madeFind is what is searched among the packages.
 	madeFind  *ui.Signal[string]
 	peopleTab *ui.Signal[int]
@@ -117,6 +121,8 @@ type Model struct {
 	// memo is what the page of memory shows, and memoAsk what is asked there.
 	memo    *ui.Signal[memoed]
 	memoAsk *ui.Signal[string]
+	// only is the one kind of things that the map shows, by its place in sieves.
+	only *ui.Signal[int]
 	// datesOpen: the settings of the page of dates show.
 	datesOpen *ui.Signal[bool]
 	memoLook  context.CancelFunc
@@ -342,7 +348,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		packing:  ui.NewSignal[*packing](nil),
 		IslandAt: ui.NewSignal(IslandPlace{}), Screens: ui.NewSignalFunc([]Screen(nil), slices.Equal),
 		snap: ui.NewSignalFunc(desk.Snapshot{}, nil), phase: ui.NewSignal(loading), fault: ui.NewSignal(desk.NoFault), locked: ui.NewSignal(false), now: ui.NewSignal(time.Now()), undone: ui.NewSignal(0),
-		page: ui.NewSignal(pageHome), chatTab: ui.NewSignal(0), greetOpen: ui.NewSignal(false), spot: ui.NewSignal(spotAll), unfolded: ui.NewSignal(false), talkScope: ui.NewSignal(0), unrolled: ui.NewSignal(""), lastWords: ui.NewSignalFunc(map[string]desk.LastWord{}, nil), lifted: ui.NewSignal(carried{}), appIcons: map[desk.App]*ui.Bitmap{}, toolOn: ui.NewSignal(""), madeOn: ui.NewSignal(""), madeFind: ui.NewSignal(""), peopleTab: ui.NewSignal(0), lookedBy: ui.NewSignal(""), onlyGuesses: ui.NewSignal(false), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{}, newFaces: ui.NewSignal(0),
+		page: ui.NewSignal(pageHome), chatTab: ui.NewSignal(0), greetOpen: ui.NewSignal(false), spot: ui.NewSignal(spotAll), unfolded: ui.NewSignal(false), talkScope: ui.NewSignal(0), unrolled: ui.NewSignal(""), lastWords: ui.NewSignalFunc(map[string]desk.LastWord{}, nil), lifted: ui.NewSignal(carried{}), appIcons: map[desk.App]*ui.Bitmap{}, toolOn: ui.NewSignal(""), madeOn: ui.NewSignal(""), aim: ui.NewSignal(""), supporting: ui.NewSignal(false), madeFind: ui.NewSignal(""), peopleTab: ui.NewSignal(0), lookedBy: ui.NewSignal(""), onlyGuesses: ui.NewSignal(false), told: ui.NewSignal(told{}), bitmaps: map[string]*ui.Bitmap{}, newFaces: ui.NewSignal(0),
 		past: ui.NewSignalFunc(desk.History{Reading: true}, nil), unread: ui.NewSignal(false), wanted: ui.NewSignal(""), all: ui.NewSignal(false),
 		agenda: ui.NewSignalFunc(calendar{}, nil), moved: map[string]string{},
 		aloud: newAloud(), saying: ui.NewSignal(""), outbox: ui.NewSignalFunc([]outgoing(nil), nil),
@@ -354,7 +360,7 @@ func NewModel(svc desk.Service, t *words.Text, post func(func())) *Model {
 		Appearance: ui.NewSignal(0), MemoryList: ui.NewSignal(0), KeepMemoryList: func(bool) {}, KeepBonds: func(map[string]bool) {}, say: func(ui.Toast) {},
 		fars: map[string]*far{}, others: ui.NewSignalFunc([]pair.Other(nil), nil), showing: ui.NewSignal(""), meeting: ui.NewSignal(meeting{}), renaming: ui.NewSignal(renamed{}), letting: ui.NewSignal(pair.Phone{}), relief: ui.NewSignal[*change](nil), sharing: ui.NewSignal[*sharing](nil), entering: ui.NewSignal[*entering](nil), sealing: ui.NewSignal[*sealing](nil), renewing: ui.NewSignal[*goingBack](nil), sealOn: ui.NewSignal(""), sealAsk: ui.NewSignal(sealAsk{}), changing: ui.NewSignal(""),
 		phones: ui.NewSignalFunc(pair.Status{}, nil), linking: ui.NewSignal(false), opening: ui.NewSignal(false), invited: ui.NewSignal(""),
-		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), asked: ui.NewSignal(false), leaving: ui.NewSignal[*planned](nil), memo: ui.NewSignalFunc(memoed{}, func(a, b memoed) bool { return reflect.DeepEqual(a, b) }), memoAsk: ui.NewSignal(""), datesOpen: ui.NewSignal(false), absent: ui.NewSignal[*absent](nil), tuning: ui.NewSignal[*desk.Chat](nil), Stats: ui.NewSignal(desk.Stats{}), Problems: ui.NewSignalFunc(desk.Problems{}, nil), reporting: ui.NewSignal(false), lastCheck: ui.NewSignalFunc(desk.Checkup{}, nil), Browse: browse, letter: ui.NewSignal(false),
+		Updates: ui.NewSignal(Updates{}), whatsNew: ui.NewSignal(false), asked: ui.NewSignal(false), leaving: ui.NewSignal[*planned](nil), memo: ui.NewSignalFunc(memoed{}, func(a, b memoed) bool { return reflect.DeepEqual(a, b) }), memoAsk: ui.NewSignal(""), only: ui.NewSignal(0), datesOpen: ui.NewSignal(false), absent: ui.NewSignal[*absent](nil), tuning: ui.NewSignal[*desk.Chat](nil), Stats: ui.NewSignal(desk.Stats{}), Problems: ui.NewSignalFunc(desk.Problems{}, nil), reporting: ui.NewSignal(false), lastCheck: ui.NewSignalFunc(desk.Checkup{}, nil), Browse: browse, letter: ui.NewSignal(false),
 	}
 }
 
@@ -670,6 +676,8 @@ func (m *Model) done(a desk.Action) {
 		fn = func(name string) string { return m.T.Talks.Gave(name, m.calls(a.Text, desk.Chat{})) }
 	}
 	switch a.Do {
+	case desk.SayWait:
+		m.answer("tab:" + a.ID).Set("")
 	case desk.SetAway:
 		m.leaving.Set(nil)
 	case desk.EndAway:
@@ -762,6 +770,7 @@ func (m *Model) Go(page string) {
 	m.yearOn.Set(0)
 	m.toolOn.Set("")
 	m.madeOn.Set("")
+	m.aim.Set("")
 	m.onlyGuesses.Set(false)
 	if m.day.Peek().Of.Key != "" {
 		m.dayOf(subject{}, "")

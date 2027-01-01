@@ -47,29 +47,33 @@ func (m *Model) allowButton(state string, k look, do func()) ui.Element {
 	return button(m.T.Dates.Allow, nil, k, do)
 }
 
+// permit is one of them, and its state.
+type permit struct{ what, state string }
+
+// permits are those that something needs, once they are known.
+func (m *Model) permits() (all []permit) {
+	x := m.Permits.Get()
+	for _, what := range []string{Notices, Calendar, Reminders, Terminals} {
+		if _, known := m.T.Permits.State[x[what]]; known && m.uses(what) {
+			all = append(all, permit{what, x[what]})
+		}
+	}
+	return all
+}
+
 // permitSection is what the app may do on this Mac, of what it uses.
 func (m *Model) permitSection() {
 	t := m.T.Permits
-	m.LookPermits()
-	ui.OnCleanup(func() { m.Permits.Set(nil) })
-	type permit struct{ what, state string }
-	list := func() (all []permit) {
-		x := m.Permits.Get()
-		for _, what := range []string{Notices, Calendar, Reminders, Terminals} {
-			if _, known := t.State[x[what]]; known && m.uses(what) {
-				all = append(all, permit{what, x[what]})
-			}
-		}
-		return all
-	}
-	ui.Show(func() bool { return len(list()) > 0 }, func() {
-		section(t.Title, func() {
-			rows(list, func(x permit) {
-				setting(t.Names[x.what], t.About[x.what], func() {
-					ui.Text(t.State[x.state]).Style(small, s.NoShrink(true))
-					if x.state != "granted" {
-						m.allowButton(x.state, plain, func() { m.Allow(x.what) }).Label(t.Names[x.what] + " " + t.State[x.state])
-					}
+	ui.Show(func() bool { return len(m.permits()) > 0 }, func() {
+		plate(func() {
+			rows(m.permits, func(x permit) {
+				m.item("permit "+x.what, func() {
+					setting(t.Names[x.what], t.About[x.what], func() {
+						ui.Text(t.State[x.state]).Style(small, s.NoShrink(true))
+						if x.state != "granted" {
+							m.allowButton(x.state, plain, func() { m.Allow(x.what) }).Label(t.Names[x.what] + " " + t.State[x.state])
+						}
+					})
 				})
 			})
 		})

@@ -39,7 +39,7 @@ func under(title, back string, leave func()) {
 
 func (m *Model) madePage() {
 	t := m.T.Made
-	under(t.Title, t.Back, func() { m.madeOn.Set("") })
+	under(t.Title, t.Back, func() { m.enter(setAbout) })
 	sheet(func() {
 		for _, ours := range []bool{true, false} {
 			section(map[bool]string{true: t.Ours, false: t.Others}[ours], func() {

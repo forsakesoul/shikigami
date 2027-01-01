@@ -71,6 +71,14 @@ func (m *Model) agreeHere(id string) {
 	}()
 }
 
+// sealOffer stands at a request that a tap still does for, until a phone is
+// registered.
+func (m *Model) sealOffer() {
+	ui.Row().Style(s.Justify(s.End)).Children(func() {
+		button(m.T.Seal.Offer, nil, bare, func() { m.sealing.Set(&sealing{over: make(chan struct{})}) }).Disabled(m.locked)
+	})
+}
+
 func (m *Model) sealFail(err error) {
 	t := m.T.Seal
 	switch {
@@ -183,15 +191,17 @@ func (m *Model) sealSection() {
 			}
 		})
 	}()
-	ui.Column().Style(card).Children(func() {
-		setting(t.Row, func() string {
-			if m.sealOn.Get() == "on" {
-				return t.On
-			}
-			return t.Off
-		}, func() {
-			ui.Show(func() bool { return m.sealOn.Get() == "off" }, func() {
-				button(t.Start, nil, plain, func() { m.sealing.Set(&sealing{over: make(chan struct{})}) }).Disabled(m.locked)
+	plate(func() {
+		m.item("seal", func() {
+			setting(t.Row, func() string {
+				if m.sealOn.Get() == "on" {
+					return t.On
+				}
+				return t.Off
+			}, func() {
+				ui.Show(func() bool { return m.sealOn.Get() == "off" }, func() {
+					button(t.Start, nil, plain, func() { m.sealing.Set(&sealing{over: make(chan struct{})}) }).Disabled(m.locked)
+				})
 			})
 		})
 	})

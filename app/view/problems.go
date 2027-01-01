@@ -65,7 +65,7 @@ func (m *Model) problemSection() {
 	t := m.T.Problems
 	waiting := func() []desk.Problem { return m.Problems.Get().Waiting() }
 	ui.Show(func() bool { return m.Problems.Get().Mode != "" }, func() {
-		section(t.Title, func() {
+		plate(func() {
 			// Made anew with every answer, so that the choice shows what is.
 			ui.DynamicOn(func() problemsKey { return problemsKey{m.Problems.Get().Mode, m.undone.Get()} }, func(k problemsKey) {
 				at := 0
@@ -140,7 +140,7 @@ func (m *Model) problemLine() {
 	ui.Show(func() bool { return n() > 0 && m.Problems.Get().Mode == desk.ProblemsAsk }, func() {
 		ui.Row().Style(s.Padding(10, 14), s.Gap(10), s.Radius(10), s.Background(quiet), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 			ui.Text(func() string { return t.Daily(n()) }).Style(small, s.Grow(1), s.MinWidth(0))
-			button(t.Look, nil, bare, func() { m.Go(pageSettings) }).Label(t.Title)
+			button(t.Look, nil, bare, func() { m.toSetting(setProblems) }).Label(t.Title)
 		})
 	})
 }

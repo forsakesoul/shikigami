@@ -4,6 +4,18 @@
 
 /** The English heading of a section, and what stands above its Chinese, Japanese, Spanish or Korean text. */
 export const TITLES: Record<string, Partial<Record<string, string>>> = {
+  "The settings, sorted and searchable": { zh: "设置分了类，能搜了", ja: "設定を整理し、検索できるように", es: "Los ajustes, ordenados y con búsqueda", ko: "설정을 정리하고 검색을 넣었습니다" },
+  "Answer a session without going to its tab": { zh: "不用切标签，直接回会话", ja: "タブへ行かずにセッションへ返事", es: "Responde a una sesión sin ir a su pestaña", ko: "탭으로 가지 않고 세션에 답하기" },
+  "It keeps going when nobody is there": { zh: "人走开了，它照样往下做", ja: "だれもいなくても続きます", es: "Sigue aunque no haya nadie", ko: "아무도 없어도 계속합니다" },
+  "A second AI when the allowance is used up": { zh: "额度用完，换另一家 AI 接着回", ja: "利用枠を使い切ったら、2 つ目の AI が返信", es: "Una segunda IA cuando se agota el cupo", ko: "사용량이 떨어지면 두 번째 AI가 답합니다" },
+  "Smaller changes in 0.101": { zh: "0.101 的其他变化", ja: "0.101 のそのほかの変更", es: "Otros cambios de la 0.101", ko: "0.101의 그 밖의 변경" },
+  "Memory is a map": { zh: "记忆变成一张图", ja: "記憶が 1 枚の図になりました", es: "La memoria es un mapa", ko: "기억이 한 장의 지도가 되었습니다" },
+  "Shikigami gets to know the people in your chats within a day": { zh: "聊天里的人，一天左右就能认完", ja: "チャットの相手を 1 日ほどで覚えます", es: "Conoce a la gente de tus chats en un día", ko: "채팅 속 사람들을 하루 만에 익힙니다" },
+  "Somebody you chose can say go by themselves": { zh: "你指定的人说一句「可以」，事情就能接着做", ja: "任せた人の「いいよ」で進みます", es: "Quien tú elijas puede dar el visto bueno", ko: "맡긴 사람이 먼저 '해도 된다'고 하면 진행합니다" },
+  "New Year greetings, answered together": { zh: "过年的祝福，一起回", ja: "新年の挨拶にまとめて返信", es: "Las felicitaciones de Año Nuevo, juntas", ko: "새해 인사에 한꺼번에 답하기" },
+  "Talk with the assistant on an iPhone": { zh: "在 iPhone 上跟助手说话", ja: "iPhone でアシスタントと話す", es: "Habla con el asistente en el iPhone", ko: "iPhone에서 어시스턴트와 대화하기" },
+  "Comments below your WeChat Moments": { zh: "朋友圈下面的留言，也能帮你回", ja: "モーメンツのコメントにも返信", es: "Los comentarios en tus Momentos de WeChat", ko: "WeChat 모멘트의 댓글" },
+  "One group at a time on the People page": { zh: "人脉可以只看一个群", ja: "人脈をグループごとに見る", es: "Personas, un grupo cada vez", ko: "인맥을 그룹별로 보기" },
   "Your other Mac works like the one in front of you": { zh: "看另一台 Mac，和坐在它前面一样", ja: "もう 1 台の Mac も、目の前にあるように使えます", es: "Tu otro Mac, como si lo tuvieras delante", ko: "다른 Mac도 앞에 앉은 것처럼" },
   "Only what goes with what you connected shows": { zh: "没连接的功能不再显示", ja: "つないだものに関係する機能だけを表示", es: "Solo se ve lo que va con lo que conectaste", ko: "연결한 것과 관련된 기능만 보입니다" },
   "Say yes to a kind of work, not each time": { zh: "同类的事，今天同意一次就行", ja: "同じ種類の作業は、一度の許可でまとめて", es: "Un sí para un tipo de trabajo, no cada vez", ko: "같은 종류의 일은 한 번만 허락" },
@@ -102,6 +114,42 @@ export const TITLES: Record<string, Partial<Record<string, string>>> = {
 
 /** By section: joined to the text of docs/releases as if it stood there. */
 export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
+  "The settings, sorted and searchable": {
+    ko: "설정 맨 위에 검색이 있고, 그 아래 여섯 줄로 나뉩니다. 줄마다 지금 상태가 나오고, 로그인이 만료된 것처럼 처리할 일도 거기에 적힙니다. 설정이 하는 일은 그대로입니다.",
+  },
+  "Answer a session without going to its tab": {
+    ko: "세션이 나를 기다리며 멈추면 개요나 휴대폰에서 바로 답할 수 있습니다. 선택지가 있으면 누르고, 없으면 한 문장을 씁니다. 권한 확인은 지금처럼 탭에서 답해야 합니다. 실제 휴대폰에서는 아직 시험하지 않았습니다.",
+  },
+  "It keeps going when nobody is there": {
+    ko: "전원에 연결된 동안 Mac이 잠들지 않게 할 수 있습니다. 한 번 묻고, 동의해야 켜집니다. 메시지를 읽지 못한 시간이 있으면 언제부터 언제까지였고 누가 연락했는지 알려 줍니다. 답장이 갔는지 확실하지 않으면 대화에서 먼저 찾고, 두 번 보내지 않습니다. WeChat 창이 앞에 있어도 답장이 나갑니다. Lark 로그인이 만료되면 다른 채팅 앱으로 알려 줍니다. 대역으로 시험했습니다.",
+  },
+  "A second AI when the allowance is used up": {
+    ko: "설정의 AI와 답장에서 두 번째 AI를 고를 수 있습니다. 첫 번째 AI의 사용량이 떨어지면 대신 답장을 쓰고, 회복되면 돌아옵니다. 대화 내용이 그 AI에도 전달되므로 고르기 전까지는 꺼져 있습니다. 대화마다 뺄 수 있습니다.",
+  },
+  "Smaller changes in 0.101": {
+    ko: "사용량이 떨어져 빠진 일일 보고는 회복된 뒤 씁니다. 오프라인이나 일시 정지 중에 못 읽은 예전 대화는 나중에 읽습니다. 직접 고치고 싶은 이슈에는 `/take`라고 댓글을 달면 맡겨 둡니다.",
+  },
+  "Memory is a map": {
+    ko: "기억을 열면 가운데에 한 가지가 있습니다. 일, 사람, 단어, 세션, 메모, 날짜 중 하나입니다. 둘레에는 그것과 이어진 것이, 더 바깥에는 거기서 떠오르는 것이 흐리게 놓입니다. 가리키면 왜 이어졌는지 나오고, 누르면 가운데로 옵니다. Esc로 한 걸음 돌아갑니다. 목록도 그대로 있습니다. 휴대폰에는 지도가 없습니다.",
+  },
+  "Shikigami gets to know the people in your chats within a day": {
+    ko: "WeChat 같은 채팅 앱에서 자주 이야기한 사람부터 하루쯤이면 처음 읽기가 끝납니다. 그룹도 읽고, 긴 대화는 예전부터 최근까지 나누어 읽습니다. 카드가 비어 있으면 이유를 알려 줍니다. Claude 사용량이 90%가 되면 기다립니다. 전부터 쓰던 분은 인맥의 읽기에서 버튼을 한 번 누르면 나머지도 읽습니다. 휴대폰에만 있는 대화는 볼 수 없습니다. 실제 대화로 처음부터 끝까지는 아직 해 보지 않았습니다.",
+  },
+  "Somebody you chose can say go by themselves": {
+    ko: "내가 고른 사람이 그룹에서 먼저 '배포해도 된다'고 하면, 세션이 다시 묻지 않고 진행합니다. 맡긴 범위에서 한 번만 인정하고, 농담이나 질문, 전해 들은 말은 인정하지 않습니다. 운영 배포, 지출, 삭제, 권한은 따로 스위치를 켜야 합니다. 아침에 개요에서 무엇을 했는지, 누가 언제 동의했는지, 되돌리는 방법을 볼 수 있습니다. 실제 계정으로는 아직 시험하지 않았습니다.",
+  },
+  "New Year greetings, answered together": {
+    ko: "축하 인사만 있는 개인 대화가 '답장 대기' 맨 위에 한 묶음으로 모입니다. 버튼 하나로 사람마다 관계와 호칭에 맞는 초안을 쓰고, 고른 것을 한 번에 보냅니다. 앱마다 한 시간에 최대 20건씩, 22:00까지 보냅니다. 질문이나 용건이 있는 인사는 보통 목록에 남습니다. 실제 대화에서는 아직 보내 보지 않았습니다.",
+  },
+  "Talk with the assistant on an iPhone": {
+    ko: "마이크를 누르고 말한 뒤 잠깐 멈추면 전송되고, 답을 읽어 줍니다. 말을 시작하면 읽기를 멈춥니다. iOS의 음성 인식과 목소리를 쓰므로 키나 비용이 없고, 소리는 저장하거나 Mac으로 보내지 않습니다. Android와 Mac 앱에는 없으며, 실제 iPhone에서는 아직 시험하지 않았습니다.",
+  },
+  "Comments below your WeChat Moments": {
+    ko: "내 게시물에 달린 댓글도 '답장 대기'에 나오고, AI가 그 사람에게 쓰는 말투로 초안을 씁니다. wechat-use 1.19.57 이상이면 바로 보낼 수 있고, 10초 안에 취소할 수 있습니다. 글자만, 내 게시물에만 답합니다.",
+  },
+  "One group at a time on the People page": {
+    ko: "인맥 위쪽에서 그룹을 고르거나 관계도의 그룹 이름을 누르면 그곳에서 아는 사람만 남습니다. 아직 나누지 않은 사람은 '미분류'에서 볼 수 있습니다. WeChat, Telegram, WhatsApp의 고객을 일로 옮길 수 있으며, 이 페이지의 표시만 바뀝니다. 아이디어를 준 PointMountain 님, 고맙습니다.",
+  },
   "Your other Mac works like the one in front of you": {
     ko: "지금까지 연결한 Mac에서는 휴대폰과 비슷한 정도만 보였습니다. 보고 싶은 Mac에서 한 번 허용하고 Touch ID나 암호로 확인하면, 다른 Mac에서 모든 페이지가 사진과 함께 보입니다. 세션, 인맥, 할 일, 일정, 기억, 도구, 메일, 설정이 모두 있습니다.\n\n- 신뢰할 사람, 스위치, 규칙, 할 일, 일정처럼 그 Mac 앞에서 할 수 있는 일도 할 수 있습니다.\n- 앱 로그인, 다른 기기 허용, macOS 권한은 그 Mac에서 해야 하며, 앱이 알려 줍니다.\n- 설정의 기기 화면에서 각 Mac이 할 수 있는 일을 보고 언제든 거둘 수 있습니다. 다른 Mac이 바꾼 것은 그 Mac에 기록됩니다.\n\n두 Mac 모두 이 버전이 필요합니다. 한 대에서 두 개를 띄워 확인했고, 실제 두 대 사이에서는 아직 시험하지 않았습니다.",
   },
@@ -289,7 +337,7 @@ export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
     ko: "앱에 비서가 생겼습니다. Mac과 휴대폰에서 모두 쓸 수 있습니다. 누가 답을 기다리는지, 어떤 대화를 맡고 있는지 묻거나, 누구를 그만 맡으라고, 모두 멈추라고, 방금 한 일을 되돌리라고 말하면 됩니다. 되돌릴 수 있는 일은 바로 하고 옆에 되돌리기 버튼이 나옵니다. 새 사람을 맡기 전에는 지금처럼 먼저 묻습니다. 아직 '내일 아침까지'처럼 시간이나 조건이 붙은 말은 하지 못하고, 그럴 때는 그렇다고 말하고 아무것도 바꾸지 않습니다. 지어낸 대화로만 시험했습니다.",
   },
   "Your other Macs": {
-    ko: "Settings > Devices에서 Mac 두 대를 연결합니다. 두 대에 같은 숫자가 나오고, 각각 한 번씩 동의하면 됩니다. 그 뒤에는 창 왼쪽 위에서 바꿔 가며 다른 Mac의 당번 상태를 보고, 멈추고, 맡을 대화를 고르고, 요청에 답할 수 있습니다.\n\n당번 Mac도 한 번에 바꿀 수 있습니다. 먼저 있던 Mac이 멈추고 보내던 것을 다 보낸 뒤, 다른 Mac이 같은 대화를 이어받습니다. 도중에 연결이 끊기면 어느 쪽이 맡을지 분명해질 때까지 둘 다 답하지 않습니다. 두 대 모두 이 버전이어야 합니다. 실제 Mac 두 대와 실제 계정으로는 아직 시험하지 못했습니다.",
+    ko: "Settings > Devices and backup에서 Mac 두 대를 연결합니다. 두 대에 같은 숫자가 나오고, 각각 한 번씩 동의하면 됩니다. 그 뒤에는 창 왼쪽 위에서 바꿔 가며 다른 Mac의 당번 상태를 보고, 멈추고, 맡을 대화를 고르고, 요청에 답할 수 있습니다.\n\n당번 Mac도 한 번에 바꿀 수 있습니다. 먼저 있던 Mac이 멈추고 보내던 것을 다 보낸 뒤, 다른 Mac이 같은 대화를 이어받습니다. 도중에 연결이 끊기면 어느 쪽이 맡을지 분명해질 때까지 둘 다 답하지 않습니다. 두 대 모두 이 버전이어야 합니다. 실제 Mac 두 대와 실제 계정으로는 아직 시험하지 못했습니다.",
   },
   "On-call goes on by itself": {
     ko: "AI 사용량을 다 썼거나 한 대화에서 한 시간 한도만큼 답하면, 전에는 다시 시작을 누를 때까지 멈춰 있었습니다. 이제 때가 되면 스스로 이어서 답합니다. 30분이 지난 메시지는 나에게 맡깁니다. 쓸 수 있는 AI가 없으면 첫 화면에서 바로 알려 주고 그 자리에서 Codex를 설치할 수 있습니다. WeChat 그룹에서는 당번과 세션이 한 시간 한도를 함께 셉니다. 채팅 앱을 3분 동안 읽지 못하면 방금 메시지를 보낸 세션에 알리고, 돌아오면 다시 알립니다.",
@@ -379,7 +427,7 @@ export const SECTIONS: Record<string, Partial<Record<string, string>>> = {
     ko: "Rex가 따로 실행되어 macOS 권한 요청에 Rex 이름이 나옵니다. 한 번 더 물을 수 있습니다. 명령줄에서 당번을 켜도 Mac 앱이 함께 설치됩니다. Lark가 없어도 Slack이나 DingTalk에서 대신 결정할 사람을 지정할 수 있습니다(시험판). 업데이트는 쓰지 않을 때 설치되고 바뀐 점은 한 번만 알립니다. 언어는 두 번 클릭으로 바꿉니다. Linux 당번과 Windows 앱은 시험판입니다. 일부 Mac에서 Homebrew로 바꿀 수 없던 문제를 고쳤습니다.",
   },
   "An anonymous count, and how to turn it off": {
-    ko: "이 버전부터 컴퓨터마다 하루에 많아야 한 번 익명 집계를 보냅니다. 시키가미와 앱의 버전, 시스템과 칩, 언어, 연결한 채팅 앱의 종류, 당번을 켰는지, 설치한 주, 이번 주와 이번 달에 처음인지가 전부입니다. 번호, 계정, 이름, 대화 내용은 보내지 않습니다. 서버는 네트워크 주소로 나라만 알아내고 주소는 저장하지 않으며 합계만 남깁니다. 앱의 첫 화면이나 내 터미널에서 설명을 본 뒤 24시간이 지나야 시작합니다. 다음에 보낼 내용은 `shikigami stats show`로 보고, 끄려면 `shikigami stats off`나 앱의 Settings > General을 씁니다. 완전히 막는 방법은 [개인정보 처리방침](https://shikigami.leeguoo.com/ko/privacy/)에 있습니다.",
+    ko: "이 버전부터 컴퓨터마다 하루에 많아야 한 번 익명 집계를 보냅니다. 시키가미와 앱의 버전, 시스템과 칩, 언어, 연결한 채팅 앱의 종류, 당번을 켰는지, 설치한 주, 이번 주와 이번 달에 처음인지가 전부입니다. 번호, 계정, 이름, 대화 내용은 보내지 않습니다. 서버는 네트워크 주소로 나라만 알아내고 주소는 저장하지 않으며 합계만 남깁니다. 앱의 첫 화면이나 내 터미널에서 설명을 본 뒤 24시간이 지나야 시작합니다. 다음에 보낼 내용은 `shikigami stats show`로 보고, 끄려면 `shikigami stats off`나 앱의 Settings > About and help를 씁니다. 완전히 막는 방법은 [개인정보 처리방침](https://shikigami.leeguoo.com/ko/privacy/)에 있습니다.",
   },
   "Recommended programs, installed in one go": {
     ko: "처음 열면 시키가미와 함께 쓰면 좋지만 아직 컴퓨터에 없는 프로그램이 나옵니다. Rex, chrome-use, ocs, 채팅 앱에 필요한 도구, 그리고 AI가 하나도 없으면 AI도 나옵니다. 용도와 크기, 계정이 필요한지를 보고 고른 것을 한 번에 설치합니다. 건너뛰어도 되고, 나중에 Tools 페이지나 `shikigami recommend`로 설치할 수 있습니다. 모두 각 제작사에서 직접 받으며, 이미 있는 것은 건드리지 않고, 하나가 실패해도 나머지는 계속합니다. Rex를 설치하면 [Rex의 약관](https://www.superlogical.com/terms)에 동의하는 것입니다. 아직 실제로 설치해 보지 못한 것도 있으니, 안 되면 [알려 주세요](https://github.com/leeguooooo/shikigami/issues).",

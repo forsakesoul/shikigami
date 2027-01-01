@@ -14,7 +14,7 @@ import { version } from "../../../package.json";
 import { running, Sessions, spotOf, systemDeps, Trouble, typed, type Spot } from "../../sessions/index.ts";
 import { ensureKeeper } from "../../sessions/put-away.ts";
 import { changePuts, readPuts } from "../../sessions/put-state.ts";
-import { projectOf, type Doing } from "../../sessions/history.ts";
+import { inProject, projectOf, type Doing } from "../../sessions/history.ts";
 import { ocsHome } from "../../store.ts";
 import { meets, OUR_APP } from "../../signed-parent.ts";
 import { selfCommand } from "../../idle.ts";
@@ -29,7 +29,7 @@ import { AppTrouble } from "../app-trouble.ts";
 import { redact } from "../../report.ts";
 import { knownNames, withoutNames } from "../../report-names.ts";
 import { chatPlatform } from "../index.ts";
-import { home, receiverRunning, type Desk } from "./oncall.ts";
+import { FIRST_AI, home, receiverRunning, type Desk } from "./oncall.ts";
 import { CHAT_APPS, chatApp, detectLang, localeOf, type ChatApp } from "../../i18n.ts";
 import { keepCurrent, readLate, updateView } from "../../auto-update.ts";
 import { keepCounted } from "../../stats.ts";
@@ -45,6 +45,7 @@ import { answerAsking, askingChats, dropAsking } from "./asked-of-me.ts";
 import { Works } from "../oncall-works.ts";
 import { askTry, endTry, startTry, tryNow, tryView } from "../try-one.ts";
 import { answersNow, answerView, askAnswer, dropAnswer, goAnswer, lineView, pressAnswer, sendLine, shutFor, stopLine, UNDO_MS, undoAnswer } from "../answer.ts";
+import { awakeView, keepAwake } from "../awake.ts";
 import { calledBy } from "../greetings.ts";
 import { dropWaiting, waitingView, waitOf, wantWaiting } from "../waiting.ts";
 import { LastSaid, type Wanted } from "../last-said.ts";
@@ -61,13 +62,15 @@ import { job, jobPrompt, keep, type Job } from "../job.ts";
 import { change as changeTalk, entries as talkEntries, MAX_SAID, press, say as sayTo, talkView, type Part as TalkPart, type Press } from "../talk.ts";
 import { LETTERS } from "../../choices.ts";
 import { Phones, sessionAsks } from "./oncall-phone.ts";
+import { codeView } from "./wait-code.ts";
 import { oldAi } from "../../ai-old.ts";
+import { answerTab, MAX_ANSWER } from "./answer-tab.ts";
 import { finish, lines, seenAwaits, unasked, waits, type Seen } from "./board.ts";
 import { doubts, readings } from "./reading.ts";
 import { cancel, clockText, everyText, type Followed, halted, move, otherTimes, skip, words as followWords } from "./followup.ts";
 import { who } from "../../live.ts";
 import { roster } from "./oncall-absent.ts";
-import { forApp, hasId, unnamed } from "./no-ids.ts";
+import { forApp, hasId, isTitle, unnamed } from "./no-ids.ts";
 import { serviceLabel, showOnCall, touchBar } from "./oncall-bar.ts";
 import { heldSince, tryAppAgain } from "./by-app.ts";
 import { schtasks, taskName } from "./oncall-task.ts";
@@ -117,6 +120,7 @@ import { facesDir, facesOf, lookAtFaces, type Want } from "./faces.ts";
 import { choose } from "./notify.ts";
 import { ASK_COMMAND, Recommended, type Programs } from "../../recommended.ts";
 import { dropPlugin, knownPlugins, outcomes, type Known, type Outcome } from "../../plugins.ts";
+import { setSpare, spareOf, spareSince } from "../../ai-spare.ts";
 import { AI_NAME, choiceOf, choose as chooseAi, firstOf, programOf, SERVED, sessionAi, type FoundAi } from "../../ai.ts";
 import { spent } from "../../ai-use.ts";
 import { smallOf } from "../../confined.ts";
@@ -164,6 +168,7 @@ const voiced = (v: ChatVoice | undefined, here: boolean) => {
   return { voice: { text: own.join("\n"), before: here || !v.learnt || !v.before.includes(" → ") ? v.before : "", at: new Date(v.at).toISOString(), ...(hidden ? { hidden } : {}), ...(v.learnt?.at === v.at ? { learnt: v.learnt.n } : {}) } };
 };
 /** maybe: it was begun, and may have been done all the same. */
+const NOT_THERE: Record<Locale, string> = { zh: "没送到那个会话。请到它的标签里回答", en: "It did not reach the session. Answer in its tab", ja: "セッションに届きませんでした。タブで答えてください", es: "No llegó a la sesión. Responde en su pestaña" };
 class Refused extends Error { constructor(public code: Code, message: string = code, public at?: Spot, public maybe = false) { super(message); } }
 /** Failed, with what the program or the chat app said. */
 const because = (e: unknown): Refused => (e instanceof Refused ? e : new Refused("failed", e instanceof Error ? e.message : String(e)));
@@ -193,9 +198,11 @@ const ASIDE = "aside", CAN_ASIDE = ["mail", "douyin", "wecom", "front"];
 const LOOKING = ["chat", "session", "open", "pin", "unpin"] as const;
 const ACTING = ["mv-host", "mv-thing", "mv-now", "mv-no", "pause", "resume", "all", "unall", "trial", "live", "cover", "hold", "unhold", "off", "admit", "leave", "review", "direct", "limit", "level", "ch-voice", "ch-wish", "ch-back", "ch-keep", "ch-plain", "pm-end", "sm-give", "st-give", "sealed", "pl-drop", "unexcept", "ch-usual", "ch-learn", "reopen", "agree", "agree-once", "refuse", "later", "reply",
   "trust", "distrust", "trustall", "distrustall", "free", "unfree", "delegate", "nodelegate", "undelegate", "grave", "ungrave", "leave-set", "leave-end", "leave-mind", "leave-seen", "lv-note", "lv-off", "lv-mark", "lv-now", "ho-make", "ho-to", "ho-edit", "ho-send", "de-pick", "de-say", "de-drop", "tag", "rule", "right", "wrong", "learn", "readnow", "stoplearn", "forget", "retry", "connect", "begin", "first", "close", "unwatch", "mailstart", "ml-round", "ml-stop", "ml-calm", "ml-cut", "ml-dismiss", "ml-work", "ml-open", "ml-shut", "ml-gmail", "ml-note", "dt-on", "dt-off", "dt-yes", "dt-no", "dt-undo", "dt-wrote", "dt-place", "dt-noted", "fu-move", "fu-skip", "fu-cancel", "td-level", "td-keep", "td-done", "td-undone", "td-drop", "td-open", "td-shut", "td-allow", "dt-new",
+  "wk-on", "wk-off",
   "dy-list", "dy-connect", "dy-signin", "dy-check", "dy-cancel", "dy-look", "dy-on", "dy-off", "dy-remove", "dy-send", "dy-dismiss", "dy-visit", "dy-open", "dy-install", "wc-on", "wc-off", "wc-look", "wc-cover", "wc-uncover", "wc-take", "wc-again", "wc-done",
+  "aw-say",
   "fd-cover", "fd-uncover", "fd-level", "fd-file", "fd-unfile", "fd-repo", "fd-issue", "fd-noissue", "fd-direct", "fd-fixer", "fd-again", "fd-done", "fd-send", "fd-back",
-  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-hide", "cn-aside", "pp-heard", "pp-skip", "pp-again", "in-auto", "in-hook", "in-x", "all-learn", "all-stop", "all-forget", "all-again", "all-more", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "mm-word", "mm-drop", "mm-keep", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "bk-back", "bk-save", "bk-open", "pa-on", "pa-off", "wx-seen", "up-seen", "tr-open", "tr-one", "tr-next", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-guard", "tl-try", "tl-end", "tl-calm", "bd-done", "aw-seen", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "wt-need", "gr-write", "gr-send", "gr-stop", "tk-say", "tk-hear", "tk-pick", "tk-yes", "tk-no", "tk-undo", "tk-again", "tk-work", "bg-show", "bg-again", "mw-look", "me-look", "me-start", "me-update", "me-open", "me-sync", "me-hub", "me-new", "me-connect", "me-stop", "me-calm", "me-in-look", "me-in-shut", "me-in-back", "me-in-from", "me-in-folder", "me-in-web", "me-in-paste", "me-in-read", "me-in-open", "me-in-all", "me-in-group", "me-in-one", "me-in-pick", "me-in-take", "me-in-undo"] as const;
+  "pp-set", "pp-link", "pp-part", "pp-unlink", "pp-move", "pp-undo", "pp-say", "pp-hand", "pp-learn", "pp-rewrite", "pp-settle", "pp-nick", "pp-mark", "pp-heir", "pp-drop", "pp-hide", "cn-aside", "pp-heard", "pp-skip", "pp-again", "in-auto", "in-hook", "in-x", "all-learn", "all-stop", "all-forget", "all-again", "all-more", "mm-name", "mm-cut", "mm-forget", "mm-same", "mm-two", "mm-split", "mm-word", "mm-drop", "mm-keep", "nt-open", "nt-yes", "nt-no", "nt-set", "nt-test", "ai-look", "ai-set", "ai-spare", "ch-spare", "ai-small", "ai-sort", "ai-login", "rc-look", "rc-install", "rc-no", "rc-open", "vo-set", "vo-off", "bk-back", "bk-save", "bk-open", "pa-on", "pa-off", "wx-seen", "up-seen", "tr-open", "tr-one", "tr-next", "tl-list", "tl-look", "tl-install", "tl-upgrade", "tl-remove", "tl-fix", "tl-guard", "tl-try", "tl-end", "tl-calm", "bd-done", "aw-seen", "dd-done", "dd-open", "wt-drop", "wt-write", "wt-send", "wt-undo", "wt-need", "gr-write", "gr-send", "gr-stop", "tk-say", "tk-hear", "tk-pick", "tk-yes", "tk-no", "tk-undo", "tk-again", "tk-work", "bg-show", "bg-again", "mw-look", "me-look", "me-start", "me-update", "me-open", "me-sync", "me-hub", "me-new", "me-connect", "me-stop", "me-calm", "me-in-look", "me-in-shut", "me-in-back", "me-in-from", "me-in-folder", "me-in-web", "me-in-paste", "me-in-read", "me-in-open", "me-in-all", "me-in-group", "me-in-one", "me-in-pick", "me-in-take", "me-in-undo"] as const;
 type Standing = { app: string; state: string; how?: string };
 type Standings = Standing[];
 type Verb = (typeof LOOKING)[number] | (typeof ACTING)[number];
@@ -301,7 +308,7 @@ type Part = { desk: Desk; act: Act };
 /** The one question that is on the screen. */
 type Open = { id: string; plans: string; parts: { desk: Desk; act: Act; panel: Panel }[]; work?: { at: number; do: () => Promise<void> } };
 type Asked = { question: string; name: string; detail?: string; why?: string };
-type Live = { id: string; name: string; project?: string; busy: boolean; silent?: true; keys: string[]; pid?: number };
+type Live = { id: string; name: string; project?: string; busy: boolean; silent?: true; keys: string[]; pid?: number; agent?: string; cwd?: string };
 
 export type { Step };
 /** Connecting a chat app, one Step at a time, each asked for by its name. The first is "start", and "stop" comes when the window closes. Handed in like the accounts. */
@@ -555,7 +562,7 @@ export class AppSession {
       asked = m;
       id = typeof m.id === "number" || typeof m.id === "string" ? m.id : null;
       switch (m.do) {
-        case "hello": this.withPeople = m.people === true; this.far = m.far === true; this.withFolks = m.folks === true; this.seals = m.seal === true; return { id, ok: await this.hello(m.protocol, m.locale, m.apps, m.cards) };
+        case "hello": this.withPeople = m.people === true; this.far = m.far === true; this.withFolks = m.folks === true; this.seals = m.seal === true; this.sealsSoon = m.seal === "soon"; return { id, ok: await this.hello(m.protocol, m.locale, m.apps, m.cards) };
         case "join": return { id, ok: await this.join(m) };
         case "find": return { id, ok: { items: await this.find(chatApp(m.app), m.scope === "group" ? "group" : "person", text(m.query)) } };
         case "folk": return { id, ok: await this.folk(chatApp(m.app), text(m.query)) };
@@ -700,6 +707,8 @@ export class AppSession {
   private withFolks = false;
   /** A phone, and the app on this Mac can take what it signed (app/pair/seal.go). */
   private seals = false;
+  /** The same, but no phone was registered yet: a tap does as it always did, and the phone offers to register. */
+  private sealsSoon = false;
   private sealed(a: Ask): void { if (this.seals && heavy(a)) throw new Refused("seal", sealWords[this.lang()]); }
   /** The app is on another Mac of the user: it gets the same, but for what is done in front of this one. */
   far = false;
@@ -799,10 +808,29 @@ export class AppSession {
     return { ...(by ? { by } : {}), ...way("host", chat), ...(d.app === "slack" && group ? { fixed: true } : {}),
       ...(things.length > 0 ? { things: things.map((t) => ({ id: t.id, session: this.addressIn(t.session), ...(t.waits ? { waits: t.waits } : {}), since: iso(t.since), ...way("thing", t.id), ...(this.withPeople ? { title: t.title, ...(t.asked ? { asked: t.asked } : {}) } : {}) })) } : {}) };
   }
+  /** A list of sessions tells those without a title apart by where they run, which AI it is, and since when. */
+  private untitled(l: Live): object | undefined {
+    if (isTitle(this.sessionName(l.id))) return undefined;
+    const at = this.began.get(l.id + " " + l.pid);
+    return { untitled: true, agent: l.agent ?? "", ...(at ? { began: iso(at) } : {}), ...(l.cwd && !inProject(l.cwd) ? { project: "" } : {}) };
+  }
+  private began = new Map<string, number>();
+  /** Since when they run. Asked once for each. Windows has no ps. */
+  private async lookAtStarts(): Promise<void> {
+    const of = (l: Live) => l.id + " " + l.pid, all = new Set(this.live.map(of));
+    for (const k of this.began.keys()) if (!all.has(k)) this.began.delete(k);
+    const fresh = this.live.filter((l) => l.pid && !this.began.has(of(l)) && !isTitle(this.sessionName(l.id)));
+    if (fresh.length === 0 || process.platform === "win32") return;
+    const now = this.deps.now(), out = await this.deps.run("ps", "-o", "pid=,etime=", "-p", fresh.map((l) => l.pid).join(",")).catch(() => null);
+    for (const m of (out ?? "").matchAll(/^\s*(\d+)\s+(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)\s*$/gm)) {
+      const l = fresh.find((x) => x.pid === Number(m[1]));
+      if (l) this.began.set(of(l), now - (((Number(m[2] ?? 0) * 24 + Number(m[3] ?? 0)) * 60 + Number(m[4])) * 60 + Number(m[5])) * 1000);
+    }
+  }
   /** The sessions on this Mac that a chat can go to. A phone gets what the user calls the project. */
   private crew(): object[] {
     const asks = new Map<string, string>([...this.awaits, ...this.blocked].map((x) => [addressOf(x.id), x.text]));
-    return this.live.map((l) => { const q = asks.get(l.id); return { id: l.id, name: this.sessionName(l.id), project: l.project ?? "", state: q !== undefined ? "waiting" : l.busy ? "working" : "idle", ...(q && this.withPeople ? { asks: q } : {}) }; });
+    return this.live.map((l) => { const q = asks.get(l.id); return { id: l.id, name: this.sessionName(l.id), project: l.project ?? "", ...this.untitled(l), state: q !== undefined ? "waiting" : l.busy ? "working" : "idle", ...(q && this.withPeople ? { asks: q } : {}) }; });
   }
   /** Gives a chat, or a matter in it, to another session, to a new one, or back to on-call. Says who had it, to undo it with. */
   private async give(verb: "mv-host" | "mv-thing" | "mv-now" | "mv-no", w: Wish, to: string): Promise<Asked | object | undefined> {
@@ -1086,6 +1114,7 @@ export class AppSession {
     if (verb.startsWith("nt-")) return this.allowed().then(() => this.notified(verb, wish.id, text(a.text)));
     // The same for a mail: it is looked for in the mailbox first.
     if (verb === "ml-work" || verb === "ml-open" || verb === "ml-gmail") return this.allowed().then(() => this.goThrough(verb, text(a.id, 2_000)));
+    if (verb === "aw-say") return this.allowed().then(() => this.answerThere(wish.id, Number(wish.tag), text(a.text, MAX_ANSWER).trim()));
     if (verb === "td-open") return this.allowed().then(() => this.todo(verb, wish.id, ""));
     if (verb.startsWith("tk-")) return this.allowed().then(() => this.talk(verb, wish.id, text(a.text, MAX_SAID).trim()));
     if (verb === "mw-look") return this.allowed().then(() => { void this.deps.works?.look().then(() => this.changed()); return undefined; });
@@ -1125,10 +1154,13 @@ export class AppSession {
       if (verb === "bg-show") return this.watch();
       if (verb === "bg-again") { tryAppAgain(this.desk); this.changed(); return undefined; }
       if (verb === "up-seen") { readLate(version); this.changed(); return undefined; }
+      if (verb === "wk-on" || verb === "wk-off") { keepAwake(this.desk, verb === "wk-on"); this.changed(); return undefined; }
       if (verb === "wx-seen") { this.desk.set(WECHAT_NEWS, this.deps.now()); this.changed(); return undefined; }
       if (verb === "pa-on" || verb === "pa-off") { changePuts(process.env, (s) => { s.on = verb === "pa-on"; }); ensureKeeper(); this.changed(); return undefined; }
       if (verb === "ai-look") { await this.lookAtAis(); if (this.ais?.find((x) => x.id === choiceOf(process.env)?.id)?.ready) await this.aiWorks(); this.changed(); return undefined; }
       if (verb === "ai-set") return this.useAi(wish.id, text(a.text));
+      if (verb === "ai-spare") return this.useSpare(wish.id, text(a.text));
+      if (verb === "ch-spare") return this.spareIn(wish.app, wish.id, text(a.text));
       if (verb === "ai-small") return this.saveUp(text(a.text));
       if (verb === "ai-sort") { const to = LEVELS.find((l) => l === text(a.text)); if (!to) throw new Refused("unknown"); setLevel(process.env, to); this.changed(); return undefined; }
       if (verb === "ai-login") return this.signInToAi(wish.id);
@@ -1337,8 +1369,8 @@ export class AppSession {
   /** Which AI there is, and which one gets the next text. */
   private ai() {
     if (!this.ais) return undefined;
-    const had = choiceOf(process.env), on = had ?? firstOf(this.ais), small = on ? smallOf(on.id, process.env)?.name ?? "" : "", saves = had?.full !== true, old = oldAi();
-    return { on: on?.id ?? "", name: on ? AI_NAME[on.id] : "", model: on?.model ?? "", chosen: had?.by === "user", ...(old && old.id === on?.id ? { old: { version: old.version, least: old.least ?? "" } } : {}), found: this.ais, small, saves,
+    const had = choiceOf(process.env), on = had ?? firstOf(this.ais), small = on ? smallOf(on.id, process.env)?.name ?? "" : "", saves = had?.full !== true, old = oldAi(), spare = spareOf(process.env), since = spareSince(process.env);
+    return { on: on?.id ?? "", name: on ? AI_NAME[on.id] : "", model: on?.model ?? "", chosen: had?.by === "user", ...(old && old.id === on?.id ? { old: { version: old.version, least: old.least ?? "" } } : {}), found: this.ais, small, saves, ...(spare ? { spare: { id: spare.id, name: AI_NAME[spare.id], model: spare.model ?? "", ...(since ? { since: iso(since) } : {}) } } : {}),
       sort: levelOf(process.env), spent: spent(process.env) };
   }
   /** Whether the small model sorts and finds, or the user's own does that too. */
@@ -1357,6 +1389,25 @@ export class AppSession {
     if (!to || (to.models && !to.models.includes(model))) throw new Refused("gone");
     chooseAi(process.env, { id: to.id, ...(to.models ? { model } : {}) });
     await this.aiWorks();
+    this.changed();
+    return undefined;
+  }
+  /** The AI that writes replies while the allowance of the first is used up. Empty: none, and replies wait. */
+  private async useSpare(id: string, model: string): Promise<undefined> {
+    if (id !== "") {
+      await this.lookAtAis();
+      const to = this.ais?.find((x) => x.id === id && x.ready);
+      if (!to || id === this.aiInUse().on || (to.models && !to.models.includes(model))) throw new Refused("gone");
+      setSpare(process.env, { id: to.id, ...(to.models ? { model } : {}) });
+    } else setSpare(process.env, undefined);
+    this.changed();
+    return undefined;
+  }
+  private spareIn(app: Desk["app"], chat: string, to: string): undefined {
+    const d = this.on(app, chat);
+    if (to !== "on" && to !== "off") throw new Refused("unknown");
+    if (!this.target(d, chat)) throw new Refused("gone");
+    d.set(FIRST_AI + chat, to === "off" ? true : null);
     this.changed();
     return undefined;
   }
@@ -1390,8 +1441,21 @@ export class AppSession {
   /** The user's own words to a question without hurry. They read all of it, so there is no second one. */
   private reply(id: string, said: string): undefined {
     if (said === "") throw new Refused("unknown");
-    if (!sessionAsks(this.desk).some((x) => x.id === id && x.calm) || !decide(this.desk, id, "words", "tab", said, this.deps.now())) throw new Refused("gone", "Already answered");
+    if (!sessionAsks(this.desk).some((x) => x.id === id && (x.calm || x.wait)) || !decide(this.desk, id, "words", "tab", said, this.deps.now())) throw new Refused("gone", "Already answered");
     this.done();
+  }
+  private answering = new Set<string>();
+  /** What the user says to a session that stopped for them, from here or their phone. It may take a while, so the switches do not wait. */
+  private async answerThere(id: string, at: number, said: string): Promise<undefined> {
+    if (said === "" || !this.deps.awaits) throw new Refused("unknown");
+    if (this.answering.has(id)) throw new Refused("gone", "Already answered");
+    this.answering.add(id);
+    try {
+      const lang = this.lang(), sent = await answerTab(this.desk, this.deps.run, this.deps.awaits, { id, at, words: said, via: this.withPeople ? "app" : "phone", lang, time: this.deps.now() });
+      if (sent === "gone") throw new Refused("gone", "It goes on already, or stopped with something else");
+      if (sent === "nobody") throw new Refused("failed", NOT_THERE[lang]);
+      if (sent === "unknown") throw new Refused("failed", "", undefined, true);
+    } finally { this.answering.delete(id); this.changed(); }
   }
   /** The one yes to a request that shows whole and has no risk. That it is one is not the app's word. */
   private async agreeOnce(id: string): Promise<undefined> {
@@ -1660,7 +1724,7 @@ export class AppSession {
   }
   /** A request with what else the user should know before they agree, such as that the session's own check stopped it. */
   /** The request as the app shows it. */
-  private stands(a: Ask): string { return a.message_for ? this.request(a, this.message(a)) : a.calm ? a.text : this.request(a, a.reply ? firstLine(a.text) : a.text); }
+  private stands(a: Ask): string { return a.message_for ? this.request(a, this.message(a)) : a.calm && !a.wait ? a.text : this.request(a, a.reply ? firstLine(a.text) : a.text); }
   private request(a: Ask, text: string): string { const l = this.locale ?? localeOf(this.desk.get("locale")); return [this.follow(a, text, l), ...marks(a, l)].join("\n\n"); }
   /** On-call wrote what is around a follow-up's text in its own language. The text itself is shown as it goes out. */
   private follow(a: Ask, text: string, l: Locale): string {
@@ -2058,8 +2122,8 @@ export class AppSession {
   private awaits: Seen["blocked"] = [];
   /** What is open, without what waits for the user: that is above it already. */
   private board() {
-    const all = lines(this.desk, { state: waits(this.desk), chat: (c) => { const n = this.chatName(c); return n === c ? "" : n; }, blocked: [] }, this.deps.now(), this.locale ?? localeOf(this.desk.get("locale"))).filter((x) => x.own || x.waits !== "me");
-    return all.slice(0, 40).map((x) => ({ ...(x.own ? { id: x.id } : {}), what: x.what, session: x.owner, from: x.owner ? this.sessionName(x.owner) : "", ...(x.waits ? { waits: x.waits } : {}), since: iso(x.since), ...(x.next ? { next: x.next } : {}), ...(x.answered ? { answered: true } : {}) }));
+    const all = lines(this.desk, { state: waits(this.desk), chat: (c) => { const n = this.chatName(c); return n === c ? "" : n; }, blocked: [] }, this.deps.now(), this.locale ?? localeOf(this.desk.get("locale"))).filter((x) => x.waits !== "me" || (x.own && x.ask === undefined));
+    return all.slice(0, 40).map((x) => ({ ...(x.own ? { id: x.id } : {}), what: x.what, session: x.owner, from: x.owner ? this.sessionName(x.owner) : x.seen?.source ?? "", ...(x.seen?.due !== undefined ? { due: iso(x.seen.due) } : {}), ...(x.waits ? { waits: x.waits } : {}), since: iso(x.since), ...(x.next ? { next: x.next } : {}), ...(x.answered ? { answered: true } : {}), ...(x.back ? { for: x.back.to, ...(x.back.ready ? { ready: true } : {}) } : {}) }));
   }
   /** Everything that goes to the app, without the ids of programs where somebody reads it. */
   shown<T extends object>(m: T): T { return forApp(this.desk, m, this.locale ?? localeOf(this.desk.get("locale")), (o) => this.sessionName(o)); }
@@ -2081,7 +2145,7 @@ export class AppSession {
   private chats(d: Desk, tabs: Tabs) {
     const s = this.statusOf(d), v = s.coverage, p = d.plan(), rooms = new Map(this.roomsOf(d).map((r) => [r.target.chat, r])), shut = new Set(shutOf(p).map((t) => t.chat));
     const paused = d.get<Paused | null>("paused"), stopped = new Set(paused?.groups.map((g) => g.chat));
-    const out = new Map<string, object>(), marks = shownMarks(), voices = chatVoices(), learning = learningHere(this.desk, this.learner ??= new ChatLearner(this.desk)), ends = endings(d, this.deps.now());
+    const out = new Map<string, object>(), marks = shownMarks(), voices = chatVoices(), learning = learningHere(this.desk, this.learner ??= new ChatLearner(this.desk)), ends = endings(d, this.deps.now()), spare = spareOf(process.env) !== undefined;
     // Why, and what a message was about, stays on this Mac: a phone gets no more than the outcome.
     const ended = (e: Ending | undefined) => (!e ? {} : { ending: this.withPeople ? { ...e, at: iso(e.at) } : { is: e.is, at: iso(e.at) } });
     const setBy = origins();
@@ -2092,7 +2156,7 @@ export class AppSession {
       const most = this.hourly(d, chat, followed, followed || r?.why === "limit"), why = state === "stuck" ? { reason: r?.why ?? (r?.status === "unread" ? "unread" : "run") } : {};
       const levels = this.levels(scope === "person" ? "person" : "group", followed), manner = mannerOf(d, chat), share = shareOf(d, chat, this.deps.now());
       const end = state === "covered" || state === "stuck" ? ends.get(chat) : undefined;
-      out.set(chat, { id: chat, name: this.names.get(chat) || name || (d === this.desk ? chat : unnamed(d.app, scope !== "person", this.lang())), app: d.app, ...(d.label ? { account: d.label } : {}), scope: scope === "person" ? "person" : "group", state, ...why, ...(this.withPeople && scope === "person" ? { who: this.whoIn(d, chat) } : {}), ...this.about.get(chat), trusted: d.trustOf(chat).on, ...(own === undefined ? {} : { mark: own ? "on" : "off" }), ...(marks && isMarked({ chat, person: scope === "person" ? this.whoIn(d, chat) : undefined }) ? { marked: true } : {}), ...voiced(voices[chat], this.withPeople), ...(learning(chat) ? { learn: learning(chat) } : {}), ...(followed ? (d === this.desk ? { follow: this.followed(chat) } : {}) : { wish: d.get<string | null>("note:" + chat) ?? "" }), ...this.setBy(d, chat, setBy), ...levelsShown(levels, manner), ...(scope === "person" || share === undefined ? {} : { share }), review: manner === "careful", ...(most ? { limit: { most: most.most ?? 0, ...(most.until === undefined ? {} : { until: clockMinute(most.until) }), ...(followed && d === this.desk ? { free: true } : {}) } } : {}), last: iso(r?.at), session: this.chatSession(d, chat), ...ended(end), ...this.hosted(d, chat, scope !== "person", end), ...more });
+      out.set(chat, { id: chat, name: this.names.get(chat) || name || (d === this.desk ? chat : unnamed(d.app, scope !== "person", this.lang())), app: d.app, ...(d.label ? { account: d.label } : {}), scope: scope === "person" ? "person" : "group", state, ...why, ...(this.withPeople && scope === "person" ? { who: this.whoIn(d, chat) } : {}), ...this.about.get(chat), trusted: d.trustOf(chat).on, ...(own === undefined ? {} : { mark: own ? "on" : "off" }), ...(marks && isMarked({ chat, person: scope === "person" ? this.whoIn(d, chat) : undefined }) ? { marked: true } : {}), ...voiced(voices[chat], this.withPeople), ...(learning(chat) ? { learn: learning(chat) } : {}), ...(followed ? (d === this.desk ? { follow: this.followed(chat) } : {}) : { wish: d.get<string | null>("note:" + chat) ?? "" }), ...this.setBy(d, chat, setBy), ...(this.withPeople && !followed && spare ? { spare: d.maySpare(chat) ? "on" : "off" } : {}), ...levelsShown(levels, manner), ...(scope === "person" || share === undefined ? {} : { share }), review: manner === "careful", ...(most ? { limit: { most: most.most ?? 0, ...(most.until === undefined ? {} : { until: clockMinute(most.until) }), ...(followed && d === this.desk ? { free: true } : {}) } } : {}), last: iso(r?.at), session: this.chatSession(d, chat), ...ended(end), ...this.hosted(d, chat, scope !== "person", end), ...more });
     };
     for (const x of v.separate) {
       // One that a session wrote in and waits for, or was handed, is just as taken: on-call stays out of it.
@@ -2349,7 +2413,7 @@ export class AppSession {
       trial: busy.length > 0 ? busy.every((d) => d.trial()) : (lark.plan() ? lark : this.desks[0] ?? lark).trial(),
       apps: this.apps(), ...(this.withPeople ? { aside: this.desk.get<string[]>(ASIDE) ?? [] } : {}), ...(this.inFront && this.first() ? { first: this.first(), ...(this.first() === "done" ? { try: tryView(this.desk, this.deps.now()) } : {}) } : {}),
       loosened: this.loosened(),
-      asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), from: this.sessionName(a.owner), at: iso(a.at), ...(this.withPeople && yesAtOnce(a) ? { once: true } : {}), ...(this.seals && heavy(a) ? { heavy: true } : {}), ...(this.withPeople && a.final ? { final: a.final } : {}), ...(this.shares && canShare(a) ? { same: a.same } : {}), ...(a.site ? { site: { ...a.site.at, project: a.site.project, why: a.site.why, guarded: guarded(a.site.at), here: this.sites !== undefined } } : {}), canOpen: this.canOpen(a.owner, tabs),
+      asks: sessionAsks(lark).sort((a, b) => Number(!!a.calm) - Number(!!b.calm) || (a.later ?? 0) - (b.later ?? 0)).map((a) => ({ id: a.id, ...(a.calm ? { calm: true } : {}), ...(a.left ? { left: true } : {}), ...(a.later ? { later: iso(a.later) } : a.follow || a.reply || a.left || a.to || a.calm ? {} : { canLater: true }), ...(a.to ? { waitsFor: waitsFor(a.to) } : {}), ...(a.wait ? { question: a.text, next: a.wait.next, ...(a.choice ? { picks: a.choice.options.join("\n"), best: a.choice.best + 1 } : {}), ...(a.wait.took ? { took: a.wait.took.best + 1 } : {}), ...codeView(a, this.deps.now()) } : {}), from: this.sessionName(a.owner), at: iso(a.at), ...(this.withPeople && yesAtOnce(a) ? { once: true } : {}), ...((this.seals || this.sealsSoon) && heavy(a) ? (this.seals ? { heavy: true } : { sealable: true }) : {}), ...(this.withPeople && a.final ? { final: a.final } : {}), ...(this.shares && canShare(a) ? { same: a.same } : {}), ...(a.site ? { site: { ...a.site.at, project: a.site.project, why: a.site.why, guarded: guarded(a.site.at), here: this.sites !== undefined } } : {}), canOpen: this.canOpen(a.owner, tabs),
         ...(a.message_for ? { to: this.shown({ name: a.message_for.title ?? this.nameOf(lark, a.message_for.chat) }).name, ...(this.withPeople && this.peerOf(a.message_for.chat) ? { who: this.peerOf(a.message_for.chat) } : {}), ...(this.withPeople ? { chat: a.message_for.chat } : {}), text: this.stands(a) } : { text: this.stands(a) }) })),
       ...(this.withPeople && this.deps.outcomes ? { runs: this.deps.outcomes(agreedRuns(lark, this.deps.now())) } : {}),
       chats: this.desks.filter(this.shows).flatMap((d) => this.chats(d, tabs)), crew: this.crew(), contacts: this.contacts(), ...(this.withPeople ? { people: { ...peopleView(this.desk, this.known(), this.deps.now(), this.locale), web: this.web(), readings: readings(this.desk, this.deps.now()).map((r) => ({ ...r, ...(r.next ? { next: iso(r.next) } : {}), ...(r.until ? { until: iso(r.until) } : {}), ...(r.last ? { last: iso(r.last) } : {}) })), doubts: doubts(this.desk, this.deps.now()), faces: facesOf(this.desk), pictures: facesDir(this.desk) } } : this.withFolks ? { folks: true } : {}), rules, rex: this.deps.hasRex(), mail: this.mail(), ...(this.deps.daily ? { daily: this.deps.daily.latest() } : {}), ...(this.withPeople && this.deps.dates ? { dates: this.deps.dates.view() } : {}), ...(this.withPeople && this.deps.todos ? { todos: this.deps.todos.view() } : {}), ...(this.withPeople && this.deps.memory ? { memory: {} } : {}), douyin: this.deps.accounts?.view(), ...(this.withPeople && this.deps.wecom ? { wecom: this.deps.wecom.view() } : {}), ...(this.withPeople && this.deps.front ? { front: this.fronted() } : {}),
@@ -2357,9 +2421,10 @@ export class AppSession {
       delegates: this.deciders().flatMap((d) => settings(d).map((x) => ({ ...this.decides(d, x), grave: x.grave === true, at: iso(x.at), ...(x.by ? { by: this.sessionName(x.by) } : {}) }))),
       ...this.leave(), ...(this.withPeople ? { handover: handoverView(this.desk, this.deps.now()) } : {}), decide: [...s.asking, ...this.sides().map((x) => question(x, this.sessionName(this.addressIn(x.owner)), this.locale ?? localeOf(this.desk.get("locale"))))].map((x) => ({ ...x, at: iso(x.at) })), waiting: this.waiting(k?.tags.people ?? []), ...this.line(),
       suggested: this.deciders().flatMap((d) => wishes(d, this.deps.now()).map((x) => ({ ...this.decides(d, x), from: this.sessionName(x.by) }))),
+      ...(this.withPeople && process.platform === "darwin" ? { awake: awakeView(this.desk) } : {}),
       ...(this.withPeople && this.notices ? { notify: this.notices.view() } : {}),
       ...(this.withPeople ? { pulse: this.pulse() } : {}),
-      ...(this.withPeople ? { blocked: this.blocked.map((b) => ({ id: b.id, name: b.title, text: b.text, at: iso(b.at) })), awaits: unasked(this.desk, this.awaits).map((a) => ({ id: a.id, name: a.title, text: a.text, at: iso(a.at) })), board: this.board() } : {}),
+      ...(this.withPeople || this.withFolks ? { blocked: this.blocked.map((b) => ({ id: b.id, name: b.title, text: b.text, at: iso(b.at) })), awaits: unasked(this.desk, this.awaits).map((a) => ({ id: a.id, name: a.title, text: a.text, at: iso(a.at), ...(this.deps.awaits ? { can: true } : {}), ...(a.picks ? { picks: a.picks.join("\n") } : {}) })) } : {}), ...(this.withPeople ? { board: this.board() } : {}),
       ...(this.withPeople && this.ai() ? { ai: this.ai() } : {}), ...(this.withPeople && this.deps.backup ? { backup: this.deps.backup.view(this.locale ?? localeOf(lark.get("locale"))) } : {}), ...(this.withPeople ? { voice: this.voice() } : {}), ...(this.withPeople && this.deps.tools ? { tools: this.deps.tools.view(this.locale ?? localeOf(lark.get("locale"))) } : {}), ...(this.withPeople && this.deps.extras ? { extras: this.deps.extras.view(this.lang()) } : {}),
       ...(this.deps.works ? { made: this.deps.works.view(this.aiInUse()) } : {}), ...(marks ? { marks: { on: marks.on } } : {}), usual: this.usual(), ...(this.inFront ? { update: updateView(version, this.locale ?? localeOf(lark.get("locale"))) } : {}),
       ...(this.withPeople && this.deps.notes?.view() ? { notes: this.deps.notes.view() } : {}),
@@ -2382,14 +2447,15 @@ export class AppSession {
     try {
       const pids = new Map((data.entries as { id?: string; pid?: number }[]).map((e) => [e.id, e.pid]));
       const found = roster(data);
-      if (found) { this.there = found.keys; this.live = found.sessions.map((s) => ({ id: s.id, name: s.name, project: s.project, busy: s.busy, ...(s.silent ? { silent: s.silent } : {}), keys: s.keys, pid: pids.get(s.id) })); }
+      if (found) { this.there = found.keys; this.live = found.sessions.map((s) => ({ id: s.id, name: s.name, project: s.project, busy: s.busy, ...(s.silent ? { silent: s.silent } : {}), keys: s.keys, pid: pids.get(s.id), agent: s.agent, cwd: s.cwd })); }
       this.files.clear();
+      await this.lookAtStarts();
     } catch { /* next look */ }
     await this.lookAtTabs();
   }
   private async lookAtTabs(): Promise<void> {
     if (this.withPeople) await this.deps.names?.().catch(() => {});
-    if (this.withPeople) try { this.blocked = this.deps.blocked?.() ?? []; this.awaits = await this.deps.awaits?.() ?? []; } catch { /* as before */ }
+    if (this.withPeople || this.withFolks) try { this.blocked = this.deps.blocked?.() ?? []; this.awaits = await this.deps.awaits?.() ?? []; } catch { /* as before */ }
     await this.lookAtDoings();
   }
   /** Names cost a request to Lark each. */

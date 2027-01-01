@@ -152,8 +152,8 @@ type trouble struct {
 	lead desk.App
 	// back is the app that a phone signs in to again, instead of do.
 	back desk.App
-	// page is where the step is taken, instead of do.
-	page string
+	// set is the setting where the step is taken, instead of do.
+	set string
 }
 
 // larkAway is what the service says where Lark does not answer, such as without
@@ -276,9 +276,9 @@ func (m *Model) Mend(open func()) {
 		m.agreeHere(desk.BackAsk(x.back))
 		return
 	}
-	if x.page != "" {
+	if x.set != "" {
 		open()
-		m.Go(x.page)
+		m.toSetting(x.set)
 		return
 	}
 	m.take(x.do, open)

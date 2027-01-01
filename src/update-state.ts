@@ -30,15 +30,19 @@ export function autoUpdates(env: Env = process.env, platform: NodeJS.Platform = 
   const old = oldChoicePath(env);
   return platform !== "darwin" || !existsSync(old) || read(old)?.automaticDownloads === true;
 }
-export function chooseAuto(on: boolean, env: Env = process.env, first = false) {
+export type How = "on" | "off" | "first" | "steady";
+/** What else the app keeps in the file stays. Off keeps when to update, for later. */
+export function chooseAuto(how: How, env: Env = process.env) {
   mkdirSync(shikigamiHome(env), { recursive: true, mode: 0o700 });
-  put(choicePath(env), { auto: on });
-  if (first) writeFileSync(firstPath(env), ""); else rmSync(firstPath(env), { force: true });
+  put(choicePath(env), { ...read(choicePath(env)), auto: how !== "off", ...(how === "off" ? {} : { steady: how === "steady" }) });
+  if (how === "first") writeFileSync(firstPath(env), ""); else rmSync(firstPath(env), { force: true });
 }
-/** A file of its own: the app writes the other one anew. */
+/** Only versions that have been out for three days, and at once what repairs something serious. */
+export const steadyUpdates = (env: Env = process.env): boolean => read(choicePath(env))?.steady === true;
+/** A file of its own: apps up to 0.45 write the other one anew. */
 const firstPath = (env: Env) => join(shikigamiHome(env), "update-first");
 /** Does this computer install a new version without waiting for its turn? For whoever publishes them. */
-export const goesFirst = (env: Env = process.env): boolean => existsSync(firstPath(env));
+export const goesFirst = (env: Env = process.env): boolean => !steadyUpdates(env) && existsSync(firstPath(env));
 
 // ---- what the last look found ---------------------------------------------------------------------------------
 
@@ -56,6 +60,8 @@ export interface Found {
   waits?: number;
   /** The newer version seen last and since when, and since when there has been any. */
   first?: string; first_at?: number; behind_at?: number;
+  /** The newest version whose notes, and those before it, were read for something serious. */
+  read?: string;
   /** The version here when the newest one published was older: it was taken back. */
   withdrawn?: string;
   /** Since when no look got an answer, how many did not, and why the last one did not. */
@@ -68,7 +74,7 @@ export interface Found {
 const foundPath = (env: Env) => join(cacheDir(env), "update-check.json");
 export function readFound(env: Env = process.env): Found {
   const x = read(foundPath(env)) ?? {}, number = (k: string) => (typeof x[k] === "number" ? { [k]: x[k] } : {}), text = (k: string) => (typeof x[k] === "string" ? { [k]: x[k] } : {});
-  return { checked_at: 0, latest: null, ...number("checked_at"), ...text("latest"), ...number("next_at"), ...text("told"), ...number("told_at"), ...number("fails"), ...text("error"), ...number("waits"), ...text("first"), ...number("first_at"), ...number("behind_at"), ...text("withdrawn"), ...number("unsure_at"), ...number("misses"), ...text("unsure"), ...text("pinned"), ...text("said"), ...text("rang"), ...text("closed") };
+  return { checked_at: 0, latest: null, ...number("checked_at"), ...text("latest"), ...number("next_at"), ...text("told"), ...number("told_at"), ...number("fails"), ...text("error"), ...number("waits"), ...text("first"), ...number("first_at"), ...number("behind_at"), ...text("withdrawn"), ...text("read"), ...number("unsure_at"), ...number("misses"), ...text("unsure"), ...text("pinned"), ...text("said"), ...text("rang"), ...text("closed") };
 }
 export function noteFound(env: Env, change: Partial<Found>) {
   mkdirSync(cacheDir(env), { recursive: true });

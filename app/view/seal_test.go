@@ -59,6 +59,24 @@ func TestSealOnPhone(t *testing.T) {
 	}
 }
 
+// Before any phone is registered a tap does as ever, with the offer beside it.
+func TestSealOffer(t *testing.T) {
+	b := phone(t, demo.Normal, pageHome, "en", Remote{})
+	w := b.m.T.Seal
+	b.d.SignIn(desk.Ask{ID: "w4", From: "atlas-7", At: time.Now(), Text: "Delete the old backups", Sealable: true})
+	b.settle()
+	b.m.Ask("w4")
+	b.settle()
+	if b.m.question.Peek() == nil || b.m.sealing.Peek() != nil {
+		t.Fatal("asked for more than a yes")
+	}
+	b.m.dismiss()
+	b.settle()
+	b.click(w.Offer)
+	b.settle()
+	b.has(w.Title, w.Sub)
+}
+
 // What weighs little is agreed to as before.
 func TestPlainYesOnPhone(t *testing.T) {
 	b := phone(t, demo.Normal, pageHome, "en", Remote{})
@@ -96,7 +114,7 @@ func TestSealOnMac(t *testing.T) {
 	if b.m.sealAsk.Peek().code != "" || p.Status().Phones[0].Seal == "" {
 		t.Error("not taken")
 	}
-	b.m.Go(pageSettings)
+	b.turn(setDevices)
 	b.tt = tester(b)
 	b.settle()
 	b.has(w.Back)

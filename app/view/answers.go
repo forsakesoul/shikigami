@@ -101,7 +101,15 @@ func (m *Model) replied(p desk.Outcome, shut func() bool, press func(do desk.Ver
 		case "unlinked":
 			say(t.NotLinked(app))
 			if !onPhone {
-				ui.Row().Children(func() { button(t.Connect, nil, plain, func() { m.Go(pageSettings) }) })
+				ui.Row().Children(func() {
+					button(t.Connect, nil, plain, func() {
+						if len(p.Apps) == 1 {
+							m.toSetting("app " + string(p.Apps[0]))
+							return
+						}
+						m.toSetting(setLinks)
+					})
+				})
 			}
 			return
 		case "none":
@@ -276,6 +284,7 @@ func (m *Model) sources(rows []desk.Row) {
 					if about := dotted(map[string]string{"done": m.T.Memory.Done, "open": m.T.Memory.Going, "waits": m.T.Memory.Going}[r.State], m.T.Net.Apps[string(r.App)], at); about != "" {
 						ui.Text(about).Style(small)
 					}
+					m.originLine(r.Origins)
 				})
 			}
 			open := map[string]func(){

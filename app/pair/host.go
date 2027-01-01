@@ -62,6 +62,9 @@ type kept struct {
 	Phones []Phone `json:"phones"`
 	// Name is the one that the user gave this Mac.
 	Name string `json:"name,omitempty"`
+	// Strict, once a phone was registered, for good: a tap is no yes any more to
+	// what weighs, on any phone. See Host.greets.
+	Strict bool `json:"strict,omitempty"`
 }
 
 // Asking is a phone that wants to be paired. Its name is its own claim: only
@@ -153,7 +156,9 @@ type Host struct {
 	// sealed waits for the user, and slips are what phones may sign now.
 	sealed   *Sealing
 	sealAsks map[string][]time.Time
-	slips    map[string]slip
+	// strict is as kept, also when it could not be written down.
+	strict bool
+	slips  map[string]slip
 	// back is the sign-in to a chat app that a phone signed for last.
 	back *goingBack
 }

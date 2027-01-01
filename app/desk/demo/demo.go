@@ -701,9 +701,11 @@ func (d *Service) apply(a desk.Action) error {
 		s.Held = time.Time{}
 	case desk.WeChatSeen:
 		s.WeChatNews = false
+	case desk.StayAwake, desk.MaySleep:
+		s.Awake = &desk.Awake{On: a.Do == desk.StayAwake}
 	case desk.LateSeen:
 		if s.Update != nil {
-			s.Update = &desk.Update{Latest: s.Update.Latest, Checked: s.Update.Checked, Failed: s.Update.Failed}
+			s.Update = &desk.Update{Latest: s.Update.Latest, Checked: s.Update.Checked, Failed: s.Update.Failed, News: s.Update.News}
 		}
 	case desk.Tick:
 		n := len(s.Board)
@@ -951,6 +953,26 @@ func (d *Service) apply(a desk.Action) error {
 		s.Backup = &next
 	case desk.GoBack:
 		return d.goBack(a.ID)
+	case desk.UseSpare:
+		s.AI.Spare = nil
+		if x, ok := s.AI.Of(a.ID); ok && x.Ready && x.ID != s.AI.On {
+			s.AI.Spare = &desk.SpareAI{ID: x.ID, Name: x.Name, Model: a.Text}
+		} else if a.ID != "" {
+			return errGone
+		}
+		s.Chats = slices.Clone(s.Chats)
+		for i := range s.Chats {
+			if s.Chats[i].Spare = ""; s.AI.Spare != nil && s.Chats[i].Follow == nil {
+				s.Chats[i].Spare = "on"
+			}
+		}
+	case desk.SpareIn:
+		s.Chats = slices.Clone(s.Chats)
+		for i := range s.Chats {
+			if s.Chats[i].ID == a.ID {
+				s.Chats[i].Spare = a.Text
+			}
+		}
 	case desk.SmallAI:
 		s.AI.Saves = a.Text == "on"
 	case desk.SortBy:

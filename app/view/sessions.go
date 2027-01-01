@@ -188,12 +188,9 @@ func (m *Model) sessions() {
 }
 
 // putAway is the switch for closing sessions that only wait. What the list of
-// them says of it is asked for as the settings show.
+// them says of it is asked for by settings.
 func (m *Model) putAway() {
 	t := m.T
-	if ui.Untrack(m.past.Get).PutAway == nil {
-		m.remember(0)
-	}
 	at := func() desk.PutAway {
 		if p := m.past.Get().PutAway; p != nil {
 			return *p
@@ -202,13 +199,15 @@ func (m *Model) putAway() {
 	}
 	ui.Show(func() bool { return m.past.Get().PutAway != nil }, func() {
 		section(t.Sessions2, func() {
-			setting(t.PutAway, func() string { return t.PutAwaySub(at().Minutes) }, func() {
-				m.toggle(t.PutAway, func() bool { return at().On }, func(on bool) {
-					do := desk.PutAwayOff
-					if on {
-						do = desk.PutAwayOn
-					}
-					m.Do(desk.Action{Do: do})
+			m.item("put away", func() {
+				setting(t.PutAway, func() string { return t.PutAwaySub(at().Minutes) }, func() {
+					m.toggle(t.PutAway, func() bool { return at().On }, func(on bool) {
+						do := desk.PutAwayOff
+						if on {
+							do = desk.PutAwayOn
+						}
+						m.Do(desk.Action{Do: do})
+					})
 				})
 			})
 		})

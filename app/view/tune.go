@@ -114,6 +114,23 @@ func (m *Model) tuneAll(c desk.Chat, now func() desk.Chat, fine, speaking *ui.Si
 				m.setBy(c, now, "mark")
 			})
 		})
+		ui.Show(func() bool { x := m.snap.Get().AI; return now().Spare != "" && x != nil && x.Spare != nil }, func() {
+			name := func() string {
+				if x := m.snap.Get().AI; x != nil && x.Spare != nil {
+					return x.Spare.Name
+				}
+				return ""
+			}
+			ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
+				ui.Column().Style(s.Gap(2), s.Grow(1), s.MinWidth(0)).Children(func() {
+					ui.Text(func() string { return m.T.AI.SpareChat(name()) }).Style(strong)
+					ui.Text(func() string { return m.T.AI.SpareChatSub(name()) }).Style(small)
+				})
+				m.toggle(m.T.AI.SpareChat(ui.Untrack(name)), func() bool { return now().Spare == "on" }, func(on bool) {
+					m.Do(desk.Action{Do: desk.SpareIn, ID: c.ID, App: c.App, Text: map[bool]string{true: "on", false: "off"}[on]})
+				})
+			})
+		})
 		ui.Show(func() bool { return now().Follow != nil }, func() { m.followRules(c, now) })
 		if len(c.Levels) > 0 && c.Limit != nil {
 			ui.Row().Style(s.Margin(0, 0, 0, -8)).Children(func() {
