@@ -44,7 +44,7 @@ func TestSensitiveToolIsShownFirst(t *testing.T) {
 	if b.m.toolOn.Peek() != x.ID || !b.tt.HasText(x.Sees[0]) {
 		t.Fatalf("%q", b.tt.Texts())
 	}
-	b.click(b.m.T.Tools.Back)
+	b.goBack()
 	if b.m.toolOn.Peek() != "" {
 		t.Error("did not go back")
 	}

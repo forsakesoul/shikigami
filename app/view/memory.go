@@ -36,9 +36,11 @@ type memoed struct {
 	Way           []stop
 	Turn          int
 	Landed, Hurry string
-	// Card is whose card the map was opened from: one step back from its
-	// beginning leads there.
-	Card string
+	// Base is how many steps of Way were there when a jump led to the map.
+	Base int
+	// Returned: it shows again after something else did (way.go), and what is open
+	// may be gone by now.
+	Returned bool
 }
 
 func trimmed(x *ui.Signal[string]) string { return strings.TrimSpace(x.Peek()) }
@@ -48,9 +50,7 @@ func (x *memoed) mapped(way []stop, a desk.Around) {
 	if n := len(way); n > 0 && a.Centre != nil { // a word may have another name by now
 		way = append(slices.Clone(way[:n-1]), stop{a.Centre.Kind, a.Centre.Ref, a.Centre.Name})
 	}
-	if x.Way = way; len(way) == 0 {
-		x.Card = ""
-	}
+	x.Way, x.Base = way, min(x.Base, len(way))
 	if !reflect.DeepEqual(x.Map, a) {
 		x.Map = a
 		x.Turn++
@@ -89,6 +89,9 @@ func (m *Model) recall(ask func(ctx context.Context, r desk.Rememberer) (func(x 
 		m.post(func() {
 			switch {
 			case ctx.Err() != nil:
+			case err != nil && m.memo.Peek().Returned && m.memo.Peek().Open != "":
+				m.recalled(func(x *memoed) { x.Returned, x.Open = false, "" })
+				m.readMemory()
 			case err != nil:
 				m.recalled(func(x *memoed) { x.Answering, x.Read, x.Open = false, true, "" })
 				m.fail(err)
@@ -142,13 +145,10 @@ func (m *Model) along(way []stop) {
 
 // With shows what there is with somebody, or everything.
 func (m *Model) With(who, name string) {
-	m.memoAsk.Set("")
-	m.memo.Set(memoed{Who: who, Name: name, Way: m.memo.Peek().Way})
-	if m.page.Peek() == pageMemory {
-		m.readMemory()
-		return
-	}
-	m.Go(pageMemory)
+	m.toMemory(func() {
+		m.memoAsk.Set("")
+		m.memo.Set(memoed{Who: who, Name: name})
+	})
 }
 
 // mapOf shows the map with somebody in the middle, or the list with them for
@@ -158,20 +158,33 @@ func (m *Model) mapOf(who, name string) {
 		m.With(who, name)
 		return
 	}
-	m.memoAsk.Set("")
-	m.only.Set(0)
-	m.memo.Set(memoed{Card: who, Way: []stop{{"person", who, name}}})
-	m.Go(pageMemory)
+	m.toMemory(func() {
+		m.memoAsk.Set("")
+		m.only.Set(0)
+		m.memo.Set(memoed{Base: 1, Way: []stop{{"person", who, name}}})
+	})
+}
+
+// toMemory leads to something in the memory, from there or from another page,
+// which reads it as it opens.
+func (m *Model) toMemory(set func()) {
+	there := m.page.Peek() == pageMemory
+	m.jump(func() {
+		set()
+		if !there {
+			m.leadTo(pageMemory)
+		}
+	})
+	if there {
+		m.readMemory()
+	}
 }
 
 // openThing shows one matter, wherever the user is.
 func (m *Model) openThing(id string) {
-	m.recalled(func(x *memoed) { x.Open, x.One = id, desk.Thing{} })
-	if m.page.Peek() != pageMemory {
-		m.Go(pageMemory)
-		return
-	}
-	m.readMemory()
+	m.toMemory(func() {
+		m.recalled(func(x *memoed) { x.Open, x.One, x.Returned = id, desk.Thing{}, false })
+	})
 }
 
 func (m *Model) remembered() {
@@ -233,8 +246,8 @@ func (m *Model) things() {
 
 func (m *Model) thingList(ask func()) {
 	t := m.T.Memory
-	column(t.Title, m.mapOrList)
-	sheet(func() {
+	m.column(t.Title, m.mapOrList)
+	m.sheet(func() {
 		m.noReport()
 		ui.Column().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
 			ui.SearchField(m.memoAsk).Placeholder(t.Ask).OnSubmit(ask).Label(t.Title).Style(s.Height(34))
@@ -280,8 +293,8 @@ func (m *Model) allThings() {
 	ui.Show(func() bool { return m.memo.Get().Who == "" && m.fits(partNotes) }, m.notes)
 	ui.Show(func() bool { return m.memo.Get().Who != "" }, func() {
 		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-			button(t.All, icons.ChevronLeft, plain, func() { m.With("", "") })
 			ui.Text(func() string { return t.With(m.memo.Get().Name) }).Style(heading, s.Grow(1), s.MinWidth(0), oneLine)
+			button(t.All, nil, bare, func() { m.With("", "") })
 		})
 	})
 	ui.DynamicOn(func() string {
@@ -482,8 +495,16 @@ func (m *Model) goTo(h desk.Hit, onMap bool) {
 func (m *Model) openHit(h desk.Hit) {
 	switch h.Kind {
 	case "word", "project":
-		m.root().MemoryList.Set(0)
-		m.stepTo(stop{h.Kind, h.Ref, h.Title})
+		if x := m.memo.Peek(); m.page.Peek() == pageMemory && x.Open == "" && !ui.Untrack(m.asList) {
+			m.stepTo(stop{h.Kind, h.Ref, h.Title})
+			return
+		}
+		m.toMemory(func() {
+			m.memoAsk.Set("")
+			m.only.Set(0)
+			m.root().MemoryList.Set(0)
+			m.memo.Set(memoed{Base: 1, Way: []stop{{h.Kind, h.Ref, h.Title}}})
+		})
 	case "matter":
 		m.openThing(h.Ref)
 	case "person":
@@ -502,10 +523,12 @@ func (m *Model) openHit(h desk.Hit) {
 
 // showPerson opens the card of somebody, by the key of any of their accounts.
 func (m *Model) showPerson(key string) {
-	if net := m.snap.Peek().Net; net != nil {
-		m.openCard = find(net.People, func(k desk.Known) bool { return k.ID == key || k.Side(key).Key != "" }).ID
-	}
-	m.Go(pagePeople)
+	m.jump(func() {
+		if net := m.snap.Peek().Net; net != nil {
+			m.openCard = find(net.People, func(k desk.Known) bool { return k.ID == key || k.Side(key).Key != "" }).ID
+		}
+		m.leadTo(pagePeople)
+	})
 }
 
 // thing is one matter: what came of it, how it went, and what belongs to it.
@@ -517,16 +540,15 @@ func (m *Model) thing(id string) {
 		naming.Set(false)
 		m.Do(desk.Action{Do: desk.NameThing, ID: id, Text: strings.TrimSpace(name.Peek()), Name: name.Peek()})
 	}
-	column(t.Title, func() {
+	m.below(t.Title, func() {
+		m.recalled(func(x *memoed) { x.Open = "" })
+		m.readMemory()
+	}, func() {
 		button(t.Rename, icons.PencilLine, plain, func() { name.Set(ui.Untrack(now).Title); naming.Set(true) }).Disabled(m.locked)
 		button(t.Forget, icons.Trash2, danger, func() { m.Do(desk.Action{Do: desk.ForgetThing, ID: id, Name: ui.Untrack(now).Title}) }).Disabled(m.locked)
 	})
-	sheet(func() {
+	m.sheet(func() {
 		ui.Row().Style(s.Gap(6), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-			button(t.Back, icons.ChevronLeft, plain, func() {
-				m.recalled(func(x *memoed) { x.Open = "" })
-				m.readMemory()
-			})
 			ui.DynamicOn(naming.Get, func(on bool) {
 				if !on {
 					ui.Text(func() string { return now().Title }).Style(heading, s.FontSize(17), s.Grow(1), s.MinWidth(0)).Selectable()

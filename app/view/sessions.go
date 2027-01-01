@@ -101,8 +101,8 @@ func (m *Model) sessions() {
 		return fold(m.past.Get().Items, m.now.Get(), m.wanted.Get() != "", open.Get())
 	}, nil)
 	at := func(name string) group { return find(groups.Get(), func(g group) bool { return g.name == name }) }
-	column(t.Sessions2, nil)
-	sheet(func() {
+	m.column(t.Sessions2, nil)
+	m.sheet(func() {
 		m.offerRex()
 		ui.Column().Style(s.Gap(8), s.NoShrink(true)).Children(func() {
 			ui.SearchField(m.wanted).Placeholder(t.SearchSessions).Label(t.SearchSessions).Style(s.Height(34)).Focus()

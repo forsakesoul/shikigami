@@ -571,6 +571,31 @@ type ChatPage struct{ Page string }
 
 func (c *ChatPage) Error() string { return "open here" }
 
+// FarTab is a tab of Rex on another Mac, for the Rex of this one to show. Server
+// is the run of the Rex server there, by which it is found among the hosts here,
+// and At where that serves it to other devices of the user, if it does.
+type FarTab struct {
+	Server  string `json:"server"`
+	Session string `json:"session"`
+	Window  string `json:"window"`
+	At      string `json:"at,omitempty"`
+	// Join is set once the user said yes to that Mac becoming a host of their
+	// Rex, and is the name it gets there.
+	Join string `json:"join,omitempty"`
+}
+
+func (*FarTab) Error() string { return "a tab to show here" }
+
+// NoBridge says why the Rex of this Mac did not show a FarTab: "norex", "apart"
+// while it is not connected to that Mac, "blocked", or "unsure" when several Macs
+// have the name of this one. Can: a yes of the user connects them.
+type NoBridge struct {
+	Why string
+	Can bool
+}
+
+func (e *NoBridge) Error() string { return "rex: " + e.Why }
+
 // Shut says that Rex did not let itself be switched to a tab, and where the user
 // finds that tab: which one from the left, in the window of this name.
 type Shut struct {
@@ -1197,6 +1222,9 @@ const (
 	// people today than usual.
 	LearnAgain Verb = "all-again"
 	LearnMore  Verb = "all-more"
+	// LearnOn reads on until the allowance is used up, with the AI and the model
+	// in ID and Text if one is named; see SortWith.
+	LearnOn Verb = "all-go"
 
 	// Text is the address of the session, OnCall, or NewHand.
 	GiveChat  Verb = "mv-host"
@@ -1245,6 +1273,7 @@ const (
 
 	OpenSession Verb = "session" // shows the tab of the session behind a chat
 	OpenChat    Verb = "chat"    // opens the chat in its app
+	ShowFarTab  Verb = "rx-show" // shows the FarTab in Text, as JSON, in the Rex of this Mac
 	Retry       Verb = "retry"
 	Connect     Verb = "connect" // signs in to a chat app, or sets it up
 	Begin       Verb = "begin"   // installs shikigami where it is missing, and sets on-call up

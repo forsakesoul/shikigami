@@ -45,7 +45,7 @@ func (a *app) page(p view.Place) *mygo.MenuItem {
 	return i
 }
 
-func (a *app) visit(page string) { a.m.Go(page); a.open() }
+func (a *app) visit(page string) { a.m.Visit(page); a.open() }
 
 // settings is where a Mac has it: with dots, apart from the pages.
 func (a *app) settings() *mygo.MenuItem {

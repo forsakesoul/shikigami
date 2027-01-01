@@ -199,7 +199,7 @@ func (m *Model) stuckReport(c desk.Checkup) string {
 func (m *Model) unanswered() {
 	t := m.T.Stuck
 	c := m.lastCheck.Get
-	sheet(func() {
+	m.sheet(func() {
 		ui.Column().Style(s.Gap(16), s.Margin(12, 0, 0, 0), s.NoShrink(true)).Children(func() {
 			titled(func() string { return m.stuckTitle(c()) }, func() string { return m.stuckSub(c()) })
 			ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {

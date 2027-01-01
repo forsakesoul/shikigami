@@ -44,14 +44,13 @@ func TestMapSteps(t *testing.T) {
 		t.Fatalf("in the middle: %s", b.middle())
 	}
 	b.has(w.Often([]string{"对账"}), w.Together(2))
-	b.click(w.Back)
+	b.goBack()
 	if b.middle() != "八月流水少的 3 笔查清了" {
 		t.Fatalf("in the middle: %s", b.middle())
 	}
 	b.click(w.Story)
 	b.has(w.Came, w.Words, "流水单号")
-	b.m.recalled(func(x *memoed) { x.Open = "" })
-	b.settle()
+	b.goBack()
 	b.has(w.Linked)
 	b.click("流水单号")
 	b.click(w.Recent)

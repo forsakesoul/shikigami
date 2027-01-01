@@ -35,7 +35,7 @@ func TestPersonMap(t *testing.T) {
 	if b.m.Page() != pageMemory || b.middle() != "林知夏" {
 		t.Fatalf("on %s, around %s", b.m.Page(), b.middle())
 	}
-	b.click(w.Back)
+	b.goBack()
 	if b.m.Page() != pagePeople {
 		t.Fatalf("on %s", b.m.Page())
 	}
@@ -45,7 +45,7 @@ func TestPersonMap(t *testing.T) {
 	first := b.m.memo.Peek().Map.Near[0]
 	b.m.stepTo(stop{first.Kind, first.Ref, first.Name})
 	b.settle()
-	b.click(w.Back)
+	b.goBack()
 	if b.middle() != "林知夏" {
 		t.Fatalf("around %s", b.middle())
 	}
@@ -61,7 +61,7 @@ func TestPersonMap(t *testing.T) {
 	}
 	b.click(w.Recent)
 	b.settle()
-	if x := b.m.memo.Peek(); x.Card != "" || len(x.Way) != 0 {
+	if x := b.m.memo.Peek(); len(x.Way) != 0 {
 		t.Fatalf("still on the way: %+v", x.Way)
 	}
 }
