@@ -263,7 +263,7 @@ test("weekly stats compare adjacent UTC weeks, including only observed days and 
   expect(report.previous.until).toBe(report.recent.from);
   expect(report.previous.metrics).toMatchObject({ chatCandidates: 2, merged: 2, answers: 0, meanAnswerMs: null });
   expect(report.recent.metrics).toEqual({ chatCandidates: 1, merged: 0, alreadyWaiting: 1, alreadyAnswered: 1,
-    answers: 1, meanAnswerMs: 3 * MIN, restoreCandidates: 1, allWaiting: 1, actualEmptyWakes: null });
+    userQuestions: null, explicitAgain: null, readyUntold: null, answers: 1, meanAnswerMs: 3 * MIN, restoreCandidates: 1, allWaiting: 1, actualEmptyWakes: null });
   expect(report.delta).toMatchObject({ merged: -2, alreadyAnswered: 1, meanAnswerMs: null, actualEmptyWakes: null });
   expect(out.at(-1)).not.toContain(MAIL[0]!);
   expect(out.at(-1)).not.toContain(S);
@@ -292,4 +292,37 @@ test("weekly duration weights each answer equally, even across uneven days", asy
   const report = JSON.parse(out.at(-1)!);
   expect(report.recent.metrics).toMatchObject({ answers: 3, meanAnswerMs: 4000 });
   expect(report.delta).toMatchObject({ answers: 2, meanAnswerMs: -2000 });
+});
+
+test("weekly questions exclude blocked duplicates and codes, and pending notifications are snapshots", async () => {
+  T = Date.UTC(2026, 11, 24, 12);
+  setSystemTime(new Date(T));
+  const day = 86_400_000, end = Math.floor(T / day) * day + day;
+  const ready = put(desk, undefined, { what: "private", owner: OTHER, back: { to: "private", ready: T - 15 * day } }, T - 15 * day);
+  put(desk, undefined, { what: "cancelled", owner: OTHER, back: { to: "private", off: T - 15 * day } }, T - 15 * day);
+  for (let i = 14; i >= 1; i--) await bringBack(desk, T - (i - 1) * day, () => null);
+  finish(desk, ready.id, T + MIN);
+  await run(MAIL);
+  await run(MAIL);
+  await run([...MAIL, "--again"]);
+  await run(["生成绑定码", "--for", "me", "--code", "--then", "生成"]);
+  await bringBack(desk, T + 60 * MIN, () => null);
+  await run(["--stats", "--weekly"], S, end);
+  const report = JSON.parse(out.at(-1)!);
+  expect(report.previous.metrics).toMatchObject({ userQuestions: 0, explicitAgain: 0, readyUntold: 1 });
+  expect(report.recent.questionDays).toBe(7);
+  expect(report.recent.metrics).toMatchObject({ userQuestions: 2, explicitAgain: 1, readyUntold: 0, alreadyWaiting: 1 });
+  expect(report.delta).toMatchObject({ userQuestions: 2, explicitAgain: 1, readyUntold: -1 });
+  expect(out.at(-1)).not.toContain("private");
+});
+
+test("weekly questions on the last day cannot stand in for a missing board poll", async () => {
+  const day = 86_400_000, end = Math.floor(T / day) * day + day;
+  for (let i = 6; i > 0; i--) await bringBack(desk, T - i * day, () => null);
+  await run(MAIL);
+  await run(["--stats", "--weekly"], S, end);
+  const report = JSON.parse(out.at(-1)!);
+  expect(report.recent.metrics).toMatchObject({ userQuestions: 1, explicitAgain: 0, readyUntold: null });
+  expect(report.previous.questionDays).toBe(0);
+  expect(report.delta).toMatchObject({ userQuestions: null, explicitAgain: null, readyUntold: null });
 });

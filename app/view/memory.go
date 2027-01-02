@@ -295,6 +295,25 @@ func (m *Model) noReport() {
 func (m *Model) allThings() {
 	t := m.T.Memory
 	ui.Show(func() bool { return m.memo.Get().Who == "" && m.fits(partNotes) }, m.notes)
+	// A locally imported summary can be opened without a notes repository.
+	ui.DynamicOnFunc(func() *desk.Recordings {
+		n := m.snap.Get().Notes
+		if n == nil || m.memo.Get().Who != "" || n.State == "local" || n.State == "synced" || n.Recordings == nil || !n.Recordings.Shown {
+			return nil
+		}
+		if len(n.Recordings.List) == 0 || !strings.HasPrefix(n.Recordings.List[0].ID, "minutes:") {
+			return nil
+		}
+		return n.Recordings
+	}, func(r *desk.Recordings) {
+		if r == nil {
+			return
+		}
+		section(m.T.Rec.Title[""], func() {
+			m.recordingRow(r.List[0], m.locked.Get)
+			button(m.T.Rec.Close, nil, bare, m.recording(desk.RecShut, "")).Disabled(m.locked)
+		})
+	}, func(a, b *desk.Recordings) bool { return reflect.DeepEqual(a, b) })
 	ui.Show(func() bool { return m.memo.Get().Who != "" }, func() {
 		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 			ui.Text(func() string { return t.With(m.memo.Get().Name) }).Style(heading, s.Grow(1), s.MinWidth(0), oneLine)
@@ -593,6 +612,12 @@ func (m *Model) thing(id string) {
 		ui.Show(func() bool { return now().ID != "" }, func() {
 			ui.Show(func() bool { return now().Newer != "" }, func() {
 				ui.Text(func() string {
+					if now().MeetingChanged {
+						if now().Newer == "chat" {
+							return t.ChatChanged
+						}
+						return t.MeetingChanged
+					}
 					if now().Newer == "chat" {
 						return t.ChatNewer
 					}

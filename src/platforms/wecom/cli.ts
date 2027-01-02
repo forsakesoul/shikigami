@@ -20,7 +20,7 @@ export async function cmdWecom(parsed: { positional: string[]; flags: Map<string
   const group = (name: string): string => {
     const all = d.state().chats.filter((c) => c.group !== false), same = all.filter((c) => c.name === name || c.chat === name), found = same.length > 0 ? same : all.filter((c) => c.name.toLowerCase().includes(name.toLowerCase()));
     if (name === "" || found.length === 0) throw Error(w.noGroup(name));
-    if (found.length > 1) throw Error(w.several(found.map((c) => c.name).slice(0, 8).join(", ")));
+    if (found.length > 1) throw Error(w.several(found.slice(0, 8).map((c) => c.name + " (" + c.chat + ")").join(", ")));
     return found[0]!.chat;
   };
   const line = [op, ...rest].join(" "), alone = rest.length === 0;
@@ -28,7 +28,7 @@ export async function cmdWecom(parsed: { positional: string[]; flags: Map<string
     if (op === "status" && alone) return say(standing(d, lang));
     if ((op === "on" || op === "off") && alone) { d.turn(op === "on"); if (op === "on") await d.look(); return say(standing(d, lang)); }
     if (op === "check" && alone) { await d.look(true); return say(standing(d, lang)); }
-    if (op === "groups" && alone) return say(d.state().chats.filter((c) => c.group !== false).map((c) => ({ name: c.name, on: c.on === true })));
+    if (op === "groups" && alone) return say(d.state().chats.filter((c) => c.group !== false).map((c) => ({ id: c.chat, name: c.name, on: c.on === true })));
     const cover = /^cover group (.+)$/.exec(line), back = /^take back (.+)$/.exec(line);
     if (cover) { d.cover(group(cover[1]!.trim()), true); return say(standing(d, lang)); }
     if (back) { d.cover(group(back[1]!.trim()), false); return say(standing(d, lang)); }

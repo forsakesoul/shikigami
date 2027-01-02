@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { cpuTotals, observeRex } from "../src/platforms/rex-observe.ts";
+import { cpuSnapshot, cpuTotals, observeRex, rexWithCpu } from "../src/platforms/rex-observe.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 autoCleanupTempDirs();
 
@@ -26,4 +26,22 @@ test("private, incremental reports do not backfill sleep or overwrite an existin
   clock = 0;
   await expect(observeRex("x",1,fake)).rejects.toThrow();
   expect(readFileSync(path,"utf8")).toBe(content);
+});
+
+test("one-shot CPU ranks individual processes before the server check and never exposes unknown names", async () => {
+  const calls: string[] = [];
+  const report = await rexWithCpu("1.0.0", () => {
+    calls.push("cpu");
+    return cpuSnapshot(" 5 rex\n45 /private/Claude\n110.2 /private/secret\n40 claude\n0 tccd");
+  }, async () => {
+    calls.push("check");
+    return { status: "timeout", installedApp: null, rex: null, macOS: null, shikigami: null, attribution: "unknown", uptimeMinutes: null };
+  });
+  expect(calls).toEqual(["cpu", "check"]);
+  expect(report.topCpu).toEqual([{ family: "other", percent: 110.2 }, { family: "claude", percent: 45 }, { family: "claude", percent: 40 }]);
+  expect(report.cpu?.claude).toBe(85);
+  expect(report.status).toBe("timeout");
+  expect(JSON.stringify(report)).not.toMatch(/private|secret/);
+  expect(cpuSnapshot("unavailable")).toEqual({ cpu: null, topCpu: null });
+  expect(cpuSnapshot("0 rex").topCpu).toEqual([]);
 });

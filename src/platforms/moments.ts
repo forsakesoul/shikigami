@@ -43,7 +43,9 @@ export function tidyComments(desk: Desk, now: number): void { desk.db.run("delet
 // The first successful manual reply proves that this account can actually post.
 // Changing account or turning the switch off invalidates pending drafts.
 const PROOF = "moments-manual-owner", AUTO = "moments-auto";
-export const manualWorked = (d: Desk): void => d.set(PROOF, d.api.owner);
+export function manualWorked(d: Desk, owner: string): void {
+  if (owner && owner === d.api.owner && owner === d.plan()?.owner) d.set(PROOF, owner);
+}
 export function autoSince(d: Desk): number {
   const a = d.get<{ owner: string; since: number } | null>(AUTO);
   return a && a.owner && a.owner === d.plan()?.owner && d.get(PROOF) === a.owner ? a.since : 0;
@@ -69,7 +71,8 @@ export const simpleReply = (s: string): boolean => /^(?:谢谢(?:你|夸奖|喜�
 export function autoCandidates(d: Desk, now: number) {
   const since = autoSince(d);
   if (!since || !answersThem(d) || d.get("paused") || d.api.owner !== d.plan()?.owner) return [];
-  return kept(d).filter(c => c.owner === d.api.owner && c.at > since && c.at <= now && c.at > now - FIRST_MS && !c.done && !c.drop && !c.claimed && !c.mine && simpleReaction(c.text));
+  // A 300-character preview can omit a question after the reaction.
+  return kept(d).filter(c => c.owner === d.api.owner && c.at > since && c.at <= now && c.at > now - FIRST_MS && !c.done && !c.drop && !c.claimed && !c.mine && c.text.length < 300 && simpleReaction(c.text));
 }
 export function claimMoment(d: Desk, id: string): void {
   const c = commentOf(d, id);

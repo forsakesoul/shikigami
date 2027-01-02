@@ -36,6 +36,7 @@ export interface State {
   account?: string;
   /** Whether WeCom ever passed on a message, and whether that was only a reminder without its text. */
   found?: "none" | "some" | "reminder";
+  poll?: number;
   looked?: number; trouble?: { at: number; reason: Trouble; failures: number };
   chats: Seen[]; items: Item[];
   /** When drafts were asked for in the last hour. */

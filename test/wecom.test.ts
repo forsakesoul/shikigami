@@ -326,7 +326,7 @@ test("wecom · the command does what the app does, in four languages", async () 
   const f = setup(), out: string[] = [], run = async (...positional: string[]) => { out.length = 0; await cmdWecom({ positional, flags: new Map() }, "en", f.d); return JSON.parse(out[0]!); };
   console.log = (x: string) => { out.push(x); };
   await run("on");
-  expect(await run("groups")).toEqual([{ name: "Build team", on: false }]);
+  expect(await run("groups")).toEqual([{ id: TEAM, name: "Build team", on: false }]);
   expect(await run("cover", "group", "build")).toMatchObject({ groups: ["Build team"] });
   await expect(run("cover", "group", "Nobody")).rejects.toThrow("No group");
   f.write(LIN, { id: "m1", at: T0 + MIN, text: "One" });
@@ -422,4 +422,76 @@ test("wecom · copying a manual answer while drafting keeps the pending result o
   wecomDrafts(f.d, ai.agent, "en", f.env);
   expect(f.item()?.draft).toBeUndefined();
   expect(ai.spawned).toHaveLength(1);
+});
+
+test("wecom · an account switch during history invalidates pending drafts and coverage immediately", async () => {
+  const f = setup(), ai = writer("Yes");
+  f.d.turn(true);
+  f.write(LIN, { id: "a", at: T0 + MIN, text: "Ready?" });
+  await f.later();
+  f.d.cover(TEAM, true);
+  wecomDrafts(f.d, ai.agent, "en", f.env);
+  expect(f.item()?.run).toBeDefined();
+  const changed = new Wecom(f.env, () => ({
+    chats: async () => ({ account: "acc-one", chats: [{ chat: LIN, name: "Lin", group: false, last: T0 + 2 * MIN }] }),
+    rows: async () => ({ account: "acc-two", rows: [], more: false }),
+  }), { now: () => T0 + 2 * MIN });
+  expect(await changed.look()).toBe("shape");
+  wecomDrafts(f.d, ai.agent, "en", f.env);
+  expect(f.d.state()).toMatchObject({ account: "acc-two", items: [], chats: [] });
+  expect(ai.spawned).toHaveLength(1);
+});
+
+test("wecom · a direct chat reclassified as a group or unknown needs explicit coverage", async () => {
+  for (const kind of ["group", "unknown"]) {
+    const f = setup();
+    f.d.turn(true);
+    f.write(LIN, { id: "a", at: T0 + MIN, text: "Ready?" });
+    await f.later();
+    expect(f.item()).toBeDefined();
+    f.site.chats[0]!.kind = kind;
+    f.write(LIN, { id: "b", at: T0 + 2 * MIN, text: "Anyone?" });
+    f.calls.length = 0;
+    await f.later();
+    expect(f.item()).toBeUndefined();
+    expect(f.calls.some((a) => a[1] === "history")).toBeFalse();
+    expect(f.d.cover(LIN, true)).toBeTrue();
+    f.write(LIN, { id: "c", at: T0 + 3 * MIN, text: "Now?" });
+    await f.later();
+    expect(f.item()?.lines.at(-1)?.id).toBe("c");
+  }
+});
+
+test("wecom · identically named groups can be selected and released individually by ID", async () => {
+  const f = setup(), other = "group:external", output: string[] = [];
+  f.site.chats.push({ chat: other, name: "Build team", kind: "group" });
+  f.d.turn(true);
+  await f.d.look();
+  console.log = (s: string) => { output.push(s); };
+  const run = (...positional: string[]) => cmdWecom({ positional, flags: new Map() }, "en", f.d);
+  await run("groups");
+  expect(JSON.parse(output[0]!)).toEqual([TEAM, other].map((id) => ({ id, name: "Build team", on: false })));
+  await expect(run("cover", "group", "Build team")).rejects.toThrow(other);
+  expect(f.d.state().chats.some((c) => c.on)).toBeFalse();
+  await run("cover", "group", other);
+  expect(f.d.state().chats.filter((c) => c.on).map((c) => c.chat)).toEqual([other]);
+  await run("take", "back", other);
+  expect(f.d.state().chats.some((c) => c.on)).toBeFalse();
+});
+
+test("wecom · late history from an older poll cannot erase a later poll on the same account", async () => {
+  const f = setup();
+  f.d.turn(true);
+  f.write(LIN, { id: "fresh", at: T0 + MIN, text: "Ready?" });
+  const older = new Wecom(f.env, () => ({
+    chats: async () => ({ account: "acc-one", chats: [{ chat: LIN, name: "Lin", group: false, last: T0 + MIN }] }),
+    rows: async () => {
+      await f.later();
+      return { account: "acc-two", rows: [], more: false };
+    },
+  }), { now: () => T0 + MIN });
+  await older.look();
+  expect(f.d.state().account).toBe("acc-one");
+  expect(f.item()?.lines.at(-1)?.id).toBe("fresh");
+  expect(f.d.state().trouble).toBeUndefined();
 });

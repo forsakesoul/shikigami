@@ -274,3 +274,40 @@ func TestGiveWeChatAlreadyOnCall(t *testing.T) {
 		t.Fatal("asked for a second approval")
 	}
 }
+
+// Start from an uncovered direct chat and use the actual owner picker. The
+// first click must present a question, and Cancel must leave the chat alone.
+func TestGiveWeChatUncovered(t *testing.T) {
+	for _, tag := range []string{"zh-Hans", "en", "ja", "es"} {
+		t.Run(tag, func(t *testing.T) {
+			b := open(t, demo.Normal, pageChats)
+			b.speak(tag)
+			c := b.m.chatOf("c6")
+			if c.App != desk.WeChat || c.Scope != desk.Person {
+				t.Fatal("expected WeChat DM")
+			}
+			b.m.give(carried{do: desk.GiveChat, id: c.ID, name: c.Name, app: c.App, from: desk.OnCall}, "")
+			b.settle()
+			w := b.m.T
+			for _, yes := range []bool{false, true} {
+				if b.state(c.ID) != desk.Off {
+					t.Fatal("expected an uncovered chat")
+				}
+				b.click(b.whoOf(c.ID))
+				b.click(w.Talks.OnCall)
+				if q := b.m.question.Peek(); q == nil || q.Why != "cover" {
+					t.Fatal("no cover question")
+				}
+				b.has(w.Ask[desk.Cover].Title(c.Name))
+				if !yes {
+					b.click(w.Cancel)
+				} else {
+					b.click(w.Ask[desk.Cover].Yes)
+				}
+			}
+			if b.state(c.ID) != desk.Covered {
+				t.Fatal("chat still uncovered after confirmation")
+			}
+		})
+	}
+}

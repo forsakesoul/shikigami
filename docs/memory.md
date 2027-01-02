@@ -66,7 +66,16 @@ shikigami minutes import 2026-12-11T12:00:00+08:00 --summary-only < summary.txt
 shikigami minutes list
 ```
 
-Use an ID from the list with `shikigami minutes show <id>` to see the source and items or `shikigami minutes forget <id>` to remove the import. The original file stays intact. Local memory search reflects changes on its next refresh. General summary lines and uncertain items stay open. No recording or Lark sign-in is needed. The entries stay out of the answer model, daily reports, to-dos and promises.
+Use an ID from the list with `shikigami minutes show <id>` to see the source and items or `shikigami minutes forget <id>` to remove the import. The original file stays intact. Local memory search reflects changes on its next refresh. General summary lines and uncertain items stay open. No recording or Lark sign-in is needed. Imports stay out of AI answers, outgoing messages, promises and system reminders.
+
+Optionally add `Attendees: Lin, Jay` immediately after the title and use `@Lin Prepare the opening menu [2026-12-14]` for an assigned task. An assignee alone does not establish attendance. Use `show` to find task IDs and review selections. Both options below start off. Replace `on` with `off` to withdraw either choice. Reimporting resets choices and completion status for that meeting.
+
+```sh
+shikigami minutes daily <meeting-id> on
+shikigami minutes todo <meeting-id> <task-id> on
+```
+
+The first adds the meeting, decisions and counts of tasks and open items to that day's local report. The second adds one task to your desktop to-dos, where you can open the source summary.
 
 ### Choose recordings
 
@@ -87,7 +96,7 @@ What is to be done goes on from there. Nobody is written to.
 - The daily report lists the meetings of the day under "Recorded meetings", with what was decided.
 - On the memory map, a recording links to the people named on its tasks. A name or alias must match exactly one person. If two people share the name, neither gets a link.
 - A line such as `Attendees: Lin, Ana` links the recording to uniquely identified participants. A mention elsewhere does not count. The map also links a recent matter with the same person if its full title (at least four characters) appears in the meeting title. Its chats are one step away.
-- Matter details show related meetings and the last chat, newest first. If the latest meeting has decisions or tasks that differ in wording from the chat summary and the times are clear, a hint identifies the newer source. Open the sources to check. The outcome stays as written. Recording hits are excluded from AI answers.
+- Matter details show related meetings and the last chat, newest first. If the latest meeting has decisions or tasks that differ in wording from the chat summary and the times are clear, a hint identifies the newer source. When a single explicit date, time, quantity with units or switch state changes in otherwise matching text, the detail recommends the later source. Open the sources to check. The outcome stays as written. Recording hits are excluded from AI answers.
 
 What was kept can be searched, also with `shikigami recall`, and says which recording it is from. Recordings have no place, so it says that the place is not known. All of it stays on this computer. It takes memory-use, which is updated first if it is too old.
 

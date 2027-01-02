@@ -931,7 +931,7 @@ export class AppSession {
       if (to === "" || covers) { await release(); endGiving(this.desk, { kind, app: d.app, id: chat }); this.done(); return { from }; }
       const start: Act = { do: "start", target: target ?? { chat, name, scope: person ? "person" : "group", since: 0, ...(member && "peer" in member && typeof member.peer === "string" ? { peer: member.peer } : {}) } };
       // Nobody answers there without the session: that begins on-call, and is asked first.
-      const plans = this.plans();
+      const plans = this.plans(), pending = givingOf(this.desk, { kind, app: d.app, id: chat });
       return this.wonder(name, "cover", async () => {
         await this.allowed();
         if (this.plans() !== plans) throw new Refused("expired");
@@ -939,6 +939,8 @@ export class AppSession {
         const panel = (await perform(d, { do: "ask", name, then: start }, undefined, this.deps.now()))!;
         await perform(d, start, panel, this.deps.now());
         await release();
+        // Supersede only the old queued handoff or failure, never a newer choice.
+        if (pending && pending.state !== "opening") claim(this.desk, pending);
         this.done();
       });
     }
@@ -1438,7 +1440,10 @@ export class AppSession {
   private ais?: FoundAi[];
   private programs?: Programs;
   private finds?: Promise<AiId[]>;
+  private forceModelRefresh = false;
   lookAtAis(forceModels = true): Promise<AiId[]> {
+    // A manual refresh can join a background discovery already awaiting ask().
+    this.forceModelRefresh ||= forceModels;
     return (this.finds ??= (async () => {
       try {
         const prev = this.ais;
@@ -1446,11 +1451,12 @@ export class AppSession {
         this.ais = this.programs?.ais;
         const newlyReady = (this.ais ?? []).filter((x) => x.ready && !prev?.some((p) => p.id === x.id && p.ready)).map((x) => x.id);
         if (this.signingAi && this.ais?.some((x) => x.id === this.signingAi!.id && x.ready)) this.signingAi = undefined;
-        if (forceModels || prev === undefined || JSON.stringify(this.ais ?? []) !== JSON.stringify(prev)) this.lookAtModels(newlyReady);
+        if (this.forceModelRefresh || prev === undefined || JSON.stringify(this.ais ?? []) !== JSON.stringify(prev)) this.lookAtModels(newlyReady);
         return newlyReady;
       } catch {
         return []; /* as before */
       } finally {
+        this.forceModelRefresh = false;
         this.finds = undefined;
       }
     })());
@@ -1475,10 +1481,8 @@ export class AppSession {
     this.lights = Object.fromEntries((this.ais ?? []).flatMap((x) => { const l = smallOf(x.id, envFor(x.id, process.env)); return l ? [[x.id, l.name]] : []; }));
     if (!this.deps.models) return;
     if (this.asksModels) {
-      if (fresh.length > 0) {
-        for (const id of fresh) this.freshModels.add(id);
-        this.askModelsAgain = true;
-      }
+      for (const id of fresh) this.freshModels.add(id);
+      this.askModelsAgain = true;
       return;
     }
     if (fresh.length > 0) forgetEmptyModels(process.env, fresh);

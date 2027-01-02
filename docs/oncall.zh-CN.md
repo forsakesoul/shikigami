@@ -694,6 +694,7 @@ shikigami oncall wait done 0b1e
 - `shikigami oncall wait --stats --weekly` 对比今天之前连续两个 7 天，按 UTC 从 `from` 当天算到 `until` 前一天。`delta` 是近 7 天（`recent`）减前 7 天（`previous`）。
   - 飞书通知（`chat`）和等待清单（`wait`）各自保留最近 15 天的本地匿名日计数。有轮询或计数事件就算观察到一天（`observedDays`），不保证全天在线。某一来源一周不足 7 天，该周对应数字和差值为 `null`。旧累计数无法补回日数据。查询不会启动采集或安装定时任务。
   - `alreadyWaiting` 和 `alreadyAnswered` 分别统计 `wait --for me` 因还在等、已有答复而拦下的重复请求，不含 `--again`。`answers` 按答复日计，排除验证码、过期和无效时长。`meanAnswerMs` 是从登记到答复的总毫秒数除以答复数，没有答复时为 `null`。
+  - `userQuestions` 统计新登记的非验证码 `wait --for me`，其中带 `--again` 的记入 `explicitAgain`，也可能是另一件事。两者都不代表实际发出的消息数。`readyUntold` 取最后一个 UTC 日末次轮询时已做好、尚未划掉的件数，当天没有轮询就为 `null`。这三项需要新版观察满 7 天（`questionDays`），旧计数不能补齐。
   - `chatCandidates`、`merged`、`restoreCandidates`、`allWaiting` 与累计版口径相同。跳过的批次不能证明会话实际空醒了几次，`actualEmptyWakes` 保留为 `null`。
 - 手上的事都在等人时，式神会让会话结束这一轮，把自己设的定时也关掉。关不关由会话自己做，式神在外面停不了。
 - 在等别人的，总览里收成一行「几件在等别人」，点开才列。
@@ -1071,6 +1072,7 @@ Codex 单独确认项目和钩子。式神为聊天打开 Rex 标签后，如果
 - 登录身份会记住一分钟，只用于读消息。每次发消息前都重新核对，换了账号就不发。
 - 群里已有会话跟进时由它优先回复。全局接管期间，本机的会话掉线后由值班接上。
 - **Mac 卡顿时只查 Rex**，手动运行一次 `shikigami doctor --rex`。即使配置了任务服务，也会跳过账号和任务检查。只需保留这一行 JSON，别贴完整日志或进程截图。它不启动或重启 Rex，不采样、不监控、不上传。
+- **Mac 卡顿时查一次 CPU**。运行 `shikigami doctor --rex --cpu`，在检查 Rex 前读一次 CPU。`cpu` 按类别汇总，`topCpu` 按占用从高到低列出最多三个占用大于零的进程。100 表示一个核心。只区分 Rex、tccd、Claude、Codex 和式神，其余记作 `other`。读不到时为 `null`。不含进程号、路径或调用栈。
 - **隔夜卡顿**。复现前在终端运行 `shikigami doctor --rex --watch 720`，保持终端打开。每分钟写一行，持续 12 小时，按 Ctrl+C 可提前停止。只保留版本、Rex 状态和权限归属类别、运行时长、经过的分钟数，以及 Rex、tccd、Claude、Codex、式神和系统整体的 CPU 汇总。100 表示一个核心。电脑睡眠或卡住时可能缺行，缺行不能当作 CPU 为零。报告保存在 `~/.cache/shikigami/rex-health-*.jsonl`（设置过 XDG_CACHE_HOME 时以它为准）。不上传，查看完可以自行删除。只能用来对照时间，不能凭它判定卡死原因。
   - `shikigami`、`installedApp`、`macOS`、`rex` 分别是当前命令、常用安装目录里的 App、系统和正在响应的服务版本。读不到的值为 `null`。`status` 为 `timeout` 表示查询超时，`unavailable` 表示拿不到有效状态，都不能证明服务卡死。
   - `uptimeMinutes` 是服务已运行的整分钟数。若明显长于距升级过去的时间，说明它在升级前就已启动。重启后只能看到新服务，无法还原之前的现场。

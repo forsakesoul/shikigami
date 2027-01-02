@@ -3,7 +3,7 @@
 //
 // Three things keep a matter from being lost while the user is away: a session gets its own list back after its context was
 // compacted, a new session can take over from one that is gone, and with a free hand what can be undone goes on by itself.
-import { countWait, weekly } from "../../wait-stats.ts";
+import { countWait, recordWaitActivity, weekly } from "../../wait-stats.ts";
 import { claudeMemory } from "../../claude-context.ts";
 import { LETTERS, option, read, type Choice } from "../../choices.ts";
 import { dm } from "../../deliver.ts";
@@ -149,7 +149,9 @@ export async function bringBack(desk: Desk, at = Date.now(), memory: (owner: str
   countWait(desk, at);
   looked.set(desk, { ...was, at });
   const told = desk.get<Told | null>(TOLD) ?? {}, by = new Map<string, Item[]>();
-  for (const x of items(desk)) if (x.owner.startsWith("claude-")) by.set(x.owner, [...(by.get(x.owner) ?? []), x]);
+  const board = items(desk);
+  recordWaitActivity(desk, at, { readyUntold: board.filter(x => x.back?.ready !== undefined && x.back.off === undefined).length });
+  for (const x of board) if (x.owner.startsWith("claude-")) by.set(x.owner, [...(by.get(x.owner) ?? []), x]);
   for (const [owner, list] of by) {
     if (at - (was.tried.get(owner) ?? 0) < AGAIN_MS) continue;
     let c: Context | null = null;
@@ -326,5 +328,6 @@ export async function wait(desk: Desk, args: string[], session: () => string, o:
   try { a = await ask(desk, owner, what, at, undefined, { wait: { item: item.id, next, ...(opts.undo ? { undo: opts.undo } : {}), ...(code ? { code: true as const } : {}) }, ...(choice ? { choice } : {}), ...(sure ? { calm: true } : {}) }); }
   catch (e) { finish(desk, item.id, at); throw e; }
   put(desk, item.id, { ask: a.id }, at);
+  if (!code) recordWaitActivity(desk, at, { again });
   console.log((zh ? "记下了（" + item.id + "），用户在总览和手机上能点着答，答了会叫醒你。" + (code ? "先不要生成：用户点了「我在」会叫醒你，那时再做。" : sure ? "用户开着「放手做」，30 分钟没人答就按你建议的先做，到时会叫醒你。" : "没答之前不要做。") + "先做别的；没有别的可做就结束这一轮，不要定时来看。\n" : "Noted (" + item.id + "). The user can answer with one press, on the Mac or the phone, and that wakes you. " + (code ? "Do not make it yet: you are woken once they say that they are there. " : sure ? "They have Free hand on: without an answer in 30 minutes you are woken to go ahead with what you advise. " : "Do nothing of it before that. ") + "Go on with other work. If there is none, end your turn, and set no timer to look.\n") + list());
 }

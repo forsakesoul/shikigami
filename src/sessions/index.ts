@@ -452,10 +452,11 @@ export class Sessions {
       const base = join(dirname(this.deps.roots.db), "open-" + p.id.slice(0, 8)), file = base + ".ps1", what = base + ".json";
       let text = resume(file, dir, p.title, command);
       // The first message of a new session: in a file in the user's own folder, gone as soon as it was read.
-      if (text === null) { writeFileSync(what, JSON.stringify(command), { mode: 0o600 }); text = resume(file, dir, p.title, [...this.deps.windows.self, OPEN_COMMAND, what]); }
-      const where = text === null ? null : this.deps.windows.tab(file, text);
+      if (text === null) { writeFileSync(what, JSON.stringify(command), { mode: 0o600 }); text = resume(file, dir, p.title, [...this.deps.windows.self, OPEN_COMMAND, what], what); }
+      let where: string | null = null;
+      try { if (text !== null) where = this.deps.windows.tab(file, text); }
+      finally { if (where === null) for (const f of [file, what]) rmSync(f, { force: true }); }
       if (where !== null) return made(where);
-      for (const f of [file, what]) rmSync(f, { force: true });
       return;
     }
     if (!(await inside(this.history.terminal()))) await inside("Terminal");

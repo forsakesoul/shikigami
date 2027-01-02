@@ -52,6 +52,7 @@ type Thing struct {
 	People             []Someone
 	Steps              []Turn
 	Newer              string // chat or recording, only when their summaries differ
+	MeetingChanged     bool
 	FollowUp           []Whence
 	Links              []Tie
 	Words              []Tie // words and projects

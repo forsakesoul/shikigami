@@ -104,7 +104,7 @@ test("for a whole project: new sites are in it, with a line in the report the fi
   expect(await go()).toContain("The user is asked");
 });
 test("which sites are about money or passwords", () => {
-  for (const host of ["www.paypal.com", "bank.example.com", "deutsche-bank.de", "onlinebanking.example.com", "netbanking.example.in", "checkout.example.com", "dashboard.stripe.com", "www.alipay.com", "pay.weixin.qq.com", "vault.bitwarden.com", "my.1password.com", "www.cmbchina.com", "www.rakuten-sec.co.jp", "www.paypay.ne.jp", "app.wise.com", "http://paypal.com", "bank.example.com:8443"]) expect([host, guarded({ host })]).toEqual([host, true]);
+  for (const host of ["www.paypal.com", "bank.example.com", "deutsche-bank.de", "onlinebanking.example.com", "netbanking.example.in", "checkout.example.com", "dashboard.stripe.com", "www.alipay.com", "pay.weixin.qq.com", "vault.bitwarden.com", "my.1password.com", "www.cmbchina.com", "www.rakuten-sec.co.jp", "www.paypay.ne.jp", "app.wise.com", "http://paypal.com", "bank.example.com:8443", "internal.bank:8443", "vault:8080"]) expect([host, guarded({ host })]).toEqual([host, true]);
   for (const host of ["github.com", "jira.example.com", "www.notion.so", "gitlab.example.com", "paper.example.com", "app.linear.app"]) expect([host, guarded({ host })]).toEqual([host, false]);
   expect(guarded({ host: "shop.example.com", frame: "www.paypal.com" })).toBe(true);
   for (const host of ["", "a b.com", "https://x.com", "x.com/path", "-a.com", "bücher.example"]) expect(isSite({ ...HUB, host })).toBe(false);
@@ -168,6 +168,38 @@ test("a wrong password ends a yes for the whole project at that site alone, and 
   expect(await go()).toContain("Signed in");
   await app.look();
   expect(await go()).toContain("Signed in"); // it worked, so the whole project covers it again
+});
+test("a challenge at check time asks once without a vault grant and resumes only on the original site", async () => {
+  const origin = "https://" + HUB.host;
+  for (const data of [{}, { origin: "https://bad/path" }, { origin, url: "https://" + OTHER.host }, { origin, frame: "invalid" }]) {
+    page = { success: true, data: { ...data, needs: "123456" } };
+    await expect(go()).rejects.toThrow("Not signed in");
+    expect(open()).toHaveLength(0);
+  }
+  page = { success: true, data: { origin, frame: "https://id.example.org", needs: "123456", alreadySignedIn: true, item: "private-item" } };
+  await expect(go()).rejects.toThrow("waits for the user");
+  const a = open()[0]!;
+  expect(a.text).toContain(HUB.host);
+  expect(a.text).toContain("id.example.org");
+  expect(a.text).toContain("read the build log");
+  expect(JSON.stringify(a)).not.toMatch(/123456|private-item/);
+  await expect(go()).rejects.toThrow("Do not submit");
+  expect(open()).toHaveLength(1);
+  expect(decide(desk, a.id, "yes", "tab")).toBe(true);
+  await expect(go()).rejects.toThrow("not confirmed");
+  page = { success: true, data: { origin, alreadySignedIn: true } };
+  expect(await go()).toContain("original site");
+  expect(calls.every(c => c.includes("--check"))).toBe(true);
+  expect(calls.at(-1)).toContain(origin);
+  expect(kept).toHaveLength(0);
+});
+test("a claimed success at a different final origin is not recorded as signed in", async () => {
+  await go(); give(open()[0]!, "always");
+  result = { success: true, data: { signedIn: true, origin: "https://" + HUB.host, url: "https://" + OTHER.host + "/?private=123456" } };
+  await expect(go()).rejects.toThrow("not confirmed");
+  await app.look();
+  expect(entries(desk)).toMatchObject([{ result: "unsure" }]);
+  expect(JSON.stringify(entries(desk))).not.toContain("123456");
 });
 test("where the site waits for a person nothing is held, and the session tells the user", async () => {
   await go(); give(open()[0]!, "always");

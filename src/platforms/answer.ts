@@ -160,11 +160,15 @@ export async function answers(desk: Desk, desks: readonly Desk[] = [desk]): Prom
       }
       if (!put("go", { state: "out" })) return;
       if (a.comment !== undefined) {
-        const how = desk.get("paused") ? "paused" : !c || !desk.api.answerComment || desk.api.owner !== desk.plan().owner ? "failed" : await desk.api.answerComment(c, a.text!, a.id).catch(() => "unsure" as const);
+        if (!c?.owner || c.owner !== desk.api.owner || c.owner !== desk.plan()?.owner || c.done || c.drop || c.unsure || !desk.api.answerComment) {
+          put("out", { state: "draft", trouble: "failed" });
+          return;
+        }
+        const how = desk.get("paused") ? "paused" : await desk.api.answerComment(c, a.text!, a.id).catch(() => "unsure" as const);
         if (how === "unsure") uncertainComment(desk, desks, a);
         if (how !== "sent") { put("out", { state: "draft", trouble: how }); return; }
         if (a.auto) recordMoment(desk, a.comment, a.text!, false);
-        else { manualWorked(desk); markComment(desk, a.comment, { done: true }); }
+        else { manualWorked(desk, c.owner); markComment(desk, a.comment, { done: true }); }
         desk.db.run("delete from local where k=?", [KEY + chat]);
         return;
       }

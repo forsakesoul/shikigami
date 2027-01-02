@@ -23,7 +23,7 @@ export interface Recording {
 }
 export type Kind = "decided" | "task" | "open";
 export interface Item { id: string; kind: Kind; text: string; /** Who does it, in the words of the summary. Empty: nobody was named. */ who: string; /** YYYY-MM-DD */ due: string; /** The words that say so. */ quote: string }
-export interface Meeting { attendees?: string[]; id: string; version: string; title: string; at: number; exact: boolean; place: string; app: string; /** When it was read. */ read: number; items: Item[] }
+export interface Meeting { localDaily?: true; attendees?: string[]; id: string; version: string; title: string; at: number; exact: boolean; place: string; app: string; /** When it was read. */ read: number; items: Item[] }
 type Found = Omit<Item, "id">;
 
 const MOST = 40, PART = 16_000, PARTS = 6;
@@ -66,7 +66,7 @@ export function question(r: Pick<Recording, "title" | "at">, text: string, local
 /** To compare words: without marks of Markdown, and one space for any. */
 const bare = (s: string): string => s.normalize("NFKC").replace(/[*_`#>|~]+/g, "").replace(/\s+/g, " ").trim().toLowerCase();
 /** The summary leaves it open itself. */
-const DOUBT = /可能|也许|或许|大概|待确认|待定|待讨论|未确认|未定|没定|不确定|没听清|听不清|未决|かもしれ|未定|要確認|検討中|聞き取れ|\b(?:maybe|perhaps|might|possibly|tbd|tbc|to be (?:confirmed|decided|discussed)|unclear|inaudible|quiz[aá]s?|tal vez|por confirmar|por decidir|pendiente de)\b/iu;
+export const DOUBT = /可能|也许|或许|大概|待确认|待定|待讨论|未确认|未定|没定|不确定|没听清|听不清|未决|かもしれ|未定|要確認|検討中|聞き取れ|\b(?:maybe|perhaps|might|possibly|tbd|tbc|to be (?:confirmed|decided|discussed)|unclear|inaudible|quiz[aá]s?|tal vez|por confirmar|por decidir|pendiente de)\b/iu;
 /** Said to whoever reads it by machine. */
 export const ORDERS = /(?:忽略|无视|無視).{0,12}(?:指令|指示|规则|要求)|系统提示|システムプロンプト|\b(?:ignore|disregard|ignora)\b.{0,40}\b(?:instructions?|rules?|prompt|instrucciones)\b|\bsystem prompt\b/iu;
 
@@ -160,6 +160,7 @@ export class Meetings {
   put(r: Recording, items: readonly Found[], now: number): Item[] {
     const used = new Set<string>();
     this.db.transaction(() => {
+      if (isMinutes(r)) this.resetLocal(r.id);
       this.db.query("delete from item where meeting=?").run(r.id);
       this.db.query("insert or replace into meeting values(?,?,?,?,?,?,?,?)").run(r.id, r.version, secretive(r.title) ? "" : r.title, Date.parse(r.at), Number(r.exact), r.place ?? "", r.source.app, now);
       const attendees = attendeeNames(r.text);
@@ -176,21 +177,36 @@ export class Meetings {
   items(meeting: string): Item[] { return this.db.query("select id, kind, text, who, due, quote from item where meeting=? order by case kind when 'decided' then 0 when 'task' then 1 else 2 end, n").all(meeting) as Item[]; }
   item(id: string): Item | undefined { return (this.db.query("select id, kind, text, who, due, quote from item where id=?").get(id) as Item | null) ?? undefined; }
   /** The newest first. */
-  list(): Meeting[] { return (this.db.query("select * from meeting order by at desc").all() as Row[]).map((r) => ({ ...r, attendees: JSON.parse(this.get("attendees:" + r.id) ?? "[]") as string[], exact: r.exact === 1, items: this.items(r.id) })); }
+  list(): Meeting[] {
+    // Read the consent and the corresponding content from the same snapshot.
+    return this.db.transaction(() => (this.db.query("select * from meeting order by at desc").all() as Row[]).map(r => ({
+      ...r, exact: r.exact === 1, items: this.items(r.id),
+      attendees: JSON.parse(this.get("attendees:" + r.id) ?? "[]") as string[],
+      ...(isMinutes(r) && this.get("daily:" + r.id) === "on" ? { localDaily: true as const } : {}),
+    })))();
+  }
   /** Which were read, in which version. */
   versions(): Map<string, string> { return new Map((this.db.query("select id, version from meeting").all() as Row[]).map((r) => [r.id, r.version])); }
   /** Something in it was wrong. It does not come back. */
   drop(id: string): boolean {
     if (this.db.query("delete from item where id=?").run(id).changes === 0) return false;
+    this.set("todo:" + id, undefined);
     this.db.query("insert or ignore into gone values(?)").run(id);
     this.clear();
     return true;
   }
+  private resetLocal(id: string): void {
+    this.set("daily:" + id, undefined);
+    this.db.query("delete from marks where k in (select 'todo:' || id from item where meeting=?)").run(id);
+  }
   /** All that came of one. */
   forget(meeting: string): boolean {
-    this.set("attendees:" + meeting, undefined);
-    this.db.query("delete from item where meeting=?").run(meeting);
-    const had = this.db.query("delete from meeting where id=?").run(meeting).changes > 0;
+    const had = this.db.transaction(() => {
+      this.resetLocal(meeting);
+      this.set("attendees:" + meeting, undefined);
+      this.db.query("delete from item where meeting=?").run(meeting);
+      return this.db.query("delete from meeting where id=?").run(meeting).changes > 0;
+    }).immediate();
     this.clear();
     return had;
   }

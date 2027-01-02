@@ -16,7 +16,7 @@ test("a command line comes apart as Windows does it", () => {
 
 test("the script says nothing that PowerShell would run or lose", () => {
   const text = script("C:\\t\\o'k.ps1", "C:\\it’s; here", "a'b\n$(x)", ["claude", "--name", "$env:X; calc", "--resume", "id"])!;
-  expect(text.split("\r\n")).toEqual(["Remove-Item -LiteralPath 'C:\\t\\o''k.ps1'", "$Host.UI.RawUI.WindowTitle = 'a''b $(x)'", "Set-Location -LiteralPath 'C:\\it’’s; here'", "& 'claude' '--name' '$env:X; calc' '--resume' 'id'", ""]);
+  expect(text.split("\r\n")).toEqual(["Remove-Item -LiteralPath 'C:\\t\\o''k.ps1'", "$Host.UI.RawUI.WindowTitle = 'a''b $(x)'", "Set-Location -LiteralPath 'C:\\it’’s; here' -ErrorAction Stop", "& 'claude' '--name' '$env:X; calc' '--resume' 'id'", ""]);
   expect(script("f", "d", "t", ["claude", "--settings", '{"a":1}'])).toBeNull();
 });
 
@@ -63,10 +63,15 @@ test("a closed session opens once; one that runs is found and never opened twice
   expect(await s.start(C, "Owen", command, dir)).toBe("Windows Terminal");
   expect(opened[1]).toContain("& 'C:\\shikigami.exe' '_open' '" + what + "'");
   expect(opened[1]).not.toContain("this");
+  expect(opened[1]).toContain("} catch {\r\nRemove-Item -LiteralPath '" + what + "' -Force -ErrorAction SilentlyContinue");
   expect(JSON.parse(readFileSync(what, "utf8"))).toEqual(command);
   terminal = null;
   expect(await s.start(C, "Owen", command, dir)).toBeNull();
   expect(existsSync(what)).toBeFalse();
+  deps.windows!.tab = (file, text) => { writeFileSync(file, text); throw Error("terminal failed"); };
+  await expect(s.start(C, "Owen", command, dir)).rejects.toThrow("terminal failed");
+  expect(existsSync(what)).toBeFalse();
+  expect(existsSync(what.replace(/\.json$/, ".ps1"))).toBeFalse();
   s.history.close(); // Windows deletes no file that is open
 });
 

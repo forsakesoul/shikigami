@@ -156,6 +156,9 @@ func (m *Model) recorded(b bond, on bool) bool {
 
 // fits tells whether a page or part belongs to what is connected.
 func (m *Model) fits(part string) bool {
+	if part == pageTodos && slices.ContainsFunc(m.todos().Items, func(t desk.Todo) bool { return t.Recording != "" }) {
+		return true
+	}
 	return len(goesBy[part]) == 0 || slices.ContainsFunc(goesBy[part], m.linked)
 }
 

@@ -19,6 +19,7 @@ type Memory struct {
 	SplitDone, SameDone, OtherDone   string
 	Came, Steps, People, Places      string
 	ChatNewer, MeetingNewer, Related string
+	ChatChanged, MeetingChanged      string
 	Sessions, Notes                  string
 	Why                              map[string]string
 	Kind                             map[string]string
@@ -66,6 +67,7 @@ var memoryZh = Memory{
 	With: func(n string) string { return "和 " + n + " 有关的事" }, All: "看全部",
 	Waits: func(n string) string { return "等 " + n }, Done: "办完了", Going: "还没完", Quiet: "有一阵没动静",
 	Same: "这两件是同一件事吗？", SameYes: "是同一件", SameNo: "不是", Split: "拆开", SplitDone: "拆成两件了", SameDone: "合成一件了", OtherDone: "记住了，是两件事",
+	ChatChanged: "同一项的说法有变化，以较晚的聊天为准。", MeetingChanged: "同一项的说法有变化，以较晚的会议纪要为准。",
 	ChatNewer: "聊天在会后有了新进展，请核对两处说法。", MeetingNewer: "会议在聊天之后召开，请核对两处说法。", Related: "相关会议与聊天",
 	Came: "定了什么", Steps: "来龙去脉", People: "涉及的人", Places: "在哪聊的", Sessions: "会话", Notes: "相关笔记",
 	Why:  map[string]string{"attended": "纪要列为参会人", "assigned": "纪要里写的负责人", "with": "跟这个人聊的", "asked": "在这里聊过", "named": "这个人在聊天里", "worked": "是它做的", "cited": "会话里写到了这条笔记", "agreed": "在同一个聊天里说定的", "about": "说的是同一件事", "topic": "日报归在这一类", "given": "日报里说到", "project": "是这个项目的", "titled": "标题里就有", "written": "结果里写到"},
@@ -94,6 +96,7 @@ var memoryEn = Memory{
 	With: func(n string) string { return "With " + n }, All: "See all",
 	Waits: func(n string) string { return "Waiting for " + n }, Done: "Done", Going: "Still open", Quiet: "Nothing heard for a while",
 	Same: "Are these the same matter?", SameYes: "The same", SameNo: "No, two", Split: "Split off", SplitDone: "It is a matter of its own now", SameDone: "They are one matter now", OtherDone: "Noted: two matters",
+	ChatChanged: "The value changed. Use the later chat.", MeetingChanged: "The value changed. Use the later meeting notes.",
 	ChatNewer: "The chat is more recent. Check how it differs from the meeting notes.", MeetingNewer: "The meeting is more recent. Check how its notes differ from the chat.", Related: "Related meetings and chat",
 	Came: "What was decided", Steps: "How it went", People: "People", Places: "Where it was talked about", Sessions: "Sessions", Notes: "Notes",
 	Why:  map[string]string{"attended": "Listed as attending", "assigned": "Named on a task in the meeting notes", "with": "You talked with them", "asked": "It was talked about here", "named": "They were in the chat", "worked": "It did the work", "cited": "A session wrote about this note", "agreed": "Agreed in the same chat", "about": "It is about the same thing", "topic": "The daily report files it under this", "given": "Named in the daily report", "project": "Part of this project", "titled": "In the title", "written": "In what came of it"},
@@ -125,6 +128,7 @@ var memoryJa = Memory{
 	With: func(n string) string { return n + "さんに関する件" }, All: "すべて見る",
 	Waits: func(n string) string { return n + "待ち" }, Done: "完了", Going: "継続中", Quiet: "しばらく動きなし",
 	Same: "この 2 つは同じ件ですか？", SameYes: "同じ件", SameNo: "別の件", Split: "切り離す", SplitDone: "別の件に分けました", SameDone: "1 つの件にまとめました", OtherDone: "別の件として覚えました",
+	ChatChanged: "内容が変わりました。新しいチャットを優先してください。", MeetingChanged: "内容が変わりました。新しい議事録を優先してください。",
 	ChatNewer: "チャットの方が新しいです。議事録との違いを確認してください。", MeetingNewer: "会議の方が新しいです。チャットとの違いを確認してください。", Related: "関連する会議とチャット",
 	Came: "決まったこと", Steps: "これまでの流れ", People: "関係する人", Places: "話した場所", Sessions: "セッション", Notes: "関連するメモ",
 	Why:  map[string]string{"attended": "参加者として記載", "assigned": "議事録に記載された担当者", "with": "この人と話しました", "asked": "ここで話しました", "named": "チャットにいました", "worked": "作業をしました", "cited": "セッションがこのメモに触れました", "agreed": "同じチャットで決まりました", "about": "同じ件についてです", "topic": "日報でこの分類です", "given": "日報に出てきました", "project": "このプロジェクトの件です", "titled": "件名に入っています", "written": "結果に書いてあります"},
@@ -155,6 +159,7 @@ var memoryEs = Memory{
 	With: func(n string) string { return "Con " + n }, All: "Ver todo",
 	Waits: func(n string) string { return "Espera a " + n }, Done: "Terminado", Going: "Sin terminar", Quiet: "Sin novedades desde hace tiempo",
 	Same: "¿Son el mismo asunto?", SameYes: "Es el mismo", SameNo: "No, son dos", Split: "Separar", SplitDone: "Ahora es un asunto aparte", SameDone: "Ahora son un solo asunto", OtherDone: "Anotado: son dos asuntos",
+	ChatChanged: "El valor cambió. Usa el chat más reciente.", MeetingChanged: "El valor cambió. Usa las notas de la reunión más reciente.",
 	ChatNewer: "El chat es más reciente. Revisa las diferencias con las notas de la reunión.", MeetingNewer: "La reunión es más reciente. Revisa las diferencias con el chat.", Related: "Reuniones y chat relacionados",
 	Came: "Qué se decidió", Steps: "Cómo fue", People: "Personas", Places: "Dónde se habló", Sessions: "Sesiones", Notes: "Notas",
 	Why:  map[string]string{"attended": "Figura como asistente", "assigned": "Responsable de una tarea según el acta", "with": "Se habló con esta persona", "asked": "Se habló aquí", "named": "Estaba en el chat", "worked": "Hizo el trabajo", "cited": "Una sesión escribió sobre esta nota", "agreed": "Se acordó en el mismo chat", "about": "Trata de lo mismo", "topic": "El informe diario lo clasifica así", "given": "Aparece en el informe diario", "project": "Es de este proyecto", "titled": "Está en el título", "written": "Está en el resultado"},

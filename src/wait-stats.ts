@@ -42,6 +42,24 @@ export function countWait(desk: Desk, at: number, add?: (row: WaitDay) => void):
   }).immediate();
 }
 
+// New counters start independently of legacy wait days. A question is not
+// evidence that the board was polled, and a backlog is a gauge, never a sum.
+const QUESTIONS = "wait-questions-v1";
+const questions = () => ({ userQuestions: 0, explicitAgain: 0 });
+type QuestionDay = ReturnType<typeof questions> & { readyUntold?: number };
+export function recordWaitActivity(desk: Desk, at: number, event: { again: boolean } | { readyUntold: number }) {
+  if ("readyUntold" in event && desk.get<Days<QuestionDay>>(QUESTIONS)?.[day(at)]?.readyUntold === event.readyUntold) return;
+  desk.db.transaction(() => {
+    const days = desk.get<Days<QuestionDay>>(QUESTIONS) ?? {};
+    const row = bucket<QuestionDay>(days, at, questions);
+    if ("again" in event) {
+      row.userQuestions++;
+      if (event.again) row.explicitAgain++;
+    } else row.readyUntold = event.readyUntold;
+    desk.set(QUESTIONS, days);
+  }).immediate();
+}
+
 function total<K extends string>(days: Days<Record<K, number>>, start: number, empty: () => Record<K, number>) {
   const sum = empty(), keys = Object.keys(sum) as K[];
   let observedDays = 0;
@@ -57,13 +75,20 @@ function total<K extends string>(days: Days<Record<K, number>>, start: number, e
 const date = (d: number) => new Date(d * DAY).toISOString().slice(0, 10);
 export function weekly(desk: Desk, at: number) {
   const chats = desk.wake().chatDays ?? {}, records = desk.get<Days<WaitDay>>(KEY) ?? {};
+  const activity = desk.get<Days<QuestionDay>>(QUESTIONS) ?? {};
   function week(start: number) {
     const batch = total(chats, start, chat), board = total(records, start, waits);
+    const asks = total<keyof ReturnType<typeof questions>>(activity, start, questions);
+    const pending = activity[start + 6]?.readyUntold;
     const c = batch.counts, w = board.counts;
     return {
       from: date(start), until: date(start + 7),
       observedDays: { chat: batch.observedDays, wait: board.observedDays },
+      questionDays: asks.observedDays,
       metrics: {
+        userQuestions: asks.counts?.userQuestions ?? null,
+        explicitAgain: asks.counts?.explicitAgain ?? null,
+        readyUntold: asks.counts && pending !== undefined && Number.isSafeInteger(pending) && pending >= 0 ? pending : null,
         chatCandidates: c?.candidates ?? null, merged: c?.merged ?? null,
         restoreCandidates: w?.candidates ?? null, allWaiting: w?.allWaiting ?? null,
         alreadyWaiting: w?.alreadyWaiting ?? null, alreadyAnswered: w?.alreadyAnswered ?? null,

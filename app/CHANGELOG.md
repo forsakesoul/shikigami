@@ -1,5 +1,13 @@
 # Shikigami for Mac
 
+## 0.52.0
+
+- The menu bar panel follows the display you clicked. Settings shows installed AIs that still need sign-in and refreshes after you return.
+- Choose which imported meeting summaries and tasks appear in local daily reports and to-dos. Review a changed date, time, amount or switch in Memory.
+- Confirming on-call for a WeChat chat clears an obsolete queued handoff. A changed account invalidates previous WeCom drafts and unverified Moments replies.
+- Tested with fictional data. Multi-display placement and real sign-ins still need device checks.
+- Needs shikigami 0.108.0.
+
 ## 0.51.0
 
 - People on the phone opens on the same rings as the desktop. Contact cards show impressions by date and an interactive preview of related matters. Contact thumbnails are fetched on demand and kept off disk.

@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { shikigamiHome, type Env } from "./update-state.ts";
 
 export const holdPath = (env: Env = process.env): string => join(shikigamiHome(env), "wechat-upgrade.json");
+// Terminal setup can overlap a Tools upgrade. Each clears only its own mark.
+export const setupHoldPath = (): string => holdPath() + ".setup";
 /** Runs `work` with the mark there. Should this process end in between, the mark is over after `ms`. */
 export async function whileUpgrading<T>(ids: readonly string[], ms: number, work: () => Promise<T>, env: Env = process.env, now = Date.now()): Promise<T> {
   if (!ids.includes("wechat-use")) return work();

@@ -295,7 +295,7 @@ export class WechatApi implements DeskApi {
     const word = (v: unknown): string => (typeof v === "string" ? v.trim() : ""), ID = /^[\w-]{1,64}$/;
     const out = rows.flatMap((x): Comment[] => {
       const post = word(x.post_id), comment = word(x.comment_id), by = word(x.from_wxid), to = word(x.reply_to_wxid), text = word(x.content), at = (Number(x.create_time) || 0) * 1000;
-      if (x.action_type !== "comment" || !ID.test(post) || !ID.test(comment) || text === "" || at < from || x.post_author_wxid !== this.owner || by === this.owner || !WECHAT_CHAT_RE.test(by) || (to !== "" && to !== this.owner)) return [];
+      if (x.action_type !== "comment" || !ID.test(post) || !ID.test(comment) || text === "" || at < from || x.post_author_wxid !== this.owner || by === this.owner || !WECHAT_CHAT_RE.test(by) || (to !== "" ? to !== this.owner : x.reply_to_comment_id != null)) return [];
       return [{ id: this.id("sns:" + post + ":" + comment), post, comment, who: this.id(by), name: word(x.from_nickname) || by, text: text.slice(0, 300), at, said: "", ...(to !== "" ? { mine: true as const } : {}) }];
     }).filter((c) => !known.has(c.id));
     if (out.length === 0) return out;
@@ -630,6 +630,8 @@ function answerOf(r: { code: number | null; stdout: string }, id: string): "sent
   let out: unknown;
   try { out = JSON.parse(r.stdout); } catch { return r.code === 2 && r.stdout.trim() === "" ? "failed" : "unsure"; } // 2 without a word: it did not take the options
   if (!isObject(out) || (out.request_id !== undefined && out.request_id !== id)) return "unsure";
+  // Only a receipt for this request proves delivery or permits a status lookup.
+  if (out.state !== undefined && out.request_id !== id) return "unsure";
   if (out.state === "sent" && r.code === 0) return "sent";
   if (out.state === "unknown" && r.code === 3) return "unknown";
   if (out.state === undefined && out.ok === false && r.code !== null && out.exit_code === r.code) return "failed"; // no longer allowed to run

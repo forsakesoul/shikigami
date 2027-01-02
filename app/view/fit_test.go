@@ -321,3 +321,18 @@ func TestFitShots(t *testing.T) {
 		}
 	}
 }
+
+func TestLocalMeetingWithoutMailOrNotes(t *testing.T) {
+	b := open(t, demo.Normal, pageMemory)
+	b.only()
+	b.m.root().MemoryList.Set(1)
+	b.alter(func(x *desk.Snapshot) {
+		x.Mail = nil
+		x.Todos = &desk.Todos{Level: "off", Items: []desk.Todo{{Title: "Local task", Recording: "minutes:abc"}}}
+		x.Notes = &desk.Notes{State: "none", Recordings: &desk.Recordings{Shown: true, List: []desk.Recording{{ID: "minutes:abc", Title: "Local summary", State: "read", Open: true}}}}
+	})
+	if !b.m.placed(pageTodos) {
+		t.Fatal("local tasks hidden without mail")
+	}
+	b.has("Local summary")
+}

@@ -82,7 +82,7 @@ Turn it on in the Mac app under **Settings > Connections > WeCom**. Its page sho
 
 ```sh
 shikigami wecom on                     # off stops it and deletes the messages kept here
-shikigami wecom groups
+shikigami wecom groups                 # use the group ID instead of its name if two names match
 shikigami wecom cover group "Build"    # drafts for this group; take back "Build" ends it
 shikigami wecom waiting                # what waits, with drafts
 shikigami wecom done 1
