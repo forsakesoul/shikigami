@@ -25,8 +25,8 @@ func (m *Model) Panel(open func(), quit func()) func() {
 
 func (m *Model) panel(open func(), quit func()) {
 	t := m.T
-	// Opaque: the material of a popover follows the system and not the
-	// look chosen in the app.
+	// Opaque: the flyout is transparent and paints its own background in the
+	// appearance chosen in the app.
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background)).Children(func() {
 		ui.DynamicOn(m.phase.Get, func(p phase) {
 			switch p {
