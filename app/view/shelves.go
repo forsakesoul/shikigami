@@ -303,6 +303,9 @@ func (m *Model) enter(id string) {
 		m.madeOn.Set(madeRules)
 	default:
 		m.madeOn.Set(madeShelf + ":" + id)
+		if id == setAI {
+			m.refreshAI()
+		}
 	}
 }
 

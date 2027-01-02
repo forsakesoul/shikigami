@@ -1,9 +1,12 @@
 package view
 
 import (
+	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -341,3 +344,131 @@ func TestChooseAntigravityWithoutModel(t *testing.T) {
 		t.Errorf("stale model %+v", x)
 	}
 }
+
+type recordAI struct {
+	desk.Service
+	mu      sync.Mutex
+	actions []desk.Action
+}
+
+func (r *recordAI) Do(ctx context.Context, a desk.Action) (*desk.Question, error) {
+	r.mu.Lock()
+	r.actions = append(r.actions, a)
+	r.mu.Unlock()
+	return nil, nil
+}
+
+func (r *recordAI) has(do desk.Verb, id string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, a := range r.actions {
+		if a.Do == do && a.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// Other AIs that are installed but not signed in stay visible under Settings > AI
+// one per row with their own sign-in action, and refresh automatically when entering
+// the page or returning to the window.
+func TestOtherUnreadyAIsInSettings(t *testing.T) {
+	b := within(t, demo.Normal, setAI)
+	rec := &recordAI{Service: b.d}
+	b.m.svc = rec
+	w := b.m.T.AI
+	signIn := b.m.T.Extras.SignIn
+
+	b.alter(func(s *desk.Snapshot) {
+		s.AI = &desk.AI{
+			On: "codex", Name: "Codex", Chosen: true,
+			Found: []desk.FoundAI{
+				{ID: "codex", Name: "Codex", Ready: true},
+				{ID: "claude", Name: "Claude Code", Why: "signin"},
+				{ID: "agy", Name: "Antigravity CLI", Why: "signin"},
+				{ID: "opencode", Name: "OpenCode"},
+			},
+		}
+	})
+	b.settle()
+	b.has(w.Other, "Claude Code", "Antigravity CLI", "OpenCode", w.SignedOut, mSignIn(b), w.Again)
+	if dir := os.Getenv("SHOTS"); dir != "" {
+		b.tt = ui.NewTester(b.m.Main, 1000, 760)
+		b.settle()
+		shoot(t, filepath.Join(dir, "other-unready.png"), b.tt.Image())
+	}
+
+	b.click(signIn("Antigravity CLI"))
+	if !rec.has(desk.SignInAI, "agy") {
+		t.Error("did not trigger SignInAI for agy")
+	}
+	b.click(signIn("Claude Code"))
+	if !rec.has(desk.SignInAI, "claude") {
+		t.Error("did not trigger SignInAI for claude")
+	}
+	b.click(w.Again)
+	if !rec.has(desk.LookAI, "") {
+		t.Error("did not trigger LookAI")
+	}
+
+	// Returning to the app window while on Settings > AI quietly refreshes AI state.
+	rec.mu.Lock()
+	rec.actions = nil
+	rec.mu.Unlock()
+	b.m.aiLookAt = time.Now().Add(-rereadAfter)
+	b.m.Front(true)
+	b.settleFor(30 * time.Millisecond)
+	if !rec.has(desk.LookAI, "") {
+		t.Error("Front(true) on AI settings did not trigger LookAI")
+	}
+
+	// Once signed in and ready, the section disappears cleanly.
+	b.alter(func(s *desk.Snapshot) {
+		s.AI = &desk.AI{
+			On: "codex", Name: "Codex", Chosen: true,
+			Found: []desk.FoundAI{
+				{ID: "codex", Name: "Codex", Ready: true},
+				{ID: "agy", Name: "Antigravity CLI", Ready: true},
+			},
+		}
+	})
+	b.settle()
+	if b.tt.HasText(w.Other) || b.tt.HasText(w.Again) {
+		t.Error("still shows other-AI section after all AIs are ready")
+	}
+
+	// When another AI is already shown by lacking, it is not duplicated, while
+	// remaining unready AIs still appear with their own sign-in row.
+	b.alter(func(s *desk.Snapshot) {
+		s.AI = &desk.AI{
+			On: "codex", Name: "Codex", Chosen: true,
+			Found: []desk.FoundAI{
+				{ID: "codex", Name: "Codex", Why: "key", Lacks: "RELAY_KEY"},
+				{ID: "agy", Name: "Antigravity CLI", Why: "signin"},
+			},
+		}
+	})
+	b.settle()
+	b.has(w.Lack("key", "Codex", "RELAY_KEY"), w.Other, "Antigravity CLI", w.SignedOut)
+	b.click(signIn("Antigravity CLI"))
+
+	// Remote/paired view hides local terminal sign-in buttons.
+	b.m.host = new(Model)
+	b.m.whole = true
+	b.alter(func(s *desk.Snapshot) {
+		s.AI = &desk.AI{
+			On: "codex", Name: "Codex", Chosen: true,
+			Found: []desk.FoundAI{
+				{ID: "codex", Name: "Codex", Ready: true},
+				{ID: "agy", Name: "Antigravity CLI", Why: "signin"},
+			},
+		}
+	})
+	b.settle()
+	b.has(w.Other, "Antigravity CLI", w.SignedOut, w.Again)
+	if slices.Contains(b.tt.Texts(), mSignIn(b)) {
+		t.Error("offers local sign-in on remote Mac")
+	}
+}
+
+func mSignIn(b *bench) string { return b.m.T.Apps.SignIn }

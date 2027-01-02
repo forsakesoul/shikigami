@@ -127,7 +127,7 @@ import { ASK_COMMAND, Recommended, type Programs } from "../../recommended.ts";
 import { dropPlugin, knownPlugins, outcomes, type Known, type Outcome } from "../../plugins.ts";
 import { setSpare, spareOf, spareSince } from "../../ai-spare.ts";
 import { AI_NAME, AIS, choiceOf, choose as chooseAi, envFor, firstOf, permit, programOf, refused, SERVED, sessionAi, setSorter, type Ai, type AiId, type FoundAi } from "../../ai.ts";
-import { MODELS_COMMAND, type Models } from "../../ai-models.ts";
+import { forgetEmptyModels, MODELS_COMMAND, type Models } from "../../ai-models.ts";
 import { spent } from "../../ai-use.ts";
 import { smallOf } from "../../confined.ts";
 import { LEVELS, levelOf, setLevel } from "../../triage.ts";
@@ -692,7 +692,7 @@ export class AppSession {
           this.changed();
           return { id, ok: {} };
         case "notified": this.notices?.told(m.notice, m.how); return { id, ok: {} };
-        case "front": { const was = this.front; this.front = m.on !== false; if (this.front && !was) this.changed(); return { id, ok: {} }; }
+        case "front": { const was = this.front; this.front = m.on !== false; if (this.front && !was) { this.changed(); if (this.waitsAi) void this.lookAtSigningAi(); } return { id, ok: {} }; }
         case "confirm": await this.confirm(m.question); return { id, ok: {} };
         case "shift": return { id, ok: await this.inTurn(() => this.shift(m)) };
         default: throw new Refused("unknown");
@@ -1423,28 +1423,45 @@ export class AppSession {
     }
   }
   private lang(): Locale { return this.locale ?? localeOf(this.desk.get("locale")); }
+  /** The user went to sign in to an AI in Terminal. Keep looking until it is ready or the window passes. */
+  private signingAi?: { id: string; until: number };
+  get waitsAi(): boolean { return this.signingAi !== undefined && this.deps.now() < this.signingAi.until; }
   /** The program asks in Terminal and the browser; nothing of the account passes through here. */
   private async signInToAi(id: string): Promise<undefined> {
     // One whose login is in the keychain is signed in once more, for Shikigami alone.
-    const script = signInScript(id, this.ais?.find((x) => x.id === id)?.why === "keychain", process.env);
+    const script = signInScript(id, this.ais?.find((x) => x.id === id)?.why === "keychain", process.env, this.lang());
     if (script === null) throw new Refused("gone");
     if ((await this.inTerminal("ai-login.command", script)) === null) throw new Refused("failed");
+    this.signingAi = { id, until: this.deps.now() + SIGNING_MS };
     return undefined;
   }
   private ais?: FoundAi[];
   private programs?: Programs;
   private finds?: Promise<void>;
-  lookAtAis(): Promise<void> { return (this.finds ??= (async () => { try { this.programs = await this.deps.ask?.(); this.ais = this.programs?.ais; this.lookAtModels(); } catch { /* as before */ } finally { this.finds = undefined; } })()); }
+  lookAtAis(forceModels = true): Promise<void> { return (this.finds ??= (async () => { try { const prev = this.ais; this.programs = await this.deps.ask?.(); this.ais = this.programs?.ais; const newlyReady = (this.ais ?? []).filter((x) => x.ready && !prev?.some((p) => p.id === x.id && p.ready)).map((x) => x.id); if (newlyReady.length > 0) forgetEmptyModels(process.env, newlyReady); if (this.signingAi && this.ais?.some((x) => x.id === this.signingAi!.id && x.ready)) this.signingAi = undefined; if (forceModels || prev === undefined || JSON.stringify(this.ais ?? []) !== JSON.stringify(prev)) this.lookAtModels(newlyReady.length > 0); } catch { /* as before */ } finally { this.finds = undefined; } })()); }
+  /** Checks whether the AI being signed in to is now ready, and pushes the change right away. */
+  async lookAtSigningAi(): Promise<void> {
+    if (!this.waitsAi) { this.signingAi = undefined; return; }
+    const before = JSON.stringify(this.ais ?? []);
+    await this.lookAtAis(false);
+    if (this.ais?.find((x) => x.id === choiceOf(process.env)?.id)?.ready) await this.aiWorks();
+    if (JSON.stringify(this.ais ?? []) !== before) this.changed();
+  }
   private models: Models = {};
   /** The small one of each, by its name. */
   private lights: Partial<Record<AiId, string>> = {};
   private asksModels = false;
+  private askModelsAgain = false;
   /** Comes after the AIs, as the programs take their time. */
-  private lookAtModels(): void {
+  private lookAtModels(again = false): void {
     this.lights = Object.fromEntries((this.ais ?? []).flatMap((x) => { const l = smallOf(x.id, envFor(x.id, process.env)); return l ? [[x.id, l.name]] : []; }));
-    if (this.asksModels || !this.deps.models) return;
+    if (!this.deps.models) return;
+    if (this.asksModels) { if (again) this.askModelsAgain = true; return; }
     this.asksModels = true;
-    void this.deps.models().then((m) => { this.models = m; this.changed(); }, () => { /* as before */ }).finally(() => { this.asksModels = false; });
+    void this.deps.models().then((m) => { this.models = m; this.changed(); }, () => { /* as before */ }).finally(() => {
+      this.asksModels = false;
+      if (this.askModelsAgain) { this.askModelsAgain = false; this.lookAtModels(); }
+    });
   }
   /** The user can only pick what there is. Without a model it is the one set in the program, which a server does not have. */
   private has(id: string, model: string): Ai | undefined {
@@ -2783,6 +2800,7 @@ export async function app(make: (at: (step: string) => void) => Desk, accounts?:
   every(NAMES_MS, () => greeted && (s.front || ++asked % 5 === 0) && s.lookAtApps());
   // Somebody waits in front of it for a sign-in to show.
   every(FIRST_MS, () => greeted && (s.first() === "app" || s.waits) && s.lookAtApps());
+  every(FIRST_MS, () => greeted && s.waitsAi && s.lookAtSigningAi());
   if (!trying) every(FACES_MS, () => greeted && look());
   await new Promise(() => {});
 }

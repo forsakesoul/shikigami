@@ -4,7 +4,7 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { agyEnv, agyHome, AIS, codexHome, codexSettings, envFor, homeOf, LIGHT, opencodeSettings, placeOf, programOf, SERVED, type AiId } from "./ai.ts";
+import { agyEnv, agyHome, AIS, codexHome, codexSettings, envFor, homeOf, LIGHT, opencodeSettings, ownCodexLogin, placeOf, programOf, SERVED, type AiId } from "./ai.ts";
 import { ownEnv, ownHome } from "./confined.ts";
 import { bare, CLAUDE } from "./confined-others.ts";
 
@@ -111,13 +111,34 @@ export const orKnown = (id: AiId, got: Offered): Offered => (got.list.length > 0
 const HOLDS_MS = 12 * 3_600_000, SOON_MS = 10 * 60_000;
 interface Kept { at: number; of: string; is: Offered }
 const file = (env: Env) => join(placeOf(env), "ai-models.json");
+/** Drops cached empty lists for AIs that just became ready so their real models are fetched at once. */
+export function forgetEmptyModels(env: Env, ids: readonly AiId[]): void {
+  if (ids.length === 0) return;
+  const had = json(text(file(env))) as Partial<Record<AiId, Kept>> | undefined;
+  if (!had || typeof had !== "object") return;
+  let changed = false;
+  for (const id of ids) {
+    if (had[id]?.is?.list?.length === 0) { delete had[id]; changed = true; }
+  }
+  if (!changed) return;
+  try { const part = file(env) + "." + process.pid + ".part"; writeFileSync(part, JSON.stringify(had), { mode: 0o600 }); renameSync(part, file(env)); } catch { /* asked again next time */ }
+}
 /** All of them beside each other, each with its own time limit. */
 export async function askModels(env: Env = process.env, now = Date.now(), ids: readonly AiId[] = AIS): Promise<Models> {
   const had = (json(text(file(env))) ?? {}) as Partial<Record<AiId, Kept>>, out: Models = {}, keep: Partial<Record<AiId, Kept>> = {};
   await Promise.all(ids.map(async (id) => {
     const bin = SERVED[id] ? null : programOf(id, env);
     if (bin === null) return;
-    const e = envFor(id, env), set = [join(codexHome(e), "config.toml"), join(e.CLAUDE_CONFIG_DIR || join(homeOf(e), ".claude"), "settings.json"), join(e.PI_CODING_AGENT_DIR || join(homeOf(e), ".pi", "agent"), "settings.json"), ...opencodeSettings(e)];
+    const e = envFor(id, env), set = [
+      join(codexHome(e), "config.toml"), join(codexHome(e), "auth.json"), ownCodexLogin(e),
+      join(e.CLAUDE_CONFIG_DIR || join(homeOf(e), ".claude"), "settings.json"),
+      join(e.PI_CODING_AGENT_DIR || join(homeOf(e), ".pi", "agent"), "settings.json"),
+      join(e.PI_CODING_AGENT_DIR || join(homeOf(e), ".pi", "agent"), "auth.json"),
+      join(e.XDG_DATA_HOME || join(homeOf(e), ".local", "share"), "opencode", "auth.json"),
+      join(agyHome(e), ".gemini", "antigravity-cli", "antigravity-oauth-token-unified"),
+      join(agyHome(e), ".gemini", "antigravity-unified-session"),
+      ...opencodeSettings(e),
+    ];
     const stamp = (f: string) => { try { const s = statSync(f); return s.size + ":" + s.mtimeMs; } catch { return ""; } };
     const of = [realpathSync(bin), stamp(bin), ...set.map(stamp)].join(" "), was = had[id];
     const good = was?.of === of && now >= was.at && now - was.at < (was.is.list.length > 0 ? HOLDS_MS : SOON_MS);
