@@ -1437,14 +1437,31 @@ export class AppSession {
   }
   private ais?: FoundAi[];
   private programs?: Programs;
-  private finds?: Promise<void>;
-  lookAtAis(forceModels = true): Promise<void> { return (this.finds ??= (async () => { try { const prev = this.ais; this.programs = await this.deps.ask?.(); this.ais = this.programs?.ais; const newlyReady = (this.ais ?? []).filter((x) => x.ready && !prev?.some((p) => p.id === x.id && p.ready)).map((x) => x.id); if (newlyReady.length > 0) forgetEmptyModels(process.env, newlyReady); if (this.signingAi && this.ais?.some((x) => x.id === this.signingAi!.id && x.ready)) this.signingAi = undefined; if (forceModels || prev === undefined || JSON.stringify(this.ais ?? []) !== JSON.stringify(prev)) this.lookAtModels(newlyReady.length > 0); } catch { /* as before */ } finally { this.finds = undefined; } })()); }
+  private finds?: Promise<AiId[]>;
+  lookAtAis(forceModels = true): Promise<AiId[]> {
+    return (this.finds ??= (async () => {
+      try {
+        const prev = this.ais;
+        this.programs = await this.deps.ask?.();
+        this.ais = this.programs?.ais;
+        const newlyReady = (this.ais ?? []).filter((x) => x.ready && !prev?.some((p) => p.id === x.id && p.ready)).map((x) => x.id);
+        if (this.signingAi && this.ais?.some((x) => x.id === this.signingAi!.id && x.ready)) this.signingAi = undefined;
+        if (forceModels || prev === undefined || JSON.stringify(this.ais ?? []) !== JSON.stringify(prev)) this.lookAtModels(newlyReady);
+        return newlyReady;
+      } catch {
+        return []; /* as before */
+      } finally {
+        this.finds = undefined;
+      }
+    })());
+  }
   /** Checks whether the AI being signed in to is now ready, and pushes the change right away. */
   async lookAtSigningAi(): Promise<void> {
     if (!this.waitsAi) { this.signingAi = undefined; return; }
     const before = JSON.stringify(this.ais ?? []);
-    await this.lookAtAis(false);
-    if (this.ais?.find((x) => x.id === choiceOf(process.env)?.id)?.ready) await this.aiWorks();
+    const becameReady = await this.lookAtAis(false);
+    const active = (choiceOf(process.env) ?? firstOf(this.ais ?? []))?.id;
+    if (active && becameReady.includes(active)) await this.aiWorks();
     if (JSON.stringify(this.ais ?? []) !== before) this.changed();
   }
   private models: Models = {};
@@ -1452,15 +1469,28 @@ export class AppSession {
   private lights: Partial<Record<AiId, string>> = {};
   private asksModels = false;
   private askModelsAgain = false;
+  private freshModels = new Set<AiId>();
   /** Comes after the AIs, as the programs take their time. */
-  private lookAtModels(again = false): void {
+  private lookAtModels(fresh: readonly AiId[] = []): void {
     this.lights = Object.fromEntries((this.ais ?? []).flatMap((x) => { const l = smallOf(x.id, envFor(x.id, process.env)); return l ? [[x.id, l.name]] : []; }));
     if (!this.deps.models) return;
-    if (this.asksModels) { if (again) this.askModelsAgain = true; return; }
+    if (this.asksModels) {
+      if (fresh.length > 0) {
+        for (const id of fresh) this.freshModels.add(id);
+        this.askModelsAgain = true;
+      }
+      return;
+    }
+    if (fresh.length > 0) forgetEmptyModels(process.env, fresh);
     this.asksModels = true;
     void this.deps.models().then((m) => { this.models = m; this.changed(); }, () => { /* as before */ }).finally(() => {
       this.asksModels = false;
-      if (this.askModelsAgain) { this.askModelsAgain = false; this.lookAtModels(); }
+      if (this.askModelsAgain) {
+        this.askModelsAgain = false;
+        const next = [...this.freshModels];
+        this.freshModels.clear();
+        this.lookAtModels(next);
+      }
     });
   }
   /** The user can only pick what there is. Without a model it is the one set in the program, which a server does not have. */
