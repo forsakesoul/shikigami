@@ -13,6 +13,8 @@ type AI struct {
 	None, NoneSub, Again          string
 	// Others takes the place of NoneSub where one can be installed right there.
 	Others string
+	// Other heads the list of installed AIs that still need sign-in or setup.
+	Other string
 	// Missing says on the overview that there is none to use, NoReplies what
 	// that means, MissingSub what helps.
 	Missing, NoReplies, MissingSub string
@@ -134,21 +136,22 @@ func old(now, both string) func(version, least string) string {
 }
 
 var aiZh = AI{
-	Others:  "已经在用 Claude Code、OpenCode、Pi、Ollama、LM Studio 或 magpie 的，打开或登录以后点「重新找」。",
+	Others:  "已经在用 Claude Code、OpenCode、Pi、Ollama、LM Studio 或 magpie 的，打开或登录以后点「刷新」。",
+	Other:   "其他已安装的 AI",
 	Missing: "还没有能用的 AI", NoReplies: "现在写不了回复。", MissingSub: "装好并登录一个就行，设置里写着怎么装。",
 	QuotaSub: func(n int) string {
 		return fmt.Sprintf("有 %d 个聊天因此没有回。额度恢复后会自动接着回。超过半小时的消息不补，要你自己回。也可以现在到设置里换一个 AI。", n)
 	},
 	Which: "用哪个 AI 来读？", Sub: "聊天内容会交给它，用的是你在那里的额度。它只能读和回答，动不了你的电脑。",
 	Ready: "已登录", SignedOut: "装了，还没登录", Here: "正在这台 Mac 上运行", Relay: "内容会转给下面选的模型",
-	None: "没找到能用的 AI", NoneSub: "装好并登录 Claude Code、Codex、OpenCode、Pi 中的任何一个，或者打开 Ollama、LM Studio、magpie，再点「重新找」。", Again: "重新找",
+	None: "没找到能用的 AI", NoneSub: "装好并登录 Claude Code、Codex、OpenCode、Pi 中的任何一个，或者打开 Ollama、LM Studio、magpie，再点「刷新」。", Again: "刷新",
 	Model: "模型", Use: "就用它",
 	Setting: "回复用哪个 AI", SettingSub: "拟回复、跟进，还有平时从新消息里认人，都用它。选 Claude Code 或 Codex 时，工具和邮件里新开的会话也用它，会话的模型照那个程序自己的设置", Changed: "已经换好",
 	Lacks: map[string]string{
-		"signin":   "{AI} 装了，还没登录。登录后点「重新找」。",
-		"key":      "{AI} 缺 key：它的设置要从环境变量 {KEY} 里读，在你的登录 shell 里没找到。把它写进 shell 的启动文件（zsh 是 ~/.zshrc），再点「重新找」。",
-		"keychain": "{AI} 现在的登录，式神用不了。单独给式神登录一次就行，你原来的登录不变。登录后点「重新找」。",
-		"failed":   "没查出 {AI} 登录了没有，它报错了：{KEY}。处理后点「重新找」。",
+		"signin":   "{AI} 装了，还没登录。登录后会自动刷新。",
+		"key":      "{AI} 缺 key：它的设置要从环境变量 {KEY} 里读，在你的登录 shell 里没找到。把它写进 shell 的启动文件（zsh 是 ~/.zshrc），再点「刷新」。",
+		"keychain": "{AI} 现在的登录，式神用不了。单独给式神登录一次就行，你原来的登录不变。登录后会自动刷新。",
+		"failed":   "没查出 {AI} 登录了没有，它报错了：{KEY}。处理后点「刷新」。",
 	},
 	HowTo: "去设置",
 	Small: "整理的活用小模型", SmallSub: func(m string) string {
@@ -184,21 +187,22 @@ var aiZh = AI{
 }
 
 var aiEn = AI{
-	Others:  "If you already use Claude Code, OpenCode, Pi, Ollama, LM Studio or magpie, open it or sign in, then look again.",
+	Others:  "If you already use Claude Code, OpenCode, Pi, Ollama, LM Studio or magpie, open it or sign in, then refresh.",
+	Other:   "Other installed AIs",
 	Missing: "No AI to use yet", NoReplies: "Replies cannot be written for now.", MissingSub: "Install one and sign in. The settings say how.",
 	QuotaSub: func(n int) string {
 		return fmt.Sprintf("Chats without a reply because of it: %d. Replies go on by themselves once the allowance resets. Messages older than half an hour are left to you. Or choose another AI in the settings now.", n)
 	},
 	Which: "Which AI should read them?", Sub: "It gets the text of the chats, and your allowance there is used. It can only read and answer, and cannot touch your computer.",
 	Ready: "Signed in", SignedOut: "Installed, not signed in", Here: "Running on this Mac", Relay: "Passes the text on to the model chosen below",
-	None: "No AI found to use", NoneSub: "Install and sign in to any of Claude Code, Codex, OpenCode and Pi, or open Ollama, LM Studio or magpie. Then look again.", Again: "Look again",
+	None: "No AI found to use", NoneSub: "Install and sign in to any of Claude Code, Codex, OpenCode and Pi, or open Ollama, LM Studio or magpie. Then refresh.", Again: "Refresh",
 	Model: "Model", Use: "Use it",
 	Setting: "AI for replies", SettingSub: "It drafts replies and follow-ups, and gets to know people from new messages. Claude Code or Codex also runs the sessions opened from Tools and Mail, with the model set in that program", Changed: "Changed",
 	Lacks: map[string]string{
-		"signin":   "{AI} is installed and not signed in. Sign in, then look again.",
-		"key":      "{AI} has no key: its settings take it from the variable {KEY}, which your login shell does not set. Put it into the file your shell starts with (~/.zshrc for zsh), then look again.",
-		"keychain": "Shikigami cannot use the sign-in of {AI} that is there. Sign in once more for Shikigami alone; your own sign-in stays as it is. Then look again.",
-		"failed":   "Whether {AI} is signed in could not be found out. It says: {KEY}. See to that, then look again.",
+		"signin":   "{AI} is installed and not signed in. It updates by itself after you sign in.",
+		"key":      "{AI} has no key: its settings take it from the variable {KEY}, which your login shell does not set. Put it into the file your shell starts with (~/.zshrc for zsh), then refresh.",
+		"keychain": "Shikigami cannot use the sign-in of {AI} that is there. Sign in once more for Shikigami alone; your own sign-in stays as it is. It updates by itself once done.",
+		"failed":   "Whether {AI} is signed in could not be found out. It says: {KEY}. See to that, then refresh.",
 	},
 	HowTo: "Go to Settings",
 	Small: "Small model for sorting", SmallSub: func(m string) string {
@@ -234,21 +238,22 @@ var aiEn = AI{
 }
 
 var aiJa = AI{
-	Others:  "Claude Code、OpenCode、Pi、Ollama、LM Studio、magpie をお使いなら、開くかログインしてから、もう一度探してください。",
+	Others:  "Claude Code、OpenCode、Pi、Ollama、LM Studio、magpie をお使いなら、開くかログインしてから更新してください。",
+	Other:   "ほかにインストール済みの AI",
 	Missing: "AI がまだありません", NoReplies: "今は返信を作成できません。", MissingSub: "どれか 1 つを入れてログインしてください。入れ方は設定にあります。",
 	QuotaSub: func(n int) string {
 		return fmt.Sprintf("そのため %d 件のチャットに返信していません。利用枠が回復すると、自動で返信を続けます。30 分を過ぎたメッセージには返信しないので、ご自分で返信してください。設定で別の AI に替えることもできます。", n)
 	},
 	Which: "どの AI で読みますか？", Sub: "チャットの内容はその AI に渡り、そちらの利用枠を使います。読んで答えるだけで、パソコンの操作はできません。",
 	Ready: "ログイン済み", SignedOut: "インストール済み、未ログイン", Here: "この Mac で動作中", Relay: "内容を下で選んだモデルに渡します",
-	None: "使える AI が見つかりません", NoneSub: "Claude Code、Codex、OpenCode、Pi のどれかを入れてログインするか、Ollama、LM Studio、magpie を開いてから、もう一度探してください。", Again: "もう一度探す",
+	None: "使える AI が見つかりません", NoneSub: "Claude Code、Codex、OpenCode、Pi のどれかを入れてログインするか、Ollama、LM Studio、magpie を開いてから更新してください。", Again: "更新",
 	Model: "モデル", Use: "これを使う",
 	Setting: "返信に使う AI", SettingSub: "返信の下書きとフォローアップ、新しいメッセージから人を覚えるのに使います。Claude Code か Codex なら、ツールとメールから開くセッションにも使い、そのモデルは各プログラムの設定に従います", Changed: "切り替えました",
 	Lacks: map[string]string{
-		"signin":   "{AI} は入っていますが、ログインしていません。ログインしてから、もう一度探してください。",
-		"key":      "{AI} のキーがありません。設定では環境変数 {KEY} から読みますが、ログインシェルにありません。シェルの起動ファイル（zsh なら ~/.zshrc）に書いてから、もう一度探してください。",
-		"keychain": "{AI} の今のログインは、式神からは使えません。式神専用にもう一度ログインしてください。元のログインはそのままです。終わったら、もう一度探してください。",
-		"failed":   "{AI} にログインしているか確認できませんでした。エラー：{KEY}。解決してから、もう一度探してください。",
+		"signin":   "{AI} は入っていますが、ログインしていません。ログインすると自動で更新されます。",
+		"key":      "{AI} のキーがありません。設定では環境変数 {KEY} から読みますが、ログインシェルにありません。シェルの起動ファイル（zsh なら ~/.zshrc）に書いてから更新してください。",
+		"keychain": "{AI} の今のログインは、式神からは使えません。式神専用にもう一度ログインしてください。元のログインはそのままです。終わると自動で更新されます。",
+		"failed":   "{AI} にログインしているか確認できませんでした。エラー：{KEY}。解決してから更新してください。",
 	},
 	HowTo: "設定を開く",
 	Small: "整理は小さいモデルで", SmallSub: func(m string) string {
@@ -284,21 +289,22 @@ var aiJa = AI{
 }
 
 var aiEs = AI{
-	Others:  "Si ya usas Claude Code, OpenCode, Pi, Ollama, LM Studio o magpie, ábrelo o inicia sesión y busca otra vez.",
+	Others:  "Si ya usas Claude Code, OpenCode, Pi, Ollama, LM Studio o magpie, ábrelo o inicia sesión y actualiza.",
+	Other:   "Otras IA instaladas",
 	Missing: "Falta una IA", NoReplies: "Por ahora no se pueden redactar respuestas.", MissingSub: "Instala una e inicia sesión. En Ajustes se explica cómo.",
 	QuotaSub: func(n int) string {
 		return fmt.Sprintf("Chats sin respuesta por eso: %d. Cuando se renueve la cuota, se sigue respondiendo solo. Los mensajes de hace más de media hora quedan para ti. O elige ya otra IA en Ajustes.", n)
 	},
 	Which: "¿Qué IA debe leerlos?", Sub: "Recibe el texto de los chats y gasta tu cuota allí. Solo puede leer y responder; no puede tocar tu ordenador.",
 	Ready: "Sesión iniciada", SignedOut: "Instalada, sin sesión", Here: "En marcha en este Mac", Relay: "Pasa el texto al modelo elegido abajo",
-	None: "No se encontró ninguna IA", NoneSub: "Instala Claude Code, Codex, OpenCode o Pi e inicia sesión, o abre Ollama, LM Studio o magpie. Después busca otra vez.", Again: "Buscar otra vez",
+	None: "No se encontró ninguna IA", NoneSub: "Instala Claude Code, Codex, OpenCode o Pi e inicia sesión, o abre Ollama, LM Studio o magpie. Después actualiza.", Again: "Actualizar",
 	Model: "Modelo", Use: "Usarla",
 	Setting: "IA para las respuestas", SettingSub: "Redacta respuestas y seguimientos, y conoce a la gente por los mensajes nuevos. Claude Code o Codex lleva también las sesiones abiertas desde Herramientas y Correo, con el modelo de ese programa", Changed: "Cambiada",
 	Lacks: map[string]string{
-		"signin":   "{AI} está instalada, sin sesión iniciada. Inicia sesión y busca otra vez.",
-		"key":      "A {AI} le falta la clave: su configuración la toma de la variable {KEY}, que tu shell de inicio no define. Ponla en el archivo de arranque del shell (~/.zshrc en zsh) y busca otra vez.",
-		"keychain": "Shikigami no puede usar la sesión actual de {AI}. Inicia sesión otra vez solo para Shikigami; la tuya no cambia. Después busca otra vez.",
-		"failed":   "No se pudo saber si {AI} tiene la sesión iniciada. Dice: {KEY}. Resuélvelo y busca otra vez.",
+		"signin":   "{AI} está instalada, sin sesión iniciada. Se actualiza sola al iniciar sesión.",
+		"key":      "A {AI} le falta la clave: su configuración la toma de la variable {KEY}, que tu shell de inicio no define. Ponla en el archivo de arranque del shell (~/.zshrc en zsh) y actualiza.",
+		"keychain": "Shikigami no puede usar la sesión actual de {AI}. Inicia sesión otra vez solo para Shikigami; la tuya no cambia. Se actualiza sola al terminar.",
+		"failed":   "No se pudo saber si {AI} tiene la sesión iniciada. Dice: {KEY}. Resuélvelo y actualiza.",
 	},
 	HowTo: "Ir a Ajustes",
 	Small: "Modelo pequeño para ordenar", SmallSub: func(m string) string {

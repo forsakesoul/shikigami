@@ -197,6 +197,9 @@ func (m *Model) Front(on bool) {
 	if on {
 		m.near = true
 		m.reread()
+		if m.onAIPage() {
+			m.refreshAI()
+		}
 		for _, f := range m.fars {
 			f.start()
 		}

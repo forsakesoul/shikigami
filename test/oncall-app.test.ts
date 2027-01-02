@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { refuse } from "../src/ai.ts";
+import { aiRests, friendsRest } from "../src/platforms/lark/friends.ts";
 import { tabAnswers } from "../src/platforms/lark/answer-tab.ts";
-import { mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { AppSession, PROTOCOL, reasonOf, testHome, type Deps } from "../src/platforms/lark/oncall-app.ts";
@@ -1876,4 +1877,65 @@ test("phone-edit expires even when permission checks finish after the deadline",
   expect(await confirm(q.question)).toMatchObject({ error: "expired" });
   const card = await send({ do: "person", key: city.id });
   expect(card.ok.person.sides[0].parts).toContainEqual(expect.objectContaining({ text: city.text }));
+});
+
+test("signing in to an AI watches for completion, refreshes on return to front, and stops once ready", async () => {
+  const prevHome = process.env.SHIKIGAMI_HOME, prevPath = process.env.PATH;
+  const dir = tempDir("oncall-app-ai-signin-"), binDir = join(dir, "bin");
+  mkdirSync(binDir, { recursive: true });
+  mkdirSync(join(dir, "shiki", "oncall"), { recursive: true });
+  const bin = join(binDir, process.platform === "win32" ? "claude.exe" : "claude");
+  writeFileSync(bin, "#!/bin/sh\nexit 0\n");
+  chmodSync(bin, 0o755);
+  process.env.SHIKIGAMI_HOME = join(dir, "shiki");
+  process.env.PATH = binDir + (process.platform === "win32" ? ";" : ":") + (prevPath ?? "");
+  try {
+    let signedIn = false, modelCalls = 0, pushed = 0;
+    deps.ask = async () => ({ wacli: false, ais: [{ id: "codex", name: "Codex", ready: true }, { id: "claude", name: "Claude Code", ready: signedIn, ...(signedIn ? {} : { why: "signin" as const }) }] });
+    deps.models = async () => { modelCalls++; return signedIn ? { claude: { list: [{ id: "opus", name: "Opus", kind: "strong" }] } } : {}; };
+    s.changed = () => { pushed++; };
+    await send({ id: 1, do: "hello", protocol: PROTOCOL, people: true });
+    await s.lookAtAis();
+    expect(s.waitsAi).toBeFalse();
+    expect(await act("ai-login", { id: "claude" })).toEqual({ id: 1, ok: {} });
+    expect(s.waitsAi).toBeTrue();
+    // Still unsigned on first poll: keeps waiting, no extra snapshot push, and does not clear active AI backoff.
+    friendsRest(desk, "failed", now);
+    expect(aiRests(desk, now)).toBeTrue();
+    pushed = 0;
+    await s.lookAtSigningAi();
+    expect(s.waitsAi).toBeTrue();
+    expect(pushed).toBe(0);
+    expect(aiRests(desk, now)).toBeTrue();
+    // Overlapping model lookup: an in-flight writer that writes back a stale empty cache entry
+    // must still have its empty entry cleared before the queued follow-up lookup runs.
+    let finishFirst!: () => void;
+    const first = new Promise<void>((r) => { finishFirst = r; });
+    const cacheFile = join(process.env.SHIKIGAMI_HOME!, "oncall", "ai-models.json");
+    deps.models = async () => {
+      modelCalls++;
+      if (modelCalls === 2) {
+        await first;
+        writeFileSync(cacheFile, JSON.stringify({ claude: { at: now, of: "x", is: { list: [] } } }));
+        return {};
+      }
+      const cache = JSON.parse(readFileSync(cacheFile, "utf8"));
+      expect(cache.claude).toBeUndefined();
+      return { claude: { list: [{ id: "opus", name: "Opus", kind: "strong" }] } };
+    };
+    await s.lookAtAis(true); // starts in-flight model call #2
+    signedIn = true;
+    await send({ id: 2, do: "front", on: false });
+    await send({ id: 3, do: "front", on: true });
+    await Bun.sleep(10);
+    finishFirst();
+    await Bun.sleep(20);
+    expect(s.waitsAi).toBeFalse();
+    expect((s.state() as any).ai.found.find((x: any) => x.id === "claude")).toMatchObject({ ready: true, offers: [{ id: "opus" }] });
+    expect(modelCalls).toBe(3);
+    expect(pushed).toBeGreaterThanOrEqual(1);
+  } finally {
+    if (prevHome === undefined) delete process.env.SHIKIGAMI_HOME; else process.env.SHIKIGAMI_HOME = prevHome;
+    if (prevPath === undefined) delete process.env.PATH; else process.env.PATH = prevPath;
+  }
 });

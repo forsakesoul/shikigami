@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
-import { agyOffers, askModels, claudeOffers, codexOffers, kindOfModel, modelId, opencodeOffers, piOffers } from "../src/ai-models.ts";
+import { agyOffers, askModels, claudeOffers, codexOffers, forgetEmptyModels, kindOfModel, modelId, opencodeOffers, piOffers } from "../src/ai-models.ts";
 import { choiceOf, choose, newlyRefused, permit, refuse, refused, setSorter, sorterOf } from "../src/ai.ts";
 import { asking, confinedRuns } from "../src/confined.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
@@ -112,4 +112,24 @@ test("who sorts: another AI stays when the first changes, a model of the one tha
   expect(sorterOf(process.env)).toEqual({ id: "ollama", model: "a" });
   refuse(process.env, { id: "ollama", model: "a" }); // it is gone there: the small one of the first does it
   expect(sorterOf(process.env)).toBeUndefined();
+});
+
+test("forgetEmptyModels clears cached empty lists so newly signed-in AIs fetch models right away", async () => {
+  program("codex", `echo x >>"${root}/asked"; if [ -f "${root}/ready" ]; then echo '{"models":[{"slug":"gpt-a","display_name":"GPT A","visibility":"list"}]}'; else exit 1; fi`);
+  const asked = () => readFileSync(join(root, "asked"), "utf8").length / 2;
+  const t = Date.now();
+  expect((await askModels(process.env, t, ["codex"])).codex?.list.map((x) => x.id)).toEqual(["gpt-6.1-terra"]);
+  expect(asked()).toBe(1);
+  // Still cached while empty within SOON_MS.
+  await askModels(process.env, t + 1000, ["codex"]);
+  expect(asked()).toBe(1);
+  // After signing in, forgetEmptyModels drops the empty entry and asks again immediately.
+  writeFileSync(join(root, "ready"), "1");
+  forgetEmptyModels(process.env, ["codex"]);
+  expect((await askModels(process.env, t + 2000, ["codex"])).codex?.list.map((x) => x.id)).toEqual(["gpt-a"]);
+  expect(asked()).toBe(2);
+  // Non-empty entries are kept by forgetEmptyModels.
+  forgetEmptyModels(process.env, ["codex"]);
+  await askModels(process.env, t + 3000, ["codex"]);
+  expect(asked()).toBe(2);
 });

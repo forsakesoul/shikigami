@@ -18,6 +18,7 @@ import { spawnDetached } from "./detach.ts";
 import { selfCommand } from "./idle.ts";
 import { RUN_COMMAND } from "./run-windows.ts";
 import { forgetShell } from "./shell-env.ts";
+import type { Locale } from "./i18n.ts";
 import { lately } from "./lately.ts";
 import { kindOf, troubleIn, type RunTrouble } from "./run-trouble.ts";
 import { PICTURE_SEEN } from "./platforms/types.ts";
@@ -96,8 +97,14 @@ export function ownHome(env: NodeJS.ProcessEnv): string {
   renameSync(part, join(home, "config.toml"));
   return home;
 }
+const AGY_KEYCHAIN_NOTE: Record<Locale, string> = {
+  zh: "提示：如果 macOS 弹出「找不到用于储存 antigravity-unified 的钥匙串」，点「取消」即可（不要点「还原为默认」），登录凭据会自动存到式神独立目录。",
+  en: "Note: if macOS asks about a missing keychain for \"antigravity-unified\", click Cancel (not Reset to Defaults). Antigravity CLI will save the token in Shikigami's isolated folder.",
+  ja: "ヒント：「antigravity-unified」用のキーチェーンが見つからない旨の警告が出たら、「デフォルトにリセット」ではなく「キャンセル」を押してください。認証情報は式神の専用フォルダーに保存されます。",
+  es: "Nota: si macOS avisa que falta un llavero para «antigravity-unified», pulsa Cancelar (no Restablecer). Antigravity CLI guardará el token en la carpeta aislada de Shikigami.",
+};
 /** What Terminal runs to sign in to an AI, or null when it has to be done in the program itself. own: for Shikigami alone, and the user's own login stays as it is. */
-export function signInScript(id: string, own: boolean, env: NodeJS.ProcessEnv): string | null {
+export function signInScript(id: string, own: boolean, env: NodeJS.ProcessEnv, lang: Locale = "en"): string | null {
   const bin = id === "codex" || id === "claude" || id === "agy" ? programOf(id, env) : null, q = (x: string) => "'" + x.replaceAll("'", "'\\''") + "'";
   if (bin === null) return null;
   if (id === "agy") {
@@ -105,6 +112,7 @@ export function signInScript(id: string, own: boolean, env: NodeJS.ProcessEnv): 
     mkdirSync(home, { recursive: true, mode: 0o700 });
     return `#!/bin/sh
 cd ${q(home)} || exit 1
+printf '%s\\n\\n' ${q(AGY_KEYCHAIN_NOTE[lang] ?? AGY_KEYCHAIN_NOTE.en)}
 exec env -i HOME=${q(home)} PATH=${q(env.PATH ?? "/usr/bin:/bin")} ${q(bin)} login
 `;
   }

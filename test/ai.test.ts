@@ -225,7 +225,8 @@ esac
 `, { mode: 0o700 });
   const found = () => findAis(env).find((x) => x.id === "agy");
   expect(found()).toMatchObject({ ready: false, why: "signin" });
-  const script = signInScript("agy", false, env)!;
+  const script = signInScript("agy", false, env, "zh")!;
+  expect(script).toContain("antigravity-unified");
   expect(Bun.spawnSync(["/bin/sh", "-c", script], { env }).exitCode).toBe(0);
   expect(found()).toMatchObject({ ready: true });
 });

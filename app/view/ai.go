@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/leeguooooo/shikigami/app/desk"
+	"github.com/leeguooooo/shikigami/app/icons"
 	"github.com/leeguooooo/shikigami/app/words"
 )
 
@@ -209,10 +210,26 @@ func (m *Model) chooser(p *ui.Signal[picked]) {
 			m.getAI()
 			ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
 				m.aiSignIns()
-				button(t.Again, nil, plain, func() { m.Do(desk.Action{Do: desk.LookAI}) }).Disabled(m.locked)
+				button(t.Again, icons.RefreshCw, plain, func() { m.Do(desk.Action{Do: desk.LookAI}) }).Disabled(m.locked)
 			})
 		})
 	})
+}
+
+// onAIPage tells whether the user is looking at the AI settings or chooser.
+func (m *Model) onAIPage() bool {
+	return m.wanting.Peek() != nil || m.page.Peek() == pageSettings && m.madeOn.Peek() == madeShelf+":"+setAI
+}
+
+// refreshAI quietly checks for newly installed or signed-in AIs when entering
+// the AI settings or bringing the window back to the front.
+func (m *Model) refreshAI() {
+	if m.svc == nil || time.Since(m.aiLookAt) < rereadAfter {
+		return
+	}
+	m.aiLookAt = time.Now()
+	svc := m.svc
+	go func() { _, _ = svc.Do(context.Background(), desk.Action{Do: desk.LookAI}) }()
 }
 
 // lacking says of the AI in use what keeps it from working and what to do.
@@ -238,9 +255,92 @@ func (m *Model) lacking() {
 				if x.signs && !m.afar() {
 					button(m.T.Extras.SignIn(x.name), nil, primary, func() { m.Do(desk.Action{Do: desk.SignInAI, ID: x.id}) }).Disabled(m.locked)
 				}
-				button(t.Again, nil, plain, func() { m.Do(desk.Action{Do: desk.LookAI}) }).Disabled(m.locked)
+				button(t.Again, icons.RefreshCw, plain, func() { m.Do(desk.Action{Do: desk.LookAI}) }).Disabled(m.locked)
 			})
 		})
+	})
+}
+
+// unreadyAIs are the AIs found on this Mac that are not ready yet, apart from
+// the one that lacking already shows.
+func unreadyAIs(a *desk.AI) (out []desk.FoundAI) {
+	if a == nil {
+		return nil
+	}
+	skip := ""
+	if x, ok := a.Lacking(); ok {
+		skip = x.ID
+	}
+	for _, y := range a.Found {
+		if !y.Ready && y.ID != skip {
+			out = append(out, y)
+		}
+	}
+	return out
+}
+
+// otherAIs lists the other installed AIs that still need a sign-in or setup,
+// one per row with its own action on the right, so they stay reachable while
+// another AI is already ready.
+func (m *Model) otherAIs() {
+	t := m.T.AI
+	ui.DynamicOn(func() string {
+		x := m.snap.Get().AI
+		list := unreadyAIs(x)
+		if len(list) == 0 {
+			return ""
+		}
+		var b strings.Builder
+		if _, ok := x.Lacking(); ok {
+			b.WriteString("lack;")
+		}
+		if len(readyOr(x, x.On)) == 0 {
+			b.WriteString("none;")
+		}
+		if m.afar() {
+			b.WriteString("afar;")
+		}
+		for _, y := range list {
+			b.WriteString(y.ID + "|" + y.Name + "|" + y.Why + "|" + y.Lacks + ";")
+		}
+		return b.String()
+	}, func(key string) {
+		if key == "" {
+			return
+		}
+		x := ui.Untrack(m.snap.Get).AI
+		list := unreadyAIs(x)
+		if len(list) == 0 {
+			return
+		}
+		_, hasLack := x.Lacking()
+		hasAgain := hasLack || len(readyOr(x, x.On)) == 0
+		ui.Column().Style(s.Padding(12, 16, 14, 16), s.Gap(10)).Children(func() {
+			ui.Row().Style(s.Align(s.Center), s.Gap(12)).Children(func() {
+				ui.Text(t.Other).Style(strong, s.Grow(1), s.MinWidth(0))
+				if !hasAgain {
+					button(t.Again, icons.RefreshCw, bare, func() { m.Do(desk.Action{Do: desk.LookAI}) }).Disabled(m.locked)
+				}
+			})
+			for _, y := range list {
+				y := y
+				about := t.SignedOut
+				if y.Why != "" && y.Why != "signin" {
+					about = t.Lack(y.Why, y.Name, y.Lacks)
+				}
+				ui.Row().Style(s.Align(s.Center), s.Gap(12)).Children(func() {
+					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+						ui.Text(y.Name).Style(normal)
+						ui.Text(about).Style(small).Selectable()
+					})
+					if y.Signs() && !m.afar() {
+						button(m.T.Apps.SignIn, nil, plain, func() { m.Do(desk.Action{Do: desk.SignInAI, ID: y.ID}) }).
+							Label(m.T.Extras.SignIn(y.Name)).Style(s.NoShrink(true)).Disabled(m.locked)
+					}
+				})
+			}
+		})
+		line()
 	})
 }
 
@@ -312,7 +412,7 @@ func (m *Model) aiSetting() {
 					}
 					ids := readyOr(x, x.On)
 					if len(ids) == 0 {
-						button(t.Again, nil, plain, func() { m.Do(desk.Action{Do: desk.LookAI}) }).Disabled(m.locked)
+						button(t.Again, icons.RefreshCw, plain, func() { m.Do(desk.Action{Do: desk.LookAI}) }).Disabled(m.locked)
 						return
 					}
 					m.whichModel(t.Setting, x, ids, x.On, x.Model, false, func(id, model string) {
@@ -330,6 +430,7 @@ func (m *Model) aiSetting() {
 			})
 		})
 		line()
+		m.otherAIs()
 	})
 	m.sorterSetting()
 	// An older Shikigami has only the one switch for it.

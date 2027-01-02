@@ -385,7 +385,7 @@ func (d *Service) Do(ctx context.Context, a desk.Action) (*desk.Question, error)
 	if err := d.wait(ctx); err != nil {
 		return nil, err
 	}
-	if a.Do == desk.NotesLook { // nothing is new, so nobody hears of it
+	if a.Do == desk.NotesLook || a.Do == desk.LookAI { // nothing is new, so nobody hears of it
 		return nil, nil
 	}
 	if a.Do == desk.Skip {
