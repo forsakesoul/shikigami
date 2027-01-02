@@ -20,7 +20,7 @@ const texts: Record<Locale, WecomTexts> = {
     still: "两个都打开了还是没有，可能是式神还认不出这些消息。请到 https://github.com/leeguooooo/shikigami/issues/221 告诉我们，不要贴聊天内容。",
     reminder: "企业微信只转来了提醒，没有正文。要请管理员在微信插件设置里，允许成员在微信里收聊天消息。",
     note: "式神不会替你发，也不操作企业微信，因为企业微信会处罚自动操作的账号。你在企业微信里已经回过的，这里可能看不出来。",
-    noGroup: (n) => "没有找到群「" + n + "」。运行 shikigami wecom groups 看有哪些", several: (n) => "有几个群都对得上，写全名：" + n, noNumber: "没有这个编号。运行 shikigami wecom waiting 看有哪些",
+    noGroup: (n) => "没有找到群「" + n + "」。运行 shikigami wecom groups 看有哪些", several: (n) => "有几个群都对得上，请指定群 ID：" + n, noNumber: "没有这个编号。运行 shikigami wecom waiting 看有哪些",
   },
   en: {
     usage: "usage: shikigami wecom " + COMMANDS + "\nWeCom (beta): reads what WeCom passes on to WeChat and drafts replies. You send them yourself.",
@@ -31,7 +31,7 @@ const texts: Record<Locale, WecomTexts> = {
     still: "If both are set and still nothing comes, Shikigami may not recognise these messages yet. Please tell us at https://github.com/leeguooooo/shikigami/issues/221, without any chat content.",
     reminder: "WeCom only passed on a reminder, without the text. Ask your admin to allow chat messages in WeChat, in the settings of the WeChat plugin.",
     note: "Shikigami never sends for you here and never operates WeCom, because WeCom restricts accounts that are automated. What you have already answered in WeCom may still show here.",
-    noGroup: (n) => "No group “" + n + "”. shikigami wecom groups lists them", several: (n) => "Several groups match. Use the full name: " + n, noNumber: "No such number. shikigami wecom waiting lists them",
+    noGroup: (n) => "No group “" + n + "”. shikigami wecom groups lists them", several: (n) => "Several groups match. Use the group ID: " + n, noNumber: "No such number. shikigami wecom waiting lists them",
   },
   ja: {
     usage: "使い方: shikigami wecom " + COMMANDS.replace(/<name>/g, "<グループ名>").replace("<n>", "<番号>") + "\nWeCom（試用版）: WeCom から WeChat に転送されたメッセージを読み、返信の下書きを作ります。送信は自分で行います。",
@@ -42,7 +42,7 @@ const texts: Record<Locale, WecomTexts> = {
     still: "両方設定しても届かない場合、式神がまだメッセージを認識できていない可能性があります。https://github.com/leeguooooo/shikigami/issues/221 でお知らせください。チャットの内容は書かないでください。",
     reminder: "WeCom から届いたのは通知だけで、本文がありません。WeChat プラグインの設定でチャットの受信を許可するよう、管理者に頼んでください。",
     note: "WeCom は自動操作されたアカウントを制限するため、式神は代わりに送信せず、WeCom も操作しません。WeCom で返信済みのものが、ここに残ることがあります。",
-    noGroup: (n) => "グループ「" + n + "」が見つかりません。shikigami wecom groups で一覧を確認できます", several: (n) => "複数のグループが当てはまります。正式な名前を指定してください: " + n, noNumber: "その番号はありません。shikigami wecom waiting で確認できます",
+    noGroup: (n) => "グループ「" + n + "」が見つかりません。shikigami wecom groups で一覧を確認できます", several: (n) => "複数のグループが当てはまります。グループ ID を指定してください: " + n, noNumber: "その番号はありません。shikigami wecom waiting で確認できます",
   },
   es: {
     usage: "uso: shikigami wecom " + COMMANDS.replace(/<name>/g, "<nombre>") + "\nWeCom (beta): lee lo que WeCom reenvía a WeChat y prepara respuestas. Las envías tú.",
@@ -53,7 +53,7 @@ const texts: Record<Locale, WecomTexts> = {
     still: "Si ambas están ajustadas y sigue sin llegar nada, puede que Shikigami aún no reconozca estos mensajes. Cuéntanoslo en https://github.com/leeguooooo/shikigami/issues/221, sin contenido de los chats.",
     reminder: "WeCom solo reenvió un aviso, sin el texto. Pide al administrador que permita recibir los chats en WeChat, en los ajustes del complemento de WeChat.",
     note: "Aquí Shikigami nunca envía por ti ni maneja WeCom, porque WeCom restringe las cuentas automatizadas. Lo que ya respondiste en WeCom puede seguir apareciendo aquí.",
-    noGroup: (n) => "No hay ningún grupo «" + n + "». shikigami wecom groups los muestra", several: (n) => "Coinciden varios grupos. Usa el nombre completo: " + n, noNumber: "Ese número no existe. shikigami wecom waiting los muestra",
+    noGroup: (n) => "No hay ningún grupo «" + n + "». shikigami wecom groups los muestra", several: (n) => "Coinciden varios grupos. Usa el ID del grupo: " + n, noNumber: "Ese número no existe. shikigami wecom waiting los muestra",
   },
 };
 export const wecomTexts = (l: Locale): WecomTexts => texts[l];

@@ -136,8 +136,9 @@ func (m *Model) recordings(x *desk.Recordings) {
 // recordingRow is one of them: to tick it, and what came of it.
 func (m *Model) recordingRow(r desk.Recording, off func() bool) {
 	t := m.T.Rec
+	imported := strings.HasPrefix(r.ID, "minutes:")
 	ui.Row().Style(row).Children(func() {
-		if r.State == "skipped" {
+		if imported || r.State == "skipped" {
 			ui.Box().Style(s.Width(16), s.NoShrink(true))
 		} else {
 			ui.Checkbox(ui.NewSignal(r.On), "").Label(r.Title).Disabled(off).OnChange(m.recording(desk.RecOne, r.ID))
@@ -171,6 +172,9 @@ func (m *Model) recordingRow(r desk.Recording, off func() bool) {
 				label = t.Hide
 			}
 			button(label, nil, plain, m.recording(desk.RecOpen, r.ID)).Label(label + " " + r.Title).Disabled(m.locked)
+		}
+		if imported {
+			return
 		}
 		if r.State == "skipped" {
 			button(t.Unskip, nil, bare, m.recording(desk.RecUnskip, r.ID)).Label(t.Unskip + " " + r.Title).Disabled(off)

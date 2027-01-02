@@ -307,3 +307,20 @@ test("whoever is set up already never sees the first use, and no trial starts fo
   expect(wechat.trial()).toBeFalse();
   expect(desk.get("begun") ?? null).toBeNull();
 });
+
+test("WeChat: confirming on-call supersedes the pending handoff for that chat", async () => {
+  const { note, givingOf } = await import("../src/platforms/give.ts");
+  desk.prepare(); beat(); cover();
+  const plan = wechat.plan();
+  wechat.set("plan", { ...plan, targets: {}, excluded: [ZHOU], exceptions: plan.targets });
+  const pending = { kind: "host", app: "wechat", chat: ZHOU, id: ZHOU, to: "other", from: "old", state: "after", at: Date.now() } as const;
+  note(desk, pending);
+  const choose = () => act("mv-host", { app: "wechat", id: ZHOU, text: "oncall" });
+  const got = await choose();
+  expect(got.ask).toMatchObject({ why: "cover" });
+  expect(givingOf(desk, pending)).toEqual(pending);
+  expect(await send({ id: 2, do: "confirm", question: got.ask.question })).toMatchObject({ ok: {} });
+  expect(givingOf(desk, pending)).toBeUndefined();
+  expect(await choose()).toMatchObject({ ok: { from: "oncall" } });
+  expect(ran).toEqual([]);
+});

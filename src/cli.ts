@@ -8,7 +8,7 @@ import { parseArgs } from "node:util";
 import { APPS, detectLang, isChatApp, type Locale } from "./i18n.ts";
 import { sendMessages } from "./i18n-send.ts";
 import { invoke } from "./invoke.ts";
-import { backup, observeRex, rexCheck, chatPlatform, onCallDoctor, onCallCheckup, openChat, platformCommand, pluginConsent, who } from "./platforms/index.ts";
+import { backup, observeRex, rexCheck, rexWithCpu, chatPlatform, onCallDoctor, onCallCheckup, openChat, platformCommand, pluginConsent, who } from "./platforms/index.ts";
 import { Service } from "./service.ts";
 import { beginService, resumeService, serviceStatus } from "./lease.ts";
 import { binaryStamp, cmdAuto, cmdToBrew, cmdUpgrade, tellTwo, upgradeHelp } from "./upgrade.ts";
@@ -58,6 +58,10 @@ async function main() {
   }
   // This narrow report also works with a task worker. Skip accounts, notices and updates.
   if (rexOnly) {
+    if (args.length === 2 && args[0] === "--rex" && args[1] === "--cpu") {
+      console.log(JSON.stringify(await rexWithCpu(version)));
+      return;
+    }
     if (args.length === 3 && args[0] === "--rex" && args[1] === "--watch" && /^\d+$/.test(args[2]!)) {
       console.log(JSON.stringify({ report: await observeRex(version, Number(args[2])) }));
       return;
@@ -124,7 +128,7 @@ async function main() {
   }
   if (!cmd || ["help", "--help"].includes(cmd)) {
     console.log(
-      "shikigami doctor [--rex [--watch <minutes>]] | check-model | status | serve | once | upgrade [--check|--json|--auto on|off|steady|--brew] | sessions [" + text[detectLang()].words + "] | open <id> | who <name> | recall [<words>] | put-away on|off|status|now <id> | report … | app [install|no] | recommend [install] | stats [show|on|off] | backup [back <id>|save <file>|open <file>] | skill install|status|uninstall | voice status|show|list|set|off | plugin list|add|remove|run|runs|finish | pause | resume | stop-all | runs [--active] | attend <id> [--here|--rex] | background <id> | cancel <id> | oncall … | lark … | dingtalk … | wechat … | wecom … | front … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
+      "shikigami doctor [--rex [--cpu | --watch <minutes>]] | check-model | status | serve | once | upgrade [--check|--json|--auto on|off|steady|--brew] | sessions [" + text[detectLang()].words + "] | open <id> | who <name> | recall [<words>] | put-away on|off|status|now <id> | report … | app [install|no] | recommend [install] | stats [show|on|off] | backup [back <id>|save <file>|open <file>] | skill install|status|uninstall | voice status|show|list|set|off | plugin list|add|remove|run|runs|finish | pause | resume | stop-all | runs [--active] | attend <id> [--here|--rex] | background <id> | cancel <id> | oncall … | lark … | dingtalk … | wechat … | wecom … | front … | slack … | telegram … | mail … | x … | xdm … | xiaohongshu check | douyin check\n\n" +
         reportMessages(detectLang()).hint,
     );
     return;
@@ -385,7 +389,7 @@ async function main() {
   }
 }
 main().catch((e) => {
-  console.error(rexOnly ? "shikigami doctor --rex [--watch <1-1440 minutes on macOS>]" : String(e));
+  console.error(rexOnly ? "shikigami doctor --rex [--cpu | --watch <1-1440 minutes on macOS>]" : String(e));
   process.exitCode = 1;
 }).then(() => {
   if (rexOnly || process.argv[2] === "minutes") return;

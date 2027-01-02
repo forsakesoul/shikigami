@@ -5,6 +5,8 @@ import { Matters } from "../src/matters.ts";
 import { meetingsIn } from "../src/meetings.ts";
 import { minutes } from "../src/minutes.ts";
 import { answer } from "../src/platforms/oncall-memory.ts";
+import { todosPage } from "../src/platforms/oncall-todos.ts";
+import { look } from "../src/todos.ts";
 import { metOn } from "../src/platforms/oncall-meetings.ts";
 import { autoCleanupTempDirs, tempDir } from "./tmp";
 
@@ -55,4 +57,47 @@ test("a title and each item count Unicode characters, including uncommon surname
   load(env, title + "\n决议\n" + line);
   expect(meetingsIn(env)[0]!.items[0]!.text).toBe(line);
   expect(() => load(env, title + "\n决议\n" + line + "字")).toThrow();
+});
+
+
+test("daily and individual local tasks require separate choices and never enter Reminders", async () => {
+  const env = { SHIKIGAMI_HOME: tempDir("minutes-local-") };
+  const text = sample.replace("周会", "周会\n参会人：阿明、老顾") + "\n- @阿明 订好桌椅 [2026-12-14]\n- @老顾 联系供应商";
+  load(env, text);
+  const meeting = meetingsIn(env)[0]!;
+  const task = meeting.items.find(i => i.who === "阿明")!;
+  expect(meeting.attendees).toEqual(["阿明", "老顾"]);
+  expect(task).toMatchObject({ kind: "task", due: "2026-12-14" });
+  const page = todosPage(env, () => null);
+  const tasks = () => (page.view() as { items: { id: string; done: boolean }[] }).items;
+  const daily = () => metOn(meetingsIn(env), 0, Infinity);
+  const pick = (id: string, mode = "on") => minutes(["todo", meeting.id, id, mode], env);
+  expect(tasks()).toEqual([]);
+  expect(() => pick(meeting.items.find(i => i.kind === "open")!.id)).toThrow();
+  expect(() => pick(task.id, "yes")).toThrow();
+  pick(task.id);
+  expect(tasks()).toMatchObject([{ recording: meeting.id, due: "2026-12-14", done: false }]);
+  const id = tasks()[0]!.id;
+  expect(daily()).toEqual([]);
+  minutes(["daily", meeting.id, "on"], env);
+  expect(daily()).toMatchObject([{ id: meeting.id, decided: ["三月正式开业"], tasks: 2, open: 1 }]);
+  await page.act("td-done", id, "", "zh");
+  expect(tasks()[0]!.done).toBe(true);
+  await page.act("td-undone", id, "", "zh");
+  expect(tasks()[0]!.done).toBe(false);
+  expect(look(env, Date.now()).todos).toEqual([]);
+  pick(task.id, "off");
+  expect(tasks()).toEqual([]);
+  pick(task.id);
+  load(env, text.replace("三月", "四月"));
+  expect(tasks()).toEqual([]);
+  expect(daily()).toEqual([]);
+  pick(task.id);
+  minutes(["daily", meeting.id, "on"], env);
+  minutes(["forget", meeting.id], env);
+  expect(tasks()).toEqual([]);
+  expect(daily()).toEqual([]);
+  load(env, text);
+  expect(tasks()).toEqual([]);
+  expect(daily()).toEqual([]);
 });

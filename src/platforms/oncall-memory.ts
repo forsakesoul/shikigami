@@ -175,7 +175,7 @@ export function memoryPage(desk: () => Desk, env: NodeJS.ProcessEnv = process.en
       const follow = s.followUp(t);
       const origins = s.origins("matter", id, 20).filter(o => !follow?.sources.some(f => f.kind === o.kind && f.ref === o.ref && f.at === o.at));
       return { ...row(t), quiet: s.quiet(t), origins: dated(origins),
-        ...(follow ? { newer: follow.newer, followUp: dated(follow.sources) } : {}),
+        ...(follow ? { newer: follow.newer, meetingChanged: !!follow.changed, followUp: dated(follow.sources) } : {}),
         steps: s.steps(id).map((x) => ({ ...x, at: iso(x.at), ...(x.id !== id ? { apart: true } : {}) })), links, words: all.filter(tied).map((l) => ({ kind: l.kind, ref: l.ref, name: l.name, why: l.why })) };
     },
     around(kind, ref) {

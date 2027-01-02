@@ -1,5 +1,7 @@
 // What a recorded meeting passes on: to-dos, what others said they would do, and a line in the daily report. Everything is made up.
 import { beforeEach, expect, test } from "bun:test";
+import { dayAt, Ledger } from "../src/daily.ts";
+import { dailyPage } from "../src/platforms/oncall-daily.ts";
 import { Meetings, type Recording } from "../src/meetings.ts";
 import { finish, items } from "../src/platforms/lark/board.ts";
 import { Desk } from "../src/platforms/lark/oncall.ts";
@@ -76,4 +78,23 @@ test("imported Minutes stay out of to-dos and promises even beside a recording",
   pass();
   expect(todos()).toEqual([["交菜单", ""]]);
   expect(waits()).toEqual([]);
+});
+
+test("local Minutes choices do not feed the paired phone, shared tasks or promises", () => {
+  const id = "minutes:" + "d".repeat(24);
+  const [mine] = store.put(rec(id), [task("订杯子", OWN[0]), task("交菜单", "阿青")], NOW);
+  store.set("daily:" + id, "on");
+  store.set("todo:" + mine!.id, "on");
+  pass();
+  expect([todos(), waits()]).toEqual([[], []]);
+  const ledger = new Ledger(":memory:");
+  try {
+    let reads = 0;
+    const page = dailyPage(() => desk, () => ledger, () => NOW, () => [], undefined, () => { reads++; return store.list(); });
+    const day = dayAt(NOW - DAY);
+    expect(page.view(day, true)).toMatchObject({ meetings: [] });
+    expect(reads).toBe(0);
+    expect(page.view(day, false)).toMatchObject({ meetings: [{ id, tasks: 2 }] });
+    expect(reads).toBe(1);
+  } finally { ledger.close(); }
 });

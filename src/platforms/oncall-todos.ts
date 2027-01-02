@@ -1,7 +1,10 @@
 // To-dos beside on-call (todos.ts): the service looks for them in new mails, and the app shows them and passes on what the user says.
+import { Database } from "bun:sqlite";
+import { existsSync } from "node:fs";
+import { Meetings, meetingsPath } from "../meetings.ts";
 import { sorter } from "../confined.ts";
 import { Reminders, refuseReminders, remindersCliPath } from "../reminders.ts";
-import { active, change, decide, look, ready, setLevel, shown, turnOn, type Level, type Verb } from "../todos.ts";
+import { active, change, decide, look, ready, setLevel, shown, turnOn, type Level, type Todo, type Verb } from "../todos.ts";
 import { persons } from "./lark/people.ts";
 import type { Desk } from "./lark/oncall.ts";
 import type { TodosPage } from "./lark/oncall-app.ts";
@@ -42,6 +45,40 @@ async function allow(env: NodeJS.ProcessEnv, bin = remindersCliPath(env)): Promi
 
 const LEVELS: readonly Level[] = ["auto", "list", "off"], VERBS: Record<string, Verb> = { "td-keep": "keep", "td-done": "done", "td-undone": "undone", "td-drop": "drop" };
 const iso = (at: number) => new Date(at).toISOString();
+// Project selected tasks into the desktop view only. The shared todo store
+// also feeds Reminders, so even a completed import must never be saved there.
+function localTasks(env: NodeJS.ProcessEnv): Todo[] {
+  const path = meetingsPath(env);
+  if (!existsSync(path)) return [];
+  const db = new Database(path, { readonly: true });
+  try {
+    const rows = db.query(`select i.id, i.text, i.who, i.due, m.id as meeting, m.at, m.title, k.v
+      from marks k join item i on i.id=substr(k.k,6) join meeting m on m.id=i.meeting
+      where k.k glob 'todo:*' and m.id glob 'minutes:*' and i.kind='task'`).all() as
+      { id: string; text: string; who: string; due: string; meeting: string; at: number; title: string; v: string }[];
+    return rows.map(r => ({
+      id: "minutes:" + r.id, key: r.id, source: "recording", thread: r.meeting, from: "", asks: [],
+      title: r.text, who: r.who, where: r.title, at: r.at, made: r.at, kind: "do", standing: "known",
+      place: { id: r.meeting, account: "lark" }, ...(r.due ? { due: r.due } : {}),
+      ...(r.v === "on" ? { state: "open" as const } : { state: "done" as const, ended: { by: "user" as const, at: Number(r.v) } }),
+    }));
+  } finally { db.close(); }
+}
+
+function changeLocal(env: NodeJS.ProcessEnv, id: string, verb: Verb, now: number) {
+  const path = meetingsPath(env);
+  if (!existsSync(path)) return false;
+  const store = new Meetings(path);
+  try {
+    return store.db.transaction(() => {
+      const key = "todo:" + id.slice("minutes:".length), old = store.get(key);
+      if (!old || verb === "keep") return false;
+      if (verb === "undone" ? old === "on" : old !== "on") return false;
+      store.set(key, verb === "drop" ? undefined : verb === "done" ? String(now) : "on");
+      return true;
+    }).immediate();
+  } finally { store.close(); }
+}
 /** The app's part of it. Whether the app may press the buttons was checked before. */
 export function todosPage(env: NodeJS.ProcessEnv = process.env, mail: Deps["mail"] = () => mailUse(env), now: () => number = Date.now): TodosPage {
   /** The message the user looks at. It is in this program's memory only. */
@@ -54,7 +91,7 @@ export function todosPage(env: NodeJS.ProcessEnv = process.env, mail: Deps["mail
           level: active(s) ? s.on!.level : "off", asked: s.on !== undefined, stuck: s.failed !== undefined && s.failed.n > 1, ...(s.looked ? { looked: iso(s.looked) } : {}),
           // Where they show besides here. Empty: not known yet, as nothing was to be written.
           reminders: s.app?.trouble === "none" && process.platform !== "darwin" ? "" : s.app?.trouble ?? (s.app?.list ? "ok" : ""), list: s.app?.list ?? "",
-          items: shown(s, now()).map((t) => ({
+          items: shown({ ...s, todos: [...s.todos, ...localTasks(env)] }, now()).map((t) => ({
             id: t.id, title: t.title, who: t.who, where: t.where, source: t.source, due: t.due ?? "", at: iso(t.at), done: t.state === "done", held: t.held ?? "", wants: t.wants ?? [], canOpen: t.place !== undefined && t.source !== "recording", ...(t.source === "recording" && t.place ? { recording: t.place.id } : {}), seems: t.seems !== undefined,
             ...(t.ended ? { ended: { by: t.ended.by, at: iso(t.ended.at), why: t.ended.why ?? "" } } : {}),
           })),
@@ -66,6 +103,7 @@ export function todosPage(env: NodeJS.ProcessEnv = process.env, mail: Deps["mail
       if (verb === "td-allow") { void allow(env).catch(() => {}); return undefined; }
       if (verb === "td-shut") { open = undefined; return undefined; }
       const said = VERBS[verb];
+      if (said && /^minutes:[a-f0-9]{16}$/.test(id)) return changeLocal(env, id, said, now()) ? undefined : "gone";
       if (said) return change(env, now(), (s) => decide(s, id, said, now())) ? undefined : "gone";
       if (verb === "td-open") {
         const t = look(env, now()).todos.find((x) => x.id === id), cli = mail();

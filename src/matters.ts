@@ -6,7 +6,7 @@ import { chmodSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { flat, hash, type Matter, type Report } from "./daily.ts";
 import { chosen, NONE, plain, wordTies, type Choices, type Told, type WordWhy } from "./memory-words.ts";
-import { originOf, type Meeting } from "./meetings.ts";
+import { DOUBT, originOf, type Meeting } from "./meetings.ts";
 import type { Origin } from "./memory-origin.ts";
 import { apart, asked, PAIR, pieces, weigher } from "./pieces.ts";
 import { secretive } from "./secretive.ts";
@@ -58,6 +58,25 @@ export function meetingAbout(t: Thing, meeting: { title: string; at: number }): 
   const subject = normalized(t.title);
   return meeting.at >= t.from - WEEK && meeting.at <= t.to + WEEK &&
     [...subject].length >= 4 && normalized(meeting.title).includes(subject);
+}
+
+// Only compare a single explicit value with the same surrounding words.
+// A different sentence alone remains a reason to check, never an override.
+function statement(text: string) {
+  const line = normalized(text).replace(/[。.!！]+$/, "");
+  if (DOUBT.test(line) || /[?？;；,，]|建议|如果|是否|考虑|不|未|别|禁止|暂定|打算|预计|要不要|听说|取消|暂缓|推迟|或|\b(if|could|should|may|not|or|proposed)\b/i.test(line)) return;
+  const slots = [...line.matchAll(/\d{4}-\d\d-\d\d|\d{1,2}:\d{2}|\d+(?:\.\d+)?\s*(?:分钟|小时|天|秒|元|%|minutes?\b|hours?\b|seconds?\b)|周[一二三四五六日天]|星期[一二三四五六日天]|启用|禁用|开启|关闭|\b(?:enabled|disabled|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/gu)];
+  if (slots.length !== 1) return;
+  const slot = slots[0]!, value = slot[0].replace(/\s/g, "");
+  const unit = /^\d{4}-/.test(value) ? "date" : value.includes(":") ? "time" :
+    /^\d/.test(value) ? value.replace(/^[\d.]+/, "") : /^(启用|禁用|开启|关闭|enabled|disabled)$/.test(value) ? "switch" : "weekday";
+  const context = (line.slice(0, slot.index) + "#" + line.slice(slot.index! + slot[0].length))
+    .replace(/\s/g, "").replace(/(?:改成|改为|调整为|定为|设为|为|是|[:=])#/, "#");
+  if (context.length < 3 || /\d/.test(context)) return;
+  const canonical = value.replace(/^开启$/, "启用").replace(/^关闭$/, "禁用")
+    .replace(/^星期/, "周").replace(/^周天$/, "周日").replace(/^(\d):/, "0$1:")
+    .replace(/^(\d+(?:\.\d+)?)(?=[^\d.])/, n => String(Number(n)));
+  return { key: unit + ":" + context, value: canonical };
 }
 
 export class Matters {
@@ -298,7 +317,7 @@ export class Matters {
     });
   }
   /** Local detail only. A difference in summaries invites a check, never an automatic rewrite. */
-  followUp(t: Thing): { newer: "chat" | "recording" | ""; sources: Origin[] } | undefined {
+  followUp(t: Thing): { newer: "chat" | "recording" | ""; changed?: true; sources: Origin[] } | undefined {
     const people = new Set(this.links(t.id).filter(l => l.kind === "person").map(l => this.person(l.ref)?.key ?? l.ref));
     const ids = new Set(this.recordingOwners().filter(l => people.has(l.person) && meetingAbout(t, l)).map(l => l.recording));
     const meetings = this.meetings.filter(m => ids.has(m.id)).sort((a, b) => b.at - a.at);
@@ -312,6 +331,11 @@ export class Matters {
     const agreed = meeting.items.filter(x => x.kind !== "open" && x.text.trim());
     const differs = agreed.length > 0 && !agreed.some(x => normalized(x.text) === normalized(chat.text));
     const newer = meeting.exact && chat.at !== meeting.at && differs ? (chat.at > meeting.at ? "chat" : "recording") : "";
+    const current = newer && statement(chat.text);
+    if (current && meetings.filter(m => m.at === meeting.at).length === 1) {
+      const matches = agreed.map(x => statement(x.text)).filter(x => x?.key === current.key);
+      if (matches.length === 1 && matches[0]!.value !== current.value) return { newer, changed: true, sources };
+    }
     return { newer, sources };
   }
   person(key: string): Folk | undefined { return this.folk.find((p) => p.keys.includes(key)); }

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { Asker, Refusal } from "./confined.ts";
 import type { Locale } from "./i18n.ts";
 import { dayOf } from "./dates.ts";
-import { Meetings, readOne, type Item, recordingsIn, type Recording } from "./meetings.ts";
+import { isMinutes, Meetings, readOne, type Item, recordingsIn, type Recording } from "./meetings.ts";
 import type { Fault } from "./recommended.ts";
 import type { Asks } from "./tools.ts";
 
@@ -102,16 +102,20 @@ export class Recordings {
     const v = had.get(r.id);
     return r.skipped ? "skipped" : this.failed.has(r.id) ? "failed" : v === undefined ? "new" : v === r.version ? "read" : "changed";
   }
+  private selectedImport = "";
   /** Undefined: nobody records here. */
   view(): object | undefined {
     if (!this.shown && !this.doing && !this.all?.length && !(this.deps.old() && this.deps.hints())) return undefined;
     const store = this.kept(), had = store.versions(), list = this.all ?? [], at = (ms: number) => new Date(ms).toISOString();
+    const selected = this.selectedImport && store.list().find(m => m.id === this.selectedImport);
+    const imports = selected ? [{ id: selected.id, title: selected.title, at: at(selected.at), exact: true, app: selected.app,
+      state: "read", count: selected.items.length, ...(this.open.has(selected.id) ? { open: true, items: selected.items } : {}) }] : [];
     return {
-      shown: this.shown, app: list.length > 0 && list.some((r) => r.source.app !== "wetype") ? "" : "wetype", count: list.length, fresh: list.filter((r) => ["new", "changed"].includes(this.state(r, had))).length, auto: store.get("auto") !== undefined, waiting: this.waiting, synced: this.synced, ticked: this.ticked.size,
+      shown: this.shown, app: imports.length > 0 || list.some((r) => r.source.app !== "wetype") ? "" : "wetype", count: list.length + imports.length, fresh: list.filter((r) => ["new", "changed"].includes(this.state(r, had))).length, auto: store.get("auto") !== undefined, waiting: this.waiting, synced: this.synced, ticked: this.ticked.size,
       ...(this.doing ? { doing: this.doing } : {}), ...(this.trouble ? { trouble: this.trouble } : {}),
-      ...(this.shown ? { list: list.slice(0, SHOWN).map((r) => { const state = this.state(r, had), items = had.has(r.id) ? store.items(r.id) : []; return {
+      ...(this.shown ? { list: [...imports, ...list.slice(0, SHOWN).map((r) => { const state = this.state(r, had), items = had.has(r.id) ? store.items(r.id) : []; return {
         id: r.id, title: r.title, at: at(Date.parse(r.at)), exact: r.exact, seconds: r.seconds ?? 0, place: r.place ?? "", app: r.source.app, state, on: this.ticked.has(r.id), count: items.length,
-        ...(state === "failed" ? { why: this.failed.get(r.id)!.why } : {}), ...(this.open.has(r.id) && had.has(r.id) ? { open: true, items: this.withWhose(store, items) } : {}) }; }) } : {}),
+        ...(state === "failed" ? { why: this.failed.get(r.id)!.why } : {}), ...(this.open.has(r.id) && had.has(r.id) ? { open: true, items: this.withWhose(store, items) } : {}) }; })] } : {}),
     };
   }
 
@@ -124,8 +128,17 @@ export class Recordings {
       case "calm": this.trouble = undefined; break;
       case "look": if (this.doing) return "failed"; this.shown = true; this.trouble = undefined; void this.list(); break;
       // From what was found in a search.
-      case "show": this.shown = true; this.open.add(words); if (!this.doing && !r) void this.list(); break;
-      case "shut": this.shown = false; this.ticked.clear(); this.open.clear(); this.trouble = undefined; break;
+      case "show":
+        if (isMinutes({ id: words })) {
+          if (!store.versions().has(words)) return "gone";
+          this.selectedImport = words;
+          this.shown = true;
+          this.open.add(words);
+          break;
+        }
+        this.selectedImport = "";
+        this.shown = true; this.open.add(words); if (!this.doing && !r) void this.list(); break;
+      case "shut": this.selectedImport = ""; this.shown = false; this.ticked.clear(); this.open.clear(); this.trouble = undefined; break;
       case "one": if (!r || r.skipped) return "gone"; if (!this.ticked.delete(r.id)) this.ticked.add(r.id); break;
       case "all": {
         // One press takes what was not read yet, the next one nothing.
@@ -134,7 +147,7 @@ export class Recordings {
         if (want.every((x) => this.ticked.has(x.id))) this.ticked.clear(); else for (const x of want) this.ticked.add(x.id);
         break;
       }
-      case "open": if (!r) return "gone"; if (!this.open.delete(r.id)) this.open.add(r.id); break;
+      case "open": if (!r && (!words || words !== this.selectedImport)) return "gone"; if (!this.open.delete(words)) this.open.add(words); break;
       case "read": {
         if (this.doing) return "failed";
         const ids = new Set(this.ticked), ai = this.deps.ai();

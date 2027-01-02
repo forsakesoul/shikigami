@@ -7,7 +7,8 @@ import { cacheDir } from "../update-state.ts";
 import { rexCheck } from "./rex-server.ts";
 
 /** ps reports percentages of one core. Never retain the executable path. */
-export function cpuTotals(rows: string) {
+export function cpuSnapshot(rows: string) {
+  const top: { family: string; percent: number }[] = [];
   const totals = { rex: 0, tccd: 0, claude: 0, codex: 0, shikigami: 0, all: 0 };
   let count = 0;
   for (const row of rows.split("\n")) {
@@ -18,16 +19,32 @@ export function cpuTotals(rows: string) {
     count++;
     totals.all += value;
     const name = basename(m[2]!).toLowerCase().replace(/^shikigami-(arm64|x64)$/, "shikigami");
-    if (name === "rex" || name === "tccd" || name === "claude" || name === "codex" || name === "shikigami") totals[name] += value;
+    const family = name === "rex" || name === "tccd" || name === "claude" || name === "codex" || name === "shikigami" ? name : "other";
+    if (family !== "other") totals[family] += value;
+    if (value > 0 && (top.length < 3 || value > top[2]!.percent)) {
+      top.push({ family, percent: value });
+      top.sort((a, b) => b.percent - a.percent);
+      if (top.length > 3) top.pop();
+    }
   }
-  return count ? Object.fromEntries(Object.entries(totals).map(([key, value]) => [key, Math.round(value * 10) / 10])) : null;
+  const cpu = count ? Object.fromEntries(Object.entries(totals).map(([key, value]) => [key, Math.round(value * 10) / 10])) : null;
+  return { cpu, topCpu: count ? top : null };
 }
-function cpu() {
+export function cpuTotals(rows: string) {
+  return cpuSnapshot(rows).cpu;
+}
+function snapshot() {
+  if (process.platform !== "darwin") return cpuSnapshot("");
   const r = spawnSync("/bin/ps", ["-axo", "%cpu=,comm="], { encoding: "utf8", timeout: 3000, maxBuffer: 2_000_000,
     env: { LC_ALL: "C" }, stdio: ["ignore","pipe","ignore"] });
-  return r.status === 0 ? cpuTotals(r.stdout) : null;
+  return cpuSnapshot(r.status === 0 ? r.stdout : "");
 }
-const system = { mac: process.platform === "darwin", dir: () => cacheDir(), now: Date.now, cpu,
+
+export async function rexWithCpu(cli: string, read = snapshot, check: (cli: string) => ReturnType<typeof rexCheck> = rexCheck) {
+  // Capture before waiting for a potentially unresponsive server.
+  return { ...read(), ...await check(cli) };
+}
+const system = { mac: process.platform === "darwin", dir: () => cacheDir(), now: Date.now, cpu: () => snapshot().cpu,
   check: (cli: string) => rexCheck(cli), sleep: (ms: number) => Bun.sleep(ms) };
 
 export async function observeRex(cli: string, minutes: number, read = system) {

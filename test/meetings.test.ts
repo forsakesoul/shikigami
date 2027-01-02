@@ -219,3 +219,18 @@ test("a name or uncertainty on another part of the summary cannot turn a questio
   const out=await readOne(r,async()=>{throw Error("unexpected AI call")},"zh",new AbortController().signal);
   expect(out).toMatchObject({ok:true,items:[{kind:"open"},{kind:"open",who:""}]});
 });
+
+test("opening an imported task shows its source without invoking the recorder or AI", async () => {
+  const { store, act, of, ran, asked } = page([]);
+  const id = "minutes:" + "a".repeat(24);
+  store.put(rec(id), [{ kind: "task", text: "订购杯子", quote: "订购杯子", who: "", due: "" }], NOW);
+  await act("show", id);
+  expect(of(id).items[0].text).toBe("订购杯子");
+  expect(await act("one", id)).toBe("gone");
+  expect(await act("skip", id)).toBe("gone");
+  expect(ran).toEqual([]);
+  expect(asked).toEqual([]);
+  store.forget(id);
+  expect(of(id)).toBeUndefined();
+  store.close();
+});

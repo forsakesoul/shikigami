@@ -66,3 +66,28 @@ test("an old wechat-use is upgraded before the window opens, a new one is left a
     expect([version, r.stderr, readFileSync(log, "utf8")]).toEqual([version, "", upgrades ? "upgrade\nsetup\n" : "setup\n"]); // it goes on when that failed
   }
 });
+
+test("the setup window marks its own upgrade and clears it before setup, even on failure", async () => {
+  const bin = tempDir("wx-upgrade-"), seen = join(bin, "seen");
+  writeFileSync(join(bin, "wechat-use"), `#!/bin/sh
+case "$1" in
+  --version) echo 'wechat 1.19.51' ;;
+  upgrade) cp "$MARK" "$SEEN"; exit 1 ;;
+  setup) [ ! -f "$MARK" ] && echo resumed ;;
+esac
+`, { mode: 0o755 });
+  const mark = holdPath() + ".setup";
+  const run = () => spawnSync("sh", [], { input: wechatSetup("zh", bin + ":/usr/bin:/bin"),
+    env: { HOME: bin, MARK: mark, SEEN: seen }, encoding: "utf8" });
+  await whileUpgrading(["wechat-use"], 60_000, async () => {
+    const r = run();
+    expect(r.stderr).toBe("");
+    expect(r.stdout).toContain("resumed");
+    expect(existsSync(mark)).toBeFalse();
+    expect(maintenance()).toBeTrue();
+  });
+  expect(maintenance()).toBeFalse();
+  writeFileSync(mark, readFileSync(seen));
+  expect(maintenance()).toBeTrue();
+  expect(maintenance(Date.now() + 31 * 60_000)).toBeFalse();
+});

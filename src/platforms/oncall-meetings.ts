@@ -70,6 +70,6 @@ export function spread(desk: Desk, env: NodeJS.ProcessEnv, store: Meetings, own 
 }
 
 /** For the daily report. */
-export const metOn = (all: readonly Meeting[], from: number, to: number): object[] => all.filter((m) => !isMinutes(m) && m.at >= from && m.at < to).sort((a, b) => a.at - b.at).map((m) => ({
+export const metOn = (all: readonly Meeting[], from: number, to: number): object[] => all.filter((m) => (!isMinutes(m) || m.localDaily) && m.at >= from && m.at < to).sort((a, b) => a.at - b.at).map((m) => ({
   id: m.id, title: m.title, at: new Date(m.at).toISOString(), exact: m.exact, decided: m.items.filter((x) => x.kind === "decided").map((x) => x.text), tasks: m.items.filter((x) => x.kind === "task").length, open: m.items.filter((x) => x.kind === "open").length,
 }));

@@ -1939,3 +1939,20 @@ test("signing in to an AI watches for completion, refreshes on return to front, 
     if (prevPath === undefined) delete process.env.PATH; else process.env.PATH = prevPath;
   }
 });
+
+test("manual AI refresh joins an unchanged sign-in poll and still looks for models", async () => {
+  let calls = 0;
+  deps.ask = async () => ({ wacli: false, ais: [] });
+  deps.models = async () => { calls++; return {}; };
+  await s.lookAtAis();
+  await Bun.sleep(0);
+  expect(calls).toBe(1);
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  deps.ask = async () => { await gate; return { wacli: false, ais: [] }; };
+  const poll = s.lookAtAis(false);
+  const refresh = s.lookAtAis(true);
+  release();
+  await Promise.all([poll, refresh]);
+  expect(calls).toBe(2);
+});

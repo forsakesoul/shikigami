@@ -3,14 +3,14 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { holdPath } from "../../tool-hold.ts";
+import { holdPath, setupHoldPath } from "../../tool-hold.ts";
 
 /** Longer than this wechat-use never asks for at once: a wrong time must not keep WeChat closed. */
 const MOST_MS = 30 * 60_000;
 /** wechat-use closed its WeChat for an update or a test and opens it itself, or Shikigami upgrades wechat-use. Until then nobody here does. Read anew each time: it ends
  * when the file goes or its time is over, also when whoever wrote it is gone. */
 export function maintenance(now = Date.now(), home = process.env.HOME || homedir()): boolean {
-  return [join(home, ".wx-rs", "maintenance.json"), holdPath()].some((path) => holds(path, now));
+  return [join(home, ".wx-rs", "maintenance.json"), holdPath(), setupHoldPath()].some((path) => holds(path, now));
 }
 function holds(path: string, now: number): boolean {
   try {

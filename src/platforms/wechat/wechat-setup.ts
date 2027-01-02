@@ -1,5 +1,6 @@
 // wechat-use and its own WeChat, for somebody who never had them: fetched, and then set up in the window that it opens.
 import type { Locale } from "../../i18n.ts";
+import { setupHoldPath } from "../../tool-hold.ts";
 import { least } from "../../tool-needs.ts";
 
 type Words = { chip: string; tools: string; get: string; net: string; bad: string; open: string; done: string; not: string; old: string; kept: string };
@@ -31,7 +32,12 @@ export function wechatSetup(lang: Locale, path: string): string {
     // Since that version the sign-in no longer stops at "version too low" by itself.
     "have=$(wechat-use --version 2>/dev/null | sed -n 's/^[^0-9]*\\([0-9][0-9.]*\\).*/\\1/p')",
     'if [ -n "$have" ] && [ "$(printf \'%s\\n\' ' + SIGNS_IN + ' "$have" | sort -V | head -n 1)" != ' + SIGNS_IN + " ]; then",
-    say(w.old), "wechat-use upgrade || " + say(w.kept),
+    say(w.old),
+    // The terminal runs separately from the service. Bound a mark left by a crash.
+    "(", "mark=" + quoted(setupHoldPath()),
+    'until_ms=$(( ($(date +%s) + 1200) * 1000 ))',
+    'printf \'{"schema":"wechat-use/maintenance/v1","until_unix_ms":%s}\\n\' "$until_ms" > "$mark" && trap \'rm -f "$mark"\' EXIT',
+    "wechat-use upgrade || " + say(w.kept), ")",
     "fi",
     say(w.open), "wechat-use setup && " + say(w.done) + " || " + say(w.not), "",
   ].join("\n");

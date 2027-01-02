@@ -593,6 +593,12 @@ func (m *Model) thing(id string) {
 		ui.Show(func() bool { return now().ID != "" }, func() {
 			ui.Show(func() bool { return now().Newer != "" }, func() {
 				ui.Text(func() string {
+					if now().MeetingChanged {
+						if now().Newer == "chat" {
+							return t.ChatChanged
+						}
+						return t.MeetingChanged
+					}
 					if now().Newer == "chat" {
 						return t.ChatNewer
 					}

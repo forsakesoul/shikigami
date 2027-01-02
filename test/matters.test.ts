@@ -227,3 +227,22 @@ test("meeting follow-up orders local references without copying statements or as
     expect(follow()).toBeUndefined();
   } finally { m.close(); }
 });
+
+test("only comparable and definite changes select the later source in local detail", () => {
+  const item = { id: "a", kind: "decided" as const, text: "退款超时为 10 秒", quote: "private", who: "", due: "" };
+  const meeting: Meeting = { id: "minutes:1", version: "1", at: T, exact: true, title: "退款超时讨论", app: "lark", place: "", read: T, items: [item], attendees: ["老顾"] };
+  const compare = (text: string) => {
+    const reports = refund();
+    reports[0]!.matters[0]!.outcome = text;
+    const m = new Matters(":memory:", { reports: () => reports, people: () => [GU], meetings: () => [meeting], notes: () => [], sessions: () => [], said: () => new Map(), mentions: () => false });
+    try { m.sync(T); return m.followUp(m.get("a1")!); } finally { m.close(); }
+  };
+  expect(compare("退款超时改成30秒")).toMatchObject({ changed: true, newer: "chat" });
+  meeting.at = T + DAY;
+  expect(compare("退款超时改成30秒")).toMatchObject({ changed: true, newer: "recording", sources: [{ kind: "import" }, { kind: "chat" }] });
+  for (const other of ["退款超时改成10秒", "退款超时改成30分钟", "付款超时改成30秒", "退款超时可能改成30秒", "退款超时改成30秒？"]) {
+    expect(compare(other)?.changed).toBeUndefined();
+  }
+  meeting.exact = false;
+  expect(compare("退款超时改成30秒")?.changed).toBeUndefined();
+});

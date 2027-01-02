@@ -45,13 +45,18 @@ export const siteWords: Record<Locale, { text: (s: Site, project: string, why: s
 };
 
 /** What chrome-use says about the page: the origin, that of the frame of the form, and which login it would use. Nothing secret is in it. */
-export type Page = { state: "form"; site: Site; origin: string; frame?: string } | { state: "in" } | { state: "several"; items: { id: string; name: string }[] } | { state: "failed"; why: string };
+export type Page = { state: "person"; origin: string; host: string; frame?: string } | { state: "form"; site: Site; origin: string; frame?: string } | { state: "in" } | { state: "several"; items: { id: string; name: string }[] } | { state: "failed"; why: string };
 const text = (v: unknown, most: number): string => (typeof v === "string" ? v.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim().slice(0, most) : "");
 /** An origin as people know it: https goes without saying. */
 const place = (origin: unknown): string => {
   if (typeof origin !== "string" || !/^https?:\/\//.test(origin) || URL.parse(origin)?.origin !== origin) return "";
   return origin.startsWith("https://") ? origin.slice(8) : origin;
 };
+// Some replies omit location. If supplied, both the origin and final URL must agree.
+const matchesLocation = (d: Json, origin: string): boolean =>
+  (d.origin === undefined || d.origin === origin) &&
+  (d.url === undefined || (typeof d.url === "string" && URL.parse(d.url)?.origin === origin));
+
 export async function look(run: CliRun, session: string, manager: Manager, item?: string, expected?: string): Promise<Page> {
   const r = await run(["--session", session, "--json", "auth", "login", FLAG[manager], "--check", ...(expected ? ["--origin", expected] : []), ...(item ? ["--item", item] : [])]);
   if (r.code === 127) return { state: "failed", why: "chrome-use is not installed" };
@@ -60,21 +65,19 @@ export async function look(run: CliRun, session: string, manager: Manager, item?
   if (got.success !== true && text(got.error, 300).includes("'--check'")) return { state: "failed", why: "chrome-use on this Mac is too old for this. Tell the user: update it on the Tools page of Shikigami, then this works. Everything else they agree to does not need it" };
   if (r.code !== 0 || got.success !== true || !isObject(d)) return { state: "failed", why: got.error === "no page is open" ? got.error : "chrome-use cannot confirm the sign-in page" };
   if (expected && d.origin !== undefined && d.origin !== expected) return { state: "failed", why: "the original site is no longer open" };
-  if (d.needs) return { state: "failed", why: "manual verification is still required. Never request a code" };
+  if (d.needs) {
+    const host = place(d.origin), frame = d.frame ? place(d.frame) : "";
+    if (expected || typeof d.origin !== "string" || !host || (d.frame && !frame) || !matchesLocation(d, d.origin))
+      return { state: "failed", why: "manual verification is still required. Never request a code" };
+    return { state: "person", origin: d.origin, host, ...(frame ? { frame } : {}) };
+  }
   if (Array.isArray(d.candidates)) return { state: "several", items: d.candidates.filter(isObject).map((c: Json) => ({ id: text(c.id, 100), name: text(c.name, 80) })).filter((c) => c.id !== "").slice(0, 20) };
   if (d.confirmation_required === true) return { state: "failed", why: "chrome-use asks the user first whether it may work on this site, in its side panel" };
   if (d.alreadySignedIn === true) {
     // chrome-use may return only the final URL on pages with no form. Check
     // that final location as well as the origin supplied before navigation.
-    if (expected) {
-      const mismatch = { state: "failed" as const, why: "the original site could not be confirmed" };
-      if (d.url === undefined && d.origin !== expected) return mismatch;
-      if (d.url !== undefined) {
-        try {
-          if (typeof d.url !== "string" || new URL(d.url).origin !== expected) return mismatch;
-        } catch { return mismatch; }
-      }
-    }
+    if (expected && ((d.url === undefined && d.origin === undefined) || !matchesLocation(d, expected)))
+      return { state: "failed", why: "the original site could not be confirmed" };
     return { state: "in" };
   }
   const site = { host: place(d.origin), ...(d.frame ? { frame: place(d.frame) } : {}), manager, item: text(d.item, 100), name: text(d.name, 80) };
@@ -86,6 +89,7 @@ export async function enter(run: CliRun, session: string, site: Site, origin: st
   const r = await run(["--session", session, "--json", "auth", "login", FLAG[site.manager], "--item", site.item, "--origin", origin, ...(frame ? ["--frame", frame] : [])]), got = answer(r), d = got.data;
   if (r.code === 0 && got.success === true && isObject(d)) {
     if (d.needs) return { result: "person" };
+    if (!matchesLocation(d, origin)) return { result: "unsure", why: "the sign-in was not confirmed" };
     if (d.signedIn === true || d.alreadySignedIn === true) return { result: "in" };
   }
   // "Try again later" is no wrong password: the user's yes stays then. What chrome-use advises after it is not for now.
@@ -151,8 +155,14 @@ export async function signin(desk: Desk, args: string[], session: () => string, 
   if (page.state === "failed") throw Error("Not signed in: " + page.why);
   if (page.state === "in") return print("No sign-in form was found. Check access on the original page before continuing.");
   if (page.state === "several") throw Error("Not signed in: there are several logins for this site. Ask the user which one, then add --item <id>:\n" + page.items.map((x) => x.id + "  " + x.name).join("\n"));
+  const requestVerification = async (origin: string, host: string, frame?: string): Promise<never> => {
+    if (pending()) throw Error("Verification pending. Do not submit the form again.");
+    const verify = verifyWords[l](host + (frame ? " (" + frame + ")" : ""), why);
+    const request = await ask(desk, me, verify, now(), undefined, { verification: { tab, origin } });
+    throw Error("Not signed in yet: " + host + " waits for the user (" + request.id + "). Leave the page open. After confirmation run the same command for a check only. Never ask for a code.");
+  };
+  if (page.state === "person") return requestVerification(page.origin, page.host, page.frame);
   const { site, origin, frame } = page;
-  const verify = verifyWords[l](site.host + (site.frame ? " (" + site.frame + ")" : ""), why);
   const held = () => Error("Not signed in: the last time at " + site.host + " did not work, so nobody signs in there by itself until " + new Date(heldUntil(desk, site.host, now()) ?? now()).toLocaleTimeString("sv-SE").slice(0, 5) + ". Tell the user what the page shows. Do not try in another way");
   const may = await mayEnter(desk, me, project, site, around.wait, now);
   if (!may.ok) {
@@ -170,10 +180,7 @@ export async function signin(desk: Desk, args: string[], session: () => string, 
       throw Error("Verification pending. Do not submit the form again.");
     }
     out = await enter(run, browser, site, origin, frame);
-    if (out.result === "person") {
-      const request = await ask(desk, me, verify, now(), undefined, { verification: { tab, origin } });
-      throw Error("Not signed in yet: " + site.host + " waits for the user (" + request.id + "). Leave the page open. After confirmation run the same command for a check only. Never ask for a code.");
-    }
+    if (out.result === "person") return await requestVerification(origin, site.host, site.frame);
   } finally { may.done(out.result); }
   if (out.result === "in") return print("Signed in at " + site.host + ". The user sees this in their record. It covers what you said you need it for: what costs money, deletes, or changes a password or access is still asked about on its own.");
   throw Error("Not signed in: " + (out.why || "the site was not seen to take it") + (out.result === "wrong" ? ". The user has to agree to this login anew" : "") + ". Nobody signs in there by itself for an hour. Tell the user");

@@ -194,4 +194,4 @@ export function createTaskPlatform(cfg: Config): TaskPlatform {
   return api;
 }
 export { rexCheck } from "./rex-server.ts";
-export { observeRex } from "./rex-observe.ts";
+export { observeRex, rexWithCpu } from "./rex-observe.ts";

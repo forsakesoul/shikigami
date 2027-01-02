@@ -89,7 +89,13 @@ export class Wecom {
         if (last < Math.floor(c.read / 1000) * 1000 || !(c.group === false || c.on)) continue;
         if (last === Math.floor(c.read / 1000) * 1000 && c.ids.length > 0 && at - last > 5_000) continue; // read already
         const got = await source.rows(c.chat, Math.min(c.read, at - BEFORE_MS));
-        if (got.account !== list.account) break; // the next look starts over
+        if (got.account !== list.account) {
+          // The account changed between listing and reading. Do not leave the old drafts available until the next poll.
+          this.change((s) => {
+            if (s.account === list.account) Object.assign(s, { account: got.account, chats: [], items: [], since: this.now(), found: undefined });
+          });
+          return this.failed("shape");
+        }
         this.change((s) => { if (s.on && s.account === got.account) take(s, c.chat, got.rows, got.more); });
       }
       if (this.state().trouble) this.change((s) => { s.trouble = undefined; });
@@ -98,7 +104,14 @@ export class Wecom {
   }
   private note(s: State, c: Chat): void {
     const old = s.chats.find((x) => x.chat === c.chat);
-    if (old) Object.assign(old, { name: c.name, last: c.last }, c.group === undefined ? {} : { group: c.group });
+    if (old) {
+      // A chat no longer identified as direct needs explicit coverage before any more drafts.
+      if ((old.group === false) !== (c.group === false)) {
+        s.items = s.items.filter((i) => i.chat !== c.chat);
+        Object.assign(old, { on: undefined, read: this.now(), ids: [] });
+      }
+      Object.assign(old, { name: c.name, last: c.last, group: c.group });
+    }
     else s.chats.push({ ...c, read: s.since, ids: [] });
   }
   private failed(reason: Trouble): Trouble {

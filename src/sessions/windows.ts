@@ -52,9 +52,13 @@ export function hostOf(pid: number, all: readonly Proc[]): string {
 // PowerShell ends a quotation at a curly mark too.
 export const quote = (s: string) => "'" + s.replace(/['\u{2018}-\u{201b}]/gu, (q) => q + q) + "'";
 /** A script that goes on with a session. Null when an argument cannot be handed on: Windows PowerShell loses quotes in them. */
-export function script(file: string, dir: string, title: string, command: readonly string[]): string | null {
+export function script(file: string, dir: string, title: string, command: readonly string[], handoff?: string): string | null {
   if (command.some((a) => a.includes('"') || a === "" || /[\r\n]/.test(a) || (/\s/.test(a) && a.endsWith("\\")))) return null;
-  return ["Remove-Item -LiteralPath " + quote(file), "$Host.UI.RawUI.WindowTitle = " + quote(title.replace(/[\r\n\t\x1b\x07]/g, " ")), "Set-Location -LiteralPath " + quote(dir), "& " + command.map(quote).join(" "), ""].join("\r\n");
+  // Set-Location normally continues on error. Never start a session in the inherited directory.
+  const lines = ["Remove-Item -LiteralPath " + quote(file), "$Host.UI.RawUI.WindowTitle = " + quote(title.replace(/[\r\n\t\x1b\x07]/g, " ")), "Set-Location -LiteralPath " + quote(dir) + " -ErrorAction Stop", "& " + command.map(quote).join(" ")];
+  // _open deletes the message when it reads it. Also clean up if we never get that far.
+  if (handoff) return ["try {", ...lines, "} catch {", "Remove-Item -LiteralPath " + quote(handoff) + " -Force -ErrorAction SilentlyContinue", "throw", "}", ""].join("\r\n");
+  return [...lines, ""].join("\r\n");
 }
 
 const starts = (command: string, args: string[]) => spawnSync(command, args, { stdio: "ignore", windowsHide: true, timeout: 20_000 }).status === 0;
