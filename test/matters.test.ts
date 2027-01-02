@@ -243,6 +243,11 @@ test("only comparable and definite changes select the later source in local deta
   for (const other of ["退款超时改成10秒", "退款超时改成30分钟", "付款超时改成30秒", "退款超时可能改成30秒", "退款超时改成30秒？"]) {
     expect(compare(other)?.changed).toBeUndefined();
   }
+  for (const [past, recent] of [["退款超时没设为10秒","退款超时没设为30秒"],["退款超时费率为.5%","退款超时费率为.50%"],["Redis enabled","Redis 开启"],["timeout isn’t 10 seconds","timeout isn’t 20 seconds"]]) {
+    item.text = past!;
+    expect(compare(recent!)?.changed).toBeUndefined();
+  }
+  item.text = "退款超时为 10 秒";
   meeting.exact = false;
   expect(compare("退款超时改成30秒")?.changed).toBeUndefined();
 });

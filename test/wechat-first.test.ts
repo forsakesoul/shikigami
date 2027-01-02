@@ -72,8 +72,8 @@ test("the setup window marks its own upgrade and clears it before setup, even on
   writeFileSync(join(bin, "wechat-use"), `#!/bin/sh
 case "$1" in
   --version) echo 'wechat 1.19.51' ;;
-  upgrade) cp "$MARK" "$SEEN"; exit 1 ;;
-  setup) [ ! -f "$MARK" ] && echo resumed ;;
+  upgrade) cp "$MARK"/hold.* "$SEEN"; exit 1 ;;
+  setup) set -- "$MARK"/hold.*; [ ! -f "$1" ] && echo resumed ;;
 esac
 `, { mode: 0o755 });
   const mark = holdPath() + ".setup";
@@ -83,11 +83,14 @@ esac
     const r = run();
     expect(r.stderr).toBe("");
     expect(r.stdout).toContain("resumed");
-    expect(existsSync(mark)).toBeFalse();
+    expect(existsSync(seen)).toBeTrue();
     expect(maintenance()).toBeTrue();
   });
   expect(maintenance()).toBeFalse();
-  writeFileSync(mark, readFileSync(seen));
+  writeFileSync(join(mark, "hold.00000001"), readFileSync(seen));
+  writeFileSync(join(mark, "hold.00000002"), readFileSync(seen));
+  writeFileSync(join(mark, "hold.00000001"), "");
+
   expect(maintenance()).toBeTrue();
   expect(maintenance(Date.now() + 31 * 60_000)).toBeFalse();
 });

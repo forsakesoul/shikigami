@@ -201,10 +201,12 @@ export class Meetings {
   }
   /** All that came of one. */
   forget(meeting: string): boolean {
-    this.resetLocal(meeting);
-    this.set("attendees:" + meeting, undefined);
-    this.db.query("delete from item where meeting=?").run(meeting);
-    const had = this.db.query("delete from meeting where id=?").run(meeting).changes > 0;
+    const had = this.db.transaction(() => {
+      this.resetLocal(meeting);
+      this.set("attendees:" + meeting, undefined);
+      this.db.query("delete from item where meeting=?").run(meeting);
+      return this.db.query("delete from meeting where id=?").run(meeting).changes > 0;
+    }).immediate();
     this.clear();
     return had;
   }

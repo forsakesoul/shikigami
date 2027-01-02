@@ -34,9 +34,10 @@ export function wechatSetup(lang: Locale, path: string): string {
     'if [ -n "$have" ] && [ "$(printf \'%s\\n\' ' + SIGNS_IN + ' "$have" | sort -V | head -n 1)" != ' + SIGNS_IN + " ]; then",
     say(w.old),
     // The terminal runs separately from the service. Bound a mark left by a crash.
-    "(", "mark=" + quoted(setupHoldPath()),
+    "(", "dir=" + quoted(setupHoldPath()), "umask 077",
+    'mark=$(mkdir -p "$dir" && mktemp "$dir/hold.XXXXXXXX") || mark=""',
     'until_ms=$(( ($(date +%s) + 1200) * 1000 ))',
-    'printf \'{"schema":"wechat-use/maintenance/v1","until_unix_ms":%s}\\n\' "$until_ms" > "$mark" && trap \'rm -f "$mark"\' EXIT',
+    '[ -n "$mark" ] && printf \'{"schema":"wechat-use/maintenance/v1","until_unix_ms":%s}\\n\' "$until_ms" > "$mark" && trap \'rm -f "$mark"\' EXIT',
     "wechat-use upgrade || " + say(w.kept), ")",
     "fi",
     say(w.open), "wechat-use setup && " + say(w.done) + " || " + say(w.not), "",

@@ -64,8 +64,8 @@ export function meetingAbout(t: Thing, meeting: { title: string; at: number }): 
 // A different sentence alone remains a reason to check, never an override.
 function statement(text: string) {
   const line = normalized(text).replace(/[。.!！]+$/, "");
-  if (DOUBT.test(line) || /[?？;；,，]|建议|如果|是否|考虑|不|未|别|禁止|暂定|打算|预计|要不要|听说|取消|暂缓|推迟|或|\b(if|could|should|may|not|or|proposed)\b/i.test(line)) return;
-  const slots = [...line.matchAll(/\d{4}-\d\d-\d\d|\d{1,2}:\d{2}|\d+(?:\.\d+)?\s*(?:分钟|小时|天|秒|元|%|minutes?\b|hours?\b|seconds?\b)|周[一二三四五六日天]|星期[一二三四五六日天]|启用|禁用|开启|关闭|\b(?:enabled|disabled|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/gu)];
+  if (DOUBT.test(line) || /[?？;；,，]|没|建议|如果|是否|考虑|不|未|别|禁止|暂定|打算|预计|要不要|听说|取消|暂缓|推迟|或|\b(if|could|should|may|not|or|proposed|possibly|probably|perhaps|roughly|about|approximately|around|never|no|without|cannot)\b|n[’']t\b|计划|可能|大约|左右|至少|最多|不到|超过|约|[<>≤≥~≈]/i.test(line)) return;
+  const slots = [...line.matchAll(/\d{4}-\d\d-\d\d|\d{1,2}:\d{2}|(?<![\d.])\d+(?:\.\d+)?\s*(?:分钟|小时|天|秒|元|%|minutes?\b|hours?\b|seconds?\b)|周[一二三四五六日天]|星期[一二三四五六日天]|启用|禁用|开启|关闭|\b(?:enabled|disabled|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/gu)];
   if (slots.length !== 1) return;
   const slot = slots[0]!, value = slot[0].replace(/\s/g, "");
   const unit = /^\d{4}-/.test(value) ? "date" : value.includes(":") ? "time" :
@@ -73,7 +73,7 @@ function statement(text: string) {
   const context = (line.slice(0, slot.index) + "#" + line.slice(slot.index! + slot[0].length))
     .replace(/\s/g, "").replace(/(?:改成|改为|调整为|定为|设为|为|是|[:=])#/, "#");
   if (context.length < 3 || /\d/.test(context)) return;
-  const canonical = value.replace(/^开启$/, "启用").replace(/^关闭$/, "禁用")
+  const canonical = value.replace(/^(开启|enabled)$/, "启用").replace(/^(关闭|disabled)$/, "禁用")
     .replace(/^星期/, "周").replace(/^周天$/, "周日").replace(/^(\d):/, "0$1:")
     .replace(/^(\d+(?:\.\d+)?)(?=[^\d.])/, n => String(Number(n)));
   return { key: unit + ":" + context, value: canonical };

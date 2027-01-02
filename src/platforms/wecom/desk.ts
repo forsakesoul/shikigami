@@ -33,6 +33,7 @@ export class Wecom {
   turn(on: boolean): void {
     this.change((s) => {
       if (s.on === on) return;
+      s.poll = (s.poll ?? 0) + 1;
       s.on = on;
       s.items = [];
       s.trouble = undefined;
@@ -73,9 +74,12 @@ export class Wecom {
     if ((!start.on && !asked) || (this.paused() && !asked)) return "off";
     const source = this.deps.source();
     if (source === null) return this.failed("no_cli");
+    // A later foreground or background poll supersedes unfinished reads.
+    const poll = this.change(s => s.poll = (s.poll ?? 0) + 1);
     try {
       const list = await source.chats(0), at = this.now();
       this.change((s) => {
+        if (s.poll !== poll) return;
         // Another WeChat account: its chats are other chats.
         if (s.account !== undefined && s.account !== list.account) Object.assign(s, { chats: [], items: [], since: at, found: undefined });
         s.account = list.account;
@@ -84,23 +88,25 @@ export class Wecom {
         if (s.found !== "reminder") s.found = "some";
         for (const c of list.chats) this.note(s, c);
       });
+      if (this.state().poll !== poll) return "ok";
       if (this.state().on && list.chats !== null) for (const c of this.state().chats) {
         const last = list.chats.find((x) => x.chat === c.chat)?.last ?? 0;
         if (last < Math.floor(c.read / 1000) * 1000 || !(c.group === false || c.on)) continue;
         if (last === Math.floor(c.read / 1000) * 1000 && c.ids.length > 0 && at - last > 5_000) continue; // read already
         const got = await source.rows(c.chat, Math.min(c.read, at - BEFORE_MS));
+        if (this.state().poll !== poll) return "ok";
         if (got.account !== list.account) {
           // The account changed between listing and reading. Do not leave the old drafts available until the next poll.
           this.change((s) => {
-            if (s.account === list.account) Object.assign(s, { account: got.account, chats: [], items: [], since: this.now(), found: undefined });
+            if (s.poll === poll && s.account === list.account) Object.assign(s, { account: got.account, chats: [], items: [], since: this.now(), found: undefined });
           });
-          return this.failed("shape");
+          return this.failed("shape", poll);
         }
-        this.change((s) => { if (s.on && s.account === got.account) take(s, c.chat, got.rows, got.more); });
+        this.change((s) => { if (s.poll === poll && s.on && s.account === got.account) take(s, c.chat, got.rows, got.more); });
       }
-      if (this.state().trouble) this.change((s) => { s.trouble = undefined; });
+      if (this.state().trouble) this.change((s) => { if (s.poll === poll) s.trouble = undefined; });
       return "ok";
-    } catch (e) { return this.failed(e instanceof Unread ? e.why : "failed"); }
+    } catch (e) { return this.failed(e instanceof Unread ? e.why : "failed", poll); }
   }
   private note(s: State, c: Chat): void {
     const old = s.chats.find((x) => x.chat === c.chat);
@@ -114,8 +120,8 @@ export class Wecom {
     }
     else s.chats.push({ ...c, read: s.since, ids: [] });
   }
-  private failed(reason: Trouble): Trouble {
-    this.change((s) => { s.trouble = { at: this.now(), reason, failures: (s.trouble?.failures ?? 0) + 1 }; });
+  private failed(reason: Trouble, poll?: number): Trouble {
+    this.change((s) => { if (poll !== undefined && s.poll !== poll) return; s.trouble = { at: this.now(), reason, failures: (s.trouble?.failures ?? 0) + 1 }; });
     return reason;
   }
 }

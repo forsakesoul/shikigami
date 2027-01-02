@@ -1,6 +1,6 @@
 // What wechat-use says about itself that is neither an answer nor a fault: it is being worked on, or it cannot tell whether what it
 // has is all there is. Both say nothing about new messages: no position moves, and nobody is told.
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { holdPath, setupHoldPath } from "../../tool-hold.ts";
@@ -10,7 +10,10 @@ const MOST_MS = 30 * 60_000;
 /** wechat-use closed its WeChat for an update or a test and opens it itself, or Shikigami upgrades wechat-use. Until then nobody here does. Read anew each time: it ends
  * when the file goes or its time is over, also when whoever wrote it is gone. */
 export function maintenance(now = Date.now(), home = process.env.HOME || homedir()): boolean {
-  return [join(home, ".wx-rs", "maintenance.json"), holdPath(), setupHoldPath()].some((path) => holds(path, now));
+  if (holds(join(home, ".wx-rs", "maintenance.json"), now) || holds(holdPath(), now)) return true;
+  const dir = setupHoldPath();
+  try { return readdirSync(dir).some(name => /^hold\.[a-zA-Z0-9]{8}$/.test(name) && holds(join(dir, name), now)); }
+  catch { return false; }
 }
 function holds(path: string, now: number): boolean {
   try {

@@ -478,3 +478,20 @@ test("wecom · identically named groups can be selected and released individuall
   await run("take", "back", other);
   expect(f.d.state().chats.some((c) => c.on)).toBeFalse();
 });
+
+test("wecom · late history from an older poll cannot erase a later poll on the same account", async () => {
+  const f = setup();
+  f.d.turn(true);
+  f.write(LIN, { id: "fresh", at: T0 + MIN, text: "Ready?" });
+  const older = new Wecom(f.env, () => ({
+    chats: async () => ({ account: "acc-one", chats: [{ chat: LIN, name: "Lin", group: false, last: T0 + MIN }] }),
+    rows: async () => {
+      await f.later();
+      return { account: "acc-two", rows: [], more: false };
+    },
+  }), { now: () => T0 + MIN });
+  await older.look();
+  expect(f.d.state().account).toBe("acc-one");
+  expect(f.item()?.lines.at(-1)?.id).toBe("fresh");
+  expect(f.d.state().trouble).toBeUndefined();
+});

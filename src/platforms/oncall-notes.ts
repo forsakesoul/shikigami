@@ -43,7 +43,7 @@ export function notesPage(desk: Desk, env: NodeJS.ProcessEnv = process.env): Not
     whose: (store, tasks) => told(desk, env, store, tasks), claim: (store, x) => claim(store, x, ownIn(env)),
   });
   return {
-    view() { const n = notes.view(), r = recordings.view(); return n && { ...n, ...(r ? { recordings: r } : {}) }; },
+    view() { const n = notes.view(), r = recordings.view(); return n ? { ...n, ...(r ? { recordings: r } : {}) } : r ? { state: "none", recordings: r } : undefined; },
     act(verb, words, l) {
       if (verb.startsWith("me-rec-")) return recordings.act(verb.slice(7), words, l);
       if (verb === "me-look") void recordings.act("peek", "", l);

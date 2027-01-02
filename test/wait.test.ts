@@ -295,6 +295,8 @@ test("weekly duration weights each answer equally, even across uneven days", asy
 });
 
 test("weekly questions exclude blocked duplicates and codes, and pending notifications are snapshots", async () => {
+  T = Date.UTC(2026, 11, 24, 12);
+  setSystemTime(new Date(T));
   const day = 86_400_000, end = Math.floor(T / day) * day + day;
   const ready = put(desk, undefined, { what: "private", owner: OTHER, back: { to: "private", ready: T - 15 * day } }, T - 15 * day);
   put(desk, undefined, { what: "cancelled", owner: OTHER, back: { to: "private", off: T - 15 * day } }, T - 15 * day);
